@@ -1160,6 +1160,25 @@
         "h": 262
     },
     {
+        "id": "7ec8ad110314eed8",
+        "type": "group",
+        "z": "aqi_tab",
+        "name": "Environmental Sensor Selection",
+        "style": {
+            "label": true
+        },
+        "nodes": [
+            "649707b9243e84e4",
+            "9120fd53541025f1",
+            "2dd543160b29b54e",
+            "4362a91571d3d96c"
+        ],
+        "x": 94,
+        "y": 139,
+        "w": 1172,
+        "h": 82
+    },
+    {
         "id": "9b9e4fc50b744fc3",
         "type": "group",
         "z": "28627559bebdc324",
@@ -1670,49 +1689,6 @@
         "y": 1619,
         "w": 652,
         "h": 82
-    },
-    {
-        "id": "7ec8ad110314eed8",
-        "type": "group",
-        "z": "aqi_tab",
-        "name": "Environmental Sensor Selection",
-        "style": {
-            "label": true
-        },
-        "nodes": [
-            "649707b9243e84e4",
-            "9120fd53541025f1",
-            "2dd543160b29b54e",
-            "4362a91571d3d96c"
-        ],
-        "x": 94,
-        "y": 139,
-        "w": 1172,
-        "h": 82
-    },
-    {
-        "id": "1b324a496646fe64",
-        "type": "group",
-        "z": "aqi_tab",
-        "name": "Air Quality",
-        "style": {
-            "label": true
-        },
-        "nodes": [
-            "c1cb5c86b8d96d91",
-            "f8ef7ad8397a859c",
-            "aqi_banner",
-            "aqi_gauge",
-            "124187c87da361b7",
-            "6cc07083089915f1",
-            "b16092a266eea7ef",
-            "aqi_chart",
-            "f3442a05bcca802b"
-        ],
-        "x": 94,
-        "y": 299,
-        "w": 972,
-        "h": 242
     },
     {
         "id": "05a58d9ee463c696",
@@ -2512,7 +2488,7 @@
         "name": "Air Quality",
         "ui": "2a8899583532edb4",
         "path": "/air-quality",
-        "icon": "air",
+        "icon": "air-filter",
         "layout": "grid",
         "theme": "14550b211f0fccc6",
         "breakpoints": [
@@ -2539,17 +2515,59 @@
         ],
         "order": 2,
         "className": "",
-        "visible": true,
-        "disabled": false
+        "visible": "true",
+        "disabled": "false"
     },
     {
         "id": "aqi_grp1",
         "type": "ui-group",
-        "name": "Air Quality Index",
+        "name": "Air Quality Index (updated every 5 minutes)",
         "page": "aqi_page",
         "width": "6",
         "height": "10",
         "order": 1,
+        "showTitle": true,
+        "className": "section-border",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default"
+    },
+    {
+        "id": "9b04c2783c08a52d",
+        "type": "ui-group",
+        "name": "Temperature, Humidity, Barometric Pressure, Dew Point",
+        "page": "aqi_page",
+        "width": 6,
+        "height": "10",
+        "order": 2,
+        "showTitle": true,
+        "className": "section-border",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default"
+    },
+    {
+        "id": "7631b67ce09e7d7f",
+        "type": "ui-group",
+        "name": "Particulates  (updated every 5 minutes)",
+        "page": "aqi_page",
+        "width": 6,
+        "height": "10",
+        "order": 3,
+        "showTitle": true,
+        "className": "section-border",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default"
+    },
+    {
+        "id": "136c9b14349854c8",
+        "type": "ui-group",
+        "name": "Gases  (updated every 5 minutes)",
+        "page": "aqi_page",
+        "width": 6,
+        "height": "10",
+        "order": 4,
         "showTitle": true,
         "className": "section-border",
         "visible": "true",
@@ -3098,8 +3116,7 @@
         "mode": "link",
         "links": [
             "221dbfa7ced638a7",
-            "2897b873aa552231",
-            "b86b481f47f920a9"
+            "2897b873aa552231"
         ],
         "x": 865,
         "y": 380,
@@ -11888,8 +11905,7 @@
         "z": "28627559bebdc324",
         "name": "sensor selections",
         "links": [
-            "eb7053718706968b",
-            "22b3ae3d63e840c3"
+            "eb7053718706968b"
         ],
         "x": 35,
         "y": 360,
@@ -16058,7 +16074,6 @@
         "id": "c1cb5c86b8d96d91",
         "type": "sqlite",
         "z": "aqi_tab",
-        "g": "1b324a496646fe64",
         "mydb": "2f60c1ab30a6fc8f",
         "sqlquery": "msg.topic",
         "sql": "",
@@ -16067,7 +16082,9 @@
         "y": 340,
         "wires": [
             [
-                "6cc07083089915f1"
+                "6cc07083089915f1",
+                "8cc468595bae4545",
+                "3a8ecccee07b0c07"
             ]
         ]
     },
@@ -16075,7 +16092,6 @@
         "id": "f8ef7ad8397a859c",
         "type": "function",
         "z": "aqi_tab",
-        "g": "1b324a496646fe64",
         "name": "query airquality, for every entry",
         "func": "//entryDateTime is already in seconds\n\nconst query = `\nSELECT\n    entryDateTime,\n    gas_red, \n    gas_oxi, \n    gas_nh3,\n    pm01, \n    pm025, \n    pm10,\n    temp,\n    bar,\n    hum,\n    dew\nFROM\n    airquality\nWHERE\n    entryDateTime > (unixepoch('now') - (86400 * 1))\n    AND sensorName = '${flow.get(\"aq_selection\")}'\nORDER BY\n    entryDateTime DESC;\n`;\n\nmsg.topic = query;\nreturn msg;",
         "outputs": 1,
@@ -16096,7 +16112,6 @@
         "id": "aqi_banner",
         "type": "ui-template",
         "z": "aqi_tab",
-        "g": "1b324a496646fe64",
         "group": "aqi_grp1",
         "page": "",
         "ui": "",
@@ -16121,7 +16136,6 @@
         "id": "aqi_gauge",
         "type": "ui-gauge",
         "z": "aqi_tab",
-        "g": "1b324a496646fe64",
         "name": "AQI gauge",
         "group": "aqi_grp1",
         "order": 2,
@@ -16176,7 +16190,7 @@
             }
         ],
         "min": 0,
-        "max": 500,
+        "max": "500",
         "sizeThickness": 16,
         "sizeGap": 4,
         "sizeKeyThickness": 8,
@@ -16193,8 +16207,7 @@
         "id": "124187c87da361b7",
         "type": "inject",
         "z": "aqi_tab",
-        "g": "1b324a496646fe64",
-        "name": "",
+        "name": "Manual trigger",
         "props": [
             {
                 "p": "payload"
@@ -16211,8 +16224,8 @@
         "topic": "",
         "payload": "",
         "payloadType": "date",
-        "x": 200,
-        "y": 420,
+        "x": 210,
+        "y": 280,
         "wires": [
             [
                 "f8ef7ad8397a859c"
@@ -16223,7 +16236,6 @@
         "id": "6cc07083089915f1",
         "type": "function",
         "z": "aqi_tab",
-        "g": "1b324a496646fe64",
         "name": "Compute latest US EPA AQI",
         "func": "// compute current AQI\n\nif (msg.payload.length <= 0) {\n    return [\n        {payload: null},\n        {payload: null},\n        {payload: {entryDateTime: null, aqi: null}}];\n}\n\nconst firstReading = msg.payload[0];\nconst AQI = aqiFromPM(firstReading.pm025);\n\nconst aqis = [];\nfor (let index = 0; index < msg.payload.length; index++) {\n    const reading = msg.payload[index];\n    aqis.push({ entryDateTime: 1000 * reading.entryDateTime, \n                aqi: aqiFromPM(reading.pm025)\n              });\n} \n\nconst CATS = [\n    { max: 50, name: \"Good\", color: \"#00e400\", text: \"#000000\", advice: \"Air quality is satisfactory. Enjoy normal activities.\" },\n    { max: 100, name: \"Moderate\", color: \"#ffff00\", text: \"#000000\", advice: \"Acceptable. Unusually sensitive people should consider limiting prolonged outdoor exertion.\" },\n    { max: 150, name: \"Unhealthy for Sensitive Groups\", color: \"#ff7e00\", text: \"#000000\", advice: \"Sensitive groups should reduce prolonged or heavy exertion.\" },\n    { max: 200, name: \"Unhealthy\", color: \"#ff0000\", text: \"#ffffff\", advice: \"Everyone may begin to feel effects. Limit prolonged exertion.\" },\n    { max: 300, name: \"Very Unhealthy\", color: \"#8f3f97\", text: \"#ffffff\", advice: \"Health alert. Avoid prolonged exertion; consider an air purifier / closing windows.\" },\n    { max: 500, name: \"Hazardous\", color: \"#7e0023\", text: \"#ffffff\", advice: \"Emergency conditions. Stay indoors and keep activity levels low.\" }\n];\nconst cat = CATS.find(c => AQI <= c.max) || CATS[CATS.length - 1];\n\nreturn [\n    {payload: {AQI, category: cat.name, color: cat.color, text: cat.text, advice: cat.advice,\n        pm01: firstReading.pm01, pm25: firstReading.pm025,  pm10: firstReading.pm10, entryDateTime: firstReading.entryDateTime}},\n    {payload: AQI},\n    {payload: aqis}\n    ];\n\nreturn newmsg;\n\n/* PurpleAir code for computing the US EPA PM 2.5 AQI via linear interpolation\n   code taken from https://community.purpleair.com/t/how-to-calculate-the-us-epa-pm2-5-aqi/877/14\n*/\nfunction aqiFromPM(pm) {\n    if (isNaN(pm)) return \"-\";\n    if (pm == undefined) return \"-\";\n    if (pm < 0) return pm;\n    if (pm > 1000) return \"-\";\n    /*                                  AQI         RAW PM2.5\n    Good                               0 - 50   |   0.0 – 12.0\n    Moderate                          51 - 100  |  12.1 – 35.4\n    Unhealthy for Sensitive Groups   101 – 150  |  35.5 – 55.4\n    Unhealthy                        151 – 200  |  55.5 – 150.4\n    Very Unhealthy                   201 – 300  |  150.5 – 250.4\n    Hazardous                        301 – 400  |  250.5 – 350.4\n    Hazardous                        401 – 500  |  350.5 – 500.4\n    */\n    if (pm > 350.5) {\n        return calcAQI(pm, 500, 401, 500.4, 350.5); //Hazardous\n    } else if (pm > 250.5) {\n        return calcAQI(pm, 400, 301, 350.4, 250.5); //Hazardous\n    } else if (pm > 150.5) {\n        return calcAQI(pm, 300, 201, 250.4, 150.5); //Very Unhealthy\n    } else if (pm > 55.5) {\n        return calcAQI(pm, 200, 151, 150.4, 55.5); //Unhealthy\n    } else if (pm > 35.5) {\n        return calcAQI(pm, 150, 101, 55.4, 35.5); //Unhealthy for Sensitive Groups\n    } else if (pm > 12.1) {\n        return calcAQI(pm, 100, 51, 35.4, 12.1); //Moderate\n    } else if (pm >= 0) {\n        return calcAQI(pm, 50, 0, 12, 0); //Good\n    } else {\n        return undefined;\n    }\n}\n\n// Cp - PM 2.5 concentration (ug/m**3)\n// Ih, Il - AQI breakpoints for BPh, BPl\n// BPH, BPl - concentration breakbounts bracketing Cp\nfunction calcAQI(Cp, Ih, Il, BPh, BPl) {\n    var a = (Ih - Il);\n    var b = (BPh - BPl);\n    var c = (Cp - BPl);\n    return Math.round((a / b) * c + Il);\n}\n",
         "outputs": 3,
@@ -16242,8 +16254,7 @@
                 "aqi_gauge"
             ],
             [
-                "aqi_chart",
-                "f3442a05bcca802b"
+                "aqi_chart"
             ]
         ]
     },
@@ -16251,7 +16262,6 @@
         "id": "b16092a266eea7ef",
         "type": "inject",
         "z": "aqi_tab",
-        "g": "1b324a496646fe64",
         "name": "trigger Event query every min",
         "props": [
             {
@@ -16318,7 +16328,6 @@
         "id": "aqi_chart",
         "type": "ui-chart",
         "z": "aqi_tab",
-        "g": "1b324a496646fe64",
         "group": "aqi_grp1",
         "name": "AQI – last 24 hours",
         "label": "AQI – last 24 hours",
@@ -16334,11 +16343,73 @@
         "xAxisFormatType": "{HH}:{mm}",
         "xmin": "",
         "xmax": "",
-        "yAxisLabel": "AQI",
+        "yAxisLabel": "Air Quality Index",
         "yAxisProperty": "aqi",
         "yAxisPropertyType": "property",
-        "ymin": "0",
-        "ymax": "500",
+        "ymin": "",
+        "ymax": "",
+        "bins": "",
+        "action": "replace",
+        "stackSeries": false,
+        "pointShape": "false",
+        "pointRadius": 4,
+        "showLegend": false,
+        "removeOlder": "24",
+        "removeOlderUnit": "3600",
+        "removeOlderPoints": "300",
+        "colors": [
+            "#0095ff",
+            "#ff7f0e",
+            "#2ca02c",
+            "#d62728",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000"
+        ],
+        "textColor": [
+            "#666666"
+        ],
+        "textColorDefault": true,
+        "gridColor": [
+            "#e5e5e5"
+        ],
+        "gridColorDefault": true,
+        "width": "6",
+        "height": "6",
+        "className": "section-title",
+        "interpolation": "smooth",
+        "x": 890,
+        "y": 500,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "7f10fd34de52fe76",
+        "type": "ui-chart",
+        "z": "aqi_tab",
+        "group": "9b04c2783c08a52d",
+        "name": "Temp, Humidity, Pressure, Dew Point",
+        "label": "(updated every 5 minutes)",
+        "order": 1,
+        "chartType": "line",
+        "category": "[\"temp\", \"hum\", \"bar\", \"dew\"]",
+        "categoryType": "json",
+        "xAxisLabel": "Time of Day",
+        "xAxisProperty": "entryDateTime",
+        "xAxisPropertyType": "property",
+        "xAxisType": "time",
+        "xAxisFormat": "",
+        "xAxisFormatType": "{HH}:{mm}",
+        "xmin": "",
+        "xmax": "",
+        "yAxisLabel": "Temp (F), Humidity (%), Pressure (inHg), Dew Point (F)",
+        "yAxisProperty": "aqi",
+        "yAxisPropertyType": "property",
+        "ymin": "",
+        "ymax": "",
         "bins": "",
         "action": "replace",
         "stackSeries": false,
@@ -16368,30 +16439,176 @@
         ],
         "gridColorDefault": true,
         "width": "6",
-        "height": "6",
-        "className": "",
-        "interpolation": "step",
-        "x": 890,
-        "y": 500,
+        "height": "10",
+        "className": "section-title",
+        "interpolation": "smooth",
+        "x": 950,
+        "y": 580,
         "wires": [
             []
         ]
     },
     {
-        "id": "f3442a05bcca802b",
+        "id": "8cc468595bae4545",
+        "type": "function",
+        "z": "aqi_tab",
+        "name": "Format temp, etc.",
+        "func": "// Reformat date-time, temperature, barometric pressure, dew point\n// Rename gases to be more user-friendly\n for (let index = 0; index < msg.payload.length; index++) {\n    const reading = msg.payload[index];\n    reading.entryDateTime *= 1000; // convert to milliseconds\n    // convert temperature from Celsius to Fahrenheit and truncate\n    reading.temp = Math.trunc(((reading.temp * 1.8) + 32.0) * 100)/100;\n    // convert barometric pressure from hPa to inHg and truncate\n    reading.bar = Math.trunc(reading.bar * .02953 * 100) / 100;\n    // convert dew point from Celsius to Fahrenheit and truncate\n    reading.dew = Math.trunc(((reading.dew * 1.8) + 32.0) * 100) / 100;\n\n    // rename gases\n    reading.reducing = reading.gas_red;\n    reading.oxidizing = reading.gas_oxi;\n    reading.ammonia = reading.gas_nh3;\n    delete reading.gas_red;\n    delete reading.gas_oxi;\n    delete reading.gas_nh3;\n}\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 470,
+        "y": 560,
+        "wires": [
+            [
+                "7f10fd34de52fe76",
+                "41438b8c4db6f181",
+                "736bfa41fb673d5b"
+            ]
+        ]
+    },
+    {
+        "id": "41438b8c4db6f181",
+        "type": "ui-chart",
+        "z": "aqi_tab",
+        "group": "7631b67ce09e7d7f",
+        "name": " Particulate Matter - PM.01, PM2.5, PM1.0 in ug/m3",
+        "label": "",
+        "order": 1,
+        "chartType": "line",
+        "category": "[\"pm01\", \"pm025\", \"pm10\"]",
+        "categoryType": "json",
+        "xAxisLabel": "Time of Day",
+        "xAxisProperty": "entryDateTime",
+        "xAxisPropertyType": "property",
+        "xAxisType": "time",
+        "xAxisFormat": "",
+        "xAxisFormatType": "{HH}:{mm}",
+        "xmin": "",
+        "xmax": "",
+        "yAxisLabel": "Particulate Matter (ug/m3)",
+        "yAxisProperty": "aqi",
+        "yAxisPropertyType": "property",
+        "ymin": "",
+        "ymax": "",
+        "bins": "",
+        "action": "replace",
+        "stackSeries": false,
+        "pointShape": "false",
+        "pointRadius": 4,
+        "showLegend": true,
+        "removeOlder": "24",
+        "removeOlderUnit": "3600",
+        "removeOlderPoints": "300",
+        "colors": [
+            "#0095ff",
+            "#ff7f0e",
+            "#2ca02c",
+            "#d62728",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000"
+        ],
+        "textColor": [
+            "#666666"
+        ],
+        "textColorDefault": true,
+        "gridColor": [
+            "#e5e5e5"
+        ],
+        "gridColorDefault": true,
+        "width": "6",
+        "height": "10",
+        "className": "section-title",
+        "interpolation": "smooth",
+        "x": 990,
+        "y": 640,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "736bfa41fb673d5b",
+        "type": "ui-chart",
+        "z": "aqi_tab",
+        "group": "136c9b14349854c8",
+        "name": "Gases",
+        "label": "Reducing gases (e.g. H2, CO), Oxidizing gases (e.g. CL2, N2O), Ammonia",
+        "order": 1,
+        "chartType": "line",
+        "category": "[\"reducing\", \"oxidizing\", \"ammonia\"]",
+        "categoryType": "json",
+        "xAxisLabel": "Time of Day",
+        "xAxisProperty": "entryDateTime",
+        "xAxisPropertyType": "property",
+        "xAxisType": "time",
+        "xAxisFormat": "",
+        "xAxisFormatType": "{HH}:{mm}",
+        "xmin": "",
+        "xmax": "",
+        "yAxisLabel": "Gases (ppm)",
+        "yAxisProperty": "aqi",
+        "yAxisPropertyType": "property",
+        "ymin": "",
+        "ymax": "",
+        "bins": "",
+        "action": "replace",
+        "stackSeries": false,
+        "pointShape": "false",
+        "pointRadius": 4,
+        "showLegend": true,
+        "removeOlder": "24",
+        "removeOlderUnit": "3600",
+        "removeOlderPoints": "300",
+        "colors": [
+            "#0095ff",
+            "#ff7f0e",
+            "#2ca02c",
+            "#d62728",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000"
+        ],
+        "textColor": [
+            "#666666"
+        ],
+        "textColorDefault": true,
+        "gridColor": [
+            "#e5e5e5"
+        ],
+        "gridColorDefault": true,
+        "width": "6",
+        "height": "10",
+        "className": "section-title",
+        "interpolation": "smooth",
+        "x": 850,
+        "y": 700,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "3a8ecccee07b0c07",
         "type": "debug",
         "z": "aqi_tab",
-        "g": "1b324a496646fe64",
-        "name": "debug 1",
-        "active": true,
+        "name": "AQ entries",
+        "active": false,
         "tosidebar": true,
         "console": false,
         "tostatus": false,
-        "complete": "false",
+        "complete": "payload",
+        "targetType": "msg",
         "statusVal": "",
         "statusType": "auto",
-        "x": 660,
-        "y": 500,
+        "x": 1190,
+        "y": 340,
         "wires": []
     },
     {
