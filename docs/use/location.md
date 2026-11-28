@@ -259,7 +259,7 @@ Only the place in use can be switched. When you deploy another place, the device
 
 At the place in use, with the choice on, the device starts a picture for a camera whose entry is on when:
 
-* **You deploy the place.** A new place starts one for every camera. Deploying the place that is already in use starts one for each camera whose heading changed. Ticking the box for the place already in use counts as turning it on.
+* **You deploy the place.** Deploying a place other than the one in use, one deployed before included, starts one for every camera. Deploying the place that is already in use starts one for each camera whose heading changed. Ticking the box for the place already in use counts as turning it on.
 * **You turn it on.** Every camera that is on gets one.
 * **You save a camera's mounting** with a different heading, tilt, height, distance, or mount. If you answered "No, it is where it was. I measured it better." to [Did the unit move or turn?](#did-the-unit-move-or-turn), the view is the same and nothing starts.
 * **A camera's setup changes in Frigate.** Each change that opens a new row in the camera's [setup history](../data-and-payloads/setup-history.md) starts one, within a few minutes.
@@ -284,7 +284,7 @@ The page doesn't refresh itself. Load it again to see a waiting picture turn int
 #### When it is taken
 
 1. **10 minutes after the last change.** The device then asks Frigate whether it is tracking a person, takes the two pictures, and asks again, as [the dialog on the Cameras page does](cameras.md#the-people-check).
-2. **Once nobody is in view.** With a person in view, the device throws the two pictures away and tries again in 5 minutes. After an hour of that, it stores the next pair whatever it shows, marked as having a person.
+2. **Once nobody is in view.** With a person in view, the device throws the two pictures away and tries again in 5 minutes. After an hour of that, it stores the next pair whatever it shows, with the mark that pair gets.
 3. **When the camera sends nothing,** or the device is at its limit, it tries again every 5 minutes. After a day of that it gives up: the picture stays in the list of what waits, tries no more, and the Status page says so. Any new change at that camera starts it again.
 4. **Again in daylight.** A picture stored before 10:00 or from 14:00 on is taken again between 10:00 and 14:00 in the [place's time zone](#set-the-places-time-zone), or the unit's clock's when the place has none. With neither readable there is no second round. The device looks every 5 minutes and, in the window:
     * a pair with nobody in view replaces the picture;
