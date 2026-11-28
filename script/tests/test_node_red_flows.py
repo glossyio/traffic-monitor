@@ -55,7 +55,7 @@ def test_database_download_tars_a_copy():
     assert (copy["type"], copy["sqlquery"], copy["mydb"]) == ("sqlite", "msg.topic", "2f60c1ab30a6fc8f")
     assert "VACUUM INTO" in one("copy database first?")["func"]
     assert set(one("catch database copy")["scope"]) == {copy["id"], one("copy database first?")["id"],
-                                                        one("write exact locations into the copy")["id"]}
+                                                        one("write locations into the copy")["id"]}
 
 
 def test_the_control_app_names_the_database_as_the_download_flow_does():
@@ -127,7 +127,7 @@ def test_cancel_stops_a_database_download_during_the_copy():
     stop = by_name["stop if cancelled"]
     assert by_name["copy database for download"]["wires"] == [[stop["id"]]]
     assert stop["outputs"] == 2
-    assert stop["wires"][0] == [by_name["write exact locations into the copy"]["id"]]
+    assert stop["wires"][0] == [by_name["write locations into the copy"]["id"]]
     assert set(stop["wires"][1]) == {"8a12d83e700bcaa6", "9297900926075b54"}
     assert '(flow.get("downloadCancelCount") || 0) !== msg.cancelCountAtCopy' in stop["func"]
     assert "Date.now()" not in stop["func"]
@@ -201,8 +201,9 @@ SPACE_CHECK = textwrap.dedent(r"""
 
 
 @needs_node
-@pytest.mark.parametrize("name", ["tmdb.sqlite", "tmdb-exact-locations.sqlite"])
-def test_free_space_counts_an_earlier_copy_under_either_name(name):
+@pytest.mark.parametrize("name", ["tmdb.sqlite", "tmdb-no-locations.sqlite", "tmdb-approximate-locations.sqlite",
+                                  "tmdb-exact-locations.sqlite"])
+def test_free_space_counts_an_earlier_copy_under_any_name(name):
     """One earlier 3 GB copy is fully written and still streaming, and 4 GB is free: enough for this copy."""
     by_name, _ = _download_nodes()
     result = subprocess.run(["node", "-e", SPACE_CHECK], capture_output=True, text=True, timeout=30,
@@ -212,12 +213,15 @@ def test_free_space_counts_an_earlier_copy_under_either_name(name):
 
 
 @needs_node
-def test_starting_the_flows_drops_the_exact_location_lists():
+def test_starting_the_flows_drops_the_copy_requests():
+    """A ticket from before the flows restarted makes no copy: the requests kept under tickets and those claimed for
+    copies are dropped at start."""
     by_name, _ = _download_nodes()
     cleanup = by_name["remove database copies left by a restart"]
-    result = run_functions([(cleanup, {})], flow={"exactCopyPlaces": {"/db/snapshot/x1": [PLACE]}},
-                           context={"exact_copies": {TICKET: {"places": [PLACE], "expires": time.time() * 1000 + 60000}}})
-    assert result["flow"]["exactCopyPlaces"] == {} and result["global"]["exact_copies"] == {}
+    claimed = {"location": "exact", "rounded_rows": True, "places": [PLACE]}
+    result = run_functions([(cleanup, {})], flow={"copyRequests": {"/db/snapshot/x1": claimed}},
+                           context={"database_copies": {TICKET: held_request()}})
+    assert result["flow"]["copyRequests"] == {} and result["global"]["database_copies"] == {}
     assert "45.52252" not in json.dumps(result["results"])
 
 
@@ -315,7 +319,7 @@ for (const step of input.steps) {
     const keys = payload !== null && typeof payload === "object" && !Array.isArray(payload) ? Object.keys(payload) : null;
     results.push({ result: result === undefined ? null : result, logged, keys });
 }
-// Ends the process itself once the output is written: a function's pending timer (the exact-copy list's ten
+// Ends the process itself once the output is written: a function's pending timer (a database copy request's ten
 // minutes) must not hold a test for as long as the timer.
 process.stdout.write(JSON.stringify({ results, global: store, flow: flowStore }), () => process.exit(0));
 """
@@ -2391,13 +2395,13 @@ TM_INTERNAL_PATHS = {"/tm-internal/status", "/tm-internal/deployments", "/tm-int
                      "/tm-internal/surveys/:id/events",
                      "/tm-internal/surveys/:id/location", "/tm-internal/deployments/:id/heading",
                      "/tm-internal/deployments/:id/mounting", "/tm-internal/surveys/:id/recorded",
-                     "/tm-internal/surveys/:id/timezone", "/tm-internal/database/exact-copy",
+                     "/tm-internal/surveys/:id/timezone", "/tm-internal/database/copy",
                      "/tm-internal/setup", "/tm-internal/cameras/:key/objects"}
 TM_INTERNAL_METHODS = {"/tm-internal/status": "get", "/tm-internal/deployments": "get",
                        "/tm-internal/surveys/usage": "get", "/tm-internal/surveys/:id/events": "get",
                        "/tm-internal/surveys/:id/location": "post", "/tm-internal/deployments/:id/heading": "post",
                        "/tm-internal/deployments/:id/mounting": "post", "/tm-internal/surveys/:id/recorded": "get",
-                       "/tm-internal/surveys/:id/timezone": "post", "/tm-internal/database/exact-copy": "post",
+                       "/tm-internal/surveys/:id/timezone": "post", "/tm-internal/database/copy": "post",
                        "/tm-internal/setup": "post", "/tm-internal/cameras/:key/objects": "get"}
 RECORDED_SQL = (
     "SELECT d.id AS id, CASE d.sensorType WHEN 'cameras' THEN EXISTS (SELECT 1 FROM events WHERE deployment_id = d.id) "
@@ -2429,7 +2433,7 @@ VALIDATORS = {"/tm-internal/deployments": "tm-internal: validate survey query",
               "/tm-internal/surveys/:id/recorded": "tm-internal: validate recorded path",
               "/tm-internal/surveys/:id/timezone": "tm-internal: validate timezone correction",
               "/tm-internal/surveys/:id/events": "tm-internal: validate survey path",
-              "/tm-internal/database/exact-copy": "tm-internal: validate exact copy",
+              "/tm-internal/database/copy": "tm-internal: validate database copy",
               "/tm-internal/setup": "tm-internal: validate setup",
               "/tm-internal/cameras/:key/objects": "tm-internal: validate objects path"}
 # A refusal's status: the response node's own, or "" where the validator sets msg.statusCode (setup answers 400 or 503)
@@ -2903,77 +2907,118 @@ def test_the_objects_functions_log_nothing():
 
 TICKET = "0123456789abcdef0123456789abcdef"
 PLACE = {"survey_id": "3f9a1c2e-si", "lat": 45.52252, "lon": -122.6912}
+# An approximate place as the control app hands it over: the size-4 area of the docs' example point
+AREA_PLACE = {"survey_id": "3f9a1c2e-si", "lat": 45.5225, "lon": -122.6925, "radius_m": 340}
+# The size-32 area of the same point, for an approximate copy whose rows are emptied
+WIDE_PLACE = {"survey_id": "3f9a1c2e-si", "lat": 45.535, "lon": -122.695, "radius_m": 2719}
+NONE_BODY = {"ticket": TICKET, "location": "none", "rounded_rows": False, "places": []}
+APPROXIMATE_BODY = {"ticket": TICKET, "location": "approximate", "rounded_rows": True, "places": [AREA_PLACE]}
+EXACT_BODY = {"ticket": TICKET, "location": "exact", "rounded_rows": True, "places": [PLACE]}
+COPY_VALIDATOR = "tm-internal: validate database copy"
 
 
-def exact_copy_msg(body):
+def copy_msg(body):
     return {"req": {}, "payload": body}
+
+
+def copy_validator():
+    return named(json.loads(FLOWS.read_text()), COPY_VALIDATOR)
 
 
 @needs_node
 @pytest.mark.parametrize("body, detail", [
-    ({"ticket": TICKET, "places": [PLACE]}, None),
-    ({"ticket": TICKET.upper(), "places": [PLACE]}, "ticket"),
-    ({"ticket": TICKET[:-1], "places": [PLACE]}, "ticket"),
-    ({"places": [PLACE]}, "ticket"),
-    ({"ticket": TICKET, "places": []}, "places"),
-    ({"ticket": TICKET, "places": "3f9a1c2e-si"}, "places"),
-    ({"ticket": TICKET, "places": [PLACE, PLACE]}, "places"),
-    ({"ticket": TICKET, "places": [{**PLACE, "lat": "45.52252"}]}, "places"),
-    ({"ticket": TICKET, "places": [{**PLACE, "lon": None}]}, "places"),
-    ({"ticket": TICKET, "places": [{**PLACE, "lat": 90.5}]}, "places"),
-    ({"ticket": TICKET, "places": [{**PLACE, "lon": -180.5}]}, "places"),
-    ({"ticket": TICKET, "places": [{**PLACE, "survey_id": "x' OR 1=1"}]}, "places"),
-    ({"ticket": TICKET, "places": [{**PLACE, "survey_id": "3F9A1C2E-si"}]}, "places"),
-    ({"ticket": TICKET, "places": ["3f9a1c2e-si"]}, "places"),
+    (NONE_BODY, None),
+    (APPROXIMATE_BODY, None),
+    ({**APPROXIMATE_BODY, "rounded_rows": False}, None),
+    ({**APPROXIMATE_BODY, "places": []}, None),
+    ({**APPROXIMATE_BODY, "places": [{**AREA_PLACE, "radius_m": 1}]}, None),
+    ({**APPROXIMATE_BODY, "places": [{**AREA_PLACE, "radius_m": 5000}]}, None),
+    (EXACT_BODY, None),
+    ({**EXACT_BODY, "ticket": TICKET.upper()}, "ticket"),
+    ({**EXACT_BODY, "ticket": TICKET[:-1]}, "ticket"),
+    ({key: value for key, value in EXACT_BODY.items() if key != "ticket"}, "ticket"),
     ("ticket=x", "ticket"),
+    ({**EXACT_BODY, "location": "rounded"}, "location"),
+    ({**EXACT_BODY, "location": "Exact"}, "location"),
+    ({key: value for key, value in EXACT_BODY.items() if key != "location"}, "location"),
+    ({**NONE_BODY, "places": [PLACE]}, "places"),
+    ({key: value for key, value in NONE_BODY.items() if key != "places"}, "places"),
+    ({**NONE_BODY, "rounded_rows": True}, "rounded_rows"),
+    ({**APPROXIMATE_BODY, "places": [{**AREA_PLACE, "radius_m": 0}]}, "places"),
+    ({**APPROXIMATE_BODY, "places": [{**AREA_PLACE, "radius_m": 5001}]}, "places"),
+    ({**APPROXIMATE_BODY, "places": [{**AREA_PLACE, "radius_m": 1.5}]}, "places"),
+    ({**APPROXIMATE_BODY, "places": [{**AREA_PLACE, "radius_m": "340"}]}, "places"),
+    ({**APPROXIMATE_BODY, "places": [PLACE]}, "places"),
+    ({key: value for key, value in APPROXIMATE_BODY.items() if key != "rounded_rows"}, "rounded_rows"),
+    ({**APPROXIMATE_BODY, "rounded_rows": "false"}, "rounded_rows"),
+    ({**EXACT_BODY, "places": []}, "places"),
+    ({**EXACT_BODY, "rounded_rows": False}, "rounded_rows"),
+    ({**EXACT_BODY, "places": "3f9a1c2e-si"}, "places"),
+    ({**EXACT_BODY, "places": ["3f9a1c2e-si"]}, "places"),
+    ({**EXACT_BODY, "places": [PLACE, PLACE]}, "places"),
+    ({**APPROXIMATE_BODY, "places": [AREA_PLACE, AREA_PLACE]}, "places"),
+    ({**EXACT_BODY, "places": [{**PLACE, "lat": "45.52252"}]}, "places"),
+    ({**EXACT_BODY, "places": [{**PLACE, "lon": None}]}, "places"),
+    ({**EXACT_BODY, "places": [{**PLACE, "lat": 90.5}]}, "places"),
+    ({**EXACT_BODY, "places": [{**PLACE, "lon": -180.5}]}, "places"),
+    ({**EXACT_BODY, "places": [{**PLACE, "survey_id": "x' OR 1=1"}]}, "places"),
+    ({**EXACT_BODY, "places": [{**PLACE, "survey_id": "3F9A1C2E-si"}]}, "places"),
 ])
-def test_exact_copy_list_is_validated(body, detail):
-    validator = named(json.loads(FLOWS.read_text()), "tm-internal: validate exact copy")
-    [step] = run_functions([(validator, exact_copy_msg(body))])["results"]
+def test_copy_request_is_validated(body, detail):
+    [step] = run_functions([(copy_validator(), copy_msg(body))])["results"]
     passed, refused = step["result"]
+    assert step["logged"] == []
     if detail is None:
         assert refused is None
-        assert passed["exactCopy"] == {"ticket": TICKET, "places": [PLACE]}
+        assert passed["databaseCopy"] == body
         assert "payload" not in passed
         return
     assert passed is None
     assert refused["statusCode"] == 400 and refused["payload"] == bad_request(detail)
-    assert "45.52252" not in json.dumps(refused)
+    for value in ("45.52252", "122.6912", "45.5225", "122.6925"):
+        assert value not in json.dumps(refused)
 
 
 @needs_node
-@pytest.mark.parametrize("body", [{"ticket": TICKET, "places": [PLACE]}, {"ticket": "x", "places": [PLACE]}],
-                         ids=["passed", "refused"])
-def test_exact_copy_validator_leaves_no_request_body_on_either_output(body):
-    """The init-config tab's catch-all feeds a full-message debug node, so the posted list must not stay on msg.req."""
-    validator = named(json.loads(FLOWS.read_text()), "tm-internal: validate exact copy")
-    steps = [(validator, {"req": {"body": body, "headers": {}}, "payload": body}), (validator, {"payload": body})]
+@pytest.mark.parametrize("body", [EXACT_BODY, APPROXIMATE_BODY, {**EXACT_BODY, "ticket": "x"},
+                                  {**APPROXIMATE_BODY, "rounded_rows": None}],
+                         ids=["exact-passed", "approximate-passed", "exact-refused", "approximate-refused"])
+def test_copy_validator_leaves_no_request_body_on_either_output(body):
+    """The init-config tab's catch-all feeds a full-message debug node, so the posted request must not stay on msg.req."""
+    steps = [(copy_validator(), {"req": {"body": body, "headers": {}}, "payload": body}),
+             (copy_validator(), {"payload": body})]
     for step in run_functions(steps)["results"]:
         [output] = [msg for msg in step["result"] if msg is not None]
         assert "body" not in output.get("req", {})
-        # the list itself goes on to "keep exact copy list" in msg.exactCopy; nothing else on msg holds it
-        assert "45.52252" not in json.dumps({key: value for key, value in output.items() if key != "exactCopy"})
+        # passed on: no payload; refused: the payload is the 400's answer
+        assert ("payload" not in output) if "databaseCopy" in output else output["statusCode"] == 400
+        # the request itself goes on to "keep database copy request" in msg.databaseCopy; nothing else on msg holds it
+        rest = json.dumps({key: value for key, value in output.items() if key != "databaseCopy"})
+        assert "45.52" not in rest and "122.69" not in rest
 
 
 @needs_node
-def test_exact_copy_list_accepts_the_largest_list_and_refuses_one_more():
-    validator = named(json.loads(FLOWS.read_text()), "tm-internal: validate exact copy")
-
+@pytest.mark.parametrize("body", [EXACT_BODY, APPROXIMATE_BODY], ids=["exact", "approximate"])
+def test_copy_request_accepts_the_largest_list_and_refuses_one_more(body):
     def places(count):
-        return [{"survey_id": f"{n:08x}-si", "lat": 45.0, "lon": -122.0} for n in range(count)]
+        extra = {"radius_m": 680} if body["location"] == "approximate" else {}
+        return [{"survey_id": f"{n:08x}-si", "lat": 45.0, "lon": -122.0, **extra} for n in range(count)]
 
-    [ok, too_many] = run_functions([(validator, exact_copy_msg({"ticket": TICKET, "places": places(10000)})),
-                                    (validator, exact_copy_msg({"ticket": TICKET, "places": places(10001)}))])["results"]
-    assert ok["result"][1] is None and len(ok["result"][0]["exactCopy"]["places"]) == 10000
+    [ok, too_many] = run_functions([(copy_validator(), copy_msg({**body, "places": places(10000)})),
+                                    (copy_validator(), copy_msg({**body, "places": places(10001)}))])["results"]
+    assert ok["result"][1] is None and len(ok["result"][0]["databaseCopy"]["places"]) == 10000
     assert too_many["result"][0] is None and too_many["result"][1]["payload"] == bad_request("places")
 
 
 @needs_node
-def test_exact_copy_list_keeps_only_three_keys_per_place():
-    validator = named(json.loads(FLOWS.read_text()), "tm-internal: validate exact copy")
-    body = {"ticket": TICKET, "places": [{**PLACE, "description": "x"}]}
-    [step] = run_functions([(validator, exact_copy_msg(body))])["results"]
-    assert step["result"][0]["exactCopy"]["places"] == [PLACE]
+def test_copy_request_keeps_only_its_keys_per_place():
+    """An approximate place keeps four keys, an exact one three; the request keeps its own four."""
+    approximate = {**APPROXIMATE_BODY, "size": 4, "places": [{**AREA_PLACE, "description": "x"}]}
+    exact = {**EXACT_BODY, "places": [{**PLACE, "radius_m": 340, "description": "x"}]}
+    [first, second] = run_functions([(copy_validator(), copy_msg(approximate)),
+                                     (copy_validator(), copy_msg(exact))])["results"]
+    assert first["result"][0]["databaseCopy"] == APPROXIMATE_BODY
+    assert second["result"][0]["databaseCopy"] == EXACT_BODY
 
 
 DEVICE_FACTS = ["tm_version", "tm_commit", "frigate_version", "unit_system", "detector", "model_id", "model_file",
@@ -4848,31 +4893,45 @@ def test_status_answers_without_the_database_size(tmp_path, variable, exists, mo
 
 
 def keep_node():
-    return named(json.loads(FLOWS.read_text()), "tm-internal: keep exact copy list")
+    return named(json.loads(FLOWS.read_text()), "tm-internal: keep database copy request")
+
+
+def handed_over(ticket=TICKET, body=EXACT_BODY):
+    """The message the validator hands the keeper: the request under msg.databaseCopy."""
+    return {"databaseCopy": {**body, "ticket": ticket}}
+
+
+def held_request(body=EXACT_BODY, expires=None):
+    """A request as the keeper holds it in database_copies, under its ticket."""
+    entry = {key: body[key] for key in ("location", "rounded_rows", "places")}
+    return {**entry, "expires": time.time() * 1000 + 60000 if expires is None else expires}
 
 
 @needs_node
-def test_keep_stores_the_list_for_ten_minutes_and_answers_204():
+@pytest.mark.parametrize("body", [NONE_BODY, APPROXIMATE_BODY, EXACT_BODY], ids=["none", "approximate", "exact"])
+def test_keep_stores_the_request_for_ten_minutes_and_answers_204(body):
     before = time.time() * 1000
-    result = run_functions([(keep_node(), {"exactCopy": {"ticket": TICKET, "places": [PLACE]}})])
+    result = run_functions([(keep_node(), handed_over(body=body))])
     [step] = result["results"]
-    kept = result["global"]["exact_copies"][TICKET]
-    assert kept["places"] == [PLACE]
+    kept = result["global"]["database_copies"][TICKET]
+    assert set(kept) == {"location", "rounded_rows", "places", "expires"}
+    assert (kept["location"], kept["rounded_rows"], kept["places"]) == (
+        body["location"], body["rounded_rows"], body["places"])
     assert 595000 <= kept["expires"] - before <= 605000
     msg = step["result"]
-    assert msg["statusCode"] == 204 and msg["payload"] == "" and "exactCopy" not in msg
-    assert "45.52252" not in json.dumps(msg)
+    assert msg["statusCode"] == 204 and msg["payload"] == "" and "databaseCopy" not in msg
+    assert "45.52" not in json.dumps(msg)
     assert step["logged"] == []
 
 
 @needs_node
-def test_keep_drops_expired_lists_and_keeps_at_most_four():
+def test_keep_drops_expired_requests_and_keeps_at_most_four():
     now = time.time() * 1000
     old = "f" * 32
-    current = {f"{n:032x}": {"places": [PLACE], "expires": now + 100000 * (n + 1)} for n in range(1, 5)}
-    context = {"exact_copies": {old: {"places": [PLACE], "expires": now - 1000}, **current}}
-    result = run_functions([(keep_node(), {"exactCopy": {"ticket": TICKET, "places": [PLACE]}})], context=context)
-    kept = result["global"]["exact_copies"]
+    current = {f"{n:032x}": held_request(expires=now + 100000 * (n + 1)) for n in range(1, 5)}
+    context = {"database_copies": {old: held_request(expires=now - 1000), **current}}
+    result = run_functions([(keep_node(), handed_over())], context=context)
+    kept = result["global"]["database_copies"]
     soonest = f"{1:032x}"
     assert old not in kept and soonest not in kept
     assert len(kept) == 4 and TICKET in kept
@@ -4881,10 +4940,10 @@ def test_keep_drops_expired_lists_and_keeps_at_most_four():
 
 @needs_node
 def test_keep_replaces_a_ticket_it_already_holds():
-    now = time.time() * 1000
-    context = {"exact_copies": {TICKET: {"places": [], "expires": now + 1000}}}
-    result = run_functions([(keep_node(), {"exactCopy": {"ticket": TICKET, "places": [PLACE]}})], context=context)
-    assert result["global"]["exact_copies"][TICKET]["places"] == [PLACE]
+    context = {"database_copies": {TICKET: held_request(NONE_BODY)}}
+    result = run_functions([(keep_node(), handed_over())], context=context)
+    kept = result["global"]["database_copies"][TICKET]
+    assert (kept["location"], kept["places"]) == ("exact", [PLACE])
 
 
 def test_keep_sets_a_timer_that_matches_the_download_links_life():
@@ -4895,7 +4954,7 @@ def test_keep_sets_a_timer_that_matches_the_download_links_life():
 @needs_node
 def test_the_harness_ends_the_process_without_waiting_for_a_timer():
     started = time.monotonic()
-    run_functions([(keep_node(), {"exactCopy": {"ticket": TICKET, "places": [PLACE]}})])
+    run_functions([(keep_node(), handed_over())])
     assert time.monotonic() - started < 10
 
 
@@ -8523,18 +8582,35 @@ def test_at_most_twenty_stretches_are_left_out():
     assert radar_query({**STOP_TALLY, "stopped": stopped}).count("NOT") == 20
 
 
-# The exact locations for a database download: "Validate filenames, setup tar" claims the list for the request, and
-# "write exact locations into the copy" adds it to the throwaway copy, never to tmdb.sqlite.
+# A database download's copy, of one of three kinds: "Validate filenames, setup tar" claims the request for the
+# download, and "write locations into the copy" writes the kind into the throwaway copy, never into tmdb.sqlite.
 
-WRITER = "write exact locations into the copy"
+WRITER = "write locations into the copy"
 EXACT_NAME = "tmdb-exact-locations.sqlite"
-EXACT_FILES = "tmdb-exact-" + TICKET
+COPY_NAMES = {"none": "tmdb-no-locations.sqlite", "approximate": "tmdb-approximate-locations.sqlite",
+              "exact": EXACT_NAME}
+COPY_FILES = "tmdb-copy-" + TICKET
 LIVE_ROWS = [
     ("1-00000001-d", "3f9a1c2e-si", 45.5, -122.7, 1),
     ("1-00000002-d", "3f9a1c2e-si", None, None, None),
     ("1-00000003-d", "aaaaaaaa-si", 45.0, -122.0, 1),
     ("1-00000004-d", None, 45.0, -122.0, 2),
 ]
+COPY_ZONE = "America/Los_Angeles"
+
+
+def request(body):
+    """The request a copy claims: a body without its ticket."""
+    return {key: body[key] for key in ("location", "rounded_rows", "places")}
+
+
+EXACT_REQUEST = request(EXACT_BODY)
+APPROXIMATE_REQUEST = request(APPROXIMATE_BODY)
+NONE_REQUEST = request(NONE_BODY)
+WIDE_REQUEST = {"location": "approximate", "rounded_rows": False, "places": [WIDE_PLACE]}
+REQUESTS = {"none": NONE_REQUEST, "approximate": APPROXIMATE_REQUEST, "exact": EXACT_REQUEST,
+            "approximate-32": WIDE_REQUEST}
+EMPTIED = ["none", "approximate-32"]
 
 
 def writer_node():
@@ -8546,33 +8622,41 @@ def validate_node():
 
 
 def make_database(path, rows=LIVE_ROWS):
-    """A database with the schema and these deployment rows, as tmdb.sqlite is after a VACUUM INTO."""
+    """A database with the schema and these deployment rows, as tmdb.sqlite is after a VACUUM INTO. A row with a
+    survey has a time zone, which an emptied copy keeps."""
     import sqlite3
     path.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(path)
     db.executescript((FLOWS.parent.parent / "schema" / "schema.sql").read_text())
     for id_, survey_id, lat, lon, precision in rows:
-        db.execute("INSERT INTO deployment (id, survey_id, lat, lon, location_precision) VALUES (?, ?, ?, ?, ?)",
-                   (id_, survey_id, lat, lon, precision))
+        db.execute("INSERT INTO deployment (id, survey_id, lat, lon, location_precision, timezone) "
+                   "VALUES (?, ?, ?, ?, ?, ?)", (id_, survey_id, lat, lon, precision, COPY_ZONE if survey_id else None))
     db.commit()
     db.close()
 
 
-@pytest.fixture
-def exact_copy_files(tmp_path):
-    """A live database, its copy in a snapshot folder, and the writer's inputs for them."""
+def make_copy_files(tmp_path, rows=LIVE_ROWS):
     live = tmp_path / "tmdb.sqlite"
     snapshot = tmp_path / "snapshot" / "x1"
-    make_database(live)
-    make_database(snapshot / "tmdb.sqlite")
-    return {"live": live, "snapshot": snapshot, "copy": snapshot / EXACT_NAME,
-            "env": {"TM_DATABASE_PATH_TMDB": str(live)}}
+    make_database(live, rows)
+    make_database(snapshot / "tmdb.sqlite", rows)
+    return {"live": live, "snapshot": snapshot, "env": {"TM_DATABASE_PATH_TMDB": str(live)}}
 
 
-def run_writer(files, places=(PLACE,), msg=None, modules=("fs", "path", "sqlite"), snapshot=None):
+@pytest.fixture
+def copy_files(tmp_path):
+    """A live database, its copy in a snapshot folder, and the writer's inputs for them."""
+    return make_copy_files(tmp_path)
+
+
+def copy_of(files, kind):
+    return files["snapshot"] / COPY_NAMES[kind]
+
+
+def run_writer(files, request, msg=None, modules=("fs", "path", "sqlite"), snapshot=None):
     snapshot = str(snapshot or files["snapshot"])
-    flow = {"exactCopyPlaces": {snapshot: list(places)}}
-    msg = {"snapshot": snapshot, "exactCopy": True} if msg is None else msg
+    flow = {"copyRequests": {snapshot: request}}
+    msg = {"snapshot": snapshot, "copyKind": request["location"]} if msg is None else msg
     result = run_functions([(writer_node(), msg)], env=files["env"], flow=flow, modules=modules)
     return result["results"][0], result["flow"]
 
@@ -8586,73 +8670,200 @@ def query(path, sql):
         db.close()
 
 
+def tables(path):
+    return sorted(row[0] for row in query(path, "SELECT name FROM sqlite_master WHERE type IN ('table', 'view')"))
+
+
 DEPLOYMENT_SQL = "SELECT * FROM deployment ORDER BY id"
 
 
 @needs_node_sqlite
-def test_exact_writer_adds_the_lookup_table_and_leaves_deployment_alone(exact_copy_files):
-    files = exact_copy_files
+def test_exact_writer_adds_the_lookup_table_and_leaves_deployment_alone(copy_files):
+    files = copy_files
     before = query(files["snapshot"] / "tmdb.sqlite", DEPLOYMENT_SQL)
-    step, flow = run_writer(files)
-    assert step["logged"] == [] and step["result"]["exactCopy"] is True
+    step, flow = run_writer(files, EXACT_REQUEST)
+    copy = copy_of(files, "exact")
+    assert step["logged"] == [] and step["result"]["copyKind"] == "exact"
     assert sorted(path.name for path in files["snapshot"].iterdir()) == [EXACT_NAME]
-    assert query(files["copy"], DEPLOYMENT_SQL) == before
-    assert query(files["copy"], "SELECT * FROM survey_exact_location") == [("3f9a1c2e-si", 45.52252, -122.6912)]
-    assert query(files["copy"], "SELECT id, exact_lat, exact_lon FROM deployment_exact ORDER BY id") == [
+    assert query(copy, DEPLOYMENT_SQL) == before
+    assert query(copy, "SELECT * FROM survey_exact_location") == [("3f9a1c2e-si", 45.52252, -122.6912)]
+    assert query(copy, "SELECT id, exact_lat, exact_lon FROM deployment_exact ORDER BY id") == [
         ("1-00000001-d", 45.52252, -122.6912), ("1-00000002-d", 45.52252, -122.6912),
         ("1-00000003-d", None, None), ("1-00000004-d", None, None)]
-    columns = [row[1] for row in query(files["copy"], "PRAGMA table_info(deployment)")]
-    view = [row[1] for row in query(files["copy"], "PRAGMA table_info(deployment_exact)")]
+    columns = [row[1] for row in query(copy, "PRAGMA table_info(deployment)")]
+    view = [row[1] for row in query(copy, "PRAGMA table_info(deployment_exact)")]
     assert view == columns + ["exact_lat", "exact_lon"]
-    assert query(files["copy"], "SELECT id, lat, lon, location_precision FROM deployment ORDER BY id") == [
+    assert query(copy, "SELECT id, lat, lon, location_precision FROM deployment ORDER BY id") == [
         (id_, lat, lon, precision) for id_, _, lat, lon, precision in LIVE_ROWS]
-    assert query(files["copy"], "PRAGMA integrity_check") == [("ok",)]
-    assert flow["exactCopyPlaces"] == {}
+    assert "survey_approximate_location" not in tables(copy)
+    assert query(copy, "PRAGMA integrity_check") == [("ok",)]
+    assert flow["copyRequests"] == {}
 
 
 @needs_node_sqlite
-def test_exact_writer_leaves_out_a_place_the_database_never_names(exact_copy_files):
-    files = exact_copy_files
+def test_exact_writer_leaves_out_a_place_the_database_never_names(copy_files):
+    files = copy_files
     never = {"survey_id": "bbbbbbbb-si", "lat": 45.0, "lon": -122.0}
-    step, _ = run_writer(files, places=[PLACE, never])
+    step, _ = run_writer(files, {**EXACT_REQUEST, "places": [PLACE, never]})
     assert step["logged"] == []
-    assert query(files["copy"], "SELECT survey_id FROM survey_exact_location") == [("3f9a1c2e-si",)]
+    assert query(copy_of(files, "exact"), "SELECT survey_id FROM survey_exact_location") == [("3f9a1c2e-si",)]
 
 
 @needs_node_sqlite
-def test_exact_writer_never_touches_the_live_database(exact_copy_files):
+def test_approximate_writer_adds_its_table_and_view_and_leaves_deployment_alone(copy_files):
+    files = copy_files
+    step, flow = run_writer(files, APPROXIMATE_REQUEST)
+    copy = copy_of(files, "approximate")
+    assert step["logged"] == [] and step["result"]["copyKind"] == "approximate"
+    assert sorted(path.name for path in files["snapshot"].iterdir()) == [COPY_NAMES["approximate"]]
+    assert query(copy, "SELECT * FROM survey_approximate_location") == [("3f9a1c2e-si", 45.5225, -122.6925, 340)]
+    table = query(copy, "PRAGMA table_info(survey_approximate_location)")
+    assert [(row[1], row[2], row[3], row[5]) for row in table] == [
+        ("survey_id", "TEXT", 0, 1), ("lat", "REAL", 1, 0), ("lon", "REAL", 1, 0), ("radius_m", "INTEGER", 1, 0)]
+    assert query(copy, "SELECT id, approximate_lat, approximate_lon, approximate_radius_m FROM deployment_approximate "
+                       "ORDER BY id") == [
+        ("1-00000001-d", 45.5225, -122.6925, 340), ("1-00000002-d", 45.5225, -122.6925, 340),
+        ("1-00000003-d", None, None, None), ("1-00000004-d", None, None, None)]
+    columns = [row[1] for row in query(copy, "PRAGMA table_info(deployment)")]
+    view = [row[1] for row in query(copy, "PRAGMA table_info(deployment_approximate)")]
+    assert view == columns + ["approximate_lat", "approximate_lon", "approximate_radius_m"]
+    assert query(copy, DEPLOYMENT_SQL) == query(files["live"], DEPLOYMENT_SQL)
+    assert "survey_exact_location" not in tables(copy)
+    assert query(copy, "PRAGMA integrity_check") == [("ok",)]
+    assert flow["copyRequests"] == {}
+
+
+@needs_node_sqlite
+def test_approximate_writer_leaves_out_a_place_the_database_never_names(copy_files):
+    files = copy_files
+    never = {"survey_id": "bbbbbbbb-si", "lat": 45.0, "lon": -122.0, "radius_m": 680}
+    step, _ = run_writer(files, {**APPROXIMATE_REQUEST, "places": [AREA_PLACE, never]})
+    assert step["logged"] == []
+    assert query(copy_of(files, "approximate"), "SELECT survey_id FROM survey_approximate_location") == [
+        ("3f9a1c2e-si",)]
+
+
+@needs_node_sqlite
+def test_an_approximate_copy_with_no_place_is_the_database_as_it_is_with_an_empty_table(copy_files):
+    files = copy_files
+    step, _ = run_writer(files, {**APPROXIMATE_REQUEST, "places": []})
+    copy = copy_of(files, "approximate")
+    assert step["logged"] == []
+    assert query(copy, "SELECT * FROM survey_approximate_location") == []
+    assert query(copy, DEPLOYMENT_SQL) == query(files["live"], DEPLOYMENT_SQL)
+
+
+@needs_node_sqlite
+@pytest.mark.parametrize("kind", EMPTIED)
+def test_a_copy_without_rounded_rows_empties_every_deployment_row(copy_files, kind):
     import hashlib
-    files = exact_copy_files
-    before = hashlib.sha256(files["live"].read_bytes()).hexdigest()
-    run_writer(files)
-    assert hashlib.sha256(files["live"].read_bytes()).hexdigest() == before
-    assert [row[0] for row in query(files["live"], "SELECT name FROM sqlite_master WHERE name LIKE '%exact%'")] == []
+    files = copy_files
+    live_before = hashlib.sha256(files["live"].read_bytes()).hexdigest()
+    columns = [row[1] for row in query(files["live"], "PRAGMA table_info(deployment)")]
+    emptied = {columns.index(name) for name in ("lat", "lon", "location_precision")}
+    expected = [tuple(None if n in emptied else value for n, value in enumerate(row))
+                for row in query(files["live"], DEPLOYMENT_SQL)]
+    step, flow = run_writer(files, REQUESTS[kind])
+    copy = files["snapshot"] / COPY_NAMES[REQUESTS[kind]["location"]]
+    assert step["logged"] == [] and step["result"]["copyKind"] == REQUESTS[kind]["location"]
+    assert sorted(path.name for path in files["snapshot"].iterdir()) == [copy.name]
+    assert query(copy, DEPLOYMENT_SQL) == expected
+    assert query(copy, "SELECT survey_id, timezone FROM deployment ORDER BY id") == [
+        (survey_id, COPY_ZONE if survey_id else None) for _, survey_id, *_ in LIVE_ROWS]
+    assert query(copy, "SELECT COUNT(*) FROM deployment WHERE lat IS NOT NULL OR lon IS NOT NULL "
+                       "OR location_precision IS NOT NULL") == [(0,)]
+    if kind == "approximate-32":
+        assert query(copy, "SELECT * FROM survey_approximate_location") == [("3f9a1c2e-si", 45.535, -122.695, 2719)]
+    assert query(copy, "PRAGMA integrity_check") == [("ok",)]
+    assert hashlib.sha256(files["live"].read_bytes()).hexdigest() == live_before
+    assert flow["copyRequests"] == {}
 
 
 @needs_node_sqlite
-def test_exact_writer_refuses_the_live_database_and_a_folder_outside_snapshot(tmp_path):
+def test_a_none_copy_adds_no_table(copy_files):
+    files = copy_files
+    before = tables(files["snapshot"] / "tmdb.sqlite")
+    step, _ = run_writer(files, NONE_REQUEST)
+    assert step["logged"] == []
+    assert tables(copy_of(files, "none")) == before
+
+
+# Rows as tmdb stores them from now on, two decimal places: enough of them to fill several pages
+STORED_ROWS = [(f"1-{n:08x}-d", "3f9a1c2e-si", 45.52, -122.69, 2) for n in range(300)]
+
+
+@needs_node_sqlite
+@pytest.mark.parametrize("kind", EMPTIED)
+def test_an_emptied_copy_holds_no_coordinate_in_its_bytes(tmp_path, kind):
+    """Review Focus 5: the stored latitude and longitude are nowhere in the file once the rows are emptied, free
+    space included."""
+    import struct
+    files = make_copy_files(tmp_path, STORED_ROWS)
+    lat, lon = struct.pack(">d", 45.52), struct.pack(">d", -122.69)
+    before = (files["snapshot"] / "tmdb.sqlite").read_bytes()
+    assert lat in before and lon in before
+    step, _ = run_writer(files, REQUESTS[kind])
+    assert step["logged"] == []
+    [copy] = list(files["snapshot"].iterdir())
+    after = copy.read_bytes()
+    assert lat not in after and lon not in after
+    assert query(copy, "SELECT COUNT(*) FROM deployment WHERE survey_id = '3f9a1c2e-si'") == [(300,)]
+
+
+def test_the_writer_turns_secure_delete_on_before_it_empties_rows():
+    """Decision 9: SQLite zeroes what it frees only with secure_delete on, and the setting must be on before the
+    transaction that empties the rows."""
+    code = writer_node()["func"]
+    secure = code.index('db.exec("PRAGMA secure_delete = ON")')
+    begin = code.index('db.exec("BEGIN IMMEDIATE")')
+    empty = code.index("UPDATE deployment SET lat = NULL, lon = NULL, location_precision = NULL")
+    assert secure < begin < empty < code.index('db.exec("COMMIT")')
+    assert code.count("BEGIN IMMEDIATE") == 1 and code.count("secure_delete") == 1
+
+
+@needs_node_sqlite
+@pytest.mark.parametrize("kind", sorted(REQUESTS))
+def test_the_writer_never_touches_the_live_database(copy_files, kind):
+    import hashlib
+    files = copy_files
+    before = hashlib.sha256(files["live"].read_bytes()).hexdigest()
+    names = tables(files["live"])
+    step, _ = run_writer(files, REQUESTS[kind])
+    assert step["logged"] == []
+    assert hashlib.sha256(files["live"].read_bytes()).hexdigest() == before
+    assert tables(files["live"]) == names
+
+
+@needs_node_sqlite
+@pytest.mark.parametrize("kind", sorted(REQUESTS))
+def test_the_writer_refuses_the_live_database_and_a_folder_outside_snapshot(tmp_path, kind):
     # (a) the live database is the very file under snapshot/x1
     inside = tmp_path / "snapshot" / "x1"
     make_database(inside / "tmdb.sqlite")
-    files = {"snapshot": inside, "copy": inside / EXACT_NAME, "env": {"TM_DATABASE_PATH_TMDB": str(inside / "tmdb.sqlite")}}
-    step, _ = run_writer(files)
+    rows = query(inside / "tmdb.sqlite", DEPLOYMENT_SQL)
+    names = tables(inside / "tmdb.sqlite")
+    files = {"snapshot": inside, "env": {"TM_DATABASE_PATH_TMDB": str(inside / "tmdb.sqlite")}}
+    step, _ = run_writer(files, REQUESTS[kind])
     assert step["result"] is None and [level for level, *_ in step["logged"]] == ["error"]
-    assert query(inside / "tmdb.sqlite", "SELECT name FROM sqlite_master WHERE name = 'survey_exact_location'") == []
-    assert not (inside / EXACT_NAME).exists()
+    assert step["logged"][0][1].startswith("database copy: ")
+    assert tables(inside / "tmdb.sqlite") == names and query(inside / "tmdb.sqlite", DEPLOYMENT_SQL) == rows
+    assert [path.name for path in inside.iterdir()] == ["tmdb.sqlite"]
     # (b) a folder that isn't under a folder named snapshot
     live = tmp_path / "tmdb.sqlite"
     make_database(live)
     elsewhere = tmp_path / "elsewhere" / "x1"
     make_database(elsewhere / "tmdb.sqlite")
     files = {"snapshot": elsewhere, "env": {"TM_DATABASE_PATH_TMDB": str(live)}}
-    step, _ = run_writer(files)
+    step, _ = run_writer(files, REQUESTS[kind])
     assert step["result"] is None and [level for level, *_ in step["logged"]] == ["error"]
-    assert query(elsewhere / "tmdb.sqlite", "SELECT name FROM sqlite_master WHERE name = 'survey_exact_location'") == []
-    assert not (elsewhere / EXACT_NAME).exists()
+    assert step["logged"][0][1].startswith("database copy: ")
+    assert tables(elsewhere / "tmdb.sqlite") == names and query(elsewhere / "tmdb.sqlite", DEPLOYMENT_SQL) == rows
+    assert [path.name for path in elsewhere.iterdir()] == ["tmdb.sqlite"]
 
 
 @needs_node_sqlite
-def test_a_failed_rewrite_is_caught_and_removes_the_copy(tmp_path):
+@pytest.mark.parametrize("kind", sorted(REQUESTS))
+def test_a_failed_rewrite_is_caught_and_removes_the_copy(tmp_path, kind):
     import sqlite3
     live = tmp_path / "tmdb.sqlite"
     make_database(live)
@@ -8663,11 +8874,13 @@ def test_a_failed_rewrite_is_caught_and_removes_the_copy(tmp_path):
     db.commit()
     db.close()
     files = {"snapshot": snapshot, "env": {"TM_DATABASE_PATH_TMDB": str(live)}}
-    step, _ = run_writer(files)
+    step, _ = run_writer(files, REQUESTS[kind])
     assert step["result"] is None and [level for level, *_ in step["logged"]] == ["error"]
-    assert "45.52252" not in json.dumps(step) and "122.6912" not in json.dumps(step)
-    assert not (snapshot / EXACT_NAME).exists()
-    assert query(snapshot / "tmdb.sqlite", "SELECT name FROM sqlite_master WHERE name LIKE '%exact%'") == []
+    text = json.dumps(step)
+    for value in ("45.52", "122.69", "45.53", "2719", "340"):
+        assert value not in text
+    assert [path.name for path in snapshot.iterdir()] == ["tmdb.sqlite"]
+    assert tables(snapshot / "tmdb.sqlite") == ["other"]
     # The error reaches "catch database copy", and "database copy failed" removes the whole folder
     by_name, _ = _download_nodes()
     assert set(by_name["catch database copy"]["scope"]) == {
@@ -8677,22 +8890,22 @@ def test_a_failed_rewrite_is_caught_and_removes_the_copy(tmp_path):
 
 
 @needs_node
-def test_exact_writer_fails_closed_without_sqlite(tmp_path):
+def test_the_writer_fails_closed_without_sqlite(tmp_path):
     snapshot = tmp_path / "snapshot" / "x1"
     snapshot.mkdir(parents=True)
     (snapshot / "tmdb.sqlite").write_bytes(b"")
     files = {"snapshot": snapshot, "env": {"TM_DATABASE_PATH_TMDB": str(tmp_path / "tmdb.sqlite")}}
-    step, flow = run_writer(files, modules=("fs", "path"))
+    step, flow = run_writer(files, NONE_REQUEST, modules=("fs", "path"))
     assert step["result"] is None
     [(level, text, with_msg)] = step["logged"]
-    assert (level, with_msg) == ("error", True) and text.startswith("exact copy: ")
+    assert (level, with_msg) == ("error", True) and text.startswith("database copy: ")
     assert [path.name for path in snapshot.iterdir()] == ["tmdb.sqlite"]
-    assert flow["exactCopyPlaces"] == {}
+    assert flow["copyRequests"] == {}
 
 
 @needs_node
-def test_exact_writer_passes_other_downloads_through():
-    flow = {"exactCopyPlaces": {"/db/snapshot/other": [PLACE]}}
+def test_the_writer_passes_other_downloads_through():
+    flow = {"copyRequests": {"/db/snapshot/other": EXACT_REQUEST}}
     msg = {"snapshot": "/db/snapshot/x1", "tarArgs": " -C /db/snapshot/x1 -- tmdb.sqlite"}
     result = run_functions([(writer_node(), dict(msg))], flow=flow)
     assert result["results"][0]["result"] == msg and result["results"][0]["logged"] == []
@@ -8700,123 +8913,163 @@ def test_exact_writer_passes_other_downloads_through():
 
 
 @needs_node
-def test_exact_writer_refuses_a_copy_with_no_list(tmp_path):
+def test_the_writer_refuses_a_copy_with_no_request(tmp_path):
     files = {"snapshot": tmp_path / "snapshot" / "x1", "env": {}}
-    result = run_functions([(writer_node(), {"snapshot": str(files["snapshot"]), "exactCopy": True})],
-                           modules=("fs", "path", "sqlite"), flow={"exactCopyPlaces": {}})
+    result = run_functions([(writer_node(), {"snapshot": str(files["snapshot"]), "copyKind": "none"})],
+                           modules=("fs", "path", "sqlite"), flow={"copyRequests": {}})
     [step] = result["results"]
-    assert step["result"] is None and step["logged"][0][1].startswith("exact copy: ")
+    assert step["result"] is None and step["logged"][0][1].startswith("database copy: ")
 
 
-def claim(entry, files=EXACT_FILES, steps=1, flow=None):
-    """Run "Validate filenames, setup tar" steps times on a request for files, with this exact_copies entry."""
-    context = {"exact_copies": {} if entry is None else {TICKET: entry}}
+@needs_node_sqlite
+@pytest.mark.parametrize("kind, held", [("exact", NONE_REQUEST), ("other", NONE_REQUEST)],
+                         ids=["another-kind", "unknown-kind"])
+def test_the_writer_refuses_a_request_for_another_kind(copy_files, kind, held):
+    """The file name tar expects comes from msg.copyKind; a request that doesn't match it writes nothing."""
+    files = copy_files
+    rows = query(files["snapshot"] / "tmdb.sqlite", DEPLOYMENT_SQL)
+    step, _ = run_writer(files, held, msg={"snapshot": str(files["snapshot"]), "copyKind": kind})
+    assert step["result"] is None and step["logged"][0][1].startswith("database copy: ")
+    assert [path.name for path in files["snapshot"].iterdir()] == ["tmdb.sqlite"]
+    assert query(files["snapshot"] / "tmdb.sqlite", DEPLOYMENT_SQL) == rows
+
+
+def claim(entry, files=COPY_FILES, steps=1, flow=None):
+    """Run "Validate filenames, setup tar" steps times on a request for files, with this database_copies entry."""
+    context = {"database_copies": {} if entry is None else {TICKET: entry}}
     msgs = [{"payload": {"files": files}} for _ in range(steps)]
     return run_functions([(validate_node(), msg) for msg in msgs], env={"TM_HOSTNAME": "tm-test"}, context=context,
                          flow=flow, modules=("fs", "path"))
 
 
-def live_entry(places=(PLACE,)):
-    return {"places": list(places), "expires": time.time() * 1000 + 60000}
-
-
 @needs_node
-def test_validate_claims_the_list_for_an_exact_copy():
-    result = claim(live_entry())
+@pytest.mark.parametrize("kind, name", [("none", "tmdb-no-locations"), ("approximate", "tmdb-approximate-locations"),
+                                        ("exact", "tmdb-exact-locations")])
+def test_validate_claims_the_request_for_each_kind(kind, name):
+    body = {"none": NONE_BODY, "approximate": APPROXIMATE_BODY, "exact": EXACT_BODY}[kind]
+    result = claim(held_request(body))
     [step] = result["results"]
     msg = step["result"]
-    assert msg["snapshot"].startswith("/db/snapshot/") and msg["exactCopy"] is True
-    assert msg["tarArgs"] == " -C " + msg["snapshot"] + " -- " + EXACT_NAME
-    assert msg["downloadName"].startswith("tm-test_") and msg["downloadName"].endswith("_" + EXACT_NAME.replace(".sqlite", ".tar.gz"))
+    assert msg["snapshot"].startswith("/db/snapshot/") and msg["copyKind"] == kind
+    assert msg["tarArgs"] == " -C " + msg["snapshot"] + " -- " + name + ".sqlite"
+    assert msg["downloadName"].startswith("tm-test_") and msg["downloadName"].endswith("_" + name + ".tar.gz")
     assert "statusCode" not in msg and step["logged"] == []
-    assert result["flow"]["exactCopyPlaces"] == {msg["snapshot"]: [PLACE]}
-    # the entry stays until it expires
-    assert TICKET in result["global"]["exact_copies"]
+    assert result["flow"]["copyRequests"] == {msg["snapshot"]: request(body)}
+    # the request stays until it expires
+    assert TICKET in result["global"]["database_copies"]
+    assert "45.52" not in json.dumps(msg)
 
 
 @needs_node
 def test_a_ticket_serves_a_second_request_in_its_time():
-    result = claim(live_entry(), steps=2)
+    result = claim(held_request(), steps=2)
     first, second = (step["result"]["snapshot"] for step in result["results"])
     assert first != second
-    assert result["flow"]["exactCopyPlaces"] == {first: [PLACE], second: [PLACE]}
+    assert result["flow"]["copyRequests"] == {first: EXACT_REQUEST, second: EXACT_REQUEST}
 
 
 @needs_node_sqlite
-def test_a_claimed_list_outlives_its_ticket(exact_copy_files):
-    """The claim takes the list when the request arrives, so a ticket that runs out during the copy doesn't spoil it."""
-    files = exact_copy_files
-    claimed = claim(live_entry())
-    [list_for_copy] = claimed["flow"]["exactCopyPlaces"].values()
-    flow = {"exactCopyPlaces": {str(files["snapshot"]): list_for_copy}}
-    result = run_functions([(writer_node(), {"snapshot": str(files["snapshot"]), "exactCopy": True})],
-                           env=files["env"], flow=flow, context={"exact_copies": {}}, modules=("fs", "path", "sqlite"))
+@pytest.mark.parametrize("body", [NONE_BODY, APPROXIMATE_BODY, EXACT_BODY], ids=["none", "approximate", "exact"])
+def test_a_claimed_request_outlives_its_ticket(copy_files, body):
+    """The claim takes the request when the download arrives, so a ticket that runs out during the copy doesn't
+    spoil it."""
+    files = copy_files
+    claimed = claim(held_request(body))
+    [msg] = [step["result"] for step in claimed["results"]]
+    [held] = claimed["flow"]["copyRequests"].values()
+    flow = {"copyRequests": {str(files["snapshot"]): held}}
+    result = run_functions([(writer_node(), {"snapshot": str(files["snapshot"]), "copyKind": msg["copyKind"]})],
+                           env=files["env"], flow=flow, context={"database_copies": {}}, modules=("fs", "path", "sqlite"))
     assert result["results"][0]["logged"] == []
-    assert query(files["copy"], "SELECT * FROM survey_exact_location") == [("3f9a1c2e-si", 45.52252, -122.6912)]
+    assert [path.name for path in files["snapshot"].iterdir()] == [COPY_NAMES[body["location"]]]
 
 
 EXPIRY_TEXT = "This download link has expired. Start the download again from the Sharing page."
 
 
 @needs_node
-@pytest.mark.parametrize("entry", [None, {"places": [PLACE], "expires": 1}], ids=["never-kept", "expired"])
+@pytest.mark.parametrize("entry", [None, {**held_request(), "expires": 1}], ids=["never-kept", "expired"])
 def test_validate_refuses_an_unknown_or_expired_ticket(entry):
     result = claim(entry)
     [step] = result["results"]
     msg = step["result"]
     assert msg["statusCode"] == 404 and msg["payload"] == EXPIRY_TEXT
-    assert "snapshot" not in msg and "exactCopy" not in msg
+    assert "snapshot" not in msg and "copyKind" not in msg
     assert result["flow"] == {}
-    assert result["global"]["exact_copies"] == {}
+    assert result["global"]["database_copies"] == {}
     assert [level for level, *_ in step["logged"]] == ["error"]
     assert TICKET not in json.dumps(step["logged"])
 
 
 @needs_node
-@pytest.mark.parametrize("files", [
-    EXACT_FILES + ",other.json",
-    [EXACT_FILES, EXACT_FILES],
-    "tmdb-exact-" + TICKET.upper(),
-    "tmdb-exact-" + TICKET[:-1],
-    "tmdb-exact-" + TICKET + "x",
-], ids=["two-names", "repeated-parameter", "upper-case", "short", "long"])
-def test_only_one_exact_name_is_an_exact_copy(files):
-    """Anything else falls through to the existing checks, where /db/temp/tmdb-exact-... doesn't exist."""
-    result = claim(live_entry(), files=files)
+def test_the_old_exact_name_is_not_a_copy():
+    """tmdb-exact-<ticket> is refused as any other file name is: there is no /db/temp/tmdb-exact-... to send."""
+    result = claim(held_request(), files="tmdb-exact-" + TICKET)
     msg = result["results"][0]["result"]
-    assert msg["statusCode"] in (400, 404) and "snapshot" not in msg and "exactCopy" not in msg
+    assert msg["statusCode"] == 404 and msg["payload"] != EXPIRY_TEXT
+    assert "snapshot" not in msg and "copyKind" not in msg
     assert result["flow"] == {}
 
 
 @needs_node
-@pytest.mark.parametrize("step", ["claim", "refusal", "writer"])
+@pytest.mark.parametrize("files", [
+    COPY_FILES + ",other.json",
+    [COPY_FILES, COPY_FILES],
+    "tmdb-copy-" + TICKET.upper(),
+    "tmdb-copy-" + TICKET[:-1],
+    "tmdb-copy-" + TICKET + "x",
+], ids=["two-names", "repeated-parameter", "upper-case", "short", "long"])
+def test_only_one_copy_name_is_a_copy(files):
+    """Anything else falls through to the existing checks, where /db/temp/tmdb-copy-... doesn't exist."""
+    result = claim(held_request(), files=files)
+    msg = result["results"][0]["result"]
+    assert msg["statusCode"] in (400, 404) and "snapshot" not in msg and "copyKind" not in msg
+    assert result["flow"] == {}
+
+
+@needs_node
+@pytest.mark.parametrize("step", ["claim", "refusal", "none", "approximate", "exact", "approximate-32"])
 def test_no_download_message_carries_a_coordinate(step, tmp_path):
     if step == "claim":
-        result = claim(live_entry())
+        result = claim(held_request(APPROXIMATE_BODY))
     elif step == "refusal":
         result = claim(None)
     else:
         if not node_has_sqlite():
             missing_tool("needs a node with node:sqlite (22.13 or later)")
-        live = tmp_path / "tmdb.sqlite"
-        make_database(live)
-        snapshot = tmp_path / "snapshot" / "x1"
-        make_database(snapshot / "tmdb.sqlite")
-        files = {"snapshot": snapshot, "env": {"TM_DATABASE_PATH_TMDB": str(live)}}
-        step_result, _ = run_writer(files)
+        files = make_copy_files(tmp_path, STORED_ROWS)
+        step_result, _ = run_writer(files, REQUESTS[step])
         result = {"results": [step_result]}
     text = json.dumps(result["results"])
-    assert "45.52252" not in text and "122.6912" not in text
+    for value in ("45.52", "122.69", "45.53", "122.6912"):
+        assert value not in text
 
 
-def test_exact_copy_is_wired_between_the_copy_and_tar():
+def test_the_copy_writer_is_wired_between_the_copy_and_tar():
     by_name, by_id = _download_nodes()
     stop, writer, zipper = by_name["stop if cancelled"], by_name[WRITER], by_name["zip files"]
     assert stop["wires"][0] == [writer["id"]]
     assert writer["type"] == "function" and writer["outputs"] == 1 and writer["wires"] == [[zipper["id"]]]
     assert writer["id"] in by_id["c3e71a6b79637b6f"]["nodes"] and writer["g"] == "c3e71a6b79637b6f"
-    assert by_name["stop if cancelled"]["func"].count("exactCopyPlaces") == 1
-    assert by_name["database copy failed"]["func"].count("exactCopyPlaces") == 1
+    assert by_name["stop if cancelled"]["func"].count("copyRequests") == 1
+    assert by_name["database copy failed"]["func"].count("copyRequests") == 1
+    # The old hand-over's names are gone from every node
+    text = FLOWS.read_text()
+    for old in ("exactCopyPlaces", "exact_copies", "exactCopy", "exact-copy", "tmdb-exact-("):
+        assert old not in text, old
+
+
+COPY_NODES = ["208618ccc9a81219", "19330a26e7147ec2", "74bbeec1de9cbb88", "2398aa8b9ca25816", "a7ea83d9c70f2981",
+              "5ce2b1e89783a67e", "58c31afcc851a8e0", "3a226e9922929100", "19275be7a9ef0fe2"]
+
+
+def test_no_copy_node_holds_the_squares_rule():
+    """Node-RED does no geometry: the areas and their sizes come from the control app."""
+    by_id = {node["id"]: node for node in json.loads(FLOWS.read_text())}
+    for node_id in COPY_NODES:
+        code = by_id[node_id].get("func", "")
+        for rule in ("1250", "111320", "Math.cos"):
+            assert rule not in code, (by_id[node_id].get("name"), rule)
 
 
 def test_only_the_copy_writer_opens_a_database_itself():
@@ -8827,10 +9080,14 @@ def test_only_the_copy_writer_opens_a_database_itself():
                 and ("CREATE TABLE" in node["func"] or "CREATE VIEW" in node["func"])]
     assert creators == [WRITER]
     code = writer_node()["func"]
-    assert not re.search(r"\b(UPDATE|DELETE|DROP|ALTER)\b", code)
+    # The one statement that changes a row: it empties the copy's locations, every row of them
+    assert re.findall(r"\bUPDATE\b[^\"]*", code) == ["UPDATE deployment SET lat = NULL, lon = NULL, location_precision = NULL"]
+    assert not re.search(r"\b(DELETE|DROP|ALTER|INSERT INTO deployment)\b", code)
     for node in flows:
         if node["type"] == "sqlite":
-            assert "survey_exact_location" not in node.get("sql", "") and "deployment_exact" not in node.get("sql", "")
+            for name in ("survey_exact_location", "deployment_exact", "survey_approximate_location",
+                         "deployment_approximate"):
+                assert name not in node.get("sql", ""), (node["id"], name)
 
 
 @needs_node
@@ -8838,14 +9095,15 @@ def test_only_the_copy_writer_opens_a_database_itself():
     ("stop if cancelled", {"cancelCountAtCopy": 0}),
     ("database copy failed", {"error": {"message": "x"}}),
 ], ids=["cancelled", "failed"])
-def test_a_copy_that_ends_early_drops_its_claimed_list(name, msg):
-    """The writer is the only other place that takes the claimed list, so these two must not leave it behind."""
+def test_a_copy_that_ends_early_drops_its_claimed_request(name, msg):
+    """The writer is the only other place that takes the claimed request, so these two must not leave it behind."""
     by_name, _ = _download_nodes()
-    flow = {"exactCopyPlaces": {"/db/snapshot/x1": [PLACE], "/db/snapshot/x2": [PLACE]}, "downloadCancelCount": 1}
+    flow = {"copyRequests": {"/db/snapshot/x1": EXACT_REQUEST, "/db/snapshot/x2": APPROXIMATE_REQUEST},
+            "downloadCancelCount": 1}
     result = run_functions([(by_name[name], {"snapshot": "/db/snapshot/x1", **msg})], flow=flow,
                            modules=("fs", "path"))
-    assert result["flow"]["exactCopyPlaces"] == {"/db/snapshot/x2": [PLACE]}
-    assert "45.52252" not in json.dumps(result["results"])
+    assert result["flow"]["copyRequests"] == {"/db/snapshot/x2": APPROXIMATE_REQUEST}
+    assert "45.52" not in json.dumps(result["results"])
 
 
 SERIAL_TYPES = ("serial-port", "serial in", "serial out")

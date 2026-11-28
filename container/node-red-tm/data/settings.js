@@ -145,8 +145,8 @@ module.exports = {
     fs:require('fs'),
     path:require('path'),
     upload_lists: readUploadLists(),
-    // Node's built-in SQLite, for the one function node that adds the exact locations to a database download's
-    // throwaway copy ("write exact locations into the copy"), never to tmdb.sqlite. null when this Node has no
+    // Node's built-in SQLite, for the one function node that writes the locations into a database download's
+    // throwaway copy ("write locations into the copy"), never into tmdb.sqlite. null when this Node has no
     // node:sqlite, so Node-RED still starts and that function refuses.
     sqlite:(() => { try { return require('node:sqlite'); } catch (err) { return null; } })()
   },
