@@ -2271,6 +2271,13 @@ export interface components {
             height_m: number;
             /** Pitch Deg */
             pitch_deg: number;
+            /** Road Angle Deg */
+            road_angle_deg?: number | null;
+            /**
+             * Intersection
+             * @default false
+             */
+            intersection: boolean;
         };
         /** MountingIn */
         MountingIn: {
@@ -2659,6 +2666,31 @@ export interface components {
             measured?: ("pitch" | "distance") | null;
             /** Mount */
             mount?: string | null;
+            /** Road Angle Deg */
+            road_angle_deg?: number | null;
+            /** Lane Distance M */
+            lane_distance_m?: number | null;
+            /** Lane Width M */
+            lane_width_m?: number | null;
+            /** Lanes Toward */
+            lanes_toward?: number | null;
+            /** Lanes Away */
+            lanes_away?: number | null;
+            /** Turn Lane */
+            turn_lane?: boolean | null;
+            /** Toward Side */
+            toward_side?: ("near" | "far") | null;
+            /** Intersection */
+            intersection?: boolean | null;
+            /**
+             * Cosine Typed
+             * @default false
+             */
+            cosine_typed: boolean;
+            /** Cosine Inbound Deg */
+            cosine_inbound_deg?: number | null;
+            /** Cosine Outbound Deg */
+            cosine_outbound_deg?: number | null;
             /** Camera */
             camera: string | null;
             /** Same As Camera */
@@ -2687,6 +2719,31 @@ export interface components {
             measured?: ("pitch" | "distance") | null;
             /** Mount */
             mount?: string | null;
+            /** Road Angle Deg */
+            road_angle_deg?: number | null;
+            /** Lane Distance M */
+            lane_distance_m?: number | null;
+            /** Lane Width M */
+            lane_width_m?: number | null;
+            /** Lanes Toward */
+            lanes_toward?: number | null;
+            /** Lanes Away */
+            lanes_away?: number | null;
+            /** Turn Lane */
+            turn_lane?: boolean | null;
+            /** Toward Side */
+            toward_side?: ("near" | "far") | null;
+            /** Intersection */
+            intersection?: boolean | null;
+            /**
+             * Cosine Typed
+             * @default false
+             */
+            cosine_typed: boolean;
+            /** Cosine Inbound Deg */
+            cosine_inbound_deg?: number | null;
+            /** Cosine Outbound Deg */
+            cosine_outbound_deg?: number | null;
             /**
              * Same As Camera
              * @default false

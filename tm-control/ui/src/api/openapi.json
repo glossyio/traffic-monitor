@@ -5208,6 +5208,22 @@
           "pitch_deg": {
             "type": "number",
             "title": "Pitch Deg"
+          },
+          "road_angle_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Road Angle Deg"
+          },
+          "intersection": {
+            "type": "boolean",
+            "title": "Intersection",
+            "default": false
           }
         },
         "type": "object",
@@ -6505,6 +6521,125 @@
             ],
             "title": "Mount"
           },
+          "road_angle_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Road Angle Deg"
+          },
+          "lane_distance_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lane Distance M"
+          },
+          "lane_width_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lane Width M"
+          },
+          "lanes_toward": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lanes Toward"
+          },
+          "lanes_away": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lanes Away"
+          },
+          "turn_lane": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn Lane"
+          },
+          "toward_side": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "near",
+                  "far"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Toward Side"
+          },
+          "intersection": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intersection"
+          },
+          "cosine_typed": {
+            "type": "boolean",
+            "title": "Cosine Typed",
+            "default": false
+          },
+          "cosine_inbound_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cosine Inbound Deg"
+          },
+          "cosine_outbound_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cosine Outbound Deg"
+          },
           "camera": {
             "anyOf": [
               {
@@ -6644,6 +6779,125 @@
               }
             ],
             "title": "Mount"
+          },
+          "road_angle_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Road Angle Deg"
+          },
+          "lane_distance_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lane Distance M"
+          },
+          "lane_width_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lane Width M"
+          },
+          "lanes_toward": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lanes Toward"
+          },
+          "lanes_away": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lanes Away"
+          },
+          "turn_lane": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn Lane"
+          },
+          "toward_side": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "near",
+                  "far"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Toward Side"
+          },
+          "intersection": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intersection"
+          },
+          "cosine_typed": {
+            "type": "boolean",
+            "title": "Cosine Typed",
+            "default": false
+          },
+          "cosine_inbound_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cosine Inbound Deg"
+          },
+          "cosine_outbound_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cosine Outbound Deg"
           },
           "same_as_camera": {
             "type": "boolean",

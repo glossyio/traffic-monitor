@@ -1,5 +1,7 @@
 """How a sensor is mounted: the five facts, the limits on them, tilt and distance worked out from each other, the usual
-mounts, which changes count, whether to ask "Did the unit move or turn?", and the answer chosen in advance.
+mounts, which changes count, whether to ask "Did the unit move or turn?", and the answer chosen in advance. A radar has
+three more kinds of fact: the angle into the road, which counts like the height; the street's facts and the tick, which
+never do; and the two cosine angles it is sent, typed or worked out by aim.py.
 
 This module holds every one of those rules and does no I/O. The flows check the same limits on what they read from
 config.yml ("init config defaults" and the validator of a mounting correction), pinned against this table by a test in
@@ -16,25 +18,53 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from tm_control.core.migrate import COSINE_MAX_DEG, cosine_command  # noqa: F401  (the one definition; see migrate)
+from tm_control.core.migrate import (  # noqa: F401  (the one definition of each; see migrate)
+    COSINE_KEYS,
+    COSINE_MAX_DEG,
+    cosine_command,
+)
+from tm_control.modules.location import aim
 from tm_control.modules.location.coordinates import read_heading, round_half_away, valid_heading
 
 FIELDS = ("heading_deg", "pitch_deg", "height_m", "view_distance_m", "mount")
+RADAR_FIELDS = ("road_angle_deg",)  # compared by the engine and corrected with FIELDS
+STREET_FIELDS = ("lane_distance_m", "lane_width_m", "lanes_toward", "lanes_away", "turn_lane", "toward_side")
+AIM_FIELDS = RADAR_FIELDS + STREET_FIELDS + ("intersection",)
 PITCH_MAX = 90.0
 HEIGHT_MAX_M = 100.0
 VIEW_DISTANCE_MAX_M = 1000.0
+ROAD_ANGLE_MAX_DEG = aim.ANGLE_MAX_DEG
+LANE_DISTANCE_MAX_M = 100.0
+LANE_WIDTH_MAX_M = 10.0
+LANES_MAX = 3
 MOUNT_KEY = re.compile(r"^[a-z0-9_]{1,32}$")
 MOVED_HEADING_DEG = 20
 MOVED_HEIGHT_M = 0.3
 MOVED_PITCH_DEG = 5.0
+MOVED_ROAD_ANGLE_DEG = 10.0
 AIR_QUALITY = "airquality_monitors"
+RADARS = "radars"
+CAMERAS = "cameras"
+_NUMBERS = ("pitch_deg", "height_m", "view_distance_m")
+_AIM_NUMBERS = ("road_angle_deg", "lane_distance_m", "lane_width_m")
+_COUNTS = ("lanes_toward", "lanes_away")
+_TICKS = ("turn_lane", "intersection")
+_SIDES = ("near", "far")
 
 # Each number's decimal places, what it must be, and the sentence that says so (the flows' texts).
 _LIMITS = {
     "pitch_deg": (1, lambda value: 0 <= value <= PITCH_MAX, "isn't a number from 0 to 90"),
     "height_m": (2, lambda value: 0 < value <= HEIGHT_MAX_M, "isn't a number above 0 and at most 100"),
     "view_distance_m": (2, lambda value: 0 <= value <= VIEW_DISTANCE_MAX_M, "isn't a number from 0 to 1000"),
+    "road_angle_deg": (1, lambda value: 0 <= value <= ROAD_ANGLE_MAX_DEG, "isn't a number from 0 to 89"),
+    "lane_distance_m": (2, lambda value: 0 <= value <= LANE_DISTANCE_MAX_M, "isn't a number from 0 to 100"),
+    "lane_width_m": (2, lambda value: 0 < value <= LANE_WIDTH_MAX_M, "isn't a number above 0 and at most 10"),
+    "cosine_inbound_deg": (1, lambda value: 0 <= value <= COSINE_MAX_DEG, "isn't a number from 0 to 89"),
+    "cosine_outbound_deg": (1, lambda value: 0 <= value <= COSINE_MAX_DEG, "isn't a number from 0 to 89"),
 }
+_COUNT_TEXT = "isn't a whole number from 0 to 3"
+_SIDE_TEXT = "isn't near or far"
+_TICK_TEXT = "isn't true or false"
 
 
 class Mount(BaseModel):
@@ -42,17 +72,22 @@ class Mount(BaseModel):
     title: str
     height_m: float
     pitch_deg: float
+    road_angle_deg: float | None = None
+    intersection: bool = False
 
 
 MOUNTS = (
-    Mount(key="tripod", title="Tripod beside the road", height_m=2.13, pitch_deg=15.0),
-    Mount(key="pole", title="Pole or sign post", height_m=3.66, pitch_deg=15.0),
-    Mount(key="window", title="Upstairs window over an intersection", height_m=4.88, pitch_deg=15.0),
+    Mount(key="tripod", title="Tripod beside the road", height_m=2.13, pitch_deg=15.0, road_angle_deg=45.0),
+    Mount(key="pole", title="Pole or sign post", height_m=3.66, pitch_deg=15.0, road_angle_deg=30.0),
+    Mount(key="window", title="Upstairs window over an intersection", height_m=4.88, pitch_deg=15.0,
+          intersection=True),
 )
 
 
 class Mounting(BaseModel):
-    """One sensor's five facts. Strict, so '40' and True are never taken for numbers."""
+    """One sensor's five facts, and a radar's eight more (a camera's one, `intersection`) and its two typed cosine
+    angles, which are the form's own and used only with `cosine_typed`. Strict, so '40' and True are never taken for
+    numbers."""
 
     model_config = ConfigDict(strict=True)
 
@@ -64,6 +99,17 @@ class Mounting(BaseModel):
     view_distance_m: float | None = None
     measured: Literal["pitch", "distance"] | None = None
     mount: str | None = None
+    road_angle_deg: float | None = None
+    lane_distance_m: float | None = None
+    lane_width_m: float | None = None
+    lanes_toward: int | None = None
+    lanes_away: int | None = None
+    turn_lane: bool | None = None
+    toward_side: Literal["near", "far"] | None = None
+    intersection: bool | None = None
+    cosine_typed: bool = False
+    cosine_inbound_deg: float | None = None
+    cosine_outbound_deg: float | None = None
 
 
 class MountingError(ValueError):
@@ -106,10 +152,25 @@ def _rounded(value, places: int) -> float | None:
 
 
 def _settled(key: str, value) -> float | None:
-    """The value rounded when it is within the key's limits, else None."""
+    """The value rounded when it is within the key's limits (the three of item 1, the three of item 9, and the two
+    typed angles), else None."""
     places, within, _ = _LIMITS[key]
     rounded = _rounded(value, places)
     return rounded if rounded is not None and within(rounded) else None
+
+
+def _whole_count(value) -> int | None:
+    """A lane count as the flows read it: a whole number from 0 to 3 (JavaScript's 2.0 is 2), else None."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if isinstance(value, float) and not (math.isfinite(value) and value.is_integer()):
+        return None
+    return int(value) if 0 <= value <= LANES_MAX else None
+
+
+def _kinds_with(sensor_type: str) -> tuple[bool, bool]:
+    """(the radar's seven, the intersection tick) a sensor of this type has."""
+    return sensor_type == RADARS, sensor_type in (RADARS, CAMERAS)
 
 
 def distance_from_tilt(height_m: float | None, pitch_deg: float | None) -> float | None:
@@ -135,7 +196,7 @@ def read(sensor_type: str, sensor_name: str, raw: Mapping) -> Mounting:
     is None. The heading is read as coordinates.read_heading does. `measured` is None: the file doesn't say. Never
     raises."""
     block = raw if isinstance(raw, Mapping) else {}
-    numbers = {key: _settled(key, block.get(key)) for key in _LIMITS}
+    numbers = {key: _settled(key, block.get(key)) for key in _NUMBERS}
     mount = block.get("mount")
     return Mounting(
         sensor_type=sensor_type,
@@ -143,7 +204,69 @@ def read(sensor_type: str, sensor_name: str, raw: Mapping) -> Mounting:
         heading_deg=read_heading(block),
         mount=mount if isinstance(mount, str) and MOUNT_KEY.fullmatch(mount) else None,
         **numbers,
+        **_read_aim(sensor_type, block),
     )
+
+
+def _read_aim(sensor_type: str, block: Mapping) -> dict:
+    """The eight as "init config defaults" settles them: the radar's seven only on a radar, `intersection` on a radar
+    or a camera, each a value within its limits, a tick `True` (false and blank are none), and anything else none."""
+    radar, camera = _kinds_with(sensor_type)
+    found: dict = dict.fromkeys(AIM_FIELDS)
+    if radar:
+        for key in _AIM_NUMBERS:
+            found[key] = _settled(key, block.get(key))
+        for key in _COUNTS:
+            found[key] = _whole_count(block.get(key))
+        side = block.get("toward_side")
+        found["toward_side"] = side if isinstance(side, str) and side in _SIDES else None
+        found["turn_lane"] = True if block.get("turn_lane") is True else None
+    if camera:
+        found["intersection"] = True if block.get("intersection") is True else None
+    return found
+
+
+def _checked_aim(given: Mounting, radar: bool, camera: bool) -> dict:
+    """The eight and the typed angles as `checked` returns them. The radar's seven, the typed angles, and the choice
+    of typing them are refused on a sensor that isn't a radar, and `intersection` on one that is neither a radar nor
+    a camera; each value is checked on its rounded value, a tick is True or None, and the typed angles are None unless
+    they are typed. Raises MountingError, naming the field, never the value."""
+    for key in AIM_FIELDS + ("cosine_inbound_deg", "cosine_outbound_deg"):
+        allowed = camera if key == "intersection" else radar
+        if not allowed and getattr(given, key) is not None:
+            raise MountingError(key, "isn't recorded for this kind of sensor")
+    if not radar and given.cosine_typed is not False:
+        raise MountingError("cosine_typed", "isn't recorded for this kind of sensor")
+    kept: dict = dict.fromkeys(AIM_FIELDS)
+    typed: dict = {"cosine_inbound_deg": None, "cosine_outbound_deg": None}
+    for key in _AIM_NUMBERS + tuple(typed):
+        value = getattr(given, key)
+        if value is None:
+            continue
+        settled = _settled(key, value)
+        if settled is None:
+            raise MountingError(key, _LIMITS[key][2])
+        (typed if key in typed else kept)[key] = settled
+    for key in _COUNTS:
+        value = getattr(given, key)
+        if value is not None:
+            count = _whole_count(value)
+            if count is None:
+                raise MountingError(key, _COUNT_TEXT)
+            kept[key] = count
+    side = given.toward_side
+    if side is not None:
+        if not isinstance(side, str) or side not in _SIDES:
+            raise MountingError("toward_side", _SIDE_TEXT)
+        kept["toward_side"] = side
+    for key in _TICKS:
+        value = getattr(given, key)
+        if value is not None and not isinstance(value, bool):
+            raise MountingError(key, _TICK_TEXT)
+        kept[key] = True if value is True else None
+    if given.cosine_typed is not True:
+        typed = dict.fromkeys(typed)
+    return {**kept, **typed, "cosine_typed": given.cosine_typed is True}
 
 
 def checked(given: Mounting, mounts: tuple[Mount, ...] = MOUNTS, keep: str | None = None) -> Mounting:
@@ -151,7 +274,9 @@ def checked(given: Mounting, mounts: tuple[Mount, ...] = MOUNTS, keep: str | Non
     mount one of `mounts` or `keep` (the key config.yml already holds for this sensor, which may be any the file
     allows), a tilt or distance only with `measured`, and the unmeasured one of the two worked out from the measured
     one and the height, whatever was sent for it. A measured value that is empty empties both and `measured`. An
-    air-quality monitor has a heading and nothing else. Raises MountingError."""
+    air-quality monitor has a heading and nothing else. A radar's eight and its typed angles are checked against item
+    9's limits too; a camera has `intersection` of them, and a tick that is false is stored as none. Raises
+    MountingError."""
     heading = given.heading_deg
     if heading is not None and not valid_heading(heading):
         raise MountingError("heading_deg", "isn't a whole number from 0 to 359")
@@ -159,6 +284,7 @@ def checked(given: Mounting, mounts: tuple[Mount, ...] = MOUNTS, keep: str | Non
         for field in FIELDS[1:] + ("measured",):
             if getattr(given, field) is not None:
                 raise MountingError(field, "isn't recorded for an air-quality monitor")
+        _checked_aim(given, False, False)
         return Mounting(sensor_type=given.sensor_type, sensor_name=given.sensor_name, heading_deg=heading)
 
     if given.measured not in ("pitch", "distance", None):
@@ -172,7 +298,7 @@ def checked(given: Mounting, mounts: tuple[Mount, ...] = MOUNTS, keep: str | Non
                 raise MountingError(key, "needs the tilt or the distance named as the measured one")
     # the height and the measured one of tilt and distance are checked; the other is worked out and never looked at
     numbers = {}
-    for key in ("pitch_deg", "height_m", "view_distance_m"):
+    for key in _NUMBERS:
         if key == {"pitch": "view_distance_m", "distance": "pitch_deg"}.get(measured):
             continue
         value = getattr(given, key)
@@ -188,6 +314,7 @@ def checked(given: Mounting, mounts: tuple[Mount, ...] = MOUNTS, keep: str | Non
         measured = None if distance is None else measured
     if measured is None:
         pitch, distance = None, None
+    radar, camera = _kinds_with(given.sensor_type)
     return Mounting(
         sensor_type=given.sensor_type,
         sensor_name=given.sensor_name,
@@ -197,6 +324,7 @@ def checked(given: Mounting, mounts: tuple[Mount, ...] = MOUNTS, keep: str | Non
         view_distance_m=distance,
         measured=measured,
         mount=given.mount,
+        **_checked_aim(given, radar, camera),
     )
 
 
@@ -219,11 +347,13 @@ def _difference(before: float | None, after: float | None) -> float:
 
 
 def _is_large(field: str, old: Mounting, new: Mounting) -> bool:
-    """Whether a counting change of the heading or the height is big enough for the answer to start as "moved or
-    turned". Clearing a value has no size."""
+    """Whether a counting change of the heading, the height, or the angle into the road is big enough for the answer
+    to start as "moved or turned". Clearing a value has no size."""
     if field == "heading_deg":
         angle = turn(old, new)
         return angle is not None and angle >= MOVED_HEADING_DEG
+    if field == "road_angle_deg":
+        return _difference(old.road_angle_deg, new.road_angle_deg) >= MOVED_ROAD_ANGLE_DEG
     return _difference(old.height_m, new.height_m) >= MOVED_HEIGHT_M
 
 
@@ -236,8 +366,9 @@ def review(
     """Which values changed, whether the question is asked, the answer chosen in advance, and where a new deployment
     starts if the answer is "moved or turned".
 
-    A change counts when a value that was set is changed or cleared: the heading, the height, or the measured one of
-    the tilt and the distance. Filling in an empty value doesn't count, and the mount never does. The one worked out
+    A change counts when a value that was set is changed or cleared: the heading, the height, the angle into the road,
+    or the measured one of the tilt and the distance. Filling in an empty value doesn't count, and the mount never
+    does. The street's facts, the tick, and the typed angles are never listed or counted. The one worked out
     is never listed, but a tilt that moved 5 degrees or more, however it came about, makes "moved" the answer. The
     question is asked when a sensor has a change that counts and `recorded` doesn't say False for it (False is nothing
     recorded; True, None, or no key all count as something).
@@ -252,7 +383,7 @@ def review(
         if was is None:
             continue
         listed_tilt_or_distance = _listed_tilt_or_distance(was, after)
-        for field in FIELDS:
+        for field in FIELDS + RADAR_FIELDS:
             if field in ("pitch_deg", "view_distance_m") and field != listed_tilt_or_distance:
                 continue
             if getattr(was, field) == getattr(after, field):
@@ -262,7 +393,7 @@ def review(
             if counts:
                 if key not in counting:
                     counting.append(key)
-                if field in ("heading_deg", "height_m"):
+                if field in ("heading_deg", "height_m", "road_angle_deg"):
                     large = large or _is_large(field, was, after)
         # the tilt, measured or worked out from a measured distance, whatever changed it: the camera's aim moved
         if key in counting and _difference(was.pitch_deg, after.pitch_deg) >= MOVED_PITCH_DEG:
@@ -271,3 +402,24 @@ def review(
     suggested = None if not ask else ("moved" if large else "measured")
     started = [SensorKey(sensor_type=key[0], sensor_name=key[1]) for key in counting] if moved is True else []
     return Review(changes=changes, ask=ask, suggested=suggested, new_deployments=started)
+
+
+def read_cosine(radar: Mapping) -> tuple[float, float]:
+    """A radar's two cosine keys as "init config defaults" settles them: (inbound, outbound), each a number that
+    rounds to 0 through 89 at one decimal, else 0 (a blank, a bool, text, a list, NaN, and so on). Never raises."""
+    block = radar if isinstance(radar, Mapping) else {}
+    inbound, outbound = (_settled(COSINE_KEYS[way], block.get(COSINE_KEYS[way])) for way in ("inbound", "outbound"))
+    return (0.0 if inbound is None else inbound, 0.0 if outbound is None else outbound)
+
+
+def cosines(mounting: Mounting, range_m: float) -> tuple[float, float]:
+    """The pair (inbound, outbound) a save writes for a radar: the typed pair when `cosine_typed` (a None is 0), else
+    the pair aim.work_out gives for the angle into the road, the street, the height, and the tilt, else 0 and 0 with
+    no angle into the road. Inbound is the radar's toward the unit (^/+) and outbound its away (^/-)."""
+    if mounting.cosine_typed:
+        return (mounting.cosine_inbound_deg or 0.0, mounting.cosine_outbound_deg or 0.0)
+    if mounting.road_angle_deg is None:
+        return (0.0, 0.0)
+    street = aim.street_of(*(getattr(mounting, key) for key in STREET_FIELDS))
+    worked = aim.work_out(mounting.height_m, mounting.pitch_deg, mounting.road_angle_deg, street, range_m)
+    return (worked.toward.angle_deg, worked.away.angle_deg)
