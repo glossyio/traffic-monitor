@@ -1713,11 +1713,16 @@ def test_surveys_answer_each_places_zone_and_the_clocks(host, address, admin_ses
 # The keys of one sensor in GET and PUT /surveys/<place>/mounting (SensorMounting in the Location module's router)
 MOUNTING_SENSOR_KEYS = {
     "sensor_type", "sensor_name", "heading_deg", "pitch_deg", "height_m", "view_distance_m", "measured", "mount",
-    "camera", "same_as_camera", "deployment_id", "recorded", "previous",
+    "road_angle_deg", "lane_distance_m", "lane_width_m", "lanes_toward", "lanes_away", "turn_lane", "toward_side",
+    "intersection", "cosine_typed", "cosine_inbound_deg", "cosine_outbound_deg",
+    "camera", "same_as_camera", "deployment_id", "recorded", "previous", "aim", "correction",
 }
-# What a PUT sends back for each sensor: the five facts and `measured`, and which sensor it is
+# What a PUT sends back for each sensor: the five facts and `measured`, the eight (a radar's seven and the tick), the
+# radar's typed angles, and which sensor it is
 MOUNTING_SENT_KEYS = ("sensor_type", "sensor_name", "heading_deg", "pitch_deg", "height_m", "view_distance_m",
-                      "measured", "mount")
+                      "measured", "mount", "road_angle_deg", "lane_distance_m", "lane_width_m", "lanes_toward",
+                      "lanes_away", "turn_lane", "toward_side", "intersection", "cosine_typed", "cosine_inbound_deg",
+                      "cosine_outbound_deg")
 # The keys of one usual mount in the answer's `mounts`
 MOUNT_KEYS = {"key", "title", "height_m", "pitch_deg"}
 
@@ -1749,6 +1754,33 @@ def test_mounting_lists_every_enabled_sensor(address, admin_session):
         "GET .../mounting: mounts aren't tripod, pole, and window")
     assert all(set(mount) == MOUNT_KEYS for mount in mounts), (
         f"GET .../mounting: a mount's keys aren't {sorted(MOUNT_KEYS)}")
+
+
+def test_a_radars_mounting_has_what_the_radar_reports(host, expect, address, admin_session):
+    """For each radar the host expects, GET .../mounting gives its sensor a `correction` whose `in_force` holds what the
+    radar answered: a part number as text and the time of the answer. Only the shape is checked, so no part number,
+    angle, or time is printed. Skips before Node-RED has been up long enough for a radar's first answer."""
+    if not expect["radars"]:
+        pytest.skip("the host expects no radar")
+    active = service_active_seconds(host, "node-red-tm.service")
+    if active < RADAR_INFO_SECONDS:
+        pytest.skip(f"node-red-tm.service has been active for {active:.0f} seconds; a radar's answer comes after its "
+                    f"setup, so check again after {RADAR_INFO_SECONDS} seconds")
+    _, state = mounting_state(address, admin_session)
+    radars = {sensor["sensor_name"]: sensor for sensor in state["sensors"] if sensor.get("sensor_type") == "radars"}
+    problems = []
+    for radar in expect["radars"]:
+        sensor = radars.get(radar["env_name"])
+        correction = sensor.get("correction") if isinstance(sensor, dict) else None
+        in_force = correction.get("in_force") if isinstance(correction, dict) else None
+        if not isinstance(in_force, dict):
+            problems.append(f"{radar['env_name']} has no correction.in_force, though Node-RED has been up "
+                            f"{active:.0f} seconds")
+        else:
+            problems += [f"{radar['env_name']}'s correction.in_force.{key} isn't text, or is empty"
+                         for key in ("part_number", "answered_at")
+                         if not isinstance(in_force.get(key), str) or not in_force[key]]
+    assert not problems, "GET .../mounting, the radars' answers: " + "; ".join(problems)
 
 
 def test_a_mounting_dry_run_changes_nothing(address, admin_session):
