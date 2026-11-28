@@ -757,6 +757,12 @@ def test_written_pair_keeps_the_stored_pair_while_the_model_is_unknown():
     assert m.written_pair(mounting(RADAR, **WIDE), stored_row(WIDE_AT_100, **WIDE), None) == WIDE_AT_100
 
 
+@pytest.mark.parametrize("part_number", [None, "", "  "])
+def test_written_pair_reads_a_blank_part_number_as_no_model_said(part_number):
+    """aim.range_for reads a blank part number as unknown too, so the stored pair is kept for it as for None."""
+    assert m.written_pair(mounting(RADAR, **WIDE), stored_row(WIDE_AT_100, **WIDE), part_number) == WIDE_AT_100
+
+
 def test_written_pair_with_none_stored_is_zero():
     assert m.written_pair(mounting(RADAR, **WIDE), stored_row(**WIDE), None) == (0.0, 0.0)
 
