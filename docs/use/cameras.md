@@ -105,7 +105,7 @@ An entry whose Frigate camera is gone, because you deleted the camera or renamed
 
 **Reference picture** gives you one zip for a tool that places recorded paths on a street: a still picture of what the camera sees, the same view with its zones marked, and the zones' shapes and sizes. Both pictures are the size of Frigate's detect frame, so paths and boxes recorded as fractions of that frame line up with them.
 
-You can also take one from the place in use on the [Location page](location.md#reference-pictures).
+You can also take one from the place in use on the [Location page](location.md#reference-pictures). The device can take them itself too, at a place where you turned that on; see [Pictures the device takes on its own](location.md#pictures-the-device-takes-on-its-own).
 
 | File | What it holds |
 |---|---|
