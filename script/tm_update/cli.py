@@ -26,6 +26,7 @@ from .state import Failed, State, clear_marker
 STAGE_REASON = {"prepare": "prepare_failed", "images": "build_failed", "restore_point": "prepare_failed",
                 "switch": "switch_failed", "reboot": "switch_failed", "health": "health_failed"}
 _BUILD_TAG = re.compile(r"localhost/[^\s:]+:prepare-[^\s:]+")
+_HALF_MADE_TREE = re.compile(r"[0-9a-f]{40}\.partial")
 # How long each half of Prepare's playbook may take
 PREPARE_TIMEOUTS = {"prepare": 1800, "images": 7200}
 _SLICE_STOP_TIMEOUT = 300
@@ -123,9 +124,17 @@ def _stop_the_slice(log) -> None:
         _say(log, f"could not stop what an earlier run left building: exit status {status}")
 
 
+def _remove_entry(entry: Path) -> None:
+    """Remove a folder, or the link or file in its place (a link goes, never what it points to)."""
+    if entry.is_symlink() or not entry.is_dir():
+        entry.unlink()
+    else:
+        shutil.rmtree(entry)
+
+
 def _clear_leftovers(ctx: Context) -> None:
-    """What a run that died left: builds still going in the update's slice, other runs' work folders, and the
-    throwaway image tags of earlier builds."""
+    """What a run that died left: builds still going in the update's slice, other runs' work folders, the trees an
+    unpack left half made, and the throwaway image tags of earlier builds."""
     log = ctx.log
     # With the lock held nothing of this run builds yet, so whatever is in the slice is a dead run's: stopped before
     # its folders and tags go
@@ -136,13 +145,22 @@ def _clear_leftovers(ctx: Context) -> None:
             if entry.name == ctx.handover.run_id:
                 continue
             try:
-                if entry.is_symlink() or not entry.is_dir():
-                    entry.unlink()
-                else:
-                    shutil.rmtree(entry)
+                _remove_entry(entry)
                 _say(log, "removed the work folder of an earlier run")
             except OSError:
                 _say(log, "could not remove the work folder of an earlier run")
+    # The job unpacks a tree into src/<commit>.partial under this lock and renames it before it hands over, so any such
+    # entry is a dead run's
+    src_root = ctx.paths.src_root
+    if src_root.is_dir():
+        for entry in src_root.iterdir():
+            if not _HALF_MADE_TREE.fullmatch(entry.name):
+                continue
+            try:
+                _remove_entry(entry)
+                _say(log, "removed a half-made tree of an earlier run")
+            except OSError as error:
+                _say(log, f"could not remove a half-made tree of an earlier run: {type(error).__name__}")
     for image in cleanup.list_images(log) or []:
         for name in image.names:
             if _BUILD_TAG.fullmatch(name) and not cleanup.untag(image.id, name, log):
@@ -293,10 +311,14 @@ def _guarded(ctx: Context, body) -> int:
     if not finished:
         _say(ctx.log, "handed over to a restart")
         return 0
+    # The work folder's bulk goes before the end is written, so the end comes once the long removal is over. The
+    # hand-over stays until the marker is gone: resume needs it while a marker is there.
+    cleanup.empty_work_folder(ctx.paths, ctx.handover, ctx.handover_path, ctx.log)
     _say(ctx.log, "done")
     ctx.state.end("ok")
     clear_marker(ctx.paths)
-    # Last, still under the lock: a restart before this leaves the folder to the next run's clearing of leftovers
+    # Last, still under the lock, and now one small file and a folder: a restart before this leaves them to the next
+    # run's clearing of leftovers
     cleanup.remove_work_folder(ctx.paths, ctx.handover, ctx.log)
     return 0
 
