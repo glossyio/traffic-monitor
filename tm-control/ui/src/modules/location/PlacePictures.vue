@@ -262,7 +262,7 @@ function take(camera: string) {
       title="Stop keeping reference pictures at this place?"
       :text="stopText"
       confirm-text="Stop keeping pictures"
-      confirm-color="primary"
+      :confirm-color="deleteStored ? 'error' : 'primary'"
       @confirm="keep(false, deleteStored)"
     >
       <v-checkbox

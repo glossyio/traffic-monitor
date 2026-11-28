@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { components } from '../src/api/schema'
 import PlacePictures from '../src/modules/location/PlacePictures.vue'
 import { ADMIN, apiError, json, pictureOut, referenceOut, signedIn, waitingOut } from './fake-api'
-import { buttonsIn, clickIn, clickInDialog, dialogField, dialogText, mountAlone } from './mount'
+import { buttonsIn, clickIn, clickInDialog, dialogButtons, dialogField, dialogText, mountAlone } from './mount'
 
 type SurveyOut = components['schemas']['SurveyOut']
 
@@ -300,6 +300,23 @@ describe("a place's stored pictures", () => {
 
       await clickIn(wrapper.element, 'Stop keeping pictures')
       expect(dialogField("Delete this place's pictures too").checked).toBe(false)
+    })
+
+    it("colours the confirm button by what it does: primary alone, red while the box deletes the pictures too", async () => {
+      signedIn(ADMIN, { [PUT]: PLACE })
+      const wrapper = mountPictures({ place: KEEPING })
+      await clickIn(wrapper.element, 'Stop keeping pictures')
+      const confirm = () => dialogButtons('Stop keeping pictures')[0].className
+      expect(confirm()).toContain('bg-primary')
+      expect(confirm()).not.toContain('bg-error')
+      dialogField("Delete this place's pictures too").click()
+      await flushPromises()
+      expect(confirm()).toContain('bg-error')
+      expect(confirm()).not.toContain('bg-primary')
+      dialogField("Delete this place's pictures too").click()
+      await flushPromises()
+      expect(confirm()).toContain('bg-primary')
+      expect(confirm()).not.toContain('bg-error')
     })
 
     it("has neither the line nor the buttons for a place that isn't in use", () => {

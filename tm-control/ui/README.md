@@ -1622,7 +1622,7 @@ Frigate changes. Where that happens is the place's choice, and the page asks for
 - **Turning it off never deletes unless the box is ticked.** The question says the device takes no more and how many it
   has, which stay, and offers "Delete this place's pictures too", unticked every time it opens, so deleting is always a
   choice made then. A place with none stored has no such sentence and no box. The confirm button is the primary color,
-  not the error color, because the action itself deletes nothing.
+  because turning it off deletes nothing, and turns the error color while the box is ticked, because then it does.
 - **What waits is a line per take, in plain text** (`waitingLine` in `pictures.ts`), above the buttons, from
   `GET /pictures` (`waiting`), read again with the list. A take is named by the camera's key, as the pictures are. The
   times in the lines are the device's rules (10 minutes, 5 minutes, 10:00 to 14:00), written as it keeps them; the page
