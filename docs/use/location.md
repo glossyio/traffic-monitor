@@ -277,7 +277,7 @@ The panel of the place in use has a line for each camera whose picture is waitin
 | Someone was in view of *camera*. The device tries again every 5 minutes. | The last try's pictures showed a person, and were thrown away. |
 | *camera* gave no picture. The device tries again every 5 minutes, for a day. | The camera isn't sending, or the device is at its [limit](#the-limit). |
 | *camera*'s picture will be taken again between 10:00 and 14:00. | A daylight round is waiting. |
-| The device stopped trying for a picture of *camera*. Change something, or take one yourself. | It gave up. |
+| The device stopped trying for a picture of *camera*. Change something, or take one yourself. | It gave up. Keeping a picture of that camera yourself clears the line. |
 
 The page doesn't refresh itself. Load it again to see a waiting picture turn into a stored one.
 
@@ -285,7 +285,7 @@ The page doesn't refresh itself. Load it again to see a waiting picture turn int
 
 1. **10 minutes after the last change.** The device then asks Frigate whether it is tracking a person, takes the two pictures, and asks again, as [the dialog on the Cameras page does](cameras.md#the-people-check).
 2. **Once nobody is in view.** With a person in view, the device throws the two pictures away and tries again in 5 minutes. After an hour of that, it stores the next pair whatever it shows, with the mark that pair gets.
-3. **When the camera sends nothing,** or the device is at its limit, it tries again every 5 minutes. After a day of that it gives up: the picture stays in the list of what waits, tries no more, and the Status page says so. Any new change at that camera starts it again.
+3. **When the camera sends nothing,** or the device is at its limit, it tries again every 5 minutes. After a day of that it gives up: the picture stays in the list of what waits, tries no more, and the Status page says so. A camera that starts sending again doesn't restart it. Any new change at that camera starts it again. Keeping a picture of that camera yourself, here or on the Cameras page, clears it, and so does turning the camera's entry off or removing it.
 4. **Again in daylight.** A picture stored before 10:00 or from 14:00 on is taken again between 10:00 and 14:00 in the [place's time zone](#set-the-places-time-zone), or the unit's clock's when the place has none. With neither readable there is no second round. The device looks every 5 minutes and, in the window:
     * a pair with nobody in view replaces the picture;
     * a pair that couldn't be checked replaces a picture that was itself marked;
