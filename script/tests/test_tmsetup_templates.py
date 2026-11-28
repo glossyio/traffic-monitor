@@ -384,6 +384,12 @@ def test_the_switching_address_answers_yes_or_no_and_nothing_else():
     assert f"if (-f {update_dir}/resume.json) {{ return 204; }}" in block
     assert block.index("return 204;") < block.index("return 404;")
     assert block.count("return ") == 2
+    # A bare 404 sends nginx's HTML error page, so the answer has no body only through this named location, whose
+    # 204 carries no body and whose status the error_page sets back to 404
+    assert "error_page 404 =404 @tm_not_switching;" in block
+    empty = location_block(location("tm-control-ui.conf"), "location @tm_not_switching {")
+    assert empty.count("return ") == 1 and "return 204;" in empty
+    assert 'add_header Cache-Control "no-store" always;' in empty
     assert 'add_header Cache-Control "no-store" always;' in block
     for forbidden in ("auth_request", "include", "root", "alias", "proxy_pass", "try_files"):
         assert forbidden not in block
