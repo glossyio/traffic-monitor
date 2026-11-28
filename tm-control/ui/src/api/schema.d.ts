@@ -2355,6 +2355,22 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** Notes */
+        Notes: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "release" | "changes";
+            /** Text */
+            text: string;
+            /** Changes */
+            changes: components["schemas"]["PullRequest"][];
+            /** More */
+            more: boolean;
+            /** Url */
+            url: string;
+        };
         /** NoticeOut */
         NoticeOut: {
             /** Version */
@@ -2395,6 +2411,7 @@ export interface components {
             ahead_by: number | null;
             /** Checked At */
             checked_at: string;
+            notes?: components["schemas"]["Notes"] | null;
         };
         /** OrderRequest */
         OrderRequest: {
@@ -2487,6 +2504,15 @@ export interface components {
             measured: ("pitch" | "distance") | null;
             /** Mount */
             mount: string | null;
+        };
+        /** PullRequest */
+        PullRequest: {
+            /** Number */
+            number: number;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
         };
         /** ReferenceOut */
         ReferenceOut: {

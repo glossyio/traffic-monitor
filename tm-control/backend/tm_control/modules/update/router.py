@@ -252,6 +252,7 @@ def check_for_update(body: CheckRequest, request: Request, admin: User = Depends
         else:
             found = offers.check(repo, manifest.git.commit, manifest.tm_version, body.channel, _now())
     except GithubError as error:
+        log.info("update check failed: %s", error.kind)
         if error.kind == "rate_limited":
             wait = error.retry_after if error.retry_after else CHECK_SPACING
             raise ApiError(429, "rate_limited", LIMITED_MESSAGE, headers={"Retry-After": str(wait)}) from None
@@ -319,8 +320,5 @@ def get_log(request: Request, admin: User = Depends(require_admin)) -> UpdateLog
         lines = logs.run_log(folder, run_id, LOG_LINES, LOG_CAP)
     else:
         run_id, lines = logs.newest_run_log(folder, LOG_LINES, LOG_CAP)
-    return UpdateLog(
-        run_id=run_id,
-        job=diagnostics.redacted(app_state, job),
-        log=diagnostics.redacted(app_state, lines),
-    )
+    clean = diagnostics.redacted(app_state, job + lines)  # one call: it reads the secrets and the camera names
+    return UpdateLog(run_id=run_id, job=clean[: len(job)], log=clean[len(job):])

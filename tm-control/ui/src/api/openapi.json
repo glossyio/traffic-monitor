@@ -5492,6 +5492,46 @@
         ],
         "title": "NewUser"
       },
+      "Notes": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "release",
+              "changes"
+            ],
+            "title": "Kind"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/PullRequest"
+            },
+            "type": "array",
+            "title": "Changes"
+          },
+          "more": {
+            "type": "boolean",
+            "title": "More"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "text",
+          "changes",
+          "more",
+          "url"
+        ],
+        "title": "Notes"
+      },
       "NoticeOut": {
         "properties": {
           "version": {
@@ -5605,6 +5645,16 @@
           "checked_at": {
             "type": "string",
             "title": "Checked At"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Notes"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -5897,6 +5947,29 @@
         ],
         "title": "PreviousMounting",
         "description": "What was last saved for a sensor at the place, beside its heading. A move there records none of it; it is\noffered until a save writes that sensor."
+      },
+      "PullRequest": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "title",
+          "url"
+        ],
+        "title": "PullRequest"
       },
       "ReferenceOut": {
         "properties": {

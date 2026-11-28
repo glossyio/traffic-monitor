@@ -59,11 +59,12 @@ def units(monkeypatch):
 
 
 class Github:
-    """GitHub's answers about the repository, from the three functions the offer asks."""
+    """GitHub's answers about the repository, from the four functions the offer asks."""
 
     def __init__(self):
         self.status, self.ahead_by = "ahead", 12
-        self.release = {"tag": "v0.8.1", "published_at": "2026-11-20T10:00:00Z"}
+        self.release = {"tag": "v0.8.1", "published_at": "2026-11-20T10:00:00Z", "body": "Notes"}
+        self.pages = {1: []}
         self.commit = OFFERED
         self.error = None
         self.asked = []
@@ -86,11 +87,15 @@ class Github:
             raise self.error
         return {"status": self.status, "ahead_by": self.ahead_by}
 
+    def commits(self, repo, head, page):
+        self.asked.append(("commits", repo, head, page))
+        return self.pages.get(page, [])
+
 
 @pytest.fixture
 def online(monkeypatch):
     online = Github()
-    for name in ("latest_release", "commit_id", "compare"):
+    for name in ("latest_release", "commit_id", "compare", "commits"):
         monkeypatch.setattr(github, name, getattr(online, name))
     return online
 
@@ -102,7 +107,7 @@ def offline(monkeypatch):
     def refuse(*args, **kwargs):
         raise AssertionError("the control app went online")
 
-    for name in ("latest_release", "commit_id", "compare"):
+    for name in ("latest_release", "commit_id", "compare", "commits"):
         monkeypatch.setattr(github, name, refuse)
 
 
@@ -293,6 +298,25 @@ def test_githubs_troubles_are_answers_not_errors(device_client, login, online, s
             "GitHub could not be reached. Check the device's internet connection and try again.")
     assert get(device_client)["offer"] is None
     assert audit_rows(settings, "update.check") == []
+
+
+def test_a_failed_check_leaves_one_log_line_with_its_kind(device_client, login, online, caplog):
+    admin(device_client, login)
+    online.error = GithubError("offline")
+    with caplog.at_level("INFO", logger=router_module.log.name):
+        assert check(device_client).status_code == 502
+    lines = [record for record in caplog.records if record.name == router_module.log.name]
+    assert [record.getMessage() for record in lines] == ["update check failed: offline"]
+
+
+def test_a_check_that_worked_carries_the_notes_and_leaves_no_failure_line(device_client, login, online, caplog):
+    admin(device_client, login)
+    with caplog.at_level("INFO", logger=router_module.log.name):
+        offer = check(device_client).json()["offer"]
+    assert offer["notes"]["kind"] == "release" and offer["notes"]["text"] == "Notes"
+    assert offer["notes"]["url"] == "https://github.com/example/traffic-monitor-test/releases/tag/v0.8.1"
+    assert [r for r in caplog.records if "update check failed" in r.getMessage()] == []
+    assert get(device_client)["offer"]["notes"] == offer["notes"]
 
 
 def test_a_check_with_no_usable_source_is_409_and_asks_nothing(device_client, login, offline):
@@ -618,6 +642,30 @@ def test_the_log_is_redacted_and_capped(device_client, login, offline, settings,
     assert body["job"] == ["job <redacted>", "resume line"]
     assert (JOB_UNIT, 50) in units.asked and (RESUME_UNIT, 50) in units.asked
     assert secret not in json.dumps(body)
+
+
+def test_the_log_is_redacted_in_one_call(device_client, login, offline, settings, monkeypatch):
+    admin(device_client, login)
+    write_state(settings, state_of("ok"))
+    write_log(settings, "20261126T101500Z", "one\ntwo\nthree\n")
+    calls = []
+    real = diagnostics_module.redacted
+
+    def counting(app_state, lines):
+        calls.append(list(lines))
+        return real(app_state, lines)
+
+    monkeypatch.setattr(diagnostics_module, "redacted", counting)
+    body = device_client.get(f"{URL}/log").json()
+    assert len(calls) == 1
+    assert body["job"] == ["job line", "resume line"] and body["log"] == ["one", "two", "three"]
+
+
+def test_an_empty_job_and_an_empty_log_come_back_empty(device_client, login, offline, settings, units):
+    admin(device_client, login)
+    units.tails[JOB_UNIT] = units.tails[RESUME_UNIT] = []
+    body = device_client.get(f"{URL}/log").json()
+    assert body["job"] == [] and body["log"] == []
 
 
 def test_a_huge_log_is_read_from_its_end_only(device_client, login, offline, settings):

@@ -438,6 +438,13 @@ class FakeUpdate:
         "development": ("fetch", "verify", "prepare", "images"),
     }
     OFFERED = {"stable": "5" * 40, "development": "6" * 40}
+    # The notes carry what a real release's can: the three headings, a list, a link, and raw HTML, which the page must
+    # show as text.
+    RELEASE_NOTES = (
+        "## What's new\n\n- A page for **updates**\n- Notes are shown here\n\n"
+        "## Before you update\n\nRead [the guide](https://github.com/example/traffic-monitor) first. "
+        "<b>not bold</b>\n\n## Known issues\n\n- None yet\n"
+    )
 
     def __init__(self, manifest):
         self.manifest = manifest
@@ -445,13 +452,23 @@ class FakeUpdate:
         self.begun: dict | None = None  # run_id, channel, commit, tag, version, at
 
     def check(self, channel: str, now: datetime):
+        from tm_control.modules.update.notes import Notes, PullRequest
         from tm_control.modules.update.offer import Offer
 
         stable = channel == "stable"
+        site = "https://github.com/example/traffic-monitor"
+        if stable:
+            notes = Notes(kind="release", text=self.RELEASE_NOTES, changes=[], more=False,
+                          url=f"{site}/releases/tag/v0.8.1")
+        else:
+            titles = ("Show what an update brings", "Fix the sign-in redirect", "Add a page of commits")
+            compare = f"{site}/compare/{self.manifest.git.commit}...{self.OFFERED[channel]}"
+            changes = [PullRequest(number=300 - n, title=t, url=f"{site}/pull/{300 - n}") for n, t in enumerate(titles)]
+            notes = Notes(kind="changes", text="", changes=changes, more=True, url=compare)
         return Offer(
             channel=channel, relation="ahead", version="0.8.1" if stable else None, commit=self.OFFERED[channel],
             tag="v0.8.1" if stable else None, released_at="2026-11-20T10:00:00Z" if stable else None,
-            ahead_by=None if stable else 12,
+            ahead_by=None if stable else 12, notes=notes,
             checked_at=now.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
         )
 
