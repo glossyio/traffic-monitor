@@ -6,6 +6,7 @@ engine's rules in memory. Nothing here logs or audits a coordinate or a descript
 (test_no_coordinate_in_any_log_line).
 """
 
+import errno
 import importlib
 import logging
 import re
@@ -20,6 +21,7 @@ from tm_control.core.auth import Users
 from tm_control.core.manifest import MapInfo
 from tm_control.modules.location import region as region_module
 from tm_control.modules.location.places import Places
+from tm_control.modules.pictures.store import Pictures
 from tm_control.modules.pictures.takes import Takes
 
 BASE = "http://tm-test.local"
@@ -1829,7 +1831,7 @@ def test_deploy_with_the_box_ticked_starts_a_take_for_each_camera(admin):
     assert survey(places(admin), old)["keep_pictures"] is False
     boot = admin.app.state.clock.boot_id()
     assert Places(admin.app.state.state).affirmed(place["id"]) == boot
-    assert [action for action, _ in audit_rows(admin)].count("survey.pictures_on") == 0  # a deploy has its own row
+    assert audit_rows(admin)[-2:] == [("survey.deploy", place["id"]), ("survey.pictures_on", place["id"])]
 
 
 def test_deploy_without_the_key_keeps_the_places_choice(admin):
@@ -1972,6 +1974,64 @@ def test_the_switchs_audit_rows(admin):
         ("survey.pictures_on", first),
         ("survey.pictures_off", first),
     ]
+
+
+def test_a_deploy_that_turns_the_box_on_or_off_is_audited(admin):
+    first = first_place(admin)
+    other = create(admin)["id"]
+    deploy_keeping(admin, first, True)  # the place in use, on
+    assert audit_rows(admin)[-2:] == [("survey.deploy", first), ("survey.pictures_on", first)]
+    deploy_keeping(admin, first, False)  # and off again
+    assert audit_rows(admin)[-2:] == [("survey.deploy", first), ("survey.pictures_off", first)]
+    deploy_keeping(admin, other, True)  # a move to another place, on
+    assert audit_rows(admin)[-2:] == [("survey.deploy", other), ("survey.pictures_on", other)]
+    deploy_keeping(admin, first)  # a move back, the key not sent: first's flag is off and stays
+    assert audit_rows(admin)[-1] == ("survey.deploy", first)
+    assert switch(admin, first, True).status_code == 200
+    deploy_keeping(admin, other, False)  # a move, the box unticked
+    assert audit_rows(admin)[-2:] == [("survey.deploy", other), ("survey.pictures_off", other)]
+    pictures = [row for row in audit_rows(admin) if row[0].startswith("survey.pictures_")]
+    assert all(" " not in detail for _, detail in pictures)  # a deploy deletes nothing, so no count
+
+
+def test_a_deploy_that_leaves_the_choice_writes_no_pictures_row(admin):
+    first = first_place(admin)
+    other = create(admin)["id"]
+    deploy(admin, other)  # the key absent, flag off
+    deploy_keeping(admin, first, False)  # sent, with the value the place already has
+    deploy_keeping(admin, first)  # absent again
+    assert not [row for row in audit_rows(admin) if row[0].startswith("survey.pictures_")]
+    assert switch(admin, first, True).status_code == 200
+    before = len(audit_rows(admin))
+    deploy_keeping(admin, first)  # absent, flag on
+    deploy_keeping(admin, first, True)  # sent as it is
+    deploy_keeping(admin, other)
+    deploy_keeping(admin, first)  # back to the place that keeps them, key absent
+    assert [row[0] for row in audit_rows(admin)[before:]].count("survey.pictures_on") == 0
+    assert [row[0] for row in audit_rows(admin)[before:]].count("survey.pictures_off") == 0
+
+
+def test_a_failed_delete_still_writes_the_off_row(admin, monkeypatch, caplog):
+    caplog.set_level(logging.DEBUG)
+    first = first_place(admin)
+    assert switch(admin, first, True).status_code == 200
+    kept_picture(admin)
+    path = "/var/lib/tm-control/pictures/placeholder-id/clean.jpg"
+
+    def broken(*args, **kwargs):
+        raise OSError(errno.EIO, "placeholder-disk-text", path)
+
+    monkeypatch.setattr(Pictures, "delete_place", broken)
+    r = switch(admin, first, False, delete_stored=True)
+    assert r.status_code == 500 and r.json()["error"]["code"] == "storage"
+    assert Places(admin.app.state.state).get(first).keep_pictures is False
+    assert waiting_takes(admin) == []
+    assert audit_rows(admin)[-1] == ("survey.pictures_off", first)
+    assert path not in r.text and "placeholder" not in r.text
+    assert all(path not in record.getMessage() for record in caplog.records)
+    monkeypatch.undo()
+    assert switch(admin, first, False, delete_stored=True).status_code == 200  # asking again finishes it
+    assert audit_rows(admin)[-1] == ("survey.pictures_off", f"{first} deleted 1")
 
 
 def test_a_heading_correction_starts_nothing(admin):

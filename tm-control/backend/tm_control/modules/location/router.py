@@ -729,12 +729,15 @@ def deploy_place(survey_id: str, body: DeployIn, request: Request, admin: User =
         places.set_in_use(place.id)
         for (sensor_type, sensor_name), heading in chosen.items():
             places.set_heading(place.id, sensor_type, sensor_name, heading)
-        _start_pictures(app_state, places, place, body.keep_pictures, switching, waiting, config)
+        flag_changed = _start_pictures(app_state, places, place, body.keep_pictures, switching, waiting, config)
         previous = [
             SensorKey(sensor_type=each.sensor_type, sensor_name=each.sensor_name)
             for each in places.unconfirmed(place.id) if _key(each) in chosen
         ] if moving else []
-    Audit(app_state.state).record(admin.id, "survey.deploy", place.id)
+    audit = Audit(app_state.state)
+    audit.record(admin.id, "survey.deploy", place.id)
+    if flag_changed:  # a deploy deletes no picture, so the row has no count
+        audit.record(admin.id, "survey.pictures_on" if body.keep_pictures else "survey.pictures_off", place.id)
     reloaded, rows = _wait_for_rows(app_state.nodered, place.id, waiting, deployed_at)
     return DeployOut(deployed_at=deployed_at, reloaded=reloaded, deployments=rows, previous=previous)
 
@@ -748,12 +751,12 @@ def _start_takes(app_state, cameras, reason: str) -> None:
 
 def _start_pictures(
     app_state, places: Places, place: Survey, keep: bool | None, switching: bool, waiting: dict, config: NodeRedConfig
-) -> None:
+) -> bool:
     """The deploy's part in the reference pictures the device takes on its own, after the store is written (so the place
     is in use, with its flag as the deploy leaves it): set the flag when it was sent, affirm this power-on, drop every
     other place's takes, and start one for each camera whose deployment the deploy starts (the cameras of `waiting`)
     with the flag on, or drop this place's with it off. A deploy that turns the flag on for the place already in use
-    is an opt-in: every enabled camera."""
+    is an opt-in: every enabled camera. Returns whether the deploy changed the flag."""
     was_on = place.keep_pictures
     if keep is not None:
         places.set_keep_pictures(place.id, keep)
@@ -767,6 +770,7 @@ def _start_pictures(
         _start_takes(app_state, [entry.name for entry in config.cameras()], "opted_in")
     else:
         _start_takes(app_state, [name for kind, name in waiting if kind == "cameras"], "deployed")
+    return now_on != was_on
 
 
 def _wait_for_rows(nodered, survey_id: str, waiting: dict, deployed_at: int) -> tuple[bool, list[DeploymentOut]]:
@@ -819,6 +823,7 @@ def set_place_pictures(survey_id: str, body: PicturesIn, request: Request, admin
     app_state = request.app.state
     _reconciled(app_state, admin)
     deleted = 0
+    failure = None
     with app_state.reconcile_lock:
         place = _place(app_state, survey_id)
         if place.status != "in_use":
@@ -839,13 +844,15 @@ def set_place_pictures(survey_id: str, body: PicturesIn, request: Request, admin
                 try:
                     deleted = app_state.pictures.delete_place(place.id)
                 except OSError as error:  # the switch is off; asking again finishes the job
-                    raise storage_error(error) from None
+                    failure = storage_error(error)  # raised after the off row is written, outside the lock
         place = _place(app_state, place.id)
     if body.keep:
         detail = place.id
     else:
         detail = f"{place.id} deleted {deleted}" if deleted else place.id
     Audit(app_state.state).record(admin.id, "survey.pictures_on" if body.keep else "survey.pictures_off", detail)
+    if failure is not None:
+        raise failure from None
     return _one(app_state, place, ask_nodered=False)
 
 
