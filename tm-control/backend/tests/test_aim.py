@@ -2,9 +2,12 @@
 angle, and the percentages the form is told. The numbers were worked from the plan's item 12 as written; the two
 lane_stretch cases were also worked by hand."""
 
+import math
+
 import pytest
 
 from tm_control.modules.location import aim
+from tm_control.modules.location.coordinates import round_half_away
 
 LANE = 0.05 + 1e-9  # a lane's angle is asserted within 0.05°
 
@@ -156,7 +159,12 @@ def test_the_edges_of_the_angle(angle, given):
     result = aim.work_out(3.0, 12.0, angle, given, 100.0)
     for direction in (result.toward, result.away):
         assert 0.0 <= direction.angle_deg <= 89.0
-    assert aim.change_percent(angle, 89.0) is not None and aim.change_percent(89.0, angle) is not None
+    for now, new in ((angle, 89.0), (89.0, angle)):
+        found = aim.change_percent(now, new)
+        # (cos now / cos new - 1) × 100 to one decimal, with the angles held to 0 through 89
+        formula = round_half_away((math.cos(math.radians(now)) / math.cos(math.radians(new)) - 1) * 100, 1)
+        assert math.isfinite(found) and found == formula
+        assert (found > 0) == (now < new) and (found == 0) == (now == new)
 
 
 @pytest.mark.parametrize("distance, range_m, advice", [(40.0, 100.0, 30.0), (99.0, 60.0, 20.75)])

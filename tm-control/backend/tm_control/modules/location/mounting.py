@@ -460,10 +460,11 @@ def _worked_from(mounting: Mounting) -> tuple:
 def written_pair(mounting: Mounting, stored: Mounting | None, part_number: str | None) -> tuple[float, float]:
     """The pair a save writes for a radar's values: `cosines` for the range of the model the radar reports
     (aim.range_for), except while it hasn't said its model (`part_number` None, blank, or all spaces, as aim.range_for
-    reads them: no answer yet, as for some seconds after Node-RED starts, or none while it is unplugged) and the values `cosines` reads are the stored row's (`stored`: the
-    store's row for the place, None for none; a row whose values wait after a move holds none of them). The pair is
-    then the stored one (none stored is 0 and 0), worked out for the range the radar had when it was saved, so the
-    same values never read as a change only because the radar hasn't answered. A typed pair is the same either way."""
+    reads them: no answer yet, as for some seconds after Node-RED starts, or none while it is unplugged) and the values
+    `cosines` reads are the stored row's (`stored`: the store's row for the place, None for none; a row whose values
+    wait after a move holds none of them). The pair is then the stored one (none stored is 0 and 0), worked out for the
+    range the radar had when it was saved, so the same values never read as a change only because the radar hasn't
+    answered. A typed pair is the same either way."""
     if (
         not mounting.cosine_typed and not (part_number or "").strip() and stored is not None
         and _worked_from(mounting) == _worked_from(stored)

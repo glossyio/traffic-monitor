@@ -789,6 +789,21 @@ def test_correct_heading_keeps_the_previous_values(admin, recorded):
     assert [block(admin, CAMERA).get(key) for key in FIVE] == [90, None, None, None, None]
 
 
+def test_a_previous_worked_out_pair_is_not_typed(admin, recorded):
+    """A radar whose last save at the place wrote a pair worked out from an angle into the road, nothing typed, comes
+    back with that pair in `previous` and `cosine_typed` false, so the page doesn't offer it as typed."""
+    in_use = first_place(admin)
+    saved(admin, in_use, [item(RADAR, heading_deg=0, road_angle_deg=20.0)])
+    written = keys(admin)
+    assert written == (20.0, 20.0) and store(admin, in_use)[RADAR].cosine_typed is False
+    deploy(admin, create(admin)["id"])
+    deploy(admin, in_use)
+    previous = of(mounting(admin, in_use)["sensors"], RADAR)["previous"]
+    assert previous is not None
+    assert previous["cosine_typed"] is False and previous["road_angle_deg"] == 20.0
+    assert pair(previous) == written
+
+
 def test_a_sensor_that_is_not_enabled_is_refused(admin):
     in_use = first_place(admin)
     for sent, index in (
@@ -1480,6 +1495,34 @@ def test_a_tick_on_the_radar_alone_reaches_the_camera(admin, not_recorded, named
     assert store(admin, in_use)[CAMERA].intersection is True
 
 
+def test_a_radars_no_clears_a_tick_held_only_by_its_camera(admin, not_recorded):
+    in_use = first_place(admin)
+    hand_tick(admin, CAMERA)
+    assert of(mounting(admin, in_use)["sensors"], RADAR)["intersection"] is True  # the radar reads its camera's tick
+    saved(admin, in_use, [item(RADAR, heading_deg=0, intersection=False)])
+    assert "intersection" not in block(admin, CAMERA) and "intersection" not in block(admin, RADAR)
+    assert store(admin, in_use)[CAMERA].intersection is None
+    assert of(mounting(admin, in_use)["sensors"], RADAR)["intersection"] is None
+
+
+def test_a_radar_sent_no_tick_clears_every_camera_naming_it(admin, not_recorded):
+    """Two enabled cameras name the radar and one of them is ticked by hand: a save of the radar with a null tick
+    leaves none of the cameras and not the radar with it."""
+    in_use = first_place(admin)
+    hand_tick(admin, CAMERA)
+    path = admin.app.state.config_path
+    path.write_text(path.read_text().replace(
+        "    radars:\n",
+        "        second:\n            enabled: true\n            camera_radar: TM_RADAR_SERIAL_PORT_00\n\n"
+        "    radars:\n"))
+    second = ("cameras", "second")
+    assert [block(admin, sensor) for sensor in (CAMERA, second, RADAR)] == [{"intersection": True}, {}, {}]
+    assert of(mounting(admin, in_use)["sensors"], RADAR)["intersection"] is True
+    saved(admin, in_use, [item(RADAR, heading_deg=0, intersection=None)])
+    assert ["intersection" in block(admin, sensor) for sensor in (CAMERA, second, RADAR)] == [False] * 3
+    assert of(mounting(admin, in_use)["sensors"], RADAR)["intersection"] is None
+
+
 def test_a_false_tick_or_choice_on_a_sensor_without_one_is_none(admin, not_recorded):
     """A tick box can't tell no from nobody said, so false is none, also where the fact doesn't apply."""
     in_use = first_place(admin)
@@ -1508,6 +1551,84 @@ def test_a_radar_that_does_not_answer_in_time(admin, not_recorded, monkeypatch):
     assert answer["radar_answered"] is False
     found = correction(answer["sensors"])
     assert pair(found["in_force"]) == (0.0, 0.0) and found["differs"] is True  # what it answered before
+    assert keys(admin) == (20.0, 20.0) and store(admin, in_use)[RADAR].road_angle_deg == 20.0  # the save stands
+
+
+SECOND_RADAR = ("radars", "TM_RADAR_SERIAL_PORT_01")
+
+
+def add_second_radar(client) -> None:
+    """A second enabled radar, tied to no camera, under sensors.radars."""
+    path = client.app.state.config_path
+    path.write_text(path.read_text().replace(
+        "    radars:\n", "    radars:\n        TM_RADAR_SERIAL_PORT_01:\n            enabled: true\n"))
+
+
+def real_wait(admin, monkeypatch) -> list:
+    """A wait of 0.3 s, polled as fast as it can be: the first poll moves the fake radars' clock four seconds on, so
+    they answer what the file holds. Returns the polls' sleeps."""
+    sleeps = []
+    monkeypatch.setattr(admin.app.state.nodered, "_clock", lambda: time.time() + (4 if sleeps else 0))
+    monkeypatch.setattr(surveys_router, "RADAR_TIMEOUT", 0.3)
+    monkeypatch.setattr(surveys_router, "sleep", lambda seconds: (sleeps.append(seconds), time.sleep(0.01)))
+    return sleeps
+
+
+def test_two_radars_of_which_one_confirms(admin, not_recorded, monkeypatch):
+    """A save that changes both radars' pairs has been confirmed only when both have answered with them."""
+    in_use = first_place(admin)
+    add_second_radar(admin)
+    sleeps = real_wait(admin, monkeypatch)
+    sent = [item(RADAR, heading_deg=0, road_angle_deg=20.0), item(SECOND_RADAR, heading_deg=0, road_angle_deg=20.0)]
+    answer = saved(admin, in_use, sent)
+    assert answer["radar_answered"] is True and sleeps  # both answered, after the first poll
+    # the second keeps answering with the angles from before, after the save
+    nodered = admin.app.state.nodered
+    real = nodered.report
+
+    def second_is_stale():
+        found = real()
+        entry = found["radars"][SECOND_RADAR[1]]
+        entry["info"] = {**entry["info"], "cosine_inbound_deg": 0.0, "cosine_outbound_deg": 0.0,
+                         "answered_at": iso(time.time() + 1)}
+        return found
+
+    monkeypatch.setattr(nodered, "report", second_is_stale)
+    sleeps.clear()
+    answer = saved(admin, in_use, [item(RADAR, heading_deg=0, road_angle_deg=25.0),
+                                   item(SECOND_RADAR, heading_deg=0, road_angle_deg=25.0)], moved=False)
+    assert answer["radar_answered"] is False and len(sleeps) > 1  # it polled until the 0.3 s were up
+    assert pair(correction(answer["sensors"])["in_force"]) == (25.0, 25.0)  # the first did answer the new pair
+    radars = file_data(admin)["sensors"]["radars"]  # and the save stands for both
+    assert [(radars[name]["cosine_inbound_deg"], radars[name]["cosine_outbound_deg"])
+            for name in (RADAR[1], SECOND_RADAR[1])] == [(25.0, 25.0)] * 2
+    assert of(answer["sensors"], SECOND_RADAR)["correction"]["differs"] is True
+
+
+def test_an_unreachable_nodered_ends_the_wait_at_once(admin, not_recorded, monkeypatch):
+    """Once the file is written, the status call fails as unreachable: no sleep, no second call, however long the
+    wait is allowed to be."""
+    in_use = first_place(admin)
+    monkeypatch.setattr(surveys_router, "RADAR_TIMEOUT", 60.0)
+
+    def never(seconds):
+        raise AssertionError("the wait slept")
+
+    monkeypatch.setattr(surveys_router, "sleep", never)
+    nodered = admin.app.state.nodered
+    real = nodered.report
+    after_the_write = []
+
+    def report():
+        if keys(admin) == (20.0, 20.0):
+            after_the_write.append(1)
+            raise NodeRedError("unreachable")
+        return real()
+
+    monkeypatch.setattr(nodered, "report", report)
+    answer = saved(admin, in_use, [item(RADAR, heading_deg=0, road_angle_deg=20.0)])
+    assert answer["radar_answered"] is False
+    assert len(after_the_write) == 1  # the wait's one call
     assert keys(admin) == (20.0, 20.0) and store(admin, in_use)[RADAR].road_angle_deg == 20.0  # the save stands
 
 
