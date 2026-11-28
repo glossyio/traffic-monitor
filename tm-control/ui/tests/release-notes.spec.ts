@@ -68,6 +68,7 @@ const NOT_HTTPS: [string, string][] = [
   ['[x](data:text/html,x)', 'x'],
   ['[x](//example.com)', 'x'],
   ['[x](/path)', 'x'],
+  ['[x](&#106;avascript:alert(1))', 'x'], // the scheme as an entity
   ['<javascript:alert(1)>', 'javascript:alert(1)'],
 ]
 

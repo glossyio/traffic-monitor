@@ -609,7 +609,7 @@ describe('the Software update page', () => {
 
   it("draws a stable offer's notes, and the link to the release", async () => {
     const { wrapper } = await page(updateState({ offer: { ...STABLE_OFFER, notes: RELEASE_NOTES } }))
-    expect(wrapper.text()).toContain("What's new")
+    expect(wrapper.findAll('h2').map((h) => h.text())).toContain('Release notes')
     const box = wrapper.find('[data-notes]')
     expect(box.text()).toContain('Fixes')
     expect(box.find('strong').text()).toBe('Wi-Fi')
@@ -620,6 +620,13 @@ describe('the Software update page', () => {
     expect(release?.attributes('href')).toBe(RELEASE_NOTES.url)
     expect(release?.attributes('target')).toBe('_blank')
     expect(release?.attributes('rel')).toBe('noopener noreferrer')
+  })
+
+  it("names the part once when the release's own notes start with What's new", async () => {
+    const notes = { ...RELEASE_NOTES, text: "## What's new\n\n- The update page shows its notes." }
+    const { wrapper } = await page(updateState({ offer: { ...STABLE_OFFER, notes } }))
+    expect(wrapper.text().split("What's new").length - 1).toBe(1) // the release's own heading, not a second one
+    expect(wrapper.findAll('h2').map((h) => h.text())).toContain('Release notes')
   })
 
   it('says a release has no notes, and that longer notes were cut', async () => {
@@ -635,7 +642,10 @@ describe('the Software update page', () => {
 
   it("lists a development offer's changes by number and title, each linked", async () => {
     const { wrapper } = await page(onDevelopment({ offer: { ...DEVELOPMENT_OFFER, notes: CHANGES_NOTES } }))
-    expect(wrapper.text()).toContain('Changes since this version')
+    // one heading for the part, which is the page's, not the list's own
+    expect(wrapper.findAll('h2').map((h) => h.text())).toContain('Changes since this version')
+    expect(wrapper.text().split('Changes since this version').length - 1).toBe(1)
+    expect(wrapper.text()).not.toContain('Release notes')
     const rows = wrapper.findAll('[data-change]')
     expect(rows.map((li) => li.text())).toEqual([
       '#390 Show the update job on the page',
@@ -697,11 +707,11 @@ describe('the Software update page', () => {
 
   it('shows no notes for an offer that is not ahead', async () => {
     const { wrapper } = await page(updateState({ offer: { ...STABLE_OFFER, relation: 'identical', notes: RELEASE_NOTES } }))
-    expect(wrapper.text()).not.toContain("What's new")
+    expect(wrapper.text()).not.toContain('Release notes')
     expect(wrapper.text()).not.toContain('Fixes')
     // nor for an offer with no notes at all
     const none = await page(updateState({ offer: { ...STABLE_OFFER, notes: null } }))
-    expect(none.wrapper.text()).not.toContain("What's new")
+    expect(none.wrapper.text()).not.toContain('Release notes')
   })
 
   it('disables Check when the device does not know its update source, and shows why', async () => {
@@ -761,6 +771,50 @@ describe('the Software update page', () => {
     const open = await page(updateState({ run: failed, retry: target, checks: [rows[0]], can_retry: true }))
     expect(open.wrapper.text()).toContain('Storage')
     expect(button(open.wrapper, 'Try again').attributes('disabled')).toBeUndefined()
+  })
+
+  it('shows no checks, and no restore point sentence, for a failed run that a retry cannot help', async () => {
+    const target = { channel: 'stable', commit: STABLE_OFFER.commit }
+    const failed = updateRun({ status: 'failed', stage: 'prepare', reason: 'not_forward' })
+    const RESTORE = 'The update saves the settings as a restore point'
+
+    // retry is set, but no button shows: nothing to start, so every check ok shows no part at all
+    const quiet = await page(updateState({ run: failed, retry: target, checks: [check('ok', 'c1', 'Storage')] }))
+    expect(quiet.wrapper.findAll('button').some((b) => b.text().trim() === 'Try again')).toBe(false)
+    expect(quiet.wrapper.text()).not.toContain('Before you start')
+    expect(quiet.wrapper.text()).not.toContain('Storage')
+    expect(quiet.wrapper.text()).not.toContain(RESTORE)
+    quiet.wrapper.unmount()
+
+    // one row not ok: only that row
+    const rows = [check('ok', 'c1', 'Storage'), check('warn', 'c2', 'Installed files changed')]
+    const noisy = await page(updateState({ run: failed, retry: target, checks: rows }))
+    expect(noisy.wrapper.text()).toContain('Before you start')
+    expect(noisy.wrapper.text()).toContain('Installed files changed')
+    expect(noisy.wrapper.text()).not.toContain('Storage')
+    expect(noisy.wrapper.text()).not.toContain(RESTORE)
+  })
+
+  it('says where the restore point goes beside Try again, but not beside Finish the update', async () => {
+    const target = { channel: 'stable', commit: STABLE_OFFER.commit }
+    const rows = [check('ok', 'c1', 'Storage')]
+    const RESTORE = 'The update saves the settings as a restore point'
+
+    const tried = await page(
+      updateState({ run: updateRun({ status: 'failed', stage: 'images', reason: 'build_failed' }), retry: target, checks: rows }),
+    )
+    expect(tried.wrapper.text()).toContain(RESTORE)
+    tried.wrapper.unmount()
+
+    const stopped = await page(updateState({ run: updateRun({ status: 'interrupted', stage: 'images' }), retry: target, checks: rows }))
+    expect(stopped.wrapper.text()).toContain(RESTORE)
+    stopped.wrapper.unmount()
+
+    // the switch had begun: the restore point exists, and the checks still show above the button
+    const cut = await page(updateState({ run: updateRun({ status: 'cut_off', stage: 'switch' }), retry: target, checks: rows }))
+    expect(cut.wrapper.text()).toContain('Storage')
+    expect(cut.wrapper.text()).toContain('Finish the update')
+    expect(cut.wrapper.text()).not.toContain(RESTORE)
   })
 
   it('keeps Finish the update enabled for a cut-off run, and disables Update', async () => {

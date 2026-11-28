@@ -280,15 +280,17 @@ onBeforeUnmount(() => clearInterval(tick))
 
 const lastChecked = computed(() => (offer.value ? `Last checked ${agoAt(offer.value.checked_at, now.value)}` : ''))
 
-// Something to start: an offer that is ahead, or a run to try again or finish. Then every check shows, as what the
-// start waits for; otherwise only the ones that aren't ok (and no part at all when there are none).
-const somethingToStart = computed(() => ahead.value || state.value?.retry != null)
+// Something to start: an offer that is ahead, or a last run with a button (a failed run whose reason a retry can't
+// help has none). Then every check shows, as what the start waits for; otherwise only the ones that aren't ok (and no
+// part at all when there are none).
+const somethingToStart = computed(() => ahead.value || ending.value?.button != null)
 const beforeStartChecks = computed(() => {
   const checks = state.value?.checks ?? []
   return somethingToStart.value ? checks : checks.filter((row) => row.status !== 'ok')
 })
 const showBeforeStart = computed(() => somethingToStart.value || beforeStartChecks.value.length > 0)
-// Above the last run's button when it has one, else after the offer
+// Above the last run's button when it has one, else after the offer. Beside Finish the update the restore point's
+// sentence is left out: the switch had begun, so the restore point exists.
 const beforeStartAtEnding = computed(() => ending.value?.button != null)
 // With the full list above the last run's button, a disabled Update to ... still needs its reason in sight: the rows
 // that stop a new start (the errors) go above it too.
@@ -352,7 +354,7 @@ const notesLink = computed(() => githubLink(notes.value?.url))
           <BeforeStart
             v-if="showBeforeStart && beforeStartAtEnding"
             :checks="beforeStartChecks"
-            :restore="somethingToStart"
+            :restore="ending.button === 'Try again'"
             class="mt-6"
           />
           <template v-if="ending.reload">
@@ -425,7 +427,7 @@ const notesLink = computed(() => githubLink(notes.value?.url))
         </section>
 
         <section v-if="notes" class="mt-8">
-          <h2 class="text-h6 mb-2">What's new</h2>
+          <h2 class="text-h6 mb-2">{{ notes.kind === 'release' ? 'Release notes' : 'Changes since this version' }}</h2>
           <template v-if="notes.kind === 'release'">
             <v-sheet v-if="notes.text" border rounded="lg" max-height="360" class="overflow-y-auto pa-3" data-notes>
               <ReleaseNotes :markdown="notes.text" />

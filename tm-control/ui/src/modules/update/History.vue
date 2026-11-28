@@ -2,7 +2,7 @@
   What became of each update run from this page, newest first (`history` of GET /update): when it ended (the
   browser's own date and time), the versions it went between, and one line of words from historyWords. A folded panel,
   built like the log's: its title sits inside the h2, as on the Device page. The versions are the ones the run named; a
-  run that names none shows its commit.
+  run that names none shows its commit, and one with no from side (a refused start) shows its target alone.
 -->
 <script setup lang="ts">
 import { computed } from 'vue'
@@ -20,6 +20,13 @@ function name(version: string | null, commit: string | null): string {
   return commit ? `commit ${commit.slice(0, 7)}` : 'an unknown version'
 }
 
+// "0.8.0 → 0.8.1". A row with no from side (a refused start never read one) shows its target alone.
+function versions(row: PastRun): string {
+  const to = name(row.to_version, row.to_commit)
+  if (!row.from_version && !row.from_commit) return to
+  return `${name(row.from_version, row.from_commit)} → ${to}`
+}
+
 function when(row: PastRun): string {
   const moment = Date.parse(row.ended_at ?? row.started_at ?? '')
   if (Number.isNaN(moment)) return ''
@@ -31,7 +38,7 @@ const items = computed(() =>
     key: row.run_id,
     mark: MARK[row.status] ?? MARKS.unknown,
     when: when(row),
-    versions: `${name(row.from_version, row.from_commit)} → ${name(row.to_version, row.to_commit)}`,
+    versions: versions(row),
     words: historyWords(row),
   })),
 )

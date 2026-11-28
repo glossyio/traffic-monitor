@@ -67,6 +67,25 @@ describe('the update history', () => {
     expect(row).not.toContain('a_reason_from_later')
   })
 
+  it('shows the target alone for a run with no from side, as a refused start has', async () => {
+    const wrapper = await history([
+      pastRun({ run_id: 'r', status: 'refused', reason: 'busy', from_version: null, from_commit: null, to_version: null, to_commit: '1234567'.padEnd(40, '0') }),
+      pastRun({ run_id: 'v', status: 'refused', reason: 'busy', from_version: null, from_commit: null, to_version: '0.8.1' }),
+    ])
+    const [byCommit, byVersion] = items(wrapper)
+    expect(byCommit).toContain('commit 1234567')
+    expect(byCommit).not.toContain('→')
+    expect(byCommit).not.toContain('unknown')
+    expect(byVersion).toContain('0.8.1')
+    expect(byVersion).not.toContain('→')
+    expect(byVersion).not.toContain('unknown')
+  })
+
+  it('keeps both sides for a row that has a from side', async () => {
+    const wrapper = await history([pastRun({ from_version: null, from_commit: INSTALLED_COMMIT })])
+    expect(items(wrapper)[0]).toContain('commit 2da617a → 0.8.1')
+  })
+
   it("dates a run by its start when it has no end", async () => {
     const wrapper = await history([pastRun({ status: 'refused', ended_at: null, started_at: '2026-11-27T08:00:00Z' })])
     expect(items(wrapper)[0]).toContain(WHEN('2026-11-27T08:00:00Z'))

@@ -2216,11 +2216,11 @@ into words.
 | (x) GitHub could not be reached..|  a failed check, beside it
 | Version 0.8.1 is available.      |  or up to date, newer, or "update
 | Released Nov 20, 2026            |  it with the installer" + docs link
-| What's new                  (h6) |  only for an offer that is ahead
+| Release notes               (h6) |  only for an offer that is ahead;
 | +------------------------------+ |  Stable: the release's notes in a
 | | Fixes                        | |  box that scrolls; Development:
-| | - ...                        | |  "Changes since this version" and
-| +------------------------------+ |  its rows, "#390 Title", linked
+| | - ...                        | |  the heading is "Changes since
+| +------------------------------+ |  this version" over rows "#390 Title"
 | Read the release on GitHub       |
 | Before you start            (h6) |  every check when there is
 | (x) Plate Recognizer add-on      |  something to start, else only the
@@ -2253,13 +2253,14 @@ into words.
   device is up to date.", "This device is newer than the latest release.", or, for histories that split and a commit
   GitHub doesn't know, "This device can't be updated from here. Update it with the installer." with a link to the
   docs' update page. The update button names the target: "Update to 0.8.1", or "Update to commit 6666666".
-- **What's new** shows only under an offer that is ahead and has notes (`offer.notes`). A Stable offer's notes are
-  `ReleaseNotes` in a bordered box that scrolls past 360 px, as the license text does; with no text the page says
-  "This release has no notes.", and with `more` "The notes are longer than shown here." A Development offer is
-  `Changes`: "Changes since this version" and one row a pull request ("#390 Title"), each linked to it; with `more`
-  and some rows "Older changes aren't listed here.", and with `more` and none "The list of changes couldn't be
-  read."; with neither, "No pull requests were merged since this version." Both end with a link to the whole of it on GitHub ("Read the release on GitHub", "See every change on
-  GitHub"). The text is from GitHub, so it is never HTML (no `v-html`, no new package): the notes go through
+- **The notes** show only under an offer that is ahead and has notes (`offer.notes`). The part's `h2` is named for what
+  it shows: "Release notes" for a Stable offer, "Changes since this version" for a Development one. A Stable offer's
+  notes are `ReleaseNotes` in a bordered box that scrolls past 360 px, as the license text does; with no text the page
+  says "This release has no notes.", and with `more` "The notes are longer than shown here." A Development offer is
+  `Changes`: one row a pull request ("#390 Title"), each linked to it; with `more` and some rows "Older changes aren't
+  listed here.", and with `more` and none "The list of changes couldn't be read."; with neither, "No pull requests were
+  merged since this version." Both end with a link to the whole of it on GitHub ("Read the release on GitHub", "See
+  every change on GitHub"). The text is from GitHub, so it is never HTML (no `v-html`, no new package): the notes go through
   `ReleaseNotes`, titles are text, and the page draws a link only when its address starts `https://github.com/`
   (`githubLink` in `update.ts`; the backend builds them, and a page that gets another address shows the words with no
   link). Every link opens in a new tab with `rel="noopener noreferrer"`. `marked` 18.1.1's lexer can take seconds on
@@ -2267,13 +2268,17 @@ into words.
   release authors and capped at 20 000 characters by the backend, so this is accepted.
 - **Before you start** (`BeforeStart.vue`) is the API's `checks` drawn by the Status page's `CheckList` (its marks,
   title, detail, and hint), then the sentence about the restore point with a link to the Sharing page (`/sharing`),
-  whose Download your data card gives the database. With something to start (an offer that is ahead, or a `retry`)
-  every row shows; otherwise only the rows that aren't ok, and with none there is no part at all. It sits right above
-  the button it explains: Update to ..., or, when the last run has Try again or Finish the update, that run's, so a
-  disabled button has its reason above it. When Update to ... also shows, is disabled, and the full list sits above the
-  last run's button, the rows that stop it (the errors) show again right above Update, under "Why Update is disabled";
-  Update stays visible and disabled, as the run's button stays for a cut-off switch. The update button is disabled while `can_start` is false (any check is an
-  error; a warning doesn't block it), and Try again and Finish the update while `can_retry` is false. They differ: a
+  whose Download your data card gives the database. With something to start (an offer that is ahead, or a last run with
+  a button: Try again or Finish the update; a failed run whose reason a retry can't help has none, though `retry` is
+  set) every row shows; otherwise only the rows that aren't ok, and with none there is no part at all. The restore
+  point's sentence shows above Update to ... and above Try again, never above Finish the update: the switch had begun,
+  so the restore point exists, and the sentence would send the admin to download the database mid-switch. The part sits
+  right above the button it explains: Update to ..., or, when the last run has Try again or Finish the update, that
+  run's, so a disabled button has its reason above it. When Update to ... also shows, is disabled, and the full list
+  sits above the last run's button, the rows that stop it (the errors) show again right above Update, under "Why Update
+  is disabled"; Update stays visible and disabled, as the run's button stays for a cut-off switch. The update button is
+  disabled while `can_start` is false (any check is an error; a warning doesn't block it), and Try again and Finish the
+  update while `can_retry` is false. They differ: a
   cut-off switch can be carried on past a check that would stop a new start. Check for updates is disabled while the
   installed copy's source is unknown (`installed.source_known` false), and the checks say why.
 - **Check is outlined when another button is filled.** Check for updates is filled until another button is the one to
@@ -2326,8 +2331,8 @@ into words.
   the page. With no run, it stands alone.
 - **The history** is a folded expansion panel above the log, built like it (`History.vue`, its title inside the `h2`).
   It lists `history` from the answer, newest first as the device sends it: the status mark in the Status page's
-  shapes (a tick, a cross, a triangle), "0.8.0 → 0.8.1" (a commit, as `commit 6666666`, where a run names no version),
-  one line of words from `historyWords` in `words.ts`, and the date and time of its end (or start) in the browser's
+  shapes (a tick, a cross, a triangle), "0.8.0 → 0.8.1" (a commit, as `commit 6666666`, where a run names no version;
+  a row with no from side, as a refused start has, shows its target alone), one line of words from `historyWords` in `words.ts`, and the date and time of its end (or start) in the browser's
   locale. "Updated"; for a failure, the reason's words; "Stopped before it finished"; "Cut off while switching"; and
   for a start the job turned away "Didn't start: another install or update was running" (`busy`) or "Didn't start". An
   empty history says "No update has been run from this page yet."
@@ -2387,13 +2392,14 @@ update source, and the history with one row of each status. A Stable run to its 
   Update to ... had no reason in sight. The rows that stop it show again right above it.
 - A Development offer with no changes listed and nothing left out said the list couldn't be read. It says no pull
   request was merged, which is what an empty whole list means.
-- Looked at and kept: "What's new" over "Changes since this version" says the same thing twice for a Development
-  offer, but the first heading belongs to the part and the second to the list, which a Stable offer has no use for.
 - Looked at and kept: the notes' own headings are not bold in the review browser, which has one weight of its font;
   the computed weight is bold.
 
 #### What changed after the page was first finished
 
+- A device test showed "What's new" twice, the part's heading over the release's own first heading, so the part is now
+  named for what it shows: "Release notes", or "Changes since this version" on Development, which `Changes` no longer
+  repeats.
 - A refused start, or one whose answer was lost, left the page on its old state: an idle layout under "An update is
   already running.", or a dead offer with Update still enabled. The page asks the device again after any refusal.
 - The page stopped asking at a cut-off switch, which the device normally carries on by itself a moment later. It keeps
