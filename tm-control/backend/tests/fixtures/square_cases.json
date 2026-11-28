@@ -1,0 +1,522 @@
+[
+    {
+        "lat": 45.52252,
+        "lon": -122.6912,
+        "size": 1,
+        "centre_lat": 45.523125,
+        "centre_lon": -122.690625,
+        "radius_m": 85
+    },
+    {
+        "lat": 45.52252,
+        "lon": -122.6912,
+        "size": 2,
+        "centre_lat": 45.52375,
+        "centre_lon": -122.69125,
+        "radius_m": 170
+    },
+    {
+        "lat": 45.52252,
+        "lon": -122.6912,
+        "size": 4,
+        "centre_lat": 45.5225,
+        "centre_lon": -122.6925,
+        "radius_m": 340
+    },
+    {
+        "lat": 45.52252,
+        "lon": -122.6912,
+        "size": 8,
+        "centre_lat": 45.52,
+        "centre_lon": -122.69,
+        "radius_m": 680
+    },
+    {
+        "lat": 45.52252,
+        "lon": -122.6912,
+        "size": 32,
+        "centre_lat": 45.535,
+        "centre_lon": -122.695,
+        "radius_m": 2719
+    },
+    {
+        "lat": -45.52252,
+        "lon": 122.6912,
+        "size": 1,
+        "centre_lat": -45.523125,
+        "centre_lon": 122.690625,
+        "radius_m": 85
+    },
+    {
+        "lat": -45.52252,
+        "lon": 122.6912,
+        "size": 2,
+        "centre_lat": -45.52375,
+        "centre_lon": 122.69125,
+        "radius_m": 170
+    },
+    {
+        "lat": -45.52252,
+        "lon": 122.6912,
+        "size": 4,
+        "centre_lat": -45.5225,
+        "centre_lon": 122.6925,
+        "radius_m": 340
+    },
+    {
+        "lat": -45.52252,
+        "lon": 122.6912,
+        "size": 8,
+        "centre_lat": -45.52,
+        "centre_lon": 122.69,
+        "radius_m": 680
+    },
+    {
+        "lat": -45.52252,
+        "lon": 122.6912,
+        "size": 32,
+        "centre_lat": -45.535,
+        "centre_lon": 122.695,
+        "radius_m": 2719
+    },
+    {
+        "lat": 0.0,
+        "lon": 0.0,
+        "size": 1,
+        "centre_lat": 0.000625,
+        "centre_lon": 0.000625,
+        "radius_m": 99
+    },
+    {
+        "lat": 0.0,
+        "lon": 0.0,
+        "size": 2,
+        "centre_lat": 0.00125,
+        "centre_lon": 0.00125,
+        "radius_m": 197
+    },
+    {
+        "lat": 0.0,
+        "lon": 0.0,
+        "size": 4,
+        "centre_lat": 0.0025,
+        "centre_lon": 0.0025,
+        "radius_m": 394
+    },
+    {
+        "lat": 0.0,
+        "lon": 0.0,
+        "size": 8,
+        "centre_lat": 0.0,
+        "centre_lon": 0.0,
+        "radius_m": 788
+    },
+    {
+        "lat": 0.0,
+        "lon": 0.0,
+        "size": 32,
+        "centre_lat": 0.015,
+        "centre_lon": 0.015,
+        "radius_m": 3149
+    },
+    {
+        "lat": 0.00499,
+        "lon": -0.00499,
+        "size": 1,
+        "centre_lat": 0.004375,
+        "centre_lon": -0.004375,
+        "radius_m": 99
+    },
+    {
+        "lat": 0.00499,
+        "lon": -0.00499,
+        "size": 2,
+        "centre_lat": 0.00375,
+        "centre_lon": -0.00375,
+        "radius_m": 197
+    },
+    {
+        "lat": 0.00499,
+        "lon": -0.00499,
+        "size": 4,
+        "centre_lat": 0.0025,
+        "centre_lon": -0.0025,
+        "radius_m": 394
+    },
+    {
+        "lat": 0.00499,
+        "lon": -0.00499,
+        "size": 8,
+        "centre_lat": 0.0,
+        "centre_lon": 0.0,
+        "radius_m": 788
+    },
+    {
+        "lat": 0.00499,
+        "lon": -0.00499,
+        "size": 32,
+        "centre_lat": 0.015,
+        "centre_lon": -0.015,
+        "radius_m": 3149
+    },
+    {
+        "lat": 0.005,
+        "lon": -0.005,
+        "size": 1,
+        "centre_lat": 0.005625,
+        "centre_lon": -0.005625,
+        "radius_m": 99
+    },
+    {
+        "lat": 0.005,
+        "lon": -0.005,
+        "size": 2,
+        "centre_lat": 0.00625,
+        "centre_lon": -0.00625,
+        "radius_m": 197
+    },
+    {
+        "lat": 0.005,
+        "lon": -0.005,
+        "size": 4,
+        "centre_lat": 0.0075,
+        "centre_lon": -0.0075,
+        "radius_m": 394
+    },
+    {
+        "lat": 0.005,
+        "lon": -0.005,
+        "size": 8,
+        "centre_lat": 0.01,
+        "centre_lon": -0.01,
+        "radius_m": 788
+    },
+    {
+        "lat": 0.005,
+        "lon": -0.005,
+        "size": 32,
+        "centre_lat": 0.015,
+        "centre_lon": -0.015,
+        "radius_m": 3149
+    },
+    {
+        "lat": 0.015,
+        "lon": -0.015,
+        "size": 1,
+        "centre_lat": 0.014375,
+        "centre_lon": -0.014375,
+        "radius_m": 99
+    },
+    {
+        "lat": 0.015,
+        "lon": -0.015,
+        "size": 2,
+        "centre_lat": 0.01375,
+        "centre_lon": -0.01375,
+        "radius_m": 197
+    },
+    {
+        "lat": 0.015,
+        "lon": -0.015,
+        "size": 4,
+        "centre_lat": 0.0125,
+        "centre_lon": -0.0125,
+        "radius_m": 394
+    },
+    {
+        "lat": 0.015,
+        "lon": -0.015,
+        "size": 8,
+        "centre_lat": 0.01,
+        "centre_lon": -0.01,
+        "radius_m": 788
+    },
+    {
+        "lat": 0.015,
+        "lon": -0.015,
+        "size": 32,
+        "centre_lat": 0.015,
+        "centre_lon": -0.015,
+        "radius_m": 3149
+    },
+    {
+        "lat": 0.025,
+        "lon": -0.025,
+        "size": 1,
+        "centre_lat": 0.025625,
+        "centre_lon": -0.025625,
+        "radius_m": 99
+    },
+    {
+        "lat": 0.025,
+        "lon": -0.025,
+        "size": 2,
+        "centre_lat": 0.02625,
+        "centre_lon": -0.02625,
+        "radius_m": 197
+    },
+    {
+        "lat": 0.025,
+        "lon": -0.025,
+        "size": 4,
+        "centre_lat": 0.0275,
+        "centre_lon": -0.0275,
+        "radius_m": 394
+    },
+    {
+        "lat": 0.025,
+        "lon": -0.025,
+        "size": 8,
+        "centre_lat": 0.03,
+        "centre_lon": -0.03,
+        "radius_m": 788
+    },
+    {
+        "lat": 0.025,
+        "lon": -0.025,
+        "size": 32,
+        "centre_lat": 0.015,
+        "centre_lon": -0.015,
+        "radius_m": 3149
+    },
+    {
+        "lat": 45.525,
+        "lon": -122.695,
+        "size": 1,
+        "centre_lat": 45.524375,
+        "centre_lon": -122.694375,
+        "radius_m": 85
+    },
+    {
+        "lat": 45.525,
+        "lon": -122.695,
+        "size": 2,
+        "centre_lat": 45.52375,
+        "centre_lon": -122.69375,
+        "radius_m": 170
+    },
+    {
+        "lat": 45.525,
+        "lon": -122.695,
+        "size": 4,
+        "centre_lat": 45.5225,
+        "centre_lon": -122.6925,
+        "radius_m": 340
+    },
+    {
+        "lat": 45.525,
+        "lon": -122.695,
+        "size": 8,
+        "centre_lat": 45.52,
+        "centre_lon": -122.69,
+        "radius_m": 680
+    },
+    {
+        "lat": 45.525,
+        "lon": -122.695,
+        "size": 32,
+        "centre_lat": 45.535,
+        "centre_lon": -122.695,
+        "radius_m": 2719
+    },
+    {
+        "lat": 45.0,
+        "lon": -122.0,
+        "size": 1,
+        "centre_lat": 45.000625,
+        "centre_lon": -122.000625,
+        "radius_m": 86
+    },
+    {
+        "lat": 45.0,
+        "lon": -122.0,
+        "size": 2,
+        "centre_lat": 45.00125,
+        "centre_lon": -122.00125,
+        "radius_m": 171
+    },
+    {
+        "lat": 45.0,
+        "lon": -122.0,
+        "size": 4,
+        "centre_lat": 45.0025,
+        "centre_lon": -122.0025,
+        "radius_m": 341
+    },
+    {
+        "lat": 45.0,
+        "lon": -122.0,
+        "size": 8,
+        "centre_lat": 45.0,
+        "centre_lon": -122.0,
+        "radius_m": 682
+    },
+    {
+        "lat": 45.0,
+        "lon": -122.0,
+        "size": 32,
+        "centre_lat": 45.015,
+        "centre_lon": -122.015,
+        "radius_m": 2727
+    },
+    {
+        "lat": 59.99999,
+        "lon": 10.0,
+        "size": 1,
+        "centre_lat": 59.999375,
+        "centre_lon": 10.000625,
+        "radius_m": 78
+    },
+    {
+        "lat": 59.99999,
+        "lon": 10.0,
+        "size": 2,
+        "centre_lat": 59.99875,
+        "centre_lon": 10.00125,
+        "radius_m": 156
+    },
+    {
+        "lat": 59.99999,
+        "lon": 10.0,
+        "size": 4,
+        "centre_lat": 59.9975,
+        "centre_lon": 10.0025,
+        "radius_m": 312
+    },
+    {
+        "lat": 59.99999,
+        "lon": 10.0,
+        "size": 8,
+        "centre_lat": 60.0,
+        "centre_lon": 10.0,
+        "radius_m": 623
+    },
+    {
+        "lat": 59.99999,
+        "lon": 10.0,
+        "size": 32,
+        "centre_lat": 60.015,
+        "centre_lon": 10.015,
+        "radius_m": 2489
+    },
+    {
+        "lat": 45.0,
+        "lon": 180.0,
+        "size": 1,
+        "centre_lat": 45.000625,
+        "centre_lon": -179.999375,
+        "radius_m": 86
+    },
+    {
+        "lat": 45.0,
+        "lon": 180.0,
+        "size": 2,
+        "centre_lat": 45.00125,
+        "centre_lon": -179.99875,
+        "radius_m": 171
+    },
+    {
+        "lat": 45.0,
+        "lon": 180.0,
+        "size": 4,
+        "centre_lat": 45.0025,
+        "centre_lon": -179.9975,
+        "radius_m": 341
+    },
+    {
+        "lat": 45.0,
+        "lon": 180.0,
+        "size": 8,
+        "centre_lat": 45.0,
+        "centre_lon": 180.0,
+        "radius_m": 682
+    },
+    {
+        "lat": 45.0,
+        "lon": 180.0,
+        "size": 32,
+        "centre_lat": 45.015,
+        "centre_lon": -179.985,
+        "radius_m": 2727
+    },
+    {
+        "lat": 45.0,
+        "lon": -180.0,
+        "size": 1,
+        "centre_lat": 45.000625,
+        "centre_lon": 179.999375,
+        "radius_m": 86
+    },
+    {
+        "lat": 45.0,
+        "lon": -180.0,
+        "size": 2,
+        "centre_lat": 45.00125,
+        "centre_lon": 179.99875,
+        "radius_m": 171
+    },
+    {
+        "lat": 45.0,
+        "lon": -180.0,
+        "size": 4,
+        "centre_lat": 45.0025,
+        "centre_lon": 179.9975,
+        "radius_m": 341
+    },
+    {
+        "lat": 45.0,
+        "lon": -180.0,
+        "size": 8,
+        "centre_lat": 45.0,
+        "centre_lon": -180.0,
+        "radius_m": 682
+    },
+    {
+        "lat": 45.0,
+        "lon": -180.0,
+        "size": 32,
+        "centre_lat": 45.015,
+        "centre_lon": 179.985,
+        "radius_m": 2727
+    },
+    {
+        "lat": 90.0,
+        "lon": 0.0,
+        "size": 1,
+        "centre_lat": 90.0,
+        "centre_lon": 0.000625,
+        "radius_m": 70
+    },
+    {
+        "lat": 90.0,
+        "lon": 0.0,
+        "size": 2,
+        "centre_lat": 90.0,
+        "centre_lon": 0.00125,
+        "radius_m": 140
+    },
+    {
+        "lat": 90.0,
+        "lon": 0.0,
+        "size": 4,
+        "centre_lat": 90.0,
+        "centre_lon": 0.0025,
+        "radius_m": 279
+    },
+    {
+        "lat": 90.0,
+        "lon": 0.0,
+        "size": 8,
+        "centre_lat": 90.0,
+        "centre_lon": 0.0,
+        "radius_m": 557
+    },
+    {
+        "lat": 90.0,
+        "lon": 0.0,
+        "size": 32,
+        "centre_lat": 90.0,
+        "centre_lon": 0.015,
+        "radius_m": 2227
+    }
+]
