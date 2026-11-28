@@ -2222,7 +2222,7 @@ into words.
   "This release has no notes.", and with `more` "The notes are longer than shown here." A Development offer is
   `Changes`: "Changes since this version" and one row a pull request ("#390 Title"), each linked to it; with `more`
   and some rows "Older changes aren't listed here.", and with `more` and none "The list of changes couldn't be
-  read." Both end with a link to the whole of it on GitHub ("Read the release on GitHub", "See every change on
+  read."; with neither, "No pull requests were merged since this version." Both end with a link to the whole of it on GitHub ("Read the release on GitHub", "See every change on
   GitHub"). The text is from GitHub, so it is never HTML (no `v-html`, no new package): the notes go through
   `ReleaseNotes`, titles are text, and the page draws a link only when its address starts `https://github.com/`
   (`githubLink` in `update.ts`; the backend builds them, and a page that gets another address shows the words with no
@@ -2234,7 +2234,9 @@ into words.
   whose Download your data card gives the database. With something to start (an offer that is ahead, or a `retry`)
   every row shows; otherwise only the rows that aren't ok, and with none there is no part at all. It sits right above
   the button it explains: Update to ..., or, when the last run has Try again or Finish the update, that run's, so a
-  disabled button has its reason above it. The update button is disabled while `can_start` is false (any check is an
+  disabled button has its reason above it. When Update to ... also shows, is disabled, and the full list sits above the
+  last run's button, the rows that stop it (the errors) show again right above Update, under "Why Update is disabled";
+  Update stays visible and disabled, as the run's button stays for a cut-off switch. The update button is disabled while `can_start` is false (any check is an
   error; a warning doesn't block it), and Try again and Finish the update while `can_retry` is false. They differ: a
   cut-off switch can be carried on past a check that would stop a new start. Check for updates is disabled while the
   installed copy's source is unknown (`installed.source_known` false), and the checks say why.
@@ -2345,6 +2347,10 @@ update source, and the history with one row of each status. A Stable run to its 
 - The checks sat after the channel and the Check button, far below a disabled Try again or Finish the update, so the
   reason for a disabled button was a screen away. They sit right above the last run's button now, and above Update
   to ... when there is no such button.
+- With a cut-off or failed run and an offer that is ahead, the checks sat above the run's button only, so a disabled
+  Update to ... had no reason in sight. The rows that stop it show again right above it.
+- A Development offer with no changes listed and nothing left out said the list couldn't be read. It says no pull
+  request was merged, which is what an empty whole list means.
 - Looked at and kept: "What's new" over "Changes since this version" says the same thing twice for a Development
   offer, but the first heading belongs to the part and the second to the list, which a Stable offer has no use for.
 - Looked at and kept: the notes' own headings are not bold in the review browser, which has one weight of its font;

@@ -290,6 +290,13 @@ const beforeStartChecks = computed(() => {
 const showBeforeStart = computed(() => somethingToStart.value || beforeStartChecks.value.length > 0)
 // Above the last run's button when it has one, else after the offer
 const beforeStartAtEnding = computed(() => ending.value?.button != null)
+// With the full list above the last run's button, a disabled Update to ... still needs its reason in sight: the rows
+// that stop a new start (the errors) go above it too.
+const startBlockers = computed(() =>
+  beforeStartAtEnding.value && ahead.value && !state.value?.can_start
+    ? (state.value?.checks ?? []).filter((row) => row.status === 'error')
+    : [],
+)
 
 // What an offer that is ahead brings: a release's notes (Stable) or the list of changes (Development), with GitHub's
 // own page for it. The links are the backend's, and drawn only when they are GitHub's.
@@ -443,6 +450,13 @@ const notesLink = computed(() => githubLink(notes.value?.url))
         />
 
         <template v-if="ahead && offer">
+          <BeforeStart
+            v-if="startBlockers.length"
+            :checks="startBlockers"
+            :restore="false"
+            title="Why Update is disabled"
+            class="mt-8"
+          />
           <v-btn
             color="primary"
             variant="flat"

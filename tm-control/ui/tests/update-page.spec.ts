@@ -661,6 +661,15 @@ describe('the Software update page', () => {
     expect(unread.wrapper.text()).not.toContain("Older changes aren't listed here.")
     expect(unread.wrapper.find('[data-change]').exists()).toBe(false)
     expect(unread.wrapper.findAll('a').some((a) => a.text() === 'See every change on GitHub')).toBe(true)
+    unread.wrapper.unmount()
+
+    // Nothing left out and nothing listed: the list is whole and empty
+    const none = await page(
+      onDevelopment({ offer: { ...DEVELOPMENT_OFFER, notes: { ...CHANGES_NOTES, changes: [], more: false } } }),
+    )
+    expect(none.wrapper.text()).toContain('No pull requests were merged since this version.')
+    expect(none.wrapper.text()).not.toContain("The list of changes couldn't be read.")
+    expect(none.wrapper.text()).not.toContain("Older changes aren't listed here.")
   })
 
   it('draws no link whose address does not start https://github.com/', async () => {
@@ -770,6 +779,28 @@ describe('the Software update page', () => {
     )
     expect(button(wrapper, 'Finish the update').attributes('disabled')).toBeUndefined()
     expect(updateButton(wrapper)?.attributes('disabled')).toBeDefined()
+    // the full list sits above Finish the update; the row that stops Update is directly above Update too
+    const words = wrapper.text()
+    expect(words.indexOf('Free space')).toBeLessThan(words.indexOf('Finish the update'))
+    expect(words.lastIndexOf('Free space')).toBeGreaterThan(words.indexOf('Finish the update'))
+    expect(words.split('Free space detail.').length - 1).toBe(2) // in the full list, and above Update
+    expect(updateButton(wrapper)?.element.previousElementSibling?.textContent).toContain('Free space')
+    expect(updateButton(wrapper)?.element.previousElementSibling?.textContent).not.toContain('Internet')
+  })
+
+  it('shows no second list above Update when no row stops it, or when the list is above no run button', async () => {
+    const rows = [check('ok', 'c1', 'Storage'), check('warn', 'c2', 'Installed files changed')]
+    const target = { channel: 'stable', commit: STABLE_OFFER.commit }
+    const cut = await page(
+      updateState({ run: updateRun({ status: 'cut_off', stage: 'switch' }), retry: target, offer: STABLE_OFFER, checks: rows }),
+    )
+    expect(cut.wrapper.text().split('Installed files changed detail.').length - 1).toBe(1)
+    cut.wrapper.unmount()
+
+    const plain = await page(
+      updateState({ offer: STABLE_OFFER, checks: [check('error', 'c3', 'Free space')], can_start: false }),
+    )
+    expect(plain.wrapper.text().split('Free space detail.').length - 1).toBe(1)
   })
 
   it('says when the update ended, and that a restore point was saved', async () => {
