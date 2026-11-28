@@ -1863,7 +1863,7 @@ MOUNTING_SENT_KEYS = ("sensor_type", "sensor_name", "heading_deg", "pitch_deg", 
                       "lanes_away", "turn_lane", "toward_side", "intersection", "cosine_typed", "cosine_inbound_deg",
                       "cosine_outbound_deg")
 # The keys of one usual mount in the answer's `mounts`
-MOUNT_KEYS = {"key", "title", "height_m", "pitch_deg"}
+MOUNT_KEYS = {"key", "title", "height_m", "pitch_deg", "road_angle_deg", "intersection"}
 
 
 def test_mounting_needs_an_admin(address, admin_session, viewer_session):
