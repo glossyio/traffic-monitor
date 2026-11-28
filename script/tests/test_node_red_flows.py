@@ -8796,7 +8796,8 @@ STORED_ROWS = [(f"1-{n:08x}-d", "3f9a1c2e-si", 45.52, -122.69, 2) for n in range
 @pytest.mark.parametrize("kind", EMPTIED)
 def test_an_emptied_copy_holds_no_coordinate_in_its_bytes(tmp_path, kind):
     """Review Focus 5: the stored latitude and longitude are nowhere in the file once the rows are emptied, free
-    space included."""
+    space included. This checks the result; SQLite may repack the pages even without secure_delete, so
+    test_the_writer_turns_secure_delete_on_before_it_empties_rows is what pins the PRAGMA."""
     import struct
     files = make_copy_files(tmp_path, STORED_ROWS)
     lat, lon = struct.pack(">d", 45.52), struct.pack(">d", -122.69)
@@ -9003,10 +9004,10 @@ def test_validate_refuses_an_unknown_or_expired_ticket(entry):
 
 @needs_node
 def test_the_old_exact_name_is_not_a_copy():
-    """tmdb-exact-<ticket> is refused as any other file name is: there is no /db/temp/tmdb-exact-... to send."""
+    """tmdb-exact-<ticket> makes no copy: it gets the same answer as an expired link, and no claim."""
     result = claim(held_request(), files="tmdb-exact-" + TICKET)
     msg = result["results"][0]["result"]
-    assert msg["statusCode"] == 404 and msg["payload"] != EXPIRY_TEXT
+    assert msg["statusCode"] == 404 and msg["payload"] == EXPIRY_TEXT
     assert "snapshot" not in msg and "copyKind" not in msg
     assert result["flow"] == {}
 
@@ -9014,17 +9015,31 @@ def test_the_old_exact_name_is_not_a_copy():
 @needs_node
 @pytest.mark.parametrize("files", [
     COPY_FILES + ",other.json",
+    "other.json," + COPY_FILES,
     [COPY_FILES, COPY_FILES],
+    [COPY_FILES, "other.json"],
     "tmdb-copy-" + TICKET.upper(),
+    "TMDB-COPY-" + TICKET,
     "tmdb-copy-" + TICKET[:-1],
     "tmdb-copy-" + TICKET + "x",
-], ids=["two-names", "repeated-parameter", "upper-case", "short", "long"])
-def test_only_one_copy_name_is_a_copy(files):
-    """Anything else falls through to the existing checks, where /db/temp/tmdb-copy-... doesn't exist."""
+    " tmdb-copy-" + TICKET,
+    "tmdb-exact-" + TICKET,
+    "tmdb-exact-" + TICKET + ",other.json",
+], ids=["copy-then-other", "other-then-copy", "repeated-parameter", "repeated-with-other", "upper-case-ticket",
+        "upper-case-name", "short", "long", "leading-space", "old-exact", "old-exact-then-other"])
+def test_a_malformed_copy_link_is_refused_without_naming_its_ticket(files):
+    """Only exactly one tmdb-copy-<32 hex> is a copy. Anything else that names a copy link gets the expired link's
+    404 and a fixed log line, never the file checks' messages, which would name the file and so the ticket."""
     result = claim(held_request(), files=files)
-    msg = result["results"][0]["result"]
-    assert msg["statusCode"] in (400, 404) and "snapshot" not in msg and "copyKind" not in msg
+    [step] = result["results"]
+    msg = step["result"]
+    assert msg["statusCode"] == 404 and msg["payload"] == EXPIRY_TEXT
+    assert "snapshot" not in msg and "copyKind" not in msg and "tarArgs" not in msg
     assert result["flow"] == {}
+    assert [level for level, *_ in step["logged"]] == ["error"]
+    text = json.dumps(step["logged"]) + json.dumps(msg)
+    for value in (TICKET, TICKET.upper(), TICKET[:-1], "tmdb-", "TMDB-"):
+        assert value not in text
 
 
 @needs_node
