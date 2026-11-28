@@ -723,10 +723,19 @@ class FakeNodeRed(NodeRed):
                 return None
         return None if self.tracked_objects is None else copy.deepcopy(self.tracked_objects)
 
-    def post_setup(self, body: dict) -> None:
+    def post_setup(self, body: dict) -> list[str]:
+        """Keep the body and answer the keys of the cameras whose posted facts differ from the last post's, sorted;
+        [] for the first post, and for a body with no cameras (an incomplete snapshot)."""
         with self._lock:
+            before = self.setup
             self.setup = body
             self._setup_received_at = _iso(time.time())
+        cameras = body.get("cameras")
+        if before is None or not isinstance(cameras, dict):
+            return []
+        earlier = before.get("cameras")
+        earlier = earlier if isinstance(earlier, dict) else {}
+        return sorted(key for key, facts in cameras.items() if key not in earlier or earlier[key] != facts)
 
     def report(self) -> dict:
         self._watch()

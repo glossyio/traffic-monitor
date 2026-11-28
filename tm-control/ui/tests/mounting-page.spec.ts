@@ -33,6 +33,7 @@ const IN_USE: SurveyOut = {
   imported: false,
   pictures: 0,
   timezone: null,
+  keep_pictures: false,
 }
 
 const PLACES: PlacesState = {

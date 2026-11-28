@@ -373,3 +373,24 @@ def test_set_timezone_changes_the_zone_and_the_updated_time(places):
 def test_a_place_from_before_has_no_zone(places):
     assert _create(places, "00000001-si").timezone is None
     assert places.get("00000001-si").timezone is None
+
+
+def test_keep_pictures_and_the_affirmed_boot(places):
+    _create(places, "00000001-si", "used")
+    _create(places, "00000002-si", "in_use")
+    assert [place.keep_pictures for place in places.list()] == [False, False]  # off until an administrator turns it on
+    assert places.affirmed("00000001-si") is None
+    assert places.affirmed("00000009-si") is None  # a place that isn't there
+
+    places.set_keep_pictures("00000001-si", True)
+    places.affirm("00000001-si", "boot-a")
+    assert places.get("00000001-si").keep_pictures is True
+    assert places.get("00000002-si").keep_pictures is False
+    assert places.affirmed("00000001-si") == "boot-a"
+    assert places.affirmed("00000002-si") is None
+    assert "boot-a" not in places.get("00000001-si").model_dump_json()  # the boot is never part of a place's answer
+
+    places.affirm("00000001-si", "boot-b")
+    places.set_keep_pictures("00000001-si", False)
+    assert places.get("00000001-si").keep_pictures is False
+    assert places.affirmed("00000001-si") == "boot-b"

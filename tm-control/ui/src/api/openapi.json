@@ -7659,6 +7659,10 @@
             ],
             "title": "Timezone"
           },
+          "keep_pictures": {
+            "type": "boolean",
+            "title": "Keep Pictures"
+          },
           "stored_lat": {
             "anyOf": [
               {
@@ -7732,6 +7736,7 @@
           "updated_at",
           "headings",
           "timezone",
+          "keep_pictures",
           "stored_lat",
           "stored_lon",
           "first_used",

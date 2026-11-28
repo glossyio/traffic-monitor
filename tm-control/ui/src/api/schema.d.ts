@@ -3035,6 +3035,8 @@ export interface components {
             headings: components["schemas"]["SensorHeading"][];
             /** Timezone */
             timezone: string | null;
+            /** Keep Pictures */
+            keep_pictures: boolean;
             /** Stored Lat */
             stored_lat: number | null;
             /** Stored Lon */

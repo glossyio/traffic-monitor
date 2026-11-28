@@ -16,7 +16,7 @@ from tm_control.modules.location.mounting import Mounting
 STATUSES = ("planned", "in_use", "used")
 SOURCES = ("ui", "csv", "default", "imported_config", "imported_backup")
 
-_SURVEY_COLUMNS = "id, description, lat, lon, status, source, created_at, updated_at, timezone"
+_SURVEY_COLUMNS = "id, description, lat, lon, status, source, created_at, updated_at, timezone, keep_pictures"
 _MOUNTING_COLUMNS = ("pitch_deg", "height_m", "view_distance_m", "measured", "mount")  # beside heading_deg
 _HOLDS_THE_FOUR = "(pitch_deg IS NOT NULL OR height_m IS NOT NULL OR view_distance_m IS NOT NULL OR mount IS NOT NULL)"
 _MOUNTING_SELECT = (
@@ -51,6 +51,7 @@ class Survey(BaseModel):
     updated_at: str
     headings: list[SensorHeading]
     timezone: str | None  # an IANA name as picked, or None; never taken from the device's clock
+    keep_pictures: bool  # an administrator allows the device to take and keep reference pictures here on its own
 
 
 def _insert_headings(con, survey_id: str, headings: list[SensorHeading]) -> None:
@@ -198,6 +199,23 @@ class Places:
             con.execute(
                 "UPDATE surveys SET timezone = ?, updated_at = ? WHERE id = ?", (timezone, _timestamp(now), survey_id)
             )
+
+    def set_keep_pictures(self, survey_id: str, keep: bool) -> None:
+        """Turn the device's own reference pictures on or off for the place. It leaves updated_at alone: it is not a
+        change to where the unit stood."""
+        with _writing(self.state) as con:
+            con.execute("UPDATE surveys SET keep_pictures = ? WHERE id = ?", (1 if keep else 0, survey_id))
+
+    def affirm(self, survey_id: str, boot_id: str) -> None:
+        """Record the power-on of the last deploy, opt-in, or mounting save here (never part of a place's answer)."""
+        with _writing(self.state) as con:
+            con.execute("UPDATE surveys SET pictures_boot_id = ? WHERE id = ?", (boot_id, survey_id))
+
+    def affirmed(self, survey_id: str) -> str | None:
+        """The power-on `affirm` last recorded for the place; None for a place never affirmed or not found."""
+        with _reading(self.state) as con:
+            row = con.execute("SELECT pictures_boot_id FROM surveys WHERE id = ?", (survey_id,)).fetchone()
+        return None if row is None else row["pictures_boot_id"]
 
     def set_heading(self, survey_id: str, sensor_type: str, sensor_name: str, heading_deg: int | None) -> None:
         """Replace one sensor's heading in place (so its order among the place's sensors is kept); None for none. The

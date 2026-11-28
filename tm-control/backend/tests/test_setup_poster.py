@@ -35,6 +35,39 @@ def test_run_once_posts_an_incomplete_snapshot_too():
     assert poster.summary()["gathered"] is False
 
 
+def test_the_hook_gets_the_cameras_of_a_post():
+    opened = []
+    poster = Poster(lambda: COMPLETE, lambda body: ["cam_a", "cam_b"], opened=opened.append)
+    assert poster.run_once() is True
+    assert opened == [["cam_a", "cam_b"]]
+
+
+@pytest.mark.parametrize("keys", [[], None])
+def test_no_cameras_no_call(keys):
+    opened = []
+    poster = Poster(lambda: COMPLETE, lambda body: keys, opened=opened.append)
+    assert poster.run_once() is True
+    assert opened == []
+
+
+def test_a_hook_that_raises_is_not_a_failed_snapshot(caplog):
+    def opened(keys):
+        raise RuntimeError("secret text")
+
+    poster = Poster(lambda: COMPLETE, lambda body: ["cam_a"], opened=opened)
+    waits = []
+
+    def wait(seconds):
+        waits.append(seconds)
+        poster.stop()
+
+    with caplog.at_level(logging.DEBUG):
+        assert poster.run_once() is True
+        poster._loop(wait)
+    assert caplog.records == []
+    assert waits == [INTERVAL]
+
+
 @pytest.mark.parametrize("failing", ["gather", "post"])
 def test_run_once_never_raises(failing, caplog):
     def gather():

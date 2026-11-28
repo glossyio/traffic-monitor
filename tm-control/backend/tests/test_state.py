@@ -24,7 +24,7 @@ def _add_user(con, username, role="admin"):
 def test_fresh_database_gets_every_migration(tmp_path):
     state = State(tmp_path / "state.sqlite")
     assert state.version() == 0
-    assert state.migrate() == len(MIGRATIONS) == state.version() == 9
+    assert state.migrate() == len(MIGRATIONS) == state.version() == 10
 
 
 def test_migrate_twice_changes_nothing(tmp_path):
@@ -258,7 +258,7 @@ def test_migration_seven_leaves_every_row_confirmed(tmp_path, monkeypatch):
     con.close()
 
     monkeypatch.setattr("tm_control.core.state.MIGRATIONS", MIGRATIONS)
-    assert state.migrate() == 9
+    assert state.migrate() == len(MIGRATIONS)
     con = state.connect()
     columns = [row["name"] for row in con.execute("PRAGMA table_info(survey_sensors)")]
     assert columns[-1] == "unconfirmed"
@@ -282,9 +282,9 @@ def test_migration_8_adds_the_zone_and_keeps_every_place(tmp_path, monkeypatch):
     con.close()
 
     monkeypatch.setattr("tm_control.core.state.MIGRATIONS", MIGRATIONS)
-    assert state.migrate() == 9
+    assert state.migrate() == len(MIGRATIONS)
     con = state.connect()
-    assert [row["name"] for row in con.execute("PRAGMA table_info(surveys)")][-1] == "timezone"
+    assert "timezone" in [row["name"] for row in con.execute("PRAGMA table_info(surveys)")]
     row = con.execute("SELECT * FROM surveys").fetchone()
     assert (row["id"], row["description"], row["lat"], row["lon"], row["status"]) == (
         "0123abcd-si", "a note", 45.0, -122.0, "used")
@@ -357,3 +357,62 @@ def test_deleting_the_keeping_admin_keeps_the_picture(tmp_path):
     with con:
         con.execute("DELETE FROM users WHERE id = ?", (user_id,))
     assert [tuple(row) for row in con.execute("SELECT id, kept_by FROM pictures")] == [("0123456789abcdef", None)]
+
+
+def test_migration_10_keeps_every_place_off_and_creates_the_takes_table(tmp_path, monkeypatch):
+    """A place from before keeps every column and does not keep pictures until an administrator says so."""
+    monkeypatch.setattr("tm_control.core.state.MIGRATIONS", MIGRATIONS[:9])
+    state = _migrated(tmp_path)
+    con = state.connect()
+    with con:
+        con.execute(
+            "INSERT INTO surveys (id, description, lat, lon, status, source, created_at, updated_at) "
+            "VALUES ('0123abcd-si', 'a note', 45.0, -122.0, 'used', 'ui', ?, ?)",
+            (NOW, NOW),
+        )
+    con.close()
+
+    monkeypatch.setattr("tm_control.core.state.MIGRATIONS", MIGRATIONS)
+    assert state.migrate() == 10
+    con = state.connect()
+    row = con.execute("SELECT * FROM surveys").fetchone()
+    assert (row["id"], row["description"], row["lat"], row["status"]) == ("0123abcd-si", "a note", 45.0, "used")
+    assert (row["keep_pictures"], row["pictures_boot_id"]) == (0, None)
+    columns = [row["name"] for row in con.execute("PRAGMA table_info(picture_takes)")]
+    assert columns == [
+        "survey_id", "camera", "reason", "boot_id", "due", "person_since", "failing_since", "replaces", "window_day",
+        "gave_up",
+    ]
+    with pytest.raises(sqlite3.IntegrityError), con:
+        con.execute("UPDATE surveys SET keep_pictures = 2")
+
+
+def _take(con, survey_id, camera="camera_1", reason="deployed", replaces=None):
+    con.execute(
+        "INSERT INTO picture_takes (survey_id, camera, reason, boot_id, due, replaces) VALUES (?, ?, ?, 'boot', 1.0, ?)",
+        (survey_id, camera, reason, replaces),
+    )
+
+
+def test_a_pictures_deletion_takes_its_daylight_round_and_a_places_takes_go_with_it(tmp_path):
+    con = _migrated(tmp_path).connect()
+    with con:
+        for survey_id in ("0123abcd-si", "4567cdef-si"):
+            con.execute(
+                "INSERT INTO surveys (id, status, source, created_at, updated_at) VALUES (?, 'used', 'ui', ?, ?)",
+                (survey_id, NOW, NOW),
+            )
+        _picture(con, "0123456789abcdef", "0123abcd-si")
+        _take(con, "0123abcd-si", "camera_1", "daylight", "0123456789abcdef")
+        _take(con, "0123abcd-si", "camera_2")
+        _take(con, "4567cdef-si")
+    with con:
+        con.execute("DELETE FROM pictures WHERE id = '0123456789abcdef'")
+    assert [(row["survey_id"], row["camera"]) for row in con.execute("SELECT * FROM picture_takes ORDER BY survey_id, camera")] == [
+        ("0123abcd-si", "camera_2"), ("4567cdef-si", "camera_1"),
+    ]
+    with con:
+        con.execute("DELETE FROM surveys WHERE id = '0123abcd-si'")
+    assert [row["survey_id"] for row in con.execute("SELECT survey_id FROM picture_takes")] == ["4567cdef-si"]
+    with pytest.raises(sqlite3.IntegrityError), con:
+        con.execute("UPDATE picture_takes SET reason = 'manual'")
