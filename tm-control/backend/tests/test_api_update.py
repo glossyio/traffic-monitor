@@ -18,6 +18,8 @@ from test_api_system_info import host  # noqa: F401  (the diagnostics case's syn
 from tm_control.adapters import github
 from tm_control.adapters.github import GithubError
 from tm_control.modules.system import diagnostics as diagnostics_module
+from tm_control.adapters import network, sysinfo, timedate
+from tm_control.modules.update import checks as checks_module
 from tm_control.modules.update import router as router_module
 from tm_control.modules.update import run as runs
 from tm_control.modules.update.run import JOB_UNIT, RESUME_UNIT
@@ -90,6 +92,42 @@ class Github:
     def commits(self, repo, head, page):
         self.asked.append(("commits", repo, head, page))
         return self.pages.get(page, [])
+
+
+class Probes:
+    """What the five probed checks read: a healthy, idle unit unless a test says otherwise. `asked` counts disk probes."""
+
+    def __init__(self, tmp_path):
+        self.connectivity = "full"
+        self.free = 100_000_000_000
+        self.throttled = {"raw": "0x0", "now": [], "since_boot": []}
+        self.device_time = "2026-11-28T10:00:00+00:00"
+        self.restart = tmp_path / "reboot-required"
+        self.asked = 0
+
+    def disk(self, path):
+        self.asked += 1
+        return {"path": path, "total": 500_000_000_000, "used": 0, "free": self.free}
+
+    def show(self):
+        return timedate.TimeState(
+            device_time=self.device_time, timezone="UTC",
+            ntp=timedate.Ntp(enabled=True, synchronized=True, available=True), rtc_time=None,
+        )
+
+
+@pytest.fixture(autouse=True)
+def probes(monkeypatch, tmp_path):
+    probes = Probes(tmp_path)
+    monkeypatch.setattr(network, "connectivity", lambda: probes.connectivity)
+    monkeypatch.setattr(sysinfo, "disk", probes.disk)
+    monkeypatch.setattr(sysinfo, "throttled", lambda: probes.throttled)
+    monkeypatch.setattr(timedate, "show", probes.show)
+    monkeypatch.setattr(checks_module, "REBOOT_REQUIRED", probes.restart)
+    return probes
+
+
+PROBED = ["update.internet", "update.space", "update.power", "update.clock", "update.restart"]
 
 
 @pytest.fixture
@@ -226,13 +264,14 @@ def test_get_tells_what_is_installed_and_that_a_changed_copy_was(device_client, 
         "version": "0.7.1-test", "channel": "development", "commit": INSTALLED, "modified": False,
         "source_known": True,
     }
-    assert body["checks"] == []
+    assert ids(body["checks"]) == PROBED and {c["status"] for c in body["checks"]} == {"ok"}
     app_state = device_client.app.state
     git = app_state.manifest.git.model_copy(update={"modified": True})
     app_state.manifest = app_state.manifest.model_copy(update={"git": git})
     body = get(device_client)
     assert body["installed"]["modified"] is True
-    assert [(c["id"], c["status"]) for c in body["checks"]] == [("update.modified", "warn")]
+    ok_rows = [(i, "ok") for i in PROBED]
+    assert [(c["id"], c["status"]) for c in body["checks"]] == ok_rows + [("update.modified", "warn")]
     assert body["can_start"] is True
 
 
@@ -243,7 +282,8 @@ def test_no_recorded_source_is_an_error_check(device_client, login, offline):
     app_state.manifest = app_state.manifest.model_copy(update={"update": update})
     body = get(device_client)
     assert body["installed"]["source_known"] is False
-    assert [(c["id"], c["status"]) for c in body["checks"]] == [("update.source", "error")]
+    ok_rows = [(i, "ok") for i in PROBED]
+    assert [(c["id"], c["status"]) for c in body["checks"]] == [("update.source", "error")] + ok_rows
     assert body["can_start"] is False
 
 
@@ -853,3 +893,80 @@ def test_fake_mode_walks_a_stable_update_to_ok_and_a_development_one_to_build_fa
     assert (body["run"]["status"], body["run"]["reason"], body["run"]["stage"]) == ("failed", "build_failed", "images")
     assert body["retry"] == {"channel": "development", "commit": offer["commit"]}
     assert len(audit_rows(settings, "update.finished")) == 2
+
+
+# The checks before a start
+
+def test_get_never_probes_while_a_run_is_running(device_client, login, offline, units, settings, probes):
+    admin(device_client, login)
+    units.shown[JOB_UNIT]["ActiveState"] = "active"
+    write_state(settings, state_of("running"))
+    body = get(device_client)
+    assert ids(body["checks"]) == ["update.running"] and body["can_start"] is False
+    assert probes.asked == 0
+
+
+def test_a_start_with_a_restart_waiting_is_409_not_ready(device_client, login, online, jobs, probes):
+    admin(device_client, login)
+    check(device_client)
+    probes.restart.write_text("")
+    body = get(device_client)
+    assert body["can_start"] is False
+    row = [c for c in body["checks"] if c["id"] == "update.restart"][0]
+    assert row["status"] == "error" and row["fix"]["href"] == "/device"
+    r = start(device_client)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "not_ready"
+    assert jobs.started == []
+
+
+def cut_off(settings):
+    state = stable_state()
+    state["stage"] = "switch"
+    settings.update_dir.mkdir(parents=True, exist_ok=True)
+    (settings.update_dir / "resume.json").write_text("{}")
+    write_state(settings, state)
+
+
+def test_finish_the_update_is_accepted_while_the_run_is_cut_off(device_client, login, offline, jobs, settings):
+    admin(device_client, login)
+    cut_off(settings)
+    body = get(device_client)
+    assert body["run"]["status"] == "cut_off" and "update.cut_off" in ids(body["checks"])
+    assert body["can_start"] is False and body["can_retry"] is True
+    r = start(device_client)  # the run's own target
+    assert r.status_code == 202, r.text
+    assert jobs.started[0][1]["commit"] == OFFERED
+
+
+def test_an_offers_start_is_refused_while_a_run_is_cut_off(device_client, login, online, jobs, settings, clock):
+    admin(device_client, login)
+    cut_off(settings)
+    online.commit = "3" * 40
+    offer = check(device_client).json()["offer"]
+    assert offer["commit"] == "3" * 40 and offer["relation"] == "ahead"
+    r = start(device_client, "stable", offer["commit"])
+    assert r.status_code == 409 and r.json()["error"]["code"] == "not_ready"
+    assert jobs.started == []
+
+
+def test_can_retry_is_false_without_a_retry_and_when_a_row_blocks_it(device_client, login, offline, settings, probes):
+    admin(device_client, login)
+    assert get(device_client)["can_retry"] is False
+    state = stable_state(result="failed", reason="build_failed")
+    write_state(settings, state)
+    body = get(device_client)
+    assert body["retry"] is not None and body["can_retry"] is True
+    probes.restart.write_text("")
+    body = get(device_client)
+    assert body["retry"] is not None and body["can_retry"] is False
+    probes.restart.unlink()
+    probes.free = 1_000_000_000
+    assert get(device_client)["can_retry"] is False
+
+
+def test_fake_mode_gives_the_five_rows_as_ok(claimed_client, login, offline):
+    admin(claimed_client, login)
+    body = get(claimed_client)
+    assert [(c["id"], c["status"]) for c in body["checks"]] == [(i, "ok") for i in PROBED]
+    assert all(c["title"] and c["detail"] for c in body["checks"])
+    assert body["can_start"] is True and body["can_retry"] is False

@@ -472,6 +472,19 @@ class FakeUpdate:
             checked_at=now.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
         )
 
+    def checks(self):
+        """The five rows a device probes, as an idle, healthy unit gives them."""
+        from tm_control.core.checks import Check
+
+        rows = (
+            ("update.internet", "Internet", "Connected."),
+            ("update.space", "Free storage", "42.0 GB free. The update needs 8.0 GB."),
+            ("update.power", "Power", "No under-voltage or throttling since the last boot."),
+            ("update.clock", "Clock", "Synchronized."),
+            ("update.restart", "Restart waiting", "No restart is waiting."),
+        )
+        return [Check(id=id, title=title, status="ok", detail=detail) for id, title, detail in rows]
+
     def start(self, run_id: str, channel: str, commit: str, tag: str | None, offer) -> None:
         version = offer.version if offer is not None and offer.commit == commit else tag and tag[1:]
         self.begun = {"run_id": run_id, "channel": channel, "commit": commit, "tag": tag, "version": version,

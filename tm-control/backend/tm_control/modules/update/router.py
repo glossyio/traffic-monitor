@@ -30,7 +30,7 @@ from tm_control.modules.system import diagnostics
 from tm_control.modules.update import logs
 from tm_control.modules.update import offer as offers
 from tm_control.modules.update import run as runs
-from tm_control.modules.update.checks import before_start
+from tm_control.modules.update.checks import before_start, blocks
 from tm_control.modules.update.offer import Offer
 from tm_control.modules.update.run import JOB_UNIT, RESUME_UNIT, Run
 from tm_control.modules.update.source import repo_of
@@ -92,6 +92,7 @@ class UpdateState(BaseModel):
     run: Run | None
     started: Started | None
     retry: Target | None
+    can_retry: bool  # retry is set and no row but a cut-off run's own blocks it
 
 
 class CheckRequest(BaseModel):
@@ -207,7 +208,10 @@ def _state(app_state) -> UpdateState:
     run = _read(app_state)
     _finish_row(app_state, run)
     manifest = app_state.manifest
-    checks = before_start(manifest, run)
+    fake = app_state.fake_update
+    checks = before_start(
+        manifest, run, app_state.settings, probed=fake.checks() if fake is not None else None
+    )
     last = _last_target(run)
     return UpdateState(
         installed=Installed(
@@ -216,10 +220,11 @@ def _state(app_state) -> UpdateState:
         ),
         offer=app_state.update_memory.offer,
         checks=checks,
-        can_start=not any(check.status == "error" for check in checks),
+        can_start=not blocks(checks, retrying=False),
         run=run,
         started=_started(app_state, run),
         retry=last[0] if last else None,
+        can_retry=last is not None and not blocks(checks, retrying=True),
     )
 
 
@@ -279,16 +284,21 @@ def start_update(body: StartRequest, request: Request, admin: User = Depends(req
         if run is not None and run.status == "running":
             raise ApiError(409, "update_running", RUNNING_MESSAGE)
         found = memory.offer
+        last = _last_target(run)
+        retrying = last is not None and (last[0].channel, last[0].commit) == (body.channel, body.commit)
         if found is not None and found.relation == "ahead" and (found.channel, found.commit) == (
             body.channel, body.commit
         ):
             tag = found.tag
-        else:
-            last = _last_target(run)
-            if last is None or (last[0].channel, last[0].commit) != (body.channel, body.commit):
-                raise ApiError(409, "stale_check", STALE_MESSAGE)
+        elif retrying:
             tag = last[1]
-        if any(check.status == "error" for check in before_start(app_state.manifest, run)):
+        else:
+            raise ApiError(409, "stale_check", STALE_MESSAGE)
+        fake = app_state.fake_update
+        rows = before_start(
+            app_state.manifest, run, app_state.settings, probed=fake.checks() if fake is not None else None
+        )
+        if blocks(rows, retrying=retrying):
             raise ApiError(409, "not_ready", NOT_READY_MESSAGE)
         run_id = _now().strftime("%Y%m%dT%H%M%SZ")
         request_body = {"run_id": run_id, "channel": body.channel, "commit": body.commit, "tag": tag}

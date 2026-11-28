@@ -1,7 +1,6 @@
 """An update's status as the control app works it out: the state file, the two units, the resume marker, and this
 boot's id. The units and the files are stood in for; no test reads the machine's own update folder."""
 
-import copy
 import dataclasses
 import json
 from pathlib import Path
@@ -9,9 +8,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from tm_control.core.manifest import Manifest, UpdateInfo
 from tm_control.core.settings import Settings
-from tm_control.modules.update import checks, run
+from tm_control.modules.update import run
 from tm_control.modules.update.run import derive
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -297,51 +295,3 @@ def test_the_update_folder_is_a_setting():
     assert Settings.from_env({**env, "TM_UPDATE_DIR": "/somewhere/update"}).update_dir == Path("/somewhere/update")
     fake = Settings.from_env({**env, "TM_CONTROL_FAKE": "1"})
     assert fake.update_dir == Path.cwd() / ".tm-control-fake" / "update"
-
-
-# The checks before a start
-
-def manifest(**changes):
-    base = json.loads((FIXTURES / "manifest.json").read_text())
-    base = copy.deepcopy(base)
-    for key, value in changes.items():
-        if isinstance(value, dict) and isinstance(base.get(key), dict):
-            base[key].update(value)
-        else:
-            base[key] = value
-    return Manifest.model_validate(base)
-
-
-def the_run(status):
-    found = derive(fixture("running"), unit_running=True, marker=False, boot_id=BOOT)
-    return found.model_copy(update={"status": status})
-
-
-def test_a_clean_unit_with_a_source_has_nothing_to_report():
-    assert checks.before_start(manifest(update={"repo": "glossyio/traffic-monitor"}), None) == []
-
-
-def test_each_check_appears_only_when_it_applies_and_in_order():
-    everything = manifest(
-        update={"repo": ""}, options={"plate_recognizer": True}, git={"commit": "0" * 40, "branch": "x", "modified": True}
-    )
-    found = checks.before_start(everything, the_run("running"))
-    assert [(c.id, c.status) for c in found] == [
-        ("update.source", "error"),
-        ("update.addon", "error"),
-        ("update.running", "error"),
-        ("update.modified", "warn"),
-    ]
-    assert all(c.title and c.detail for c in found)
-    only_source = checks.before_start(manifest(update={"repo": "not a repo"}), the_run("failed"))
-    assert [c.id for c in only_source] == ["update.source"]
-    assert [c.id for c in checks.before_start(manifest(update={"repo": "a/b"}), the_run("ok"))] == []
-    assert [c.id for c in checks.before_start(manifest(options={"plate_recognizer": True}), None)] == ["update.addon"]
-    modified = manifest(git={"commit": "0" * 40, "branch": "x", "modified": True})
-    assert [c.id for c in checks.before_start(modified, None)] == ["update.modified"]
-
-
-def test_an_unusable_update_block_is_an_unknown_source():
-    unusable = manifest(update="nonsense")
-    assert unusable.update == UpdateInfo(repo="", channel="stable")
-    assert [c.id for c in checks.before_start(unusable, None)] == ["update.source"]

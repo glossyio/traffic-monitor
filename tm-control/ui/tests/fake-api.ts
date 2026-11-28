@@ -449,6 +449,7 @@ export function updateState(changes: Partial<UpdateState> = {}): UpdateState {
     run: null,
     started: null,
     retry: null,
+    can_retry: false,
     ...changes,
   }
 }

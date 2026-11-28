@@ -3073,6 +3073,8 @@ export interface components {
             run: components["schemas"]["Run"] | null;
             started: components["schemas"]["Started"] | null;
             retry: components["schemas"]["Target"] | null;
+            /** Can Retry */
+            can_retry: boolean;
         };
         /** UseQueued */
         UseQueued: {

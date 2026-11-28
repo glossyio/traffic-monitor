@@ -7975,6 +7975,10 @@
                 "type": "null"
               }
             ]
+          },
+          "can_retry": {
+            "type": "boolean",
+            "title": "Can Retry"
           }
         },
         "type": "object",
@@ -7985,7 +7989,8 @@
           "can_start",
           "run",
           "started",
-          "retry"
+          "retry",
+          "can_retry"
         ],
         "title": "UpdateState"
       },
