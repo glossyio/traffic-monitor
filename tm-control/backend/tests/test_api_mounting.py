@@ -19,7 +19,7 @@ from tm_control.fake import FakeNodeRed
 from tm_control.modules.location import config as location_config
 from tm_control.modules.location import reconcile
 from tm_control.modules.location.aim import UNKNOWN_RANGE_M
-from tm_control.modules.location.mounting import AIM_FIELDS
+from tm_control.modules.location.mounting import AIM_FIELDS, Mounting, cosines
 from tm_control.modules.location.places import Places
 
 from test_api_surveys import (  # noqa: F401  (no_waiting and admin are fixtures)
@@ -965,6 +965,23 @@ def test_a_save_into_a_reset_file_brings_the_place_back_first(admin, recorded):
     assert [found.get(key) for key in FIVE] == [0, 15.0, 3.66, POLE_DISTANCE, "pole"]
 
 
+def test_a_reset_gets_back_the_pair_the_save_wrote(admin, not_recorded):
+    """The reset restores the pair the save worked out for the radar's own range (an OPS243-A's 100 m), never a pair
+    worked out again: with three lanes each way, 60 m would give the far lanes another angle."""
+    in_use = first_place(admin)
+    deployed = admin.app.state.config_path.read_text()
+    street = {**CASE_A, "lanes_toward": 3, "lanes_away": 3, "turn_lane": True}
+    answer = saved(admin, in_use, [item(RADAR, **street)])
+    written = keys(admin)
+    assert written == pair(correction(answer["sensors"])) and of(answer["sensors"], RADAR)["aim"]["range_m"] == 100.0
+    assert cosines(Mounting(sensor_type=RADAR[0], sensor_name=RADAR[1], **street), UNKNOWN_RANGE_M) != written
+    reset_as_tmsetup_leaves_it(admin, deployed, in_use)
+    assert keys(admin) == (None, None)
+    found = correction(mounting(admin, in_use)["sensors"])  # its reconcile puts the place back
+    assert keys(admin) == written
+    assert found["would_change"] is False and pair(found) == written
+
+
 def test_a_reset_file_reads_as_the_place_left_it(admin, recorded):
     in_use = first_place(admin)
     deployed = admin.app.state.config_path.read_text()
@@ -1038,9 +1055,11 @@ def test_a_radar_lists_its_correction_and_no_aim_without_an_angle(admin):
 
 
 def test_a_hand_set_pair_reads_as_typed(admin):
-    """A radar with no stored row whose keys aren't both 0 got them from the upgrade or a hand edit: typed."""
+    """A radar whose stored row holds its heading alone (no pair saved through the control app) and whose keys aren't
+    both 0 got them from the upgrade or a hand edit: typed."""
     in_use = first_place(admin)
-    forget(admin, in_use, RADAR)
+    stored = store(admin, in_use)[RADAR]
+    assert (stored.cosine_typed, stored.cosine_inbound_deg, stored.cosine_outbound_deg) == (False, None, None)
     set_keys(admin, 25, 24.5)
     radar = of(mounting(admin, in_use)["sensors"], RADAR)
     assert radar["cosine_typed"] is True and pair(radar) == (25.0, 24.5)
@@ -1170,6 +1189,8 @@ def test_a_hand_edit_of_the_keys_shows_as_a_change_to_save(admin, not_recorded):
     in_use = first_place(admin)
     saved(admin, in_use, [item(RADAR, heading_deg=0, road_angle_deg=20.0)])
     assert keys(admin) == (20.0, 20.0)
+    stored = store(admin, in_use)[RADAR]
+    assert (stored.cosine_typed, stored.cosine_inbound_deg, stored.cosine_outbound_deg) == (False, 20.0, 20.0)
     set_keys(admin, 5, 5)
     loaded = of(mounting(admin, in_use)["sensors"], RADAR)
     assert loaded["cosine_typed"] is False  # the store says worked out
@@ -1276,8 +1297,8 @@ def test_going_back_to_worked_out_writes_the_worked_out_pair(admin, not_recorded
     saved(admin, in_use, [item(RADAR, heading_deg=0, road_angle_deg=20.0, **typed)])
     saved(admin, in_use, [item(RADAR, heading_deg=0, road_angle_deg=20.0, cosine_typed=False)])
     assert keys(admin) == (20.0, 20.0)
-    stored = store(admin, in_use)[RADAR]
-    assert (stored.cosine_typed, stored.cosine_inbound_deg, stored.cosine_outbound_deg) == (False, None, None)
+    stored = store(admin, in_use)[RADAR]  # the pair the save wrote, worked out
+    assert (stored.cosine_typed, stored.cosine_inbound_deg, stored.cosine_outbound_deg) == (False, 20.0, 20.0)
     assert of(mounting(admin, in_use)["sensors"], RADAR)["cosine_typed"] is False
 
 

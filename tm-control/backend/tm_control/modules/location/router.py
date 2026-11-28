@@ -1128,16 +1128,17 @@ def _with_measured(found: Mounting, kept: Mounting | None) -> Mounting:
 
 
 def _with_choice(found: Mounting, kept: Mounting | None, files: dict) -> Mounting:
-    """The file's values with whether the radar's angles are typed, which only the store says: the store's for a radar
-    it has a row for (a row that waits counts as none), else typed when the file's two keys aren't both 0, as after the
-    upgrade or a hand edit. The typed angles are the file's keys. A sensor that isn't a radar has neither."""
+    """The file's values with whether the radar's angles are typed, which only the store says: typed when the store
+    says so; else typed when the store holds no pair a save wrote (a row with a heading alone, one that waits, or none)
+    and the file's two keys aren't both 0, a pair that came from the upgrade or a hand edit; else worked out. The typed
+    angles are the file's keys. A sensor that isn't a radar has neither."""
     if found.sensor_type != "radars":
         return found.model_copy(update=dict(zip(_CHOICE, (False, None, None), strict=True)))
     inbound, outbound = files.get(found.sensor_name, (0.0, 0.0))
-    if kept is not None and kept.cosine_typed is not None:
-        typed = kept.cosine_typed
-    else:
-        typed = (inbound, outbound) != (0.0, 0.0)
+    stored_pair = (None, None) if kept is None else (kept.cosine_inbound_deg, kept.cosine_outbound_deg)
+    typed = (kept is not None and kept.cosine_typed is True) or (
+        stored_pair == (None, None) and (inbound, outbound) != (0.0, 0.0)
+    )
     return found.model_copy(update=dict(zip(_CHOICE, (typed, inbound, outbound), strict=True)))
 
 
@@ -1437,18 +1438,23 @@ def _facts(item: Mounting) -> tuple:
     return (*_five(item), item.measured, *(getattr(item, key) for key in AIM_FIELDS), bool(item.cosine_typed))
 
 
+def _kept_pair(pair: tuple[float, float]) -> tuple[float | None, float | None]:
+    """A written pair as the store keeps it: as written, or none for 0 and 0."""
+    return (None, None) if pair == (0.0, 0.0) else pair
+
+
 def _to_write(new: Mounting, now: Mounting, kept: Mounting | None, radars: _Radars) -> bool:
     """Whether a save writes this sensor: any of the five, measured, the eight, or the choice of typing the angles
-    differs from the file's (`now`) or the store's (`kept`; a sensor with no stored row has none of them), the typed
-    angles from the store's, or, for a radar, the pair mounting.cosines gives from the file's two keys."""
+    differs from the file's (`now`) or the store's (`kept`; a sensor with no stored row has none of them), or, for a
+    radar, the pair mounting.cosines gives differs from the file's two keys or from the pair the store holds."""
     stored = kept if kept is not None else Mounting(sensor_type=new.sensor_type, sensor_name=new.sensor_name)
     if _facts(new) != _facts(now) or _facts(new) != _facts(stored):
         return True
     if new.sensor_type != "radars":
         return False
-    typed = (new.cosine_inbound_deg, new.cosine_outbound_deg)
-    stored_typed = (stored.cosine_inbound_deg, stored.cosine_outbound_deg)
-    return typed != stored_typed or _apart(radars.pair(new), radars.file(new.sensor_name))
+    pair = radars.pair(new)
+    stored_pair = (stored.cosine_inbound_deg, stored.cosine_outbound_deg)
+    return _kept_pair(pair) != stored_pair or _apart(pair, radars.file(new.sensor_name))
 
 
 def _value_text(value) -> str:
@@ -1604,7 +1610,9 @@ def save_mounting(survey_id: str, body: MountingIn, request: Request, admin: Use
             raise
         places = Places(app_state.state)
         for each in written:
-            places.set_mounting(place.id, each)  # confirms what was waiting
+            # confirms what was waiting; a radar's row keeps the pair this save wrote, which a reset puts back as it is
+            kept_pair = _kept_pair(pairs[each.sensor_name]) if each.sensor_type == "radars" else (None, None)
+            places.set_mounting(place.id, each.model_copy(update=dict(zip(_CHOICE[1:], kept_pair, strict=True))))
             waiting.pop(_key(each), None)
         for row, each in corrected:
             if row.heading_deg != each.heading_deg:

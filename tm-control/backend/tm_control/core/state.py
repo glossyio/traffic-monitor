@@ -164,8 +164,9 @@ MIGRATIONS = [
     ALTER TABLE surveys ADD COLUMN timezone TEXT;
     """,
     # The radar's aim beside how it is mounted (issue #380): the angle into the road, the street's facts and the two
-    # ticks, and the two angles a person typed in place of the worked-out ones (cosine_typed says whether they are the
-    # form's own). Every row from before holds none of them, and none of its angles are typed.
+    # ticks, and the two cosine angles the place's last save wrote for the radar, typed or worked out (NULL for 0 and
+    # 0), which a reset of config.yml gets back as they are; cosine_typed says whether a person typed them. Every row
+    # from before holds none of them, and none of its angles are typed.
     """
     ALTER TABLE survey_sensors ADD COLUMN road_angle_deg REAL;
     ALTER TABLE survey_sensors ADD COLUMN lane_distance_m REAL;

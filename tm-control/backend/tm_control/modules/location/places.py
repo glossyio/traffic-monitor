@@ -18,12 +18,14 @@ SOURCES = ("ui", "csv", "default", "imported_config", "imported_backup")
 
 _SURVEY_COLUMNS = "id, description, lat, lon, status, source, created_at, updated_at, timezone"
 _MOUNTING_COLUMNS = ("pitch_deg", "height_m", "view_distance_m", "measured", "mount")  # beside heading_deg
+# The two cosine angles the place's last save wrote for a radar, typed or worked out (NULL for 0 and 0): a reset of
+# config.yml gets them back as they are. cosine_typed says whether a person typed them.
 _TYPED_COLUMNS = ("cosine_inbound_deg", "cosine_outbound_deg")
-# The eleven a radar's aim adds: the eight (AIM_FIELDS, in its order), whether the two angles are typed, and the angles.
+# The eleven a radar's aim adds: the eight (AIM_FIELDS, in its order), whether the two angles are typed, and the pair.
 _AIM_COLUMNS = (*AIM_FIELDS, "cosine_typed", *_TYPED_COLUMNS)
 _TICKS = ("turn_lane", "intersection")  # stored as 1 or NULL
 _HOLDS_THE_FOUR = "(pitch_deg IS NOT NULL OR height_m IS NOT NULL OR view_distance_m IS NOT NULL OR mount IS NOT NULL)"
-# A row that holds any of the eight, or typed angles, waits to be confirmed after a move too.
+# A row that holds any of the eight, or a pair a save wrote, waits to be confirmed after a move too.
 _HOLDS_THE_AIM = (
     "(" + " OR ".join(f"{column} IS NOT NULL" for column in (*AIM_FIELDS, *_TYPED_COLUMNS)) + " OR cosine_typed = 1)"
 )
@@ -193,7 +195,7 @@ class Places:
 
     def set_in_use(self, survey_id: str, now: float | None = None) -> None:
         """Make this place the one in use; the previous one becomes used. A place that wasn't in use has each row that
-        holds any of the other four, any of the radar's eight, or typed angles marked unconfirmed: a move records
+        holds any of the other four, any of the radar's eight, or a written pair marked unconfirmed: a move records
         none of them until a save confirms them."""
         at = _timestamp(now)
         with _writing(self.state) as con:
@@ -243,7 +245,7 @@ class Places:
             return [_mounting_of(row) for row in con.execute(f"{_MOUNTING_SELECT} ORDER BY rowid", (survey_id,))]
 
     def unconfirmed(self, survey_id: str) -> _MountingList:
-        """The place's sensors whose other four, eight, or typed angles wait to be confirmed (see set_in_use), as
+        """The place's sensors whose other four, eight, or written pair wait to be confirmed (see set_in_use), as
         stored, in the order they were inserted."""
         with _reading(self.state) as con:
             return [
@@ -252,7 +254,7 @@ class Places:
             ]
 
     def set_mounting(self, survey_id: str, mounting: Mounting) -> None:
-        """Replace one sensor's heading, the other four, the eight, and the typed angles in place (so its order among
+        """Replace one sensor's heading, the other four, the eight, and the written pair in place (so its order among
         the place's sensors is kept), inserting the row when the sensor has none. What it stores is confirmed. A tick
         is stored as 1 or empty, and `cosine_typed` not said is stored as 0."""
         values = (

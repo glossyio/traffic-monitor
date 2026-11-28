@@ -14,7 +14,6 @@ from tm_control.core.manifest import load_manifest
 from tm_control.core.state import State
 from tm_control.fake import FakeNodeRed
 from tm_control.modules.location import reconcile
-from tm_control.modules.location.aim import UNKNOWN_RANGE_M
 from tm_control.modules.location.config import NodeRedConfig
 from tm_control.modules.location.mounting import Mounting, cosines
 from tm_control.modules.location.places import Places, SensorHeading
@@ -763,18 +762,24 @@ AIMED = {
 }
 
 
+SAVED_RANGE_M = 100.0  # an OPS243-A's: the pair a save works out is for the radar's own range, not the unknown 60 m
+
+
 def aimed_unit(unit, written=True, **extra):
-    """The place in use with its radar mounted and aimed (stored, and written in the file with its two keys unless
-    `written` is False, as after a move that removed them), a Node-RED fake running the engine over the file, and then
-    the file reset as tmsetup.sh -f leaves it. Returns the place and the radar's stored mounting."""
+    """The place in use with its radar mounted and aimed as a save leaves it (stored with the pair the save wrote, and
+    written in the file with its two keys unless `written` is False, as after a move that removed them), a Node-RED
+    fake running the engine over the file, and then the file reset as tmsetup.sh -f leaves it. Returns the place and
+    the radar's stored mounting."""
     reconcile.ensure(unit)
     place = Places(unit.state).in_use()
     given = Mounting(sensor_type=RADAR_KEY[0], sensor_name=RADAR_KEY[1], **{**AIMED, **extra})
+    pair = cosines(given, SAVED_RANGE_M)
+    given = given.model_copy(update=dict(zip(("cosine_inbound_deg", "cosine_outbound_deg"), pair, strict=True)))
     Places(unit.state).set_mounting(place.id, given)
     if written:
         config = NodeRedConfig(unit.config_path)
         config.set_sensor_mounting(*RADAR_KEY, given)
-        config.set_radar_cosine(RADAR_KEY[1], *cosines(given, UNKNOWN_RANGE_M))
+        config.set_radar_cosine(RADAR_KEY[1], *pair)
         config.save()
     unit.nodered = FakeNodeRed(unit.config_path)
     shutil.copy(FIXTURES / "node_red_config_ok.yml", unit.config_path)
@@ -795,7 +800,7 @@ def test_a_reset_file_gets_the_aim_and_the_keys_back(unit, monkeypatch):
     """The place's id, the heading, the five, the eight, and the radar's two keys go back in one save, so the engine
     sees the whole mounting when it sees the id and starts no deployment."""
     place, given = aimed_unit(unit)
-    inbound, outbound = cosines(given, UNKNOWN_RANGE_M)
+    inbound, outbound = given.cosine_inbound_deg, given.cosine_outbound_deg  # the stored pair, put back as it is
     assert inbound > 0 and outbound > 0  # the keys are worth checking
     unit.nodered.after_config_write()  # the reset file: no survey id, so the open rows are kept
     rows = [dict(row) for row in unit.nodered.rows]

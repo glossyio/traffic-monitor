@@ -31,8 +31,7 @@ from pydantic import BaseModel
 from tm_control.adapters.nodered import NodeRedError
 from tm_control.modules.location.config import DEFAULT_PRECISION, ConfigError, Deployment, NodeRedConfig
 from tm_control.modules.location.coordinates import exact, is_coarser, new_survey_id, normalize_survey_id
-from tm_control.modules.location.aim import UNKNOWN_RANGE_M
-from tm_control.modules.location.mounting import AIM_FIELDS, FIELDS, RADARS, cosines
+from tm_control.modules.location.mounting import AIM_FIELDS, FIELDS, RADARS
 from tm_control.modules.location.places import Places, SensorHeading, Survey
 from tm_control.modules.sharing import follow
 
@@ -416,9 +415,10 @@ def _restore_mountings(config: NodeRedConfig, stored, unconfirmed) -> None:
     mounting and start a deployment), the mounting stored for the place in use of each enabled sensor that has none of
     the other four or the radar's eight in the file, has some stored and confirmed, and faces the way it did when they
     were stored: a heading someone put in the reset file is theirs, and so is a sensor with a value of its own, a radar
-    with a correction of its own among them. A radar gets its two cosine keys back with them: the stored pair when the
-    angles are typed, else the pair worked out from the stored values (the radar's range is unknown here). Values that
-    wait to be confirmed (Places.unconfirmed) were never recorded for this use, so they don't go back."""
+    with a correction of its own among them. A radar gets its two cosine keys back with them: the pair the place's last
+    save wrote, as the store holds it, typed or worked out, never worked out again (that would need the radar's range,
+    which a save took from the model it reported); none stored is 0 and 0. Values that wait to be confirmed
+    (Places.unconfirmed) were never recorded for this use, so they don't go back."""
     in_file = {(found.sensor_type, found.sensor_name): found for found in config.mountings()}
     keys_in_file = config.radar_cosines()
     waiting = {(found.sensor_type, found.sensor_name) for found in unconfirmed}
@@ -428,10 +428,10 @@ def _restore_mountings(config: NodeRedConfig, stored, unconfirmed) -> None:
         found = in_file.get(key)
         if found is None or key in waiting or found.heading_deg != mounting.heading_deg:
             continue
-        typed = mounting.cosine_typed is True or any(
+        paired = mounting.cosine_typed is True or any(
             getattr(mounting, name) is not None for name in ("cosine_inbound_deg", "cosine_outbound_deg")
         )
-        if not typed and all(getattr(mounting, name) is None for name in kept):
+        if not paired and all(getattr(mounting, name) is None for name in kept):
             continue
         if any(getattr(found, name) is not None for name in kept):
             continue
@@ -439,7 +439,7 @@ def _restore_mountings(config: NodeRedConfig, stored, unconfirmed) -> None:
             continue
         config.set_sensor_mounting(mounting.sensor_type, mounting.sensor_name, mounting)
         if mounting.sensor_type == RADARS:
-            config.set_radar_cosine(mounting.sensor_name, *cosines(mounting, UNKNOWN_RANGE_M))
+            config.set_radar_cosine(mounting.sensor_name, mounting.cosine_inbound_deg, mounting.cosine_outbound_deg)
 
 
 def _keep_precision(places: Places, deployment: Deployment) -> None:
