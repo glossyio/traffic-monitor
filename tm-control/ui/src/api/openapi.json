@@ -1319,6 +1319,59 @@
         }
       }
     },
+    "/api/v1/surveys/{survey_id}/pictures": {
+      "put": {
+        "tags": [
+          "location"
+        ],
+        "summary": "Set Place Pictures",
+        "description": "Let the device take and keep reference pictures at the place in use, or stop it (409 not_in_use for another).\n\nOn starts a take for every enabled camera (reason `opted_in`) and affirms this power-on for the place; on for a\nplace that already keeps them does nothing. Off drops the place's waiting takes and keeps its pictures, unless\n`delete_stored` is true: they and their files go, files first. The audit rows are `survey.pictures_on` and\n`survey.pictures_off` (with ` deleted <n>` when pictures went).",
+        "operationId": "set_place_pictures_api_v1_surveys__survey_id__pictures_put",
+        "parameters": [
+          {
+            "name": "survey_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Survey Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PicturesIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/surveys/{survey_id}/deployments": {
       "get": {
         "tags": [
@@ -2365,7 +2418,7 @@
           "pictures"
         ],
         "summary": "List Pictures",
-        "description": "The kept pictures, newest first: the whole device's, or one place's with `survey_id`.",
+        "description": "The kept pictures, newest first: the whole device's, or one place's with `survey_id`. `waiting` is the takes\nthe device will try, for the same place (every one's without `survey_id`).",
         "operationId": "list_pictures_api_v1_pictures_get",
         "parameters": [
           {
@@ -3952,6 +4005,17 @@
             "type": "array",
             "maxItems": 32,
             "title": "Headings"
+          },
+          "keep_pictures": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keep Pictures"
           }
         },
         "type": "object",
@@ -5987,6 +6051,24 @@
         ],
         "title": "PictureOut"
       },
+      "PicturesIn": {
+        "properties": {
+          "keep": {
+            "type": "boolean",
+            "title": "Keep"
+          },
+          "delete_stored": {
+            "type": "boolean",
+            "title": "Delete Stored",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "keep"
+        ],
+        "title": "PicturesIn"
+      },
       "PicturesState": {
         "properties": {
           "pictures": {
@@ -6003,13 +6085,26 @@
           "stored_bytes": {
             "type": "integer",
             "title": "Stored Bytes"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/WaitingOut"
+            },
+            "type": "array",
+            "title": "Waiting"
           }
         },
         "type": "object",
         "required": [
           "pictures",
           "stored",
-          "stored_bytes"
+          "stored_bytes",
+          "limit",
+          "waiting"
         ],
         "title": "PicturesState"
       },
@@ -8351,6 +8446,61 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WaitingOut": {
+        "properties": {
+          "survey_id": {
+            "type": "string",
+            "title": "Survey Id"
+          },
+          "camera": {
+            "type": "string",
+            "title": "Camera"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "deployed",
+              "opted_in",
+              "mounting",
+              "setup",
+              "daylight"
+            ],
+            "title": "Reason"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "person",
+              "no_picture",
+              "daylight",
+              "gave_up"
+            ],
+            "title": "State"
+          },
+          "due_in": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due In"
+          }
+        },
+        "type": "object",
+        "required": [
+          "survey_id",
+          "camera",
+          "reason",
+          "state",
+          "due_in"
+        ],
+        "title": "WaitingOut",
+        "description": "A take the device is waiting to try: a reference picture it will take on its own."
       },
       "Wifi": {
         "properties": {

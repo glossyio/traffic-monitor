@@ -306,7 +306,13 @@ export function pictureOut(changes: Partial<PictureOut> = {}): PictureOut {
 // GET /pictures: this many pictures, newest first, and the device's totals
 export function picturesState(pictures: number): PicturesState {
   const list = Array.from({ length: pictures }, (_, at) => pictureOut({ id: (at + 1).toString(16).padStart(16, '0') }))
-  return { pictures: list, stored: pictures, stored_bytes: list.reduce((sum, one) => sum + one.bytes, 0) }
+  return {
+    pictures: list,
+    stored: pictures,
+    stored_bytes: list.reduce((sum, one) => sum + one.bytes, 0),
+    limit: 200,
+    waiting: [],
+  }
 }
 
 // GET /network: Ethernet connected, and the Wi-Fi radio on the unit's own hotspot

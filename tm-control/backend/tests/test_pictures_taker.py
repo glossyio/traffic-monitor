@@ -84,7 +84,7 @@ class Bench:
 
     def new_taker(self, **kwargs) -> Taker:
         self.taker = Taker(self.app, self.clock, zone=self._device_zone, **kwargs)
-        self.app.taker = self.taker
+        self.app.picture_taker = self.taker
         return self.taker
 
     def _device_zone(self):

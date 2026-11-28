@@ -177,6 +177,13 @@ def _save(app_state, config: NodeRedConfig, must_change: bool = True) -> None:
         raise config_error(ConfigError("changed"))
 
 
+def _start_takes(app_state, cameras, reason: str) -> None:
+    """The taker's start_takes. Imported here: the taker imports this package."""
+    from tm_control.modules.pictures.taker import start_takes
+
+    start_takes(app_state, cameras, reason)
+
+
 def _snapshot_twice(app_state) -> None:
     """A snapshot now, and another a retry delay later. The first can reach Node-RED before its watch node has reloaded
     config.yml, which drops a key it doesn't know yet without a word; the second can't."""
@@ -214,8 +221,11 @@ def set_camera(
         config = load_config(app_state)
         _exists(config, name)
         _check_radar(app_state, config, body.camera_radar)
+        turned_on = body.enabled and not any(entry.name == name and entry.enabled for entry in config.cameras())
         _edit(config.set_camera, name, body.enabled, body.camera_radar, body.plate_recognizer)
         _save(app_state, config, must_change=False)  # the same settings again is not a conflict
+        if turned_on:  # Node-RED starts a deployment row for it, and the design wants a picture for each one
+            _start_takes(app_state, [name], "deployed")
     Audit(app_state.state).record(admin.id, "camera.update", name)
     app_state.setup_poster.wake()
     return cameras_state(request)

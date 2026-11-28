@@ -20,6 +20,7 @@ from tm_control.core.auth import Users
 from tm_control.core.manifest import MapInfo
 from tm_control.modules.location import region as region_module
 from tm_control.modules.location.places import Places
+from tm_control.modules.pictures.takes import Takes
 
 BASE = "http://tm-test.local"
 ORIGIN = {"Origin": BASE}
@@ -1767,3 +1768,241 @@ def test_a_zone_never_reaches_a_log_line(admin, caplog, monkeypatch):
         message = record.getMessage()
         for zone in (NEW_YORK, TOKYO, "Mars", "Olympus", "New_York", "Tokyo"):
             assert zone not in message
+
+
+# Reference pictures the device takes on its own (data-pack PR 3b)
+
+
+def second_camera(client) -> str:
+    """Add the fake Frigate's other camera as an enabled entry; its neutral name."""
+    r = client.post(
+        "/api/v1/cameras",
+        json={"frigate_camera": "oak_ave_tele", "enabled": True, "camera_radar": None, "plate_recognizer": None},
+        headers=JSON_HEADERS,
+    )
+    assert r.status_code == 200, r.text
+    return next(row["name"] for row in r.json()["rows"] if row["frigate_camera"] == "oak_ave_tele")
+
+
+def waiting_takes(client) -> list[tuple[str, str, str]]:
+    """Every waiting take as (place, camera, reason), sorted."""
+    return sorted((t.survey_id, t.camera, t.reason) for t in Takes(client.app.state.state).waiting())
+
+
+def deploy_keeping(client, survey_id, keep=None, headings=()):
+    body = {"headings": list(headings)} | ({} if keep is None else {"keep_pictures": keep})
+    r = client.post(f"/api/v1/surveys/{survey_id}/deploy", json=body, headers=ORIGIN)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def switch(client, survey_id, keep, **extra):
+    return client.put(f"/api/v1/surveys/{survey_id}/pictures", json={"keep": keep, **extra}, headers=ORIGIN)
+
+
+def kept_picture(client) -> dict:
+    found = client.post("/api/v1/cameras/picam_h265/reference", headers=JSON_HEADERS).json()
+    r = client.post(f"/api/v1/cameras/picam_h265/reference/{found['ticket']}/keep", headers=JSON_HEADERS)
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def test_a_place_keeps_no_pictures_until_asked(admin):
+    in_use = first_place(admin)
+    other = create(admin)
+    assert [s["keep_pictures"] for s in places(admin)["surveys"]] == [False, False]
+    deploy(admin, other["id"])  # a deploy that doesn't say
+    deploy(admin, in_use)
+    assert [s["keep_pictures"] for s in places(admin)["surveys"]] == [False, False]
+    assert waiting_takes(admin) == []
+
+
+def test_deploy_with_the_box_ticked_starts_a_take_for_each_camera(admin):
+    old = first_place(admin)
+    other_camera = second_camera(admin)
+    place = create(admin)
+    deploy_keeping(admin, place["id"], True)
+    assert waiting_takes(admin) == sorted([
+        (place["id"], "picam_h265", "deployed"), (place["id"], other_camera, "deployed"),
+    ])  # the radar has none
+    assert survey(places(admin), place["id"])["keep_pictures"] is True
+    assert survey(places(admin), old)["keep_pictures"] is False
+    boot = admin.app.state.clock.boot_id()
+    assert Places(admin.app.state.state).affirmed(place["id"]) == boot
+    assert [action for action, _ in audit_rows(admin)].count("survey.pictures_on") == 0  # a deploy has its own row
+
+
+def test_deploy_without_the_key_keeps_the_places_choice(admin):
+    first = first_place(admin)
+    assert switch(admin, first, True).status_code == 200
+    other = create(admin)["id"]
+    deploy(admin, other)  # flag off here
+    assert waiting_takes(admin) == []
+    deploy(admin, first)  # back, and nothing said: the place's own choice stands
+    assert survey(places(admin), first)["keep_pictures"] is True
+    assert waiting_takes(admin) == [(first, "picam_h265", "deployed")]
+
+
+def test_deploy_with_it_off_drops_the_places_takes(admin):
+    first = first_place(admin)
+    assert switch(admin, first, True).status_code == 200
+    assert waiting_takes(admin) == [(first, "picam_h265", "opted_in")]
+    deploy_keeping(admin, first, False)
+    assert survey(places(admin), first)["keep_pictures"] is False
+    assert waiting_takes(admin) == []
+
+
+def test_a_redeploy_that_changes_one_heading_starts_that_cameras_take_only(admin):
+    first = first_place(admin)
+    other_camera = second_camera(admin)
+    assert switch(admin, first, True).status_code == 200
+    Takes(admin.app.state.state).keep_only(None)
+    deploy(admin, first, [heading(("cameras", other_camera), 90)])
+    assert waiting_takes(admin) == [(first, other_camera, "deployed")]
+    deploy(admin, first)  # nothing changed: nothing starts, and nothing is moved
+    assert waiting_takes(admin) == [(first, other_camera, "deployed")]
+
+
+def test_a_redeploy_that_turns_the_box_on_is_an_opt_in(admin):
+    first = first_place(admin)
+    other_camera = second_camera(admin)
+    deploy_keeping(admin, first, True)
+    assert waiting_takes(admin) == sorted([(first, "picam_h265", "opted_in"), (first, other_camera, "opted_in")])
+    assert survey(places(admin), first)["keep_pictures"] is True
+    # a redeploy with the box still ticked is no opt-in: no heading changed, so no take starts
+    Takes(admin.app.state.state).keep_only(None)
+    deploy_keeping(admin, first, True)
+    assert waiting_takes(admin) == []
+
+
+def test_a_radar_gets_no_take(admin):
+    first = first_place(admin)
+    assert switch(admin, first, True).status_code == 200
+    Takes(admin.app.state.state).keep_only(None)
+    deploy(admin, first, [heading(RADAR, 90)])
+    assert waiting_takes(admin) == []
+    place = create(admin)["id"]
+    deploy_keeping(admin, place, True)
+    assert {camera for _, camera, _ in waiting_takes(admin)} == {"picam_h265"}
+
+
+def test_deploying_another_place_drops_the_old_places_takes(admin):
+    first = first_place(admin)
+    assert switch(admin, first, True).status_code == 200
+    assert len(waiting_takes(admin)) == 1
+    other = create(admin)["id"]
+    deploy(admin, other)  # the new place keeps none
+    assert waiting_takes(admin) == []
+    assert switch(admin, other, True).status_code == 200
+    deploy_keeping(admin, first)  # and back: the old place's flag is still on
+    assert waiting_takes(admin) == [(first, "picam_h265", "deployed")]
+
+
+@pytest.mark.parametrize("case", ["on", "on_twice", "off", "off_deleting", "off_deleting_none", "other_place",
+                                  "viewer"])
+def test_the_switch(admin, case, login):
+    first = first_place(admin)
+    if case == "viewer":
+        Users(admin.app.state.state).create(*VIEWER, "viewer")
+        login(admin, *VIEWER)
+        assert switch(admin, first, True).status_code == 403
+        assert Places(admin.app.state.state).get(first).keep_pictures is False
+        assert waiting_takes(admin) == []
+        return
+    if case == "other_place":
+        other = create(admin)["id"]
+        r = switch(admin, other, True)
+        assert r.status_code == 409 and r.json()["error"]["code"] == "not_in_use"
+        assert survey(places(admin), other)["keep_pictures"] is False and waiting_takes(admin) == []
+        return
+    r = switch(admin, first, True)
+    assert r.status_code == 200 and r.json()["keep_pictures"] is True and r.json()["id"] == first
+    assert waiting_takes(admin) == [(first, "picam_h265", "opted_in")]
+    boot = admin.app.state.clock.boot_id()
+    assert Places(admin.app.state.state).affirmed(first) == boot
+    if case == "on":
+        return
+    if case == "on_twice":
+        Takes(admin.app.state.state).keep_only(None)
+        Places(admin.app.state.state).affirm(first, "an-older-boot")
+        assert switch(admin, first, True).status_code == 200
+        assert waiting_takes(admin) == []  # none started, and nothing re-affirmed
+        assert Places(admin.app.state.state).affirmed(first) == "an-older-boot"
+        return
+    picture = kept_picture(admin) if case == "off_deleting" else None
+    directory = admin.app.state.pictures.root / picture["id"] if picture else None
+    r = switch(admin, first, False, delete_stored=case.startswith("off_deleting"))
+    assert r.status_code == 200 and r.json()["keep_pictures"] is False
+    assert waiting_takes(admin) == []  # the takes went in every case
+    if case == "off":
+        kept_picture(admin)
+        assert admin.app.state.pictures.total()[0] == 1  # off alone deletes none
+    elif case == "off_deleting":
+        assert admin.app.state.pictures.total() == (0, 0) and not directory.exists()
+        assert r.json()["pictures"] == 0
+
+
+def test_off_alone_keeps_the_pictures(admin):
+    first = first_place(admin)
+    assert switch(admin, first, True).status_code == 200
+    picture = kept_picture(admin)
+    assert switch(admin, first, False).status_code == 200
+    assert admin.app.state.pictures.get(picture["id"]) is not None
+    assert (admin.app.state.pictures.root / picture["id"]).is_dir()
+    assert survey(places(admin), first)["pictures"] == 1
+
+
+def test_the_switchs_audit_rows(admin):
+    first = first_place(admin)
+    assert switch(admin, first, True).status_code == 200
+    assert switch(admin, first, True).status_code == 200  # on again: no second row
+    kept_picture(admin)
+    kept_picture(admin)
+    assert switch(admin, first, False).status_code == 200
+    assert switch(admin, first, True).status_code == 200
+    assert switch(admin, first, False, delete_stored=True).status_code == 200
+    assert switch(admin, first, True).status_code == 200
+    assert switch(admin, first, False, delete_stored=True).status_code == 200  # none left to delete
+    pictures_rows = [row for row in audit_rows(admin) if row[0].startswith("survey.pictures_")]
+    assert pictures_rows == [
+        ("survey.pictures_on", first),
+        ("survey.pictures_off", first),
+        ("survey.pictures_on", first),
+        ("survey.pictures_off", f"{first} deleted 2"),
+        ("survey.pictures_on", first),
+        ("survey.pictures_off", first),
+    ]
+
+
+def test_a_heading_correction_starts_nothing(admin):
+    first = first_place(admin)
+    assert switch(admin, first, True).status_code == 200
+    Takes(admin.app.state.state).keep_only(None)
+    camera_row = next(row for row in rows(admin, first) if row["sensor_type"] == "cameras")
+    r = admin.post(
+        f"/api/v1/surveys/{first}/deployments/{camera_row['id']}/heading", json={"heading_deg": 225}, headers=ORIGIN
+    )
+    assert r.status_code == 200, r.text
+    assert waiting_takes(admin) == []
+
+
+def test_a_location_or_time_zone_correction_starts_nothing(admin):
+    first = first_place(admin)
+    assert switch(admin, first, True).status_code == 200
+    Takes(admin.app.state.state).keep_only(None)
+    r = admin.post(f"/api/v1/surveys/{first}/location", json={"lat": 45.0, "lon": -122.0}, headers=ORIGIN)
+    assert r.status_code == 200, r.text
+    r = admin.put(f"/api/v1/surveys/{first}/timezone", json={"timezone": "America/Los_Angeles"}, headers=ORIGIN)
+    assert r.status_code == 200, r.text
+    assert waiting_takes(admin) == []
+
+
+def test_the_switch_names_no_camera_or_place_in_a_log_line(admin, caplog):
+    caplog.set_level(logging.DEBUG)
+    first = first_place(admin)
+    assert switch(admin, first, True).status_code == 200
+    assert switch(admin, first, False, delete_stored=True).status_code == 200
+    assert switch(admin, "bbbbbbbb-si", True).status_code == 404
+    ours = [record for record in caplog.records if record.name.startswith("tm_control")]  # httpx logs the URL
+    for record in ours:
+        assert first not in record.getMessage() and "picam_h265" not in record.getMessage()

@@ -731,6 +731,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/surveys/{survey_id}/pictures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Place Pictures
+         * @description Let the device take and keep reference pictures at the place in use, or stop it (409 not_in_use for another).
+         *
+         *     On starts a take for every enabled camera (reason `opted_in`) and affirms this power-on for the place; on for a
+         *     place that already keeps them does nothing. Off drops the place's waiting takes and keeps its pictures, unless
+         *     `delete_stored` is true: they and their files go, files first. The audit rows are `survey.pictures_on` and
+         *     `survey.pictures_off` (with ` deleted <n>` when pictures went).
+         */
+        put: operations["set_place_pictures_api_v1_surveys__survey_id__pictures_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/surveys/{survey_id}/deployments": {
         parameters: {
             query?: never;
@@ -1178,7 +1203,8 @@ export interface paths {
         };
         /**
          * List Pictures
-         * @description The kept pictures, newest first: the whole device's, or one place's with `survey_id`.
+         * @description The kept pictures, newest first: the whole device's, or one place's with `survey_id`. `waiting` is the takes
+         *     the device will try, for the same place (every one's without `survey_id`).
          */
         get: operations["list_pictures_api_v1_pictures_get"];
         put?: never;
@@ -1949,6 +1975,8 @@ export interface components {
         DeployIn: {
             /** Headings */
             headings?: components["schemas"]["SensorHeading"][];
+            /** Keep Pictures */
+            keep_pictures?: boolean | null;
         };
         /** DeployOut */
         DeployOut: {
@@ -2547,6 +2575,16 @@ export interface components {
             /** Bytes */
             bytes: number;
         };
+        /** PicturesIn */
+        PicturesIn: {
+            /** Keep */
+            keep: boolean;
+            /**
+             * Delete Stored
+             * @default false
+             */
+            delete_stored: boolean;
+        };
         /** PicturesState */
         PicturesState: {
             /** Pictures */
@@ -2555,6 +2593,10 @@ export interface components {
             stored: number;
             /** Stored Bytes */
             stored_bytes: number;
+            /** Limit */
+            limit: number;
+            /** Waiting */
+            waiting: components["schemas"]["WaitingOut"][];
         };
         /** PlacesState */
         PlacesState: {
@@ -3224,6 +3266,28 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * WaitingOut
+         * @description A take the device is waiting to try: a reference picture it will take on its own.
+         */
+        WaitingOut: {
+            /** Survey Id */
+            survey_id: string;
+            /** Camera */
+            camera: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "deployed" | "opted_in" | "mounting" | "setup" | "daylight";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "person" | "no_picture" | "daylight" | "gave_up";
+            /** Due In */
+            due_in: number | null;
         };
         /** Wifi */
         Wifi: {
@@ -4371,6 +4435,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeployOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_place_pictures_api_v1_surveys__survey_id__pictures_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                survey_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PicturesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyOut"];
                 };
             };
             /** @description Validation Error */

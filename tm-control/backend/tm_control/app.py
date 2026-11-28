@@ -24,6 +24,7 @@ from tm_control.modules.detection.inventory import MODEL_FILE_MAX
 from tm_control.modules.location import reconcile
 from tm_control.modules.location.reconcile import backup_dir
 from tm_control.modules.pictures.clock import Clock
+from tm_control.modules.pictures import taker as picture_taker
 from tm_control.modules.pictures.store import Pictures
 from tm_control.modules.setup.eula import load_eula
 from tm_control.modules.setup_history import snapshot
@@ -93,8 +94,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.nodered = NodeRed(secrets.node_red_internal_token)
         app.state.backup_dir = backup_dir(manifest)
     app.state.reconcile_lock = threading.Lock()
-    # The setup history's thread: built here in both modes, started by serve() on a device only.
-    app.state.setup_poster = Poster(lambda: snapshot.gather(app.state), lambda body: app.state.nodered.post_setup(body))
+    # The setup history's thread: built here in both modes, started by serve() on a device only. A post that opens a
+    # camera's setup row starts that camera's reference picture take, where its place keeps them.
+    app.state.setup_poster = Poster(
+        lambda: snapshot.gather(app.state),
+        lambda body: app.state.nodered.post_setup(body),
+        opened=lambda keys: picture_taker.start_takes(app.state, keys, "setup"),
+    )
+    # The takes of reference pictures: built in both modes, started by serve() on a device, and in fake mode only for
+    # screenshots (TM_CONTROL_FAKE_PICTURES=1), with every wait divided by 60.
+    quick = 60.0 if settings.fake and os.environ.get("TM_CONTROL_FAKE_PICTURES") == "1" else 1.0
+    app.state.picture_taker = picture_taker.Taker(
+        app.state,
+        app.state.clock,
+        wait=picture_taker.WAIT / quick,
+        retry=picture_taker.RETRY / quick,
+        person_for=picture_taker.PERSON_FOR / quick,
+        failing_for=picture_taker.FAILING_FOR / quick,
+        zone=lambda: _device_zone(app.state),
+    )
     check_groups = fake.status_groups() if settings.fake else [g for m in modules.MODULES for g in m.check_groups]
     # Each report reconciles the places first (decision 5), so the Location check reads the result.
     app.state.status = StatusCache(
@@ -119,3 +137,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if module.root_router is not None:
             app.include_router(module.root_router)
     return app
+
+
+def _device_zone(app_state) -> str | None:
+    """The device clock's time zone (the Location page's reading), for a take at a place that has none."""
+    from tm_control.modules.location.router import _clock_zone  # here: the routers import the taker
+
+    return _clock_zone(app_state)

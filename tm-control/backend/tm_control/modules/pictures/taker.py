@@ -384,6 +384,6 @@ def start_takes(app_state, cameras: Iterable[str], reason: str) -> None:
         enabled = {entry.name for entry in config.cameras() if entry.enabled}
         wanted = [camera for camera in dict.fromkeys(cameras) if camera in enabled]
         if wanted:
-            app_state.taker.request(place.id, wanted, reason)
+            app_state.picture_taker.request(place.id, wanted, reason)
     except Exception as error:  # noqa: BLE001: a take not started is no caller's failure; the text could name one
         log.warning("A reference picture take couldn't be started: %s", type(error).__name__)

@@ -67,6 +67,7 @@ from tm_control.modules.location.places import Places, SensorHeading, Survey
 from tm_control.modules.location.region import LatLon, region
 from tm_control.modules.location.zones import ZONE_MAX, read_zone
 from tm_control.modules.pictures.errors import storage_error
+from tm_control.modules.pictures.takes import Takes
 from tm_control.modules.time.router import _clock, _timezones
 
 log = logging.getLogger(__name__)
@@ -145,6 +146,13 @@ class TimezoneIn(BaseModel):
 
 class DeployIn(BaseModel):
     headings: list[SensorHeading] = Field(default_factory=list, max_length=32)
+    # The place's choice to let the device take and keep reference pictures: true, false, or absent for "as it is".
+    keep_pictures: bool | None = None
+
+
+class PicturesIn(BaseModel):
+    keep: bool
+    delete_stored: bool = False  # with keep false: also delete the place's stored pictures
 
 
 class DeploymentOut(BaseModel):
@@ -721,6 +729,7 @@ def deploy_place(survey_id: str, body: DeployIn, request: Request, admin: User =
         places.set_in_use(place.id)
         for (sensor_type, sensor_name), heading in chosen.items():
             places.set_heading(place.id, sensor_type, sensor_name, heading)
+        _start_pictures(app_state, places, place, body.keep_pictures, switching, waiting, config)
         previous = [
             SensorKey(sensor_type=each.sensor_type, sensor_name=each.sensor_name)
             for each in places.unconfirmed(place.id) if _key(each) in chosen
@@ -728,6 +737,36 @@ def deploy_place(survey_id: str, body: DeployIn, request: Request, admin: User =
     Audit(app_state.state).record(admin.id, "survey.deploy", place.id)
     reloaded, rows = _wait_for_rows(app_state.nodered, place.id, waiting, deployed_at)
     return DeployOut(deployed_at=deployed_at, reloaded=reloaded, deployments=rows, previous=previous)
+
+
+def _start_takes(app_state, cameras, reason: str) -> None:
+    """The taker's start_takes. Imported here: the taker imports the cameras package, which imports this package."""
+    from tm_control.modules.pictures.taker import start_takes
+
+    start_takes(app_state, cameras, reason)
+
+
+def _start_pictures(
+    app_state, places: Places, place: Survey, keep: bool | None, switching: bool, waiting: dict, config: NodeRedConfig
+) -> None:
+    """The deploy's part in the reference pictures the device takes on its own, after the store is written (so the place
+    is in use, with its flag as the deploy leaves it): set the flag when it was sent, affirm this power-on, drop every
+    other place's takes, and start one for each camera whose deployment the deploy starts (the cameras of `waiting`)
+    with the flag on, or drop this place's with it off. A deploy that turns the flag on for the place already in use
+    is an opt-in: every enabled camera."""
+    was_on = place.keep_pictures
+    if keep is not None:
+        places.set_keep_pictures(place.id, keep)
+    now_on = was_on if keep is None else keep
+    places.affirm(place.id, app_state.clock.boot_id())
+    takes = Takes(app_state.state)
+    takes.keep_only(place.id)
+    if not now_on:
+        takes.drop_place(place.id)
+    elif not switching and not was_on:
+        _start_takes(app_state, [entry.name for entry in config.cameras()], "opted_in")
+    else:
+        _start_takes(app_state, [name for kind, name in waiting if kind == "cameras"], "deployed")
 
 
 def _wait_for_rows(nodered, survey_id: str, waiting: dict, deployed_at: int) -> tuple[bool, list[DeploymentOut]]:
@@ -767,6 +806,47 @@ def _poll_rows(nodered, survey_id: str, arrived) -> tuple[bool, list[DeploymentO
             if time.monotonic() >= deadline:
                 return False, rows
         sleep(POLL_INTERVAL)
+
+
+@router.put("/{survey_id}/pictures", response_model=SurveyOut)
+def set_place_pictures(survey_id: str, body: PicturesIn, request: Request, admin: User = Depends(require_admin)):
+    """Let the device take and keep reference pictures at the place in use, or stop it (409 not_in_use for another).
+
+    On starts a take for every enabled camera (reason `opted_in`) and affirms this power-on for the place; on for a
+    place that already keeps them does nothing. Off drops the place's waiting takes and keeps its pictures, unless
+    `delete_stored` is true: they and their files go, files first. The audit rows are `survey.pictures_on` and
+    `survey.pictures_off` (with ` deleted <n>` when pictures went)."""
+    app_state = request.app.state
+    _reconciled(app_state, admin)
+    deleted = 0
+    with app_state.reconcile_lock:
+        place = _place(app_state, survey_id)
+        if place.status != "in_use":
+            raise ApiError(
+                409, "not_in_use", "Only the place in use can be set to keep reference pictures. Deploy it first."
+            )
+        places = Places(app_state.state)
+        if body.keep == place.keep_pictures and not (body.delete_stored and not body.keep):
+            return _one(app_state, place, ask_nodered=False)
+        if body.keep:
+            places.set_keep_pictures(place.id, True)
+            places.affirm(place.id, app_state.clock.boot_id())
+            _start_takes(app_state, [entry.name for entry in load_config(app_state).cameras()], "opted_in")
+        else:
+            places.set_keep_pictures(place.id, False)
+            Takes(app_state.state).drop_place(place.id)
+            if body.delete_stored:
+                try:
+                    deleted = app_state.pictures.delete_place(place.id)
+                except OSError as error:  # the switch is off; asking again finishes the job
+                    raise storage_error(error) from None
+        place = _place(app_state, place.id)
+    if body.keep:
+        detail = place.id
+    else:
+        detail = f"{place.id} deleted {deleted}" if deleted else place.id
+    Audit(app_state.state).record(admin.id, "survey.pictures_on" if body.keep else "survey.pictures_off", detail)
+    return _one(app_state, place, ask_nodered=False)
 
 
 @router.get("/{survey_id}/deployments", response_model=DeploymentsOut)
@@ -1276,6 +1356,14 @@ def save_mounting(survey_id: str, body: MountingIn, request: Request, admin: Use
                     place.id, row.id, "heading_deg", _heading_text(row.heading_deg), _heading_text(each.heading_deg),
                     None, "ui", admin.id,
                 )
+        places.affirm(place.id, app_state.clock.boot_id())
+        if body.moved is not False:  # "measured better" says the view is the same
+            _start_takes(
+                app_state,
+                [each.sensor_name for each in written
+                 if each.sensor_type == "cameras" and _five(each) != _five(before[_key(each)])],
+                "mounting",
+            )
     audit = Audit(app_state.state)
     audit.record(admin.id, "survey.mounting", place.id)
     for row, each in corrected:

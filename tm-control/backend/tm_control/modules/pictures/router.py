@@ -19,6 +19,7 @@ from tm_control.modules.cameras import reference
 from tm_control.modules.cameras.reference import Mark
 from tm_control.modules.location.places import Places
 from tm_control.modules.pictures.errors import storage_error
+from tm_control.modules.pictures.takes import Take, Takes
 
 if TYPE_CHECKING:  # store.py imports the cameras package, which imports this module
     from tm_control.modules.pictures.store import Stored
@@ -44,10 +45,22 @@ class PictureOut(BaseModel):
     bytes: int  # both frames together
 
 
+class WaitingOut(BaseModel):
+    """A take the device is waiting to try: a reference picture it will take on its own."""
+
+    survey_id: str
+    camera: str  # the sensors.cameras key
+    reason: Literal["deployed", "opted_in", "mounting", "setup", "daylight"]
+    state: Literal["waiting", "person", "no_picture", "daylight", "gave_up"]
+    due_in: int | None  # whole seconds to the next look on the boot clock; None once it gave up
+
+
 class PicturesState(BaseModel):
     pictures: list[PictureOut]  # newest first; one place's when asked
     stored: int  # the whole device's count and bytes, whatever the list is of
     stored_bytes: int
+    limit: int  # the most pictures the device takes on its own
+    waiting: list[WaitingOut]  # the takes that wait, soonest first; one place's when asked
 
 
 class PackageIn(BaseModel):
@@ -72,15 +85,47 @@ def _not_found() -> ApiError:
     return ApiError(404, "not_found", "There is no such picture.")
 
 
+def _waiting_state(take: Take) -> str:
+    if take.gave_up:
+        return "gave_up"
+    if take.reason == "daylight":
+        return "daylight"
+    if take.failing_since is not None:
+        return "no_picture"
+    if take.person_since is not None:
+        return "person"
+    return "waiting"
+
+
+def waiting_out(take: Take, now: float) -> WaitingOut:
+    return WaitingOut(
+        survey_id=take.survey_id,
+        camera=take.camera,
+        reason=take.reason,
+        state=_waiting_state(take),
+        due_in=None if take.gave_up else max(0, round(take.due - now)),
+    )
+
+
 @router.get("", response_model=PicturesState)
 def list_pictures(
     request: Request, survey_id: str | None = Query(None), admin: User = Depends(require_admin)
 ) -> PicturesState:
-    """The kept pictures, newest first: the whole device's, or one place's with `survey_id`."""
-    pictures = request.app.state.pictures
+    """The kept pictures, newest first: the whole device's, or one place's with `survey_id`. `waiting` is the takes
+    the device will try, for the same place (every one's without `survey_id`)."""
+    from tm_control.modules.pictures import store  # here: the store imports the cameras package, which imports this
+
+    app_state = request.app.state
+    pictures = app_state.pictures
     stored, stored_bytes = pictures.total()
+    now = app_state.clock.boot()
+    takes = [take for take in Takes(app_state.state).waiting() if survey_id is None or take.survey_id == survey_id]
     return PicturesState(
-        pictures=[picture_out(one) for one in pictures.all(survey_id)], stored=stored, stored_bytes=stored_bytes
+        pictures=[picture_out(one) for one in pictures.all(survey_id)],
+        stored=stored,
+        stored_bytes=stored_bytes,
+        limit=store.PICTURES_MAX,
+        waiting=[waiting_out(take, now) for take in takes],
     )
 
 

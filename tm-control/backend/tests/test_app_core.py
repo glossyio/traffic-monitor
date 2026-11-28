@@ -106,6 +106,30 @@ def test_create_app_builds_the_setup_poster_and_starts_no_thread(settings):
     assert app.state.setup_poster._thread is None
 
 
+def test_create_app_builds_the_picture_taker_and_starts_no_thread(settings, monkeypatch):
+    import threading
+
+    from tm_control.modules.pictures import taker
+
+    monkeypatch.delenv("TM_CONTROL_FAKE_PICTURES", raising=False)
+    app = create_app(settings)
+    assert isinstance(app.state.picture_taker, taker.Taker)
+    assert [t for t in threading.enumerate() if t.name == "picture-taker"] == []
+    assert app.state.picture_taker._thread is None
+    assert (app.state.picture_taker._wait_for, app.state.picture_taker._retry) == (taker.WAIT, taker.RETRY)
+    assert isinstance(app.state.picture_taker._zone(), str)  # the device clock's zone, as the Time page reads it
+
+
+def test_fake_pictures_divide_every_wait_by_sixty(settings, monkeypatch):
+    from tm_control.modules.pictures import taker
+
+    monkeypatch.setenv("TM_CONTROL_FAKE_PICTURES", "1")
+    made = create_app(settings).state.picture_taker
+    assert (made._wait_for, made._retry, made._person_for, made._failing_for) == (
+        taker.WAIT / 60, taker.RETRY / 60, taker.PERSON_FOR / 60, taker.FAILING_FOR / 60,
+    )
+
+
 def test_the_fake_nodered_keeps_the_setup_it_is_posted(settings):
     app = create_app(settings)
     nodered = app.state.nodered

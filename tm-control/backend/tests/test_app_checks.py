@@ -75,11 +75,12 @@ def test_all_apps_checks_are_ok_on_a_healthy_device(apps):
         "apps.broker.login",
         "apps.sharing_server",
         "apps.setup_history",
+        "apps.reference_pictures",
     ]
     assert {c.id: c.status for c in checks.values() if c.status != "ok"} == {}
     assert [c.title for c in checks.values()] == [
         "Frigate", "Cameras", "Node-RED", "Node-RED configuration", "Database schema", "Camera streams", "MQTT broker",
-        "Sharing server", "Setup history",
+        "Sharing server", "Setup history", "Reference pictures",
     ]
     # Each Frigate and go2rtc read happens once per report, however many checks use it.
     assert all(apps.asked(url) == 1 for url in (VERSION, CONFIG, STATS, NODE_RED_STATUS, GO2RTC_STREAMS))
@@ -992,5 +993,86 @@ def test_setup_history_check_is_unknown_for_a_time_it_cannot_read(apps):
     assert apps_group(apps)["apps.setup_history"].status == "unknown"
 
 
-def test_setup_history_is_the_last_check_of_the_apps_group():
-    assert apps_checks.GROUP.fns[-1] is apps_checks.setup_history
+def test_setup_history_comes_before_the_reference_pictures_check_at_the_end_of_the_apps_group():
+    assert apps_checks.GROUP.fns[-2:] == [apps_checks.setup_history, apps_checks.reference_pictures]
+
+
+# Reference pictures the device takes on its own (data-pack PR 3b)
+
+
+@pytest.fixture
+def pictures_context(claimed_client, login):
+    """A report's Context over the claimed fake device's state (its one place is in use, keeping none)."""
+    from tm_control.core.checks import Context
+    from tm_control.modules.location.places import Places
+
+    login(claimed_client, "admin", "correct horse 1")
+    assert claimed_client.get("/api/v1/surveys").status_code == 200  # the first read settles the claim's place
+    app = claimed_client.app
+    place = Places(app.state.state).in_use()
+    assert place is not None and place.keep_pictures is False
+    context = Context(app.state.settings, app.state.manifest, app.state.secrets, app.state.state)
+    return context, place, app
+
+
+def _pictures_check(context):
+    from tm_control.modules.pictures.checks import reference_pictures
+
+    [check] = reference_pictures(context)
+    return check
+
+
+@pytest.mark.parametrize("case, status", [
+    ("none_kept", "ok"),
+    ("kept_and_fine", "ok"),
+    ("at_the_count", "warn"),
+    ("under_the_floor", "warn"),
+    ("a_take_gave_up", "warn"),
+    ("the_ceiling_at_a_place_that_keeps_none", "ok"),
+    ("another_places_take_gave_up", "ok"),
+])
+def test_reference_pictures_check(pictures_context, monkeypatch, case, status):
+    from dataclasses import replace
+
+    from tm_control.modules.location.places import Places
+    from tm_control.modules.pictures import store
+    from tm_control.modules.pictures.takes import Takes
+
+    context, place, app = pictures_context
+    places, takes = Places(app.state.state), Takes(app.state.state)
+    if case != "none_kept" and case != "the_ceiling_at_a_place_that_keeps_none":
+        places.set_keep_pictures(place.id, True)
+    if case in ("at_the_count", "the_ceiling_at_a_place_that_keeps_none"):
+        monkeypatch.setattr(store, "PICTURES_MAX", 0)
+    if case == "under_the_floor":
+        monkeypatch.setattr(store.Pictures, "has_room", lambda self: False)
+    if case in ("a_take_gave_up", "another_places_take_gave_up"):
+        survey_id = place.id
+        if case == "another_places_take_gave_up":
+            survey_id = places.create("bbbbbbbb-si", "Elsewhere", None, None, [], "ui", "planned", None).id
+        takes.start(survey_id, "picam_h265", "deployed", "boot-a", 10.0)
+        [take] = [t for t in takes.waiting() if t.survey_id == survey_id]
+        takes.save(replace(take, failing_since=1.0, gave_up=True))
+    check = _pictures_check(context)
+    assert (check.id, check.title, check.status) == ("apps.reference_pictures", "Reference pictures", status)
+    if case in ("none_kept", "the_ceiling_at_a_place_that_keeps_none"):
+        assert check.detail == "No place keeps reference pictures." and check.fix is None
+    elif case in ("kept_and_fine", "another_places_take_gave_up"):  # another place's give-up isn't this one's
+        assert check.detail == "Reference pictures are kept at the place in use. 0 are stored." and check.fix is None
+    elif case == "at_the_count":
+        assert check.detail == (
+            "The device has stopped taking reference pictures: it stores 0, the most it keeps. "
+            "Delete some on the Location page."
+        )
+    elif case == "under_the_floor":
+        assert check.detail == "The device has stopped taking reference pictures: less than 500 MB is free on its card."
+    else:
+        assert check.detail == "The device stopped trying for a picture of picam_h265: for a day the camera gave none."
+        assert place.id not in check.detail
+    if status == "warn":
+        assert check.fix is not None and (check.fix.kind, check.fix.href) == ("link", "/location")
+
+
+def test_the_check_with_no_state_reads_ok(apps):
+    check = apps_group(apps)["apps.reference_pictures"]
+    assert check.status == "ok" and check.detail == "No place keeps reference pictures."
