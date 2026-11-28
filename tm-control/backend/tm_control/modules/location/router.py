@@ -52,6 +52,7 @@ from tm_control.modules.location.coordinates import (
     valid_heading,
 )
 from tm_control.modules.location.mounting import (
+    AIM_FIELDS,
     FIELDS,
     MOUNTS,
     Change,
@@ -1228,7 +1229,9 @@ def save_mounting(survey_id: str, body: MountingIn, request: Request, admin: Use
         before = {_key(each): each for each in old}
         named = {_key(item) for item in body.sensors}
         written = [
-            each for each in new
+            # the form has no field for the eight yet: a sensor keeps the ones the file holds
+            each.model_copy(update={key: getattr(before[_key(each)], key) for key in AIM_FIELDS})
+            for each in new
             if _key(each) in named and (_differs(each, before[_key(each)]) or _differs(each, kept.get(_key(each))))
         ]
         if not written:

@@ -193,7 +193,8 @@ def test_rename_sensor_to_the_same_name_changes_nothing(places):
 
 
 def _mounting(name="picam_h265", sensor_type="cameras", **values):
-    return Mounting(sensor_type=sensor_type, sensor_name=name, **values)
+    """A mounting as the store gives one back: whether the angles are typed is always said."""
+    return Mounting(sensor_type=sensor_type, sensor_name=name, **{"cosine_typed": False, **values})
 
 
 POLE = {"heading_deg": 40, "pitch_deg": 15.0, "height_m": 3.66, "view_distance_m": 13.66, "measured": "pitch",
@@ -303,6 +304,75 @@ def test_editing_a_planned_place_keeps_the_mark_with_the_four(places, state):
         con.execute("UPDATE survey_sensors SET unconfirmed = 1 WHERE sensor_name = 'picam_h265'")
     places.update_planned("00000001-si", "new note", None, None, HEADINGS, None)
     assert _unconfirmed(places, "00000001-si") == [("cameras", "picam_h265")]
+
+
+RADAR = "TM_RADAR_SERIAL_PORT_00"
+AIM = {
+    "height_m": 2.13, "road_angle_deg": 20.0, "lane_distance_m": 4.5, "lane_width_m": 3.5, "lanes_toward": 2,
+    "lanes_away": 1, "turn_lane": True, "toward_side": "near", "intersection": True,
+}
+
+
+def test_set_mounting_stores_the_aim(places, state):
+    _create(places, "00000001-si", "in_use", headings=HEADINGS)
+    stored = _mounting(RADAR, "radars", heading_deg=90, **AIM, cosine_typed=True, cosine_inbound_deg=21.5,
+                       cosine_outbound_deg=0.0)
+    places.set_mounting("00000001-si", stored)
+    assert places.mountings("00000001-si")[1] == stored
+    row = state.connect().execute(
+        "SELECT road_angle_deg, lane_distance_m, lane_width_m, lanes_toward, lanes_away, turn_lane, toward_side, "
+        "intersection, cosine_typed, cosine_inbound_deg, cosine_outbound_deg, unconfirmed FROM survey_sensors "
+        "WHERE sensor_name = ?", (RADAR,)
+    ).fetchone()
+    assert tuple(row) == (20.0, 4.5, 3.5, 2, 1, 1, "near", 1, 1, 21.5, 0.0, 0)
+    # a save that says nothing about the aim empties it, and a typed flag that was not said is stored as 0
+    places.set_mounting("00000001-si", _mounting(RADAR, "radars", heading_deg=90))
+    row = state.connect().execute(
+        "SELECT road_angle_deg, turn_lane, intersection, cosine_typed, cosine_inbound_deg FROM survey_sensors "
+        "WHERE sensor_name = ?", (RADAR,)
+    ).fetchone()
+    assert tuple(row) == (None, None, None, 0, None)
+    assert places.mountings("00000001-si")[1].cosine_typed is False
+
+
+def test_a_tick_is_stored_as_one_or_empty(places, state):
+    _create(places, "00000001-si", "in_use", headings=HEADINGS)
+    places.set_mounting("00000001-si", _mounting(RADAR, "radars", turn_lane=True, intersection=None))
+    mounting = places.mountings("00000001-si")[1]
+    assert (mounting.turn_lane, mounting.intersection) == (True, None)
+
+
+def test_a_move_marks_a_row_that_holds_only_an_angle_unconfirmed(places):
+    _create(places, "00000001-si", "used", headings=HEADINGS)
+    places.set_mounting("00000001-si", _mounting(RADAR, "radars", heading_deg=90, road_angle_deg=20.0))
+    places.set_mounting("00000001-si", _mounting(heading_deg=0, intersection=True))
+    _create(places, "00000002-si", "planned")
+    places.set_in_use("00000001-si")
+    assert _unconfirmed(places, "00000001-si") == [("cameras", "picam_h265"), ("radars", RADAR)]
+    for values in ({"lane_width_m": 3.0}, {"turn_lane": True}, {"toward_side": "far"},
+                   {"cosine_typed": True, "cosine_inbound_deg": 12.0, "cosine_outbound_deg": 0.0}):
+        places.set_in_use("00000002-si")
+        places.set_mounting("00000001-si", _mounting(RADAR, "radars", heading_deg=90, **values))
+        places.set_in_use("00000001-si")
+        assert ("radars", RADAR) in _unconfirmed(places, "00000001-si"), values
+
+
+def test_a_row_with_only_a_heading_stays_confirmed(places):
+    _create(places, "00000001-si", "used", headings=HEADINGS)
+    places.set_mounting("00000001-si", _mounting(RADAR, "radars", heading_deg=90))
+    places.set_mounting("00000001-si", _mounting(heading_deg=0, cosine_typed=False))
+    places.set_in_use("00000001-si")
+    assert _unconfirmed(places, "00000001-si") == []
+
+
+def test_editing_a_planned_place_keeps_the_aim(places):
+    _create(places, "00000001-si", headings=HEADINGS)
+    places.set_mounting("00000001-si", _mounting(RADAR, "radars", heading_deg=0, **AIM, cosine_typed=True,
+                                                 cosine_inbound_deg=21.5, cosine_outbound_deg=0.0))
+    places.update_planned("00000001-si", "new note", None, None, HEADINGS, None)
+    kept = places.mountings("00000001-si")[1]
+    assert (kept.road_angle_deg, kept.lanes_toward, kept.cosine_typed, kept.cosine_inbound_deg) == (
+        20.0, 2, True, 21.5)
 
 
 def _annotations(function):

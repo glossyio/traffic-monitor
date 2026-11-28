@@ -7,9 +7,9 @@ place has becomes a place, a known one is a move there, and changed coordinates 
 A place that already existed and is put in use, by the import or by a hand edit, stores the file's heading for each
 enabled sensor it has no row for. A file that lost the place in use (a blank survey_id, as tmsetup.sh -f leaves it) gets
 its id back, the precision last seen with a survey named unless the file's is coarser, the place's headings where the
-file's are blank, the mounting stored and confirmed for the place where a sensor has none in the file and faces as
-stored, and the place's point, if it has one, over whatever the installer rendered; blank lat and lon get the place's
-point back too, since a place with a point is never corrected to none (decision 9).
+file's are blank, the mounting (and a radar's aim and two keys) stored and confirmed for the place where a sensor has
+none in the file and faces as stored, and the place's point, if it has one, over whatever the installer rendered;
+blank lat and lon get the place's point back too, since a place with a point is never corrected to none (decision 9).
 
 Runs at claim, on every GET /surveys, and on every status report (decision 5), always under app_state.reconcile_lock,
 and so does the sharing follow step after it (modules/sharing/follow.py).
@@ -31,7 +31,8 @@ from pydantic import BaseModel
 from tm_control.adapters.nodered import NodeRedError
 from tm_control.modules.location.config import DEFAULT_PRECISION, ConfigError, Deployment, NodeRedConfig
 from tm_control.modules.location.coordinates import exact, is_coarser, new_survey_id, normalize_survey_id
-from tm_control.modules.location.mounting import FIELDS
+from tm_control.modules.location.aim import UNKNOWN_RANGE_M
+from tm_control.modules.location.mounting import AIM_FIELDS, FIELDS, RADARS, cosines
 from tm_control.modules.location.places import Places, SensorHeading, Survey
 from tm_control.modules.sharing import follow
 
@@ -364,9 +365,9 @@ def _follow(app_state, places: Places, config: NodeRedConfig, user_id) -> str:
     # The file lost the place in use (tmsetup.sh -f renders it from the template): the id goes back, and each enabled
     # sensor whose heading is blank gets the place's back, so the engine, which holds a heading change while no survey
     # is named, starts no deployment with no heading once the id returns. A heading in the file is the operator's and
-    # stays, and so do the other four of a sensor that has one (_restore_mountings: the stored ones go back, in this
-    # same save, to a sensor that has none and faces as stored, unless they wait to be confirmed after a move, which
-    # recorded none of them). The precision is the template's, finer than an
+    # stays, and so do the other four and the eight of a sensor that has one (_restore_mountings: the stored ones go
+    # back, with a radar's two keys, in this same save, to a sensor that has none and faces as stored, unless they wait
+    # to be confirmed after a move, which recorded none of them). The precision is the template's, finer than an
     # operator may have chosen, so the one last seen with a survey named goes back, unless the file's is coarser still:
     # the template never renders that, so it's a hand edit, and restoring would store more than the operator chose. The
     # file's coordinates came from the installer's values, not from a correction: a place with a point gets it back
@@ -413,21 +414,32 @@ def _follow(app_state, places: Places, config: NodeRedConfig, user_id) -> str:
 def _restore_mountings(config: NodeRedConfig, stored, unconfirmed) -> None:
     """Put back, in the same save as the place's id and headings (a second save would show the engine the place with no
     mounting and start a deployment), the mounting stored for the place in use of each enabled sensor that has none of
-    the other four in the file, has some stored and confirmed, and faces the way it did when they were stored: a
-    heading someone put in the reset file is theirs, and so is a sensor with a value of its own. Four that wait to be
-    confirmed (Places.unconfirmed) were never recorded for this use, so they don't go back."""
+    the other four or the radar's eight in the file, has some stored and confirmed, and faces the way it did when they
+    were stored: a heading someone put in the reset file is theirs, and so is a sensor with a value of its own, a radar
+    with a correction of its own among them. A radar gets its two cosine keys back with them: the stored pair when the
+    angles are typed, else the pair worked out from the stored values (the radar's range is unknown here). Values that
+    wait to be confirmed (Places.unconfirmed) were never recorded for this use, so they don't go back."""
     in_file = {(found.sensor_type, found.sensor_name): found for found in config.mountings()}
+    keys_in_file = config.radar_cosines()
     waiting = {(found.sensor_type, found.sensor_name) for found in unconfirmed}
+    kept = (*FIELDS[1:], *AIM_FIELDS)
     for mounting in stored:
         key = (mounting.sensor_type, mounting.sensor_name)
         found = in_file.get(key)
         if found is None or key in waiting or found.heading_deg != mounting.heading_deg:
             continue
-        if all(getattr(mounting, key) is None for key in FIELDS[1:]):
+        typed = mounting.cosine_typed is True or any(
+            getattr(mounting, name) is not None for name in ("cosine_inbound_deg", "cosine_outbound_deg")
+        )
+        if not typed and all(getattr(mounting, name) is None for name in kept):
             continue
-        if any(getattr(found, key) is not None for key in FIELDS[1:]):
+        if any(getattr(found, name) is not None for name in kept):
+            continue
+        if mounting.sensor_type == RADARS and keys_in_file.get(mounting.sensor_name, (0.0, 0.0)) != (0.0, 0.0):
             continue
         config.set_sensor_mounting(mounting.sensor_type, mounting.sensor_name, mounting)
+        if mounting.sensor_type == RADARS:
+            config.set_radar_cosine(mounting.sensor_name, *cosines(mounting, UNKNOWN_RANGE_M))
 
 
 def _keep_precision(places: Places, deployment: Deployment) -> None:
