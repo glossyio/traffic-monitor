@@ -191,3 +191,55 @@ def test_a_row_holds_nothing_but_ids_versions_codes_and_times(state):
         "run_id", "channel", "from_version", "from_commit", "to_version", "to_commit", "to_tag", "status", "reason",
         "stage", "started_at", "ended_at", "restore_point", "recorded_at",
     }
+
+
+def test_a_run_recorded_with_an_earlier_clock_is_not_trimmed_away(state, clock):
+    for number in range(KEPT):
+        record(state, a_run(run_id=f"20261101T{number:06d}Z"))
+    clock.moment -= 10_000  # the device's clock went back
+    record(state, a_run(run_id="20261102T000000Z"))
+    kept = [run.run_id for run in newest(state, KEPT)]
+    assert len(kept) == KEPT and "20261102T000000Z" in kept
+    assert "20261101T000000Z" not in kept  # the oldest of the others went instead
+    record(state, a_run(run_id="20261102T000000Z"))  # again: no churn, same rows
+    assert [run.run_id for run in newest(state, KEPT)] == kept
+
+
+def _refuse_writes(state):
+    con = state.connect()
+    with con:
+        for event in ("INSERT", "UPDATE", "DELETE"):
+            con.execute(
+                f"CREATE TRIGGER no_{event.lower()} BEFORE {event} ON update_runs "
+                "BEGIN SELECT RAISE(ABORT, 'no writes'); END"
+            )
+    con.close()
+
+
+def test_a_run_already_there_with_the_same_status_causes_no_write(state, caplog):
+    record(state, a_run())
+    _refuse_writes(state)
+    with caplog.at_level(logging.INFO):
+        record(state, a_run())
+        record_refused(state, "20261128T100000Z", "stable", TO, "busy")  # a new row does try, and is logged
+    assert len([r for r in caplog.records if "could not be written" in r.getMessage()]) == 1
+    caplog.clear()
+    with caplog.at_level(logging.INFO):
+        for _ in range(3):
+            record(state, a_run())
+    assert caplog.records == []
+
+
+def test_a_read_only_database_is_not_written_for_a_run_it_already_holds(state, caplog):
+    record(state, a_run())
+    reading = State(state.path)
+
+    def read_only():
+        con = sqlite3.connect(f"file:{state.path}?mode=ro", uri=True)
+        con.row_factory = sqlite3.Row
+        return con
+
+    reading.connect = read_only
+    with caplog.at_level(logging.INFO):
+        record(reading, a_run())
+    assert caplog.records == []

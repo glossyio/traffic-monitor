@@ -1166,3 +1166,30 @@ def test_fake_mode_records_its_runs_and_gives_a_notice(claimed_client, login, of
     assert notice["at"] == body["run"]["finished_at"]
     fake_time.now += 86_400 + 1
     assert claimed_client.get(f"{URL}/notice").json() is None
+
+
+def test_a_refused_start_whose_row_could_not_be_written_is_written_by_the_next_request(
+    device_client, login, online, jobs, units, settings
+):
+    admin(device_client, login)
+    check(device_client)
+    start(device_client)
+    trigger_a_full_disk(settings)
+    jobs.status = "failed"
+    units.shown[JOB_UNIT]["ExecMainStatus"] = "75"
+    body = get(device_client)  # the refusal is seen here, and the write fails
+    assert body["started"]["reason"] == "busy" and body["history"] == []
+    assert get(device_client)["history"] == []  # still full
+    clear_the_full_disk(settings)
+    (row,) = get(device_client)["history"]  # the next request that can write
+    assert (row["run_id"], row["status"], row["reason"], row["to_commit"]) == (RUN_ID, "refused", "busy", OFFERED)
+    assert len(get(device_client)["history"]) == 1  # once
+
+
+def test_get_and_the_diagnostics_never_call_the_github_adapter(device_client, login, host, offline, settings):  # noqa: F811
+    admin(device_client, login)
+    write_state(settings, state_of("ok"))
+    r = device_client.get(URL)
+    assert r.status_code == 200  # any call to the adapter raises in the `offline` fixture, and would be a 500
+    r = device_client.get("/api/v1/system/diagnostics")
+    assert r.status_code == 200 and "== Update history ==" in r.text

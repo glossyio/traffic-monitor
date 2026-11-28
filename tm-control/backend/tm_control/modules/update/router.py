@@ -190,6 +190,12 @@ def _exit_status() -> str:
         return ""
 
 
+def _record_refused(app_state, started: Started) -> None:
+    memory = app_state.update_memory
+    if memory.channel is not None and memory.commit is not None and started.reason is not None:
+        history.record_refused(app_state.state, started.run_id, memory.channel, memory.commit, started.reason)
+
+
 def _started(app_state, run: Run | None) -> Started | None:
     """The start this app made, as it stands: dropped once the run's own state file is here or the job carried an
     older run on; failed once the job's row failed with no run of ours (busy when the job found the lock held)."""
@@ -202,6 +208,7 @@ def _started(app_state, run: Run | None) -> Started | None:
             memory.started = None
             return None
         if started.status == "failed":
+            _record_refused(app_state, started)  # a no-op once the row is there; else the history catches up here
             return started
         try:
             job = app_state.jobs.get(memory.job_id)
@@ -214,8 +221,7 @@ def _started(app_state, run: Run | None) -> Started | None:
         if status == "failed":
             reason = "busy" if _exit_status() == BUSY else "error"
             memory.started = started = Started(run_id=started.run_id, status="failed", reason=reason)
-            if memory.channel is not None and memory.commit is not None:
-                history.record_refused(app_state.state, started.run_id, memory.channel, memory.commit, reason)
+            _record_refused(app_state, started)
         return started
 
 

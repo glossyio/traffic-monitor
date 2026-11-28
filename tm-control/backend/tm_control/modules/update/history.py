@@ -72,27 +72,31 @@ def _row(run: Run) -> dict:
 
 
 def _save(state: State, row: dict) -> None:
-    """Insert the row; when one with its id is there and its status differs, every column but recorded_at follows."""
+    """Insert the row; when one with its id is there and its status differs, every column but recorded_at follows. A row
+    that is there with the same status is left alone, with no write at all, so a poll takes no lock and a read-only
+    disk raises nothing. The trim keeps the row just written, whatever the clock said when the others were recorded."""
     con = state.connect()
     try:
+        found = con.execute("SELECT status FROM update_runs WHERE run_id = ?", (row["run_id"],)).fetchone()
+        if found is not None and found["status"] == row["status"]:
+            return
         with con:
-            found = con.execute("SELECT status FROM update_runs WHERE run_id = ?", (row["run_id"],)).fetchone()
             if found is None:
                 con.execute(
                     f"INSERT INTO update_runs ({', '.join(_COLUMNS)}, recorded_at) "
                     f"VALUES ({', '.join('?' for _ in _COLUMNS)}, ?)",
                     [row[name] for name in _COLUMNS] + [_stamp(_now())],
                 )
-            elif found["status"] != row["status"]:
+            else:
                 assignments = ", ".join(f"{name} = ?" for name in _COLUMNS[1:])
                 con.execute(
                     f"UPDATE update_runs SET {assignments} WHERE run_id = ?",
                     [row[name] for name in _COLUMNS[1:]] + [row["run_id"]],
                 )
             con.execute(
-                "DELETE FROM update_runs WHERE run_id NOT IN "
-                "(SELECT run_id FROM update_runs ORDER BY recorded_at DESC, run_id DESC LIMIT ?)",
-                (KEPT,),
+                "DELETE FROM update_runs WHERE run_id != ? AND run_id NOT IN "
+                "(SELECT run_id FROM update_runs WHERE run_id != ? ORDER BY recorded_at DESC, run_id DESC LIMIT ?)",
+                (row["run_id"], row["run_id"], KEPT - 1),
             )
     finally:
         con.close()
