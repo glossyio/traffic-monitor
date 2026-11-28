@@ -342,6 +342,35 @@ def test_a_tick_is_stored_as_one_or_empty(places, state):
     assert (mounting.turn_lane, mounting.intersection) == (True, None)
 
 
+def _tick_column(state):
+    row = state.connect().execute("SELECT intersection FROM survey_sensors WHERE sensor_name = 'picam_h265'").fetchone()
+    return row[0]
+
+
+def test_set_tick_changes_only_the_tick(places, state):
+    _create(places, "00000001-si", "used", headings=HEADINGS)
+    places.set_mounting("00000001-si", _mounting(**POLE))
+    places.set_in_use("00000001-si")  # the row waits to be confirmed
+    before = places.mountings("00000001-si")
+    places.set_tick("00000001-si", "cameras", "picam_h265", True)
+    assert _unconfirmed(places, "00000001-si") == [("cameras", "picam_h265")]  # still waits
+    after = places.mountings("00000001-si")
+    assert after[0] == before[0].model_copy(update={"intersection": True})
+    assert after[1:] == before[1:]
+    assert _tick_column(state) == 1
+    places.set_tick("00000001-si", "cameras", "picam_h265", None)  # none is NULL, never 0
+    assert _tick_column(state) is None
+    assert places.unconfirmed("00000001-si") == [_mounting(**POLE)]
+
+
+def test_set_tick_makes_no_row_for_a_sensor_the_place_has_none_of(places):
+    _create(places, "00000001-si", "in_use", headings=HEADINGS)
+    places.set_tick("00000001-si", "cameras", "nobody", True)
+    assert [(m.sensor_type, m.sensor_name) for m in places.mountings("00000001-si")] == [
+        ("cameras", "picam_h265"), ("radars", RADAR),
+    ]
+
+
 def test_a_move_marks_a_row_that_holds_only_an_angle_unconfirmed(places):
     _create(places, "00000001-si", "used", headings=HEADINGS)
     places.set_mounting("00000001-si", _mounting(RADAR, "radars", heading_deg=90, road_angle_deg=20.0))

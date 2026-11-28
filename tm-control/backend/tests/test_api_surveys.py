@@ -744,6 +744,43 @@ def test_a_return_offers_the_aim_and_records_none_of_it(admin):
         assert all(row[key] is None for key in AIM_FIELDS)
 
 
+@pytest.mark.parametrize("with_camera", [False, True])
+def test_a_radars_tick_leaves_its_cameras_waiting_values(admin, with_camera):
+    """The camera is written for the tick alone, so what waits for it to be confirmed still waits."""
+    first = first_place(admin)
+    save_mounting(admin, first, mounted(CAMERA, **POLE))
+    deploy(admin, create(admin)["id"])
+    deploy(admin, first)
+    before = mounting_of(admin, first, CAMERA)
+    assert before["previous"] == POLE_PREVIOUS
+    sent = [mounted(RADAR, heading_deg=0, intersection=True)]
+    if with_camera:  # as the page sends it: the camera's section beside the radar's, with its values now
+        sent.append(mounted(CAMERA, heading_deg=before["heading_deg"]))
+    answer = save_mounting(admin, first, *sent)
+    assert own_block(admin, CAMERA)["intersection"] is True  # the camera's block takes the tick
+    assert stored_mounting(admin, first, CAMERA).intersection is True
+    for found in (
+        next(s for s in answer["sensors"] if (s["sensor_type"], s["sensor_name"]) == CAMERA),
+        mounting_of(admin, first, CAMERA),
+    ):
+        assert {k: v for k, v in found["previous"].items() if k != "intersection"} == {
+            k: v for k, v in POLE_PREVIOUS.items() if k != "intersection"
+        }
+        assert found["intersection"] is True
+    assert CAMERA[1] in [row.sensor_name for row in Places(admin.app.state.state).unconfirmed(first)]
+
+
+def test_a_camera_saved_for_more_than_its_radars_tick_is_confirmed(admin):
+    first = first_place(admin)
+    save_mounting(admin, first, mounted(CAMERA, **POLE))
+    deploy(admin, create(admin)["id"])
+    deploy(admin, first)
+    save_mounting(admin, first, mounted(RADAR, heading_deg=0, intersection=True), mounted(CAMERA, **TRIPOD))
+    assert mounting_of(admin, first, CAMERA)["previous"] is None
+    kept = stored_mounting(admin, first, CAMERA)
+    assert (kept.mount, kept.height_m, kept.intersection) == ("tripod", 2.13, True)
+
+
 def test_confirming_last_times_values_writes_them(admin):
     first = first_place(admin)
     save_mounting(admin, first, mounted(RADAR, **RADAR_AIM))

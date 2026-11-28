@@ -1552,7 +1552,9 @@ def save_mounting(survey_id: str, body: MountingIn, request: Request, admin: Use
     road), then writes config.yml (each sensor's block and each written radar's two cosine keys, in one save), then the
     store, so Node-RED starts a deployment only for a sensor that moved. A refused correction or file save puts the
     rows already corrected back. A sensor the save writes has its stored values confirmed, so its `previous` is null
-    from then on. After a save that changed a radar's pair, the answer waits for the radar to confirm it
+    from then on, except that a camera written only because its radar's tick changed (its values are what they are
+    now, bar the tick) while its stored values wait keeps them: the store takes the tick alone, and `previous` is
+    still offered. After a save that changed a radar's pair, the answer waits for the radar to confirm it
     (`radar_answered`). A save is refused (502) while Node-RED doesn't answer; a dry run then answers with every
     sensor's recorded unknown. The reconcile runs first (see _reconciled), and a save whose file no longer names the
     place by the time it holds the lock is refused (409 config_changed)."""
@@ -1594,6 +1596,14 @@ def save_mounting(survey_id: str, body: MountingIn, request: Request, admin: Use
             # a camera the body leaves out is written only for its radar's tick
             or (_key(each) in ticked and each.intersection != before[_key(each)].intersection)
         ]
+        # a camera whose row waits and whose radar's tick is all that reaches it keeps what waits: the store takes
+        # the tick alone
+        tick_only = {
+            _key(each) for each in written
+            if _key(each) in waiting and _key(each) in radar_of
+            and each.intersection != before[_key(each)].intersection
+            and each.model_copy(update={"intersection": before[_key(each)].intersection}) == before[_key(each)]
+        }
         pairs = {each.sensor_name: radars.pair(each) for each in written if each.sensor_type == "radars"}
         radars.shown = {**files, **pairs}  # the keys as the save leaves them
         if body.dry_run:
@@ -1637,6 +1647,10 @@ def save_mounting(survey_id: str, body: MountingIn, request: Request, admin: Use
         places = Places(app_state.state)
         stored = dict(kept)  # the store as this save leaves it
         for each in written:
+            if _key(each) in tick_only:
+                places.set_tick(place.id, each.sensor_type, each.sensor_name, each.intersection)
+                waiting[_key(each)] = waiting[_key(each)].model_copy(update={"intersection": each.intersection})
+                continue  # still waits, so its `previous` is offered and `stored` is as _stored reads it
             # confirms what was waiting; a radar's row keeps the pair this save wrote, which a reset puts back as it is
             kept_pair = _kept_pair(pairs[each.sensor_name]) if each.sensor_type == "radars" else (None, None)
             stored[_key(each)] = each.model_copy(update=dict(zip(_CHOICE[1:], kept_pair, strict=True)))

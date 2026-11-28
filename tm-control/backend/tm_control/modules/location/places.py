@@ -277,6 +277,16 @@ class Places:
                     (survey_id, mounting.sensor_type, mounting.sensor_name, *values),
                 )
 
+    def set_tick(self, survey_id: str, sensor_type: str, sensor_name: str, intersection: bool | None) -> None:
+        """Replace one sensor's intersection tick alone, stored as 1 or empty. Every other column, and whether the row
+        waits to be confirmed, stay as they are, and a sensor with no row gets none."""
+        with _writing(self.state) as con:
+            con.execute(
+                "UPDATE survey_sensors SET intersection = ? "
+                "WHERE survey_id = ? AND sensor_type = ? AND sensor_name = ?",
+                (1 if intersection else None, survey_id, sensor_type, sensor_name),
+            )
+
     def rename_sensor(self, sensor_type: str, old: str, new: str) -> None:
         """Move every place's heading for a sensor to its new name, keeping each row's place in the order. A place
         that already has a heading under the new name keeps that one, and its row under the old name goes."""
