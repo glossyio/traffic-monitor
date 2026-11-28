@@ -48,7 +48,9 @@ CAMERAS = "cameras"
 _NUMBERS = ("pitch_deg", "height_m", "view_distance_m")
 _AIM_NUMBERS = ("road_angle_deg", "lane_distance_m", "lane_width_m")
 _COUNTS = ("lanes_toward", "lanes_away")
-_TICKS = ("turn_lane", "intersection")
+TICKS = ("turn_lane", "intersection")  # the two ticks; tmdb and the store keep them as 1 or empty
+COSINE_FIELDS = (COSINE_KEYS["inbound"], COSINE_KEYS["outbound"])  # the radar's two angles, inbound then outbound
+ANGLE_APART_DEG = 0.05  # two cosine angles further apart than this differ
 _SIDES = ("near", "far")
 
 # Each number's decimal places, what it must be, and the sentence that says so (the flows' texts).
@@ -229,16 +231,19 @@ def _read_aim(sensor_type: str, block: Mapping) -> dict:
 def _checked_aim(given: Mounting, radar: bool, camera: bool) -> dict:
     """The eight and the typed angles as `checked` returns them. The radar's seven, the typed angles, and the choice
     of typing them are refused on a sensor that isn't a radar, and `intersection` on one that is neither a radar nor
-    a camera; each value is checked on its rounded value, a tick is True or None, and the typed angles are None unless
-    they are typed. Raises MountingError, naming the field, never the value."""
-    for key in AIM_FIELDS + ("cosine_inbound_deg", "cosine_outbound_deg"):
+    a camera; a tick or the choice that is false is read as none first (a tick box can't tell "no" from "nobody said",
+    decision 18), so it is never refused where there is no such fact; each value is checked on its rounded value, a
+    tick is True or None, and the typed angles are None unless they are typed. Raises MountingError, naming the
+    field, never the value."""
+    given = given.model_copy(update={key: None for key in (*TICKS, "cosine_typed") if getattr(given, key) is False})
+    for key in AIM_FIELDS + COSINE_FIELDS:
         allowed = camera if key == "intersection" else radar
         if not allowed and getattr(given, key) is not None:
             raise MountingError(key, "isn't recorded for this kind of sensor")
     if not radar and given.cosine_typed:
         raise MountingError("cosine_typed", "isn't recorded for this kind of sensor")
     kept: dict = dict.fromkeys(AIM_FIELDS)
-    typed: dict = {"cosine_inbound_deg": None, "cosine_outbound_deg": None}
+    typed: dict = dict.fromkeys(COSINE_FIELDS)
     for key in _AIM_NUMBERS + tuple(typed):
         value = getattr(given, key)
         if value is None:
@@ -259,7 +264,7 @@ def _checked_aim(given: Mounting, radar: bool, camera: bool) -> dict:
         if not isinstance(side, str) or side not in _SIDES:
             raise MountingError("toward_side", _SIDE_TEXT)
         kept["toward_side"] = side
-    for key in _TICKS:
+    for key in TICKS:
         value = getattr(given, key)
         if value is not None and not isinstance(value, bool):
             raise MountingError(key, _TICK_TEXT)
@@ -465,3 +470,36 @@ def written_pair(mounting: Mounting, stored: Mounting | None, part_number: str |
     ):
         return (stored.cosine_inbound_deg or 0.0, stored.cosine_outbound_deg or 0.0)
     return cosines(mounting, aim.range_for(part_number))
+
+
+def pairs_apart(one: tuple[float, float], other: tuple[float, float]) -> bool:
+    """Whether two (inbound, outbound) pairs differ: either angle is further apart than ANGLE_APART_DEG."""
+    return any(abs(a - b) > ANGLE_APART_DEG for a, b in zip(one, other, strict=True))
+
+
+def answered_differs(
+    answered: tuple[float | None, float | None], file: tuple[float, float]
+) -> bool | None:
+    """Whether the angles a radar answered (inbound, outbound; None for one it didn't give) aren't the file's pair:
+    True when one it gave is further off than ANGLE_APART_DEG, False when it gave both and they agree, None when it
+    gave fewer than both and what it gave agrees (including neither: it hasn't answered, or its firmware doesn't
+    report them)."""
+    given = [(got, want) for got, want in zip(answered, file, strict=True) if got is not None]
+    if any(abs(got - want) > ANGLE_APART_DEG for got, want in given):
+        return True
+    return False if len(given) == 2 else None
+
+
+def reads_typed(stored: Mounting | None, file: tuple[float, float]) -> bool:
+    """Whether a radar's two angles read as typed, which only the store says: typed when the store says so; else typed
+    when the store holds no pair a save wrote (`stored` is a row with a heading alone, one that waits, or none) and the
+    file's two keys (`file`) aren't both 0, a pair that came from the upgrade or a hand edit; else worked out."""
+    stored_pair = (None, None) if stored is None else (stored.cosine_inbound_deg, stored.cosine_outbound_deg)
+    return (stored is not None and stored.cosine_typed is True) or (
+        stored_pair == (None, None) and file != (0.0, 0.0)
+    )
+
+
+def kept_pair(pair: tuple[float, float]) -> tuple[float | None, float | None]:
+    """A written pair as the store keeps it: as written, or none for 0 and 0."""
+    return (None, None) if pair == (0.0, 0.0) else pair

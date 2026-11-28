@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from tm_control.core.auth import _reading, _timestamp, _writing
 from tm_control.core.state import State
-from tm_control.modules.location.mounting import AIM_FIELDS, Mounting
+from tm_control.modules.location.mounting import AIM_FIELDS, COSINE_FIELDS, TICKS, Mounting
 
 STATUSES = ("planned", "in_use", "used")
 SOURCES = ("ui", "csv", "default", "imported_config", "imported_backup")
@@ -20,14 +20,12 @@ _SURVEY_COLUMNS = "id, description, lat, lon, status, source, created_at, update
 _MOUNTING_COLUMNS = ("pitch_deg", "height_m", "view_distance_m", "measured", "mount")  # beside heading_deg
 # The two cosine angles the place's last save wrote for a radar, typed or worked out (NULL for 0 and 0): a reset of
 # config.yml gets them back as they are. cosine_typed says whether a person typed them.
-_TYPED_COLUMNS = ("cosine_inbound_deg", "cosine_outbound_deg")
 # The eleven a radar's aim adds: the eight (AIM_FIELDS, in its order), whether the two angles are typed, and the pair.
-_AIM_COLUMNS = (*AIM_FIELDS, "cosine_typed", *_TYPED_COLUMNS)
-_TICKS = ("turn_lane", "intersection")  # stored as 1 or NULL
+_AIM_COLUMNS = (*AIM_FIELDS, "cosine_typed", *COSINE_FIELDS)
 _HOLDS_THE_FOUR = "(pitch_deg IS NOT NULL OR height_m IS NOT NULL OR view_distance_m IS NOT NULL OR mount IS NOT NULL)"
 # A row that holds any of the eight, or a pair a save wrote, waits to be confirmed after a move too.
 _HOLDS_THE_AIM = (
-    "(" + " OR ".join(f"{column} IS NOT NULL" for column in (*AIM_FIELDS, *_TYPED_COLUMNS)) + " OR cosine_typed = 1)"
+    "(" + " OR ".join(f"{column} IS NOT NULL" for column in (*AIM_FIELDS, *COSINE_FIELDS)) + " OR cosine_typed = 1)"
 )
 _MOUNTING_SELECT = (
     "SELECT sensor_type, sensor_name, heading_deg, pitch_deg, height_m, view_distance_m, measured, mount, "
@@ -73,7 +71,7 @@ def _insert_headings(con, survey_id: str, headings: list[SensorHeading]) -> None
 def _mounting_of(row) -> Mounting:
     """A stored row as a Mounting: a tick is True or None, and whether the angles are typed is a real bool."""
     found = dict(row)
-    for key in _TICKS:
+    for key in TICKS:
         found[key] = True if found[key] else None
     found["cosine_typed"] = bool(found["cosine_typed"])
     return Mounting(**found)
@@ -82,7 +80,7 @@ def _mounting_of(row) -> Mounting:
 def _stored(mounting: Mounting, key: str):
     """What a column holds for one of the eight: a tick is 1 or NULL (never 0), anything else as it is."""
     value = getattr(mounting, key)
-    return (1 if value else None) if key in _TICKS else value
+    return (1 if value else None) if key in TICKS else value
 
 
 def _surveys(con, where: str = "", args: tuple = ()) -> list[Survey]:
@@ -261,7 +259,7 @@ class Places:
             mounting.heading_deg, mounting.pitch_deg, mounting.height_m, mounting.view_distance_m, mounting.measured,
             mounting.mount,
             *(_stored(mounting, key) for key in AIM_FIELDS),
-            1 if mounting.cosine_typed else 0, *(getattr(mounting, key) for key in _TYPED_COLUMNS),
+            1 if mounting.cosine_typed else 0, *(getattr(mounting, key) for key in COSINE_FIELDS),
         )
         columns = ("heading_deg", *_MOUNTING_COLUMNS, *_AIM_COLUMNS)
         with _writing(self.state) as con:

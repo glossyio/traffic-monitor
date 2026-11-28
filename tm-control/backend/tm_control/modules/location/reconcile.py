@@ -31,7 +31,7 @@ from pydantic import BaseModel
 from tm_control.adapters.nodered import NodeRedError
 from tm_control.modules.location.config import DEFAULT_PRECISION, ConfigError, Deployment, NodeRedConfig
 from tm_control.modules.location.coordinates import exact, is_coarser, new_survey_id, normalize_survey_id
-from tm_control.modules.location.mounting import AIM_FIELDS, FIELDS, RADARS
+from tm_control.modules.location.mounting import AIM_FIELDS, COSINE_FIELDS, FIELDS, RADARS
 from tm_control.modules.location.places import Places, SensorHeading, Survey
 from tm_control.modules.sharing import follow
 
@@ -429,7 +429,7 @@ def _restore_mountings(config: NodeRedConfig, stored, unconfirmed) -> None:
         if found is None or key in waiting or found.heading_deg != mounting.heading_deg:
             continue
         paired = mounting.cosine_typed is True or any(
-            getattr(mounting, name) is not None for name in ("cosine_inbound_deg", "cosine_outbound_deg")
+            getattr(mounting, name) is not None for name in COSINE_FIELDS
         )
         if not paired and all(getattr(mounting, name) is None for name in kept):
             continue

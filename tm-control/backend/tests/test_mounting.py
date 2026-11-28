@@ -840,3 +840,86 @@ def test_the_new_fields_are_optional_in_a_request_schema():
     assert not [key for key in new if key in schema.get("required", []) or schema["properties"][key].get("default")
                 is not None]
     assert m.Mounting(sensor_type="radars", sensor_name="x").model_fields_set == {"sensor_type", "sensor_name"}
+
+
+# --- the rules the router used to hold: what differs, what reads as typed, the pair as stored -----------------
+
+
+def test_the_ticks_and_the_cosine_names_have_one_definition():
+    assert m.TICKS == ("turn_lane", "intersection")
+    assert m.COSINE_FIELDS == ("cosine_inbound_deg", "cosine_outbound_deg")
+    assert m.ANGLE_APART_DEG == 0.05
+    assert set(m.COSINE_FIELDS) <= set(m.Mounting.model_fields) and set(m.TICKS) <= set(m.AIM_FIELDS)
+
+
+def test_pairs_are_apart_past_a_twentieth_of_a_degree():
+    assert m.pairs_apart((18.0, 19.0), (18.0, 19.0)) is False
+    assert m.pairs_apart((18.0, 19.0), (18.04, 19.0)) is False  # within 0.05
+    assert m.pairs_apart((18.0, 19.0), (18.0, 18.96)) is False
+    assert m.pairs_apart((18.0, 19.0), (18.06, 19.0)) is True
+    assert m.pairs_apart((18.0, 19.0), (18.0, 19.06)) is True
+    assert m.pairs_apart((0.0, 0.0), (0.0, 0.0)) is False
+
+
+@pytest.mark.parametrize("answered, file, expected", [
+    ((18.0, 19.0), (18.0, 19.0), False),  # both given and equal
+    ((18.0, 19.0), (18.04, 18.96), False),  # both given, within 0.05
+    ((18.0, 19.0), (18.1, 19.0), True),  # one off by more than 0.05
+    ((18.0, 19.0), (18.0, 19.1), True),
+    ((None, None), (18.0, 19.0), None),  # it gave neither
+    ((18.0, None), (18.0, 19.0), None),  # it gave one, which agrees: not both
+    ((18.1, None), (18.0, 19.0), True),  # it gave one, which doesn't
+    ((None, 19.1), (18.0, 19.0), True),
+])
+def test_the_answered_angles_differ_from_the_files(answered, file, expected):
+    assert m.answered_differs(answered, file) is expected
+
+
+@pytest.mark.parametrize("stored, file, expected", [
+    (mounting(RADAR, cosine_typed=True), (0.0, 0.0), True),  # the store says typed
+    (mounting(RADAR, cosine_typed=True, cosine_inbound_deg=18.0, cosine_outbound_deg=19.0), (18.0, 19.0), True),
+    (stored_row((18.0, 19.0)), (18.0, 19.0), False),  # a save wrote a pair: worked out
+    (stored_row((18.0, 19.0)), (30.0, 31.0), False),  # even when the file has others
+    (stored_row((18.0, None)), (30.0, 31.0), False),  # one angle of a pair is still a pair a save wrote
+    (stored_row(), (30.0, 0.0), True),  # no pair a save wrote, and the file's keys aren't both 0
+    (stored_row(), (0.0, 31.0), True),
+    (stored_row(), (0.0, 0.0), False),
+    (stored_row(heading_deg=90), (30.0, 31.0), True),  # a row that holds a heading alone, or waits, is no pair
+    (None, (30.0, 31.0), True),  # no row
+    (None, (0.0, 0.0), False),
+])
+def test_a_radars_angles_read_as_typed(stored, file, expected):
+    assert m.reads_typed(stored, file) is expected
+
+
+@pytest.mark.parametrize("pair, expected", [
+    ((0.0, 0.0), (None, None)),
+    ((18.0, 0.0), (18.0, 0.0)),
+    ((0.0, 19.0), (0.0, 19.0)),
+    ((18.0, 19.0), (18.0, 19.0)),
+])
+def test_zero_and_zero_is_stored_as_none(pair, expected):
+    assert m.kept_pair(pair) == expected
+
+
+def test_a_false_tick_or_choice_is_read_as_none_not_refused():
+    for key in (RADAR, CAMERA):
+        assert m.checked(mounting(key, intersection=False)).intersection is None
+    assert m.checked(mounting(CAMERA, turn_lane=False, intersection=False)).intersection is None
+    assert m.checked(mounting(RADAR, turn_lane=False, intersection=False)).turn_lane is None
+    assert m.checked(mounting(CAMERA, cosine_typed=False)).cosine_typed is False
+    assert m.checked(mounting(AIR, heading_deg=40, intersection=False, turn_lane=False, cosine_typed=False)
+                     ).heading_deg == 40
+
+
+@pytest.mark.parametrize("key, field", [(CAMERA, "turn_lane"), (AIR, "turn_lane"), (AIR, "intersection")])
+def test_a_true_tick_where_there_is_none_is_still_refused(key, field):
+    with pytest.raises(m.MountingError) as raised:
+        m.checked(mounting(key, heading_deg=40, **{field: True}))
+    assert raised.value.field == field
+
+
+def test_a_true_choice_on_a_camera_is_still_refused():
+    with pytest.raises(m.MountingError) as raised:
+        m.checked(mounting(CAMERA, cosine_typed=True))
+    assert raised.value.field == "cosine_typed"

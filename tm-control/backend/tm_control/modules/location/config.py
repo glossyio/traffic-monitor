@@ -32,6 +32,7 @@ from tm_control.modules.location.mounting import (
     AIM_FIELDS,
     COSINE_KEYS,
     FIELDS,
+    TICKS,
     Mounting,
     read as read_mounting,
     read_cosine,
@@ -682,7 +683,7 @@ class NodeRedConfig:
         if mounting is not None:
             self.set_sensor_heading(sensor_type, sensor_name, mounting.heading_deg)
         values = {key: None if mounting is None else getattr(mounting, key) for key in (*FIELDS[1:], *AIM_FIELDS)}
-        for key in ("turn_lane", "intersection"):
+        for key in TICKS:
             values[key] = True if values[key] is True else None
         block = sensor.get("deployment")
         if block is None:

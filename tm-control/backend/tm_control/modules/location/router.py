@@ -56,16 +56,22 @@ from tm_control.modules.location.coordinates import (
 )
 from tm_control.modules.location.mounting import (
     AIM_FIELDS,
+    COSINE_FIELDS,
     FIELDS,
     MOUNTS,
     RADAR_FIELDS,
     STREET_FIELDS,
+    TICKS,
     Change,
     Mount,
     Mounting,
     MountingError,
     SensorKey,
+    answered_differs,
     checked,
+    kept_pair,
+    pairs_apart,
+    reads_typed,
     review,
     with_cameras_ticks,
     written_pair,
@@ -84,14 +90,12 @@ router = APIRouter(prefix="/surveys", tags=["location"])
 POLL_INTERVAL = 1.0  # seconds between asks for a deploy's new rows
 DEPLOY_TIMEOUT = 20.0  # how long a deploy waits for them (decision 6; nginx's read timeout is 60 s)
 RADAR_TIMEOUT = 20.0  # how long a save waits for the radar's new answer
-ANGLE_APART_DEG = 0.05  # two cosine angles further apart than this differ
 TEXT_MAX = 200
 SENSOR_NAME_MAX = 64
 HEADING_TEXT = "a whole number from 0 to 359"
 ZONE_COLUMN = "timezone"  # the places CSV's column for a place's zone, after lon
 CSV_HEADING_TEXT = f"{HEADING_TEXT}, a compass point (n, ne, e, se, s, sw, w, nw), or blank"
 _DIGITS = re.compile(r"[0-9]{1,3}", re.ASCII)  # at most three, so int() never meets a string too long for it
-_TICKS = ("turn_lane", "intersection")  # tmdb and the store keep them as 1 or empty
 
 NODERED_MESSAGES = {
     "unreachable": "Node-RED didn't answer.",
@@ -424,7 +428,7 @@ def _deployment(row: dict) -> DeploymentOut | None:
     precision = row.get("location_precision")
     sensor_type, sensor_name = str(row.get("sensorType") or ""), str(row.get("sensorName") or "")
     # tmdb keeps a tick as 1 or empty; the file's reading wants true
-    ticks = {key: True if row.get(key) is True or _int(row.get(key)) == 1 else None for key in _TICKS}
+    ticks = {key: True if row.get(key) is True or _int(row.get(key)) == 1 else None for key in TICKS}
     # the four and the seven as the file's are read: within limits, else None
     mounted = read_mounting(sensor_type, sensor_name, {**row, **ticks})
     return DeploymentOut(
@@ -1024,7 +1028,7 @@ def _put_row_back(nodered, row: DeploymentOut) -> None:
 # Mounting
 
 
-_CHOICE = ("cosine_typed", "cosine_inbound_deg", "cosine_outbound_deg")  # a radar's choice of typing its angles
+_CHOICE = ("cosine_typed", *COSINE_FIELDS)  # a radar's choice of typing its angles
 _KEPT_UNLESS_SENT = (*AIM_FIELDS, *_CHOICE)  # what a save's item that leaves it out keeps (see _merged)
 _COPIED = (*FIELDS, "measured")  # what same_as_camera copies from the camera
 
@@ -1137,18 +1141,12 @@ def _with_measured(found: Mounting, kept: Mounting | None) -> Mounting:
 
 
 def _with_choice(found: Mounting, kept: Mounting | None, files: dict) -> Mounting:
-    """The file's values with whether the radar's angles are typed, which only the store says: typed when the store
-    says so; else typed when the store holds no pair a save wrote (a row with a heading alone, one that waits, or none)
-    and the file's two keys aren't both 0, a pair that came from the upgrade or a hand edit; else worked out. The typed
-    angles are the file's keys. A sensor that isn't a radar has neither."""
+    """The file's values with whether the radar's angles are typed, which only the store says (mounting.reads_typed).
+    The typed angles are the file's keys. A sensor that isn't a radar has neither."""
     if found.sensor_type != "radars":
         return found.model_copy(update=dict(zip(_CHOICE, (False, None, None), strict=True)))
-    inbound, outbound = files.get(found.sensor_name, (0.0, 0.0))
-    stored_pair = (None, None) if kept is None else (kept.cosine_inbound_deg, kept.cosine_outbound_deg)
-    typed = (kept is not None and kept.cosine_typed is True) or (
-        stored_pair == (None, None) and (inbound, outbound) != (0.0, 0.0)
-    )
-    return found.model_copy(update=dict(zip(_CHOICE, (typed, inbound, outbound), strict=True)))
+    pair = files.get(found.sensor_name, (0.0, 0.0))
+    return found.model_copy(update=dict(zip(_CHOICE, (reads_typed(kept, pair), *pair), strict=True)))
 
 
 def _current(config: NodeRedConfig, kept: dict, cameras: dict) -> list[Mounting]:
@@ -1228,20 +1226,10 @@ def _reported_or_none(nodered) -> dict[str, RadarInForce | None]:
         return {}
 
 
-def _apart(one: tuple[float, float], other: tuple[float, float]) -> bool:
-    return any(abs(a - b) > ANGLE_APART_DEG for a, b in zip(one, other, strict=True))
-
-
 def _differs(info: RadarInForce | None, file: tuple[float, float]) -> bool | None:
-    """Whether the angles the radar answered aren't the file's: True when one it gave is further off than 0.05, False
-    when it gave both and they agree, None when it hasn't answered or didn't give them."""
-    if info is None:
-        return None
-    given = [(got, want) for got, want in zip((info.cosine_inbound_deg, info.cosine_outbound_deg), file, strict=True)
-             if got is not None]
-    if any(abs(got - want) > ANGLE_APART_DEG for got, want in given):
-        return True
-    return False if len(given) == 2 else None
+    """Whether the angles the radar answered aren't the file's (mounting.answered_differs); None when it hasn't
+    answered."""
+    return None if info is None else answered_differs(tuple(getattr(info, key) for key in COSINE_FIELDS), file)
 
 
 def _answered_ms(info: RadarInForce | None) -> int | None:
@@ -1309,7 +1297,7 @@ class _Radars:
             file_outbound_deg=file[1],
             toward_change_percent=change_percent(file[0], pair[0]),  # toward the unit is the radar's inbound
             away_change_percent=change_percent(file[1], pair[1]),
-            would_change=_apart(pair, file),
+            would_change=pairs_apart(pair, file),
             in_force=info,
             differs=_differs(info, file),
         )
@@ -1387,12 +1375,10 @@ def _previous(stored: Mounting | None) -> PreviousMounting | None:
 
 def _merged(item: SensorMountingIn, now: Mounting) -> Mounting:
     """The item with each of the eight, `cosine_typed`, and the typed angles that it leaves out as the sensor has it
-    now (pydantic's model_fields_set tells a field left out from a null, which clears it), and a tick or the choice
-    that is false as none: a tick box can't tell "no" from "nobody said" (decision 18), so false is never refused on a
-    sensor that has no such fact."""
+    now (pydantic's model_fields_set tells a field left out from a null, which clears it). A tick or the choice that
+    is false is read as none by mounting.checked (decision 18)."""
     kept = {key: getattr(now, key) for key in _KEPT_UNLESS_SENT if key not in item.model_fields_set}
-    merged = item.model_copy(update=kept)
-    return merged.model_copy(update={key: None for key in (*_TICKS, "cosine_typed") if getattr(merged, key) is False})
+    return item.model_copy(update=kept)
 
 
 def _requested(
@@ -1458,11 +1444,6 @@ def _facts(item: Mounting) -> tuple:
     return (*_five(item), item.measured, *(getattr(item, key) for key in AIM_FIELDS), bool(item.cosine_typed))
 
 
-def _kept_pair(pair: tuple[float, float]) -> tuple[float | None, float | None]:
-    """A written pair as the store keeps it: as written, or none for 0 and 0."""
-    return (None, None) if pair == (0.0, 0.0) else pair
-
-
 def _to_write(new: Mounting, now: Mounting, kept: Mounting | None, radars: _Radars) -> bool:
     """Whether a save writes this sensor: any of the five, measured, the eight, or the choice of typing the angles
     differs from the file's (`now`) or the store's (`kept`; a sensor with no stored row has none of them), or, for a
@@ -1473,8 +1454,8 @@ def _to_write(new: Mounting, now: Mounting, kept: Mounting | None, radars: _Rada
     if new.sensor_type != "radars":
         return False
     pair = radars.pair(new)
-    stored_pair = (stored.cosine_inbound_deg, stored.cosine_outbound_deg)
-    return _kept_pair(pair) != stored_pair or _apart(pair, radars.file(new.sensor_name))
+    stored_pair = tuple(getattr(stored, key) for key in COSINE_FIELDS)
+    return kept_pair(pair) != stored_pair or pairs_apart(pair, radars.file(new.sensor_name))
 
 
 def _value_text(value) -> str:
@@ -1652,8 +1633,8 @@ def save_mounting(survey_id: str, body: MountingIn, request: Request, admin: Use
                 waiting[_key(each)] = waiting[_key(each)].model_copy(update={"intersection": each.intersection})
                 continue  # still waits, so its `previous` is offered and `stored` is as _stored reads it
             # confirms what was waiting; a radar's row keeps the pair this save wrote, which a reset puts back as it is
-            kept_pair = _kept_pair(pairs[each.sensor_name]) if each.sensor_type == "radars" else (None, None)
-            stored[_key(each)] = each.model_copy(update=dict(zip(_CHOICE[1:], kept_pair, strict=True)))
+            stored_pair = kept_pair(pairs[each.sensor_name]) if each.sensor_type == "radars" else (None, None)
+            stored[_key(each)] = each.model_copy(update=dict(zip(COSINE_FIELDS, stored_pair, strict=True)))
             places.set_mounting(place.id, stored[_key(each)])
             waiting.pop(_key(each), None)
         for row, each in corrected:
@@ -1662,7 +1643,7 @@ def save_mounting(survey_id: str, body: MountingIn, request: Request, admin: Use
                     place.id, row.id, "heading_deg", _heading_text(row.heading_deg), _heading_text(each.heading_deg),
                     None, "ui", admin.id,
                 )
-        changed = {name: pair for name, pair in pairs.items() if _apart(pair, radars.file(name))}
+        changed = {name: pair for name, pair in pairs.items() if pairs_apart(pair, radars.file(name))}
     audit = Audit(app_state.state)
     audit.record(admin.id, "survey.mounting", place.id)
     for row, each in corrected:
