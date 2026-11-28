@@ -360,6 +360,32 @@ def test_the_report_has_the_database_size(fake):
     assert list(report)[:3] == ["status", "schema_version", "database_bytes"]
 
 
+def test_the_report_names_the_survey_and_no_precision(fake):
+    assert fake.report()["deployment"] == {"survey_id": SURVEY}
+    assert not hasattr(fake, "set_precision")
+
+
+def test_new_rows_are_stored_at_two_places(tmp_path):
+    target = tmp_path / "config.yml"
+    target.write_text(CONFIG.replace("lat: 45.0\n    lon: -122.0", "lat: 45.52252\n    lon: -122.6912"))
+    row = open_rows(FakeNodeRed(target))[0]
+    assert (row["lat"], row["lon"], row["location_precision"]) == (45.52, -122.69, 2)
+
+
+def test_a_place_with_no_location_starts_rows_with_none(tmp_path):
+    target = tmp_path / "config.yml"
+    target.write_text(CONFIG.replace("lat: 45.0\n    lon: -122.0", "lat:\n    lon:"))
+    row = open_rows(FakeNodeRed(target))[0]
+    assert (row["lat"], row["lon"], row["location_precision"]) == (None, None, None)
+
+
+def test_a_database_precision_key_changes_no_row(tmp_path):
+    target = tmp_path / "config.yml"
+    target.write_text(CONFIG.replace("    survey_id:", "    database_precision: 'none'\n    survey_id:"))
+    row = open_rows(FakeNodeRed(target))[0]
+    assert (row["lat"], row["lon"], row["location_precision"]) == (45.0, -122.0, 2)
+
+
 # The place's time zone
 
 NEW_YORK, TOKYO, BERLIN = "America/New_York", "Asia/Tokyo", "Europe/Berlin"

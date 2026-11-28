@@ -591,27 +591,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/surveys/precision": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Set Precision
-         * @description Write database_precision into config.yml (Node-RED re-rounds the open rows to a coarser one), and with
-         *     round_stored also lower every row already stored.
-         */
-        put: operations["set_precision_api_v1_surveys_precision_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/surveys/export": {
         parameters: {
             query?: never;
@@ -723,7 +702,7 @@ export interface paths {
          *     save.
          *
          *     Node-RED not answering isn't an error: the file is written, and `reloaded` is false. The reconcile runs first (see
-         *     _reconciled), so a file tmsetup.sh -f reset gets its precision back before the deploy writes the id beside it.
+         *     _reconciled), so a file tmsetup.sh -f reset gets its id back before the deploy writes the new one beside it.
          */
         post: operations["deploy_place_api_v1_surveys__survey_id__deploy_post"];
         delete?: never;
@@ -2679,11 +2658,6 @@ export interface components {
         };
         /** PlacesState */
         PlacesState: {
-            /**
-             * Precision
-             * @enum {string}
-             */
-            precision: "none" | "1" | "2";
             /** In Use */
             in_use: string | null;
             /** Sensors */
@@ -2726,19 +2700,6 @@ export interface components {
              * @enum {string}
              */
             action: "reboot" | "power_off";
-        };
-        /** PrecisionIn */
-        PrecisionIn: {
-            /**
-             * Precision
-             * @enum {string}
-             */
-            precision: "none" | "1" | "2";
-            /**
-             * Round Stored
-             * @default false
-             */
-            round_stored: boolean;
         };
         /**
          * PreviousMounting
@@ -3149,11 +3110,6 @@ export interface components {
             review_needed: boolean;
             /** Has Location */
             has_location: boolean;
-            /**
-             * Precision
-             * @enum {string}
-             */
-            precision: "none" | "1" | "2";
             /** Writable */
             writable: boolean;
             server: components["schemas"]["ServerStatus"];
@@ -4387,39 +4343,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SurveyOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    set_precision_api_v1_surveys_precision_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PrecisionIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlacesState"];
                 };
             };
             /** @description Validation Error */

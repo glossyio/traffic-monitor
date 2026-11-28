@@ -413,7 +413,6 @@ export const SHARING_STATE: SharingState = {
   notice_current: false,
   review_needed: false,
   has_location: true,
-  precision: '1',
   writable: true,
   server: { state: 'off', at: null },
   download: null,

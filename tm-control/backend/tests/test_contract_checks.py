@@ -1,6 +1,8 @@
 """The configuration checks: the names that config.yml and Frigate's config must agree on (CLAUDE.md, "Cross-component
 name contracts"), and the deployment values."""
 
+import json
+
 import pytest
 
 from frigate_log import (
@@ -500,34 +502,27 @@ def test_location_accepts_quoted_coordinates(apps):
     assert check.status == "ok", check.detail
 
 
-@pytest.mark.parametrize(
-    "deployment, detail",
-    [
-        ({"survey_id": "nonsense"}, "deployment.survey_id isn't a survey id (8 hex characters and -si)"),
-        ({"survey_id": SURVEY_ID, "database_precision": "3"}, "deployment.database_precision isn't none, 1, or 2"),
-        ({"database_precision": "NONE"}, "deployment.database_precision isn't none, 1, or 2"),  # R10: no case folding
-        ({"database_precision": True}, "deployment.database_precision isn't none, 1, or 2"),
-    ],
-)
-def test_location_rejects_a_bad_survey_id_and_precision(apps, deployment, detail):
-    check = location_check(apps, **deployment)
-    assert check.status == "error" and detail in check.detail
-    for value in ("nonsense", "NONE"):
-        assert value not in check.detail  # names the key, not its value
+def test_location_rejects_a_bad_survey_id(apps):
+    check = location_check(apps, survey_id="nonsense")
+    assert check.status == "error"
+    assert "deployment.survey_id isn't a survey id (8 hex characters and -si)" in check.detail
+    assert "nonsense" not in check.detail  # names the key, not its value
 
 
-def test_location_says_an_invalid_precision_stores_the_default(apps):
-    check = location_check(apps, database_precision="NONE")  # R10: Node-RED doesn't fold case, so it uses '2'
+def test_location_says_nothing_about_a_precision_after_a_problem(apps):
+    check = location_check(apps, survey_id="nonsense")
     assert check.detail == (
-        "In config.yml, deployment.database_precision isn't none, 1, or 2. Correct it, or leave it empty. Until then,"
-        " Node-RED stores the default, about 1 km."
+        "In config.yml, deployment.survey_id isn't a survey id (8 hex characters and -si). Correct it, or leave it "
+        "empty."
     )
+    assert "precision" not in check.detail and "default" not in check.detail
 
 
-def test_location_says_what_the_default_is_for_after_every_problem(apps):
-    check = location_check(apps, database_precision="NONE", heading_deg=400)
-    assert "deployment.heading_deg isn't a whole number from 0 to 359, or empty; deployment.database_precision" in check.detail
-    assert check.detail.endswith("Correct them, or leave them empty. Until then, Node-RED stores the default, about 1 km.")
+@pytest.mark.parametrize("value", ["bad", "NONE", "3", 2, True, "none"])
+def test_location_ignores_a_database_precision_key(apps, value):
+    """Node-RED no longer reads the key, so no value of it is a problem, and none is shown."""
+    check = location_check(apps, database_precision=value)
+    assert (check.status, check.detail) == ("ok", "The location's values are valid.")
 
 
 @pytest.mark.parametrize(
@@ -689,8 +684,9 @@ def test_location_links_to_the_page_until_the_places_are_imported(apps, state):
 
 def test_location_says_which_place_is_in_use(apps, state):
     with_place(state)
-    check = location_check(apps, state, survey_id=SURVEY_ID, database_precision="2")
-    assert (check.status, check.detail) == ("ok", f"Place {SURVEY_ID} is in use at precision 2.")
+    check = location_check(apps, state, survey_id=SURVEY_ID)
+    assert (check.status, check.detail) == ("ok", f"Place {SURVEY_ID} is in use.")
+    assert "precision" not in check.detail
     assert check.fix is None
 
 
@@ -703,7 +699,21 @@ def test_location_with_no_place_says_no_location_is_set(apps, state):
 def test_location_without_a_state_skips_the_places_check(apps):
     check = location_check(apps, survey_id=SURVEY_ID)  # no State in the Context: nothing to compare with
     assert check.status == "ok"
-    assert check.detail == f"Place {SURVEY_ID} is in use at precision 2."  # the fixture has none: the default
+    assert check.detail == f"Place {SURVEY_ID} is in use."
+
+
+def test_a_status_body_from_older_flows_reads_the_same(apps):
+    """A control app that meets the old flows (an update in progress) still gets deployment.database_precision in
+    Node-RED's status: the checks that read the status answer as they do without it."""
+    url = "http://127.0.0.1:1880/tm-internal/status"
+    old = json.loads(apps.answers[url][1])
+    assert "database_precision" in old["deployment"]  # the fixture is an older body, until the flows change
+    with_key = {c.id: c for c in run_group(apps_checks.GROUP, apps.context()).checks}
+    del old["deployment"]["database_precision"]
+    apps.json(url, old)
+    without_key = {c.id: c for c in run_group(apps_checks.GROUP, apps.context()).checks}
+    assert with_key and with_key == without_key
+    assert config_group(apps)["config.deployment"].status == "ok"
 
 
 def test_deployment_missing_is_ok(apps):

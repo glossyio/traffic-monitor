@@ -4,18 +4,18 @@ GET lists the places (after reconcile.ensure has brought the store and config.ym
 place (POST), edit or delete one, deploy one (write it and its sensors' headings into Node-RED's config.yml, then wait
 for Node-RED to start the deployments), correct a used place's location or one deployment's heading, set or clear a
 place's time zone, read and save how each sensor is mounted at the place in use (asking "Did the unit move or turn?"
-when it matters, and for a radar its aim, the two cosine angles it is sent, and waiting for it to confirm them), change
-the precision tmdb stores coordinates at, export the places with their exact coordinates and zones, start a database
-copy that holds them (a one-time download link; Node-RED makes the copy), and import planned places from CSV.
+when it matters, and for a radar its aim, the two cosine angles it is sent, and waiting for it to confirm them), export
+the places with their exact coordinates and zones, start a database copy that holds them (a one-time download link;
+Node-RED makes the copy), and import planned places from CSV.
 
 Every write to config.yml or the places store holds app.state.reconcile_lock, so a GET's reconcile never sees half of
 one. config.yml is written before the store, so a refused or failed save leaves both as they were. No coordinate,
 description, or reason is logged, audited, or put in an error message: audit rows carry the survey id (and the
-deployment id, or the precision) only; a mounting correction's row adds the values it changed among the five and the
-angle into the road, a radar's changed pair its name and the old and new angles, and a zone change's the old and new
-zone, which identify no place. A zone appears in no log line or error message. A zone is stored trimmed and only when
-the device lists it (the Date and time page's list). The mounting rules are mounting.py's and the road geometry
-aim.py's; this module only calls them.
+or the deployment id) only; a mounting correction's row adds the values it changed among the five and the angle into
+the road, a radar's changed pair its name and the old and new angles, and a zone change's the old and new zone, which
+identify no place. A zone appears in no log line or error message. A zone is stored trimmed and only when the device
+lists it (the Date and time page's list). The mounting rules are mounting.py's and the road geometry aim.py's; this
+module only calls them.
 """
 
 import csv
@@ -44,7 +44,7 @@ from tm_control.modules.auth.deps import client_ip, require_admin
 from tm_control.modules.location import reconcile
 from tm_control.modules.location.access import config_error, load_config, save_config
 from tm_control.modules.location.aim import Aim, change_percent, range_for, street_of, work_out
-from tm_control.modules.location.config import DEFAULT_PRECISION, SENSOR_TYPES, ConfigError, NodeRedConfig
+from tm_control.modules.location.config import SENSOR_TYPES, ConfigError, NodeRedConfig
 from tm_control.modules.location.coordinates import (
     DEPLOYMENT_ID,
     SURVEY_ID,
@@ -107,7 +107,7 @@ NODERED_MESSAGES = {
 
 
 class SurveyOut(Survey):
-    stored_lat: float | None  # lat and lon as tmdb stores them at the device's precision
+    stored_lat: float | None  # lat and lon as tmdb stores them (two places)
     stored_lon: float | None
     first_used: int | None  # ms: the first deployment's start
     last_used: int | None  # ms: the latest end of a closed deployment
@@ -133,7 +133,6 @@ class MapSources(BaseModel):
 
 
 class PlacesState(BaseModel):
-    precision: Literal["none", "1", "2"]
     in_use: str | None
     sensors: list[SensorHeading]  # the enabled sensors in config.yml, each with its heading there
     sharing: Literal["none", "data", "exact"]  # what the upload sends: nothing, data, or data and the exact location
@@ -201,11 +200,6 @@ class EventsOut(BaseModel):
     event_count: int
     first_event: int | None  # Unix seconds
     last_event: int | None
-
-
-class PrecisionIn(BaseModel):
-    precision: Literal["none", "1", "2"]
-    round_stored: bool = False  # also lower the precision of every row already stored
 
 
 class LocationCorrection(BaseModel):
@@ -390,9 +384,9 @@ def _usage(app_state) -> tuple[dict, dict | None, bool]:
     return by_id, unassigned, True
 
 
-def _survey_out(survey: Survey, precision: str, usage: dict, pictures: dict[str, int]) -> SurveyOut:
+def _survey_out(survey: Survey, usage: dict, pictures: dict[str, int]) -> SurveyOut:
     group = usage.get(survey.id, {})
-    stored_lat, stored_lon = stored(survey.lat, survey.lon, precision)
+    stored_lat, stored_lon = stored(survey.lat, survey.lon)
     return SurveyOut(
         **survey.model_dump(),
         stored_lat=stored_lat,
@@ -408,12 +402,8 @@ def _survey_out(survey: Survey, precision: str, usage: dict, pictures: dict[str,
 
 def _one(app_state, survey: Survey, ask_nodered: bool = True) -> SurveyOut:
     """One place as the API answers it, with Node-RED's counts when asked and it answers."""
-    try:
-        precision = NodeRedConfig(app_state.config_path).deployment().precision
-    except ConfigError:
-        precision = DEFAULT_PRECISION
     usage = _usage(app_state)[0] if ask_nodered else {}
-    return _survey_out(survey, precision, usage, app_state.pictures.counts())
+    return _survey_out(survey, usage, app_state.pictures.counts())
 
 
 def _deployment(row: dict) -> DeploymentOut | None:
@@ -478,13 +468,13 @@ def _state(request: Request, admin: User) -> PlacesState:
         outcome = reconcile.ensure(app_state, admin.id)
     except ConfigError as error:
         raise config_error(error) from None
-    precision, sensors, sharing = DEFAULT_PRECISION, [], "none"
+    sensors, sharing = [], "none"
     try:
         config = NodeRedConfig(app_state.config_path)
     except ConfigError:
         pass  # reconcile says config_unreadable; the places are listed all the same
     else:
-        precision, sensors, sharing = config.deployment().precision, config.sensors(), config.sharing()
+        sensors, sharing = config.sensors(), config.sharing()
     usage, unassigned, answered = _usage(app_state)
     places = Places(app_state.state)
     current = places.in_use()
@@ -494,11 +484,10 @@ def _state(request: Request, admin: User) -> PlacesState:
     if sources.style_url:  # a region is of no use without a map
         sources.region = _region(app_state, clock_zone)
     return PlacesState(
-        precision=precision,
         in_use=current.id if current else None,
         sensors=sensors,
         sharing=sharing,
-        surveys=[_survey_out(survey, precision, usage, counts) for survey in places.list()],
+        surveys=[_survey_out(survey, usage, counts) for survey in places.list()],
         unassigned=None if unassigned is None else Unassigned(
             deployment_count=_int(unassigned.get("deployment_count")) or 0,
             first_start=_int(unassigned.get("first_start")),
@@ -568,7 +557,7 @@ def _zone(app_state, value: str | None) -> str | None:
     return text
 
 
-# Routes. The fixed paths (precision, export, import) come before any /{survey_id} path that could take them.
+# Routes. The fixed paths (export, import) come before any /{survey_id} path that could take them.
 
 
 @router.get("", response_model=PlacesState)
@@ -592,28 +581,6 @@ def create_place(body: SurveyIn, request: Request, admin: User = Depends(require
         )
     Audit(app_state.state).record(admin.id, "survey.create", survey_id)
     return _one(app_state, survey, ask_nodered=False)
-
-
-@router.put("/precision", response_model=PlacesState)
-def set_precision(body: PrecisionIn, request: Request, admin: User = Depends(require_admin)):
-    """Write database_precision into config.yml (Node-RED re-rounds the open rows to a coarser one), and with
-    round_stored also lower every row already stored."""
-    app_state = request.app.state
-    with app_state.reconcile_lock:
-        config = load_config(app_state)
-        config.set_precision(body.precision)
-        save_config(app_state, config)
-        # Now, not at the next reconcile: on a file that lost its survey id, that run would put the old one back.
-        Places(app_state.state).keep_precision(body.precision)
-    Audit(app_state.state).record(admin.id, "survey.precision", body.precision)
-    if body.round_stored:
-        try:
-            app_state.nodered.set_precision(body.precision)
-        except NodeRedError as error:
-            raise _nodered_error(
-                error, "config.yml now has the new precision, but the stored rows weren't changed."
-            ) from None
-    return _state(request, admin)
 
 
 @router.get("/export", response_class=Response)
@@ -765,7 +732,7 @@ def deploy_place(survey_id: str, body: DeployIn, request: Request, admin: User =
     save.
 
     Node-RED not answering isn't an error: the file is written, and `reloaded` is false. The reconcile runs first (see
-    _reconciled), so a file tmsetup.sh -f reset gets its precision back before the deploy writes the id beside it."""
+    _reconciled), so a file tmsetup.sh -f reset gets its id back before the deploy writes the new one beside it."""
     app_state = request.app.state
     _reconciled(app_state, admin)
     with app_state.reconcile_lock:

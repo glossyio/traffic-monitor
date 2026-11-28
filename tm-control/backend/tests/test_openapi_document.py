@@ -40,7 +40,6 @@ def test_surveys_paths_are_declared_with_their_answers(settings):
     expected = {
         ("/api/v1/surveys", "get"): "200",
         ("/api/v1/surveys", "post"): "201",
-        ("/api/v1/surveys/precision", "put"): "200",
         ("/api/v1/surveys/import", "post"): "200",
         ("/api/v1/surveys/database-copy", "post"): "200",
         ("/api/v1/surveys/{survey_id}", "patch"): "200",
@@ -59,6 +58,17 @@ def test_surveys_paths_are_declared_with_their_answers(settings):
         assert status in responses, (path, method)
         if status != "204":
             assert "$ref" in str(responses[status]["content"]["application/json"]["schema"]), (path, method)
+
+
+def test_the_precision_setting_is_not_in_the_api(settings):
+    """The database stores two places or nothing: no path, model, or field of the API sets or reports a precision (a
+    row's location_precision is the record of what it was stored at)."""
+    document = create_app(settings).openapi()
+    assert "/api/v1/surveys/precision" not in document["paths"]
+    schemas = document["components"]["schemas"]
+    assert "PrecisionIn" not in schemas
+    for name in ("PlacesState", "SharingState"):
+        assert "precision" not in schemas[name]["properties"], name
 
 
 def test_no_bearing_in_the_api(settings):

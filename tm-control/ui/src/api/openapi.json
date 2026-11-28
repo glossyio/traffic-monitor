@@ -1058,48 +1058,6 @@
         }
       }
     },
-    "/api/v1/surveys/precision": {
-      "put": {
-        "tags": [
-          "location"
-        ],
-        "summary": "Set Precision",
-        "description": "Write database_precision into config.yml (Node-RED re-rounds the open rows to a coarser one), and with\nround_stored also lower every row already stored.",
-        "operationId": "set_precision_api_v1_surveys_precision_put",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PrecisionIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PlacesState"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/surveys/export": {
       "get": {
         "tags": [
@@ -1272,7 +1230,7 @@
           "location"
         ],
         "summary": "Deploy Place",
-        "description": "Put the place in use: its id, point, zone (blank for none), and each enabled sensor's heading into config.yml (a\nsensor the body leaves out takes the place's stored heading, else the file's), then wait for Node-RED to start the\ndeployments. Moving to another place also removes each sensor's other four and the radar's eight from the file,\nand each radar's two cosine keys, so the radar is sent 0, at a place used before as at a new one: the store keeps\nthe values last saved there, and `previous` names the sensors whose values wait to be confirmed by a mounting\nsave.\n\nNode-RED not answering isn't an error: the file is written, and `reloaded` is false. The reconcile runs first (see\n_reconciled), so a file tmsetup.sh -f reset gets its precision back before the deploy writes the id beside it.",
+        "description": "Put the place in use: its id, point, zone (blank for none), and each enabled sensor's heading into config.yml (a\nsensor the body leaves out takes the place's stored heading, else the file's), then wait for Node-RED to start the\ndeployments. Moving to another place also removes each sensor's other four and the radar's eight from the file,\nand each radar's two cosine keys, so the radar is sent 0, at a place used before as at a new one: the store keeps\nthe values last saved there, and `previous` names the sensors whose values wait to be confirmed by a mounting\nsave.\n\nNode-RED not answering isn't an error: the file is written, and `reloaded` is false. The reconcile runs first (see\n_reconciled), so a file tmsetup.sh -f reset gets its id back before the deploy writes the new one beside it.",
         "operationId": "deploy_place_api_v1_surveys__survey_id__deploy_post",
         "parameters": [
           {
@@ -6416,15 +6374,6 @@
       },
       "PlacesState": {
         "properties": {
-          "precision": {
-            "type": "string",
-            "enum": [
-              "none",
-              "1",
-              "2"
-            ],
-            "title": "Precision"
-          },
           "in_use": {
             "anyOf": [
               {
@@ -6499,7 +6448,6 @@
         },
         "type": "object",
         "required": [
-          "precision",
           "in_use",
           "sensors",
           "sharing",
@@ -6558,29 +6506,6 @@
           "action"
         ],
         "title": "PowerQueued"
-      },
-      "PrecisionIn": {
-        "properties": {
-          "precision": {
-            "type": "string",
-            "enum": [
-              "none",
-              "1",
-              "2"
-            ],
-            "title": "Precision"
-          },
-          "round_stored": {
-            "type": "boolean",
-            "title": "Round Stored",
-            "default": false
-          }
-        },
-        "type": "object",
-        "required": [
-          "precision"
-        ],
-        "title": "PrecisionIn"
       },
       "PreviousMounting": {
         "properties": {
@@ -8197,15 +8122,6 @@
             "type": "boolean",
             "title": "Has Location"
           },
-          "precision": {
-            "type": "string",
-            "enum": [
-              "none",
-              "1",
-              "2"
-            ],
-            "title": "Precision"
-          },
           "writable": {
             "type": "boolean",
             "title": "Writable"
@@ -8241,7 +8157,6 @@
           "notice_current",
           "review_needed",
           "has_location",
-          "precision",
           "writable",
           "server",
           "download"

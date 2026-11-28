@@ -35,10 +35,7 @@ def test_deployment_reads_the_fixture(path):
     assert deployment.survey_id is None
     assert deployment.lat == 45.0
     assert deployment.lon == -122.0
-    assert deployment.precision == "2"
     assert not deployment.survey_id_invalid
-    assert not deployment.precision_invalid
-    assert deployment.precision_missing
 
 
 def test_deployment_normalises_quoted_and_upper_case_values(path):
@@ -49,16 +46,25 @@ def test_deployment_normalises_quoted_and_upper_case_values(path):
     assert deployment.lat == 45.52252
     assert deployment.lon == -122.6912
     assert deployment.survey_id == SURVEY
-    assert deployment.precision == "2"
-    assert not deployment.precision_missing
 
 
 def test_deployment_flags_invalid_values(path):
-    path.write_text("deployment:\n    survey_id: nope\n    database_precision: '3'\n")
+    path.write_text("deployment:\n    survey_id: nope\n")
     deployment = NodeRedConfig(path).deployment()
     assert deployment.survey_id is None and deployment.survey_id_invalid
-    assert deployment.precision == "2" and deployment.precision_invalid
-    assert not deployment.precision_missing  # there, but not a precision: the Status check reports it
+
+
+@pytest.mark.parametrize("value", ["'none'", "'1'", "1", "'x'"])
+def test_a_database_precision_key_is_ignored(path, value):
+    """Node-RED ignores the key now, so the deployment reads as it does without it, and the model has no precision."""
+    path.write_text("deployment:\n    lat: 45.0\n    lon: -122.0\n    survey_id: 3f9a1c2e-si\n")
+    without = NodeRedConfig(path).deployment()
+    path.write_text(
+        f"deployment:\n    lat: 45.0\n    lon: -122.0\n    survey_id: 3f9a1c2e-si\n    database_precision: {value}\n"
+    )
+    deployment = NodeRedConfig(path).deployment()
+    assert deployment == without
+    assert not any("precision" in field for field in type(deployment).model_fields)
 
 
 def test_deployment_is_lenient_about_bad_coordinates(path):
@@ -71,8 +77,8 @@ def test_deployment_is_lenient_about_bad_coordinates(path):
 def test_deployment_without_a_block_is_the_defaults(path):
     path.write_text("sensors: {}\n")
     deployment = NodeRedConfig(path).deployment()
-    assert (deployment.survey_id, deployment.lat, deployment.lon, deployment.precision) == (None, None, None, "2")
-    assert not deployment.survey_id_invalid and not deployment.precision_invalid
+    assert (deployment.survey_id, deployment.lat, deployment.lon) == (None, None, None)
+    assert not deployment.survey_id_invalid
 
 
 def test_read_deployment_works_on_an_already_read_file(path):
@@ -239,19 +245,15 @@ def test_set_place_keeps_the_templates_deployment_block_comments(path):
         "deployment:\n    lat: 45.0\n    lon: -122.0\n    heading_deg: 0\n"
         "    # a hand-written note\n"
         "    survey_id:  # names the place\n"
-        "    database_precision: '1'  # none, 1, or 2 decimal places\n"
         "\nsensors: {}\n"
     )
     config = NodeRedConfig(path)
     config.set_place(SURVEY, 45.52252, -122.6912)
-    config.set_precision("2")
     config.save()
     text = path.read_text()
     assert "# a hand-written note" in text
     assert "# names the place" in text
-    assert "# none, 1, or 2 decimal places" in text
-    deployment = NodeRedConfig(path).deployment()
-    assert (deployment.survey_id, deployment.precision) == (SURVEY, "2")
+    assert NodeRedConfig(path).deployment().survey_id == SURVEY
 
 
 def test_set_place_keeps_a_comment_inside_the_deployment_block(path):
@@ -274,14 +276,6 @@ def test_set_place_with_no_location_writes_empty_coordinates(path):
     assert (deployment.lat, deployment.lon) == (None, None)
 
 
-def test_set_precision_writes_a_quoted_string(path):
-    config = NodeRedConfig(path)
-    config.set_precision("none")
-    config.save()
-    assert NodeRedConfig(path).deployment().precision == "none"
-    assert read_config(path).data["deployment"]["database_precision"] == "none"
-
-
 def test_deploy_creates_missing_deployment_blocks(path):
     path.write_text(
         "thingsboard:\n    enabled: false\n    # port: 8080\n\n"
@@ -289,13 +283,11 @@ def test_deploy_creates_missing_deployment_blocks(path):
     )
     config = NodeRedConfig(path)
     config.set_place(SURVEY, 45.52252, -122.6912)
-    config.set_precision("2")
     config.set_sensor_heading("cameras", "picam_h265", 225)
     assert config.save() is True
     data = read_config(path).data
     assert data["deployment"]["survey_id"] == SURVEY
     assert data["deployment"]["lat"] == 45.52252
-    assert data["deployment"]["database_precision"] == "2"
     assert data["sensors"]["cameras"]["picam_h265"]["deployment"] == {"heading_deg": 225}
     assert "    # port: 8080" in path.read_text()
     assert NodeRedConfig(path).sensors() == [
@@ -336,10 +328,10 @@ def test_concurrent_edit_is_refused(path):
 
 def test_unchanged_edits_write_nothing(path):
     config = NodeRedConfig(path)
-    config.set_precision("1")
+    config.set_survey_id(SURVEY)
     assert config.save() is True
     assert len(backups(path)) == 1
-    config.set_precision("1")
+    config.set_survey_id(SURVEY)
     assert config.save() is False
     assert len(backups(path)) == 1
 
@@ -391,13 +383,13 @@ def test_new_blocks_keep_the_blank_lines_between_sections(path):
 
 def test_two_saves_back_to_back_both_succeed(path):
     first = NodeRedConfig(path)
-    first.set_precision("2")
+    first.set_survey_id(SURVEY)
     assert first.save() is True
     second = NodeRedConfig(path)
     second.set_place(SURVEY, 45.52252, -122.6912)
     assert second.save() is True
     deployment = NodeRedConfig(path).deployment()
-    assert (deployment.precision, deployment.survey_id, deployment.lat) == ("2", SURVEY, 45.52252)
+    assert (deployment.survey_id, deployment.lat) == (SURVEY, 45.52252)
     assert len(backups(path)) == 2
 
 
@@ -1192,28 +1184,28 @@ def test_deployment_without_a_block_has_no_zone(path):
     assert NodeRedConfig(path).deployment().timezone is None
 
 
-def test_set_timezone_writes_plain_text_after_the_precision(path):
+def test_set_timezone_writes_plain_text_after_the_survey_id(path):
     path.write_text(
-        "deployment:\n    lat: 45.0\n    lon: -122.0\n    survey_id: 3f9a1c2e-si\n    database_precision: '2'\n"
+        "deployment:\n    lat: 45.0\n    lon: -122.0\n    survey_id: 3f9a1c2e-si\n"
         "    heading_deg: 0\n"
     )
     config = NodeRedConfig(path)
     config.set_timezone("Asia/Tokyo")
     assert config.save() is True
     text = path.read_text()
-    assert "    database_precision: '2'\n    timezone: Asia/Tokyo\n    heading_deg: 0\n" in text
+    assert "    survey_id: 3f9a1c2e-si\n    timezone: Asia/Tokyo\n    heading_deg: 0\n" in text
     assert "'Asia/Tokyo'" not in text and '"Asia/Tokyo"' not in text
     assert NodeRedConfig(path).deployment().timezone == "Asia/Tokyo"
     assert read_config(path).data["deployment"]["timezone"] == "Asia/Tokyo"
 
 
 def test_set_timezone_replaces_a_zone_in_place(path):
-    path.write_text("deployment:\n    timezone: Asia/Tokyo  # kept\n    database_precision: '2'\n")
+    path.write_text("deployment:\n    timezone: Asia/Tokyo  # kept\n    survey_id: 3f9a1c2e-si\n")
     config = NodeRedConfig(path)
     config.set_timezone("Europe/Berlin")
     config.save()
     text = path.read_text()
-    assert text.startswith("deployment:\n    timezone: Europe/Berlin ") and "# kept\n    database_precision: '2'\n" in text
+    assert text.startswith("deployment:\n    timezone: Europe/Berlin ") and "# kept\n    survey_id: 3f9a1c2e-si\n" in text
     assert NodeRedConfig(path).deployment().timezone == "Europe/Berlin"
 
 
@@ -1293,7 +1285,7 @@ def test_set_timezone_to_what_is_there_writes_nothing(path):
 ], ids=["add", "same", "other", "blank", "number", "empty", "spaces-quoted", "same-quoted", "none-missing",
         "none-blank", "none-empty", "none-blanks", "none-number"])
 def test_set_timezone_answers_whether_the_value_changed(path, block, given, changed):
-    path.write_text(f"deployment:\n    lat: 45.0\n    lon: -122.0\n    database_precision: '2'\n{block}")
+    path.write_text(f"deployment:\n    lat: 45.0\n    lon: -122.0\n{block}")
     before = path.read_text()
     config = NodeRedConfig(path)
     assert config.set_timezone(given) is changed

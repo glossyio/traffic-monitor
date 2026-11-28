@@ -36,7 +36,6 @@ const IN_USE: SurveyOut = {
 }
 
 const PLACES: PlacesState = {
-  precision: '1',
   in_use: IN_USE.id,
   sensors: [
     { sensor_type: 'cameras', sensor_name: 'picam_h265', heading_deg: 40 },

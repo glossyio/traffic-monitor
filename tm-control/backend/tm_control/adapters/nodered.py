@@ -123,9 +123,6 @@ class NodeRed:
     def events(self, survey_id: str) -> dict:
         return self._object(f"/surveys/{quote(survey_id, safe='')}/events")
 
-    def set_precision(self, precision: str) -> None:
-        self._call("POST", "/deployments/precision", body={"precision": precision})
-
     def correct_location(self, survey_id: str, lat: float, lon: float) -> None:
         self._call("POST", f"/surveys/{quote(survey_id, safe='')}/location", body={"lat": lat, "lon": lon})
 

@@ -54,7 +54,6 @@ const IN_USE = place({
 const USED = place({ headings: [{ sensor_type: 'cameras', sensor_name: 'picam_h265', heading_deg: 45 }] })
 
 const STATE: PlacesState = {
-  precision: '1',
   in_use: IN_USE.id,
   sensors: [
     { sensor_type: 'cameras', sensor_name: 'picam_h265', heading_deg: 0 },
@@ -215,16 +214,9 @@ describe('the deploy review', () => {
     expect(wrapper.text()).not.toContain('Stored in the database:')
   })
 
-  it('shows the stored location to two places, whatever precision the state still carries', async () => {
-    for (const precision of ['none', '1', '2'] as const) {
-      const wrapper = mountAlone(DeployReview, {
-        place: IN_USE,
-        state: { ...STATE, precision },
-        timeZones: LIST,
-        timeZonesError: '',
-      })
-      expect(wrapper.text(), precision).toContain('Stored in the database: 45.50, -122.70')
-    }
+  it('shows the stored location to two places', async () => {
+    const wrapper = mountAlone(DeployReview, { place: IN_USE, state: STATE, timeZones: LIST, timeZonesError: '' })
+    expect(wrapper.text()).toContain('Stored in the database: 45.50, -122.70')
   })
 
   it("deploys with every sensor's heading", async () => {

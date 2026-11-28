@@ -91,13 +91,8 @@ def test_each_status_maps_to_an_error_code(wire, status, code):
     assert str(raised.value) == code  # never the body, which could carry what was sent
 
 
-def test_set_precision_posts_json(wire):
-    wire.answer = (204, b"")
-    assert NodeRed(TOKEN).set_precision("2") is None
-    method, url, headers, body, content_type = wire.calls[0]
-    assert (method, url, content_type) == ("POST", f"{BASE}/deployments/precision", "application/json")
-    assert headers == {"X-TM-Internal-Token": TOKEN}
-    assert json.loads(body) == {"precision": "2"}
+def test_the_adapter_has_no_set_precision():
+    assert not hasattr(NodeRed, "set_precision")
 
 
 def test_correct_location_posts_json(wire):

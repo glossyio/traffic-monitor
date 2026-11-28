@@ -6,10 +6,10 @@ backup holds and work out which one is in use. Every run after that: follow a ha
 place has becomes a place, a known one is a move there, and changed coordinates become a correction of the place in use.
 A place that already existed and is put in use, by the import or by a hand edit, stores the file's heading for each
 enabled sensor it has no row for. A file that lost the place in use (a blank survey_id, as tmsetup.sh -f leaves it) gets
-its id back, the precision last seen with a survey named unless the file's is coarser, the place's headings where the
-file's are blank, the mounting (and a radar's aim and two keys) stored and confirmed for the place where a sensor has
-none in the file and faces as stored, and the place's point, if it has one, over whatever the installer rendered;
-blank lat and lon get the place's point back too, since a place with a point is never corrected to none (decision 9).
+its id back, the place's headings where the file's are blank, the mounting (and a radar's aim and two keys) stored and
+confirmed for the place where a sensor has none in the file and faces as stored, and the place's point, if it has one,
+over whatever the installer rendered; blank lat and lon get the place's point back too, since a place with a point is
+never corrected to none (decision 9).
 
 Runs at claim, on every GET /surveys, and on every status report (decision 5), always under app_state.reconcile_lock,
 and so does the sharing follow step after it (modules/sharing/follow.py).
@@ -29,8 +29,8 @@ from urllib.parse import quote
 from pydantic import BaseModel
 
 from tm_control.adapters.nodered import NodeRedError
-from tm_control.modules.location.config import DEFAULT_PRECISION, ConfigError, Deployment, NodeRedConfig
-from tm_control.modules.location.coordinates import exact, is_coarser, new_survey_id, normalize_survey_id
+from tm_control.modules.location.config import ConfigError, Deployment, NodeRedConfig
+from tm_control.modules.location.coordinates import exact, new_survey_id, normalize_survey_id
 from tm_control.modules.location.mounting import AIM_FIELDS, COSINE_FIELDS, FIELDS, RADARS
 from tm_control.modules.location.places import Places, SensorHeading, Survey
 from tm_control.modules.sharing import follow
@@ -154,8 +154,6 @@ def _first_run(app_state, places: Places, config: NodeRedConfig, user_id) -> tup
     if not places.list() and deployment.survey_id is None and no_location and backup is None:
         survey_id = new_survey_id()
         config.set_survey_id(survey_id)  # only the id: the operator's lat and lon text stays as it is
-        if deployment.precision_missing:
-            config.set_precision(DEFAULT_PRECISION)
         config.save()
         _create_in_use(places, survey_id, DEFAULT_DESCRIPTION, (None, None), config.sensors(), "default", user_id)
         places.mark_reconciled()
@@ -333,7 +331,6 @@ def _store_missing_headings(places: Places, config: NodeRedConfig, survey_id: st
 def _follow(app_state, places: Places, config: NodeRedConfig, user_id) -> str:
     deployment = config.deployment()
     followed = "none"
-    _keep_precision(places, deployment)
     if deployment.survey_id is not None:
         named = places.get(deployment.survey_id)
         if named is None:
@@ -366,18 +363,13 @@ def _follow(app_state, places: Places, config: NodeRedConfig, user_id) -> str:
     # is named, starts no deployment with no heading once the id returns. A heading in the file is the operator's and
     # stays, and so do the other four and the eight of a sensor that has one (_restore_mountings: the stored ones go
     # back, with a radar's two keys, in this same save, to a sensor that has none and faces as stored, unless they wait
-    # to be confirmed after a move, which recorded none of them). The precision is the template's, finer than an
-    # operator may have chosen, so the one last seen with a survey named goes back, unless the file's is coarser still:
-    # the template never renders that, so it's a hand edit, and restoring would store more than the operator chose. The
-    # file's coordinates came from the installer's values, not from a correction: a place with a point gets it back
-    # whatever the file holds (the Location page is where a place is corrected); a typo stays as typed; only a place
-    # with no point follows the file's. Saved with whatever follows.
+    # to be confirmed after a move, which recorded none of them). The file's coordinates came from the installer's
+    # values, not from a correction: a place with a point gets it back whatever the file holds (the Location page is
+    # where a place is corrected); a typo stays as typed; only a place with no point follows the file's. Saved with
+    # whatever follows.
     restoring = deployment.survey_id is None and not deployment.survey_id_invalid
     if restoring:
         config.set_survey_id(current.id)
-        kept = places.kept_precision()
-        if kept is not None and is_coarser(kept, deployment.precision):
-            config.set_precision(kept)
         stored = {(h.sensor_type, h.sensor_name): h.heading_deg for h in current.headings}
         for sensor_type, name in config.blank_headings():
             if stored.get((sensor_type, name)) is not None:  # 0 is a heading, north
@@ -440,15 +432,6 @@ def _restore_mountings(config: NodeRedConfig, stored, unconfirmed) -> None:
         config.set_sensor_mounting(mounting.sensor_type, mounting.sensor_name, mounting)
         if mounting.sensor_type == RADARS:
             config.set_radar_cosine(mounting.sensor_name, mounting.cosine_inbound_deg, mounting.cosine_outbound_deg)
-
-
-def _keep_precision(places: Places, deployment: Deployment) -> None:
-    """Remember the file's precision while it names a survey, so a reset, which blanks the survey id, can't be taken
-    for the operator's choice."""
-    if deployment.survey_id is None or deployment.precision_missing or deployment.precision_invalid:
-        return
-    if places.kept_precision() != deployment.precision:
-        places.keep_precision(deployment.precision)
 
 
 def _saved(app_state, config: NodeRedConfig, place: Survey, restoring: bool, zone_changed: bool,

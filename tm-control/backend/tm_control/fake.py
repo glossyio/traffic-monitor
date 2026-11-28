@@ -684,23 +684,13 @@ class FakeNodeRed(NodeRed):
         }
 
     def _engine(self, place, sensors, listed) -> None:
-        from tm_control.modules.location.coordinates import round_half_away
+        from tm_control.modules.location.coordinates import STORED_PLACES, stored as stored_point
         from tm_control.modules.location.mounting import AIM_FIELDS, FIELDS, RADAR_FIELDS
 
-        places = {"none": None, "1": 1, "2": 2}[place.precision]
         now = int(time.time() * 1000)
-
-        def location(lat, lon, digits):
-            if lat is None or lon is None or digits is None:
-                return {"lat": None, "lon": None, "location_precision": None}
-            return {
-                "lat": round_half_away(lat, digits), "lon": round_half_away(lon, digits), "location_precision": digits,
-            }
-
-        def fineness(digits):
-            return 0 if digits is None else digits
-
-        stored = location(place.lat, place.lon, places)
+        lat, lon = stored_point(place.lat, place.lon)
+        # Every new row is at two places, or has no location at all.
+        stored = {"lat": lat, "lon": lon, "location_precision": None if lat is None else STORED_PLACES}
 
         def insert(sensor, survey_id):
             row = {
@@ -735,14 +725,10 @@ class FakeNodeRed(NodeRed):
             elif want_survey is not None and (row["survey_id"] != want_survey or not same_mounting):  # 5. new
                 row["entryEndDateTime"] = now
                 insert(sensor, want_survey)
-            else:  # 3 and 6: kept; a coarser precision re-rounds the row, and the zone is the file's (under no survey,
-                # the row's own), written in place: a zone never starts or ends a deployment, and nor does a change of
-                # the street or the tick
+            else:  # 3 and 6: kept, and the zone is the file's (under no survey, the row's own), written in place: a
+                # zone never starts or ends a deployment, and nor does a change of the street or the tick
                 if want_survey is not None:
                     row.update(healed)  # under no survey a row keeps its own street, as it keeps its zone
-                if fineness(row["location_precision"]) > fineness(places):
-                    row.update(location(row["lat"], row["lon"], places))
-                if want_survey is not None:
                     row["timezone"] = place.timezone
 
         if listed is not None:  # 7. a sensor the file no longer lists, on or off, ends its deployment
@@ -792,10 +778,7 @@ class FakeNodeRed(NodeRed):
             "schema_version": self.SCHEMA_VERSION,
             "database_bytes": self.DATABASE_BYTES,
             "config": {"loaded_at": None, "errors": []},
-            "deployment": {
-                "survey_id": place.survey_id if place else None,
-                "database_precision": place.precision if place else "2",
-            },
+            "deployment": {"survey_id": place.survey_id if place else None},
             # With the upload on, the server accepted an upload a minute ago; nothing is ever sent.
             "upload": {
                 "enabled": self._upload,
@@ -836,25 +819,6 @@ class FakeNodeRed(NodeRed):
     def events(self, survey_id: str) -> dict:
         self._check_survey(survey_id)
         return {"survey_id": survey_id, "event_count": 0, "first_event": None, "last_event": None}
-
-    def set_precision(self, precision: str) -> None:
-        from tm_control.modules.location.coordinates import round_half_away
-
-        if precision not in ("none", "1", "2"):
-            raise NodeRedError("bad_request", 400)
-        self._watch()
-        with self._lock:
-            for row in self.rows:
-                if precision == "none":
-                    if row["lat"] is not None or row["lon"] is not None:
-                        row.update(lat=None, lon=None, location_precision=None)
-                elif row["location_precision"] is not None and row["location_precision"] > int(precision):
-                    digits = int(precision)
-                    row.update(
-                        lat=None if row["lat"] is None else round_half_away(row["lat"], digits),
-                        lon=None if row["lon"] is None else round_half_away(row["lon"], digits),
-                        location_precision=digits,
-                    )
 
     def correct_location(self, survey_id: str, lat: float, lon: float) -> None:
         from tm_control.modules.location.coordinates import round_half_away

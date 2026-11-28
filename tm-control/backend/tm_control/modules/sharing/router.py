@@ -78,7 +78,6 @@ class SharingState(BaseModel):
     notice_current: bool  # an own server, or Share data granted under the current notice
     review_needed: bool
     has_location: bool  # the place in use has a point in config.yml, which the exact location would send
-    precision: Literal["none", "1", "2"]
     writable: bool  # the user may save (an admin)
     server: ServerStatus
     download: DownloadFacts | None  # the Download your data card's facts; None for a viewer
@@ -169,7 +168,6 @@ def _state(app_state, user: User, report: dict | None) -> SharingState:
         notice_current=_notice_current(target, latest, notice_version),
         review_needed=consents.review_needed(),
         has_location=place.lat is not None and place.lon is not None,
-        precision=place.precision,
         writable=admin,
         server=server_status(report, time.time()),
         download=download.facts(app_state, report) if admin else None,
