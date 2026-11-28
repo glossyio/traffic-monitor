@@ -706,11 +706,11 @@ def test_a_status_body_from_older_flows_reads_the_same(apps):
     """A control app that meets the old flows (an update in progress) still gets deployment.database_precision in
     Node-RED's status: the checks that read the status answer as they do without it."""
     url = "http://127.0.0.1:1880/tm-internal/status"
-    old = json.loads(apps.answers[url][1])
-    assert "database_precision" in old["deployment"]  # the fixture is an older body, until the flows change
-    with_key = {c.id: c for c in run_group(apps_checks.GROUP, apps.context()).checks}
-    del old["deployment"]["database_precision"]
+    without_key_body = json.loads(apps.answers[url][1])
+    old = {**without_key_body, "deployment": {**without_key_body["deployment"], "database_precision": "1"}}
     apps.json(url, old)
+    with_key = {c.id: c for c in run_group(apps_checks.GROUP, apps.context()).checks}
+    apps.json(url, without_key_body)
     without_key = {c.id: c for c in run_group(apps_checks.GROUP, apps.context()).checks}
     assert with_key and with_key == without_key
     assert config_group(apps)["config.deployment"].status == "ok"

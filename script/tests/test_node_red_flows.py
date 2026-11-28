@@ -542,20 +542,13 @@ def test_no_flow_reads_a_secret_from_config():
 
 @needs_node
 @pytest.mark.parametrize("given, expected, errors", [
-    ({}, {"survey_id": None, "database_precision": "2"}, set()),
-    ({"survey_id": "3f9a1c2e-si", "database_precision": "2"},
-     {"survey_id": "3f9a1c2e-si", "database_precision": "2"}, set()),
-    ({"survey_id": "3F9A1C2E-si"}, {"survey_id": "3f9a1c2e-si", "database_precision": "2"}, set()),
-    ({"survey_id": "home"}, {"survey_id": None, "database_precision": "2"}, {"deployment.survey_id"}),
-    ({"database_precision": "3"}, {"survey_id": None, "database_precision": "2"}, {"deployment.database_precision"}),
-    ({"database_precision": 1}, {"survey_id": None, "database_precision": "1"}, set()),
-    ({"database_precision": "none"}, {"survey_id": None, "database_precision": "none"}, set()),
-    ({"database_precision": None}, {"survey_id": None, "database_precision": "2"}, set()),
-], ids=["defaults", "both-set", "case-folded", "not-a-survey-id", "precision-3", "precision-yaml-number",
-        "precision-none", "precision-blank"])
+    ({}, {"survey_id": None}, set()),
+    ({"survey_id": "3f9a1c2e-si"}, {"survey_id": "3f9a1c2e-si"}, set()),
+    ({"survey_id": "3F9A1C2E-si"}, {"survey_id": "3f9a1c2e-si"}, set()),
+    ({"survey_id": "home"}, {"survey_id": None}, {"deployment.survey_id"}),
+], ids=["defaults", "set", "case-folded", "not-a-survey-id"])
 def test_init_config_defaults_survey_keys(given, expected, errors):
-    """survey_id is a valid id or null, and database_precision is none, 1, or 2 (missing or invalid: the default, 2);
-    a bad value is logged and dropped."""
+    """survey_id is a valid id or null; a bad value is logged and dropped."""
     config = new_device_config()
     config["deployment"].update(given)
     defaults = named(json.loads(FLOWS.read_text()), "init config defaults")
@@ -564,7 +557,19 @@ def test_init_config_defaults_survey_keys(given, expected, errors):
     assert {key: deployment[key] for key in expected} == expected
     logged = [text for level, text, _ in step["logged"] if level == "error"]
     assert {text.split()[3] for text in logged} == errors
-    assert all(text.endswith("using '2'") for text in logged if "database_precision" in text)
+
+
+@needs_node
+@pytest.mark.parametrize("value", ["none", "1", "x", 7], ids=["none", "one", "text", "number"])
+def test_init_config_ignores_database_precision(value):
+    """A database_precision key left in config.yml (by an old install or a hand edit) is dropped and logged nowhere:
+    the database stores two decimals whatever it says."""
+    config = new_device_config()
+    config["deployment"]["database_precision"] = value
+    defaults = named(json.loads(FLOWS.read_text()), "init config defaults")
+    [step] = run_functions([(defaults, {"payload": config})])["results"]
+    assert "database_precision" not in step["result"]["payload"]["deployment"]
+    assert step["logged"] == []
 
 
 @needs_node
@@ -1280,10 +1285,14 @@ def test_the_setup_node_sends_the_commands_between_the_clock_and_power_on():
 
 
 def test_config_template_has_the_survey_keys():
-    """A new device starts with no survey and two decimal places stored; the Location page sets survey_id later."""
+    """A new device starts with no survey; the Location page sets survey_id later."""
     deployment = new_device_config()["deployment"]
-    assert deployment["database_precision"] == "2"
     assert "survey_id" in deployment and deployment["survey_id"] is None
+
+
+def test_the_config_template_has_no_precision():
+    assert "database_precision" not in (FLOWS.parent.parent / "config" / "config.yml.j2").read_text()
+    assert "database_precision" not in new_device_config()["deployment"]
 
 
 def test_schema_version_is_recorded():
@@ -1404,7 +1413,7 @@ def test_radars_report_config_port_and_last_reading():
     def port(serial_id, text):
         return (port_status, {"status": {"text": text, "source": {"id": serial_id, "type": "serial in"}}})
 
-    config = {"deployment": {"survey_id": None, "database_precision": "1", "lat": 0.0, "lon": 0.0, "heading_deg": 0},
+    config = {"deployment": {"survey_id": None, "lat": 0.0, "lon": 0.0, "heading_deg": 0},
               "sensors": {"radars": {"TM_RADAR_SERIAL_PORT_00": {"enabled": True},
                                      "TM_RADAR_SERIAL_PORT_01": {"enabled": False}}}}
     out = run_functions([
@@ -1417,7 +1426,7 @@ def test_radars_report_config_port_and_last_reading():
         status_step(),
     ], context={"config": config})
     body = out["results"][-1]["result"]["payload"]
-    assert body["deployment"] == {"survey_id": None, "database_precision": "1"}
+    assert body["deployment"] == {"survey_id": None}
     radars = body["radars"]
     assert sorted(radars) == RADAR_NAMES
     assert radars["TM_RADAR_SERIAL_PORT_00"]["enabled"] is True
@@ -1491,7 +1500,7 @@ def test_a_radar_removed_from_the_config_is_no_longer_enabled():
     flows = json.loads(FLOWS.read_text())
     loaded = named(flows, "tm-internal: config loaded")
     before = {"sensors": {"radars": {"TM_RADAR_SERIAL_PORT_00": {"enabled": True}}}}
-    after = {"deployment": {"survey_id": None, "database_precision": "none", "lat": None, "lon": None,
+    after = {"deployment": {"survey_id": None, "lat": None, "lon": None,
                             "heading_deg": None},
              "sensors": {"radars": {}}}
     out = run_functions([(loaded, {}), status_step()], context={"config": before})
@@ -1499,21 +1508,21 @@ def test_a_radar_removed_from_the_config_is_no_longer_enabled():
     out = run_functions([(loaded, {}), status_step()], context={**out["global"], "config": after})
     body = out["results"][1]["result"]["payload"]
     assert body["radars"]["TM_RADAR_SERIAL_PORT_00"]["enabled"] is False
-    assert body["deployment"] == {"survey_id": None, "database_precision": "none"}
+    assert body["deployment"] == {"survey_id": None}
 
 
 @needs_node
-def test_config_loaded_records_the_survey_not_the_coordinates():
-    """tm-control's status page shows which survey the device records and how finely, never the exact location."""
+def test_status_names_the_survey_and_no_precision():
+    """tm-control's status page shows which survey the device records, never the exact location, and no precision,
+    also when config.yml still has the key."""
     flows = json.loads(FLOWS.read_text())
     loaded = named(flows, "tm-internal: config loaded")
     config = {"deployment": {"survey_id": "3f9a1c2e-si", "database_precision": "1", "lat": 45.52252,
                              "lon": -122.69120, "heading_deg": 0},
               "sensors": {"radars": {}}}
     out = run_functions([(loaded, {}), status_step()], context={"config": config})
-    assert out["global"]["tm_status"]["deployment"] == {"survey_id": "3f9a1c2e-si", "database_precision": "1"}
-    assert out["results"][1]["result"]["payload"]["deployment"] == {"survey_id": "3f9a1c2e-si",
-                                                                    "database_precision": "1"}
+    assert out["global"]["tm_status"]["deployment"] == {"survey_id": "3f9a1c2e-si"}
+    assert out["results"][1]["result"]["payload"]["deployment"] == {"survey_id": "3f9a1c2e-si"}
 
 
 def test_no_init_config_node_puts_coordinates_in_tm_status():
@@ -1534,15 +1543,21 @@ def test_deployment_attribute_has_no_top_level_coordinates():
         assert f"global.config.deployment.{key}" not in template
     top = template[template.index('"deploymentTopLevel"'):]
     assert '"survey_id": "{{global.config.deployment.survey_id}}"' in top
-    assert '"database_precision": "{{global.config.deployment.database_precision}}"' in top
+
+
+def test_the_deployments_attribute_has_no_precision():
+    """deploymentTopLevel holds survey_id alone: the database stores one precision, so there is nothing to name."""
+    template = {node["id"]: node for node in json.loads(FLOWS.read_text())}["9b0f7197fe82bbfa"]["template"]
+    top = template[template.index('"deploymentTopLevel"'):]
+    assert re.findall(r'"(\w+)":', top) == ["deploymentTopLevel", "survey_id"]
+    assert "precision" not in top
 
 
 def render_deployments_template(rows):
     """What the template renders for these rows: Mustache's two forms the template uses, a section over a list and
     a variable (a missing or null value is empty text, a number its digits)."""
     template = {node["id"]: node for node in json.loads(FLOWS.read_text())}["9b0f7197fe82bbfa"]["template"]
-    template = template.replace("{{global.config.deployment.survey_id}}", "s").replace(
-        "{{global.config.deployment.database_precision}}", "2")
+    template = template.replace("{{global.config.deployment.survey_id}}", "s")
 
     def section(match):
         return "".join(variables(match.group(1), row) for row in rows)
@@ -1589,7 +1604,7 @@ def test_only_the_config_reader_still_says_bearing():
 # row with config.yml's survey id and that sensor's heading, and writes the rows that start, end, or change.
 
 ENGINE_SURVEY = "3f9a1c2e-si"
-ENGINE_PLACE = {"survey_id": ENGINE_SURVEY, "database_precision": "1", "lat": 45.52252, "lon": -122.69120}
+ENGINE_PLACE = {"survey_id": ENGINE_SURVEY, "lat": 45.52252, "lon": -122.69120}
 ENGINE_SQL = {
     "close deployment": "UPDATE deployment SET entryEndDateTime = $ended WHERE id = $id",
     "insert deployment": "INSERT INTO deployment (id, entryStartDateTime, lat, lon, heading_deg, sensorType, "
@@ -1689,7 +1704,7 @@ def test_engine_inserts_a_row_per_enabled_sensor_on_a_fresh_database():
         row = params[name]
         assert {key: row[key] for key in ("$survey_id", "$lat", "$lon", "$location_precision", "$deviceName",
                                           "$heading_deg", "$sensorType")} == {
-            "$survey_id": ENGINE_SURVEY, "$lat": 45.5, "$lon": -122.7, "$location_precision": 1,
+            "$survey_id": ENGINE_SURVEY, "$lat": 45.52, "$lon": -122.69, "$location_precision": 2,
             "$deviceName": "serial-1", "$heading_deg": heading, "$sensorType": sensor_type}
         assert re.fullmatch(r"\d{13}-[0-9a-f]{8}-d", row["$id"])
         assert isinstance(row["$started"], int)
@@ -1703,10 +1718,11 @@ def test_engine_inserts_a_row_per_enabled_sensor_on_a_fresh_database():
 
 
 @needs_node
-@pytest.mark.parametrize("precision", [MISSING, "3"], ids=["missing", "invalid"])
-def test_engine_stores_two_decimals_without_a_valid_precision(precision):
-    """The engine's own fallback matches init config defaults: about 1 km, two decimal places."""
-    place = {key: value for key, value in ENGINE_PLACE.items() if key != "database_precision"}
+@pytest.mark.parametrize("precision", [MISSING, "none", "1", "2"], ids=["missing", "none", "one", "two"])
+def test_engine_stores_two_decimals_whatever_the_file_says(precision):
+    """The database stores two decimal places, about 1 km: a database_precision key that reaches the engine (the
+    flows ignore it) changes nothing."""
+    place = dict(ENGINE_PLACE)
     if precision is not MISSING:
         place["database_precision"] = precision
     run = engine(engine_sensors(), [], place)
@@ -1731,11 +1747,11 @@ def test_engine_adopts_an_open_row_without_a_survey():
     run = engine(engine_sensors(), [camera, radar_row()], ENGINE_PLACE)
     assert run.close == [] and run.insert == []
     assert [message["params"] for message in run.rewrite] == [
-        {"$id": camera["id"], "$survey_id": ENGINE_SURVEY, "$lat": 45.5, "$lon": -122.7, "$location_precision": 1,
+        {"$id": camera["id"], "$survey_id": ENGINE_SURVEY, "$lat": 45.52, "$lon": -122.69, "$location_precision": 2,
          "$heading_deg": 0, "$timezone": None, **NO_STREET_PARAMS}]
     [current] = [row for row in run.payload["currentDeployment"] if row["id"] == camera["id"]]
     assert (current["survey_id"], current["lat"], current["lon"], current["location_precision"]) == (
-        ENGINE_SURVEY, 45.5, -122.7, 1)
+        ENGINE_SURVEY, 45.52, -122.69, 2)
 
 
 @needs_node
@@ -1968,14 +1984,14 @@ def test_engine_heals_a_cameras_intersection_in_place(row_value, file_value):
 
 @needs_node
 def test_a_rewrite_leaves_the_rows_road_angle():
-    """A rewrite never writes the angle into the road: a street's fact healed, or, with no survey in the file, a
-    coarser precision, leaves the row's own angle, also when the file's differs."""
+    """A rewrite never writes the angle into the road: a street's fact healed, or the place's zone, leaves the row's
+    own angle."""
     radar = aimed_radar_row(lane_width_m=3.0)
     run = engine(aimed_sensors(), [camera_row(), radar], ENGINE_PLACE)
     [rewritten] = run.rewrite
     assert "$road_angle_deg" not in rewritten["params"]
-    radar = aimed_radar_row(lat=45.52, lon=-122.69, precision=2)
-    run = engine(aimed_sensors(road_angle_deg=30.0), [camera_row(), radar], {**ENGINE_PLACE, "survey_id": None})
+    radar = aimed_radar_row()
+    run = engine(aimed_sensors(), [camera_row(), radar], {**ENGINE_PLACE, "timezone": "Europe/Berlin"})
     assert run.close == [] and run.insert == []
     [rewritten] = [m for m in run.rewrite if m["params"]["$id"] == radar["id"]]
     assert "$road_angle_deg" not in rewritten["params"]
@@ -1985,16 +2001,12 @@ def test_a_rewrite_leaves_the_rows_road_angle():
 
 @needs_node
 def test_engine_heals_nothing_without_a_survey_id():
-    """While the file names no survey a row is left as it is: no fact is healed, and a coarser precision's rewrite
-    carries the row's own seven."""
+    """While the file names no survey a row is left as it is: no fact is healed, and nothing is rewritten."""
     radar = aimed_radar_row(lanes_toward=3, toward_side="far", turn_lane=None)
     place = {**ENGINE_PLACE, "survey_id": None}
     assert engine(aimed_sensors(), [camera_row(), radar], place).written() == []
     radar = aimed_radar_row(lanes_toward=3, lat=45.52, lon=-122.69, precision=2)
-    run = engine(aimed_sensors(), [camera_row(), radar], place)
-    [rewritten] = [m for m in run.rewrite if m["params"]["$id"] == radar["id"]]
-    assert rewritten["params"] == rewritten_params(radar, lat=45.5, lon=-122.7, location_precision=1)
-    assert rewritten["params"]["$lanes_toward"] == 3
+    assert engine(aimed_sensors(), [camera_row(), radar], place).written() == []
 
 
 @needs_node
@@ -2003,7 +2015,8 @@ def test_engine_adopts_an_aimed_row_and_takes_the_files_street():
     radar = aimed_radar_row(survey_id=None, lanes_away=0)
     run = engine(aimed_sensors(), [camera_row(), radar], ENGINE_PLACE)
     assert run.close == [] and run.insert == []
-    assert [m["params"] for m in run.rewrite] == [rewritten_params(radar, survey_id=ENGINE_SURVEY, lanes_away=2)]
+    assert [m["params"] for m in run.rewrite] == [rewritten_params(
+        radar, survey_id=ENGINE_SURVEY, lanes_away=2, lat=45.52, lon=-122.69, location_precision=2)]
     radar = aimed_radar_row(survey_id=None, road_angle_deg=25.0)
     run = engine(aimed_sensors(), [camera_row(), radar], ENGINE_PLACE)
     assert [m["params"]["$id"] for m in run.close] == [radar["id"]]
@@ -2076,15 +2089,11 @@ def test_engine_never_starts_a_deployment_for_a_zone(row_zone, file_zone):
 
 @needs_node
 def test_engine_without_a_survey_id_leaves_the_zone():
-    """With no survey in the file a row's zone stays as it is, also when a coarser precision re-rounds the row."""
+    """With no survey in the file a row's zone stays as it is, whatever zone the file names."""
     rows = [camera_row(timezone="America/New_York"), radar_row(timezone="America/New_York")]
     place = {**ENGINE_PLACE, "survey_id": None}
     assert engine(engine_sensors(), rows, place).written() == []
-    run = engine(engine_sensors(), rows, {**place, "database_precision": "none"})
-    assert run.close == [] and run.insert == []
-    assert in_id_order(m["params"] for m in run.rewrite) == in_id_order(
-        rewritten_params(row, lat=None, lon=None, location_precision=None) for row in rows)
-    assert all(m["params"]["$timezone"] == "America/New_York" for m in run.rewrite)
+    assert engine(engine_sensors(), rows, {**place, "timezone": "Asia/Tokyo"}).written() == []
 
 
 @needs_node
@@ -2094,23 +2103,25 @@ def test_engine_adopts_a_row_with_the_zone():
                  {**ENGINE_PLACE, "timezone": "Asia/Tokyo"})
     assert run.close == [] and run.insert == []
     assert [message["params"] for message in run.rewrite] == [
-        {"$id": camera["id"], "$survey_id": ENGINE_SURVEY, "$lat": 45.5, "$lon": -122.7, "$location_precision": 1,
+        {"$id": camera["id"], "$survey_id": ENGINE_SURVEY, "$lat": 45.52, "$lon": -122.69, "$location_precision": 2,
          "$heading_deg": 0, "$timezone": "Asia/Tokyo", **NO_STREET_PARAMS}]
 
 
 @needs_node
-def test_engine_lowers_precision_and_sets_the_zone_in_one_rewrite():
-    rows = [camera_row(lat=45.52, lon=-122.69, precision=2), radar_row(lat=45.52, lon=-122.69, precision=2)]
-    run = engine(engine_sensors(), rows, {**ENGINE_PLACE, "timezone": "Europe/Berlin"})
+def test_engine_sets_the_zone_and_sends_the_rows_own_location():
+    """A zone change rewrites the zone alone: the rewrite carries the row's own lat, lon, and location_precision,
+    also when the file's place is somewhere else."""
+    rows = [camera_row(lat=45.52, lon=-122.69, precision=2), radar_row(lat=45.5, lon=-122.7, precision=1)]
+    run = engine(engine_sensors(), rows, {**ENGINE_PLACE, "lat": 47.0, "lon": -120.0, "timezone": "Europe/Berlin"})
     assert run.close == [] and run.insert == []
     assert in_id_order(m["params"] for m in run.rewrite) == in_id_order(
-        rewritten_params(row, lat=45.5, lon=-122.7, location_precision=1, timezone="Europe/Berlin") for row in rows)
+        rewritten_params(row, timezone="Europe/Berlin") for row in rows)
 
 
 @needs_node
 def test_engine_records_the_zone_with_no_location():
     """Review Focus 5: "No location stored" still records the place's zone."""
-    run = engine(engine_sensors(), [], {**ENGINE_PLACE, "database_precision": "none", "timezone": "America/New_York"})
+    run = engine(engine_sensors(), [], {**ENGINE_PLACE, "lat": None, "lon": None, "timezone": "America/New_York"})
     assert len(run.insert) == 2
     assert all((m["params"]["$lat"], m["params"]["$lon"], m["params"]["$location_precision"],
                 m["params"]["$timezone"]) == (None, None, None, "America/New_York") for m in run.insert)
@@ -2127,49 +2138,35 @@ def test_engine_ignores_coordinates_under_a_sensor():
     sensors = engine_sensors({"heading_deg": 0, "lat": 40.0, "lon": -100.0})
     run = engine(sensors, [], ENGINE_PLACE)
     [camera] = [m["params"] for m in run.insert if m["params"]["$sensorName"] == "picam_h265"]
-    assert (camera["$lat"], camera["$lon"]) == (45.5, -122.7)
+    assert (camera["$lat"], camera["$lon"]) == (45.52, -122.69)
 
 
 @needs_node
-def test_engine_lowers_precision_in_place_and_ignores_a_raise():
-    rows = [camera_row(lat=45.52, lon=-122.69, precision=2), radar_row(lat=45.52, lon=-122.69, precision=2)]
-    run = engine(engine_sensors(), rows, ENGINE_PLACE)
+@pytest.mark.parametrize("row_values", [
+    {"lat": 45.5, "lon": -122.7, "precision": 1},
+    {"lat": 45.52, "lon": -122.69, "precision": 2},
+    {"lat": None, "lon": None, "precision": None},
+], ids=["one-place", "two-places", "no-location"])
+def test_engine_leaves_an_open_rows_location_as_stored(row_values):
+    """An open row keeps the location it was stored with: one at 1 place, and one with no location while the file
+    has one, are not rewritten, and a zone change rewrites the zone alone with the row's own lat, lon, and
+    location_precision."""
+    rows = [camera_row(**row_values), radar_row(**row_values)]
+    assert engine(engine_sensors(), rows, ENGINE_PLACE).written() == []
+    run = engine(engine_sensors(), rows, {**ENGINE_PLACE, "timezone": "Europe/Berlin"})
     assert run.close == [] and run.insert == []
-    assert sorted((m["params"] for m in run.rewrite), key=lambda params: params["$id"]) == sorted(
-        ({"$id": row["id"], "$survey_id": ENGINE_SURVEY, "$lat": 45.5, "$lon": -122.7, "$location_precision": 1,
-          "$heading_deg": row["heading_deg"], "$timezone": None, **NO_STREET_PARAMS} for row in rows),
-        key=lambda params: params["$id"])
-    run = engine(engine_sensors(), [camera_row(), radar_row()], {**ENGINE_PLACE, "database_precision": "2"})
-    assert run.written() == []
-
-
-@needs_node
-@pytest.mark.parametrize("survey_id", [ENGINE_SURVEY, None], ids=["survey", "no-survey"])
-def test_engine_lowers_precision_from_the_rows_own_coordinates(survey_id):
-    """A lower precision re-rounds the row's own lat and lon and keeps its survey id, whatever config.yml says now."""
-    camera = camera_row(lat=45.52, lon=-122.69, precision=2)
-    place = {**ENGINE_PLACE, "survey_id": survey_id, "lat": 47.0, "lon": -120.0}
-    run = engine(engine_sensors(), [camera, radar_row()], place)
-    assert run.close == [] and run.insert == []
-    assert [m["params"] for m in run.rewrite] == [
-        {"$id": camera["id"], "$survey_id": ENGINE_SURVEY, "$lat": 45.5, "$lon": -122.7, "$location_precision": 1,
-         "$heading_deg": 0, "$timezone": None, **NO_STREET_PARAMS}]
-    rows = [camera_row(), radar_row()]
-    run = engine(engine_sensors(), rows, {**place, "database_precision": "none"})
-    assert run.close == [] and run.insert == []
-    assert sorted((m["params"] for m in run.rewrite), key=lambda params: params["$id"]) == sorted(
-        ({"$id": row["id"], "$survey_id": ENGINE_SURVEY, "$lat": None, "$lon": None, "$location_precision": None,
-          "$heading_deg": row["heading_deg"], "$timezone": None, **NO_STREET_PARAMS} for row in rows),
-        key=lambda params: params["$id"])
+    assert in_id_order(m["params"] for m in run.rewrite) == in_id_order(
+        rewritten_params(row, timezone="Europe/Berlin") for row in rows)
+    assert {(row["lat"], row["lon"], row["location_precision"]) for row in run.payload["currentDeployment"]} == {
+        (row_values["lat"], row_values["lon"], row_values["precision"])}
 
 
 @needs_node
 @pytest.mark.parametrize("place", [
-    {**ENGINE_PLACE, "database_precision": "none"},
     {**ENGINE_PLACE, "lat": ""},
     {**ENGINE_PLACE, "lon": ""},
     {**ENGINE_PLACE, "lat": None, "lon": None},
-], ids=["precision-none", "lat-blank", "lon-blank", "both-null"])
+], ids=["lat-blank", "lon-blank", "both-null"])
 def test_engine_stores_null_for_none_or_missing_coordinates(place):
     """Review Focus 4: a half-blank location stores no coordinates at all, and no precision."""
     run = engine(engine_sensors(), [], place)
@@ -2222,7 +2219,7 @@ def test_engine_rounds_string_coordinates():
     """Review Focus 1: a coordinate quoted in YAML arrives as a string and is stored as the rounded number."""
     run = engine(engine_sensors(), [], {**ENGINE_PLACE, "lat": "45.52252", "lon": "-122.69120"})
     assert {(m["params"]["$lat"], m["params"]["$lon"], m["params"]["$location_precision"]) for m in run.insert} == {
-        (45.5, -122.7, 1)}
+        (45.52, -122.69, 2)}
     run = engine(engine_sensors(), [], {**ENGINE_PLACE, "lat": "north"})
     assert {(m["params"]["$lat"], m["params"]["$lon"], m["params"]["$location_precision"]) for m in run.insert} == {
         (None, None, None)}
@@ -2232,9 +2229,10 @@ def test_engine_rounds_string_coordinates():
 
 @needs_node
 def test_engine_rounds_halves_away_from_zero():
-    """As SQLite's ROUND does in the migration; JavaScript's Math.round would give -122.2."""
-    run = engine(engine_sensors(), [], {**ENGINE_PLACE, "lat": 45.25, "lon": -122.25})
-    assert {(m["params"]["$lat"], m["params"]["$lon"]) for m in run.insert} == {(45.3, -122.3)}
+    """As SQLite's ROUND does in the migration; JavaScript's Math.round would give -122.12 (the values are exact in
+    binary, so the tie is real)."""
+    run = engine(engine_sensors(), [], {**ENGINE_PLACE, "lat": 45.125, "lon": -122.125})
+    assert {(m["params"]["$lat"], m["params"]["$lon"]) for m in run.insert} == {(45.13, -122.13)}
 
 
 @needs_node
@@ -2390,14 +2388,13 @@ def test_the_radar_pickers_keep_a_selection_that_is_still_there():
 
 STATUS_TOKEN_CHECK = "cbc268130cc14c58"
 TM_INTERNAL_PATHS = {"/tm-internal/status", "/tm-internal/deployments", "/tm-internal/surveys/usage",
-                     "/tm-internal/surveys/:id/events", "/tm-internal/deployments/precision",
+                     "/tm-internal/surveys/:id/events",
                      "/tm-internal/surveys/:id/location", "/tm-internal/deployments/:id/heading",
                      "/tm-internal/deployments/:id/mounting", "/tm-internal/surveys/:id/recorded",
                      "/tm-internal/surveys/:id/timezone", "/tm-internal/database/exact-copy",
                      "/tm-internal/setup", "/tm-internal/cameras/:key/objects"}
 TM_INTERNAL_METHODS = {"/tm-internal/status": "get", "/tm-internal/deployments": "get",
                        "/tm-internal/surveys/usage": "get", "/tm-internal/surveys/:id/events": "get",
-                       "/tm-internal/deployments/precision": "post",
                        "/tm-internal/surveys/:id/location": "post", "/tm-internal/deployments/:id/heading": "post",
                        "/tm-internal/deployments/:id/mounting": "post", "/tm-internal/surveys/:id/recorded": "get",
                        "/tm-internal/surveys/:id/timezone": "post", "/tm-internal/database/exact-copy": "post",
@@ -2425,12 +2422,6 @@ SURVEY_SQL = {
                                         "FROM deployment WHERE survey_id = $survey_id)"),
     "/tm-internal/surveys/:id/recorded": ("read survey recorded", RECORDED_SQL),
 }
-PRECISION_SQL = {
-    "rewrite precision": "UPDATE deployment SET lat = ROUND(lat, $p), lon = ROUND(lon, $p), location_precision = $p "
-                         "WHERE location_precision > $p",
-    "rewrite precision to none": "UPDATE deployment SET lat = NULL, lon = NULL, location_precision = NULL "
-                                 "WHERE lat IS NOT NULL OR lon IS NOT NULL",
-}
 VALIDATORS = {"/tm-internal/deployments": "tm-internal: validate survey query",
               "/tm-internal/surveys/:id/location": "tm-internal: validate location correction",
               "/tm-internal/deployments/:id/heading": "tm-internal: validate heading correction",
@@ -2438,7 +2429,6 @@ VALIDATORS = {"/tm-internal/deployments": "tm-internal: validate survey query",
               "/tm-internal/surveys/:id/recorded": "tm-internal: validate recorded path",
               "/tm-internal/surveys/:id/timezone": "tm-internal: validate timezone correction",
               "/tm-internal/surveys/:id/events": "tm-internal: validate survey path",
-              "/tm-internal/deployments/precision": "tm-internal: validate precision",
               "/tm-internal/database/exact-copy": "tm-internal: validate exact copy",
               "/tm-internal/setup": "tm-internal: validate setup",
               "/tm-internal/cameras/:key/objects": "tm-internal: validate objects path"}
@@ -2516,25 +2506,22 @@ def test_survey_reads_run_one_prepared_statement(url):
     assert (by_id[answer_id]["type"], by_id[answer_id]["statusCode"]) == ("http response", "")
 
 
-def test_precision_rewrite_uses_two_statements():
-    _, by_id, endpoints = tm_internal_endpoints()
-    [[check_id]] = endpoints["/tm-internal/deployments/precision"]["wires"]
-    [[validate_id], _] = by_id[check_id]["wires"]
-    [[switch_id]] = by_id[validate_id]["wires"][:1]
-    switch = by_id[switch_id]
-    assert (switch["type"], switch["property"], switch["propertyType"]) == ("switch", "precision_none", "msg")
-    assert [rule["t"] for rule in switch["rules"]] == ["false", "true"]
-    queries = [by_id[target] for [target] in switch["wires"]]
-    assert [node["name"] for node in queries] == list(PRECISION_SQL)
-    shapes = set()
-    for query in queries:
-        assert (query["type"], query["sqlquery"], query["mydb"]) == ("sqlite", "prepared", TMDB)
-        assert sql_text(query) == PRECISION_SQL[query["name"]]
-        [[shape_id]] = query["wires"]
-        shapes.add(shape_id)
-    [shape_id] = shapes
-    [[answer_id]] = by_id[shape_id]["wires"]
-    assert (by_id[answer_id]["type"], by_id[answer_id]["statusCode"]) == ("http response", "")
+def test_the_precision_route_is_gone():
+    """The control app no longer sets a precision: the route, its validator, its two statements, and its answers are
+    out of the flows, and no wire, link, group, or catch scope still names a removed node."""
+    flows = json.loads(FLOWS.read_text())
+    ids = {node["id"] for node in flows}
+    assert not [node for node in flows if node["type"] == "http in" and "precision" in node.get("url", "")]
+    names = {node.get("name", "") for node in flows}
+    assert not {name for name in names if "precision" in name and name != "location_precision"}
+    assert not [node["id"] for node in flows if "precision" in node.get("sql", "")
+                and "location_precision" not in node["sql"]]
+    for node in flows:
+        wired = {target for output in node.get("wires", []) for target in output}
+        assert wired <= ids, (node["id"], wired - ids)
+        for key in ("links", "nodes", "scope"):
+            if isinstance(node.get(key), list):
+                assert set(node[key]) <= ids, (node["id"], key, set(node[key]) - ids)
 
 
 def test_survey_endpoints_sit_with_the_status_endpoint():
@@ -2572,14 +2559,6 @@ def bad_request(detail):
     ("tm-internal: validate recorded path", {"req": {"params": {"id": "3f9a1c2e-si"}}}, True),
     ("tm-internal: validate recorded path", {"req": {"params": {"id": "3f9a1c2e"}}}, False),
     ("tm-internal: validate recorded path", {"req": {"params": {"id": "3f9a1c2e-si "}}}, False),
-    ("tm-internal: validate precision", {"req": {}, "payload": {"precision": "2"}}, True),
-    ("tm-internal: validate precision", {"req": {}, "payload": {"precision": "1"}}, True),
-    ("tm-internal: validate precision", {"req": {}, "payload": {"precision": "none"}}, True),
-    ("tm-internal: validate precision", {"req": {}, "payload": {"precision": "3"}}, False),
-    ("tm-internal: validate precision", {"req": {}, "payload": {"precision": 2}}, False),
-    ("tm-internal: validate precision", {"req": {}, "payload": {"precision": "None"}}, False),
-    ("tm-internal: validate precision", {"req": {}, "payload": "precision=2"}, False),
-    ("tm-internal: validate precision", {"req": {}, "payload": {}}, False),
 ])
 def test_tm_internal_validators(name, msg, ok):
     validator = named(json.loads(FLOWS.read_text()), name)
@@ -2587,18 +2566,10 @@ def test_tm_internal_validators(name, msg, ok):
     passed, refused = step["result"]
     if not ok:
         assert passed is None
-        detail = "precision" if name == "tm-internal: validate precision" else "survey_id"
-        assert refused["statusCode"] == 400 and refused["payload"] == bad_request(detail)
+        assert refused["statusCode"] == 400 and refused["payload"] == bad_request("survey_id")
         return
     assert refused is None
-    if name == "tm-internal: validate precision":
-        given = msg["payload"]["precision"]
-        if given == "none":
-            assert passed["params"] == {} and passed["precision_none"] is True
-        else:
-            assert passed["params"] == {"$p": int(given)} and passed["precision_none"] is False
-    else:
-        assert passed["params"] == {"$survey_id": SURVEY_ID}
+    assert passed["params"] == {"$survey_id": SURVEY_ID}
 
 
 @needs_node
@@ -2660,14 +2631,6 @@ def test_survey_events_answer(row, expected):
     assert step["result"]["payload"] == {"survey_id": SURVEY_ID, **expected}
 
 
-@needs_node
-@pytest.mark.parametrize("params", [{"$p": 1}, {}], ids=["rounded", "none"])
-def test_precision_rewrite_answers_204(params):
-    msg = {"params": params, "precision_none": params == {}, "payload": []}
-    [step] = run_functions([(shape("/tm-internal/deployments/precision"), msg)])["results"]
-    assert step["result"]["statusCode"] == 204 and step["result"]["payload"] == ""
-
-
 def test_database_errors_answer_500():
     """A failed query must still answer, or tm-control waits for a reply that never comes. The setup history's four
     writes carry no request (their messages hold only params), so only its two reads can answer: the request is
@@ -2675,7 +2638,7 @@ def test_database_errors_answer_500():
     flows, by_id, endpoints = tm_internal_endpoints()
     queries = {node["id"] for node in reachable(by_id, [endpoints[url]["id"] for url in TM_INTERNAL_PATHS])
                if node["type"] == "sqlite"}
-    assert len(queries) == 16
+    assert len(queries) == 14
     writes = {node["id"] for node in flows if node["type"] == "sqlite"
               and node.get("name") in ("close setup_device", "insert setup_device", "close setup_camera",
                                        "insert setup_camera")}
@@ -3663,9 +3626,9 @@ def test_format_setup_telemetry():
 
 
 # Prepared sqlite nodes with nothing to bind: an upstream function sets msg.params = {} for them ("tm-internal: usage
-# params", and the precision validator on the way to "rewrite precision to none"). Anywhere else a statement with
-# no parameter is fixed, because a prepared node refuses a message without msg.params.
-PREPARED_WITHOUT_PARAMETERS = {"dce8e3e7d11d02ac", "e1ed1757d394e260"}
+# params"). Anywhere else a statement with no parameter is fixed, because a prepared node refuses a message without
+# msg.params.
+PREPARED_WITHOUT_PARAMETERS = {"dce8e3e7d11d02ac"}
 
 
 def test_prepared_sqlite_nodes_bind_something_and_fixed_ones_do_not():
@@ -5771,7 +5734,7 @@ SHARING_HOST_CASES = [
     (42, None),
     (None, None),
 ]
-GATE_PLACE = {"survey_id": "3f9a1c2e-si", "lat": 45.52252, "lon": -122.69120, "database_precision": "2"}
+GATE_PLACE = {"survey_id": "3f9a1c2e-si", "lat": 45.52252, "lon": -122.69120}
 GATE_THINGSBOARD = {"host": "tb.example.invalid", "url": "https://tb.example.invalid"}
 GATE_ADDED = {"consents", "exact_location", "public_map"}
 CONSENTS_OFF = {"share_data": True, "exact_location": False, "public_map": "none", "notice_version": None,
@@ -5863,7 +5826,7 @@ GATE_ATTRIBUTES = {
     "deployments": {
         "picam_h265": {"sensorType": "cameras", "lat": "45.52", "lon": "-122.69", "heading_deg": "0",
                        "id": "1761800000000-0a1b2c3d-d"},
-        "deploymentTopLevel": {"survey_id": "3f9a1c2e-si", "database_precision": "2"},
+        "deploymentTopLevel": {"survey_id": "3f9a1c2e-si"},
     },
     "radarinfo": {"TM_RADAR_SERIAL_PORT_00": {"Product": "OPS243-C", "SamplingRate": "20000"}},
     "sysinfo_tmVersion": "0.9.0",
@@ -6000,23 +5963,26 @@ def deployment_row(**changes):
 
 
 @needs_node
-@pytest.mark.parametrize("row, unit, lat, lon", [
-    (deployment_row(location_precision=1), "2", 45.5, -122.7),
-    (deployment_row(location_precision=2), "1", 45.5, -122.7),
-    (deployment_row(location_precision=2), "2", 45.52, -122.69),
-    (deployment_row(location_precision=MISSING), "2", 45.52, -122.69),
-    (deployment_row(location_precision=MISSING), "1", 45.5, -122.7),
-    (deployment_row(location_precision=2), "none", None, None),
-    (deployment_row(location_precision=None), "2", None, None),
-    (deployment_row(location_precision=1, lat=-0.05, lon=0.05), "2", -0.1, 0.1),
-    (deployment_row(location_precision=2, lat=None, lon=None), "2", None, None),
-], ids=["row-1", "unit-1", "both-2", "missing-is-the-units", "missing-unit-1", "unit-none", "row-null",
-        "half-away-from-zero", "no-location"])
-def test_gate_re_rounds_deployment_rows(row, unit, lat, lon):
-    """lat and lon to min(the row's location_precision, the unit's database_precision) places, half away from zero."""
-    place = {**GATE_PLACE, "database_precision": unit}
+@pytest.mark.parametrize("row, lat, lon", [
+    (deployment_row(location_precision=MISSING), 45.52, -122.69),
+    (deployment_row(location_precision=2), 45.52, -122.69),
+    (deployment_row(location_precision=1), 45.5, -122.7),
+    (deployment_row(location_precision=5), 45.52, -122.69),
+    (deployment_row(location_precision=0), 46.0, -123.0),
+    (deployment_row(location_precision=None), None, None),
+    (deployment_row(location_precision="none"), None, None),
+    (deployment_row(location_precision=1.5), None, None),
+    (deployment_row(location_precision=-1), None, None),
+    (deployment_row(location_precision=1, lat=-0.05, lon=0.05), -0.1, 0.1),
+    (deployment_row(location_precision=MISSING, lat=-0.005, lon=0.005), -0.01, 0.01),
+    (deployment_row(location_precision=2, lat=None, lon=None), None, None),
+], ids=["no-key-is-2", "two", "one", "five-is-two", "zero", "null", "none", "fraction", "negative",
+        "half-away-from-zero", "no-key-half-away", "no-location"])
+def test_gate_rounds_a_row_to_its_own_places_and_never_past_two(row, lat, lon):
+    """lat and lon to the row's own location_precision, at most 2 places, half away from zero; a row without the key
+    is at 2, and null, none, a fraction, or a negative is no location."""
     payload = {"ts": TS, "values": {"deployments": {"updatedDeployment": [row], "currentDeployment": [row]}}}
-    out, _ = gate({"type": "telemetry", "payload": payload}, deployment=place)
+    out, _ = gate({"type": "telemetry", "payload": payload})
     deployments = out["payload"]["values"]["deployments"]
     for rows in (deployments["updatedDeployment"], deployments["currentDeployment"]):
         [sent] = rows
@@ -6026,15 +5992,30 @@ def test_gate_re_rounds_deployment_rows(row, unit, lat, lon):
 
 
 @needs_node
-@pytest.mark.parametrize("precision, places, lat, lon", [("1", 1, 45.5, -122.7), ("2", 2, 45.52, -122.69),
-                                                       ("none", None, None, None)])
-def test_gate_leaves_the_engines_rows_as_they_are(precision, places, lat, lon):
-    """The engine rounds the same way, so the rows it sends at the unit's precision (a new one, one it closes, one it
-    keeps) pass unchanged. A closed row stored finer than the unit's precision now goes out at the unit's."""
-    place = {**ENGINE_PLACE, "database_precision": precision}
-    run = engine(engine_sensors({"heading_deg": 270}), [camera_row(lat=lat, lon=lon, precision=places),
-                                                         radar_row()],
-                 place)
+@pytest.mark.parametrize("unit", ["none", "1", "2", "x", 7], ids=["none", "one", "two", "text", "number"])
+def test_gate_ignores_database_precision(unit):
+    """A database_precision key that is still in the config changes nothing: the rows go out as the gate always
+    rounds them, and the attribute's rows too."""
+    place = {**GATE_PLACE, "database_precision": unit}
+    for row, lat, lon in [(deployment_row(location_precision=MISSING), 45.52, -122.69),
+                          (deployment_row(location_precision=1), 45.5, -122.7),
+                          (deployment_row(location_precision=None), None, None)]:
+        payload = {"ts": TS, "values": {"deployments": {"updatedDeployment": [row], "currentDeployment": [row]}}}
+        out, _ = gate({"type": "telemetry", "payload": payload}, deployment=place)
+        [sent] = out["payload"]["values"]["deployments"]["currentDeployment"]
+        assert (sent["lat"], sent["lon"]) == (lat, lon)
+    sent = deployments_attribute(deployment=place)["deployments"]
+    assert (sent["picam_h265"]["lat"], sent["picam_h265"]["lon"]) == ("45.52", "-122.69")
+
+
+@needs_node
+@pytest.mark.parametrize("lat, lon, row_lat, row_lon, places", [
+    (45.52252, -122.69120, 45.52, -122.69, 2), (None, None, None, None, None)], ids=["a-location", "no-location"])
+def test_gate_leaves_the_engines_rows_as_they_are(lat, lon, row_lat, row_lon, places):
+    """The engine rounds the same way, so the rows it sends (a new one, one it closes, one it keeps) pass unchanged."""
+    place = {**ENGINE_PLACE, "lat": lat, "lon": lon}
+    run = engine(engine_sensors({"heading_deg": 270}), [camera_row(lat=row_lat, lon=row_lon, precision=places),
+                                                         radar_row()], place)
     [step] = run_functions([(named(json.loads(FLOWS.read_text()), "format deployment telemetry"),
                              {"payload": run.payload})])["results"]
     out, logged = gate({"type": "telemetry", "payload": step["result"]["payload"]}, deployment=place)
@@ -6043,10 +6024,10 @@ def test_gate_leaves_the_engines_rows_as_they_are(precision, places, lat, lon):
 
 
 @needs_node
-@pytest.mark.parametrize("precision", ["none", "1", "2"])
-def test_gate_keeps_a_places_time_zone_at_every_precision(precision):
+@pytest.mark.parametrize("lat, lon", [(45.52252, -122.69120), (None, None)], ids=["a-location", "no-location"])
+def test_gate_keeps_a_places_time_zone_with_and_without_a_location(lat, lon):
     """The zone is not a location: the rows the engine sends with one pass the gate with it, rounding or not."""
-    place = {**ENGINE_PLACE, "database_precision": precision, "timezone": "America/New_York"}
+    place = {**ENGINE_PLACE, "lat": lat, "lon": lon, "timezone": "America/New_York"}
     run = engine(engine_sensors(), [], place)
     out, logged = gate({"type": "telemetry", "payload": {"ts": TS, "values": {"deployments": run.payload}}},
                        deployment=place)
@@ -6056,19 +6037,17 @@ def test_gate_keeps_a_places_time_zone_at_every_precision(precision):
 
 
 @needs_node
-@pytest.mark.parametrize("given, unit, expected", [
-    (("45.52252", "-122.69120"), "2", ("45.52", "-122.69")),
-    (("45.52252", "-122.69120"), "1", ("45.5", "-122.7")),
-    (("", ""), "2", ("", "")),
-    (("45.52252", "-122.69120"), "none", (None, None)),
-    (("-0.05", "0.05"), "1", ("-0.1", "0.1")),
-], ids=["strings-2", "strings-1", "empty", "unit-none", "half-away-from-zero"])
-def test_gate_re_rounds_the_deployments_attribute(given, unit, expected):
-    """The attribute's per-sensor rows hold strings (a template renders them): they go out as strings, at the
-    unit's precision. deploymentTopLevel names the survey and holds no coordinates."""
+@pytest.mark.parametrize("given, expected", [
+    (("45.52252", "-122.69120"), ("45.52", "-122.69")),
+    (("", ""), ("", "")),
+    (("-0.005", "0.005"), ("-0.01", "0.01")),
+], ids=["strings", "empty", "half-away-from-zero"])
+def test_gate_re_rounds_the_deployments_attribute(given, expected):
+    """The attribute's per-sensor rows hold strings (a template renders them) and no location_precision: they go out
+    as strings, at 2 places. deploymentTopLevel names the survey and holds no coordinates."""
     rows = {"picam_h265": {"sensorType": "cameras", "lat": given[0], "lon": given[1], "heading_deg": "0", "id": "x-d"},
-            "deploymentTopLevel": {"survey_id": "3f9a1c2e-si", "database_precision": unit}}
-    sent = attributes({"deployments": rows}, deployment={**GATE_PLACE, "database_precision": unit})["deployments"]
+            "deploymentTopLevel": {"survey_id": "3f9a1c2e-si"}}
+    sent = attributes({"deployments": rows})["deployments"]
     assert (sent["picam_h265"]["lat"], sent["picam_h265"]["lon"]) == expected
     assert sent["deploymentTopLevel"] == rows["deploymentTopLevel"]
 
@@ -6388,7 +6367,7 @@ def test_gate_keeps_only_the_listed_deployment_fields():
 @needs_node
 def test_gate_cuts_the_deployments_attribute_rows_too():
     """Each sensor's entry is cut to the list; deploymentTopLevel is as it was."""
-    top = {"survey_id": "3f9a1c2e-si", "database_precision": "2"}
+    top = {"survey_id": "3f9a1c2e-si"}
     sensor = {"sensorType": "cameras", "lat": "45.52", "lon": "-122.69", "heading_deg": "0", "id": "x-d",
               "note": "kept-on-the-unit"}
     sent = attributes({"deployments": {"picam_h265": sensor, "deploymentTopLevel": top}})["deployments"]
@@ -6418,7 +6397,7 @@ def test_gate_still_re_rounds_a_cut_row():
     """location_precision is on the list, so the row is cut first and then re-rounded by it."""
     row = {**deployment_row(location_precision=1), **MOUNTING, "note": "kept-on-the-unit"}
     payload = {"ts": TS, "values": {"deployments": {"updatedDeployment": [row], "currentDeployment": [row]}}}
-    out, _ = gate({"type": "telemetry", "payload": payload}, deployment={**GATE_PLACE, "database_precision": "2"})
+    out, _ = gate({"type": "telemetry", "payload": payload})
     deployments = out["payload"]["values"]["deployments"]
     for rows in deployments.values():
         [sent] = rows
@@ -6431,7 +6410,7 @@ def test_every_deployment_row_key_is_on_the_upload_list():
     listed = set(upload_lists()["deployment"])
     assert ROW_KEYS <= listed
     template = named(json.loads(FLOWS.read_text()), "set deployment client side attribute payload")["template"]
-    written = set(re.findall(r'^\s*"(\w+)": "\{\{', template, re.M)) - {"survey_id", "database_precision"}
+    written = set(re.findall(r'^\s*"(\w+)": "\{\{', template, re.M)) - {"survey_id"}
     assert written and written <= listed
 
 

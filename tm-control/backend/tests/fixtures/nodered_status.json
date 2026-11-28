@@ -45,8 +45,7 @@
         }
     },
     "deployment": {
-        "survey_id": null,
-        "database_precision": "1"
+        "survey_id": null
     },
     "upload": {
         "enabled": false,
