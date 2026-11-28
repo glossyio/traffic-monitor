@@ -53,7 +53,7 @@ def software_update(context: Context) -> list[Check]:
 
     run = runs.read_folder(context.settings.update_dir)
     if run is not None and run.status == "running":
-        target = run.to_version or (run.to_commit[:7] if run.to_commit else None)
+        target = run.to_version or (f"commit {run.to_commit[:7]}" if run.to_commit else None)
         name = f"An update to {target}" if target else "An update"
         return check(
             "ok",

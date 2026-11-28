@@ -108,7 +108,7 @@ def test_the_status_row_follows_the_run(monkeypatch, tmp_path, status, check):
 def test_a_running_update_with_no_version_names_the_commit(monkeypatch, tmp_path):
     monkeypatch.setattr(runs, "read_folder", lambda folder: a_run("running", to_version=None))
     (row,) = software_update(context(tmp_path))
-    assert row.detail.startswith(f"An update to {COMMIT[:7]} is running. ")
+    assert row.detail.startswith(f"An update to commit {COMMIT[:7]} is running. ")
 
 
 def test_the_group_is_the_update_group():
