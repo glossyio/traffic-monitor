@@ -57,8 +57,11 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
   })
 
   // A call answered 401: the session ended (logged out elsewhere, password changed, or user removed)
+  // Several calls can be answered 401 together, and some after the first has sent the browser to the login page;
+  // from there, the login page is where the person already is, and a `next=` would name the login page itself.
   whenSessionLost(() => {
     useSession().sessionEnded()
+    if (router.currentRoute.value.path === '/login') return
     void router.push(loginFor(router.currentRoute.value))
   })
   return router

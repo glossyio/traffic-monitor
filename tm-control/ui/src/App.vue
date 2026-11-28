@@ -22,7 +22,10 @@ const navItems = computed(() =>
   MODULES.flatMap((module) => module.nav).filter((item) => !item.adminOnly || session.isAdmin),
 )
 const roleName = computed(() => (session.isAdmin ? 'Administrator' : 'Viewer'))
-const unreachable = computed(() => !session.loaded && session.loadError !== '')
+// True while the session can't be loaded, and, once it can again, until the router has sent the visitor where the
+// session leads (see the retry below), so no page mounts and asks for data before that
+const settling = ref(false)
+const unreachable = computed(() => (!session.loaded && session.loadError !== '') || settling.value)
 
 // The page's name for the tab: its own title, or else its entry in the menu. Setup, login, and the license pages stand
 // alone but still name the unit; only the error page, with no answer to take the name from, says "Traffic Monitor".
@@ -66,11 +69,19 @@ watch(
     if (!(await switching()) || !unreachable.value) return
     updating.value = true
     retry ??= setInterval(async () => {
-      await session.refresh()
-      if (!session.loaded) return
-      // The guard didn't run for a session that wasn't there: run it again now, for where this address leads
-      const { path, query, hash } = router.currentRoute.value
-      await router.replace({ path, query, hash, force: true })
+      if (settling.value) return // the last try is still going
+      settling.value = true
+      try {
+        await session.refresh()
+        if (!session.loaded) return
+        // The guard didn't run for a session that wasn't there: run it now, for where this address leads. The page
+        // stays the "updating" one until it has, because a page behind the login that mounted first would ask for
+        // data, get 401s, and send the visitor to the login page again from the login page.
+        const { path, query, hash } = router.currentRoute.value
+        await router.replace({ path, query, hash, force: true })
+      } finally {
+        settling.value = false
+      }
     }, SWITCH_RETRY_MS)
   },
   { immediate: true },

@@ -333,6 +333,9 @@ API client, which would send the question to the control app that isn't there). 
 the page becomes "The device is updating": an info notice that the device stops answering for a few minutes and that
 the page keeps trying, no red error and no button, and the session is tried again every 10 seconds until it loads,
 when the router's guard runs again for the address in the bar, so a visitor with no session lands on the login page.
+The page stays the "updating" one until that navigation is done: a page behind the login that mounted first would ask
+for data, get 401s after the visitor is already on the login page, and each one would add a `next=` to it. A 401 that
+arrives while the browser is on the login page changes nothing, for the same reason.
 Any other answer, or none, leaves the error page and Try again as they were.
 
 ### Copy
