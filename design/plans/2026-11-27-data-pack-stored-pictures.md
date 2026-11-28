@@ -488,9 +488,9 @@ A refactor. The manual take answers exactly as before.
 
 ---
 
-## Part B: PR 3b, pictures the device takes (the next PR; not built here)
+## Part B: PR 3b, pictures the device takes
 
-Part B starts from `dev` once 3a has merged.
+Part B starts from `dev` once 3a has merged. It is built in this PR.
 
 ### Task B1: The engine's answer names the cameras
 
