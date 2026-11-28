@@ -193,11 +193,13 @@ def work_out(height_m: float | None, pitch_deg: float | None, road_angle_deg: fl
     if outside:
         advice_angle = next((whole for whole in range(math.floor(road), -1, -1)
                              if _all_in(height_m, pitch_deg, whole, centres, range_m)), None)
-        # Steps of 0.25 m either way from the distance given, kept to 0 through 30 m (at most 121), smallest first.
+        # Steps of 0.25 m either way from the distance given, kept to 0 through 30 m (at most 121):
+        # the fewest steps away first, the smaller distance on a tie.
         moved, given = street.model_copy(), street.lane_distance_m
         lowest = math.ceil(-given / ADVICE_STEP_M - 1e-9)
         highest = math.floor((ADVICE_MAX_M - given) / ADVICE_STEP_M + 1e-9)
-        for step in (step for step in range(lowest, highest + 1) if step != 0):
+        steps = (step for step in range(lowest, highest + 1) if step != 0)
+        for step in sorted(steps, key=lambda step: (abs(step), step)):
             moved.lane_distance_m = max(given + step * ADVICE_STEP_M, 0.0)
             if _all_in(height_m, pitch_deg, road, _centres(moved), range_m):
                 advice_distance = round_half_away(moved.lane_distance_m, 2)

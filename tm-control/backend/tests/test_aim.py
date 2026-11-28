@@ -159,12 +159,22 @@ def test_the_edges_of_the_angle(angle, given):
     assert aim.change_percent(angle, 89.0) is not None and aim.change_percent(89.0, angle) is not None
 
 
-@pytest.mark.parametrize("distance, range_m", [(40.0, 100.0), (99.0, 60.0)])
-def test_a_street_too_far_is_told_the_smallest_distance_that_brings_it_in(distance, range_m):
+@pytest.mark.parametrize("distance, range_m, advice", [(40.0, 100.0, 30.0), (99.0, 60.0, 20.75)])
+def test_a_street_too_far_is_told_the_working_distance_nearest_the_one_given(distance, range_m, advice):
+    # At a 12° tilt every distance from 0 up to 30 m works at 100 m of range and up to 20.75 m at 60 m (checked
+    # one step at a time), so the one nearest a street beyond 30 m is the largest that works.
     result = aim.work_out(3.0, 12.0, 20.0, street(distance=distance), range_m)
     assert result.outside and all(lane.outside for lane in result.lanes)
-    assert (result.advice_angle_deg, result.advice_distance_m) == (None, 0.0)
+    assert (result.advice_angle_deg, result.advice_distance_m) == (None, advice)
     assert 0.0 <= result.toward.angle_deg <= 89.0
+
+
+@pytest.mark.parametrize("distance, advice", [(12.0, 7.0), (0.0, 1.0)])
+def test_the_advice_is_the_nearest_working_distance_not_the_smallest(distance, advice):
+    # At a 20° tilt and 45° the distances that bring both lanes in are 1.0 through 7.0 m, one step at a time. A street
+    # at 12 m is nearest 7.0 m (not the smallest, 1.0); one at 0 m is nearest 1.0.
+    result = aim.work_out(3.0, 20.0, 45.0, street(distance=distance), 100.0)
+    assert result.outside and result.advice_distance_m == advice
 
 
 def test_a_lane_beyond_the_range_and_a_tilt_straight_down():
