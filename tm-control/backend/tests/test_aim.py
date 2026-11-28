@@ -159,10 +159,18 @@ def test_the_edges_of_the_angle(angle, given):
     assert aim.change_percent(angle, 89.0) is not None and aim.change_percent(89.0, angle) is not None
 
 
-def test_a_lane_beyond_the_range_and_a_tilt_straight_down():
-    result = aim.work_out(3.0, 12.0, 20.0, street(distance=99.0), 60.0)
+@pytest.mark.parametrize("distance, range_m", [(40.0, 100.0), (99.0, 60.0)])
+def test_a_street_too_far_is_told_the_smallest_distance_that_brings_it_in(distance, range_m):
+    result = aim.work_out(3.0, 12.0, 20.0, street(distance=distance), range_m)
     assert result.outside and all(lane.outside for lane in result.lanes)
-    assert (result.advice_angle_deg, result.advice_distance_m) == (None, None)
+    assert (result.advice_angle_deg, result.advice_distance_m) == (None, 0.0)
+    assert 0.0 <= result.toward.angle_deg <= 89.0
+
+
+def test_a_lane_beyond_the_range_and_a_tilt_straight_down():
+    # Looking straight down, no angle and no distance from 0 to 30 m brings both lanes in.
+    result = aim.work_out(3.0, 90.0, 20.0, street(distance=99.0), 60.0)
+    assert result.outside and (result.advice_angle_deg, result.advice_distance_m) == (None, None)
     assert 0.0 <= result.toward.angle_deg <= 89.0
     assert aim.lane_stretch(3.0, 90.0, 20.0, 0.0, 100.0) is not None
     assert aim.lane_stretch(0.6, 0.0, 0.0, 0.0, 100.0) == (0.05, 100.0)  # the spot at the unit itself is skipped
