@@ -677,6 +677,36 @@ def test_the_round_ends_with_its_window(daylight):
     assert [stored.id for stored in daylight.stored()] == [first.id]
 
 
+def test_a_window_that_passed_between_two_looks_ends_the_round(daylight):
+    first = daylight.keep_first("unchecked")  # 20:10
+    asked = len(daylight.asked)
+    daylight.advance(la(15, day=11) - daylight.clock.wall())  # both clocks, with no look
+    daylight.step()
+    assert daylight.take() is None
+    assert len(daylight.asked) == asked
+    assert [stored.id for stored in daylight.stored()] == [first.id]
+
+
+def test_a_wall_clock_jump_doesnt_end_a_round_that_hasnt_begun(daylight):
+    daylight.clock.set(wall=la(20, 50))
+    first = daylight.keep_first("unchecked")  # 21:00
+    assert first.clean_at == la(21)
+    daylight.clock.set(wall=daylight.clock.wall() + 86400.0)  # the wall clock alone, a day on
+    daylight.after(RETRY)
+    take = daylight.take()
+    assert (take.reason, take.replaces, take.window_day) == ("daylight", first.id, None)
+
+
+def test_a_zone_where_it_is_inside_the_window_lets_the_next_look_try(daylight):
+    first = daylight.keep_first("unchecked")  # 20:10 in Los Angeles
+    daylight.places.set_timezone(daylight.place, "Asia/Shanghai")  # 20:15 there is 11:15 the next day
+    asked = len(daylight.asked)
+    daylight.after(RETRY)
+    assert len(daylight.asked) == asked + 1
+    [picture] = daylight.stored()
+    assert picture.reason == "daylight" and picture.id != first.id
+
+
 def test_a_daylight_picture_gets_no_second_round(daylight):
     daylight.keep_first("unchecked")
     daylight.clean_offset = 600.0  # a frame time past 14:00

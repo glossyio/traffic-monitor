@@ -46,3 +46,20 @@ def test_local_in_a_zone_and_across_a_dst_change():
 @pytest.mark.parametrize("zone", [None, "", "Nowhere/At_All", "America", "../etc/passwd", "/etc/localtime"])
 def test_an_unknown_zone_is_none(zone):
     assert window.local(0.0, zone) is None
+
+
+@pytest.mark.parametrize("start, end, expected", [
+    ((13, 0), (13, 59), False),
+    ((13, 0), (14, 0), True),  # 14:00 itself is in
+    ((14, 0), (16, 0), False),  # but not at the start
+    ((21, 0), (9, 59), False),  # overnight, to the next day
+    ((21, 0), (15, 0), True),
+])
+def test_closed_between(start, end, expected):
+    first = at(*start)
+    last = at(*end) if end > start else at(*end).replace(day=11)
+    assert window.closed_between(first, last) is expected
+
+
+def test_closed_between_across_many_days():
+    assert window.closed_between(at(15), at(15).replace(month=9)) is True

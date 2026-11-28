@@ -4,7 +4,7 @@ The local time comes from the wall clock, read at each look, in the place's time
 here keeps a clock or logs.
 """
 
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 OPENS = 10  # local hours
@@ -31,3 +31,11 @@ def last_try(when: datetime, retry: float) -> bool:
     """Whether the next try, `retry` seconds on, would be at or after 14:00 that day."""
     closes = when.replace(hour=CLOSES, minute=0, second=0, microsecond=0)
     return when + timedelta(seconds=retry) >= closes
+
+
+def closed_between(start: datetime, end: datetime) -> bool:
+    """Whether a 14:00 falls after `start` and at or before `end` (both in the same zone)."""
+    closes = start.replace(hour=CLOSES, minute=0, second=0, microsecond=0)
+    if closes <= start:
+        closes = datetime.combine(start.date() + timedelta(days=1), time(CLOSES), start.tzinfo)
+    return closes <= end

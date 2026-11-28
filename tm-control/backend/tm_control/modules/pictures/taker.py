@@ -212,7 +212,8 @@ class Taker:
             self._audit("picture.taken", stored)
 
     def _round(self, take: Take, now: float, boot_id: str, place: Survey) -> str | None:
-        """A daylight round's look. Outside the window it looks again; once its window has begun and closed, it ends.
+        """A daylight round's look. Outside the window it looks again; once its window has begun and closed, or
+        closed since the last look, it ends.
         In the window it tries, and the pair is judged against the picture it would replace:
 
         - `clear` replaces it; so does any other pair when the picture is marked and the pair is `unchecked` or this
@@ -220,7 +221,8 @@ class Taker:
         - a `person` pair at the last try with a clear picture ends the round;
         - anything else is discarded, and it tries again.
         """
-        local = window.local(self._clock.wall(), self._zone_of(place))
+        zone, wall = self._zone_of(place), self._clock.wall()
+        local = window.local(wall, zone)
         if local is None:
             self._drop(take)  # no zone left to read the window in
             return None
@@ -230,7 +232,14 @@ class Taker:
             return None
         again = replace(take, due=now + self._retry)
         if not window.inside(local):
-            self._save(take, again)
+            # A window that began and closed between two looks ends the round too (R10). The last look's wall time
+            # comes from the boot clock (it was `retry` before this look was due), so a wall clock's jump can't fake
+            # a close, and it is read in the zone as it is now.
+            last = window.local(wall - (now - (take.due - self._retry)), zone)
+            if last is not None and window.closed_between(last, local):
+                self._drop(take)
+            else:
+                self._save(take, again)
             return None
         again = replace(again, window_day=day)
         try:
