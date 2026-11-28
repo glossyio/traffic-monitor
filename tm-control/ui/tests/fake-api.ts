@@ -303,6 +303,12 @@ export function pictureOut(changes: Partial<PictureOut> = {}): PictureOut {
   }
 }
 
+// One take the device is waiting to try, as GET /pictures lists it
+type WaitingOut = components['schemas']['WaitingOut']
+export function waitingOut(changes: Partial<WaitingOut> = {}): WaitingOut {
+  return { survey_id: '3f9a1c2e-si', camera: 'camera_1_3fa9c2', reason: 'deployed', state: 'waiting', due_in: 540, ...changes }
+}
+
 // GET /pictures: this many pictures, newest first, and the device's totals
 export function picturesState(pictures: number): PicturesState {
   const list = Array.from({ length: pictures }, (_, at) => pictureOut({ id: (at + 1).toString(16).padStart(16, '0') }))

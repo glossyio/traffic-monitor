@@ -2,7 +2,7 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { components } from '../src/api/schema'
-import { ADMIN, VIEWER, apiError, json, pictureOut, referenceOut, signedIn } from './fake-api'
+import { ADMIN, VIEWER, apiError, json, pictureOut, referenceOut, signedIn, waitingOut } from './fake-api'
 import * as download from '../src/components/download'
 import CorrectDialog from '../src/modules/location/CorrectDialog.vue'
 import PlaceForm from '../src/modules/location/PlaceForm.vue'
@@ -1031,13 +1031,13 @@ describe('the Location page', () => {
     const inUse = (count: number) => ({ ...IN_USE, pictures: count })
 
     // Answers GET /pictures for any place with the pictures in `byPlace`, and remembers each query
-    function listing(byPlace: Record<string, ReturnType<typeof pictureOut>[]>) {
+    function listing(byPlace: Record<string, ReturnType<typeof pictureOut>[]>, waiting: Record<string, ReturnType<typeof waitingOut>[]> = {}) {
       const queries: string[] = []
       const answer = (request: Request) => {
         const url = new URL(request.url)
         queries.push(url.search)
         const list = byPlace[url.searchParams.get('survey_id') ?? ''] ?? []
-        return json(200, { pictures: list, stored: list.length, stored_bytes: 0 })
+        return json(200, { pictures: list, stored: list.length, stored_bytes: 0, limit: 200, waiting: waiting[url.searchParams.get('survey_id') ?? ''] ?? [] })
       }
       return { answer, queries }
     }
@@ -1119,6 +1119,37 @@ describe('the Location page', () => {
       await expand(wrapper, 'Corner by the park')
       // The one camera sensor of PLACES; its radar is no camera
       expect(wrapper.findAll('button').filter((b) => b.text().trim() === 'Take a reference picture')).toHaveLength(1)
+    })
+
+    it("shows what waits in the place's panel after a deploy with the box ticked", async () => {
+      const TICKED = 'Keep reference pictures at this place'
+      const WAITING = 'A picture of picam_h265 is due about 10 minutes after the last change.'
+      let deployed = false
+      const after: PlacesState = {
+        ...PLACES,
+        in_use: USED.id,
+        surveys: [{ ...IN_USE, status: 'used', open_count: 0 }, PLANNED, { ...USED, status: 'in_use', keep_pictures: true }],
+      }
+      const { answer } = listing({}, { [USED.id]: [waitingOut({ survey_id: USED.id, camera: 'picam_h265' })] })
+      const api = signedIn(ADMIN, {
+        [SURVEYS]: () => json(200, deployed ? after : PLACES),
+        'GET /api/v1/surveys/c0ffee01-si/events': { event_count: 0, first_event: null, last_event: null },
+        'GET /api/v1/surveys/c0ffee01-si/deployments': { deployments: [] },
+        [PICTURES]: (request: Request) => (deployed ? answer(request) : json(200, { pictures: [], stored: 0, stored_bytes: 0, limit: 200, waiting: [] })),
+        'POST /api/v1/surveys/c0ffee01-si/deploy': () => {
+          deployed = true
+          return json(200, { deployed_at: 1762000000000, reloaded: true, deployments: [], previous: [] })
+        },
+      })
+      const { wrapper } = await mountApp('/location')
+      await expand(wrapper, 'No description')
+      expect(wrapper.text()).not.toContain(WAITING)
+      await click(wrapper, 'Re-deploy here')
+      dialogField(TICKED).click()
+      await flushPromises()
+      await clickInDialog('Re-deploy')
+      expect(api.sent.find((r) => r.method === 'POST')?.body).toMatchObject({ keep_pictures: true })
+      expect(wrapper.text()).toContain(WAITING)
     })
 
     it('loads the places, the count, and the open panel again after a keep or a delete', async () => {

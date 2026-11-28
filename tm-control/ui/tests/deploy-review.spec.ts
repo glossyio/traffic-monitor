@@ -6,7 +6,7 @@ import type { components } from '../src/api/schema'
 import DeployReview from '../src/modules/location/DeployReview.vue'
 import TimeZonePick from '../src/modules/location/TimeZonePick.vue'
 import { apiError, fakeApi, json } from './fake-api'
-import { button, click, mountAlone } from './mount'
+import { button, click, field, mountAlone } from './mount'
 
 type PlacesState = components['schemas']['PlacesState']
 type SurveyOut = components['schemas']['SurveyOut']
@@ -223,10 +223,70 @@ describe('the deploy review', () => {
             { sensor_type: 'cameras', sensor_name: 'picam_h265', heading_deg: 45 },
             { sensor_type: 'radars', sensor_name: 'TM_RADAR_SERIAL_PORT_00', heading_deg: 90 },
           ],
+          keep_pictures: false,
         },
       },
     ])
     expect(wrapper.emitted('deployed')).toHaveLength(1)
+  })
+
+  describe('the box for reference pictures', () => {
+    const LABEL = 'Keep reference pictures at this place'
+    const FIRST =
+      "About 10 minutes after you deploy, and after a camera's mounting or its setup in Frigate changes, the device takes a picture of each camera's view and keeps it on its card. It waits until Frigate tracks nobody in view, and takes it again in daylight."
+    const SECOND = 'The pictures show your street. They stay on the device until you delete them.'
+    const box = (wrapper: VueWrapper) => field(wrapper, LABEL).element
+    const sentBody = (api: ReturnType<typeof fakeApi>) => api.sent.find((r) => r.path === '/api/v1/surveys/c0ffee01-si/deploy')?.body
+
+    it("starts as the place's last choice", () => {
+      expect(box(review({ timezone: 'Asia/Tokyo', keep_pictures: false })).checked).toBe(false)
+      expect(box(review({ timezone: 'Asia/Tokyo', keep_pictures: true })).checked).toBe(true)
+    })
+
+    it('has the two lines under it, after what is shared', () => {
+      const wrapper = review()
+      const text = wrapper.text()
+      expect(text).toContain(FIRST)
+      expect(text).toContain(SECOND)
+      expect(text.indexOf('Not sharing')).toBeLessThan(text.indexOf(LABEL))
+      expect(text.indexOf(LABEL)).toBeLessThan(text.indexOf(FIRST))
+      expect(text.indexOf(FIRST)).toBeLessThan(text.indexOf(SECOND))
+    })
+
+    it('deploys with keep_pictures true when ticked', async () => {
+      const api = fakeApi({ [DEPLOY]: DEPLOYED })
+      const wrapper = review({ timezone: 'Asia/Tokyo', keep_pictures: false })
+      await field(wrapper, LABEL).setValue(true)
+      await click(wrapper, 'Re-deploy')
+      expect(sentBody(api)).toMatchObject({ keep_pictures: true })
+    })
+
+    it('deploys with keep_pictures false when unticked', async () => {
+      const api = fakeApi({ [DEPLOY]: DEPLOYED })
+      const wrapper = review({ timezone: 'Asia/Tokyo', keep_pictures: true })
+      await field(wrapper, LABEL).setValue(false)
+      await click(wrapper, 'Re-deploy')
+      expect(sentBody(api)).toMatchObject({ keep_pictures: false })
+    })
+
+    it("sends the place's own choice when the box is left alone", async () => {
+      const api = fakeApi({ [DEPLOY]: DEPLOYED })
+      const wrapper = review({ timezone: 'Asia/Tokyo', keep_pictures: true })
+      await click(wrapper, 'Re-deploy')
+      expect(sentBody(api)).toMatchObject({ keep_pictures: true })
+    })
+
+    it('is off while the deploy is under way', async () => {
+      let answer: (response: Response) => void = () => undefined
+      fakeApi({ [DEPLOY]: () => new Promise<Response>((resolve) => (answer = resolve)) })
+      const wrapper = review({ timezone: 'Asia/Tokyo' })
+      expect(box(wrapper).disabled).toBe(false)
+      await button(wrapper, 'Re-deploy').trigger('click')
+      await flushPromises()
+      expect(box(wrapper).disabled).toBe(true)
+      answer(json(200, DEPLOYED))
+      await flushPromises()
+    })
   })
 
   it("a place with no time zone starts with the clock's", () => {
@@ -460,7 +520,8 @@ describe('the deploy review', () => {
   it("treats an empty clock time zone as unknown: no line, the list shows", () => {
     const wrapper = review({}, { state: { ...WITH_CLOCK, clock_timezone: '' } })
     expect(wrapper.text()).not.toContain("the same as the unit's clock")
-    expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false)
+    // The time zone's box is gone; the pictures' box stays
+    expect(wrapper.findAll('label').some((l) => l.text() === 'This place is in a different time zone')).toBe(false)
     expect(wrapper.findComponent({ name: 'VAutocomplete' }).exists()).toBe(true)
   })
 

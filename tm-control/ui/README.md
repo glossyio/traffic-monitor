@@ -1605,6 +1605,29 @@ in the review hides the empty space under it when the place has a point, so the 
 stays for a place with none. Looked at and kept: a row's two views stacked at the column's width make a long list, which
 is the point of the list (a person has to be seen); the browser loads a row's pictures only when it nears the screen.
 
+#### Keeping pictures at a place
+
+The device can take a place's reference pictures by itself, after a deploy and after a camera's mounting or its setup in
+Frigate changes. Where that happens is the place's choice, and the page asks for it in two spots.
+
+- **The box is in the deploy review** (`DeployReview.vue`, "Keep reference pictures at this place", after the line that
+  says what is shared). The review is the one step that says what will be recorded from now on, so the choice belongs
+  with the other recordings. It starts at the place's last choice (`keep_pictures`), so a place deployed again keeps
+  none, or keeps them, knowingly. Deploy sends the box's value whichever way it is set, and the box is off while the
+  deploy runs, like the rest of the review. Two plain lines under it say when the pictures are taken, that they show the
+  street, and that they stay until they are deleted.
+- **The switch is with the pictures, not with the place's buttons** (`PlacePictures.vue`, the place in use only),
+  because it is about them. A line says whether the device keeps pictures, and one button turns it the other way:
+  "Keep pictures here" sends the request at once, since it deletes nothing; "Stop keeping pictures" asks first.
+- **Turning it off never deletes unless the box is ticked.** The question says the device takes no more and how many it
+  has, which stay, and offers "Delete this place's pictures too", unticked every time it opens, so deleting is always a
+  choice made then. A place with none stored has no such sentence and no box. The confirm button is the primary color,
+  not the error color, because the action itself deletes nothing.
+- **What waits is a line per take, in plain text** (`waitingLine` in `pictures.ts`), above the buttons, from
+  `GET /pictures` (`waiting`), read again with the list. A take is named by the camera's key, as the pictures are. The
+  times in the lines are the device's rules (10 minutes, 5 minutes, 10:00 to 14:00), written as it keeps them; the page
+  works none of them out. They are not alerts: nothing is wrong while the device waits for a person to leave the view.
+
 #### What the screenshot review changed
 
 The page was checked in fake mode at 375 px and 1280 px wide, with a used place opened, the coarser precision

@@ -6,6 +6,10 @@
   download is one picture. The place in use also offers Take a reference picture for each enabled camera
   (`cameras`, empty at any other place), which opens the Cameras page's dialog (ReferencePicture); a keep there, like a
   delete here, emits `changed`, so the page loads the list and the counts again.
+  The place in use also says whether the device keeps pictures at it, with the button that turns that on, or, through a
+  ConfirmDialog that asks whether to delete the place's stored pictures too, off (PUT /surveys/{id}/pictures; the
+  answer is the place, so `changed` makes the page load it again). Turning it off deletes nothing unless that box is
+  ticked. `waiting` is the takes the device will try, a line each (waitingLine), whatever the place.
   The page passes `pictures` (undefined until they are loaded) and `error` (why they couldn't be, with `retry`). The
   images are plain <img loading="lazy"> on the device's addresses, authorized by the session cookie; nothing is kept
   here. A delete that fails shows the API's message beside that row.
@@ -17,7 +21,7 @@ import type { components } from '../../api/schema'
 import ConfirmDialog from '../../components/ConfirmDialog.vue'
 import ReferencePicture from '../cameras/ReferencePicture.vue'
 import PictureReview from './PictureReview.vue'
-import { markLine, reasonWords, restartNote, storedUrl, type PictureOut } from './pictures'
+import { markLine, reasonWords, restartNote, storedUrl, waitingLine, type PictureOut, type WaitingOut } from './pictures'
 
 type SurveyOut = components['schemas']['SurveyOut']
 
@@ -30,6 +34,7 @@ const props = withDefaults(
     place: SurveyOut
     pictures: PictureOut[] | undefined // undefined until the page has loaded them
     cameras: string[] // the enabled cameras' keys when this is the place in use, else empty
+    waiting: WaitingOut[] // the takes the device is waiting to try at this place
     error?: string // why the list couldn't be loaded
   }>(),
   { error: '' },
@@ -82,6 +87,42 @@ async function remove() {
   }
 }
 
+// The switch for keeping pictures, at the place in use only. Turning it off asks first; the box starts unticked each
+// time, so deleting the stored pictures is always a choice made then.
+const inUse = computed(() => props.place.status === 'in_use')
+const stopOpen = ref(false)
+const deleteStored = ref(false)
+const switching = ref(false)
+const switchError = ref('')
+
+// The count in the question is the place's own, as the list of places gives it
+const stopText = computed(
+  () =>
+    'The device takes no more here.' +
+    (props.place.pictures > 0 ? ` The ${props.place.pictures} it has stay until you delete them.` : ''),
+)
+
+function askToStop() {
+  deleteStored.value = false
+  stopOpen.value = true
+}
+
+async function keep(on: boolean, deleteThem: boolean) {
+  switching.value = true
+  switchError.value = ''
+  try {
+    await api.PUT('/api/v1/surveys/{survey_id}/pictures', {
+      params: { path: { survey_id: props.place.id } },
+      body: { keep: on, delete_stored: deleteThem },
+    })
+    emit('changed')
+  } catch (failure) {
+    switchError.value = messageOf(failure)
+  } finally {
+    switching.value = false
+  }
+}
+
 // Take a reference picture: the Cameras page's dialog for one camera; `takes` counts the openings so each starts over
 const takeOpen = ref(false)
 const takeCamera = ref<string | null>(null)
@@ -96,6 +137,45 @@ function take(camera: string) {
 
 <template>
   <div>
+    <div v-if="inUse" class="mb-4" data-keep>
+      <p class="text-body-1 mb-2">
+        {{
+          place.keep_pictures
+            ? 'The device keeps reference pictures at this place.'
+            : "The device doesn't keep reference pictures at this place."
+        }}
+      </p>
+      <v-btn
+        v-if="place.keep_pictures"
+        variant="outlined"
+        color="primary"
+        min-height="44"
+        :loading="switching"
+        :disabled="switching"
+        @click="askToStop"
+      >
+        Stop keeping pictures
+      </v-btn>
+      <v-btn
+        v-else
+        variant="outlined"
+        color="primary"
+        min-height="44"
+        :loading="switching"
+        :disabled="switching"
+        @click="keep(true, false)"
+      >
+        Keep pictures here
+      </v-btn>
+      <v-alert v-if="switchError" type="error" class="mt-3">{{ switchError }}</v-alert>
+    </div>
+
+    <ul v-if="waiting.length" class="pictures d-flex flex-column ga-2 mb-4">
+      <li v-for="take in waiting" :key="`${take.camera}/${take.reason}`" class="text-body-1" data-waiting>
+        {{ waitingLine(take) }}
+      </li>
+    </ul>
+
     <div v-if="cameras.length" class="d-flex flex-column ga-2 mb-4">
       <div v-for="camera in cameras" :key="camera" class="d-flex flex-wrap align-center gc-3">
         <span v-if="cameras.length > 1" class="text-body-1 font-weight-medium text-break">{{ camera }}</span>
@@ -177,6 +257,23 @@ function take(camera: string) {
       :name="takeCamera"
       @kept="emit('changed')"
     />
+    <ConfirmDialog
+      v-model="stopOpen"
+      title="Stop keeping reference pictures at this place?"
+      :text="stopText"
+      confirm-text="Stop keeping pictures"
+      confirm-color="primary"
+      @confirm="keep(false, deleteStored)"
+    >
+      <v-checkbox
+        v-if="place.pictures > 0"
+        v-model="deleteStored"
+        label="Delete this place's pictures too"
+        color="primary"
+        hide-details
+        class="mt-2"
+      />
+    </ConfirmDialog>
     <ConfirmDialog
       v-model="deleteOpen"
       title="Delete this picture?"
