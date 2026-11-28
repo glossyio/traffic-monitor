@@ -117,6 +117,7 @@ def test_create_app_builds_the_picture_taker_and_starts_no_thread(settings, monk
     assert [t for t in threading.enumerate() if t.name == "picture-taker"] == []
     assert app.state.picture_taker._thread is None
     assert (app.state.picture_taker._wait_for, app.state.picture_taker._retry) == (taker.WAIT, taker.RETRY)
+    assert app.state.picture_taker._tick == taker.TICK
     assert isinstance(app.state.picture_taker._zone(), str)  # the device clock's zone, as the Time page reads it
 
 
@@ -128,6 +129,7 @@ def test_fake_pictures_divide_every_wait_by_sixty(settings, monkeypatch):
     assert (made._wait_for, made._retry, made._person_for, made._failing_for) == (
         taker.WAIT / 60, taker.RETRY / 60, taker.PERSON_FOR / 60, taker.FAILING_FOR / 60,
     )
+    assert made._tick == taker.TICK / 60  # so the divided waits are looked at on time
 
 
 def test_the_fake_nodered_keeps_the_setup_it_is_posted(settings):

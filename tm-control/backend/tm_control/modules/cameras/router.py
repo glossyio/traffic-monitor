@@ -206,6 +206,8 @@ def add_camera(body: CameraAdd, request: Request, admin: User = Depends(require_
             config.add_camera, name, body.frigate_camera, body.enabled, body.camera_radar, body.plate_recognizer
         )
         _save(app_state, config)
+        if body.enabled:  # a new enabled entry gets a deployment row in Node-RED, so a picture, as for one turned on
+            _start_takes(app_state, [name], "deployed")
     Audit(app_state.state).record(admin.id, "camera.add", name)
     _snapshot_twice(app_state)
     return cameras_state(request)

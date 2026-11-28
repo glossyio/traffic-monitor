@@ -724,3 +724,16 @@ def test_saving_an_entry_that_was_on_starts_none(admin):
     body = {"enabled": True, "camera_radar": None}
     assert admin.put("/api/v1/cameras/picam_h265", json=body, headers=ORIGIN).status_code == 200
     assert takes.waiting() == []
+
+
+def test_adding_an_enabled_entry_starts_a_take(admin, token):
+    in_use, takes = _keeping(admin)
+    assert add(admin, enabled=True).status_code == 200
+    [take] = takes.waiting()
+    assert (take.survey_id, take.camera, take.reason) == (in_use, NEUTRAL, "deployed")
+
+
+def test_adding_a_disabled_entry_starts_none(admin, token):
+    _, takes = _keeping(admin)
+    assert add(admin, enabled=False).status_code == 200
+    assert takes.waiting() == []

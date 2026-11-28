@@ -111,6 +111,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         retry=picture_taker.RETRY / quick,
         person_for=picture_taker.PERSON_FOR / quick,
         failing_for=picture_taker.FAILING_FOR / quick,
+        tick=picture_taker.TICK / quick,
         zone=lambda: _device_zone(app.state),
     )
     check_groups = fake.status_groups() if settings.fake else [g for m in modules.MODULES for g in m.check_groups]
