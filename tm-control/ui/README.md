@@ -331,11 +331,13 @@ The page shown when the session can't be loaded (`App.vue`: the control app is s
 of its own with the red error and Try again. It asks nginx's `/update-switching` once, with a plain `fetch` (never the
 API client, which would send the question to the control app that isn't there). A 204 means an update is switching, and
 the page becomes "The device is updating": an info notice that the device stops answering for a few minutes and that
-the page keeps trying, no red error and no button, and the session is tried again every 10 seconds until it loads,
-when the router's guard runs again for the address in the bar, so a visitor with no session lands on the login page.
-The page stays the "updating" one until that navigation is done: a page behind the login that mounted first would ask
-for data, get 401s after the visitor is already on the login page, and each one would add a `next=` to it. A 401 that
-arrives while the browser is on the login page changes nothing, for the same reason.
+the page keeps trying, no red error and no button, and the session is tried again every 10 seconds, one try at a time.
+When the session answers, the page reloads, because the tab may hold the page of the version before (opened during the
+switch, it can run the old code against the new control app), and the reload starts the router's guard from a fresh
+start. The page stays the "updating" one until the browser has loaded the new one, and nothing is asked once the session
+has answered: no page behind the login mounts first. The reload goes through `src/reload.ts`, one function, because a
+test can't spy on `window.location.reload` in jsdom. A 401 that arrives while the browser is on the login page doesn't
+send it to the login page again.
 Any other answer, or none, leaves the error page and Try again as they were.
 
 ### Copy

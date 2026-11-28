@@ -2,10 +2,11 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createMemoryHistory } from 'vue-router'
+import { ApiError, api } from '../src/api/client'
 import { MODULES } from '../src/modules'
 import { createAppRouter } from '../src/router'
 import { useSession } from '../src/stores/session'
-import { ADMIN, VIEWER, fakeApi, session, status } from './fake-api'
+import { ADMIN, VIEWER, apiError, fakeApi, session, status } from './fake-api'
 
 function device(claimed: boolean, user: object | null, accepted = claimed) {
   return fakeApi({
@@ -33,6 +34,22 @@ describe('router', () => {
     device(true, null)
     expect(await landing('/account')).toBe('/login?next=/account')
     expect(await landing('/')).toBe('/login')
+  })
+
+  // Two calls can be answered 401 one after the other. The second arrives with the browser already on the login page,
+  // and a login redirect from there would name the login page itself in `next=`.
+  it.each(['/login', '/login?next=/account'])('leaves a visitor on %s where they are when a call answers 401 late', async (path) => {
+    fakeApi({
+      'GET /api/v1/setup/status': status(true),
+      'GET /api/v1/auth/session': session(true, null),
+      'GET /api/v1/system/device': apiError(401, 'unauthenticated', 'Log in to continue.'),
+    })
+    const router = createAppRouter(createMemoryHistory())
+    await router.push(path)
+    expect(router.currentRoute.value.fullPath).toBe(path)
+    await expect(api.GET('/api/v1/system/device')).rejects.toBeInstanceOf(ApiError)
+    await new Promise((resolve) => setTimeout(resolve, 50)) // a navigation the answer started would land by now
+    expect(router.currentRoute.value.fullPath).toBe(path)
   })
 
   it("keeps a viewer off the users page", async () => {

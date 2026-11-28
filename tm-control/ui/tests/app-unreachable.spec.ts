@@ -1,9 +1,12 @@
 // The page shown when the session can't be loaded (App.vue): the error and Try again, or, when nginx says an update is
 // switching, the notice that the device is updating and a page that keeps trying by itself.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useSession } from '../src/stores/session'
-import { ADMIN, apiError, counts, fakeApi, report, session, status } from './fake-api'
+import { reloadPage } from '../src/reload'
+import { ADMIN, apiError, fakeApi, session, status } from './fake-api'
 import { mountApp } from './mount'
+
+// A jsdom page can't be reloaded or spied on; the app reloads through this one function
+vi.mock('../src/reload', () => ({ reloadPage: vi.fn() }))
 
 const SWITCH = 'GET /update-switching'
 const down = apiError(502, 'x', 'The device answered with an error (HTTP 502).')
@@ -21,6 +24,7 @@ const sessionAsks = (api: ReturnType<typeof fakeApi>) => api.sent.filter((r) => 
 
 describe('the page for a control app that is not answering', () => {
   beforeEach(() => {
+    vi.mocked(reloadPage).mockClear()
     vi.useFakeTimers()
     document.body.replaceChildren()
   })
@@ -35,8 +39,9 @@ describe('the page for a control app that is not answering', () => {
     expect(wrapper.text()).not.toContain("The control app isn't answering")
     expect(wrapper.findAll('button')).toHaveLength(0)
     expect(asked(api)).toHaveLength(1)
-    // not through the API client: no cache, a plain fetch of the path
-    expect(api.fetch.mock.calls.find(([r]) => String(r instanceof Request ? r.url : r).endsWith('/update-switching'))).toBeTruthy()
+    // not through the API client: a plain fetch of the path, which no cache may answer
+    const [, options] = api.fetch.mock.calls.find(([r]) => String(r instanceof Request ? r.url : r).endsWith('/update-switching'))!
+    expect(options).toMatchObject({ cache: 'no-store' })
 
     const before = sessionAsks(api).length
     await vi.advanceTimersByTimeAsync(9_999)
@@ -63,30 +68,33 @@ describe('the page for a control app that is not answering', () => {
     }
   })
 
-  it('loads the app once the session answers again', async () => {
+  it('reloads the page once when the session answers, and stays the updating page until the browser has', async () => {
     let up = false
     const api = fakeApi({
       'GET /api/v1/setup/status': (() => (up ? Response.json(status(true)) : down)) as never,
       'GET /api/v1/auth/session': (() => (up ? Response.json(session(true, ADMIN)) : down)) as never,
       [SWITCH]: new Response(null, { status: 204 }),
-      'GET /api/v1/system/device': { hostname: 'tm-01', serial: '1', tm_version: '0.8.1', time: '2026-11-28T10:00:00Z', apps: [] },
     })
-    const { wrapper, router } = await mountApp('/')
+    const { wrapper } = await mountApp('/')
     expect(wrapper.find('h1').text()).toBe('The device is updating')
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(reloadPage).not.toHaveBeenCalled() // still down
 
     up = true
     await vi.advanceTimersByTimeAsync(10_000)
-    expect(useSession().loaded).toBe(true)
-    expect(wrapper.text()).not.toContain('The device is updating')
-    expect(wrapper.text()).toContain('tm-01')
-    expect(router.currentRoute.value.path).toBe('/')
+    expect(reloadPage).toHaveBeenCalledTimes(1)
+    // The reload is stubbed, so the page is still here: it says what it said, and nothing behind it has started
+    expect(wrapper.find('h1').text()).toBe('The device is updating')
+    expect(api.sent.filter((r) => r.path === '/api/v1/system/device')).toHaveLength(0)
 
     const after = sessionAsks(api).length
     await vi.advanceTimersByTimeAsync(60_000)
     expect(sessionAsks(api)).toHaveLength(after) // it stopped trying
+    expect(reloadPage).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('h1').text()).toBe('The device is updating')
   })
 
-  it('sends a visitor without a session to the login page once the device answers', async () => {
+  it('does not change the address in the bar itself', async () => {
     let up = false
     fakeApi({
       'GET /api/v1/setup/status': (() => (up ? Response.json(status(true)) : down)) as never,
@@ -96,53 +104,8 @@ describe('the page for a control app that is not answering', () => {
     const { router } = await mountApp('/account')
     up = true
     await vi.advanceTimersByTimeAsync(10_000)
-    await vi.advanceTimersByTimeAsync(100) // the navigation the guard sends
-    expect(router.currentRoute.value.fullPath).toBe('/login?next=/account')
-  })
-
-  // The pages behind the login answer 401 to a visitor with no session, a moment after they ask. A page that mounts
-  // before the guard has sent the visitor away gets those answers on the login page, and each would be another
-  // redirect that names the page it is on, nesting `next=`.
-  it('sends a visitor who opened / to the login page once, with no next= nested in it', async () => {
-    let up = true
-    const unauthenticated = () =>
-      new Promise<Response>((resolve) => setTimeout(() => resolve(apiError(401, 'unauthenticated', 'Log in to continue.')), 200))
-    fakeApi({
-      'GET /api/v1/setup/status': (() => (up ? Response.json(status(true)) : down)) as never,
-      'GET /api/v1/auth/session': (() => (up ? Response.json(session(true, null)) : down)) as never,
-      [SWITCH]: new Response(null, { status: 204 }),
-      'GET /api/v1/system/device': unauthenticated as never,
-      'GET /api/v1/status': unauthenticated as never,
-      'GET /api/v1/update/notice': unauthenticated as never,
-    })
-    // What a visitor with no session gets by opening / on a device that answers
-    const normal = (await mountApp('/')).router.currentRoute.value.fullPath
-    up = false
-
-    document.body.replaceChildren()
-    const { router } = await mountApp('/')
-    expect(router.currentRoute.value.fullPath).toBe('/') // not guarded: the session never loaded
-    up = true
-    await vi.advanceTimersByTimeAsync(10_000)
-    await vi.advanceTimersByTimeAsync(1_000) // the navigation, and the 401s that come after it
-    expect(router.currentRoute.value.fullPath).toBe(normal)
-    expect(normal).toBe('/login')
-  })
-
-  it('leaves a signed-in user on the deep page they opened', async () => {
-    let up = false
-    const api = fakeApi({
-      'GET /api/v1/setup/status': (() => (up ? Response.json(status(true)) : down)) as never,
-      'GET /api/v1/auth/session': (() => (up ? Response.json(session(true, ADMIN)) : down)) as never,
-      [SWITCH]: new Response(null, { status: 204 }),
-      'GET /api/v1/status': report([counts(9, 0, 0, 0)]),
-    })
-    const { router, wrapper } = await mountApp('/status')
-    up = true
-    await vi.advanceTimersByTimeAsync(10_000)
     await vi.advanceTimersByTimeAsync(1_000)
-    expect(router.currentRoute.value.fullPath).toBe('/status')
-    expect(wrapper.text()).not.toContain('The device is updating')
-    expect(api.sent.filter((r) => r.path === '/api/v1/status').length).toBeGreaterThan(0)
+    expect(reloadPage).toHaveBeenCalledTimes(1)
+    expect(router.currentRoute.value.fullPath).toBe('/account') // the reload starts the router's guard afresh
   })
 })

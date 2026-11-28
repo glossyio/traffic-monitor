@@ -6,15 +6,15 @@
 <script setup lang="ts">
 import { mdiAccountOutline, mdiLogout } from '@mdi/js'
 import { computed, onBeforeUnmount, ref, watch, watchEffect } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import { MODULES } from './modules'
+import { reloadPage } from './reload'
 import { useSession } from './stores/session'
 import { pageTitle } from './title'
 
 const session = useSession()
 const route = useRoute()
-const router = useRouter()
 const { smAndDown } = useDisplay()
 
 const drawer = ref<boolean | null>(null) // null: open on wide screens, closed on narrow ones
@@ -22,10 +22,14 @@ const navItems = computed(() =>
   MODULES.flatMap((module) => module.nav).filter((item) => !item.adminOnly || session.isAdmin),
 )
 const roleName = computed(() => (session.isAdmin ? 'Administrator' : 'Viewer'))
-// True while the session can't be loaded, and, once it can again, until the router has sent the visitor where the
-// session leads (see the retry below), so no page mounts and asks for data before that
-const settling = ref(false)
-const unreachable = computed(() => (!session.loaded && session.loadError !== '') || settling.value)
+// True while the session can't be loaded, and, once it can again, until the browser has reloaded the page (see the
+// retry below), so no page mounts and asks for data before that. `asking` holds the page while a try is under way, so
+// a try that succeeds never shows the app for a moment before the reload.
+const asking = ref(false)
+const reloading = ref(false)
+const unreachable = computed(
+  () => (!session.loaded && session.loadError !== '') || asking.value || reloading.value,
+)
 
 // The page's name for the tab: its own title, or else its entry in the menu. Setup, login, and the license pages stand
 // alone but still name the unit; only the error page, with no answer to take the name from, says "Traffic Monitor".
@@ -39,7 +43,9 @@ watchEffect(() => {
 
 // While an update switches, nginx answers /update-switching (204) with no help from the control app, which is stopped
 // for those minutes. Asked once when the page can't load the session; on a 204 the page says the device is updating,
-// drops the error and the button, and tries the session again by itself until it loads, then starts the app afresh.
+// drops the error and the button, and asks for the session again by itself, one try at a time. When it answers, the
+// page reloads: a tab opened during the switch can hold the page of the version before, and a reload gets the new
+// one and runs the router's guard from a fresh start. The "updating" page stays until the browser has done that.
 // Any other answer, or none, leaves the error page as it is.
 const SWITCH_RETRY_MS = 10_000
 const updating = ref(false)
@@ -69,18 +75,16 @@ watch(
     if (!(await switching()) || !unreachable.value) return
     updating.value = true
     retry ??= setInterval(async () => {
-      if (settling.value) return // the last try is still going
-      settling.value = true
+      if (asking.value || reloading.value) return // the last try is still going, or the page is already reloading
+      asking.value = true
       try {
         await session.refresh()
         if (!session.loaded) return
-        // The guard didn't run for a session that wasn't there: run it now, for where this address leads. The page
-        // stays the "updating" one until it has, because a page behind the login that mounted first would ask for
-        // data, get 401s, and send the visitor to the login page again from the login page.
-        const { path, query, hash } = router.currentRoute.value
-        await router.replace({ path, query, hash, force: true })
+        reloading.value = true
+        stopRetrying()
+        reloadPage()
       } finally {
-        settling.value = false
+        asking.value = false
       }
     }, SWITCH_RETRY_MS)
   },
@@ -94,7 +98,7 @@ function logOut() {
 }
 
 function reload() {
-  window.location.reload()
+  reloadPage()
 }
 </script>
 
