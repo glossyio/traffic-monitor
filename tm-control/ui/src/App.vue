@@ -5,8 +5,8 @@
 -->
 <script setup lang="ts">
 import { mdiAccountOutline, mdiLogout } from '@mdi/js'
-import { computed, ref, watchEffect } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, onBeforeUnmount, ref, watch, watchEffect } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import { MODULES } from './modules'
 import { useSession } from './stores/session'
@@ -14,6 +14,7 @@ import { pageTitle } from './title'
 
 const session = useSession()
 const route = useRoute()
+const router = useRouter()
 const { smAndDown } = useDisplay()
 
 const drawer = ref<boolean | null>(null) // null: open on wide screens, closed on narrow ones
@@ -32,6 +33,49 @@ const pageName = computed(
 watchEffect(() => {
   document.title = pageTitle(session.hostname, pageName.value)
 })
+
+// While an update switches, nginx answers /update-switching (204) with no help from the control app, which is stopped
+// for those minutes. Asked once when the page can't load the session; on a 204 the page says the device is updating,
+// drops the error and the button, and tries the session again by itself until it loads, then starts the app afresh.
+// Any other answer, or none, leaves the error page as it is.
+const SWITCH_RETRY_MS = 10_000
+const updating = ref(false)
+let retry: ReturnType<typeof setInterval> | undefined
+
+function stopRetrying() {
+  clearInterval(retry)
+  retry = undefined
+}
+
+async function switching(): Promise<boolean> {
+  try {
+    return (await fetch('/update-switching', { cache: 'no-store' })).status === 204
+  } catch {
+    return false
+  }
+}
+
+watch(
+  unreachable,
+  async (down) => {
+    if (!down) {
+      updating.value = false
+      stopRetrying()
+      return
+    }
+    if (!(await switching()) || !unreachable.value) return
+    updating.value = true
+    retry ??= setInterval(async () => {
+      await session.refresh()
+      if (!session.loaded) return
+      // The guard didn't run for a session that wasn't there: run it again now, for where this address leads
+      const { path, query, hash } = router.currentRoute.value
+      await router.replace({ path, query, hash, force: true })
+    }, SWITCH_RETRY_MS)
+  },
+  { immediate: true },
+)
+onBeforeUnmount(stopRetrying)
 
 function logOut() {
   // The server ends the session and redirects to /login; the full page load starts the app afresh.
@@ -56,9 +100,18 @@ function reload() {
               <template v-else>Traffic Monitor</template>
             </p>
             <template v-if="unreachable">
-              <h1 class="text-h5 text-primary mb-4">The control app isn't answering</h1>
-              <v-alert type="error" class="mb-6">{{ session.loadError }}</v-alert>
-              <v-btn color="primary" size="large" @click="reload">Try again</v-btn>
+              <template v-if="updating">
+                <h1 class="text-h5 text-primary mb-4">The device is updating</h1>
+                <v-alert type="info">
+                  The device stops answering for a few minutes while an update switches to the new version. This page
+                  keeps trying and opens the app when the device answers.
+                </v-alert>
+              </template>
+              <template v-else>
+                <h1 class="text-h5 text-primary mb-4">The control app isn't answering</h1>
+                <v-alert type="error" class="mb-6">{{ session.loadError }}</v-alert>
+                <v-btn color="primary" size="large" @click="reload">Try again</v-btn>
+              </template>
             </template>
             <router-view v-else />
           </v-sheet>

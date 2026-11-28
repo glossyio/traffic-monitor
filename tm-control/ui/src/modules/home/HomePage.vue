@@ -1,7 +1,7 @@
 <!--
-  The home page: a line about a Wi-Fi join in progress, for an admin, then the device card, with the Status page's
-  verdict as a link to it, then a tile for each app the device has. Viewers get only the apps everyone may use; the
-  API leaves the admin-only ones out for them.
+  The home page: a line about a software update, for everyone, and one about a Wi-Fi join in progress, for an admin;
+  then the device card, with the Status page's verdict as a link to it, then a tile for each app the device has.
+  Viewers get only the apps everyone may use; the API leaves the admin-only ones out for them.
 -->
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
@@ -9,6 +9,7 @@ import { api, messageOf } from '../../api/client'
 import type { Device, DeviceApp } from '../../api/types'
 import JoinBanner from '../../components/JoinBanner.vue'
 import StatusCard from '../../components/StatusCard.vue'
+import UpdateBanner from '../../components/UpdateBanner.vue'
 import { MARKS, verdict } from '../../components/status'
 import { appDetails, appHref } from './apps'
 
@@ -85,6 +86,7 @@ onMounted(() => {
     <v-progress-linear v-else-if="!device" indeterminate color="primary" />
 
     <template v-if="device">
+      <UpdateBanner />
       <JoinBanner />
       <StatusCard :title="device.hostname" :subtitle="`Traffic Monitor ${device.tm_version}`" :items="facts">
         <div v-if="health" class="d-flex align-center ga-2 mt-4">

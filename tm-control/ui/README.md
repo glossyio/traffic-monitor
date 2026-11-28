@@ -304,6 +304,37 @@ Home (desktop; on a phone the drawer hides behind the menu button and the tiles 
 Account: the username and role, then "Change your password", then "Log out everywhere". Users: who can view the
 data, an "Add a viewer" form, and the list of accounts, each viewer with a menu to set a new password or remove them.
 
+Above the device card the home page can show up to two lines, both a plain `v-alert` with a "See it" link at the end,
+the Wi-Fi join's (admins only, `JoinBanner.vue`) below the software update's (`UpdateBanner.vue`, everyone):
+
+```text
++------------------------------------+
+| (i) An update to 0.8.1 is running. |  info while it runs
+|     The device stops answering     |
+|     for a few minutes while it     |
+|     switches.            [See it]  |  admins only: to /update
++------------------------------------+
+| (v) Updated to 0.8.1 2 hours ago.  |  success for a day after an update
++------------------------------------+  ends, then nothing; the other
+                                          endings are warnings
+```
+
+The update line is the only thing a viewer is told about an update, so that a person who opens the home page while
+the device is switching knows why it goes quiet. A viewer sees the line and no link, because the Software update page
+is for admins. The words are `noticeLine` in `modules/update/words.ts`: the version, else `commit` and the first
+seven characters, else nothing. The control app decides how long an ending is shown (a day). The banner asks when the
+home page loads and every 10 seconds while the update runs, works out "2 hours ago" again every minute, shows nothing
+when it can't read its first answer, and leaves its line alone when a later ask fails, because the device is expected to
+go quiet in the switch.
+
+The page shown when the session can't be loaded (`App.vue`: the control app is stopped, or the device is) is a column
+of its own with the red error and Try again. It asks nginx's `/update-switching` once, with a plain `fetch` (never the
+API client, which would send the question to the control app that isn't there). A 204 means an update is switching, and
+the page becomes "The device is updating": an info notice that the device stops answering for a few minutes and that
+the page keeps trying, no red error and no button, and the session is tried again every 10 seconds until it loads,
+when the router's guard runs again for the address in the bar, so a visitor with no session lands on the login page.
+Any other answer, or none, leaves the error page and Try again as they were.
+
 ### Copy
 
 - Name things as the operator knows them: the device, the setup code on the card, the system password (the Linux
@@ -2372,8 +2403,23 @@ update source, and the history with one row of each status. A Stable run to its 
 - The away notice and "You can close this page." were written in two places, and the ending's button chose what to do
   by its own label. Each is written once now, and the ending says with a flag whether its button finishes a switch.
 
+#### The home page's banner, and the page that isn't answered
+
+Checked in fake mode at 375 px, as an admin and as a viewer: no notice, a run under way, and the ending after it (the
+line changed by itself, with the page open), and a cut-off switch with the notice replaced. The "isn't answering" page
+was checked with the session's answers and `/update-switching` replaced, for 204 and for 404.
+
+- Kept as it looked: the update line is the same `v-alert` as the Wi-Fi join's, so the two read as one family, and at
+  375 px a four-line running notice still leaves the device card in the first screen.
+- "2 hours ago" is counted from the moment of the last answer and then once a minute, so a home page left open for a
+  day doesn't say "just now" about an update that ended yesterday.
+
 #### Defaults rejected
 
+- A banner for admins only: the viewer is the one who can't see the Software update page and has no other way to know
+  why the device goes quiet.
+- A "Try again" button on the "isn't answering" page while an update switches: the page already tries by itself, and a
+  button next to a red error says something is wrong.
 - A progress bar or percentage for the run: the stages take very different times (Build can take half an hour), so a
   bar would stall and jump. The list of stages says where it is.
 - A stepper (`v-stepper`) for the stages: its header doesn't fit 375 px, and a run's stages are a list that a later

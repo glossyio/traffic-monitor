@@ -495,6 +495,12 @@ export function updateState(changes: Partial<UpdateState> = {}): UpdateState {
   }
 }
 
+// GET /update/notice: what the home page's banner says. A run under way, by default.
+export type Notice = components['schemas']['Notice']
+export function updateNotice(changes: Partial<Notice> = {}): Notice {
+  return { status: 'running', version: '0.8.1', commit: '1234567', at: null, ...changes }
+}
+
 export function updateRun(changes: Partial<UpdateRun> = {}): UpdateRun {
   return {
     status: 'running',

@@ -11,6 +11,7 @@ export type UpdateLog = components['schemas']['UpdateLog']
 export type Notes = components['schemas']['Notes']
 export type PullRequest = components['schemas']['PullRequest']
 export type PastRun = components['schemas']['PastRun']
+export type Notice = components['schemas']['Notice']
 
 // A link the page draws only when the address is GitHub's: the backend builds these, and a page that gets another
 // one (an older or newer backend, a bad answer) shows the words with no link.

@@ -1,7 +1,7 @@
 // The home page's device card carries the Status page's verdict, as a link to it.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { appHref } from '../src/modules/home/apps'
-import { ADMIN, JOIN_COUNTDOWN, VIEWER, counts, joinState, json, report, signedIn } from './fake-api'
+import { ADMIN, JOIN_COUNTDOWN, VIEWER, counts, joinState, json, report, signedIn, updateNotice } from './fake-api'
 import { mountApp } from './mount'
 
 const DEVICE = { hostname: 'tm-fake', serial: '0000000012345678', tm_version: '0.8.0', time: '2026-10-28T14:32:00-07:00', apps: [] }
@@ -127,5 +127,33 @@ describe('the home page', () => {
     const { wrapper } = await mountApp('/')
     expect(wrapper.text()).toContain('tm-fake')
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  })
+})
+
+describe('the home page and the update notice', () => {
+  beforeEach(() => {
+    vi.useRealTimers()
+    document.body.replaceChildren()
+  })
+
+  it('asks for the update notice for a viewer too, and shows it above the device card', async () => {
+    const viewer = signedIn(VIEWER, { 'GET /api/v1/system/device': DEVICE, 'GET /api/v1/update/notice': updateNotice() })
+    const { wrapper } = await mountApp('/')
+    expect(viewer.sent.filter((r) => r.path === '/api/v1/update/notice')).toHaveLength(1)
+    expect(wrapper.find('[role="alert"]').text()).toContain('An update to 0.8.1 is running.')
+    expect(wrapper.find('[role="alert"] a').exists()).toBe(false)
+    const page = wrapper.find('main').html()
+    expect(page.indexOf('An update to 0.8.1')).toBeLessThan(page.indexOf('tm-fake'))
+  })
+
+  it('puts the update line above the Wi-Fi join line', async () => {
+    signedIn(ADMIN, {
+      'GET /api/v1/system/device': DEVICE,
+      'GET /api/v1/update/notice': updateNotice(),
+      'GET /api/v1/network/join': JOIN_COUNTDOWN,
+    })
+    const { wrapper } = await mountApp('/')
+    const page = wrapper.find('main').html()
+    expect(page.indexOf('An update to 0.8.1')).toBeLessThan(page.indexOf('Neighbour works'))
   })
 })
