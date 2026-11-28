@@ -17,10 +17,19 @@ from tm_control.adapters import github
 from tm_control.adapters.github import GithubError
 
 BACKEND = Path(__file__).resolve().parent.parent
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
 REPO = "glossyio/traffic-monitor"
 COMMIT = "a" * 40
 OTHER = "b" * 40
+
+
+def commits_path(head=COMMIT, page=1):
+    return f"/repos/{REPO}/commits?sha={head}&per_page=100&page={page}"
+
+
+def entry(sha, message):
+    return {"sha": sha, "commit": {"message": message}}
 
 
 class Reply:
@@ -84,11 +93,13 @@ def test_only_api_github_com_is_ever_asked_and_only_over_https(ask):
         f"/repos/{REPO}/releases/latest": Reply(body={"tag_name": "v1.2.3", "published_at": "2026-01-01T00:00:00Z"}),
         f"/repos/{REPO}/commits/dev": Reply(body=COMMIT.encode()),
         f"/repos/{REPO}/compare/{COMMIT}...{OTHER}?per_page=1&page=2": Reply(body={"status": "ahead", "ahead_by": 3}),
+        commits_path(): Reply(body=[]),
     })
     github.latest_release(REPO)
     github.commit_id(REPO, "dev")
     github.compare(REPO, COMMIT, OTHER)
-    assert len(opener.requests) == 3
+    github.commits(REPO, COMMIT, 1)
+    assert len(opener.requests) == 4
     for request in opener.requests:
         parts = urllib.parse.urlsplit(request.full_url)
         assert (parts.scheme, parts.netloc) == ("https", "api.github.com")
@@ -147,15 +158,40 @@ def test_a_rate_limit_carries_its_wait(ask, monkeypatch):
     assert (error.value.kind, error.value.retry_after) == ("rate_limited", 0)
 
 
-def test_a_rate_limit_without_a_reset_has_no_wait(ask):
-    ask({f"/repos/{REPO}/commits/dev": Reply(429)})
+@pytest.mark.parametrize(("code", "headers", "wait"), [
+    (403, {"retry-after": "30"}, 30), (429, {"retry-after": "45"}, 45), (429, {}, None),
+    (403, {"x-ratelimit-remaining": "0", "x-ratelimit-reset": "1120"}, 120),
+    (403, {"retry-after": "soon"}, None),
+])
+def test_both_kinds_of_rate_limit_say_wait(ask, monkeypatch, code, headers, wait):
+    # The hourly limit leaves nothing remaining; the second limit, on bursts, is a 403 or a 429 with retry-after.
+    monkeypatch.setattr(github, "_clock", lambda: 1000.0)
+    ask({f"/repos/{REPO}/commits/dev": Reply(code, headers=headers)})
     with pytest.raises(GithubError) as error:
         github.commit_id(REPO, "dev")
-    assert (error.value.kind, error.value.retry_after) == ("rate_limited", None)
+    assert (error.value.kind, error.value.retry_after) == ("rate_limited", wait)
 
 
-def test_a_403_that_is_not_a_rate_limit_is_refused(ask):
-    ask({f"/repos/{REPO}/commits/dev": Reply(403, headers={"x-ratelimit-remaining": "12"})})
+def test_retry_after_comes_before_the_reset(ask, monkeypatch):
+    monkeypatch.setattr(github, "_clock", lambda: 1000.0)
+    limited = {"Retry-After": "30", "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "1120"}
+    ask({f"/repos/{REPO}/commits/dev": Reply(403, headers=limited)})
+    with pytest.raises(GithubError) as error:
+        github.commit_id(REPO, "dev")
+    assert (error.value.kind, error.value.retry_after) == ("rate_limited", 30)
+
+
+@pytest.mark.parametrize("value", ["", "+30", "-5", "30.5", "3e1", "1" * 10, "1" * 5000, "\u0663\u0660"])
+def test_a_retry_after_that_is_not_plain_digits_falls_back_to_the_reset(ask, monkeypatch, value):
+    monkeypatch.setattr(github, "_clock", lambda: 1000.0)
+    ask({f"/repos/{REPO}/commits/dev": Reply(403, headers={"retry-after": value, "x-ratelimit-reset": "1120"})})
+    with pytest.raises(GithubError) as error:
+        github.commit_id(REPO, "dev")
+    assert (error.value.kind, error.value.retry_after) == ("rate_limited", 120)
+
+
+def test_a_403_that_is_no_rate_limit_is_still_refused(ask):
+    ask({f"/repos/{REPO}/commits/dev": Reply(403, headers={"x-ratelimit-remaining": "57"})})
     with pytest.raises(GithubError) as error:
         github.commit_id(REPO, "dev")
     assert error.value.kind == "refused"
@@ -193,7 +229,7 @@ def test_an_etag_is_sent_back_and_a_304_gives_the_kept_answer(ask):
     assert "If-none-match" not in opener.requests[0].headers
     opener.table[path] = Reply(304, headers={"ETag": 'W/"abc"'})
     second = github.latest_release(REPO)
-    assert second == first == {"tag": "v1.2.3", "published_at": "2026-01-01T00:00:00Z"}
+    assert second == first == {"tag": "v1.2.3", "published_at": "2026-01-01T00:00:00Z", "body": ""}
     assert opener.requests[1].get_header("If-none-match") == 'W/"abc"'
 
 
@@ -251,7 +287,7 @@ def test_the_commit_id_is_asked_for_as_text_and_must_be_an_id(ask):
 def test_a_repo_of_another_form_never_reaches_the_address(ask, repo):
     opener = ask({})
     for call in (lambda: github.latest_release(repo), lambda: github.commit_id(repo, "dev"),
-                 lambda: github.compare(repo, COMMIT, OTHER)):
+                 lambda: github.compare(repo, COMMIT, OTHER), lambda: github.commits(repo, COMMIT, 1)):
         with pytest.raises(GithubError) as error:
             call()
         assert error.value.kind == "refused"
@@ -312,7 +348,145 @@ def test_a_release_answer_of_another_shape_is_refused(ask, body):
 
 def test_a_release_without_a_date_has_none(ask):
     ask({f"/repos/{REPO}/releases/latest": Reply(body={"tag_name": "v1.2.3", "published_at": None})})
-    assert github.latest_release(REPO) == {"tag": "v1.2.3", "published_at": None}
+    assert github.latest_release(REPO) == {"tag": "v1.2.3", "published_at": None, "body": ""}
+
+
+def test_the_latest_release_carries_its_notes(ask):
+    recorded = (FIXTURES / "github_release_latest.json").read_bytes()
+    opener = ask({f"/repos/{REPO}/releases/latest": Reply(body=recorded)})
+    notes = json.loads(recorded)["body"]
+    assert notes.startswith("The documentation at docs.trafficmonitor.ai")
+    assert github.latest_release(REPO) == {"tag": "v0.7.1", "published_at": "2026-10-26T00:18:06Z", "body": notes}
+    assert len(opener.requests) == 1
+
+
+@pytest.mark.parametrize(("body", "kept"), [(None, ""), ("", ""), ("## What's new", "## What's new")])
+def test_a_release_with_no_notes_has_empty_text(ask, body, kept):
+    ask({f"/repos/{REPO}/releases/latest": Reply(body={"tag_name": "v1.2.3", "published_at": None, "body": body})})
+    assert github.latest_release(REPO)["body"] == kept
+
+
+@pytest.mark.parametrize("body", [5, ["x"], {"a": 1}, True])
+def test_notes_of_another_type_are_refused(ask, body):
+    ask({f"/repos/{REPO}/releases/latest": Reply(body={"tag_name": "v1.2.3", "body": body})})
+    with pytest.raises(GithubError) as error:
+        github.latest_release(REPO)
+    assert error.value.kind == "refused"
+
+
+def test_a_page_of_commits_is_asked_for_by_commit_id_and_page(ask):
+    opener = ask({commits_path(COMMIT, 2): Reply(body=[entry(OTHER, "m")])})
+    assert github.commits(REPO, COMMIT, 2) == [{"sha": OTHER, "message": "m"}]
+    address = opener.requests[0].full_url
+    assert address == f"https://api.github.com/repos/{REPO}/commits?sha={COMMIT}&per_page=100&page=2"
+    assert opener.requests[0].get_header("Accept") == "application/vnd.github+json"
+    assert github.COMMITS_PER_PAGE == 100
+
+
+def test_a_page_of_commits_gives_ids_and_messages_newest_first(ask):
+    recorded = (FIXTURES / "github_commits_page.json").read_bytes()
+    listed = json.loads(recorded)
+    head = listed[0]["sha"]
+    ask({commits_path(head): Reply(body=recorded)})
+    found = github.commits(REPO, head, 1)
+    assert found == [{"sha": item["sha"], "message": item["commit"]["message"]} for item in listed]
+    assert [item["message"].split("\n")[0] for item in found] == [
+        "Merge pull request #390 from glossyio/feature/update-job-and-page/378",
+        "Merge dev into the update job and page branch",
+        "Merge pull request #388 from glossyio/feature/radar-aim-records/380",
+        "Name the right contract test, and tighten two small things after the update fixes",
+    ]
+
+
+@pytest.mark.parametrize("head", ["dev", "v0.8.1", "abc", "5" * 39, "5" * 40 + "&x=1", None, 5])
+def test_a_head_that_is_not_a_commit_id_never_reaches_the_address(ask, head):
+    opener = ask({})
+    with pytest.raises(GithubError) as error:
+        github.commits(REPO, head, 1)
+    assert error.value.kind == "refused"
+    assert opener.requests == []
+
+
+@pytest.mark.parametrize("page", [0, 11, -1, "2", 1.5, True, None])
+def test_a_page_number_outside_one_to_ten_never_reaches_the_address(ask, page):
+    opener = ask({})
+    with pytest.raises(GithubError) as error:
+        github.commits(REPO, COMMIT, page)
+    assert error.value.kind == "refused"
+    assert opener.requests == []
+
+
+def test_pages_one_to_ten_can_be_asked_for(ask):
+    opener = ask({commits_path(COMMIT, page): Reply(body=[]) for page in range(1, 11)})
+    for page in range(1, 11):
+        assert github.commits(REPO, COMMIT, page) == []
+    assert len(opener.requests) == 10
+
+
+GOOD = '{"sha": "' + "5" * 40 + '", "commit": {"message": "m"}}'
+
+
+@pytest.mark.parametrize("answer", [
+    '{}', '"x"', '[5]', '[{"sha": "abc", "commit": {"message": "m"}}]', '[{"sha": "' + "5" * 40 + '"}]',
+    '[{"sha": "' + "5" * 40 + '", "commit": {"message": 5}}]',
+    '[{"sha": "' + "A" * 40 + '", "commit": {"message": "m"}}]',
+    '[{"sha": 5, "commit": {"message": "m"}}]', '[{"sha": "' + "5" * 40 + '", "commit": "m"}]',
+    '[{"sha": "' + "5" * 40 + '", "commit": {"message": null}}]', "[" + GOOD + ", 5]", "null", "not json",
+])
+def test_commits_of_another_shape_are_refused(ask, answer):
+    ask({commits_path(): Reply(body=answer.encode())})
+    with pytest.raises(GithubError) as error:
+        github.commits(REPO, COMMIT, 1)
+    assert error.value.kind == "refused"
+
+
+def test_more_commits_than_were_asked_for_are_refused(ask):
+    ask({commits_path(): Reply(body=[entry(f"{n:040x}", "m") for n in range(101)])})
+    with pytest.raises(GithubError) as error:
+        github.commits(REPO, COMMIT, 1)
+    assert error.value.kind == "refused"
+
+
+def test_a_full_page_is_an_answer(ask):
+    ask({commits_path(): Reply(body=[entry(f"{n:040x}", "m") for n in range(100)])})
+    assert len(github.commits(REPO, COMMIT, 1)) == 100
+
+
+def test_a_long_message_is_cut_to_a_thousand_characters(ask):
+    ask({commits_path(): Reply(body=[entry(OTHER, "\u00e9" * 1500), entry(COMMIT, "x" * 1000)])})
+    found = github.commits(REPO, COMMIT, 1)
+    assert [item["message"] for item in found] == ["\u00e9" * 1000, "x" * 1000]
+
+
+def test_an_empty_page_is_an_answer(ask):
+    ask({commits_path(): Reply(body=b"[]")})
+    assert github.commits(REPO, COMMIT, 1) == []
+
+
+def test_a_page_over_the_cap_is_refused(ask):
+    start, end = b'[{"sha": "' + COMMIT.encode() + b'", "commit": {"message": "', b'"}}]'
+    body = start + b"x" * (github.MAX_BODY + 1 - len(start) - len(end)) + end
+    assert len(body) == github.MAX_BODY + 1
+    ask({commits_path(): Reply(body=body)})
+    with pytest.raises(GithubError) as error:
+        github.commits(REPO, COMMIT, 1)
+    assert error.value.kind == "refused"
+
+
+def test_the_commits_request_identifies_nothing_but_the_program(ask):
+    opener = ask({commits_path(): Reply(body=[], headers={"ETag": '"e"'})})
+    github.commits(REPO, COMMIT, 1)
+    github.commits(REPO, COMMIT, 1)  # the second carries If-None-Match
+    names = [{name.lower(): value for name, value in request.header_items()} for request in opener.requests]
+    for sent in names:
+        assert set(sent) <= {"accept", "user-agent", "x-github-api-version", "if-none-match"}
+        assert {"accept", "user-agent", "x-github-api-version"} <= set(sent)
+        assert sent["user-agent"] == "traffic-monitor-update"
+        assert sent["x-github-api-version"] == "2022-11-28"
+    assert "if-none-match" not in names[0] and names[1]["if-none-match"] == '"e"'
+    for request in opener.requests:
+        assert request.data is None and request.get_method() == "GET"
+    assert set(opener.timeouts) == {10}
 
 
 def test_the_adapter_can_be_the_first_thing_imported():

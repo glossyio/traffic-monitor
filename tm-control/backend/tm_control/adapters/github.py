@@ -20,13 +20,17 @@ from ..core.repository import is_repo
 HOST = "api.github.com"
 TIMEOUT = 10  # seconds for the connection and for each read
 MAX_BODY = 1_048_576  # bytes; a longer answer is refused
+COMMITS_PER_PAGE = 100  # a recorded page of 100 was about 400 KB, well under MAX_BODY
 
 _USER_AGENT = "traffic-monitor-update"
 _API_VERSION = "2022-11-28"
 _COMMIT = re.compile(r"[0-9a-f]{40}")
 _REF = re.compile(r"dev|[0-9a-f]{40}|v[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}")
 _STATUSES = ("ahead", "behind", "identical", "diverged")
-_KEPT_MAX = 32  # paths whose answers are kept; the app asks about a handful
+_PAGES_MAX = 10  # the furthest page of commits that may be asked for
+_MESSAGE_MAX = 1_000  # characters of a commit's message that are kept
+_SECONDS = re.compile(r"[0-9]{1,9}")  # a retry-after this module takes as its wait
+_KEPT_MAX = 32  # paths whose answers are kept; a check asks about a handful, a page of commits (~400 KB) the biggest
 
 
 class GithubError(Exception):
@@ -77,10 +81,17 @@ def _read(response) -> bytes:
 
 
 def _rate_limited(code: int, headers: dict[str, str]) -> GithubError | None:
-    if code == 403 and headers.get("x-ratelimit-remaining") != "0":
+    """A 429, or a 403 with nothing remaining (the hourly limit) or with a retry-after (the limit on bursts).
+
+    The wait is retry-after when it is plain digits, else the time to x-ratelimit-reset, else unknown.
+    """
+    if code == 403 and headers.get("x-ratelimit-remaining") != "0" and "retry-after" not in headers:
         return None
     if code not in (403, 429):
         return None
+    retry_after = headers.get("retry-after", "")
+    if _SECONDS.fullmatch(retry_after):
+        return GithubError("rate_limited", int(retry_after))
     wait = None
     try:
         wait = max(0, int(int(headers["x-ratelimit-reset"]) - _clock()))
@@ -150,14 +161,22 @@ def _ref(ref: str) -> str:
 
 
 def latest_release(repo: str) -> dict:
-    """{"tag": str, "published_at": str | None} for the repository's latest release."""
+    """{"tag": str, "published_at": str | None, "body": str} for the repository's latest release.
+
+    body is the release's notes as GitHub holds them, "" when it has none.
+    """
     data = _json(f"/repos/{_repo(repo)}/releases/latest")
     if not isinstance(data, dict) or not isinstance(data.get("tag_name"), str):
         raise GithubError("refused")
     published = data.get("published_at")
     if published is not None and not isinstance(published, str):
         raise GithubError("refused")
-    return {"tag": data["tag_name"], "published_at": published}
+    body = data.get("body")
+    if body is None:
+        body = ""
+    if not isinstance(body, str):
+        raise GithubError("refused")
+    return {"tag": data["tag_name"], "published_at": published, "body": body}
 
 
 def commit_id(repo: str, ref: str) -> str:
@@ -181,3 +200,27 @@ def compare(repo: str, base: str, head: str) -> dict:
     if isinstance(ahead_by, bool) or not isinstance(ahead_by, int) or ahead_by < 0:
         raise GithubError("refused")
     return {"status": data["status"], "ahead_by": ahead_by}
+
+
+def commits(repo: str, head: str, page: int) -> list[dict]:
+    """[{"sha": str, "message": str}]: one page of head's history, newest first.
+
+    head is a commit id, never a branch, so the list is of the commit that was offered. page is 1 to 10, of
+    COMMITS_PER_PAGE each. Each message is cut to 1 000 characters.
+    """
+    if not isinstance(head, str) or not _COMMIT.fullmatch(head):
+        raise GithubError("refused")
+    if isinstance(page, bool) or not isinstance(page, int) or not 1 <= page <= _PAGES_MAX:
+        raise GithubError("refused")
+    data = _json(f"/repos/{_repo(repo)}/commits?sha={head}&per_page={COMMITS_PER_PAGE}&page={page}")
+    if not isinstance(data, list) or len(data) > COMMITS_PER_PAGE:
+        raise GithubError("refused")
+    found = []
+    for item in data:
+        commit = item.get("commit") if isinstance(item, dict) else None
+        message = commit.get("message") if isinstance(commit, dict) else None
+        sha = item.get("sha") if isinstance(item, dict) else None
+        if not isinstance(sha, str) or not _COMMIT.fullmatch(sha) or not isinstance(message, str):
+            raise GithubError("refused")
+        found.append({"sha": sha, "message": message[:_MESSAGE_MAX]})
+    return found

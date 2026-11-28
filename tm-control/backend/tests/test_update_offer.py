@@ -16,7 +16,9 @@ NOW = datetime(2026, 11, 26, 12, 30, 5, tzinfo=timezone.utc)
 
 class FakeGithub:
     def __init__(self, release=None, commits=None, compares=None):
-        self.release = release if release is not None else {"tag": "v1.2.3", "published_at": "2026-11-01T10:00:00Z"}
+        self.release = release if release is not None else {
+            "tag": "v1.2.3", "published_at": "2026-11-01T10:00:00Z", "body": "## What's new",
+        }
         self.commits = commits if commits is not None else {"v1.2.3": TARGET, "dev": TARGET}
         self.compares = compares if compares is not None else {}
         self.calls = []
@@ -131,7 +133,7 @@ def test_development_is_unknown_then(github):
 
 @pytest.mark.parametrize("tag", ["1.2.3", "v1.2", "v1.2.3-dev", "latest", "v1.2.3\n", "v1.2.3/../x", "v1.2.3.4", "V1.2.3", ""])
 def test_a_latest_release_with_another_kind_of_tag_is_refused(github, tag):
-    fake = github(release={"tag": tag, "published_at": None})
+    fake = github(release={"tag": tag, "published_at": None, "body": ""})
     with pytest.raises(GithubError) as error:
         check(REPO, INSTALLED, "1.0.0", "stable", NOW)
     assert error.value.kind == "refused"
