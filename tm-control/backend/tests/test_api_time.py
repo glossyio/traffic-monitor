@@ -161,11 +161,12 @@ def change(client, body):
 # Registration
 
 
-def test_the_time_module_comes_last_but_the_update_with_its_group():
-    assert [m.id for m in MODULES][-2:] == ["time", "update"]  # the update has no check group
+def test_the_time_module_comes_just_before_the_update_with_its_groups():
+    assert [m.id for m in MODULES][-2:] == ["time", "update"]
     assert [(g.id, g.title) for g in MODULES[-2].check_groups] == [("time", "Date and time")]
+    assert [(g.id, g.title) for g in MODULES[-1].check_groups] == [("update", "Software update")]
     groups = [group.id for module in MODULES for group in module.check_groups]
-    assert groups[-1] == "time"
+    assert groups[-2:] == ["time", "update"]
 
 
 # Reading
@@ -947,8 +948,8 @@ def test_device_client_reports_the_clock_without_running_timedatectl(device_clie
     monkeypatch.setattr("tm_control.adapters.systemd.run", lambda argv, **kwargs: CommandResult(1, "", "", False))
     login(device_client, *VIEWER)
     groups = device_client.get("/api/v1/status").json()["groups"]
-    assert groups[-1]["id"] == "time"
-    assert [(c["id"], c["status"]) for c in groups[-1]["checks"]] == [("time.plausible", "unknown")]
+    assert [g["id"] for g in groups[-2:]] == ["time", "update"]
+    assert [(c["id"], c["status"]) for c in groups[-2]["checks"]] == [("time.plausible", "unknown")]
 
 
 def test_fake_modes_diagnostics_clock_is_in_the_fake_clocks_zone():

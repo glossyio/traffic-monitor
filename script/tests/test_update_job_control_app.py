@@ -62,9 +62,11 @@ def the_request_the_router_writes(monkeypatch, channel, tag):
 
     memory = router_module.Memory()
     memory.offer = found
-    app_state = SimpleNamespace(fake_update=None, update_memory=memory, jobs=Jobs(), state=None,
+    app_state = SimpleNamespace(fake_update=None, update_memory=memory, jobs=Jobs(), state=None, settings=settings(),
                                 manifest=Manifest.model_validate_json(MANIFEST.read_text()))
     monkeypatch.setattr(router_module, "_read", lambda app_state: None)
+    monkeypatch.setattr(router_module, "before_start", lambda *args, **kwargs: [])  # the probes are not under test
+    monkeypatch.setattr(router_module.history, "newest", lambda state: [])  # nor is the history
     monkeypatch.setattr(router_module, "_now", lambda: NOW)
     monkeypatch.setattr(router_module, "Audit", lambda state: SimpleNamespace(record=lambda *args: None))
     body = router_module.StartRequest(channel=channel, commit=commit)

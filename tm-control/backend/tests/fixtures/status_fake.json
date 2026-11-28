@@ -321,6 +321,18 @@
                     }
                 }
             ]
+        },
+        {
+            "id": "update",
+            "title": "Software update",
+            "checks": [
+                {
+                    "id": "update.run",
+                    "title": "Software update",
+                    "status": "ok",
+                    "detail": "No update is running."
+                }
+            ]
         }
     ]
 }

@@ -24,7 +24,7 @@ def _add_user(con, username, role="admin"):
 def test_fresh_database_gets_every_migration(tmp_path):
     state = State(tmp_path / "state.sqlite")
     assert state.version() == 0
-    assert state.migrate() == len(MIGRATIONS) == state.version() == 8
+    assert state.migrate() == len(MIGRATIONS) == state.version() == 9
 
 
 def test_migrate_twice_changes_nothing(tmp_path):
@@ -257,7 +257,7 @@ def test_migration_seven_leaves_every_row_confirmed(tmp_path, monkeypatch):
         )
     con.close()
 
-    monkeypatch.setattr("tm_control.core.state.MIGRATIONS", MIGRATIONS)
+    monkeypatch.setattr("tm_control.core.state.MIGRATIONS", MIGRATIONS[:8])
     assert state.migrate() == 8
     con = state.connect()
     columns = [row["name"] for row in con.execute("PRAGMA table_info(survey_sensors)")]
@@ -281,7 +281,7 @@ def test_migration_8_adds_the_zone_and_keeps_every_place(tmp_path, monkeypatch):
         )
     con.close()
 
-    monkeypatch.setattr("tm_control.core.state.MIGRATIONS", MIGRATIONS)
+    monkeypatch.setattr("tm_control.core.state.MIGRATIONS", MIGRATIONS[:8])
     assert state.migrate() == 8
     con = state.connect()
     assert [row["name"] for row in con.execute("PRAGMA table_info(surveys)")][-1] == "timezone"
@@ -289,3 +289,31 @@ def test_migration_8_adds_the_zone_and_keeps_every_place(tmp_path, monkeypatch):
     assert (row["id"], row["description"], row["lat"], row["lon"], row["status"]) == (
         "0123abcd-si", "a note", 45.0, -122.0, "used")
     assert row["timezone"] is None
+
+
+def test_migration_9_adds_the_update_history_and_keeps_every_place(tmp_path, monkeypatch):
+    monkeypatch.setattr("tm_control.core.state.MIGRATIONS", MIGRATIONS[:8])
+    state = _migrated(tmp_path)
+    con = state.connect()
+    with con:
+        con.execute(
+            "INSERT INTO surveys (id, description, lat, lon, status, source, created_at, updated_at) "
+            "VALUES ('0123abcd-si', 'a note', 45.0, -122.0, 'used', 'ui', ?, ?)",
+            (NOW, NOW),
+        )
+    con.close()
+
+    monkeypatch.setattr("tm_control.core.state.MIGRATIONS", MIGRATIONS)
+    assert state.migrate() == 9
+    con = state.connect()
+    assert con.execute("SELECT count(*) FROM surveys").fetchone()[0] == 1
+    assert [row["name"] for row in con.execute("PRAGMA table_info(update_runs)")] == [
+        "run_id", "channel", "from_version", "from_commit", "to_version", "to_commit", "to_tag", "status", "reason",
+        "stage", "started_at", "ended_at", "restore_point", "recorded_at",
+    ]
+    with con:
+        con.execute("INSERT INTO update_runs (run_id, status, recorded_at) VALUES ('a', 'refused', ?)", (NOW,))
+    with pytest.raises(sqlite3.IntegrityError), con:
+        con.execute("INSERT INTO update_runs (run_id, status, recorded_at) VALUES ('b', 'running', ?)", (NOW,))
+    with pytest.raises(sqlite3.IntegrityError), con:
+        con.execute("INSERT INTO update_runs (run_id, status, recorded_at) VALUES ('a', 'ok', ?)", (NOW,))

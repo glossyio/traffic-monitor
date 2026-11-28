@@ -485,7 +485,7 @@ def test_diagnostics_sections(device_client, login, host):
     text = diagnostics(device_client).text
     headings = re.findall(r"^== (.+) ==$", text, re.MULTILINE)
     assert headings == ["Device", "Date and time", "Status", "Services", "Manifest", "Update state",
-                        "Update log (last 200 lines)"] + [
+                        "Update history", "Update log (last 200 lines)"] + [
         f"Journal: {unit} (last 50 lines)" for unit in UPDATE_UNITS + INSTALLED
     ]
     # tm-control.service once

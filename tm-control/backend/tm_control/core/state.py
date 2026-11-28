@@ -163,6 +163,19 @@ MIGRATIONS = [
     """
     ALTER TABLE surveys ADD COLUMN timezone TEXT;
     """,
+    # What became of each update the Software update page started or watched (issue #392): one row a run, kept to the
+    # newest fifty. Ids, versions, commit ids, codes, times, and the restore point's folder name; no path, no log text,
+    # nothing typed. `refused` is a start the job turned away, so it has a target and a reason and no run.
+    """
+    CREATE TABLE update_runs (
+        run_id TEXT PRIMARY KEY,
+        channel TEXT, from_version TEXT, from_commit TEXT, to_version TEXT, to_commit TEXT, to_tag TEXT,
+        status TEXT NOT NULL CHECK (status IN ('ok', 'failed', 'interrupted', 'cut_off', 'refused')),
+        reason TEXT, stage TEXT, started_at TEXT, ended_at TEXT,
+        restore_point TEXT,  -- the folder's name
+        recorded_at TEXT NOT NULL
+    );
+    """,
 ]
 
 

@@ -1590,6 +1590,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/update/notice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Notice
+         * @description That an update is running, was cut off, or ended within a day: for every signed-in user, from the run only.
+         */
+        get: operations["get_notice_api_v1_update_notice_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/update/check": {
         parameters: {
             query?: never;
@@ -2371,6 +2391,20 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** Notice */
+        Notice: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "ok" | "failed" | "interrupted" | "cut_off";
+            /** Version */
+            version: string | null;
+            /** Commit */
+            commit: string | null;
+            /** At */
+            at: string | null;
+        };
         /** NoticeOut */
         NoticeOut: {
             /** Version */
@@ -2424,6 +2458,38 @@ export interface components {
             current_password: string;
             /** New Password */
             new_password: string;
+        };
+        /** PastRun */
+        PastRun: {
+            /** Run Id */
+            run_id: string;
+            /** Channel */
+            channel: string | null;
+            /** From Version */
+            from_version: string | null;
+            /** From Commit */
+            from_commit: string | null;
+            /** To Version */
+            to_version: string | null;
+            /** To Commit */
+            to_commit: string | null;
+            /** To Tag */
+            to_tag: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "failed" | "interrupted" | "cut_off" | "refused";
+            /** Reason */
+            reason: string | null;
+            /** Stage */
+            stage: string | null;
+            /** Started At */
+            started_at: string | null;
+            /** Ended At */
+            ended_at: string | null;
+            /** Restore Point */
+            restore_point: string | null;
         };
         /** PlacesState */
         PlacesState: {
@@ -3075,6 +3141,8 @@ export interface components {
             retry: components["schemas"]["Target"] | null;
             /** Can Retry */
             can_retry: boolean;
+            /** History */
+            history: components["schemas"]["PastRun"][];
         };
         /** UseQueued */
         UseQueued: {
@@ -5538,6 +5606,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UpdateState"];
+                };
+            };
+        };
+    };
+    get_notice_api_v1_update_notice_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Notice"] | null;
                 };
             };
         };

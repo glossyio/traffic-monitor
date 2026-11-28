@@ -7,6 +7,7 @@ and reason codes pass through as text, so a code a later version adds still show
 
 import json
 import os
+from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
@@ -165,16 +166,41 @@ def _boot_id() -> str | None:
         return None
 
 
-def read(app_state) -> Run | None:
+def read_folder(update_dir: Path) -> Run | None:
     """The run to show now: the state file, the two units (as the network join's is read), the marker, and this boot."""
-    folder = app_state.settings.update_dir
     try:
-        marker = (folder / MARKER_FILE).is_file()
+        marker = (update_dir / MARKER_FILE).is_file()
     except OSError:
         marker = False
     return derive(
-        _state_file(folder / STATE_FILE),
+        _state_file(update_dir / STATE_FILE),
         unit_running=_running(JOB_UNIT) or _running(RESUME_UNIT),
         marker=marker,
         boot_id=_boot_id(),
     )
+
+
+def read(app_state) -> Run | None:
+    return read_folder(app_state.settings.update_dir)
+
+
+def when(text: object) -> datetime | None:
+    """A stage row's time as an aware datetime; None for anything that isn't an ISO time with an offset."""
+    if not isinstance(text, str):
+        return None
+    try:
+        found = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    return found if found.tzinfo is not None else None
+
+
+def last_stage_time(run: Run) -> str | None:
+    """The latest time any stage row of the run holds, as recorded; None when no row holds a time that reads."""
+    latest, text = None, None
+    for row in run.stages:
+        for candidate in (row.started_at, row.finished_at):
+            moment = when(candidate)
+            if moment is not None and (latest is None or moment > latest):
+                latest, text = moment, candidate
+    return text

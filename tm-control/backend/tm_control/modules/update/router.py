@@ -25,12 +25,15 @@ from tm_control.adapters.github import GithubError
 from tm_control.core.auth import Audit, User
 from tm_control.core.checks import Check
 from tm_control.core.errors import ApiError
-from tm_control.modules.auth.deps import require_admin
+from tm_control.modules.auth.deps import current_user, require_admin
 from tm_control.modules.system import diagnostics
-from tm_control.modules.update import logs
+from tm_control.modules.update import history, logs
+from tm_control.modules.update import notice as notices
 from tm_control.modules.update import offer as offers
 from tm_control.modules.update import run as runs
 from tm_control.modules.update.checks import before_start, blocks
+from tm_control.modules.update.history import PastRun
+from tm_control.modules.update.notice import Notice
 from tm_control.modules.update.offer import Offer
 from tm_control.modules.update.run import JOB_UNIT, RESUME_UNIT, Run
 from tm_control.modules.update.source import repo_of
@@ -93,6 +96,7 @@ class UpdateState(BaseModel):
     started: Started | None
     retry: Target | None
     can_retry: bool  # retry is set and no row but a cut-off run's own blocks it
+    history: list[PastRun]  # the newest first, up to history.SENT
 
 
 class CheckRequest(BaseModel):
@@ -120,6 +124,8 @@ class Memory:
         self.last_check: float | None = None
         self.started: Started | None = None
         self.job_id: str | None = None
+        self.channel: str | None = None  # the target of the start this app made, for the history if the job refuses it
+        self.commit: str | None = None
 
 
 # Reading the run
@@ -141,6 +147,13 @@ def _last_target(run: Run | None) -> tuple[Target, str | None] | None:
             return None
         return Target(channel=run.channel, commit=run.to_commit), run.to_tag
     return Target(channel=run.channel, commit=run.to_commit), None
+
+
+def _ended(app_state, run: Run | None) -> None:
+    """What a request that has read the run does about one that ended: its audit row and its row in the history."""
+    _finish_row(app_state, run)
+    with app_state.update_memory.lock:
+        history.record(app_state.state, run)
 
 
 def _finish_row(app_state, run: Run | None) -> None:
@@ -201,12 +214,14 @@ def _started(app_state, run: Run | None) -> Started | None:
         if status == "failed":
             reason = "busy" if _exit_status() == BUSY else "error"
             memory.started = started = Started(run_id=started.run_id, status="failed", reason=reason)
+            if memory.channel is not None and memory.commit is not None:
+                history.record_refused(app_state.state, started.run_id, memory.channel, memory.commit, reason)
         return started
 
 
 def _state(app_state) -> UpdateState:
     run = _read(app_state)
-    _finish_row(app_state, run)
+    _ended(app_state, run)
     manifest = app_state.manifest
     fake = app_state.fake_update
     checks = before_start(
@@ -225,6 +240,7 @@ def _state(app_state) -> UpdateState:
         started=_started(app_state, run),
         retry=last[0] if last else None,
         can_retry=last is not None and not blocks(checks, retrying=True),
+        history=history.newest(app_state.state),
     )
 
 
@@ -234,6 +250,12 @@ def _state(app_state) -> UpdateState:
 @router.get("", response_model=UpdateState)
 def get_update(request: Request, admin: User = Depends(require_admin)) -> UpdateState:
     return _state(request.app.state)
+
+
+@router.get("/notice", response_model=Notice | None)
+def get_notice(request: Request, user: User = Depends(current_user)) -> Notice | None:
+    """That an update is running, was cut off, or ended within a day: for every signed-in user, from the run only."""
+    return notices.notice(_read(request.app.state), _now())
 
 
 @router.post("/check", response_model=UpdateState)
@@ -279,7 +301,7 @@ def start_update(body: StartRequest, request: Request, admin: User = Depends(req
     memory = app_state.update_memory
     run = _read(app_state)
     # The run read here may be one that ended unseen, and the job is about to replace its file: record its end first.
-    _finish_row(app_state, run)
+    _ended(app_state, run)
     with memory.lock:
         if run is not None and run.status == "running":
             raise ApiError(409, "update_running", RUNNING_MESSAGE)
@@ -304,6 +326,7 @@ def start_update(body: StartRequest, request: Request, admin: User = Depends(req
         request_body = {"run_id": run_id, "channel": body.channel, "commit": body.commit, "tag": tag}
         job = app_state.jobs.start("update", request_body, admin.id)
         memory.started, memory.job_id = Started(run_id=run_id, status="starting", reason=None), job.id
+        memory.channel, memory.commit = body.channel, body.commit
         Audit(app_state.state).record(admin.id, "update.start", f"{body.channel} {body.commit[:7]}")
         if app_state.fake_update is not None:
             app_state.fake_update.start(run_id, body.channel, body.commit, tag, found)

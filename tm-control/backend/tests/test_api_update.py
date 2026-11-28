@@ -807,9 +807,9 @@ def test_diagnostics_holds_the_state_the_log_and_both_journals_redacted(
     host.journal = lambda unit, lines: [f"{unit} says {secret}"]
     text = device_client.get("/api/v1/system/diagnostics").text
     headings = [h for h in text.split("\n") if h.startswith("== ")]
-    assert headings[:8] == [
+    assert headings[:9] == [
         "== Device ==", "== Date and time ==", "== Status ==", "== Services ==", "== Manifest ==",
-        "== Update state ==", "== Update log (last 200 lines) ==",
+        "== Update state ==", "== Update history ==", "== Update log (last 200 lines) ==",
         f"== Journal: {JOB_UNIT} (last 50 lines) ==",
     ]
     assert f"== Journal: {RESUME_UNIT} (last 50 lines) ==" in headings
@@ -826,6 +826,7 @@ def test_diagnostics_says_so_when_there_is_no_update_to_show(device_client, logi
     admin(device_client, login)
     text = device_client.get("/api/v1/system/diagnostics").text
     assert "== Update state ==\n(No update state file.)" in text
+    assert "== Update history ==\n(No updates yet.)" in text
     assert "== Update log (last 200 lines) ==\n(No update log.)" in text
 
 
@@ -969,3 +970,199 @@ def test_fake_mode_gives_the_five_rows_as_ok(claimed_client, login, offline):
     assert [(c["id"], c["status"]) for c in body["checks"]] == [(i, "ok") for i in PROBED]
     assert all(c["title"] and c["detail"] for c in body["checks"])
     assert body["can_start"] is True and body["can_retry"] is False
+
+
+# The history, and the notice
+
+def trigger_a_full_disk(settings):
+    """Writes to the history fail, as on a full disk, while every read still works."""
+    con = sqlite3.connect(settings.state_dir / "state.sqlite")
+    with con:
+        con.execute(
+            "CREATE TRIGGER full_disk BEFORE INSERT ON update_runs "
+            "BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END"
+        )
+    con.close()
+
+
+def clear_the_full_disk(settings):
+    con = sqlite3.connect(settings.state_dir / "state.sqlite")
+    with con:
+        con.execute("DROP TRIGGER full_disk")
+    con.close()
+
+
+def test_a_viewer_may_read_the_notice_and_nothing_else(device_client, login, offline, jobs, units, settings):
+    units.shown[JOB_UNIT]["ActiveState"] = "active"
+    write_state(settings, state_of("running"))
+    login(device_client, VIEWER, VIEWER_PASSWORD)
+    r = device_client.get(f"{URL}/notice")
+    assert r.status_code == 200, r.text
+    assert r.json() == {"status": "running", "version": "0.8.1", "commit": "2222222", "at": None}
+    assert device_client.get(URL).status_code == 403
+    assert check(device_client).status_code == 403
+    assert start(device_client).status_code == 403
+    assert device_client.get(f"{URL}/log").status_code == 403
+    assert jobs.started == []
+
+
+def test_the_notice_needs_a_session(device_client, offline):
+    r = device_client.get(f"{URL}/notice")
+    assert r.status_code == 401 and r.json()["error"]["code"] == "unauthenticated"
+
+
+def test_the_notice_is_null_with_no_run_and_after_a_day(device_client, login, offline, settings, monkeypatch):
+    admin(device_client, login)
+    assert device_client.get(f"{URL}/notice").json() is None
+    write_state(settings, state_of("ok"))  # ended 2026-11-26T10:48:20Z
+    monkeypatch.setattr(router_module, "_now", lambda: datetime(2026, 11, 27, 10, 48, 20, tzinfo=timezone.utc))
+    assert device_client.get(f"{URL}/notice").json() == {
+        "status": "ok", "version": "0.8.1", "commit": "2222222", "at": "2026-11-26T10:48:20Z"}
+    monkeypatch.setattr(router_module, "_now", lambda: datetime(2026, 11, 27, 10, 48, 21, tzinfo=timezone.utc))
+    assert device_client.get(f"{URL}/notice").json() is None
+
+
+def test_the_notice_never_goes_online(device_client, login, offline, settings, units):
+    login(device_client, VIEWER, VIEWER_PASSWORD)
+    for state in (state_of("ok"), state_of("failed"), stable_state()):
+        write_state(settings, state)
+        assert device_client.get(f"{URL}/notice").status_code == 200
+    units.shown[JOB_UNIT]["ActiveState"] = "active"
+    assert device_client.get(f"{URL}/notice").json()["status"] == "running"
+    assert device_client.get("/api/v1/status").status_code == 200  # the Status row reads the folder only
+
+
+def test_the_status_report_has_the_update_row_for_a_viewer(device_client, login, offline, settings, units):
+    units.shown[JOB_UNIT]["ActiveState"] = "active"
+    write_state(settings, state_of("running"))
+    login(device_client, VIEWER, VIEWER_PASSWORD)
+    groups = device_client.get("/api/v1/status").json()["groups"]
+    (row,) = [c for g in groups if g["id"] == "update" for c in g["checks"]]
+    assert (row["id"], row["status"]) == ("update.run", "ok")
+    assert row["detail"].startswith("An update to 0.8.1 is running.")
+
+
+def test_get_sends_the_history_newest_first(device_client, login, offline, settings):
+    admin(device_client, login)
+    assert get(device_client)["history"] == []
+    write_state(settings, state_of("ok"))
+    body = get(device_client)
+    (row,) = body["history"]
+    assert row == {
+        "run_id": "20261126T101500Z", "channel": "stable", "from_version": "0.8.0", "from_commit": "1" * 40,
+        "to_version": "0.8.1", "to_commit": "2" * 40, "to_tag": "v0.8.1", "status": "ok", "reason": None,
+        "stage": "cleanup", "started_at": "2026-11-26T10:15:02Z", "ended_at": "2026-11-26T10:48:20Z",
+        "restore_point": "20261126T104130Z-1111111",
+    }
+    failed = state_of("failed")
+    failed["run_id"] = "20261127T090000Z"
+    write_state(settings, failed)
+    get(device_client)
+    get(device_client)
+    assert [(r["run_id"], r["status"], r["reason"]) for r in get(device_client)["history"]] == [
+        ("20261127T090000Z", "failed", "build_failed"), ("20261126T101500Z", "ok", None)]
+
+
+def test_a_run_that_is_running_is_not_in_the_history(device_client, login, offline, settings, units):
+    admin(device_client, login)
+    units.shown[JOB_UNIT]["ActiveState"] = "active"
+    write_state(settings, state_of("running"))
+    assert get(device_client)["history"] == []
+
+
+def test_a_cut_off_run_that_is_finished_is_one_row(device_client, login, offline, settings):
+    admin(device_client, login)
+    cut_off(settings)
+    assert [r["status"] for r in get(device_client)["history"]] == ["cut_off"]
+    (settings.update_dir / "resume.json").unlink()
+    write_state(settings, state_of("ok"))  # the same run, ended after all
+    assert [(r["run_id"], r["status"]) for r in get(device_client)["history"]] == [("20261126T101500Z", "ok")]
+
+
+def test_a_start_the_job_refused_as_busy_is_in_the_history(device_client, login, online, jobs, units):
+    admin(device_client, login)
+    check(device_client)
+    assert start(device_client).status_code == 202
+    assert get(device_client)["history"] == []
+    jobs.status = "failed"
+    units.shown[JOB_UNIT]["ExecMainStatus"] = "75"
+    body = get(device_client)
+    (row,) = body["history"]
+    assert (row["run_id"], row["status"], row["reason"], row["channel"], row["to_commit"]) == (
+        RUN_ID, "refused", "busy", "stable", OFFERED)
+    assert get(device_client)["history"] == body["history"]  # once
+
+
+def test_a_start_the_job_failed_otherwise_is_a_refused_row_with_error(device_client, login, online, jobs, units):
+    admin(device_client, login)
+    check(device_client)
+    start(device_client)
+    jobs.status = "failed"
+    units.shown[JOB_UNIT]["ExecMainStatus"] = "1"
+    get(device_client)
+    assert [(r["status"], r["reason"]) for r in get(device_client)["history"]] == [("refused", "error")]
+
+
+def test_get_still_answers_when_the_history_cannot_be_written(device_client, login, offline, settings):
+    admin(device_client, login)
+    trigger_a_full_disk(settings)
+    write_state(settings, state_of("ok"))
+    body = get(device_client)
+    assert body["run"]["status"] == "ok" and body["history"] == []
+    assert device_client.get(f"{URL}/notice").status_code == 200
+    clear_the_full_disk(settings)
+    assert [r["run_id"] for r in get(device_client)["history"]] == ["20261126T101500Z"]  # caught up
+
+
+def test_a_runs_end_in_the_future_gives_no_notice_and_its_times_stay_as_recorded(
+    device_client, login, offline, settings, monkeypatch
+):
+    admin(device_client, login)
+    write_state(settings, state_of("ok"))
+    monkeypatch.setattr(router_module, "_now", lambda: datetime(2026, 11, 20, tzinfo=timezone.utc))  # a clock gone back
+    assert device_client.get(f"{URL}/notice").json() is None
+    assert get(device_client)["history"][0]["ended_at"] == "2026-11-26T10:48:20Z"
+
+
+def test_diagnostics_holds_the_update_history_redacted(device_client, login, host, offline, settings):  # noqa: F811
+    admin(device_client, login)
+    secret = device_client.app.state.secrets.read("node_red_token_key")
+    state = state_of("ok")
+    state["to"]["version"] = f"0.8.1-{secret}"
+    write_state(settings, state)
+    get(device_client)  # records it
+    failed = state_of("failed")
+    failed["run_id"] = "20261127T090000Z"
+    write_state(settings, failed)
+    get(device_client)
+    text = device_client.get("/api/v1/system/diagnostics").text
+    section = text.split("== Update history ==\n")[1].split("\n== ")[0]
+    assert section.split("\n")[:2] == [
+        "20261127T090000Z failed build_failed 0.8.0-dev -> 0.8.1-dev",
+        "20261126T101500Z ok - 0.8.0 -> 0.8.1-<redacted>",
+    ]
+    assert secret not in text
+
+
+def test_fake_mode_records_its_runs_and_gives_a_notice(claimed_client, login, offline, monkeypatch, clock):
+    fake_time = FakeTime()
+    monkeypatch.setattr(router_module, "_now", lambda: datetime.fromtimestamp(fake_time.now, timezone.utc))
+    claimed_client.app.state.fake_update._clock = fake_time
+    admin(claimed_client, login)
+    assert claimed_client.get(f"{URL}/notice").json() is None
+    offer = check(claimed_client, "stable").json()["offer"]
+    start(claimed_client, "stable", offer["commit"])
+    assert claimed_client.get(f"{URL}/notice").json()["status"] == "running"
+    assert get(claimed_client)["history"] == []
+    fake_time.now += 60
+    body = get(claimed_client)
+    assert body["run"]["status"] == "ok"
+    (row,) = body["history"]
+    assert (row["run_id"], row["status"], row["to_version"]) == (body["run"]["run_id"], "ok", "0.8.1")
+    get(claimed_client)
+    assert len(get(claimed_client)["history"]) == 1
+    notice = claimed_client.get(f"{URL}/notice").json()
+    assert (notice["status"], notice["version"], notice["commit"]) == ("ok", "0.8.1", offer["commit"][:7])
+    assert notice["at"] == body["run"]["finished_at"]
+    fake_time.now += 86_400 + 1
+    assert claimed_client.get(f"{URL}/notice").json() is None
