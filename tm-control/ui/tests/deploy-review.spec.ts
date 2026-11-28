@@ -168,7 +168,7 @@ describe('the deploy review', () => {
     expect(camera.text()).toContain('Was N (0°), now')
     expect(camera.text()).toContain('NE') // the place's own heading, from when it was used
     expect(sensorRow(wrapper, 'TM_RADAR_SERIAL_PORT_00').text()).toContain('New deployment starts')
-    expect(wrapper.text()).toContain('Stored in the database: 45.0, -122.0')
+    expect(wrapper.text()).toContain('Stored in the database: 45.00, -122.00')
     expect(wrapper.text()).toContain('Not sharing')
     expect(wrapper.text()).toContain('Counts from now on attach to the new deployment.')
   })
@@ -204,15 +204,27 @@ describe('the deploy review', () => {
     expect(sensorRow(wrapper, 'picam_h265').text()).toContain('NE (40°)') // the pick, starting at the heading now
   })
 
-  it('says nothing is stored when the precision stores no location', async () => {
+  it('says nothing is stored for a place that has no stored location', async () => {
     const wrapper = mountAlone(DeployReview, {
       place: { ...USED, stored_lat: null, stored_lon: null },
-      state: { ...STATE, precision: 'none' },
+      state: STATE,
       timeZones: LIST,
       timeZonesError: '',
     })
     expect(wrapper.text()).toContain('Nothing stored')
     expect(wrapper.text()).not.toContain('Stored in the database:')
+  })
+
+  it('shows the stored location to two places, whatever precision the state still carries', async () => {
+    for (const precision of ['none', '1', '2'] as const) {
+      const wrapper = mountAlone(DeployReview, {
+        place: IN_USE,
+        state: { ...STATE, precision },
+        timeZones: LIST,
+        timeZonesError: '',
+      })
+      expect(wrapper.text(), precision).toContain('Stored in the database: 45.50, -122.70')
+    }
   })
 
   it("deploys with every sensor's heading", async () => {

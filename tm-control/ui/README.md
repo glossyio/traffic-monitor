@@ -89,7 +89,7 @@ from an existing lockfile without trouble, so the image still builds and tests t
   with the review step before a download in `PictureReview.vue` and their words and addresses in `pictures.ts`. The
   Mounting page (`MountingPage.vue`) is the place in use's mounting, with the
   heading dial (`HeadingDial.vue`), the side view (`MountSideView.vue`), and the lengths in feet or metres
-  (`lengths.ts`). Its `coordinates.ts` shows coordinates, names the precision choices,
+  (`lengths.ts`). Its `coordinates.ts` shows coordinates,
   checks a pasted pair (`parsePair`) before the form sends it, and measures how far a correction moves a point
   (`distanceKm`). It never rounds: the API sends the stored coordinates already rounded, and its answer wins over the
   form's check. `heading.ts` is the compass rule (`compassPoint`, `pointCentre`, `facing`, `headingChoices`) and
@@ -889,29 +889,13 @@ importing places open dialogs from this page, so they move nothing on it.
 | +------------------------------+ |
 | | No description (Used)      v | |
 | +------------------------------+ |
-| Precision                   (h6) |
-| To better protect your privacy,  |  always in view
-| by default the database ...      |
-| +------------------------------+ |
-| | Change the precision       v | |  closed; opened below
-| | Now: About 1 km ...          | |
-| | This setting is for the whole| |
-| | device: ...                  | |
-| | ( ) No location stored       | |
-| | ( ) About 10 km (example)    | |
-| | (o) About 1 km (example),    | |
-| |     the default              | |
-| | [ ] Also round the rows      | |  coarser choice only
-| |     already stored           | |
-| | [Save]                       | |
-| +------------------------------+ |
 +----------------------------------+
 ```
 
 - The place in use is the page's one card, the device card's `StatusCard`, because it's the one object the page is
   about. It shows both the coordinates the database stores and the exact ones, labelled "Stored in the database" and
-  "Exact location", so an admin sees what the precision does to their point before changing it.
-- "Exact locations" sits between the places and the precision: one paragraph and one button, "Export exact locations",
+  "Exact location", so an admin sees what the rounding does to their point.
+- "Exact locations" is the page's last section, below the places: one paragraph and one button, "Export exact locations",
   outlined, primary, and large. It asks first, in a `ConfirmDialog` whose confirm button is the primary colour, not the
   error colour, because nothing is destroyed, only handed out. The export comes from `GET /surveys/export` and is saved
   with `saveBlob`, as the Detection page's downloads are. The place in use's "Sharing" line and the deploy review's
@@ -919,21 +903,11 @@ importing places open dialogs from this page, so they move nothing on it.
 - The download of the database with each place's exact location used to be a second button here. It moved to the
   Sharing page's Download your data card, with the same request (`POST /surveys/database-copy`), and the Location page
   no longer starts a database download. The card's design notes, in the Sharing section below, now describe the
-  question, the tick, and why the button stays off after a start. This page's "Exact locations" and
-  Precision paragraphs each end in a `router-link` to `/sharing` (text-primary, as the Device page links to Sharing).
-- The precision comes last, because most devices never change it and the places are what the page is used for. Its
-  header is at the same level as Places, and the paragraph under it, always in view, says why the location is rounded
-  and what a shared copy holds. The choices are one closed panel, whose title names the device's choice, so the value
-  shows without a tap. The panel stays open after Save, so the result line can be read.
-- Inside, the precision is three radio buttons, coarsest first, with the area in words and, in parentheses, one example
-  point stored at that precision, so "about 1 km" also reads as coordinates; "the default" follows about 1 km. "Also
-  round the rows already stored" shows only for a coarser choice, because a finer one can't bring back what was rounded
-  away; a line says it applies from the next deployment instead. Ticking it asks first ("This can't be undone."). For
-  No location stored, the box, its line, and the confirmation say "remove" rather than "round", because that's what
-  happens.
-- When saving the precision is refused because `config.yml` changed (409), the page loads the places again, as every
-  other write does. A 502 doesn't reload: the file has the choice and the rows don't, and pressing Save again finishes
-  it.
+  question, the tick, and why the button stays off after a start. This page's "Exact locations" paragraph ends in a
+  `router-link` to `/sharing` (text-primary, as the Device page links to Sharing).
+- The Precision setting is gone (map-area PR 1): the database stores each place's location rounded to two places, about
+  1 km, or nothing, so there is no choice to make, the stored location shows to two places everywhere ("45.50", not
+  "45.5"), and the "Exact locations" paragraph says what the database stores.
 - Each place is a bordered panel, as on the Detection page: its title says the description, the status chip, the id
   in the secondary color, and the stored coordinates, so a closed list still says what each place is. The chip is in
   the heading blue only for the place in use. The panels open independently, and opening one asks for its events
@@ -965,8 +939,8 @@ importing places open dialogs from this page, so they move nothing on it.
 - When Node-RED hasn't answered the first reconcile, or `config.yml` can't be read, a warning at the top says so, and
   for a bad file points to the Location check on the Status page. When Node-RED doesn't answer the usage counts, the
   panels leave out "First used" and "Last used" rather than saying a used place was never used.
-- `formatStored` pads the API's stored values to the precision's places ("45.0", not "45"); the values are already
-  rounded, so padding changes no digit. Nothing on the page rounds a coordinate.
+- `formatStored` pads the API's stored values to two places ("45.00", not "45"); the values are already rounded, so
+  padding changes no digit. Nothing on the page rounds a coordinate.
 - A panel's facts, events, and deployments are `PlaceDetails.vue`; the page keeps the buttons, because they open the
   page's dialogs.
 

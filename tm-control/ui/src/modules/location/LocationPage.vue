@@ -1,7 +1,6 @@
 <!--
   The Location page (GET /surveys), for admins only: the place the unit is at now, the places this unit knows, one
-  panel each, and last the precision the database stores locations at (PUT /surveys/precision), its header and reason
-  always in view and its choices in a closed panel. Opening a place's panel asks for its events and deployments
+  panel each. Opening a place's panel asks for its events and deployments
   (GET /surveys/{id}/events and /deployments). A place can be added, and a planned one edited, in PlaceForm's dialog.
   "Deploy here" on a planned place, or "Re-deploy here" on a used one, opens DeployReview to move the unit there;
   "Mounting" on the place in use opens the Mounting page, where its headings and mounting change. While a sensor of the
@@ -12,7 +11,7 @@
   planned places from a CSV in ImportPlaces. A planned or used place can be deleted (DELETE /surveys/{id}) after a
   confirmation; the place in use can't. "Exact locations" saves the places' exact locations as a CSV (GET /surveys/export)
   after a confirmation. The download of a database copy that holds them is on the Sharing page (Download your data),
-  which the "Exact locations" and Precision paragraphs link to.
+  which the "Exact locations" paragraph links to.
   A place's panel also lists its stored reference pictures (GET /pictures?survey_id=, asked for when the panel opens,
   like the events), and the line above the places says how many the device stores: the sum of the places' own counts,
   which the page reads again after a delete or a keep. The place in use offers Take a reference picture for each of its
@@ -20,20 +19,13 @@
 -->
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { ApiError, api, messageOf } from '../../api/client'
+import { api, messageOf } from '../../api/client'
 import type { components } from '../../api/schema'
 import ConfirmDialog from '../../components/ConfirmDialog.vue'
 import { saveBlob } from '../../components/download'
 import { ago } from '../../components/relative-time'
 import StatusCard from '../../components/StatusCard.vue'
-import {
-  PRECISIONS,
-  deployWords,
-  formatExact,
-  formatStored,
-  isCoarser,
-  type Precision,
-} from './coordinates'
+import { deployWords, formatExact, formatStored } from './coordinates'
 import CorrectDialog from './CorrectDialog.vue'
 import DeployReview from './DeployReview.vue'
 import { facing } from './heading'
@@ -76,10 +68,9 @@ function titleOf(place: SurveyOut) {
   return place.description ?? 'No description'
 }
 
-// The stored coordinates, padded to the precision's decimal places ("45.0", not "45")
+// The stored coordinates, padded to two places ("45.50", not "45.5")
 function stored(place: SurveyOut) {
-  const places = PRECISIONS.find((choice) => choice.value === state.value?.precision)?.places
-  return formatStored(place.stored_lat, place.stored_lon, places)
+  return formatStored(place.stored_lat, place.stored_lon)
 }
 
 function since(ms: number | null) {
@@ -133,55 +124,6 @@ async function loadMounting(id: string | null) {
 
 // Only the place the device made at first run, with no coordinates: most units never need more
 const onlyDefault = computed(() => state.value?.surveys.length === 1 && state.value.surveys[0].lat === null)
-
-// The precision's choices, a closed panel at the end of the page (`precisionOpen`) that names the device's choice. Rounding
-// the rows already stored is offered only for a coarser choice: a finer one applies from the next deployment, because
-// the rows can't get back what was rounded away. No location stored removes the location rather than rounding it, so it
-// has words of its own.
-const PRECISION_PANEL = 'precision'
-const precisionOpen = ref<string | undefined>(undefined)
-const precisionChoice = ref<Precision>('2')
-const devicePrecision = computed(() => PRECISIONS.find((choice) => choice.value === state.value?.precision)?.title)
-const removing = computed(() => precisionChoice.value === 'none')
-const roundStored = ref(false)
-const offerRound = computed(() => state.value !== null && isCoarser(precisionChoice.value, state.value.precision))
-const finer = computed(() => state.value !== null && isCoarser(state.value.precision, precisionChoice.value))
-const savingPrecision = ref(false)
-const precisionResult = ref<{ text: string; error: boolean } | null>(null)
-const confirmRound = ref(false)
-
-function precisionChanged() {
-  roundStored.value = false
-  precisionResult.value = null
-}
-
-function askToSavePrecision() {
-  if (offerRound.value && roundStored.value) confirmRound.value = true
-  else void savePrecision()
-}
-
-async function savePrecision() {
-  const round = offerRound.value && roundStored.value
-  savingPrecision.value = true
-  precisionResult.value = null
-  try {
-    const { data } = await api.PUT('/api/v1/surveys/precision', {
-      body: { precision: precisionChoice.value, round_stored: round },
-    })
-    state.value = data as PlacesState
-    precisionChoice.value = state.value.precision
-    roundStored.value = false
-    const removed = state.value.precision === 'none'
-    const rows = removed ? 'no longer hold a location' : 'are rounded'
-    precisionResult.value = { text: round ? `Saved. The rows already stored ${rows}.` : 'Saved.', error: false }
-  } catch (error) {
-    precisionResult.value = { text: messageOf(error), error: true }
-    // A 502 is not reloaded: the file has the choice but the rows don't, and Save again is the way to finish
-    if (error instanceof ApiError && error.status === 409) await load()
-  } finally {
-    savingPrecision.value = false
-  }
-}
 
 // The exact locations as a file, after a confirmation: the CSV the API sends, saved under the name it gives
 const confirmExport = ref(false)
@@ -371,14 +313,12 @@ async function refresh() {
   }
 }
 
-// The places, on opening the page and after a change. The precision's choice follows the device's; the open panels
-// stay open, but for a place that's gone.
+// The places, on opening the page and after a change. The open panels stay open, but for a place that's gone.
 async function load() {
   loadError.value = ''
   try {
     const { data } = await api.GET('/api/v1/surveys')
     state.value = data as PlacesState
-    precisionChoice.value = state.value.precision
     // Keep open only the panels whose place is still listed
     open.value = open.value.filter((id) => id === UNASSIGNED || state.value?.surveys.some((place) => place.id === id))
     void loadMounting(state.value.in_use)
@@ -575,8 +515,9 @@ onMounted(() => {
       <section class="mt-10">
         <h2 class="text-h6 mb-2">Exact locations</h2>
         <p class="text-body-1 mb-4">
-          The database keeps a rounded location. You can save each place's exact one as a list here. To download the
-          database with the exact locations in it, go to
+          The database stores each place's location rounded to about 1 km (0.6 mi). To keep a location out of the data,
+          enter none for the place, or choose No location when you download a copy. You can save each place's exact one
+          as a list here. To download the database with the exact locations in it, go to
           <router-link to="/sharing" class="text-primary">Sharing</router-link>.
         </p>
         <div class="d-flex flex-wrap ga-3">
@@ -592,68 +533,6 @@ onMounted(() => {
           </v-btn>
         </div>
         <v-alert v-if="exportError" type="error" class="mt-4">{{ exportError }}</v-alert>
-      </section>
-
-      <section class="mt-10">
-        <h2 class="text-h6 mb-2">Precision</h2>
-        <p class="text-body-1 mb-4">
-          To better protect your privacy, by default the database stores each place's location rounded to about 1 km. A
-          shared copy of the database holds only the rounded location. This device keeps the exact location you enter,
-          outside the database. To give someone a copy of the database with each place's exact location, for analysis and
-          mapping, tick Include each place's exact location under Download your data on
-          <router-link to="/sharing" class="text-primary">the Sharing page</router-link>.
-        </p>
-        <!-- One panel, styled as a place's: most devices never need to change this -->
-        <v-expansion-panels v-model="precisionOpen" flat bg-color="background">
-          <v-expansion-panel :value="PRECISION_PANEL" class="border">
-            <h3 class="text-body-1">
-              <v-expansion-panel-title>
-                <span class="d-flex flex-column ga-1">
-                  <span class="text-subtitle-1 font-weight-medium">Change the precision</span>
-                  <span class="text-body-2 text-secondary">Now: {{ devicePrecision }}</span>
-                </span>
-              </v-expansion-panel-title>
-            </h3>
-            <v-expansion-panel-text>
-              <p class="text-body-1 mb-4">This setting is for the whole device, not for one place.</p>
-              <v-radio-group v-model="precisionChoice" hide-details @update:model-value="precisionChanged">
-                <v-radio v-for="choice in PRECISIONS" :key="choice.value" :value="choice.value" :label="choice.title" />
-              </v-radio-group>
-              <template v-if="offerRound">
-                <v-checkbox
-                  v-model="roundStored"
-                  :label="removing ? 'Also remove it from the rows already stored' : 'Also round the rows already stored'"
-                  hide-details
-                  class="mt-2"
-                />
-                <p v-if="removing" class="text-body-2 text-secondary">
-                  No location stored removes the stored location from the deployments running now at once. Tick the box
-                  to remove it from every row already in the database as well. The exact location stays on this device,
-                  but the database can't get the rounded values back.
-                </p>
-                <p v-else class="text-body-2 text-secondary">
-                  The deployments running now take the new precision at once. Older rows keep theirs unless you tick the
-                  box.
-                </p>
-              </template>
-              <p v-if="finer" class="text-body-2 text-secondary mt-2">
-                A finer precision applies from the next deployment. The rows already stored stay as they are.
-              </p>
-              <v-btn
-                color="primary"
-                size="large"
-                class="mt-4"
-                :loading="savingPrecision"
-                :disabled="precisionChoice === state.precision"
-                @click="askToSavePrecision"
-              >
-                Save
-              </v-btn>
-              <v-alert v-if="precisionResult?.error" type="error" class="mt-4">{{ precisionResult.text }}</v-alert>
-              <p v-else-if="precisionResult" class="text-body-1 mt-4">{{ precisionResult.text }}</p>
-            </v-expansion-panel-text>
-          </v-expansion-panel>
-        </v-expansion-panels>
       </section>
     </template>
 
@@ -721,17 +600,6 @@ onMounted(() => {
         @close="importOpen = false"
       />
     </v-dialog>
-    <ConfirmDialog
-      v-model="confirmRound"
-      :title="removing ? 'Remove the stored location from every row?' : 'Round the rows already stored?'"
-      :text="
-        removing
-          ? 'Every row in the database loses its stored location. This can\'t be undone.'
-          : 'Every location the database already holds is rounded to the new precision. This can\'t be undone.'
-      "
-      :confirm-text="removing ? 'Save and remove' : 'Save and round'"
-      @confirm="savePrecision"
-    />
     <ConfirmDialog
       v-model="confirmExport"
       title="Export the exact locations?"

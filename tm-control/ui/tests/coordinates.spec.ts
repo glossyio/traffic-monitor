@@ -2,13 +2,11 @@
 import { describe, expect, it } from 'vitest'
 import {
   FEW_DECIMALS,
-  PRECISIONS,
   decimalsTyped,
   distanceKm,
   formatExact,
   formatStored,
   fewDecimalsWarning,
-  isCoarser,
   parsePair,
   roundedTo,
   startingHeadings,
@@ -38,14 +36,19 @@ describe('parsePair', () => {
 })
 
 describe('formatStored', () => {
-  it('shows what the database stores, or says it stores nothing', () => {
-    expect(formatStored(45.5, -122.7)).toBe('45.5, -122.7')
-    expect(formatStored(null, null)).toBe('No location stored')
+  it('pads to two places, so 45.5 reads as a coordinate', () => {
+    expect(formatStored(45.5, -122.7)).toBe('45.50, -122.70')
+    expect(formatStored(45, -122)).toBe('45.00, -122.00')
+    expect(formatStored(45.52, -122.69)).toBe('45.52, -122.69')
   })
 
-  it('pads to the precision when given, so 45.0 reads as a coordinate', () => {
-    expect(formatStored(45, -122, 1)).toBe('45.0, -122.0')
-    expect(formatStored(45.52, -122.69, 2)).toBe('45.52, -122.69')
+  it('says it stores nothing when there is no location', () => {
+    expect(formatStored(null, null)).toBe('No location stored')
+    expect(formatStored(45.5, null)).toBe('No location stored')
+  })
+
+  it('takes no third argument', () => {
+    expect(formatStored.length).toBe(2)
   })
 })
 
@@ -69,21 +72,6 @@ describe('distanceKm', () => {
     expect(there).toBeGreaterThan(70)
     expect(there).toBeLessThan(90)
     expect(distanceKm({ lat: 45.52252, lon: -122.6912 }, { lat: 45.0, lon: -122.0 })).toBeCloseTo(there, 6)
-  })
-})
-
-describe('the choices', () => {
-  it('names the precisions, coarsest first', () => {
-    expect(PRECISIONS.map((p) => p.title)).toEqual([
-      'No location stored',
-      'About 10 km (45.5, -122.7)',
-      'About 1 km (45.52, -122.69), the default',
-    ])
-    expect(PRECISIONS.map((p) => p.value)).toEqual(['none', '1', '2'])
-    expect(isCoarser('none', '1')).toBe(true)
-    expect(isCoarser('1', '2')).toBe(true)
-    expect(isCoarser('2', '1')).toBe(false)
-    expect(isCoarser('1', '1')).toBe(false)
   })
 })
 

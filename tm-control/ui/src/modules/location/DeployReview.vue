@@ -27,7 +27,7 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import { ApiError, api, messageOf } from '../../api/client'
 import type { components } from '../../api/schema'
 import { copyText } from '../../components/clipboard'
-import { PRECISIONS, deployWords, formatStored, startingHeadings } from './coordinates'
+import { deployWords, formatStored, startingHeadings } from './coordinates'
 import { facing } from './heading'
 import HeadingPick from './HeadingPick.vue'
 import TimeZonePick from './TimeZonePick.vue'
@@ -48,7 +48,6 @@ const emit = defineEmits<{ deployed: []; stale: []; close: [] }>()
 // The state as it was when the review opened, as plain constants: not reactive, on purpose. The page loads the state
 // again after the deploy, while the result shows, and the review must not change under it.
 const sensors = props.state.sensors
-const precision = props.state.precision
 const sharing = props.state.sharing
 const clock = props.state.clock_timezone || null // an empty name is no name
 const words = deployWords(props.place.status)
@@ -73,9 +72,8 @@ function was(heading: number | null) {
 // What the database stores for the place, as the API rounded it; null when it stores nothing
 const stored = computed(() => {
   const { stored_lat: lat, stored_lon: lon } = props.place
-  if (precision === 'none' || lat === null || lon === null) return null
-  const places = PRECISIONS.find((choice) => choice.value === precision)?.places
-  return formatStored(lat, lon, places)
+  if (lat === null || lon === null) return null
+  return formatStored(lat, lon)
 })
 
 const SHARING_LINES = {
