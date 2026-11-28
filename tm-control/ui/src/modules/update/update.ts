@@ -8,6 +8,16 @@ export type UpdateState = components['schemas']['UpdateState']
 export type Offer = components['schemas']['Offer']
 export type Run = components['schemas']['Run']
 export type UpdateLog = components['schemas']['UpdateLog']
+export type Notes = components['schemas']['Notes']
+export type PullRequest = components['schemas']['PullRequest']
+export type PastRun = components['schemas']['PastRun']
+
+// A link the page draws only when the address is GitHub's: the backend builds these, and a page that gets another
+// one (an older or newer backend, a bad answer) shows the words with no link.
+const GITHUB = 'https://github.com/'
+export function githubLink(url: string | null | undefined): string | null {
+  return typeof url === 'string' && url.startsWith(GITHUB) ? url : null
+}
 
 export const UPDATE_POLL_MS = 3000
 const UPDATE_ASK_TIMEOUT_MS = 8000 // one ask that gets no answer in this long fails like a network error

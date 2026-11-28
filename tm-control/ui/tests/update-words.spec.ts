@@ -1,6 +1,7 @@
 // The Software update page's words for the run's stages and the reasons a run or a start failed (words.ts).
 import { describe, expect, it } from 'vitest'
-import { GENERIC_FAILURE, reasonLink, reasonWords, retryCanHelp, stageNote, stageTitle } from '../src/modules/update/words'
+import { GENERIC_FAILURE, historyWords, reasonLink, reasonWords, retryCanHelp, stageNote, stageTitle } from '../src/modules/update/words'
+import { pastRun, type PastRun } from './fake-api'
 
 // The stage ids and reason codes this version of tm-update and its job write (docs/development/software-update.md)
 const STAGES: [string, string][] = [
@@ -89,5 +90,20 @@ describe('the update words', () => {
     expect(stageTitle('constructor')).toBe('constructor')
     expect(stageNote('constructor')).toBeNull()
     expect(reasonWords('constructor')).toBe(GENERIC_FAILURE)
+  })
+})
+
+describe('the history words', () => {
+  it('has history words for every status', () => {
+    const row = (status: PastRun['status'], reason: string | null = null) => pastRun({ status, reason })
+    expect(historyWords(row('ok'))).toBe('Updated')
+    expect(historyWords(row('failed', 'build_failed'))).toBe(reasonWords('build_failed'))
+    expect(historyWords(row('failed', 'a_reason_from_later'))).toBe(GENERIC_FAILURE)
+    expect(historyWords(row('failed'))).toBe(GENERIC_FAILURE)
+    expect(historyWords(row('interrupted'))).toBe('Stopped before it finished')
+    expect(historyWords(row('cut_off'))).toBe('Cut off while switching')
+    expect(historyWords(row('refused', 'busy'))).toBe("Didn't start: another install or update was running")
+    expect(historyWords(row('refused'))).toBe("Didn't start")
+    expect(historyWords(row('refused', 'something_else'))).toBe("Didn't start")
   })
 })

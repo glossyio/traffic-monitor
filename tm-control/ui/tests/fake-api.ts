@@ -440,6 +440,46 @@ export const DEVELOPMENT_OFFER: UpdateOffer = {
   checked_at: '2026-11-26T12:00:00Z',
 }
 
+export type UpdateNotes = components['schemas']['Notes']
+export type PastRun = components['schemas']['PastRun']
+export const RELEASE_NOTES: UpdateNotes = {
+  kind: 'release',
+  text: '## Fixes\n\n- The **Wi-Fi** page keeps its order.\n- See [the guide](https://docs.trafficmonitor.ai/).\n\n<img src=x onerror=alert(1)>',
+  changes: [],
+  more: false,
+  url: 'https://github.com/glossyio/traffic-monitor/releases/tag/v0.8.1',
+}
+export const CHANGES_NOTES: UpdateNotes = {
+  kind: 'changes',
+  text: '',
+  changes: [
+    { number: 390, title: 'Show the update job on the page', url: 'https://github.com/glossyio/traffic-monitor/pull/390' },
+    { number: 388, title: 'Aim the radar with the compass', url: 'https://github.com/glossyio/traffic-monitor/pull/388' },
+  ],
+  more: false,
+  url: 'https://github.com/glossyio/traffic-monitor/compare/2da617a...6666666',
+}
+// A past run's row (the history): an update to 0.8.1 that went well, ended at 12:40
+export function pastRun(changes: Partial<PastRun> = {}): PastRun {
+  return {
+    run_id: '20261126T120500Z',
+    channel: 'stable',
+    from_version: '0.8.0',
+    from_commit: INSTALLED_COMMIT,
+    to_version: '0.8.1',
+    to_commit: STABLE_OFFER.commit,
+    to_tag: 'v0.8.1',
+    status: 'ok',
+    reason: null,
+    stage: 'cleanup',
+    started_at: '2026-11-26T12:05:00Z',
+    ended_at: '2026-11-26T12:40:00Z',
+    restore_point: null,
+    ...changes,
+  }
+}
+
+// can_retry follows `retry` unless a test says otherwise: a run to carry on from that no check blocks
 export function updateState(changes: Partial<UpdateState> = {}): UpdateState {
   return {
     installed: { version: '0.8.0', channel: 'stable', commit: INSTALLED_COMMIT, modified: false, source_known: true },
@@ -449,7 +489,7 @@ export function updateState(changes: Partial<UpdateState> = {}): UpdateState {
     run: null,
     started: null,
     retry: null,
-    can_retry: false,
+    can_retry: changes.retry != null,
     history: [],
     ...changes,
   }

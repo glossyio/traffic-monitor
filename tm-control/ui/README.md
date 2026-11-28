@@ -168,7 +168,9 @@ from an existing lockfile without trouble, so the image still builds and tests t
   its form for admins (`SharingForm.vue`), one choice's box (`ConsentBox.vue`), and `examples.ts`, the three sample
   payloads the "See an example" buttons show.
 - The `update` module is the Software update page (`UpdatePage.vue`), for admins only, after Date and time in the menu:
-  what is installed, the check, the offer, the start, and the log. `RunProgress.vue` draws a run's stages. `update.ts`
+  what is installed, the check, the offer with what it brings, the checks before a start, the start, the history, and
+  the log. `RunProgress.vue` draws a run's stages, `ReleaseNotes.vue` a release's notes as text, `Changes.vue` a
+  Development offer's list of changes, `BeforeStart.vue` the checks, and `History.vue` the past runs. `update.ts`
   holds `useUpdate()`, which reads `GET /update` and asks again every 3 seconds while a run goes on, as `useJoin()`
   does for a Wi-Fi join, and `words.ts` the words for the stage ids and reason codes the device sends.
 - The `about` module is the About page (`AboutPage.vue`), open to every signed-in user and last in the menu. It makes no
@@ -2178,14 +2180,23 @@ into words.
 | (x) GitHub could not be reached..|  a failed check, beside it
 | Version 0.8.1 is available.      |  or up to date, newer, or "update
 | Released Nov 20, 2026            |  it with the installer" + docs link
-| Before you start            (h6) |  only for an offer that is ahead
-| (x) Plate Recognizer add-on      |  the checks, with the Status
-|     ... Run the full installer...|  page's marks (CheckList)
-| The update saves the settings as |
-| a restore point. It doesn't save |
+| What's new                  (h6) |  only for an offer that is ahead
+| +------------------------------+ |  Stable: the release's notes in a
+| | Fixes                        | |  box that scrolls; Development:
+| | - ...                        | |  "Changes since this version" and
+| +------------------------------+ |  its rows, "#390 Title", linked
+| Read the release on GitHub       |
+| Before you start            (h6) |  every check when there is
+| (x) Plate Recognizer add-on      |  something to start, else only the
+|     ... Run the full installer...|  ones that aren't ok, else no part;
+| The update saves the settings as |  the Status page's marks
+| a restore point. It doesn't save |  (CheckList)
 | the counted data: download the   |
 | database first.                  |
 | [Update to 0.8.1]                |  disabled while a check fails
+| +------------------------------+ |
+| | History                   v  | |  folded; the runs, newest first
+| +------------------------------+ |
 | +------------------------------+ |
 | | Log                       v  | |  folded; loaded when opened
 | +------------------------------+ |
@@ -2206,11 +2217,27 @@ into words.
   device is up to date.", "This device is newer than the latest release.", or, for histories that split and a commit
   GitHub doesn't know, "This device can't be updated from here. Update it with the installer." with a link to the
   docs' update page. The update button names the target: "Update to 0.8.1", or "Update to commit 6666666".
-- **Before you start** shows only for an offer that is ahead: the API's `checks` drawn by the Status page's
-  `CheckList` (its marks, title, detail, and hint), then the sentence about the restore point with a link to the
-  Sharing page (`/sharing`), whose Download your data card gives the database. With no checks the heading stands alone
-  above that sentence. The update button is disabled while `can_start` is false (any check is an error); a warning
-  doesn't block it.
+- **What's new** shows only under an offer that is ahead and has notes (`offer.notes`). A Stable offer's notes are
+  `ReleaseNotes` in a bordered box that scrolls past 360 px, as the license text does; with no text the page says
+  "This release has no notes.", and with `more` "The notes are longer than shown here." A Development offer is
+  `Changes`: "Changes since this version" and one row a pull request ("#390 Title"), each linked to it; with `more`
+  and some rows "Older changes aren't listed here.", and with `more` and none "The list of changes couldn't be
+  read." Both end with a link to the whole of it on GitHub ("Read the release on GitHub", "See every change on
+  GitHub"). The text is from GitHub, so it is never HTML (no `v-html`, no new package): the notes go through
+  `ReleaseNotes`, titles are text, and the page draws a link only when its address starts `https://github.com/`
+  (`githubLink` in `update.ts`; the backend builds them, and a page that gets another address shows the words with no
+  link). Every link opens in a new tab with `rel="noopener noreferrer"`. `marked` 18.1.1's lexer can take seconds on
+  some hostile text (about 4 s for 20 000 characters of `*a_` in Node); notes are written only by the project's
+  release authors and capped at 20 000 characters by the backend, so this is accepted.
+- **Before you start** (`BeforeStart.vue`) is the API's `checks` drawn by the Status page's `CheckList` (its marks,
+  title, detail, and hint), then the sentence about the restore point with a link to the Sharing page (`/sharing`),
+  whose Download your data card gives the database. With something to start (an offer that is ahead, or a `retry`)
+  every row shows; otherwise only the rows that aren't ok, and with none there is no part at all. It sits right above
+  the button it explains: Update to ..., or, when the last run has Try again or Finish the update, that run's, so a
+  disabled button has its reason above it. The update button is disabled while `can_start` is false (any check is an
+  error; a warning doesn't block it), and Try again and Finish the update while `can_retry` is false. They differ: a
+  cut-off switch can be carried on past a check that would stop a new start. Check for updates is disabled while the
+  installed copy's source is unknown (`installed.source_known` false), and the checks say why.
 - **Check is outlined when another button is filled.** Check for updates is filled until another button is the one to
   press: Update to ..., the last run's Try again or Finish the update, or Reload. Those are real choices, so each of
   them is filled where it shows.
@@ -2240,7 +2267,10 @@ into words.
   fails, times out, or gets an error answer while it follows a run is not an error: the last stages stay, an info
   alert says the unit isn't answering and that this is expected, and the page keeps asking. The first answer that
   arrives clears it. Only a failed first load is an error (with Try again).
-- **The end replaces the progress in the same place,** under "Last update": a success alert "Updated to 0.8.1.", an
+- **The end replaces the progress in the same place,** under "Last update": a success alert "Updated to 0.8.1 at
+  Dec 3, 2026, 9:34 AM." (the browser's own date and time, from the run's finish) and, when the run names a restore
+  point, "The settings from before are saved on the device as a restore point." (the folder's name stays on the
+  device), an
   error alert with the reason's words, the `detail` as "Detail: ...", and the docs or Status page link where the words
   call for one, or a warning for a run that a restart or power cut stopped ("Nothing was changed." when it stopped
   before the switch) or cut off in the switch. The stages show as they ended: a failed run's last row is the failed
@@ -2256,8 +2286,15 @@ into words.
   has no Dismiss for it. It shows above the last run's ending, never in its place: a refused Finish the update or Try
   again must leave that button (and the run's stages) where they were, or the switch could no longer be finished from
   the page. With no run, it stands alone.
+- **The history** is a folded expansion panel above the log, built like it (`History.vue`, its title inside the `h2`).
+  It lists `history` from the answer, newest first as the device sends it: the status mark in the Status page's
+  shapes (a tick, a cross, a triangle), "0.8.0 → 0.8.1" (a commit, as `commit 6666666`, where a run names no version),
+  one line of words from `historyWords` in `words.ts`, and the date and time of its end (or start) in the browser's
+  locale. "Updated"; for a failure, the reason's words; "Stopped before it finished"; "Cut off while switching"; and
+  for a start the job turned away "Didn't start: another install or update was running" (`busy`) or "Didn't start". An
+  empty history says "No update has been run from this page yet."
 - **The log** is one expansion panel at the end, its title inside the `h2` as on the Device page, folded on every visit
-  and loaded each time it is opened (`GET /update/log`), with Refresh and a Copy button. The run's own log comes first,
+  and loaded each time it is opened (`GET /update/log`), with Refresh (also when the log is empty) and a Copy button. The run's own log comes first,
   then the two units' journal lines after a blank line, in one bordered box in Vuetify's monospace class that scrolls
   past 360 px and wraps long lines, so nothing scrolls sideways at 375 px.
 - **Reason words** (`words.ts`) are one sentence and the next step where there is one, and never the code. The four
@@ -2297,6 +2334,22 @@ older run's final file, and one the page can't read.
   the next try." The API's message is its first sentence alone now ("A check was made a moment ago."), and the
   client's (`messageOf`, which every page shares) adds the wait.
 
+#### What the second screenshot review changed
+
+The notes, the checks, and the history were checked in fake mode at 375 px and 1366 px wide, with the page's answer
+replaced where fake mode has no such state: a Stable offer with notes (raw HTML in them, and a line with no spaces), a
+Development offer with its changes, no notes, a list that couldn't be read, a blocking check and a warning, a failed
+run and a cut-off switch with the checks beside their buttons, a run that ended ok with a restore point, no known
+update source, and the history with one row of each status. A Stable run to its end was followed on the fake device.
+
+- The checks sat after the channel and the Check button, far below a disabled Try again or Finish the update, so the
+  reason for a disabled button was a screen away. They sit right above the last run's button now, and above Update
+  to ... when there is no such button.
+- Looked at and kept: "What's new" over "Changes since this version" says the same thing twice for a Development
+  offer, but the first heading belongs to the part and the second to the list, which a Stable offer has no use for.
+- Looked at and kept: the notes' own headings are not bold in the review browser, which has one weight of its font;
+  the computed weight is bold.
+
 #### What changed after the page was first finished
 
 - A refused start, or one whose answer was lost, left the page on its old state: an idle layout under "An update is
@@ -2324,6 +2377,11 @@ older run's final file, and one the page can't read.
 - Checking for updates when the page opens: the person decides when the unit talks to GitHub.
 - A Dismiss for a refused start: the device keeps it until the next start or the next check that works, and a page that
   hid it would show it again on the next visit.
+- `v-html`, or a Markdown package that makes HTML, for the notes: they are text from the internet. `ReleaseNotes`
+  draws a short list of elements itself, and the page draws no link that isn't GitHub's.
+- A table or a timeline for the history: a list of three short lines per run fits 375 px, and a run's date is
+  enough to tell them apart.
+- Checks hidden under a fold: a disabled button needs its reason in sight, so they sit above it.
 - A switch for the channel: a switch reads as taking effect at once, and the channel only says what the next check asks
   about.
 
