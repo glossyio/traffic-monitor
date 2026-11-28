@@ -114,6 +114,17 @@
   register: tmsetup_revproxy_containerignore_register
   notify: Restart revproxy.service
 
+# The revproxy's unit bind-mounts this folder to tell that an update is switching, and Podman can't start a
+# container whose source is missing. A device that never ran an update, or a local install, has none yet.
+- name: TMSetup - revproxy Setup - Create the update folder
+  become: true
+  ansible.builtin.file:
+    group: root
+    mode: '0755'
+    owner: root
+    path: '{{ tmsetup_update_dir }}'
+    state: directory
+
 - name: TMSetup - revproxy Setup - Create NGinx quadlets
   become: true
   loop:

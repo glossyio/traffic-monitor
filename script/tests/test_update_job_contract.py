@@ -9,7 +9,7 @@ import json
 import sys
 
 import pytest
-from tmsetup_render import REPO, load_role_yaml
+from tmsetup_render import REPO, load_role_yaml, render
 
 sys.path.insert(0, str(REPO / "script"))
 
@@ -52,6 +52,16 @@ def test_the_jobs_paths_are_tm_updates():
     assert job.SRC == str(paths.src_root)
     assert job.TM_CONTROL_STATE == str(paths.tm_control_state)
     assert job.MANIFEST == str(paths.manifest)
+
+
+def test_nginx_tests_for_tm_updates_marker():
+    """The rescue page and /update-switching read one fact: whether tm-update's resume marker exists."""
+    revproxy = {"tm-control-auth.conf": "location = /unavailable.html {", "tm-control-ui.conf": "location = /update-switching {"}
+    for name, header in revproxy.items():
+        conf = render(f"container/revproxy/tm/locations/{name}.j2", **load_role_yaml("vars/main.yml"))
+        block = conf[conf.index(header):]
+        block = block[:block.index("\n}")]
+        assert f"-f {Paths().resume}" in block
 
 
 def test_the_launchers_paths_are_tm_updates():

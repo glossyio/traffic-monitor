@@ -1,3 +1,12 @@
+# Whether an update is switching: 204 while the update's resume marker exists, 404 otherwise, with no body. No login
+# and nothing read from the file, so it can answer while tm-control is down, when no login can be checked.
+# Never cached, so a page asking again gets the answer of that moment.
+location = /update-switching {
+    if (-f {{ tmsetup_update_dir }}/resume.json) { return 204; }
+    return 404;
+    add_header Cache-Control "no-store" always;
+}
+
 # tm-control's UI: the home page, login, and setup. It's built into the revproxy image at
 # /usr/share/nginx/ui, outside the bind-mounted html directory, which would hide it.
 # No auth snippet: the login and setup pages must open without a session, and the UI's API
