@@ -327,12 +327,30 @@ describe("a place's stored pictures", () => {
       expect(buttonsIn(wrapper.element, 'Stop keeping pictures')).toHaveLength(0)
     })
 
-    it("shows the API's message beside the switch when it fails, and says nothing changed", async () => {
+    it("shows the API's message beside the switch when it fails, and says the place changed so the page reads it again", async () => {
       signedIn(ADMIN, { [PUT]: apiError(409, 'not_in_use', 'This place is no longer in use.') })
       const wrapper = mountPictures()
       await clickIn(wrapper.element, 'Keep pictures here')
       expect(wrapper.text()).toContain('This place is no longer in use.')
-      expect(wrapper.emitted('changed')).toBeUndefined()
+      expect(wrapper.emitted('changed')).toHaveLength(1)
+    })
+
+    it("says the place changed after a failed switch off too, and keeps the message", async () => {
+      signedIn(ADMIN, { [PUT]: apiError(500, 'storage', 'The stored pictures could not be deleted.') })
+      const wrapper = mountPictures({ place: KEEPING })
+      await clickIn(wrapper.element, 'Stop keeping pictures')
+      await clickInDialog('Stop keeping pictures')
+      expect(wrapper.emitted('changed')).toHaveLength(1)
+      expect(wrapper.text()).toContain('The stored pictures could not be deleted.')
+    })
+
+    it("keeps the message on show when the place read again is no longer in use", async () => {
+      signedIn(ADMIN, { [PUT]: apiError(409, 'not_in_use', 'This place is no longer in use.') })
+      const wrapper = mountPictures()
+      await clickIn(wrapper.element, 'Keep pictures here')
+      await wrapper.setProps({ place: { ...PLACE, status: 'used', open_count: 0 } })
+      expect(buttonsIn(wrapper.element, 'Keep pictures here')).toHaveLength(0)
+      expect(wrapper.text()).toContain('This place is no longer in use.')
     })
   })
 

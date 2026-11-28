@@ -1152,6 +1152,27 @@ describe('the Location page', () => {
       expect(wrapper.text()).toContain(WAITING)
     })
 
+    it("reads the place again after a failed switch, and keeps the message on show", async () => {
+      let state = withPictures([inUse(1), PLANNED, USED])
+      const { answer, queries } = listing({ [IN_USE.id]: [] })
+      const api = signedIn(ADMIN, {
+        [SURVEYS]: () => json(200, state),
+        'GET /api/v1/surveys/a1b2c3d4-si/events': { event_count: 0, first_event: null, last_event: null },
+        'GET /api/v1/surveys/a1b2c3d4-si/deployments': { deployments: [] },
+        [PICTURES]: answer,
+        'PUT /api/v1/surveys/a1b2c3d4-si/pictures': apiError(409, 'not_in_use', 'This place is no longer in use.'),
+      })
+      const { wrapper } = await mountApp('/location')
+      await expand(wrapper, 'Front of the school')
+      expect(queries).toHaveLength(1)
+
+      state = withPictures([{ ...inUse(1), status: 'used', open_count: 0 }, PLANNED, USED])
+      await click(wrapper, 'Keep pictures here')
+      expect(api.sent.filter((r) => r.method === 'GET' && r.path === '/api/v1/surveys')).toHaveLength(2)
+      expect(queries).toHaveLength(2)
+      expect(wrapper.text()).toContain('This place is no longer in use.')
+    })
+
     it('loads the places, the count, and the open panel again after a keep or a delete', async () => {
       const first = pictureOut({ id: '00000000000000aa', survey_id: IN_USE.id, camera: 'picam_h265' })
       let state = withPictures([inUse(1), PLANNED, USED])

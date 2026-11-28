@@ -118,6 +118,8 @@ async function keep(on: boolean, deleteThem: boolean) {
     emit('changed')
   } catch (failure) {
     switchError.value = messageOf(failure)
+    // The flag may have gone off anyway (the delete failed after it), or the place may no longer be in use
+    emit('changed')
   } finally {
     switching.value = false
   }
@@ -167,8 +169,9 @@ function take(camera: string) {
       >
         Keep pictures here
       </v-btn>
-      <v-alert v-if="switchError" type="error" class="mt-3">{{ switchError }}</v-alert>
     </div>
+    <!-- Outside the in-use block, so it stays when the place read again is no longer in use -->
+    <v-alert v-if="switchError" type="error" class="mb-4">{{ switchError }}</v-alert>
 
     <ul v-if="waiting.length" class="pictures d-flex flex-column ga-2 mb-4">
       <li v-for="take in waiting" :key="`${take.camera}/${take.reason}`" class="text-body-1" data-waiting>
