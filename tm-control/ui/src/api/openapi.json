@@ -6614,9 +6614,15 @@
             "title": "Intersection"
           },
           "cosine_typed": {
-            "type": "boolean",
-            "title": "Cosine Typed",
-            "default": false
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cosine Typed"
           },
           "cosine_inbound_deg": {
             "anyOf": [
@@ -6873,9 +6879,15 @@
             "title": "Intersection"
           },
           "cosine_typed": {
-            "type": "boolean",
-            "title": "Cosine Typed",
-            "default": false
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cosine Typed"
           },
           "cosine_inbound_deg": {
             "anyOf": [

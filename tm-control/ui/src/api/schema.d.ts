@@ -2682,11 +2682,8 @@ export interface components {
             toward_side?: ("near" | "far") | null;
             /** Intersection */
             intersection?: boolean | null;
-            /**
-             * Cosine Typed
-             * @default false
-             */
-            cosine_typed: boolean;
+            /** Cosine Typed */
+            cosine_typed?: boolean | null;
             /** Cosine Inbound Deg */
             cosine_inbound_deg?: number | null;
             /** Cosine Outbound Deg */
@@ -2735,11 +2732,8 @@ export interface components {
             toward_side?: ("near" | "far") | null;
             /** Intersection */
             intersection?: boolean | null;
-            /**
-             * Cosine Typed
-             * @default false
-             */
-            cosine_typed: boolean;
+            /** Cosine Typed */
+            cosine_typed?: boolean | null;
             /** Cosine Inbound Deg */
             cosine_inbound_deg?: number | null;
             /** Cosine Outbound Deg */

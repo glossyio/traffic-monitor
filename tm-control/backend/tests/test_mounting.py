@@ -386,7 +386,7 @@ def test_read_takes_a_block_that_isnt_a_mapping_as_no_block(raw):
 
 def test_read_leaves_the_typed_angles_to_read_cosine():
     read = m.read("radars", "x", {**AIM_FIELDS_GIVEN, "cosine_inbound_deg": 18.9})
-    assert (read.cosine_typed, read.cosine_inbound_deg, read.cosine_outbound_deg) == (False, None, None)
+    assert (read.cosine_typed, read.cosine_inbound_deg, read.cosine_outbound_deg) == (None, None, None)
 
 
 def test_read_never_raises():
@@ -718,3 +718,15 @@ def test_the_road_angle_limit_has_one_source():
     assert m.STREET_FIELDS == ("lane_distance_m", "lane_width_m", "lanes_toward", "lanes_away", "turn_lane",
                                "toward_side")
     assert m.AIM_FIELDS == m.RADAR_FIELDS + m.STREET_FIELDS + ("intersection",)
+
+
+def test_the_new_fields_are_optional_in_a_request_schema():
+    """The UI's client is typed from the schema, where a field with a default comes out required. A body that leaves
+    these out must type-check, and a save reads which of them were left out (model_fields_set)."""
+    schema = m.Mounting.model_json_schema()
+    new = (*m.AIM_FIELDS, "cosine_typed", "cosine_inbound_deg", "cosine_outbound_deg")
+    assert all(key in schema["properties"] for key in new)
+    # a default of null is optional in the typed client; any other default makes the field required there
+    assert not [key for key in new if key in schema.get("required", []) or schema["properties"][key].get("default")
+                is not None]
+    assert m.Mounting(sensor_type="radars", sensor_name="x").model_fields_set == {"sensor_type", "sensor_name"}

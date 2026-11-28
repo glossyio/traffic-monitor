@@ -107,7 +107,7 @@ class Mounting(BaseModel):
     turn_lane: bool | None = None
     toward_side: Literal["near", "far"] | None = None
     intersection: bool | None = None
-    cosine_typed: bool = False
+    cosine_typed: bool | None = None  # None: not said (a body that leaves it out keeps the file's); not typed
     cosine_inbound_deg: float | None = None
     cosine_outbound_deg: float | None = None
 
@@ -235,7 +235,7 @@ def _checked_aim(given: Mounting, radar: bool, camera: bool) -> dict:
         allowed = camera if key == "intersection" else radar
         if not allowed and getattr(given, key) is not None:
             raise MountingError(key, "isn't recorded for this kind of sensor")
-    if not radar and given.cosine_typed is not False:
+    if not radar and given.cosine_typed:
         raise MountingError("cosine_typed", "isn't recorded for this kind of sensor")
     kept: dict = dict.fromkeys(AIM_FIELDS)
     typed: dict = {"cosine_inbound_deg": None, "cosine_outbound_deg": None}

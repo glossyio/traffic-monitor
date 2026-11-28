@@ -55,9 +55,9 @@ const MOUNTING = 'GET /api/v1/surveys/a1b2c3d4-si/mounting'
 const SAVE = 'PUT /api/v1/surveys/a1b2c3d4-si/mounting'
 
 const MOUNTS = [
-  { key: 'tripod', title: 'Tripod beside the road', height_m: 2.13, pitch_deg: 15 },
-  { key: 'pole', title: 'Pole or sign post', height_m: 3.66, pitch_deg: 15 },
-  { key: 'window', title: 'Upstairs window over an intersection', height_m: 4.88, pitch_deg: 15 },
+  { key: 'tripod', title: 'Tripod beside the road', height_m: 2.13, pitch_deg: 15, road_angle_deg: 45, intersection: false },
+  { key: 'pole', title: 'Pole or sign post', height_m: 3.66, pitch_deg: 15, road_angle_deg: 30, intersection: false },
+  { key: 'window', title: 'Upstairs window over an intersection', height_m: 4.88, pitch_deg: 15, road_angle_deg: null, intersection: true },
 ]
 
 // A camera on a pole, 12 ft up, tilted 15°, facing NE (40°)
