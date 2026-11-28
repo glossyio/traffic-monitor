@@ -8,7 +8,7 @@ YAML the line and column.
 
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Literal
 
@@ -265,6 +265,9 @@ class CameraEntry:
     enabled: bool  # enabled is True
     camera_radar: str | None  # a non-empty string, else None
     plate_recognizer: bool  # plate_recognizer is True
+    # config.yml records the camera's view as an intersection, as mountings() reads it. False from camera_entries, which
+    # sees only the entry; NodeRedConfig.cameras() fills it in.
+    intersection: bool = False
 
 
 def camera_entries(data: Mapping) -> list[CameraEntry]:
@@ -515,7 +518,10 @@ class NodeRedConfig:
         return {(str(sensor_type), str(name)) for sensor_type, block in sensors.items() for name in _mapping(block)}
 
     def cameras(self) -> list[CameraEntry]:
-        return camera_entries(self._file.data)
+        """The sensors.cameras entries, each with its intersection tick as mountings() reads it (the camera's own
+        block's, else the top-level block's); a camera that is off is no mounting, so its tick reads false."""
+        ticked = {m.sensor_name for m in self.mountings() if m.sensor_type == "cameras" and m.intersection is True}
+        return [replace(entry, intersection=entry.name in ticked) for entry in camera_entries(self._file.data)]
 
     def radars(self) -> dict[str, bool]:
         """Each sensors.radars entry's name, and whether it is on."""

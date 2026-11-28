@@ -3418,6 +3418,17 @@
             ],
             "title": "Plate Recognizer"
           },
+          "intersection": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intersection"
+          },
           "zones_missing": {
             "anyOf": [
               {
@@ -3480,6 +3491,7 @@
           "enabled",
           "camera_radar",
           "plate_recognizer",
+          "intersection",
           "zones_missing",
           "zones_off",
           "zone_names"

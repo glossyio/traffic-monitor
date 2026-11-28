@@ -57,6 +57,7 @@ class CameraRow(BaseModel):
     enabled: bool | None  # the entry's enabled; None for a Frigate camera no entry points at
     camera_radar: str | None
     plate_recognizer: bool | None
+    intersection: bool | None  # config.yml records the camera's view as an intersection; None as name
     zones_missing: list[str] | None  # of ZONES; None when the camera isn't in Frigate
     zones_off: list[str] | None  # of ZONES, there but turned off (Frigate 0.18's zone enabled); None as zones_missing
     zone_names: list[ZoneName] | None  # the other zones that are on, in Frigate's order; None as zones_missing
@@ -180,6 +181,7 @@ def compare(
             enabled=entry.enabled,
             camera_radar=entry.camera_radar,
             plate_recognizer=entry.plate_recognizer,
+            intersection=entry.intersection,
             zones_missing=_zones_missing(camera) if camera is not None else None,
             zones_off=_zones_off(camera) if camera is not None else None,
             zone_names=_zone_names(camera) if camera is not None else None,
@@ -198,6 +200,7 @@ def compare(
                 enabled=None,
                 camera_radar=None,
                 plate_recognizer=None,
+                intersection=None,
                 zones_missing=_zones_missing(camera),
                 zones_off=_zones_off(camera),
                 zone_names=_zone_names(camera),

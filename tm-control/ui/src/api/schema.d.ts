@@ -1760,6 +1760,8 @@ export interface components {
             camera_radar: string | null;
             /** Plate Recognizer */
             plate_recognizer: boolean | null;
+            /** Intersection */
+            intersection: boolean | null;
             /** Zones Missing */
             zones_missing: string[] | null;
             /** Zones Off */
