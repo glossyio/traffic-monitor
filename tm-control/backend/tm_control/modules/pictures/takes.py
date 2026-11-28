@@ -95,6 +95,13 @@ class Takes:
         with _writing(self.state) as con:
             con.execute("DELETE FROM picture_takes WHERE survey_id = ? AND camera = ?", (survey_id, camera))
 
+    def drop_gave_up(self, survey_id: str, camera: str) -> None:
+        """Drop the camera's take at the place only if it gave up; a waiting take or a daylight round stays."""
+        with _writing(self.state) as con:
+            con.execute(
+                "DELETE FROM picture_takes WHERE survey_id = ? AND camera = ? AND gave_up = 1", (survey_id, camera)
+            )
+
     def drop_place(self, survey_id: str) -> None:
         with _writing(self.state) as con:
             con.execute("DELETE FROM picture_takes WHERE survey_id = ?", (survey_id,))

@@ -13,7 +13,7 @@ took them: the pictures shown are the pictures saved. It writes nothing, so it h
 .../{ticket}/clean.jpg and zones.jpg show them, GET .../{ticket}/package gives the zip (the pictures, the data file,
 and the drawing, built in memory), and DELETE drops them. No picture, ticket, or point reaches a log line, an audit row,
 or an error message, and a take reaches the disk only when an admin keeps it (POST .../{ticket}/keep, which holds the
-lock and hands it to the pictures store, modules/pictures).
+lock, hands it to the pictures store, modules/pictures, and drops the camera's automatic take there if it gave up).
 
 The take asks Node-RED twice what Frigate is tracking on the camera (people.py): once before the first frame and once
 after the second, and says in its answer (`people`) and in the data file (`objects`) whether a person was listed. The
@@ -22,6 +22,7 @@ dialog's note makes looking at the pictures the admin's job in every case. No li
 """
 
 import errno
+import logging
 import time
 from typing import Literal
 
@@ -46,7 +47,9 @@ from tm_control.modules.location.config import ConfigError, NodeRedConfig
 from tm_control.modules.location.places import Places
 from tm_control.modules.pictures.errors import storage_error
 from tm_control.modules.pictures.router import PictureOut, picture_out
+from tm_control.modules.pictures.takes import Takes
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/cameras", tags=["cameras"])
 
 
@@ -429,8 +432,18 @@ def keep_reference(name: str, ticket: str, request: Request, admin: User = Depen
         except OSError as error:  # its text holds the file's path, which ends in the picture's id
             raise storage_error(error, keeping=True) from None
         app_state.references.mark_kept(ticket)
+        _clear_give_up(app_state, stored)
     Audit(app_state.state).record(admin.id, "picture.keep", f"{stored.survey_id} {stored.camera}")
     return picture_out(stored)
+
+
+def _clear_give_up(app_state, stored) -> None:
+    """A picture kept by hand is the one the device gave up taking: that camera's take at that place goes if it gave
+    up (a waiting take and a daylight round stay). It fails no keep, because the picture is stored."""
+    try:
+        Takes(app_state.state).drop_gave_up(stored.survey_id, stored.camera)
+    except Exception as error:  # noqa: BLE001: the text could name the camera or the place
+        log.warning("A reference picture take that gave up couldn't be cleared: %s", type(error).__name__)
 
 
 @router.get("/{name}/reference/{ticket}/package", response_class=Response, responses=ZIP_BODY)

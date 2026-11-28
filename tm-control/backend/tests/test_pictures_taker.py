@@ -429,6 +429,65 @@ def test_a_take_for_a_camera_turned_off_or_gone_is_dropped(bench, enabled):
     assert [stored.camera for stored in bench.stored()] == ["cam_b"]
 
 
+def give_up(bench, cameras=("cam_a",)) -> None:
+    """A take of each camera that gave up: a day with no pair."""
+    bench.answer = "no_picture"
+    bench.start(cameras)
+    bench.after(WAIT)
+    bench.after(FAILING_FOR)
+    assert all(bench.take(camera).gave_up for camera in cameras)
+    bench.answer = "clear"
+
+
+@pytest.mark.parametrize("enabled", [False, None], ids=["off", "gone"])
+def test_a_take_that_gave_up_is_dropped_when_its_camera_is_turned_off_or_gone(bench, enabled):
+    give_up(bench, ("cam_a", "cam_b"))
+    asked = len(bench.asked)
+    bench.set_camera("cam_a", enabled)
+    bench.step()  # nothing is due: the look reads the takes that gave up all the same
+    assert bench.take("cam_a") is None
+    assert bench.take("cam_b").gave_up is True
+    assert len(bench.asked) == asked and bench.stored() == []
+
+
+def test_a_take_that_gave_up_is_dropped_when_its_place_is_no_longer_in_use(bench):
+    give_up(bench)
+    bench.deploy_other(keep=True)
+    bench.step()
+    assert bench.take() is None and bench.stored() == []
+
+
+def test_a_take_that_gave_up_is_dropped_when_the_switch_goes_off(bench):
+    give_up(bench)
+    bench.places.set_keep_pictures(bench.place, False)
+    bench.step()
+    assert bench.take() is None and bench.stored() == []
+
+
+def test_a_take_that_gave_up_stays_while_its_camera_is_on(bench):
+    give_up(bench)
+    asked = len(bench.asked)
+    for _ in range(10):  # the camera sends again: it tries no more
+        bench.after(RETRY)
+    assert bench.take().gave_up is True
+    assert len(bench.asked) == asked and bench.stored() == []
+
+
+def test_an_unreadable_config_drops_no_take_that_gave_up(bench, caplog):
+    give_up(bench)
+    bench.places.set_keep_pictures(bench.place, False)
+    text = bench.app.config_path.read_text()
+    bench.app.config_path.write_text("sensors: [\n")
+    records = len(taker_records(caplog))
+    for _ in range(3):
+        bench.after(RETRY)
+    assert bench.take().gave_up is True
+    assert len(taker_records(caplog)) == records  # no take was tried: the failure noted stays as it was
+    bench.app.config_path.write_text(text)
+    bench.after(RETRY)
+    assert bench.take() is None
+
+
 def test_a_take_from_another_boot_is_dropped_at_a_look(bench):
     bench.takes.start(bench.place, "cam_a", "deployed", BOOT_B, 1000.0)
     bench.step()
@@ -687,6 +746,28 @@ def test_a_window_that_passed_between_two_looks_ends_the_round(daylight):
     assert [stored.id for stored in daylight.stored()] == [first.id]
 
 
+def test_a_picture_whose_clean_frame_lands_after_the_window_closed_keeps_its_round(daylight):
+    daylight.start()
+    daylight.advance(WAIT)
+    daylight.clock.set(wall=la(13, 59) + 55.0)  # the look begins at 13:59:55
+    daylight.clean_offset = 8.0  # and the clean frame lands at 14:00:03
+    daylight.step()
+    [first] = daylight.stored()
+    assert first.clean_at == la(14) + 3.0
+    assert daylight.take().replaces == first.id
+    daylight.clean_offset = 0.0
+    asked = len(daylight.asked)
+    daylight.after(RETRY)  # 14:04:55: no 14:00 after the picture's own frame
+    take = daylight.take()
+    assert (take.reason, take.replaces, take.window_day) == ("daylight", first.id, None)
+    daylight.walk_to(la(9, 55, day=11))
+    assert len(daylight.asked) == asked and daylight.take().replaces == first.id
+    daylight.jump_to(la(10, day=11))
+    [picture] = daylight.stored()
+    assert picture.reason == "daylight" and picture.id != first.id
+    assert daylight.take() is None
+
+
 def test_a_wall_clock_jump_doesnt_end_a_round_that_hasnt_begun(daylight):
     daylight.clock.set(wall=la(20, 50))
     first = daylight.keep_first("unchecked")  # 21:00
@@ -936,7 +1017,7 @@ def test_the_taker_logs_no_camera_place_id_or_mark(daylight, caplog):
 # The thread
 
 
-def test_the_thread_sweeps_once_then_steps(bench):
+def test_the_thread_sweeps_once_then_steps(bench, caplog):
     bench.takes.start(bench.place, "cam_b", "deployed", BOOT_B, 0.0)
     taker = bench.new_taker(wait=0.0, tick=0.01)
     bench.start()
@@ -953,6 +1034,10 @@ def test_the_thread_sweeps_once_then_steps(bench):
         taker.stop()
     thread.join(timeout=5)
     assert not thread.is_alive()
+    [record] = [record for record in taker_records(caplog) if "earlier power-on" in record.getMessage()]
+    assert record.levelno == logging.INFO
+    assert record.getMessage() == "reference picture takes: 1 from an earlier power-on dropped"
+    assert record.args == (1,)  # the count and nothing else
 
 
 def test_wake_ends_the_wait(bench):

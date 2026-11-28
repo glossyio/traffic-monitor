@@ -7,7 +7,8 @@ that is due is tried, by the spec's items 24 to 29:
 - It is dropped when it belongs to another power-on, its place isn't in use or isn't opted in, or the camera's entry
   is gone or off.
 - At the ceiling, or with no pair from `shoot` (a NoShot), it tries again in RETRY seconds; a first picture's take
-  gives up after FAILING_FOR of such tries in a row, and stays.
+  gives up after FAILING_FOR of such tries in a row, and stays. A take that gave up is never tried again, but each
+  look drops it by the rule above, and an administrator's keep of that camera at that place drops it too.
 - A first picture's pair is stored when it is clear or unchecked, and when a person has been in view for PERSON_FOR;
   else it is discarded and the take tries again in RETRY.
 - A first picture kept outside the daylight window (window.py) turns its take into a daylight round for it, in the
@@ -141,21 +142,45 @@ class Taker:
     def _look(self):
         now = self._clock.boot()
         due = self._takes.due(now)
+        gave_up = [take for take in self._takes.waiting() if take.gave_up]
         if not due:
+            # No take is tried, so the failure noted stays as it is, whatever happens to the ones that gave up.
+            try:
+                if gave_up:
+                    self._sift(gave_up, *self._facts())
+            except Exception:  # noqa: BLE001: left for the next look, as with an unreadable config.yml (R9)
+                pass
             return _UNCHANGED
-        boot_id = self._clock.boot_id()
-        config = load_config(self._app)  # unreadable: nothing is tried or dropped this look
-        enabled = {entry.name for entry in config.cameras() if entry.enabled}
-        place = self._places.in_use()
+        boot_id, place, enabled = self._facts()  # config.yml unreadable: nothing is tried or dropped this look
+        self._sift(gave_up, boot_id, place, enabled)
         failure = None
         for take in due:
             failure = self._try(take, now, boot_id, place, enabled) or failure
         return failure
 
+    def _facts(self) -> tuple[str, Survey | None, set[str]]:
+        """This boot's id, the place in use, and the cameras whose entry is on; raises when config.yml can't be read."""
+        boot_id = self._clock.boot_id()
+        config = load_config(self._app)
+        enabled = {entry.name for entry in config.cameras() if entry.enabled}
+        return boot_id, self._places.in_use(), enabled
+
+    @staticmethod
+    def _belongs(take: Take, boot_id: str, place: Survey | None, enabled: set[str]) -> bool:
+        """Item 24.1: the take is of this boot, at the place in use with its flag on, of a camera whose entry is on."""
+        return (take.boot_id == boot_id and place is not None and place.id == take.survey_id and place.keep_pictures
+                and take.camera in enabled)
+
+    def _sift(self, gave_up: list[Take], boot_id: str, place: Survey | None, enabled: set[str]) -> None:
+        """Drop each take that gave up and no longer belongs (item 24.1). None is tried: one that gave up tries no
+        more, even when its camera sends again (item 24.5)."""
+        for take in gave_up:
+            if not self._belongs(take, boot_id, place, enabled):
+                self._drop(take)
+
     def _try(self, take: Take, now: float, boot_id: str, place: Survey | None, enabled: set[str]) -> str | None:
         """Item 24 for one take; the class name of what raised, or None."""
-        if (take.boot_id != boot_id or place is None or place.id != take.survey_id or not place.keep_pictures
-                or take.camera not in enabled):
+        if not self._belongs(take, boot_id, place, enabled):
             self._drop(take)
             return None
         if take.reason == "daylight":
@@ -230,22 +255,24 @@ class Taker:
         if take.window_day is not None and (take.window_day != day or not window.inside(local)):
             self._drop(take)  # its window closed
             return None
-        again = replace(take, due=now + self._retry)
-        if not window.inside(local):
-            # A window that began and closed between two looks ends the round too (R10). The last look's wall time
-            # comes from the boot clock (it was `retry` before this look was due), so a wall clock's jump can't fake
-            # a close, and it is read in the zone as it is now.
-            last = window.local(wall - (now - (take.due - self._retry)), zone)
-            if last is not None and window.closed_between(last, local):
-                self._drop(take)
-            else:
-                self._save(take, again)
-            return None
-        again = replace(again, window_day=day)
+        inside = window.inside(local)
+        again = replace(take, due=now + self._retry, window_day=day if inside else None)
         try:
             old = self._app.pictures.get(take.replaces) if take.replaces else None
             if old is None:
                 self._drop(take)  # the picture is gone (its row took the round with it)
+                return None
+            if not inside:
+                # A window that began and closed between two looks ends the round too (R10). The last look's wall
+                # time comes from the boot clock (it was `retry` before this look was due), so a wall clock's jump
+                # can't fake a close, and it is read in the zone as it is now. A close counts only after the
+                # picture's own clean frame: the look that stored it may have begun before a 14:00 it landed after.
+                since = max(wall - (now - (take.due - self._retry)), old.clean_at)
+                last = window.local(since, zone)
+                if last is not None and window.closed_between(last, local):
+                    self._drop(take)
+                else:
+                    self._save(take, again)
                 return None
             shot = self._shoot(take)
             if shot is None:
@@ -359,9 +386,11 @@ class Taker:
 
     def _loop(self) -> None:
         try:
-            self.sweep()
+            dropped = self.sweep()
         except Exception as error:  # noqa: BLE001: the loop must go on; the next start sweeps again
             self._note(type(error).__name__)
+        else:
+            log.info("reference picture takes: %d from an earlier power-on dropped", dropped)  # the count only
         while not self._stopped.is_set():
             self.step()
             if self._stopped.is_set():

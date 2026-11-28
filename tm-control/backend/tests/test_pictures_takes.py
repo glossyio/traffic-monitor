@@ -134,3 +134,16 @@ def test_drop_other_boots(takes):
     assert takes.drop_other_boots(BOOT) == 2
     assert [(t.survey_id, t.camera) for t in takes.waiting()] == [(PLACE, "cam_a")]
     assert takes.drop_other_boots(BOOT) == 0
+
+
+def test_drop_gave_up_drops_only_a_row_that_gave_up(takes):
+    takes.start(PLACE, "cam_a", "deployed", BOOT, 1.0)
+    takes.start(PLACE, "cam_b", "deployed", BOOT, 1.0)
+    takes.start(OTHER, "cam_a", "deployed", BOOT, 1.0)
+    for survey_id in (PLACE, OTHER):
+        takes.save(Take(**{**only(takes, survey_id).__dict__, "failing_since": 1.0, "gave_up": True}))
+    takes.drop_gave_up(PLACE, "cam_a")
+    assert {(t.survey_id, t.camera) for t in takes.waiting()} == {(PLACE, "cam_b"), (OTHER, "cam_a")}
+    takes.drop_gave_up(PLACE, "cam_b")  # waiting, not given up: it stays
+    takes.drop_gave_up(PLACE, "cam_c")  # no row: nothing
+    assert {(t.survey_id, t.camera) for t in takes.waiting()} == {(PLACE, "cam_b"), (OTHER, "cam_a")}
