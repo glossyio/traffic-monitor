@@ -10,7 +10,7 @@ import pytest
 
 from tm_control.adapters import network, sysinfo, timedate
 from tm_control.core.checks import Check
-from tm_control.core.manifest import Manifest
+from tm_control.core.manifest import Manifest, UpdateInfo
 from tm_control.core.settings import Settings
 from tm_control.modules.update import checks
 from tm_control.modules.update.run import derive
@@ -285,6 +285,41 @@ def test_probed_rows_given_stand_in_for_the_five(machine, monkeypatch):
              ("internet", "space", "power", "clock", "restart")]
     found = checks.before_start(machine.manifest(), None, machine.settings(), probed=given)
     assert found == given
+
+
+def test_each_optional_row_appears_only_when_it_applies(machine):
+    def optional(found):
+        return [c.id for c in found if not c.id.startswith(("update.internet", "update.space", "update.power",
+                                                              "update.clock", "update.restart"))]
+
+    only_source = machine.before_start(the_run("failed"), update={"repo": "not a repo"})
+    assert optional(only_source) == ["update.source"]
+    assert optional(machine.before_start(the_run("ok"), update={"repo": "a/b"})) == []
+    assert optional(machine.before_start(options={"plate_recognizer": True})) == ["update.addon"]
+    modified = machine.before_start(git={"commit": "0" * 40, "branch": "x", "modified": True})
+    assert optional(modified) == ["update.modified"]
+    assert all(c.title and c.detail for c in only_source)
+
+
+def test_an_unusable_update_block_is_an_unknown_source(machine):
+    unusable = machine.manifest(update="nonsense")
+    assert unusable.update == UpdateInfo(repo="", channel="stable")
+    found = checks.before_start(unusable, None, machine.settings())
+    assert [c.id for c in found][0] == "update.source"
+    assert [c.id for c in found if c.id == "update.source"] == ["update.source"]
+
+
+def test_the_space_row_gives_both_numbers_with_one_decimal(machine):
+    machine.db_bytes = 2_000_000_000
+    machine.free = 10_000_000_000
+    row = by_id(machine.before_start())["update.space"]
+    assert row.status == "error"
+    assert row.detail == (
+        "Only 10.0 GB free. The update needs 10.4 GB. Free up space, for example by keeping Frigate's recordings "
+        "for fewer days."
+    )
+    machine.free = 12_345_000_000
+    assert by_id(machine.before_start())["update.space"].detail == "12.3 GB free. The update needs 10.4 GB."
 
 
 def test_a_source_that_is_unknown_still_lists_the_probed_rows(machine):

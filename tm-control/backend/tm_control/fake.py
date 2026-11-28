@@ -25,7 +25,7 @@ from tm_control.adapters.nodered import NodeRed, NodeRedError, config_file_path
 from tm_control.adapters.yamlfile import ConfigRead
 from tm_control.adapters.timedate import Ntp, TimeState
 from tm_control.core.auth import Device, SetupCode
-from tm_control.core.checks import CheckGroup, Group
+from tm_control.core.checks import Check, CheckGroup, Group
 from tm_control.core.claim_cli import CommandError
 from tm_control.core.settings import EULA_PATH, FAKE_FIXTURES, FAKE_MANIFEST, FAKE_STATUS, Settings
 from tm_control.core.state import State
@@ -474,8 +474,6 @@ class FakeUpdate:
 
     def checks(self):
         """The five rows a device probes, as an idle, healthy unit gives them."""
-        from tm_control.core.checks import Check
-
         rows = (
             ("update.internet", "Internet", "Connected."),
             ("update.space", "Free storage", "42.0 GB free. The update needs 8.0 GB."),

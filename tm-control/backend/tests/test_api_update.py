@@ -15,10 +15,9 @@ from types import SimpleNamespace
 import pytest
 from test_api_system_info import host  # noqa: F401  (the diagnostics case's synthetic host)
 
-from tm_control.adapters import github
+from tm_control.adapters import github, network, sysinfo, timedate
 from tm_control.adapters.github import GithubError
 from tm_control.modules.system import diagnostics as diagnostics_module
-from tm_control.adapters import network, sysinfo, timedate
 from tm_control.modules.update import checks as checks_module
 from tm_control.modules.update import router as router_module
 from tm_control.modules.update import run as runs
