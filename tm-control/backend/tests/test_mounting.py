@@ -735,6 +735,86 @@ def test_cosines_are_inbound_then_outbound():
     assert all(0 <= angle <= m.COSINE_MAX_DEG for angle in (inbound, outbound))
 
 
+# A street whose stretches end past 60 m: the pair differs between an OPS243-A's 100 m and the shorter range
+WIDE = dict(height_m=3.0, pitch_deg=12.0, road_angle_deg=20.0, lane_distance_m=2.7, lane_width_m=3.4, lanes_toward=3,
+            lanes_away=3, turn_lane=True, toward_side="near")
+WIDE_AT_100 = (18.7, 19.3)
+WIDE_AT_60 = (18.7, 23.4)
+
+
+def stored_row(pair=(None, None), **values) -> m.Mounting:
+    return mounting(RADAR, **values, cosine_typed=False, cosine_inbound_deg=pair[0], cosine_outbound_deg=pair[1])
+
+
+def test_the_wide_street_has_two_pairs():
+    assert m.cosines(mounting(RADAR, **WIDE), 100.0) == WIDE_AT_100
+    assert m.cosines(mounting(RADAR, **WIDE), aim.UNKNOWN_RANGE_M) == WIDE_AT_60
+
+
+def test_written_pair_keeps_the_stored_pair_while_the_model_is_unknown():
+    """The radar hasn't said its model and the values are the store's: the pair the save wrote, not the shorter
+    range's."""
+    assert m.written_pair(mounting(RADAR, **WIDE), stored_row(WIDE_AT_100, **WIDE), None) == WIDE_AT_100
+
+
+def test_written_pair_with_none_stored_is_zero():
+    assert m.written_pair(mounting(RADAR, **WIDE), stored_row(**WIDE), None) == (0.0, 0.0)
+
+
+def test_written_pair_ignores_what_cosines_does_not_read():
+    """The heading, the distance, the mount, the tick at an intersection, `measured`, and typed angles that aren't
+    ticked don't give the pair, so they don't count as a change."""
+    given = mounting(RADAR, **WIDE, heading_deg=90, view_distance_m=14.1, mount="pole", intersection=True,
+                     measured="pitch", cosine_inbound_deg=5.0, cosine_outbound_deg=6.0)
+    assert m.written_pair(given, stored_row(WIDE_AT_100, **WIDE, heading_deg=0), None) == WIDE_AT_100
+
+
+def test_written_pair_reads_a_none_tick_and_count_as_cosines_does():
+    stored = stored_row(WIDE_AT_100, **{**WIDE, "lanes_toward": 0, "turn_lane": None})
+    given = mounting(RADAR, **{**WIDE, "lanes_toward": None, "turn_lane": False})
+    assert m.written_pair(given, stored, None) == WIDE_AT_100
+
+
+@pytest.mark.parametrize("change", [
+    {"height_m": 3.1}, {"pitch_deg": 13.0}, {"road_angle_deg": 21.0}, {"lane_distance_m": 3.0},
+    {"lane_width_m": 3.5}, {"lanes_toward": 2}, {"lanes_away": 2}, {"turn_lane": None}, {"toward_side": "far"},
+])
+def test_written_pair_uses_the_shorter_range_when_a_value_differs(change):
+    given = mounting(RADAR, **{**WIDE, **change})
+    assert m.written_pair(given, stored_row(WIDE_AT_100, **WIDE), None) == m.cosines(given, aim.UNKNOWN_RANGE_M)
+
+
+def test_written_pair_uses_the_shorter_range_with_nothing_stored():
+    given = mounting(RADAR, **WIDE)
+    assert m.written_pair(given, None, None) == WIDE_AT_60
+    # a row whose values wait after a move counts as its heading alone, so it holds none of them
+    assert m.written_pair(given, stored_row(heading_deg=0), None) == WIDE_AT_60
+
+
+def test_written_pair_uses_the_shorter_range_when_the_typing_changed():
+    """The store's pair was typed and the values are worked out now: not the store's values."""
+    stored = mounting(RADAR, **WIDE, cosine_typed=True, cosine_inbound_deg=10.0, cosine_outbound_deg=11.0)
+    assert m.written_pair(mounting(RADAR, **WIDE, cosine_typed=False), stored, None) == WIDE_AT_60
+
+
+@pytest.mark.parametrize("stored_pair", [WIDE_AT_100, (10.0, 11.0), (None, None)])
+@pytest.mark.parametrize("part_number, expected", [("OPS243-A", WIDE_AT_100), ("OPS243-C", WIDE_AT_60)])
+def test_written_pair_uses_the_models_range_once_it_is_known(stored_pair, part_number, expected):
+    assert m.written_pair(mounting(RADAR, **WIDE), stored_row(stored_pair, **WIDE), part_number) == expected
+    changed = mounting(RADAR, **{**WIDE, "pitch_deg": 13.0})
+    assert m.written_pair(changed, stored_row(stored_pair, **WIDE), part_number) == m.cosines(
+        changed, aim.range_for(part_number)
+    )
+
+
+@pytest.mark.parametrize("part_number", [None, "OPS243-A"])
+@pytest.mark.parametrize("stored", [None, "same", "other"])
+def test_written_pair_of_a_typed_pair_is_the_typed_pair(part_number, stored):
+    given = mounting(RADAR, **WIDE, cosine_typed=True, cosine_inbound_deg=18.9, cosine_outbound_deg=18.6)
+    row = {None: None, "same": given, "other": stored_row(WIDE_AT_100, **WIDE)}[stored]
+    assert m.written_pair(given, row, part_number) == (18.9, 18.6)
+
+
 def test_the_road_angle_limit_has_one_source():
     assert m.ROAD_ANGLE_MAX_DEG == aim.ANGLE_MAX_DEG == m.COSINE_MAX_DEG == 89.0
     assert (m.LANE_DISTANCE_MAX_M, m.LANE_WIDTH_MAX_M, m.LANES_MAX, m.MOVED_ROAD_ANGLE_DEG) == (100.0, 10.0, 3, 10.0)

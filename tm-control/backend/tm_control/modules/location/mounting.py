@@ -440,3 +440,28 @@ def cosines(mounting: Mounting, range_m: float) -> tuple[float, float]:
     street = aim.street_of(*(getattr(mounting, key) for key in STREET_FIELDS))
     worked = aim.work_out(mounting.height_m, mounting.pitch_deg, mounting.road_angle_deg, street, range_m)
     return (worked.toward.angle_deg, worked.away.angle_deg)
+
+
+def _worked_from(mounting: Mounting) -> tuple:
+    """What `cosines` works a pair out from, as it reads it: the height, the tilt, the angle into the road, and the
+    street's facts (a count that is None is 0, a tick is true or not), and whether the angles are typed."""
+    street = {key: getattr(mounting, key) for key in STREET_FIELDS}
+    street.update({key: street[key] or 0 for key in _COUNTS}, turn_lane=bool(street["turn_lane"]))
+    return (
+        mounting.height_m, mounting.pitch_deg, mounting.road_angle_deg, *street.values(), bool(mounting.cosine_typed)
+    )
+
+
+def written_pair(mounting: Mounting, stored: Mounting | None, part_number: str | None) -> tuple[float, float]:
+    """The pair a save writes for a radar's values: `cosines` for the range of the model the radar reports
+    (aim.range_for), except while it hasn't said its model (`part_number` None: no answer yet, as for some seconds after
+    Node-RED starts, or none while it is unplugged) and the values `cosines` reads are the stored row's (`stored`: the
+    store's row for the place, None for none; a row whose values wait after a move holds none of them). The pair is
+    then the stored one (none stored is 0 and 0), worked out for the range the radar had when it was saved, so the
+    same values never read as a change only because the radar hasn't answered. A typed pair is the same either way."""
+    if (
+        not mounting.cosine_typed and part_number is None and stored is not None
+        and _worked_from(mounting) == _worked_from(stored)
+    ):
+        return (stored.cosine_inbound_deg or 0.0, stored.cosine_outbound_deg or 0.0)
+    return cosines(mounting, aim.range_for(part_number))

@@ -66,9 +66,9 @@ from tm_control.modules.location.mounting import (
     MountingError,
     SensorKey,
     checked,
-    cosines,
     review,
     with_cameras_ticks,
+    written_pair,
 )
 from tm_control.modules.location.mounting import read as read_mounting
 from tm_control.modules.location.places import Places, SensorHeading, Survey
@@ -1258,28 +1258,37 @@ def _answered_ms(info: RadarInForce | None) -> int | None:
 
 
 class _Radars:
-    """What an answer needs of the radars: config.yml's two keys for each (`files`), the pair the answer shows as a
-    radar's typed angles (`shown`: the file's, or as a save leaves it), what Node-RED says each answered (`reported`;
-    empty when it didn't say), and the pair each radar's values give, worked out once per request."""
+    """What an answer needs of the radars: config.yml's two keys for each (`files`), what Node-RED says each answered
+    (`reported`; empty when it didn't say), the place's store rows by sensor as _stored gives them (`stored`), the
+    pair the answer shows as a radar's typed angles (`shown`: the file's, or as a save leaves it), and the pair each
+    radar's values give, worked out once per request."""
 
-    def __init__(self, files: dict, reported: dict, shown: dict | None = None):
-        self.files, self.reported = files, reported
+    def __init__(self, files: dict, reported: dict, stored: dict, shown: dict | None = None):
+        self.files, self.reported, self.stored = files, reported, stored
         self.shown = files if shown is None else shown
         self._pairs: dict = {}
 
     def file(self, name: str) -> tuple[float, float]:
         return self.files.get(name, (0.0, 0.0))
 
-    def range_m(self, name: str) -> float:
-        """The radar's range from the model it reports; the shorter one when it hasn't said (decision 15)."""
+    def part_number(self, name: str) -> str | None:
+        """The model the radar reports; None when it hasn't said (no answer, or one without it)."""
         info = self.reported.get(name)
-        return range_for(info.part_number if info is not None else None)
+        return info.part_number if info is not None else None
+
+    def range_m(self, name: str) -> float:
+        """The radar's range from the model it reports; the shorter one when it hasn't said (decision 15). The aim
+        (the drawing) takes it; the pair takes it too unless the values are the store's (see pair)."""
+        return range_for(self.part_number(name))
 
     def pair(self, mounting: Mounting) -> tuple[float, float]:
-        """The pair a save writes for these values (mounting.cosines)."""
+        """The pair a save writes for these values (mounting.written_pair): worked out for the reported model's range,
+        except that while the radar hasn't said its model, the values the store holds keep the pair it holds."""
         key = (mounting.sensor_name, *(getattr(mounting, name) for name in (*FIELDS, *AIM_FIELDS, *_CHOICE)))
         if key not in self._pairs:
-            self._pairs[key] = cosines(mounting, self.range_m(mounting.sensor_name))
+            self._pairs[key] = written_pair(
+                mounting, self.stored.get(_key(mounting)), self.part_number(mounting.sensor_name)
+            )
         return self._pairs[key]
 
     def aim(self, mounting: Mounting) -> Aim | None:
@@ -1457,7 +1466,7 @@ def _kept_pair(pair: tuple[float, float]) -> tuple[float | None, float | None]:
 def _to_write(new: Mounting, now: Mounting, kept: Mounting | None, radars: _Radars) -> bool:
     """Whether a save writes this sensor: any of the five, measured, the eight, or the choice of typing the angles
     differs from the file's (`now`) or the store's (`kept`; a sensor with no stored row has none of them), or, for a
-    radar, the pair mounting.cosines gives differs from the file's two keys or from the pair the store holds."""
+    radar, the pair a save writes (radars.pair) differs from the file's two keys or from the pair the store holds."""
     stored = kept if kept is not None else Mounting(sensor_type=new.sensor_type, sensor_name=new.sensor_name)
     if _facts(new) != _facts(now) or _facts(new) != _facts(stored):
         return True
@@ -1503,9 +1512,10 @@ def place_mounting(survey_id: str, request: Request, admin: User = Depends(requi
     """How each enabled sensor is mounted at the place in use, as config.yml has it (with which of tilt and distance
     was measured, and whether a radar's angles are typed, from the store; a radar that enabled cameras name reads its
     intersection tick from its own block or any of theirs), each sensor's `previous`, each radar's aim and correction
-    (with what the radar last answered), and the usual mounts. Node-RED not answering isn't an error: `nodered` is
-    false, no sensor has a deployment or a recorded, and no radar has an answer, so the aim is worked out for the
-    shorter range."""
+    (with what the radar last answered), and the usual mounts. A radar's aim is worked out for the range of the model
+    it reports, the shorter one while it hasn't said; so is its correction's pair, except that while it hasn't said,
+    the values the store holds keep the pair stored with them. Node-RED not answering isn't an error: `nodered` is
+    false, no sensor has a deployment or a recorded, and no radar has an answer."""
     app_state = request.app.state
     _reconciled(app_state, admin)
     place = _in_use(app_state, survey_id)
@@ -1513,7 +1523,7 @@ def place_mounting(survey_id: str, request: Request, admin: User = Depends(requi
     cameras = _radar_cameras(config)
     kept, waiting = _stored(app_state, place.id)
     found = _current(config, kept, cameras)
-    radars = _Radars(config.radar_cosines(), _reported_or_none(app_state.nodered))
+    radars = _Radars(config.radar_cosines(), _reported_or_none(app_state.nodered), kept)
     try:
         open_rows = _open_rows(_deployments(app_state.nodered.deployments(place.id)))
         recorded = app_state.nodered.recorded(place.id)
@@ -1534,7 +1544,9 @@ def save_mounting(survey_id: str, body: MountingIn, request: Request, admin: Use
     either, and a save that writes the radar writes it to the radar and its cameras. The answer lists what changed,
     whether "Did the unit move or turn?" must be answered (409 answer_needed for a save without `moved`), the answer
     chosen in advance, which sensors would start a new deployment, and each radar's aim and correction for the values
-    sent.
+    sent. A radar's pair is worked out for the range of the model it reports, except that while it hasn't said its
+    model, the values the store holds keep the pair stored with them (so saving them again writes nothing); the
+    answer after a save takes the pairs it wrote as stored.
 
     A save corrects the open row of each sensor whose change is corrected in place (the five and the angle into the
     road), then writes config.yml (each sensor's block and each written radar's two cosine keys, in one save), then the
@@ -1568,7 +1580,7 @@ def save_mounting(survey_id: str, body: MountingIn, request: Request, admin: Use
         except NodeRedError:
             recorded = {}  # every sensor unknown
         files = config.radar_cosines()
-        radars = _Radars(files, _reported_or_none(app_state.nodered))
+        radars = _Radars(files, _reported_or_none(app_state.nodered), kept)
         found = review(old, new, {key: recorded.get(row.id) for key, row in open_rows.items()}, body.moved)
         answer = {
             "changes": found.changes, "ask": found.ask, "suggested": found.suggested,
@@ -1623,10 +1635,12 @@ def save_mounting(survey_id: str, body: MountingIn, request: Request, admin: Use
                 raise config_error(error) from None
             raise
         places = Places(app_state.state)
+        stored = dict(kept)  # the store as this save leaves it
         for each in written:
             # confirms what was waiting; a radar's row keeps the pair this save wrote, which a reset puts back as it is
             kept_pair = _kept_pair(pairs[each.sensor_name]) if each.sensor_type == "radars" else (None, None)
-            places.set_mounting(place.id, each.model_copy(update=dict(zip(_CHOICE[1:], kept_pair, strict=True))))
+            stored[_key(each)] = each.model_copy(update=dict(zip(_CHOICE[1:], kept_pair, strict=True)))
+            places.set_mounting(place.id, stored[_key(each)])
             waiting.pop(_key(each), None)
         for row, each in corrected:
             if row.heading_deg != each.heading_deg:
@@ -1657,7 +1671,7 @@ def save_mounting(survey_id: str, body: MountingIn, request: Request, admin: Use
         answer["radar_answered"], latest = _wait_for_radars(app_state.nodered, changed, saved_at)
         if latest is not None:
             reported = latest
-    after = _Radars(config.radar_cosines(), reported)
+    after = _Radars(config.radar_cosines(), reported, stored)  # the pairs this save wrote stay the ones it writes
     return MountingOut(saved=True, sensors=_described(new, cameras, open_rows, recorded, waiting, after), **answer)
 
 

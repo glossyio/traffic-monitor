@@ -1099,6 +1099,72 @@ def test_mounting_without_nodered_still_works_the_aim_out(admin, not_recorded, m
     assert radar["correction"]["in_force"] is None and radar["correction"]["differs"] is None
 
 
+# A street whose stretches end past 60 m: an OPS243-A's 100 m and the shorter range give other pairs
+WIDE_STREET = {**CASE_A, "lanes_toward": 3, "lanes_away": 3, "turn_lane": True}
+WIDE_AT_100 = (18.7, 19.3)
+WIDE_AT_60 = (18.7, 23.4)
+
+
+def no_answer(info, _):
+    return None
+
+
+def no_part_number(info, _):
+    return None if info is None else {**info, "part_number": None}
+
+
+@pytest.mark.parametrize("unsaid", [no_answer, no_part_number])
+def test_a_radar_that_has_not_said_its_model_keeps_the_stored_pair(admin, not_recorded, monkeypatch, unsaid):
+    """Node-RED has no answer for some seconds after it starts, and none while the radar is unplugged: the same values
+    keep the pair the save wrote for the radar's own range, so nothing reads as a change and a save writes nothing."""
+    in_use = first_place(admin)
+    saved(admin, in_use, [item(RADAR, **WIDE_STREET)])  # the fake answers as an OPS243-A
+    assert keys(admin) == WIDE_AT_100
+    reports(admin, monkeypatch, unsaid)
+    state = mounting(admin, in_use)
+    radar = of(state["sensors"], RADAR)
+    assert pair(radar["correction"]) == WIDE_AT_100 and radar["correction"]["would_change"] is False
+    assert radar["aim"]["range_m"] == UNKNOWN_RANGE_M  # the drawing still takes the range reported now
+    before = snapshot(admin, in_use)
+    answer = saved(admin, in_use, [item(RADAR, **WIDE_STREET)])
+    assert correction(answer["sensors"])["would_change"] is False and answer["radar_answered"] is None
+    assert snapshot(admin, in_use) == before  # the keys, the store, the rows, and no audit row
+    assert keys(admin) == WIDE_AT_100
+
+
+def test_a_changed_value_without_the_model_takes_the_shorter_range(admin, not_recorded, monkeypatch):
+    in_use = first_place(admin)
+    saved(admin, in_use, [item(RADAR, **WIDE_STREET)])
+    reports(admin, monkeypatch, no_answer)
+    changed = {**WIDE_STREET, "pitch_deg": 12.5}
+    expected = cosines(Mounting(sensor_type=RADAR[0], sensor_name=RADAR[1], **changed), UNKNOWN_RANGE_M)
+    assert expected != cosines(Mounting(sensor_type=RADAR[0], sensor_name=RADAR[1], **changed), 100.0)
+    r = put(admin, in_use, [item(RADAR, **changed)], dry_run=True)
+    assert r.status_code == 200, r.text
+    assert pair(correction(r.json()["sensors"])) == expected
+    saved(admin, in_use, [item(RADAR, **changed)])
+    assert keys(admin) == expected
+
+
+def test_nothing_stored_without_the_model_takes_the_shorter_range(admin, not_recorded, monkeypatch):
+    in_use = first_place(admin)
+    reports(admin, monkeypatch, no_answer)
+    saved(admin, in_use, [item(RADAR, **WIDE_STREET)])
+    assert keys(admin) == WIDE_AT_60
+
+
+def test_the_answer_after_a_save_shows_the_pair_it_wrote(admin, not_recorded, radar_time, monkeypatch):
+    """The save works the pair out for the model reported then; the answer after it, read when the radar's answer
+    no longer says the model, shows that pair as the one the save writes, not one for the shorter range."""
+    in_use = first_place(admin)
+    reports(admin, monkeypatch, lambda info, count: info if count == 1 else no_part_number(info, count))
+    answer = saved(admin, in_use, [item(RADAR, **WIDE_STREET)])
+    assert answer["radar_answered"] is True and keys(admin) == WIDE_AT_100
+    found = correction(answer["sensors"])
+    assert found["in_force"]["part_number"] is None
+    assert pair(found) == WIDE_AT_100 and found["would_change"] is False
+
+
 # The radar's aim: dry run
 
 
