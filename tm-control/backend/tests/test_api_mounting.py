@@ -1365,6 +1365,55 @@ def test_a_camera_left_out_is_written_only_for_its_radars_tick(admin, not_record
     assert store(admin, in_use)[CAMERA].intersection is True
 
 
+def hand_tick(client, sensor) -> None:
+    """Writes `intersection: true` into the sensor's deployment: block by hand, as the setup guide says to."""
+    path = client.app.state.config_path
+    after = {
+        CAMERA: "            camera_radar: TM_RADAR_SERIAL_PORT_00\n",
+        RADAR: "            opt_api_commands_array: '[]'\n",
+    }[sensor]
+    ticked = "            deployment:\n                intersection: true\n"
+    path.write_text(path.read_text().replace(after, after + ticked))
+    assert block(client, sensor) == {"intersection": True}
+
+
+def test_get_reads_a_radar_ticked_by_its_camera(admin, not_recorded):
+    in_use = first_place(admin)
+    hand_tick(admin, CAMERA)
+    sensors = mounting(admin, in_use)["sensors"]
+    assert of(sensors, RADAR)["intersection"] is True and of(sensors, CAMERA)["intersection"] is True
+
+
+def test_a_tick_on_the_camera_survives_a_save_of_the_camera(admin, not_recorded):
+    in_use = first_place(admin)
+    hand_tick(admin, CAMERA)
+    sent = item(CAMERA, **POLE)  # as the page sends it today: no intersection key at all
+    assert "intersection" not in sent
+    answer = saved(admin, in_use, [sent])
+    assert of(answer["sensors"], CAMERA)["height_m"] == 3.66
+    assert block(admin, CAMERA)["intersection"] is True and block(admin, CAMERA)["height_m"] == 3.66
+    assert store(admin, in_use)[CAMERA].intersection is True
+    assert of(mounting(admin, in_use)["sensors"], RADAR)["intersection"] is True
+
+
+def test_a_tick_on_the_camera_survives_a_save_of_the_radar_alone(admin, not_recorded):
+    in_use = first_place(admin)
+    hand_tick(admin, CAMERA)
+    saved(admin, in_use, [item(RADAR, heading_deg=0, height_m=2.0)])
+    assert block(admin, CAMERA) == {"intersection": True}
+    assert block(admin, RADAR)["intersection"] is True and block(admin, RADAR)["height_m"] == 2.0
+
+
+@pytest.mark.parametrize("named", [RADAR, CAMERA])
+def test_a_tick_on_the_radar_alone_reaches_the_camera(admin, not_recorded, named):
+    in_use = first_place(admin)
+    hand_tick(admin, RADAR)
+    sent = item(RADAR, heading_deg=0, height_m=2.0) if named == RADAR else item(CAMERA, **POLE)
+    saved(admin, in_use, [sent])
+    assert block(admin, RADAR)["intersection"] is True and block(admin, CAMERA)["intersection"] is True
+    assert store(admin, in_use)[CAMERA].intersection is True
+
+
 def test_a_false_tick_or_choice_on_a_sensor_without_one_is_none(admin, not_recorded):
     """A tick box can't tell no from nobody said, so false is none, also where the fact doesn't apply."""
     in_use = first_place(admin)

@@ -328,6 +328,23 @@ def checked(given: Mounting, mounts: tuple[Mount, ...] = MOUNTS, keep: str | Non
     )
 
 
+def with_cameras_ticks(
+    found: list[Mounting], radar_of: Mapping[tuple[str, str], tuple[str, str]]
+) -> list[Mounting]:
+    """The sensors as read, with each radar that cameras name (radar_of: camera -> its radar) ticked at an intersection
+    when its own block or any of those cameras' has the tick: the tick is one fact for a radar and its cameras, and the
+    setup guide has it written on the camera. Cameras, and radars no camera names, are as read."""
+    ticked = {
+        radar for camera, radar in radar_of.items()
+        for each in found
+        if (each.sensor_type, each.sensor_name) == camera and each.intersection is True
+    }
+    return [
+        each.model_copy(update={"intersection": True}) if (each.sensor_type, each.sensor_name) in ticked else each
+        for each in found
+    ]
+
+
 def turn(old: Mounting, new: Mounting) -> int | None:
     """The size of a turn: the smaller angle between two headings, 350 to 10 being 20. None when a side has none."""
     if old.heading_deg is None or new.heading_deg is None:

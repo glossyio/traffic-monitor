@@ -371,6 +371,30 @@ def test_read_takes_false_and_blank_ticks_as_empty():
         assert (read["turn_lane"], read["intersection"]) == (None, None)
 
 
+def test_a_radar_reads_ticked_when_it_or_a_camera_naming_it_is():
+    other_camera, other_radar = ("cameras", "side"), ("radars", "TM_RADAR_SERIAL_PORT_01")
+    pairs = {CAMERA: RADAR, other_camera: RADAR}
+    for ticks, expected in (
+        ((None, None, None), None),  # nobody ticked
+        ((True, None, None), True),  # the radar's own
+        ((None, True, None), True),  # a camera's, as the setup guide has it
+        ((None, None, True), True),  # the other camera's
+    ):
+        found = [
+            mounting(RADAR, intersection=ticks[0]),
+            mounting(CAMERA, intersection=ticks[1]),
+            mounting(other_camera, intersection=ticks[2]),
+            mounting(other_radar),
+        ]
+        read = m.with_cameras_ticks(found, pairs)
+        assert read[0].intersection is expected
+        assert [each.intersection for each in read[1:3]] == list(ticks[1:])  # cameras read their own blocks
+        assert read[3].intersection is None  # a radar no camera names reads its own
+    # a camera's tick reaches only the radar it names
+    alone = m.with_cameras_ticks([mounting(CAMERA, intersection=True), mounting(other_radar)], {CAMERA: RADAR})
+    assert alone[1].intersection is None
+
+
 def test_read_keeps_a_radars_keys_on_a_radar_only():
     camera = aim_values("cameras", AIM_FIELDS_GIVEN)
     assert camera == {**dict.fromkeys(m.AIM_FIELDS), "intersection": True}

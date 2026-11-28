@@ -852,20 +852,23 @@ export interface paths {
         /**
          * Place Mounting
          * @description How each enabled sensor is mounted at the place in use, as config.yml has it (with which of tilt and distance
-         *     was measured, and whether a radar's angles are typed, from the store), each sensor's `previous`, each radar's aim
-         *     and correction (with what the radar last answered), and the usual mounts. Node-RED not answering isn't an error:
-         *     `nodered` is false, no sensor has a deployment or a recorded, and no radar has an answer, so the aim is worked out
-         *     for the shorter range.
+         *     was measured, and whether a radar's angles are typed, from the store; a radar that enabled cameras name reads its
+         *     intersection tick from its own block or any of theirs), each sensor's `previous`, each radar's aim and correction
+         *     (with what the radar last answered), and the usual mounts. Node-RED not answering isn't an error: `nodered` is
+         *     false, no sensor has a deployment or a recorded, and no radar has an answer, so the aim is worked out for the
+         *     shorter range.
          */
         get: operations["place_mounting_api_v1_surveys__survey_id__mounting_get"];
         /**
          * Save Mounting
          * @description Check (dry_run) or save how the sensors are mounted at the place in use; a sensor the body leaves out keeps its
          *     values, and nothing is written for it: not its row, its block in config.yml, or its stored mounting, except that a
-         *     camera whose radar the body names is written when the radar's tick changes its own. The answer lists what
-         *     changed, whether "Did the unit move or turn?" must be answered (409 answer_needed for a save without `moved`), the
-         *     answer chosen in advance, which sensors would start a new deployment, and each radar's aim and correction for the
-         *     values sent.
+         *     camera whose radar the body names is written when the radar's tick changes its own. A radar's tick is read from its
+         *     own block or any of its cameras' (see _current), so a tick written on the camera by hand is kept by a save of
+         *     either, and a save that writes the radar writes it to the radar and its cameras. The answer lists what changed,
+         *     whether "Did the unit move or turn?" must be answered (409 answer_needed for a save without `moved`), the answer
+         *     chosen in advance, which sensors would start a new deployment, and each radar's aim and correction for the values
+         *     sent.
          *
          *     A save corrects the open row of each sensor whose change is corrected in place (the five and the angle into the
          *     road), then writes config.yml (each sensor's block and each written radar's two cosine keys, in one save), then the

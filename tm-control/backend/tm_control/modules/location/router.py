@@ -68,6 +68,7 @@ from tm_control.modules.location.mounting import (
     checked,
     cosines,
     review,
+    with_cameras_ticks,
 )
 from tm_control.modules.location.mounting import read as read_mounting
 from tm_control.modules.location.places import Places, SensorHeading, Survey
@@ -1151,13 +1152,15 @@ def _with_choice(found: Mounting, kept: Mounting | None, files: dict) -> Mountin
 
 
 def _current(config: NodeRedConfig, kept: dict, cameras: dict) -> list[Mounting]:
-    """Every enabled sensor as config.yml has it (with `measured` and the choice of typing a radar's angles): cameras,
-    each followed by its radar; then the other radars; then the rest, each in the file's order."""
+    """Every enabled sensor as config.yml has it (with `measured` and the choice of typing a radar's angles, and a
+    radar that enabled cameras name ticked at an intersection when its block or any of theirs is): cameras, each
+    followed by its radar; then the other radars; then the rest, each in the file's order."""
     files = config.radar_cosines()
     found = [
         _with_choice(_with_measured(each, kept.get(_key(each))), kept.get(_key(each)), files)
         for each in config.mountings()
     ]
+    found = with_cameras_ticks(found, _camera_radars(config, {_key(each) for each in found}))
     radar_of = {camera: radar for radar, camera in cameras.items()}
     by_key = {_key(each): each for each in found}
     ordered = []
@@ -1498,10 +1501,11 @@ def _put_rows_back(nodered, corrected: list[tuple[DeploymentOut, Mounting]]) -> 
 @router.get("/{survey_id}/mounting", response_model=MountingState)
 def place_mounting(survey_id: str, request: Request, admin: User = Depends(require_admin)):
     """How each enabled sensor is mounted at the place in use, as config.yml has it (with which of tilt and distance
-    was measured, and whether a radar's angles are typed, from the store), each sensor's `previous`, each radar's aim
-    and correction (with what the radar last answered), and the usual mounts. Node-RED not answering isn't an error:
-    `nodered` is false, no sensor has a deployment or a recorded, and no radar has an answer, so the aim is worked out
-    for the shorter range."""
+    was measured, and whether a radar's angles are typed, from the store; a radar that enabled cameras name reads its
+    intersection tick from its own block or any of theirs), each sensor's `previous`, each radar's aim and correction
+    (with what the radar last answered), and the usual mounts. Node-RED not answering isn't an error: `nodered` is
+    false, no sensor has a deployment or a recorded, and no radar has an answer, so the aim is worked out for the
+    shorter range."""
     app_state = request.app.state
     _reconciled(app_state, admin)
     place = _in_use(app_state, survey_id)
@@ -1525,10 +1529,12 @@ def place_mounting(survey_id: str, request: Request, admin: User = Depends(requi
 def save_mounting(survey_id: str, body: MountingIn, request: Request, admin: User = Depends(require_admin)):
     """Check (dry_run) or save how the sensors are mounted at the place in use; a sensor the body leaves out keeps its
     values, and nothing is written for it: not its row, its block in config.yml, or its stored mounting, except that a
-    camera whose radar the body names is written when the radar's tick changes its own. The answer lists what
-    changed, whether "Did the unit move or turn?" must be answered (409 answer_needed for a save without `moved`), the
-    answer chosen in advance, which sensors would start a new deployment, and each radar's aim and correction for the
-    values sent.
+    camera whose radar the body names is written when the radar's tick changes its own. A radar's tick is read from its
+    own block or any of its cameras' (see _current), so a tick written on the camera by hand is kept by a save of
+    either, and a save that writes the radar writes it to the radar and its cameras. The answer lists what changed,
+    whether "Did the unit move or turn?" must be answered (409 answer_needed for a save without `moved`), the answer
+    chosen in advance, which sensors would start a new deployment, and each radar's aim and correction for the values
+    sent.
 
     A save corrects the open row of each sensor whose change is corrected in place (the five and the angle into the
     road), then writes config.yml (each sensor's block and each written radar's two cosine keys, in one save), then the
