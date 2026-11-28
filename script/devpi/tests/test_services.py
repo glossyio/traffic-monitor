@@ -192,6 +192,40 @@ def test_the_resume_unit_is_enabled_and_idle_without_a_marker(host):
     assert found == {"ConditionResult": "no", "ActiveState": "inactive"}, f"{RESUME_UNIT} after a start: {found}"
 
 
+def test_the_launcher_is_roots_and_only_root_can_change_it(host):
+    """The resume launcher is a regular file in the job scripts' folder, root's, mode 0755: tm-control's code owner
+    can't change what the resume unit runs as root."""
+    script = f"{role_vars()['tmsetup_libexec_dir']}/tm-update-resume"
+    found = host.file(script)
+    mode = (found.is_file, found.user, found.group, oct(found.mode)) if found.exists else "missing"
+    assert mode == (True, "root", "root", "0o755"), f"{script} (regular file, owner, group, mode): {mode}"
+
+
+def test_the_update_folder_is_roots(host):
+    """The update folder is there on every device (the installer makes it, because the revproxy's unit mounts it),
+    root's, and not writable by its group or by others: the code owner can't put a resume marker in it."""
+    folder = role_vars()["tmsetup_update_dir"]
+    with host.sudo():
+        result = host.run(f"stat -c '%F|%U|%G|%a' {folder}")
+    assert result.rc == 0, f"{folder} isn't there: {result.stderr.strip()[:200]}"
+    kind, owner, group, mode = result.stdout.strip().split("|")
+    assert kind == "directory", f"{folder} is a {kind}, not a folder"
+    assert (owner, group) == ("root", "root"), f"{folder} is {owner}:{group}, not root:root"
+    assert int(mode, 8) & 0o022 == 0, f"{folder} has mode {mode}: writable by its group or by others"
+
+
+def test_the_revproxy_sees_the_update_folder_read_only(host):
+    """The revproxy's container has the update folder mounted from the same path to the same path, read-only: nginx
+    only tests whether the resume marker exists and can't write there."""
+    folder = role_vars()["tmsetup_update_dir"]
+    with host.sudo():
+        mounts = json.loads(host.check_output("podman inspect revproxy --format '{{json .Mounts}}'"))
+    found = [mount for mount in mounts if mount.get("Source") == folder and mount.get("Destination") == folder]
+    assert len(found) == 1, f"{len(found)} mounts of {folder} to {folder} in the revproxy; its mounts: " + ", ".join(
+        sorted(f"{mount.get('Source')} to {mount.get('Destination')}" for mount in mounts))
+    assert found[0].get("RW") is False, f"the revproxy's mount of {folder} is writable: {found[0]}"
+
+
 # tm-control runs as the code owner, and polkit lets that user start, stop, and restart only the units in
 # tmsetup_tm_control_polkit (vars/main.yml; templates/tm-control/50-traffic-monitor.rules.j2). The checks below try
 # two things off that list. Each is harmless if polkit wrongly allows it:
