@@ -1,7 +1,8 @@
 <!--
-  Which location leaves the device: none, an approximate one of five sizes, or the exact one. The page gives the words
-  that depend on where the control sits (`noneNote`, `areaNote`, `noSizesNote`, `exactOff`, `detailsTitle`) and, in the
-  default slot, what the copy holds, which sits in a closed panel under the choices. The size is kept when another
+  Which location leaves the device: none, an approximate one of five sizes, or the exact one. Each choice's note is
+  smaller text under it, never in brackets after its label. The page gives the words that depend on where the control
+  sits (`noneNote`, the whole note under No location; `areaNote`, `noSizesNote`, `exactOff`, the reason the exact choice
+  is off, shown under its own note; `detailsTitle`) and, in the default slot, what the copy holds, which sits in a closed panel under the choices. The size is kept when another
   choice is picked, so coming back to approximate shows the size that was chosen before.
 -->
 <script setup lang="ts">
@@ -50,7 +51,8 @@ function pickSize(size: AreaSize) {
       hide-details
       @update:model-value="pickLocation"
     >
-      <v-radio value="none" :label="`No location (left out of this copy; ${noneNote})`" />
+      <v-radio value="none" label="No location" />
+      <p class="text-body-2 ml-8 mb-2">{{ noneNote }}</p>
       <v-radio value="approximate" label="An approximate location" />
       <div v-if="choice.location === 'approximate'" class="ml-8 mb-2">
         <template v-if="areas.length">
@@ -75,12 +77,9 @@ function pickSize(size: AreaSize) {
         </template>
         <p v-else class="text-body-2 mb-0">{{ noSizesNote }}</p>
       </div>
-      <v-radio
-        value="exact"
-        :disabled="disabled || exactDisabled"
-        label="The exact location (whoever receives it has the device's exact spot)"
-      />
-      <p v-if="exactOff" class="text-body-2 ml-8 mb-0">{{ exactOff }}</p>
+      <v-radio value="exact" :disabled="disabled || exactDisabled" label="The exact location" />
+      <p class="text-body-2 ml-8 mb-0">Whoever receives it has the device's exact spot.</p>
+      <p v-if="exactOff" class="text-body-2 ml-8 mt-1 mb-0">{{ exactOff }}</p>
     </v-radio-group>
     <v-expansion-panels
       flat

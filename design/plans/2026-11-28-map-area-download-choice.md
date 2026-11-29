@@ -46,6 +46,7 @@
 15. **The words in item 9 of "What it must do" are a draft for the maintainer to edit** before the control is built (Task 7, Step 1). Edited 2026-11-28: miles to two decimals under 0.5 mi; "about 1 km" gains "(0.6 mi)" on the card (", or 0.6 mi" inside the No location choice's own brackets); the rest as drafted. The Location page's kept sentence reads "each place's exact location" in place of "each place's exact one" (made in Task 8).
 16. **Plate Recognizer is shelved and is the exception here,** as in the download card's first plan: the question says nothing about plate numbers.
 17. **After the review of Tasks 1 to 6 (2026-11-28).** The maintainer took the reviewer's recommendations: the preview reads the stored rows (Decision 13), and the Minor findings are fixed in one wave (Task 6b). Two points the review raised and left open are the reviewer's calls, open to change: the radius rule stays as item 2 has it, with its limit named in the PR (north of about 55° a square's corner can be 1 to 5 m outside the circle), and the two size-32 squares at 0° stay as the rule gives them.
+18. **After the build of Tasks 6b to 9 (maintainer, 2026-11-29).** The No location and exact choices lose their notes in brackets: each note shows as smaller text under its choice, as the approximate choice's do (item 9). The question puts in bold the part of its words that changes with the choice (item 9). Both are Task 8b. A Sharing page change he asked for at the same time (Server, Access token, and What this device shares in one section, closed by default, with the server's status and the sharing choices shown while it is closed) is PR 2's, without showing any part of the token.
 
 ## What it must do
 
@@ -102,7 +103,7 @@
 8. **The sizes' widths.** `GET /sharing` gives an admin `download.areas`: for each size, `across_m`, at the latitude of the place in use when it has a location, else of the first place the device has been at that has one; an empty list when there is none.
 9. **The words** (a draft, Decision 15). `{width}` is an area's width in both units, such as "0.42 mi (680 m)".
    - The control's heading on the card: "Location in this copy".
-   - The choices: "No location (left out of this copy; this device's database still stores about 1 km, or 0.6 mi)", "An approximate location", "The exact location (whoever receives it has the device's exact spot)".
+   - The choices: "No location", "An approximate location", "The exact location". Under "No location", in smaller text: "Left out of this copy; this device's database still stores about 1 km, or 0.6 mi." Under "The exact location", in smaller text: "Whoever receives it has the device's exact spot." (Decision 18; until then each note was in brackets after its choice.)
    - Under the approximate choice: the label "Area size", the five widths, and "The copy holds an area this size for each place. The device is somewhere in it, and can be near its edge. Widths are for this device's latitude."
    - With no place that has a location, in place of the sizes: "No place this device has been at has a location yet, so the copy holds the database as it is." Under the exact choice: "No place this device has been at has an exact location yet."
    - The sample's caption: "A made-up street grid, to show the size. About {n} homes fit in a circle {width} across."
@@ -114,6 +115,7 @@
      - approximate, sizes 1, 2, 4: "This copy adds, for each place the device has been at, an area {width} across that holds the device. That is closer than the rounded location the database stores. Give the copy only to someone who may know where the device is that closely." Then "The file holds no exact location, no pictures or video, and no passwords or tokens."
      - approximate, size 32: "This copy holds, for each place the device has been at, an area {width} across that holds the device. The rounded location is left out, because it is closer than that." Then the same last sentence.
      - exact: today's two paragraphs, word for word.
+   - In bold in the question (Decision 18), the part that changes with the choice: none, "no location" in "This copy holds no location"; size 8, "rounded to about 1 km (0.6 mi)"; sizes 1, 2, 4, the `{width}`; size 32, the `{width}` and "The rounded location is left out"; every approximate choice, "no exact location" in the last sentence; exact, "the exact location" in "includes the exact location of each place". The words don't change.
    - The note after a start: today's, with the file name for the kind.
 10. **What doesn't change:** the Dashboard's Data export page, its plain download, and its archive's name; the exact copy's table, view, file name, and warning; `GET /surveys/export`; `POST /auth/download-link`; the reference pictures' line on the card; the upload's choices on the Sharing form.
 
@@ -480,6 +482,27 @@ Added 2026-11-28. The review is `review-tasks1-6.md` in the build's ledger; its 
 - [ ] **Step 4: Run** the UI's build and tests. PASS.
 - [ ] **Step 5: Screenshots in fake mode** at 375 px and 1280 px: the card as it opens, each of the five sizes' samples, "What this copy holds" open for size 4 and for No location, each question, and the card with no located place. Retake `docs/assets/images/sharing-page.png` and `location-page.png` at the widths the old ones have.
 - [ ] **Step 6: Commit** ("Choose the location a downloaded copy carries").
+
+### Task 8b: The choices' notes under them, and the question's bold
+
+Added 2026-11-29 (Decision 18), after Task 9 was built; it goes on top of Task 9's last commit.
+
+**Files:**
+- Modify: `tm-control/ui/src/components/LocationChoice.vue`, `tm-control/ui/src/modules/sharing/DownloadCard.vue`, `tm-control/ui/src/components/ConfirmDialog.vue` (only if it can't show a bold part as it is), `tm-control/ui/README.md`
+- Modify: `docs/use/sharing.md` (wherever it quotes a choice with its brackets), `docs/assets/images/sharing-page.png` (retaken), `design/plans/2026-11-28-map-area-download-choice.md` (the public copy gains Decision 18, item 9's changes, and this task)
+- Test: `tm-control/ui/tests/location-choice.spec.ts`, `download-card.spec.ts`, `confirm-dialog.spec.ts` (if it changes)
+
+**Interfaces:**
+- `LocationChoice.vue`: the three radios' labels are "No location", "An approximate location", "The exact location". `noneNote` is now the whole note under No location (the card passes item 9's sentence); the note under the exact choice is the control's own. When `exactOff` is set, the reason shows under the exact choice's note.
+- The question's paragraphs carry their bold parts as data (text and bold pieces), never as HTML: no `v-html`.
+
+- [ ] **Step 1: Write the failing tests.** `location-choice.spec.ts`: `shows each choice's note under it, not in brackets` (for none and exact; the label has no bracket); `shows the exact choice's reason under its note when it is off`. `download-card.spec.ts`: `puts in bold the part of the question that changes with the choice(choice)` for none, size 8, size 4, size 32, and exact: the bold pieces are item 9's, and each paragraph's text is unchanged.
+- [ ] **Step 2: Run them.** They fail.
+- [ ] **Step 3: Write it.** The README's notes on the control and the card follow.
+- [ ] **Step 4: Screenshots in fake mode** at 375 px: the card as it opens, the No location and exact choices, each of the five questions. Retake `docs/assets/images/sharing-page.png` as before.
+- [ ] **Step 5: Docs and the public plan copy.** `sharing.md` quotes the choices as the page shows them now. The public copy takes Decision 18, item 9's two changes, and this task, and nothing private.
+- [ ] **Step 6: Run** the UI's build and tests, and `mkdocs build --strict`. PASS.
+- [ ] **Step 7: Commit** ("Put the choices' notes under them, and the choice's words in bold").
 
 ### Task 9: Docs, device tests, the public spec, and the plan's public copy
 

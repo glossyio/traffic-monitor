@@ -13,9 +13,11 @@ type DownloadFacts = components['schemas']['DownloadFacts']
 const DOWNLOAD = 'POST /api/v1/sharing/download'
 const PREVIEW = 'GET /api/v1/sharing/download/preview'
 const LINK = '/storefiles?files=tmdb-copy-0123456789abcdef0123456789abcdef&tm_token=abc'
-const NONE = "No location (left out of this copy; this device's database still stores about 1 km, or 0.6 mi)"
+const NONE = 'No location'
+const NONE_NOTE = "Left out of this copy; this device's database still stores about 1 km, or 0.6 mi."
 const APPROXIMATE = 'An approximate location'
-const EXACT = "The exact location (whoever receives it has the device's exact spot)"
+const EXACT = 'The exact location'
+const EXACT_NOTE = "Whoever receives it has the device's exact spot."
 const NO_SIZES = 'No place this device has been at has a location yet, so the copy holds the database as it is.'
 const NO_EXACT = 'No place this device has been at has an exact location yet.'
 
@@ -161,6 +163,8 @@ describe('the Download your data card', () => {
       'true',
       'false',
     ])
+    expect(wrapper.text()).toContain(NONE_NOTE)
+    expect(wrapper.text()).toContain(EXACT_NOTE)
     expect(wrapper.text()).toContain('Area size')
     expect(wrapper.text()).toContain(
       "The copy holds an area this size for each place. The device is somewhere in it, and can be near its edge. Widths are for this device's latitude.",
@@ -268,6 +272,27 @@ describe('the Download your data card', () => {
       for (const words of absent) expect(text).not.toContain(words)
       expect(api.sent.some((r) => r.method === 'POST')).toBe(false)
       expect(open).not.toHaveBeenCalled()
+    })
+
+    // The words are the same as above; only these pieces of them are in <strong>
+    const BOLD: Record<string, string[]> = {
+      none: ['no location'],
+      'size 8': ['rounded to about 1 km (0.6 mi)', 'no exact location'],
+      'size 4': ['0.42 mi (680 m)', 'no exact location'],
+      'size 32': ['3.4 mi (5.5 km)', 'The rounded location is left out', 'no exact location'],
+      exact: ['the exact location'],
+    }
+    it.each(cases)('puts in bold the part of the question that changes with the choice (%s)', async (name, label, size, _title, between) => {
+      signedIn(ADMIN, answers())
+      const wrapper = mountCard()
+      if (label) await pick(wrapper, label)
+      if (size !== null) await pickSize(wrapper, size)
+      await press(wrapper, 'Download')
+      const body = document.querySelector('.v-overlay-container .v-dialog .v-card-text')!
+      expect([...body.querySelectorAll('strong')].map((s) => s.textContent)).toEqual(BOLD[name])
+      // Each paragraph reads as it did before, whatever is in bold
+      expect([...body.querySelectorAll('p')].map((p) => p.textContent)).toEqual([WHAT_IT_HOLDS, ...between, COPY_FIRST])
+      expect(body.querySelector('p')!.innerHTML).not.toContain('<')
     })
 
     it('says nothing about plate numbers', async () => {

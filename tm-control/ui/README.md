@@ -2091,8 +2091,8 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   button, message, and note sit in its slot. Under the heading "Location in this copy" is a `LocationChoice`: no
   location, an approximate one of five sizes, or the exact one. It starts at an approximate location, size 8 (the
   database's own rounding, so a download that is never changed is the database as it is plus the area table), whenever
-  the page opens. The card passes the control the words that depend on where it sits (the note in the No location
-  choice, the sizes' note, the reason there are no sizes, the reason the exact choice is off), so the words that
+  the page opens. The card passes the control the words that depend on where it sits (the whole note under No
+  location, the sizes' note, the reason there are no sizes, the reason the exact choice is off), so the words that
   belong to the card are in the card, not in the control. The widths are `facts.areas`, and the unit is `savedUnit()`, read once
   when the card is set up, so the card follows the Mounting page's unit (miles first for feet, metric first for
   metres). With no place that has a location, `areas` is empty: the control says so instead of showing sizes, the
@@ -2102,7 +2102,10 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   sizes come back.
   The question is a `ConfirmDialog` with a primary button rather than a warning one, because a download changes nothing
   on the device. Its title and middle paragraphs depend on the choice; the first paragraph (what the file holds) and the
-  last (the device makes a copy first) are always the same. Download asks the one route, `POST /sharing/download`, with
+  last (the device makes a copy first) are always the same. The part of the middle paragraphs that changes with the choice (the
+  width, "no location", "the exact location", and the like) is in bold. The card hands `ConfirmDialog` its `paragraphs`,
+  each a string or a list of pieces (`text`, and `bold` for one in bold), instead of `text`: the dialog shows pieces as
+  plain markup, never `v-html`, and the words read the same with or without the bold, which a test checks. Download asks the one route, `POST /sharing/download`, with
   `{location, size}`, whatever the choice. The 409 (no exact location) and the 502 (Node-RED) show the API's message on
   the card and open nothing. The choice, the open section, the message, and "started" are the card's own state, so the
   page reading its state again (after a save, after "I've reviewed this") changes none of them. Once a download has
@@ -2131,7 +2134,10 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   (`GET /sharing`'s `download.areas`, worked out at this device's latitude), so the page holds no copy of the rule
   that makes an area. The caption's home count is of the made-up grid (two columns of ten lots to a block), a rough
   sense of scale, not a count of real homes. The words that depend on where the control sits are props, and what the
-  copy holds goes in its default slot, in a panel that starts closed. The size is kept when another choice is picked.
+  copy holds goes in its default slot, in a panel that starts closed. The none and exact choices each have their note
+  under them in smaller text (`text-body-2`, indented under the label, as the approximate choice's note is), not in
+  brackets after the label, so the three read the same way; the exact choice's reason for being off shows under its
+  note. The size is kept when another choice is picked.
   A chosen exact location stays a live radio when exact is turned off, so it can be left.
 
 #### What the screenshot review changed

@@ -35,7 +35,7 @@ const props = defineProps<{ facts: DownloadFacts }>()
 const SUBTITLE = "Save a copy of this device's database on the computer or phone you're using. Nothing is uploaded."
 
 // The words the control and the section ask for, which depend on where they sit
-const NONE_NOTE = "this device's database still stores about 1 km, or 0.6 mi"
+const NONE_NOTE = "Left out of this copy; this device's database still stores about 1 km, or 0.6 mi."
 const AREA_NOTE =
   "The copy holds an area this size for each place. The device is somewhere in it, and can be near its edge. Widths are for this device's latitude."
 const NO_SIZES_NOTE = 'No place this device has been at has a location yet, so the copy holds the database as it is.'
@@ -46,10 +46,7 @@ const WHAT_IT_HOLDS =
   "The file holds everything in this device's database: the events, radar readings, and air quality readings it recorded, its deployments, its watch log and setup history, and any comments."
 const COPY_FIRST = 'The device makes a copy first, so the download can take a few minutes to start.'
 const NO_MEDIA = 'The file holds no pictures or video, and no passwords or tokens.'
-const NO_EXACT_NO_MEDIA = 'The file holds no exact location, no pictures or video, and no passwords or tokens.'
-// The warning is the one the Location page showed before the button moved here, word for word
-const EXACT_WARNING =
-  'This copy of the database includes the exact location of each place the device has been at. The database on this device keeps its rounded locations. Give the copy only to someone who should know where the device was.'
+// The exact copy's warning, which the Location page showed before the button moved here, is word for word in `question`
 const CLOSER = 'Give the copy only to someone who may know where the device is that closely.'
 
 const choice = ref<Choice>({ location: 'approximate', size: 8 }) // whenever the page opens
@@ -101,36 +98,71 @@ const holds = computed(() => {
   return `Each place's location rounded to about 1 km (0.6 mi), and a ${width.value} area that holds the device.`
 })
 
+// A paragraph of the question as pieces: a plain string stays as it is and `[text]` is put in bold. The words are the
+// same with or without the bold; it marks the part that changes with the choice.
+type Piece = { text: string; bold?: boolean }
+const say = (...parts: (string | [string])[]): Piece[] =>
+  parts.map((part) => (typeof part === 'string' ? { text: part } : { text: part[0], bold: true }))
+// The last sentence of an approximate copy's question
+const NO_EXACT_BOLD = say('The file holds ', ['no exact location'], ', no pictures or video, and no passwords or tokens.')
+
 // The question: what the file holds first, the copy's first-step last, and between them what depends on the choice
 const question = computed(() => {
   const { location } = choice.value
   let title = 'Download the database with approximate locations?'
-  let between: string[]
+  let between: (string | Piece[])[]
   if (location === 'none') {
     title = 'Download the database without locations?'
     between = [
-      "This copy holds no location: each place's latitude and longitude are left out. Each place's id and time zone stay. The database on this device still stores each location rounded to about 1 km (0.6 mi).",
+      say(
+        'This copy holds ',
+        ['no location'],
+        ": each place's latitude and longitude are left out. Each place's id and time zone stay. The database on this device still stores each location rounded to about 1 km (0.6 mi).",
+      ),
       NO_MEDIA,
     ]
   } else if (location === 'exact') {
     title = 'Download the database with exact locations?'
-    between = [EXACT_WARNING, NO_MEDIA]
+    between = [
+      say(
+        'This copy of the database includes ',
+        ['the exact location'],
+        ' of each place the device has been at. The database on this device keeps its rounded locations. Give the copy only to someone who should know where the device was.',
+      ),
+      NO_MEDIA,
+    ]
   } else if (size.value === 8) {
     between = [
-      "Each place's location is in it rounded to about 1 km (0.6 mi), as the database stores it. " + NO_EXACT_NO_MEDIA,
+      say(
+        "Each place's location is in it ",
+        ['rounded to about 1 km (0.6 mi)'],
+        ', as the database stores it. The file holds ',
+        ['no exact location'],
+        ', no pictures or video, and no passwords or tokens.',
+      ),
     ]
   } else if (size.value === 32) {
     between = [
-      `This copy holds, for each place the device has been at, an area ${width.value} across that holds the device. The rounded location is left out, because it is closer than that.`,
-      NO_EXACT_NO_MEDIA,
+      say(
+        'This copy holds, for each place the device has been at, an area ',
+        [width.value ?? ''],
+        ' across that holds the device. ',
+        ['The rounded location is left out'],
+        ', because it is closer than that.',
+      ),
+      NO_EXACT_BOLD,
     ]
   } else {
     between = [
-      `This copy adds, for each place the device has been at, an area ${width.value} across that holds the device. That is closer than the rounded location the database stores. ${CLOSER}`,
-      NO_EXACT_NO_MEDIA,
+      say(
+        'This copy adds, for each place the device has been at, an area ',
+        [width.value ?? ''],
+        ` across that holds the device. That is closer than the rounded location the database stores. ${CLOSER}`,
+      ),
+      NO_EXACT_BOLD,
     ]
   }
-  return { title, text: [WHAT_IT_HOLDS, ...between, COPY_FIRST].join('\n') }
+  return { title, paragraphs: [WHAT_IT_HOLDS, ...between, COPY_FIRST] }
 })
 
 async function download() {
@@ -244,7 +276,7 @@ const more = computed(() => {
     <ConfirmDialog
       v-model="asking"
       :title="question.title"
-      :text="question.text"
+      :paragraphs="question.paragraphs"
       confirm-text="Download"
       confirm-color="primary"
       @confirm="download"

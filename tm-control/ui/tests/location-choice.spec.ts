@@ -15,10 +15,11 @@ const AREAS: components['schemas']['AreaSize'][] = [
   { size: 32, across_m: 5438 },
 ]
 
-const NONE_NOTE = "this device's database still stores about 1 km, or 0.6 mi"
-const NONE = `No location (left out of this copy; ${NONE_NOTE})`
+const NONE_NOTE = "Left out of this copy; this device's database still stores about 1 km, or 0.6 mi."
+const NONE = 'No location'
 const APPROXIMATE = 'An approximate location'
-const EXACT = "The exact location (whoever receives it has the device's exact spot)"
+const EXACT = 'The exact location'
+const EXACT_NOTE = "Whoever receives it has the device's exact spot."
 const AREA_NOTE =
   "The copy holds an area this size for each place. The device is somewhere in it, and can be near its edge. Widths are for this device's latitude."
 const NO_SIZES = 'No place this device has been at has a location yet, so the copy holds the database as it is.'
@@ -59,11 +60,45 @@ const detailsOpen = (wrapper: VueWrapper) => (wrapper.props() as { detailsOpen: 
 describe('the location choice', () => {
   beforeEach(() => document.body.replaceChildren())
 
-  it("shows the three choices with this spot's note", () => {
+  it('shows the three choices', () => {
     const wrapper = mountChoice()
     expect(wrapper.findAll('.v-radio .v-label').map((l) => l.text())).toEqual([NONE, APPROXIMATE, EXACT])
     expect(radios(wrapper)).toHaveLength(3)
     expect(radioFor(wrapper, APPROXIMATE).element.checked).toBe(true)
+  })
+
+  // The note is smaller text under its choice, the way the approximate choice's note is, and not in brackets
+  const noteOf = (wrapper: VueWrapper, text: string) => {
+    const found = wrapper.findAll('p').filter((p) => p.text() === text)
+    expect(found.length, `one note reading "${text}"`).toBe(1)
+    return found[0]
+  }
+  const before = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+
+  it("shows each choice's note under it, not in brackets", () => {
+    const wrapper = mountChoice()
+    for (const label of wrapper.findAll('.v-radio .v-label')) expect(label.text()).not.toMatch(/[()]/)
+    const none = noteOf(wrapper, NONE_NOTE)
+    const exact = noteOf(wrapper, EXACT_NOTE)
+    for (const note of [none, exact]) {
+      expect(note.classes()).toContain('text-body-2')
+      expect(note.classes()).toContain('ml-8')
+    }
+    const noneLabel = wrapper.findAll('label').find((l) => l.text() === NONE)!.element
+    const approximateLabel = wrapper.findAll('label').find((l) => l.text() === APPROXIMATE)!.element
+    const exactLabel = wrapper.findAll('label').find((l) => l.text() === EXACT)!.element
+    expect(before(noneLabel, none.element)).toBe(true)
+    expect(before(none.element, approximateLabel)).toBe(true)
+    expect(before(exactLabel, exact.element)).toBe(true)
+  })
+
+  it("shows the exact choice's reason under its note when it is off", () => {
+    const wrapper = mountChoice({ exactOff: NO_EXACT })
+    const note = noteOf(wrapper, EXACT_NOTE)
+    const reason = noteOf(wrapper, NO_EXACT)
+    expect(before(note.element, reason.element)).toBe(true)
+    expect(reason.classes()).toContain('text-body-2')
+    expect(reason.classes()).toContain('ml-8')
   })
 
   it('shows the sizes and the sample only for an approximate location', async () => {
