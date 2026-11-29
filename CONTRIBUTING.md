@@ -115,11 +115,21 @@ Contributors submit PRs against `dev`.
 
 When a user performs a `git clone`, it will pull down the `main` branch, which shall be tied to the latest stable release. We still recommend you use tagged releases for production deployments.
 
-Maintainers: to release, fast-forward `main` to `dev` with `git fetch origin && git push origin origin/dev:main`, then tag the release on `main`. GitHub marks the release PR as merged when the push lands. Don't use the PR's merge button: every merge method adds a commit to `main` that `dev` doesn't have, which also keeps the release tag out of `dev`'s history.
-
-On `dev`, `tmsetup_tm_version` (in `script/ansible/roles/tmsetup/vars/main.yml`) is the next release's version with `-dev` on the end, such as `0.8.0-dev`. The release's last commit on `dev` takes the `-dev` off, and the first commit after the release sets the next version with `-dev`.
-
 ![Git flow branching strategy diagram](static/img/gitflow-trans-dark.drawio.png)
+
+### Releasing
+
+Maintainers: a release is more than a tag. A device that updates from the Software update page installs what these steps leave on `main` (Stable) and on `dev` (Development), so do them in order. [Who decides what a device installs](https://github.com/glossyio/traffic-monitor/blob/dev/docs/development/software-update.md#who-decides-what-a-device-installs) lists the rules that protect those branches.
+
+1. **Can the page install this release?** An update skips the time zone, the Wi-Fi tasks, the detector driver installs, and package downloads at the switch (see "What the switch does" in [the update's contributor page](https://github.com/glossyio/traffic-monitor/blob/dev/docs/development/software-update.md#what-the-switch-does)). A release that needs one of those on a device that is already installed says so under "Before you update" in its notes and links [the installer's page](https://docs.trafficmonitor.ai/latest/build-your-own-device-diy/update-with-the-installer/), or leaves `1` out of `contracts` in `script/update.json`. Then the job ends the run as `needs_manual_update`, and the page tells every device to use the installer.
+2. **Make the release commit through a pull request to `dev`.** Take `-dev` off the version in both places that hold it: `tmsetup_tm_version` in `script/ansible/roles/tmsetup/vars/main.yml` and `tm_version` in `script/update.json` (a test fails when they differ). Wait for the checks. A device refuses a Stable release whose tree's version isn't its tag's, so a version that still ends in `-dev` can't be installed.
+3. **Move `main` forward** with `git fetch origin && git push origin origin/dev:main`. GitHub marks the release PR as merged when the push lands. Don't use the PR's merge button: every merge method adds a commit to `main` that `dev` doesn't have, which also keeps the release tag out of `dev`'s history. A device installs a Stable release only when its commit is on `main`.
+4. **Tag that commit** `v` plus exactly the version (`v0.8.1` for `0.8.1`: three numbers, nothing after them), and push the tag. A device refuses a release whose tag doesn't name the commit it was offered or whose version isn't its tag's, and the page's check refuses a latest release whose tag isn't `v` and three numbers. The tag also publishes the docs' copy for that version.
+5. **Publish the GitHub release** for the tag, with notes from [`.github/release-notes-template.md`](.github/release-notes-template.md): published, not a draft, not a pre-release, and set as the latest release. The latest release is what a device on Stable is offered. Do this after steps 3 and 4, because a device that is offered a release whose tag isn't on `main` yet refuses it.
+6. **Write the notes for every device that checks.** Keep the template's three headings, in order. Use text, lists, bold, code, and links only: a device shows an image, an HTML tag, or a table as the text it was typed as, and a screenshot pasted into GitHub's editor becomes an `<img>` tag, so link a docs page that has the picture instead. Start every link with `https://` and send it only to this repository on GitHub or to `docs.trafficmonitor.ai`, and make the link's words say where it goes. A device shows the first 20,000 characters. If you want GitHub's generated list of changes, put it after the three parts.
+7. **Open `dev` for the next version.** The first commit after the release sets both version values to the next version with `-dev` on the end, such as `0.9.0-dev`.
+8. **Look at the rules** that protect `main`, `dev`, and release tags (Settings, Rules, Rulesets, or <https://github.com/glossyio/traffic-monitor/rules>) against the list in [the update's contributor page](https://github.com/glossyio/traffic-monitor/blob/dev/docs/development/software-update.md#who-decides-what-a-device-installs), and at who has write access. Anyone who can change those branches or publish a release decides what devices install.
+9. **Try it.** On a device that runs the release before, **Check for updates** on Stable offers the new release, and its notes read well on the page.
 
 ## Git naming convention / branch naming
 Shall:

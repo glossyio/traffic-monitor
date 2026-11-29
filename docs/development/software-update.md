@@ -128,6 +128,20 @@ These requests go to the same host, with the same headers, timeout, and size cap
 
 The page's check and the job's checks use the same rules, but they look at different copies of the history. GitHub compares the installed commit with any commit it holds, and the job's mirror holds only `main`, `dev`, and the release tags. A device whose installed commit is on none of them, such as one built from a feature branch, can be offered an update that the job then refuses as `not_forward`, or on `stable` judges by version.
 
+## Who decides what a device installs
+
+On **Stable**, a device installs the commit that the tag of the repository's latest release names. The job refuses it unless that tag is in the job's own fetch, names that commit, and the commit is on `main`. On **Development**, a device installs the head of `dev` as Check saw it, and the job refuses a commit that isn't on `dev`. Nothing is signed. The rules of the repository on GitHub are what stand between a contributor's account and the code a device runs as root.
+
+Whoever can merge to `dev` decides what a device on Development runs, and whoever can publish a release on a tag on `main` decides it for Stable. The rules that GitHub enforces:
+
+| What | The rule |
+|---|---|
+| `main` | Changes come by pull request with an approval, and its history can't be rewritten. A maintainer moves it forward at a release. |
+| `dev` | Changes come by pull request, the three required checks must pass, and the branch can't be rewritten or deleted. |
+| Release tags | Only maintainers can create, move, or delete a tag. |
+
+The repository's [rules page](https://github.com/glossyio/traffic-monitor/rules) shows what is in force, and the release steps in [Releasing](https://github.com/glossyio/traffic-monitor/blob/dev/CONTRIBUTING.md#releasing) include a look at it before every release.
+
 ## The checks before a start
 
 The page lists what stands in the way of an update, beside the button that would start it. `GET /update` returns the list as `checks`, and **Update**, **Try again**, and **Finish the update** are disabled while a row that stops a start is there (`can_start`, and `can_retry` for the other two). The rows come from `modules/update/checks.py`, in this order. Only the rows that apply are listed:
