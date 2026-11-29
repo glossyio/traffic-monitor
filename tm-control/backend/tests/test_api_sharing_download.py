@@ -315,7 +315,8 @@ def test_an_exact_copy_needs_a_located_place(admin):
 @pytest.mark.parametrize(
     "body",
     [None, {}, {"location": "rounded"}, {"location": "approximate", "size": 3}, {"location": "exact", "size": "big"},
-     {"size": 8}],
+     {"size": 8}, {"location": "approximate", "size": True}, {"location": "approximate", "size": 8.0},
+     {"location": "approximate", "size": 1.5}],
 )
 def test_download_refuses_a_body_it_does_not_know(admin, body):
     locate_in_use(admin)
@@ -546,7 +547,11 @@ def test_preview_with_no_located_place_shows_empty_tables(admin):
     assert body["more_places"] == 0
 
 
-@pytest.mark.parametrize("params", [{}, {"location": "rounded"}, {"location": "approximate", "size": 3}])
+@pytest.mark.parametrize(
+    "params",
+    [{}, {"location": "rounded"}, {"location": "approximate", "size": 3}, {"location": "approximate", "size": "08"},
+     {"location": "approximate", "size": "8.0"}, {"location": "approximate", "size": "true"}],
+)
 def test_preview_refuses_what_it_does_not_know(admin, params):
     assert admin.get(PREVIEW, params=params).status_code == 422
 

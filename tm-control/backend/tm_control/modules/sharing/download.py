@@ -34,12 +34,25 @@ Location = Literal["none", "approximate", "exact"]
 Size = Literal[1, 2, 4, 8, 32]
 
 
-def _whole_number(value):
-    """A query string's size arrives as text; a body's is a number already."""
-    return int(value) if isinstance(value, str) and value.isascii() and value.isdecimal() else value
+def _one_of_the_sizes(value):
+    """A query string's size arrives as text, and only the five sizes written as they are (so not `08`, nor `8.0`)
+    are a size; anything else is left as it is, for Size to refuse."""
+    for size in SIZES:
+        if value == str(size):
+            return size
+    return value
 
 
-QuerySize = Annotated[Size, BeforeValidator(_whole_number)]  # Size, from a query string
+def _not_a_boolean_or_a_fraction(value):
+    """A body's size is a number already. JSON `true` would read as 1 and `8.0` as 8, so neither is a size as
+    written: the wrong value is refused, not taken for the nearest one."""
+    if isinstance(value, (bool, float)):
+        raise ValueError("size is one of the sizes, as a whole number")
+    return value
+
+
+QuerySize = Annotated[Size, BeforeValidator(_one_of_the_sizes)]  # Size, from a query string
+BodySize = Annotated[Size, BeforeValidator(_not_a_boolean_or_a_fraction)]  # Size, from a body
 DEFAULT_SIZE = 8  # the size the database's own rounding names, which the card starts at
 
 
@@ -57,7 +70,7 @@ class DownloadFacts(BaseModel):
 
 class DownloadIn(BaseModel):
     location: Location
-    size: Size = DEFAULT_SIZE  # matters only for an approximate location
+    size: BodySize = DEFAULT_SIZE  # matters only for an approximate location
 
 
 class PreviewTable(BaseModel):
