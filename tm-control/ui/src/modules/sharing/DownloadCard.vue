@@ -62,9 +62,14 @@ const started = ref<'' | Choice['location']>('') // set once the request is answ
 // Read once, when the card is set up: miles first for feet, metric first for metres
 const unit = savedUnit()
 
-// An area's width in words for the chosen size; null when the device has no place with a location
+// The size the card asks for. With no sizes offered (no place has a location, or the page read the state again after
+// the last one was removed) an approximate copy is the database's own size, 8, whatever size was chosen before; the
+// chosen size is kept, so it comes back with the sizes.
+const size = computed(() => (props.facts.areas.length === 0 ? 8 : choice.value.size))
+
+// An area's width in words for that size; null only when no sizes are offered, and size 8's words have no width
 const width = computed(() => {
-  const area = props.facts.areas.find((a) => a.size === choice.value.size)
+  const area = props.facts.areas.find((a) => a.size === size.value)
   return area ? areaWords(area.across_m, unit) : null
 })
 const exactOff = computed(() => (props.facts.exact_places === 0 ? NO_EXACT : undefined))
@@ -88,17 +93,17 @@ const fileName = computed(() => (started.value ? `tmdb-${FILE_KINDS[started.valu
 
 // What the copy holds, in one sentence
 const holds = computed(() => {
-  const { location, size } = choice.value
+  const { location } = choice.value
   if (location === 'none') return "No location: each place's latitude and longitude are left out."
   if (location === 'exact') return "Each place's location rounded to about 1 km (0.6 mi), and its exact location."
-  if (size === 8) return "Each place's location rounded to about 1 km (0.6 mi), as the database stores it."
-  if (size === 32) return `A ${width.value} area that holds the device, and no rounded location.`
+  if (size.value === 8) return "Each place's location rounded to about 1 km (0.6 mi), as the database stores it."
+  if (size.value === 32) return `A ${width.value} area that holds the device, and no rounded location.`
   return `Each place's location rounded to about 1 km (0.6 mi), and a ${width.value} area that holds the device.`
 })
 
 // The question: what the file holds first, the copy's first-step last, and between them what depends on the choice
 const question = computed(() => {
-  const { location, size } = choice.value
+  const { location } = choice.value
   let title = 'Download the database with approximate locations?'
   let between: string[]
   if (location === 'none') {
@@ -110,11 +115,11 @@ const question = computed(() => {
   } else if (location === 'exact') {
     title = 'Download the database with exact locations?'
     between = [EXACT_WARNING, NO_MEDIA]
-  } else if (size === 8) {
+  } else if (size.value === 8) {
     between = [
       "Each place's location is in it rounded to about 1 km (0.6 mi), as the database stores it. " + NO_EXACT_NO_MEDIA,
     ]
-  } else if (size === 32) {
+  } else if (size.value === 32) {
     between = [
       `This copy holds, for each place the device has been at, an area ${width.value} across that holds the device. The rounded location is left out, because it is closer than that.`,
       NO_EXACT_NO_MEDIA,
@@ -131,9 +136,9 @@ const question = computed(() => {
 async function download() {
   sending.value = true
   error.value = ''
-  const { location, size } = choice.value
+  const { location } = choice.value
   try {
-    const { data } = await api.POST('/api/v1/sharing/download', { body: { location, size } })
+    const { data } = await api.POST('/api/v1/sharing/download', { body: { location, size: size.value } })
     openDownload(data!.url)
     started.value = location
   } catch (caught) {
@@ -151,12 +156,12 @@ let latest = 0
 
 async function readPreview() {
   const mine = ++latest
-  const { location, size } = choice.value
+  const { location } = choice.value
   preview.value = null
   previewError.value = ''
   reading.value = true
   try {
-    const { data } = await api.GET('/api/v1/sharing/download/preview', { params: { query: { location, size } } })
+    const { data } = await api.GET('/api/v1/sharing/download/preview', { params: { query: { location, size: size.value } } })
     if (mine === latest) preview.value = data!
   } catch (caught) {
     if (mine === latest) previewError.value = messageOf(caught)
@@ -166,7 +171,7 @@ async function readPreview() {
 }
 
 // Asked when the section opens and when the choice changes while it is open; closed, nothing is asked
-watch([detailsOpen, () => choice.value.location, () => choice.value.size], ([open]) => {
+watch([detailsOpen, () => choice.value.location, size], ([open]) => {
   if (open) void readPreview()
 })
 

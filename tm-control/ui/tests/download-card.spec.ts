@@ -359,6 +359,56 @@ describe('the Download your data card', () => {
     expect(radioFor(wrapper, NONE).element.checked).toBe(true)
   })
 
+  it('reads an approximate copy as size 8 when the page reads the state again with no sizes, and remembers the size', async () => {
+    const urls: string[] = []
+    const api = signedIn(
+      ADMIN,
+      answers({
+        [PREVIEW]: (request: Request) => {
+          urls.push(request.url)
+          return json(200, COPY_PREVIEW)
+        },
+      }),
+    )
+    vi.spyOn(download, 'openDownload').mockImplementation(() => {})
+    const wrapper = mountCard()
+    await pickSize(wrapper, 4)
+    await openDetails(wrapper)
+    await wrapper.setProps({ facts: NO_LOCATIONS })
+    await flushPromises()
+    // The section says the size 8 sentence, and asked again for size 8
+    const section = wrapper.get('.v-expansion-panel-text').text()
+    expect(section).toContain("Each place's location rounded to about 1 km (0.6 mi), as the database stores it.")
+    expect(section).not.toContain('null')
+    expect(urls.map((u) => new URL(u).search)).toEqual([
+      '?location=approximate&size=4',
+      '?location=approximate&size=8',
+    ])
+    // The question says the size 8 words
+    await press(wrapper, 'Download')
+    const paragraphs = [...document.querySelectorAll('.v-overlay-container .v-dialog .v-card-text p')].map(
+      (p) => p.textContent,
+    )
+    expect(paragraphs[1]).toBe(
+      "Each place's location is in it rounded to about 1 km (0.6 mi), as the database stores it. " + NO_EXACT_NO_MEDIA,
+    )
+    expect(dialogText()).not.toContain('null')
+    await clickInDialog('Download')
+    expect(posts(api).map((r) => r.body)).toEqual([{ location: 'approximate', size: 8 }])
+    expect(wrapper.text()).not.toContain('null')
+  })
+
+  it('goes back to the size that was chosen when the sizes come back', async () => {
+    signedIn(ADMIN, answers())
+    const wrapper = mountCard()
+    await pickSize(wrapper, 4)
+    await wrapper.setProps({ facts: NO_LOCATIONS })
+    await wrapper.setProps({ facts: DOWNLOAD_FACTS })
+    expect(wrapper.get('[data-size="4"]').attributes('aria-pressed')).toBe('true')
+    await openDetails(wrapper)
+    expect(wrapper.get('.v-expansion-panel-text').text()).toContain('a 0.42 mi (680 m) area that holds the device')
+  })
+
   it('leaves a chosen exact copy usable when the count of places drops to 0, so it can be left', async () => {
     const api = signedIn(ADMIN, answers())
     const wrapper = mountCard()

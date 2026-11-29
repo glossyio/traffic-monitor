@@ -2092,11 +2092,14 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   location, an approximate one of five sizes, or the exact one. It starts at an approximate location, size 8 (the
   database's own rounding, so a download that is never changed is the database as it is plus the area table), whenever
   the page opens. The card passes the control the words that depend on where it sits (the note in the No location
-  choice, the sizes' note, the reason there are no sizes, the reason the exact choice is off); item 9 of the plan's
-  words are in the card, not in the control. The widths are `facts.areas`, and the unit is `savedUnit()`, read once
+  choice, the sizes' note, the reason there are no sizes, the reason the exact choice is off), so the words that
+  belong to the card are in the card, not in the control. The widths are `facts.areas`, and the unit is `savedUnit()`, read once
   when the card is set up, so the card follows the Mounting page's unit (miles first for feet, metric first for
   metres). With no place that has a location, `areas` is empty: the control says so instead of showing sizes, the
-  exact choice is off with its reason, and the approximate choice downloads the database as it is, at size 8.
+  exact choice is off with its reason, and the approximate choice downloads the database as it is, at size 8: the card
+  reads size 8 everywhere then (its words, the preview's query, and the request), even when the page read the state
+  again after the last located place was removed with another size chosen, and the chosen size is kept for when the
+  sizes come back.
   The question is a `ConfirmDialog` with a primary button rather than a warning one, because a download changes nothing
   on the device. Its title and middle paragraphs depend on the choice; the first paragraph (what the file holds) and the
   last (the device makes a copy first) are always the same. Download asks the one route, `POST /sharing/download`, with
