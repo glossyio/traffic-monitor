@@ -280,7 +280,7 @@ tm-control/
   2. Round-trip edit.
   3. `POST /api/config/save?save_option=saveonly|restart`.
 
-  Frigate validates the result, and a rejected change leaves nothing applied. This is the same approach as the existing ThingsBoard restore flow.
+  Frigate validates the result, and a rejected change leaves nothing applied.
 
 **go2rtc**
 - Read-only `/api/streams`.
