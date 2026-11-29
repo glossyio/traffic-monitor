@@ -1531,6 +1531,67 @@ def test_a_false_tick_or_choice_on_a_sensor_without_one_is_none(admin, not_recor
     assert of(r.json()["sensors"], CAMERA)["turn_lane"] is None
 
 
+def hand_edit(client, sensor, **values) -> None:
+    """Writes `values` into the sensor's deployment: block by hand, beside what the block holds."""
+    path = client.app.state.config_path
+    yaml = YAML()
+    data = yaml.load(path.read_text())
+    data["sensors"][sensor[0]][sensor[1]].setdefault("deployment", {}).update(values)
+    with path.open("w") as out:
+        yaml.dump(data, out)
+
+
+def without_tick(found: dict) -> dict:
+    return {key: value for key, value in found.items() if key != "intersection"}
+
+
+def test_a_waiting_camera_named_with_values_of_its_own_is_confirmed(admin, not_recorded):
+    """After a return, the camera's block is filled by hand with the values that wait, and a save names the camera with
+    them while it ticks the radar: the camera is saved for values of its own, not the tick alone, so it is confirmed."""
+    in_use = returned(admin)
+    hand_edit(admin, CAMERA, pitch_deg=15.0, height_m=3.66, view_distance_m=POLE_DISTANCE, mount="pole")
+    sent = as_given(of(mounting(admin, in_use)["sensors"], CAMERA))
+    assert five(sent) == [0, 15.0, 3.66, POLE_DISTANCE, "pole"] and sent["measured"] == "pitch"
+    answer = saved(admin, in_use, [item(RADAR, heading_deg=0, intersection=True), sent])
+    assert of(answer["sensors"], CAMERA)["previous"] is None
+    assert of(mounting(admin, in_use)["sensors"], CAMERA)["previous"] is None
+    kept = store(admin, in_use)[CAMERA]
+    assert [getattr(kept, key) for key in FIVE] == [0, 15.0, 3.66, POLE_DISTANCE, "pole"]
+    assert kept.measured == "pitch" and kept.intersection is True
+    assert CAMERA[1] not in [row.sensor_name for row in Places(admin.app.state.state).unconfirmed(in_use)]
+
+
+def test_a_waiting_camera_sent_empty_beside_its_radar_still_waits(admin, not_recorded):
+    """The camera named with its empty section, as the page sends it, beside its radar's tick: the store takes the
+    tick alone and the values still wait."""
+    in_use = returned(admin)
+    sent = as_given(of(mounting(admin, in_use)["sensors"], CAMERA))
+    answer = saved(admin, in_use, [item(RADAR, heading_deg=0, intersection=True), sent])
+    for found in (of(answer["sensors"], CAMERA), of(mounting(admin, in_use)["sensors"], CAMERA)):
+        assert without_tick(found["previous"]) == without_tick(POLE_PREVIOUS)
+        assert found["intersection"] is True
+    assert block(admin, CAMERA)["intersection"] is True
+    kept = store(admin, in_use)[CAMERA]
+    assert kept.height_m == 3.66 and kept.intersection is True
+    assert CAMERA[1] in [row.sensor_name for row in Places(admin.app.state.state).unconfirmed(in_use)]
+
+
+def test_a_waiting_camera_ticked_by_hand_still_waits_when_its_radar_is_unticked(admin, not_recorded):
+    """The camera's block ticked by hand after a return, and a save that names the camera with its empty section and
+    unticks the radar: with the tick set aside, the camera is as it was, so its values still wait."""
+    in_use = returned(admin)
+    hand_edit(admin, CAMERA, intersection=True)
+    assert of(mounting(admin, in_use)["sensors"], RADAR)["intersection"] is True  # read from the camera
+    sent = as_given(of(mounting(admin, in_use)["sensors"], CAMERA))
+    answer = saved(admin, in_use, [item(RADAR, heading_deg=0, intersection=False), sent])
+    assert "intersection" not in block(admin, CAMERA) and "intersection" not in block(admin, RADAR)
+    for found in (of(answer["sensors"], CAMERA), of(mounting(admin, in_use)["sensors"], CAMERA)):
+        assert found["previous"] == POLE_PREVIOUS and found["intersection"] is None
+    kept = store(admin, in_use)[CAMERA]
+    assert kept.height_m == 3.66 and kept.intersection is None
+    assert CAMERA[1] in [row.sensor_name for row in Places(admin.app.state.state).unconfirmed(in_use)]
+
+
 # The radar's aim: the radar's answer
 
 
