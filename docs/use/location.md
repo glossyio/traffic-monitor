@@ -24,7 +24,7 @@ The exact location is kept in the control app and in Node-RED's settings file, [
 
 Each place in the list shows its description, or **No description**, its mark (**In use**, **Planned**, or **Used**), its id, and its location as the database stores it. Select a place to open it. An open place shows:
 
-* **Imported from your previous settings** for a place that came from an older version's data; see [Update the software](../build-your-own-device-diy/update.md#places-after-an-update).
+* **Imported from your previous settings** for a place that came from an older version's data; see [Update with the installer](../build-your-own-device-diy/update-with-the-installer.md#places-after-an-update).
 * When the place was first and last used, or **Not used yet**. A used place and the place in use also show their **Time zone**, or **Not set**; see [Set the place's time zone](#set-the-places-time-zone).
 * How many events were recorded there, and between which dates.
 * Its [reference pictures](#reference-pictures), with how many there are, or **No reference picture is stored for this place.**
@@ -84,7 +84,7 @@ The page lets you pick one of the eight points, which sets the heading to the po
 
 Use true north, not magnetic north, because the two differ by several degrees in many places, and a phone's compass app can show either. A heading is optional. **Not set** records that you haven't said.
 
-A device updated from an older release has its earlier headings converted; see [Headings after an update](../build-your-own-device-diy/update.md#headings-after-an-update).
+A device updated from an older release has its earlier headings converted; see [Headings after an update](../build-your-own-device-diy/update-with-the-installer.md#headings-after-an-update).
 
 ## Move or turn the device
 

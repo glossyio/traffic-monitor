@@ -4,7 +4,7 @@ description: Flags and tags for tmsetup.sh, the Traffic Monitor installer, inclu
 
 # Installer options
 
-`script/tmsetup.sh` in the repository installs and updates the Traffic Monitor. Run it from the device, or from another computer with `-H`. [Install the software](../software-installation.md) and [Update the software](../build-your-own-device-diy/update.md) show the usual runs.
+`script/tmsetup.sh` in the repository installs and updates the Traffic Monitor. Run it from the device, or from another computer with `-H`. [Install the software](../software-installation.md) and [Update with the installer](../build-your-own-device-diy/update-with-the-installer.md) show the usual runs.
 
 ```bash
 bash traffic-monitor/script/tmsetup.sh [flags]

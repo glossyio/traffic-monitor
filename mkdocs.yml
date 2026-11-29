@@ -120,6 +120,7 @@ nav:
       - Assembly: build-your-own-device-diy/assembly-instructions.md
       - Install the software: software-installation.md
       - Update the software: build-your-own-device-diy/update.md
+      - Update with the installer: build-your-own-device-diy/update-with-the-installer.md
   - Deploy:
       - Choose a site and mount: deployment-and-mounting-guide.md
       - First-time setup: setup-guide.md

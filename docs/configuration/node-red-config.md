@@ -124,7 +124,7 @@ Use the [Location page](../use/location.md) to move the device or fix a value. I
 * **`lat` and `lon` both emptied**, when the place in use has a location, are put back too, because a place's location can be corrected but not removed. To keep the location out of the database, choose **No location stored** as the [precision](../use/location.md#choose-the-precision).
 * **A `lat` or `lon` that isn't a number in range**, such as one with a typo, stays in the file as you typed it. New deployments store no location until you fix it, and the Status page's Location check names the key.
 
-On a device upgraded from a release that recorded coordinates, the update leaves `survey_id` empty, and the control app fills it in the first time it's opened after Node-RED has started; see [Places after an update](../build-your-own-device-diy/update.md#places-after-an-update).
+On a device upgraded from a release that recorded coordinates, the update leaves `survey_id` empty, and the control app fills it in the first time it's opened after Node-RED has started; see [Places after an update](../build-your-own-device-diy/update-with-the-installer.md#places-after-an-update).
 
 ## sensors.cameras
 
