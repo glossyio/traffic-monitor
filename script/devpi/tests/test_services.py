@@ -226,6 +226,16 @@ def test_the_revproxy_sees_the_update_folder_read_only(host):
     assert found[0].get("RW") is False, f"the revproxy's mount of {folder} is writable: {found[0]}"
 
 
+def test_the_revproxy_makes_the_update_folder_again_before_each_start(host):
+    """A removed update folder would keep the revproxy from starting, so its unit runs mkdir -p on the folder first,
+    and ignores a failure of that step. Only reads the unit's properties."""
+    folder = role_vars()["tmsetup_update_dir"]
+    shown = host.check_output("systemctl show revproxy.service -p ExecStartPre")
+    assert "/usr/bin/mkdir" in shown and f"argv[]=/usr/bin/mkdir -p {folder} ;" in shown, (
+        f"revproxy.service has no ExecStartPre running /usr/bin/mkdir -p {folder}: {shown}")
+    assert "ignore_errors=yes" in shown, f"the revproxy's mkdir step doesn't ignore a failure: {shown}"
+
+
 # tm-control runs as the code owner, and polkit lets that user start, stop, and restart only the units in
 # tmsetup_tm_control_polkit (vars/main.yml; templates/tm-control/50-traffic-monitor.rules.j2). The checks below try
 # two things off that list. Each is harmless if polkit wrongly allows it:

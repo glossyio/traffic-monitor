@@ -124,6 +124,18 @@ def test_the_revproxy_sees_the_update_folder_read_only():
     assert volumes == [f"Volume={update_dir}:{update_dir}:ro"]
 
 
+def test_the_revproxy_makes_the_update_folder_again_before_each_start():
+    """Podman can't start a container whose mount source is missing, so a folder removed by hand mustn't keep the
+    only web server down: the unit makes it before every start, and a failure of that step is ignored."""
+    update_dir = load_role_yaml("vars/main.yml")["tmsetup_update_dir"]
+    unit = revproxy_unit()
+    service = unit[unit.index("[Service]"):]
+    pre = [line for line in service if line.startswith("ExecStartPre=") and update_dir in line]
+    assert pre == [f"ExecStartPre=-/usr/bin/mkdir -p {update_dir}"]
+    source = [line for line in unit if line.startswith("Volume=") and update_dir in line][0].split("=", 1)[1].split(":")[0]
+    assert pre[0].split()[-1] == source
+
+
 def test_revproxy_keeps_retrying_while_port_80_is_still_taken():
     """Retry for a few minutes while the old pod releases port 80 during an upgrade, then fail visibly."""
     unit = revproxy_unit()

@@ -21,10 +21,14 @@ Volume={{ tmsetup_codedir }}/revproxy/html:/usr/share/nginx/html:ro
 Volume={{ tmsetup_codedir }}/revproxy/{{ mount['path'] }}:{{ mount['target'] }}:ro
 {% endfor %}
 # nginx tells that an update is switching from whether the update's resume marker exists in this folder, and
-# reads nothing in it. The installer makes the folder first: without it Podman can't start the container.
+# reads nothing in it. Podman can't start the container without the folder, so the installer makes it first, and
+# the ExecStartPre= below makes it again if it was removed.
 Volume={{ tmsetup_update_dir }}:{{ tmsetup_update_dir }}:ro
 
 [Service]
+# The update folder is a mount's source and must exist. The installer makes it; this makes it again if it was
+# removed by hand (root's default umask gives 0755). "-" ignores its result, so it never keeps nginx down.
+ExecStartPre=-/usr/bin/mkdir -p {{ tmsetup_update_dir }}
 Restart=always
 RestartSec=5
 
