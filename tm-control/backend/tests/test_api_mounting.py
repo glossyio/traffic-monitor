@@ -1485,6 +1485,39 @@ def test_a_tick_on_the_camera_survives_a_save_of_the_radar_alone(admin, not_reco
     assert block(admin, RADAR)["intersection"] is True and block(admin, RADAR)["height_m"] == 2.0
 
 
+def test_a_save_of_the_radar_alone_stores_its_cameras_tick(admin, not_recorded):
+    """The tick by hand on the camera only, and a save that names the radar alone: the camera's block already has the
+    tick, so the camera isn't written, but its store row takes the tick, so a reset puts it back on both blocks."""
+    in_use = first_place(admin)
+    deployed = admin.app.state.config_path.read_text()
+    hand_tick(admin, CAMERA)
+    assert store(admin, in_use)[CAMERA].intersection is None
+    saved(admin, in_use, [item(RADAR, heading_deg=0, height_m=2.0)])
+    assert block(admin, CAMERA) == {"intersection": True}  # not written
+    assert store(admin, in_use)[CAMERA].intersection is True
+    assert store(admin, in_use)[RADAR].intersection is True
+    reset_as_tmsetup_leaves_it(admin, deployed, in_use)
+    assert "intersection" not in block(admin, CAMERA) and "intersection" not in block(admin, RADAR)
+    sensors = mounting(admin, in_use)["sensors"]  # its reconcile puts the place back
+    assert block(admin, CAMERA)["intersection"] is True and block(admin, RADAR)["intersection"] is True
+    assert of(sensors, CAMERA)["intersection"] is True and of(sensors, RADAR)["intersection"] is True
+
+
+def test_it_leaves_a_waiting_cameras_other_values(admin, not_recorded):
+    """After a return, the camera ticked by hand and a save of the radar alone: the camera's store row takes the tick,
+    and its other values still wait, offered as `previous`."""
+    in_use = returned(admin)
+    hand_edit(admin, CAMERA, intersection=True)
+    answer = saved(admin, in_use, [item(RADAR, heading_deg=0, height_m=2.0)])
+    for found in (of(answer["sensors"], CAMERA), of(mounting(admin, in_use)["sensors"], CAMERA)):
+        assert without_tick(found["previous"]) == without_tick(POLE_PREVIOUS)
+        assert found["previous"]["intersection"] is True and found["intersection"] is True
+    kept = store(admin, in_use)[CAMERA]
+    assert [getattr(kept, key) for key in FIVE] == [0, 15.0, 3.66, POLE_DISTANCE, "pole"]
+    assert kept.measured == "pitch" and kept.intersection is True
+    assert CAMERA[1] in [row.sensor_name for row in Places(admin.app.state.state).unconfirmed(in_use)]
+
+
 @pytest.mark.parametrize("named", [RADAR, CAMERA])
 def test_a_tick_on_the_radar_alone_reaches_the_camera(admin, not_recorded, named):
     in_use = first_place(admin)

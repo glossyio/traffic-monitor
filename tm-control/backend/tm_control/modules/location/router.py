@@ -1525,14 +1525,14 @@ def place_mounting(survey_id: str, request: Request, admin: User = Depends(requi
 def save_mounting(survey_id: str, body: MountingIn, request: Request, admin: User = Depends(require_admin)):
     """Check (dry_run) or save how the sensors are mounted at the place in use; a sensor the body leaves out keeps its
     values, and nothing is written for it: not its row, its block in config.yml, or its stored mounting, except that a
-    camera whose radar the body names is written when the radar's tick changes its own. A radar's tick is read from its
-    own block or any of its cameras' (see _current), so a tick written on the camera by hand is kept by a save of
-    either, and a save that writes the radar writes it to the radar and its cameras. The answer lists what changed,
-    whether "Did the unit move or turn?" must be answered (409 answer_needed for a save without `moved`), the answer
-    chosen in advance, which sensors would start a new deployment, and each radar's aim and correction for the values
-    sent. A radar's pair is worked out for the range of the model it reports, except that while it hasn't said its
-    model, the values the store holds keep the pair stored with them (so saving them again writes nothing); the
-    answer after a save takes the pairs it wrote as stored.
+    camera whose radar the body names is written when the radar's tick changes its own, and its stored tick follows a
+    radar the save writes (below). A radar's tick is read from its own block or any of its cameras' (see _current), so
+    a tick written on the camera by hand is kept by a save of either, and a save that writes the radar writes it to the
+    radar and its cameras. The answer lists what changed, whether "Did the unit move or turn?" must be answered (409
+    answer_needed for a save without `moved`), the answer chosen in advance, which sensors would start a new
+    deployment, and each radar's aim and correction for the values sent. A radar's pair is worked out for the range of
+    the model it reports, except that while it hasn't said its model, the values the store holds keep the pair stored
+    with them (so saving them again writes nothing); the answer after a save takes the pairs it wrote as stored.
 
     A save corrects the open row of each sensor whose change is corrected in place (the five and the angle into the
     road), then writes config.yml (each sensor's block and each written radar's two cosine keys, in one save), then the
@@ -1541,11 +1541,13 @@ def save_mounting(survey_id: str, body: MountingIn, request: Request, admin: Use
     from then on, except that a camera whose stored values wait and whose radar's tick changes its own keeps them when
     the save would not write it with the tick set aside (the body leaves it out, or names it with values that are the
     file's and the store's for this use, a waiting row counting as its heading alone): the store takes the tick alone,
-    and `previous` is still offered. Named with values of its own, it is confirmed like any sensor. After a save that
-    changed a radar's pair, the answer waits for the radar to confirm it (`radar_answered`). A save is refused (502)
-    while Node-RED doesn't answer; a dry run then answers with every sensor's recorded unknown. The reconcile runs
-    first (see _reconciled), and a save whose file no longer names the place by the time it holds the lock is refused
-    (409 config_changed)."""
+    and `previous` is still offered. Named with values of its own, it is confirmed like any sensor. A camera that names
+    a radar the save writes, and that the save doesn't write, has the radar's tick in its block already; its stored
+    tick takes it where it differs (whether its row waits, and its other values, stay), so a reset of config.yml puts
+    the tick back on the camera, which Node-RED reads. After a save that changed a radar's pair, the answer waits for
+    the radar to confirm it (`radar_answered`). A save is refused (502) while Node-RED doesn't answer; a dry run then
+    answers with every sensor's recorded unknown. The reconcile runs first (see _reconciled), and a save whose file no
+    longer names the place by the time it holds the lock is refused (409 config_changed)."""
     app_state = request.app.state
     _reconciled(app_state, admin)
     with app_state.reconcile_lock:
@@ -1646,6 +1648,18 @@ def save_mounting(survey_id: str, body: MountingIn, request: Request, admin: Use
             stored[_key(each)] = each.model_copy(update=dict(zip(COSINE_FIELDS, stored_pair, strict=True)))
             places.set_mounting(place.id, stored[_key(each)])
             waiting.pop(_key(each), None)
+        # a camera this save doesn't write already has its radar's tick in its block; its store row takes it too, so a
+        # reset puts the tick back on the camera, which Node-RED reads
+        writes = {_key(each): each for each in written}
+        for camera, radar in radar_of.items():
+            if camera in writes or radar not in writes:
+                continue
+            held = waiting if camera in waiting else stored  # a waiting row as stored, not its heading alone
+            tick = writes[radar].intersection
+            if camera not in held or held[camera].intersection == tick:
+                continue  # set_tick makes no row for a camera that has none
+            places.set_tick(place.id, camera[0], camera[1], tick)
+            held[camera] = held[camera].model_copy(update={"intersection": tick})
         for row, each in corrected:
             if row.heading_deg != each.heading_deg:
                 places.record_correction(

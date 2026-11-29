@@ -864,14 +864,14 @@ export interface paths {
          * Save Mounting
          * @description Check (dry_run) or save how the sensors are mounted at the place in use; a sensor the body leaves out keeps its
          *     values, and nothing is written for it: not its row, its block in config.yml, or its stored mounting, except that a
-         *     camera whose radar the body names is written when the radar's tick changes its own. A radar's tick is read from its
-         *     own block or any of its cameras' (see _current), so a tick written on the camera by hand is kept by a save of
-         *     either, and a save that writes the radar writes it to the radar and its cameras. The answer lists what changed,
-         *     whether "Did the unit move or turn?" must be answered (409 answer_needed for a save without `moved`), the answer
-         *     chosen in advance, which sensors would start a new deployment, and each radar's aim and correction for the values
-         *     sent. A radar's pair is worked out for the range of the model it reports, except that while it hasn't said its
-         *     model, the values the store holds keep the pair stored with them (so saving them again writes nothing); the
-         *     answer after a save takes the pairs it wrote as stored.
+         *     camera whose radar the body names is written when the radar's tick changes its own, and its stored tick follows a
+         *     radar the save writes (below). A radar's tick is read from its own block or any of its cameras' (see _current), so
+         *     a tick written on the camera by hand is kept by a save of either, and a save that writes the radar writes it to the
+         *     radar and its cameras. The answer lists what changed, whether "Did the unit move or turn?" must be answered (409
+         *     answer_needed for a save without `moved`), the answer chosen in advance, which sensors would start a new
+         *     deployment, and each radar's aim and correction for the values sent. A radar's pair is worked out for the range of
+         *     the model it reports, except that while it hasn't said its model, the values the store holds keep the pair stored
+         *     with them (so saving them again writes nothing); the answer after a save takes the pairs it wrote as stored.
          *
          *     A save corrects the open row of each sensor whose change is corrected in place (the five and the angle into the
          *     road), then writes config.yml (each sensor's block and each written radar's two cosine keys, in one save), then the
@@ -880,11 +880,13 @@ export interface paths {
          *     from then on, except that a camera whose stored values wait and whose radar's tick changes its own keeps them when
          *     the save would not write it with the tick set aside (the body leaves it out, or names it with values that are the
          *     file's and the store's for this use, a waiting row counting as its heading alone): the store takes the tick alone,
-         *     and `previous` is still offered. Named with values of its own, it is confirmed like any sensor. After a save that
-         *     changed a radar's pair, the answer waits for the radar to confirm it (`radar_answered`). A save is refused (502)
-         *     while Node-RED doesn't answer; a dry run then answers with every sensor's recorded unknown. The reconcile runs
-         *     first (see _reconciled), and a save whose file no longer names the place by the time it holds the lock is refused
-         *     (409 config_changed).
+         *     and `previous` is still offered. Named with values of its own, it is confirmed like any sensor. A camera that names
+         *     a radar the save writes, and that the save doesn't write, has the radar's tick in its block already; its stored
+         *     tick takes it where it differs (whether its row waits, and its other values, stay), so a reset of config.yml puts
+         *     the tick back on the camera, which Node-RED reads. After a save that changed a radar's pair, the answer waits for
+         *     the radar to confirm it (`radar_answered`). A save is refused (502) while Node-RED doesn't answer; a dry run then
+         *     answers with every sensor's recorded unknown. The reconcile runs first (see _reconciled), and a save whose file no
+         *     longer names the place by the time it holds the lock is refused (409 config_changed).
          */
         put: operations["save_mounting_api_v1_surveys__survey_id__mounting_put"];
         post?: never;
