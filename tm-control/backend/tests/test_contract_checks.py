@@ -525,9 +525,7 @@ def test_location_ignores_a_database_precision_key(apps, value):
     assert (check.status, check.detail) == ("ok", "The location's values are valid.")
 
 
-@pytest.mark.parametrize(
-    "deployment", [{"survey_id": SURVEY_ID.upper()}, {"database_precision": 2}, {"database_precision": "none"}]
-)
+@pytest.mark.parametrize("deployment", [{"survey_id": SURVEY_ID.upper()}])
 def test_location_accepts_the_values_the_engine_accepts(apps, deployment):
     assert location_check(apps, **deployment).status == "ok"
 

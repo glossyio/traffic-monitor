@@ -20,6 +20,8 @@ from fastapi.testclient import TestClient
 from tm_control.adapters.nodered import NodeRedError
 from tm_control.core.auth import Users
 from tm_control.fake import FakeNodeRed
+from tm_control.modules.location import reconcile
+from tm_control.modules.location.config import ConfigError
 from tm_control.modules.location.places import Places
 from tm_control.modules.location.router import NODERED_MESSAGES
 from tm_control.modules.location.square import SIZES, across_m
@@ -372,6 +374,50 @@ def test_the_link_passes_verify_once_without_a_session(admin):
 
     assert verify().status_code == 200
     assert verify().status_code == 401
+
+
+def edit_the_point_by_hand(client):
+    """config.yml's point is changed by hand, after the store has read the file (the fixtures' 45.0, -122.0)."""
+    client.get("/api/v1/surveys")  # the store takes the file's point as the first place's
+    path = client.app.state.config_path
+    text = path.read_text()
+    assert "lat: 45.0\n" in text
+    path.write_text(text.replace("lat: 45.0\n", "lat: 45.52252\n", 1).replace("lon: -122.0\n", "lon: -122.6912\n", 1))
+
+
+def test_download_reads_the_places_after_the_reconcile(admin):
+    edit_the_point_by_hand(admin)
+    r = admin.post(URL, json={"location": "exact"}, headers=JSON_HEADERS)
+    assert r.status_code == 200, r.text
+    [place] = request_kept(admin, LINK.match(r.json()["url"]).group(1))["places"]
+    assert (place["lat"], place["lon"]) == (45.52252, -122.6912)  # the reconcile followed the edit first
+
+
+def test_the_preview_reads_the_places_after_the_reconcile(admin):
+    edit_the_point_by_hand(admin)
+    tables, _ = preview_of(admin, "exact")
+    assert [row[1:] for row in tables[EXACT_TABLE]["rows"]] == [[45.52252, -122.6912]]
+
+
+@pytest.mark.parametrize("code, status, error", [
+    ("changed", 409, "config_changed"), ("write_failed", 500, "config_error"),
+])
+def test_download_answers_a_config_that_cannot_be_saved_as_the_location_page_does(
+    admin, monkeypatch, code, status, error
+):
+    def refused(*args, **kwargs):
+        raise ConfigError(code)
+
+    monkeypatch.setattr(reconcile, "ensure", refused)
+    rows, grants = audit_rows(admin), len(admin.app.state.download_grants)
+    page = admin.get("/api/v1/surveys")
+    assert (page.status_code, page.json()["error"]["code"]) == (status, error)
+    for answer in (admin.post(URL, json=APPROXIMATE_8, headers=JSON_HEADERS),
+                   admin.get(PREVIEW, params={"location": "approximate"})):
+        assert answer.status_code == status and answer.json() == page.json()
+    assert admin.app.state.nodered.copies == {}
+    assert len(admin.app.state.download_grants) == grants
+    assert audit_rows(admin) == rows
 
 
 # GET /sharing/download/preview

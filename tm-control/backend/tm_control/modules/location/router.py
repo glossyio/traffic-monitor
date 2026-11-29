@@ -11,8 +11,8 @@ them is the Sharing page's.)
 Every write to config.yml or the places store holds app.state.reconcile_lock, so a GET's reconcile never sees half of
 one. config.yml is written before the store, so a refused or failed save leaves both as they were. No coordinate,
 description, or reason is logged, audited, or put in an error message: audit rows carry the survey id (and the
-or the deployment id) only; a mounting correction's row adds the values it changed among the five and the angle into
-the road, a radar's changed pair its name and the old and new angles, and a zone change's the old and new zone, which
+deployment id) only; a mounting correction's row adds the values it changed among the five and the angle into the
+road, a radar's changed pair its name and the old and new angles, and a zone change's the old and new zone, which
 identify no place. A zone appears in no log line or error message. A zone is stored trimmed and only when the device
 lists it (the Date and time page's list). The mounting rules are mounting.py's and the road geometry aim.py's; this
 module only calls them.

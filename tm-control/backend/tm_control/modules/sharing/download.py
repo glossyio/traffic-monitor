@@ -96,7 +96,7 @@ def database_bytes(report: dict | None) -> int | None:
 
 
 def facts(app_state, report: dict | None) -> DownloadFacts:
-    # The store as it is, without the reconcile GET /surveys runs: the copy's own route runs it before it reads them.
+    # The store as it is, without the reconcile GET /surveys runs: POST /sharing/download runs it before it reads them.
     located = Places(app_state.state).located()  # in use first, so the first is the place in use when it has a point
     return DownloadFacts(
         database_bytes=database_bytes(report),

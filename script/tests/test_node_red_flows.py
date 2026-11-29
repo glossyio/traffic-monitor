@@ -2233,10 +2233,10 @@ def test_engine_rounds_string_coordinates():
 
 @needs_node
 def test_engine_rounds_halves_away_from_zero():
-    """As SQLite's ROUND does in the migration; JavaScript's Math.round would give -122.12 (the values are exact in
+    """As SQLite's ROUND does in the migration; JavaScript's Math.round would give -0.12 (the values are exact in
     binary, so the tie is real)."""
-    run = engine(engine_sensors(), [], {**ENGINE_PLACE, "lat": 45.125, "lon": -122.125})
-    assert {(m["params"]["$lat"], m["params"]["$lon"]) for m in run.insert} == {(45.13, -122.13)}
+    run = engine(engine_sensors(), [], {**ENGINE_PLACE, "lat": 0.125, "lon": -0.125})
+    assert {(m["params"]["$lat"], m["params"]["$lon"]) for m in run.insert} == {(0.13, -0.13)}
 
 
 @needs_node
