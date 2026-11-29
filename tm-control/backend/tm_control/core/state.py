@@ -184,6 +184,23 @@ MIGRATIONS = [
     );
     CREATE INDEX pictures_survey ON pictures (survey_id, clean_at);
     """,
+    # The radar's aim beside how it is mounted (issue #380): the angle into the road, the street's facts and the two
+    # ticks, and the two cosine angles the place's last save wrote for the radar, typed or worked out (NULL for 0 and
+    # 0), which a reset of config.yml gets back as they are; cosine_typed says whether a person typed them. Every row
+    # from before holds none of them, and none of its angles are typed.
+    """
+    ALTER TABLE survey_sensors ADD COLUMN road_angle_deg REAL;
+    ALTER TABLE survey_sensors ADD COLUMN lane_distance_m REAL;
+    ALTER TABLE survey_sensors ADD COLUMN lane_width_m REAL;
+    ALTER TABLE survey_sensors ADD COLUMN lanes_toward INTEGER;
+    ALTER TABLE survey_sensors ADD COLUMN lanes_away INTEGER;
+    ALTER TABLE survey_sensors ADD COLUMN turn_lane INTEGER;
+    ALTER TABLE survey_sensors ADD COLUMN toward_side TEXT CHECK (toward_side IN ('near', 'far'));
+    ALTER TABLE survey_sensors ADD COLUMN intersection INTEGER;
+    ALTER TABLE survey_sensors ADD COLUMN cosine_typed INTEGER NOT NULL DEFAULT 0 CHECK (cosine_typed IN (0, 1));
+    ALTER TABLE survey_sensors ADD COLUMN cosine_inbound_deg REAL;
+    ALTER TABLE survey_sensors ADD COLUMN cosine_outbound_deg REAL;
+    """,
 ]
 
 

@@ -24,7 +24,7 @@ def _add_user(con, username, role="admin"):
 def test_fresh_database_gets_every_migration(tmp_path):
     state = State(tmp_path / "state.sqlite")
     assert state.version() == 0
-    assert state.migrate() == len(MIGRATIONS) == state.version() == 9
+    assert state.migrate() == len(MIGRATIONS) == state.version() == 10
 
 
 def test_migrate_twice_changes_nothing(tmp_path):
@@ -257,8 +257,8 @@ def test_migration_seven_leaves_every_row_confirmed(tmp_path, monkeypatch):
         )
     con.close()
 
-    monkeypatch.setattr("tm_control.core.state.MIGRATIONS", MIGRATIONS)
-    assert state.migrate() == 9
+    monkeypatch.setattr("tm_control.core.state.MIGRATIONS", MIGRATIONS[:8])
+    assert state.migrate() == 8
     con = state.connect()
     columns = [row["name"] for row in con.execute("PRAGMA table_info(survey_sensors)")]
     assert columns[-1] == "unconfirmed"
@@ -281,8 +281,8 @@ def test_migration_8_adds_the_zone_and_keeps_every_place(tmp_path, monkeypatch):
         )
     con.close()
 
-    monkeypatch.setattr("tm_control.core.state.MIGRATIONS", MIGRATIONS)
-    assert state.migrate() == 9
+    monkeypatch.setattr("tm_control.core.state.MIGRATIONS", MIGRATIONS[:8])
+    assert state.migrate() == 8
     con = state.connect()
     assert [row["name"] for row in con.execute("PRAGMA table_info(surveys)")][-1] == "timezone"
     row = con.execute("SELECT * FROM surveys").fetchone()
@@ -357,3 +357,42 @@ def test_deleting_the_keeping_admin_keeps_the_picture(tmp_path):
     with con:
         con.execute("DELETE FROM users WHERE id = ?", (user_id,))
     assert [tuple(row) for row in con.execute("SELECT id, kept_by FROM pictures")] == [("0123456789abcdef", None)]
+
+
+def test_migration_ten_adds_the_radars_columns(tmp_path, monkeypatch):
+    """The radar's aim joins a sensor's row: a row from before keeps its values, holds nothing in the ten and 0 in
+    cosine_typed, and the two checks refuse what isn't a side or a tick."""
+    monkeypatch.setattr("tm_control.core.state.MIGRATIONS", MIGRATIONS[:9])
+    state = _migrated(tmp_path)
+    con = state.connect()
+    with con:
+        con.execute(
+            "INSERT INTO surveys (id, status, source, created_at, updated_at) "
+            "VALUES ('0123abcd-si', 'used', 'ui', ?, ?)",
+            (NOW, NOW),
+        )
+        con.execute(
+            "INSERT INTO survey_sensors (survey_id, sensor_type, sensor_name, heading_deg, pitch_deg, height_m, "
+            "measured, mount, unconfirmed) "
+            "VALUES ('0123abcd-si', 'radars', 'TM_RADAR_SERIAL_PORT_00', 40, 15.0, 3.66, 'pitch', 'pole', 1)"
+        )
+    con.close()
+
+    monkeypatch.setattr("tm_control.core.state.MIGRATIONS", MIGRATIONS)
+    assert state.migrate() == 10
+    con = state.connect()
+    columns = [row["name"] for row in con.execute("PRAGMA table_info(survey_sensors)")]
+    assert columns[-11:] == [
+        "road_angle_deg", "lane_distance_m", "lane_width_m", "lanes_toward", "lanes_away", "turn_lane", "toward_side",
+        "intersection", "cosine_typed", "cosine_inbound_deg", "cosine_outbound_deg",
+    ]
+    row = con.execute("SELECT * FROM survey_sensors").fetchone()
+    kept = ("heading_deg", "pitch_deg", "height_m", "measured", "mount", "unconfirmed")
+    assert [row[key] for key in kept] == [40, 15.0, 3.66, "pitch", "pole", 1]
+    assert [row[key] for key in columns[-11:] if key != "cosine_typed"] == [None] * 10
+    assert row["cosine_typed"] == 0
+    with con:
+        con.execute("UPDATE survey_sensors SET toward_side = 'near', cosine_typed = 1, turn_lane = 1")
+    for statement in ("UPDATE survey_sensors SET toward_side = 'left'", "UPDATE survey_sensors SET cosine_typed = 2"):
+        with pytest.raises(sqlite3.IntegrityError), con:
+            con.execute(statement)

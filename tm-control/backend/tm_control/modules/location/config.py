@@ -8,7 +8,7 @@ YAML the line and column.
 
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Literal
 
@@ -28,7 +28,15 @@ from tm_control.modules.location.coordinates import (
     read_heading,
     valid_heading,
 )
-from tm_control.modules.location.mounting import FIELDS, Mounting, read as read_mounting
+from tm_control.modules.location.mounting import (
+    AIM_FIELDS,
+    COSINE_KEYS,
+    FIELDS,
+    TICKS,
+    Mounting,
+    read as read_mounting,
+    read_cosine,
+)
 from tm_control.modules.location.places import SensorHeading
 from tm_control.modules.location.zones import read_zone
 from tm_control.modules.sharing.consents import normalize_host
@@ -258,6 +266,9 @@ class CameraEntry:
     enabled: bool  # enabled is True
     camera_radar: str | None  # a non-empty string, else None
     plate_recognizer: bool  # plate_recognizer is True
+    # config.yml records the camera's view as an intersection, as mountings() reads it. False from camera_entries, which
+    # sees only the entry; NodeRedConfig.cameras() fills it in.
+    intersection: bool = False
 
 
 def camera_entries(data: Mapping) -> list[CameraEntry]:
@@ -482,16 +493,17 @@ class NodeRedConfig:
 
     def mountings(self) -> list[Mounting]:
         """Every enabled sensor, in sensors()'s order, with how it is mounted as the engine reads it: each of the four
-        other keys is the sensor's own block's when that has the key (even blank), else the top-level block's, as init
-        config defaults copies them down, and the heading is sensors()'s. Read by mounting.read, so `measured` is
-        None: the file doesn't say."""
+        other keys, and each of the eight (a radar's seven and the intersection tick), is the sensor's own block's when
+        that has the key (even blank), else the top-level block's, as init config defaults copies them down, and the
+        heading is sensors()'s. A block that isn't a mapping is no block. Read by mounting.read, so `measured` and
+        `cosine_typed` are None: the file doesn't say."""
         top = _mapping(self._file.data.get("deployment"))
         found = []
         for (sensor_type, name, own), (_, _, heading_block) in zip(
             self._enabled_sensors(), self._heading_blocks(), strict=True
         ):
             raw = {key: heading_block[key] for key in ("heading_deg", "bearing") if key in heading_block}
-            for key in FIELDS[1:]:
+            for key in (*FIELDS[1:], *AIM_FIELDS):
                 source = own if isinstance(own, Mapping) and key in own else top
                 if key in source:
                     raw[key] = source[key]
@@ -507,12 +519,21 @@ class NodeRedConfig:
         return {(str(sensor_type), str(name)) for sensor_type, block in sensors.items() for name in _mapping(block)}
 
     def cameras(self) -> list[CameraEntry]:
-        return camera_entries(self._file.data)
+        """The sensors.cameras entries, each with its intersection tick as mountings() reads it (the camera's own
+        block's, else the top-level block's); a camera that is off is no mounting, so its tick reads false."""
+        ticked = {m.sensor_name for m in self.mountings() if m.sensor_type == "cameras" and m.intersection is True}
+        return [replace(entry, intersection=entry.name in ticked) for entry in camera_entries(self._file.data)]
 
     def radars(self) -> dict[str, bool]:
         """Each sensors.radars entry's name, and whether it is on."""
         radars = _mapping(_mapping(self._file.data.get("sensors")).get("radars"))
         return {str(name): _mapping(radar).get("enabled") is True for name, radar in radars.items()}
+
+    def radar_cosines(self) -> dict[str, tuple[float, float]]:
+        """Every sensors.radars entry's (inbound, outbound) pair, on or off, read as init config defaults reads the two
+        keys (mounting.read_cosine): a key that isn't a number from 0 to 89 is 0."""
+        radars = _mapping(_mapping(self._file.data.get("sensors")).get("radars"))
+        return {str(name): read_cosine(radar) for name, radar in radars.items()}
 
     def blank_headings(self) -> list[tuple[str, str]]:
         """(type, name) of every enabled sensor whose heading, as the engine copies it down, is missing or empty: the
@@ -645,9 +666,11 @@ class NodeRedConfig:
 
     def set_sensor_mounting(self, sensor_type: str, sensor_name: str, mounting: Mounting | None) -> None:
         """Write how a sensor is mounted under sensors.<type>.<name>.deployment: the heading as set_sensor_heading
-        writes it, then pitch_deg, height_m, view_distance_m, and mount after it in that order, each a plain value. A
-        value that is None removes its key. `measured` is the control app's alone and is never written. A mounting of
-        None removes the four keys and leaves the heading alone. A sensor with nothing to say gets no block.
+        writes it, then pitch_deg, height_m, view_distance_m, and mount after it in that order, and after the mount the
+        eight (AIM_FIELDS' order), each a plain value; a tick is written true. A value that is None, or a tick that
+        isn't set, removes its key. `measured`, `cosine_typed`, and the typed angles are the control app's alone and are
+        never written. A mounting of None removes the four keys and the eight and leaves the heading alone. A sensor
+        with nothing to say gets no block.
 
         Raises KeyError for a sensor that isn't in the file and ConfigError("invalid") for a deployment value that isn't
         a mapping."""
@@ -659,7 +682,9 @@ class NodeRedConfig:
             raise KeyError(sensor_name)
         if mounting is not None:
             self.set_sensor_heading(sensor_type, sensor_name, mounting.heading_deg)
-        values = {key: None if mounting is None else getattr(mounting, key) for key in FIELDS[1:]}
+        values = {key: None if mounting is None else getattr(mounting, key) for key in (*FIELDS[1:], *AIM_FIELDS)}
+        for key in TICKS:
+            values[key] = True if values[key] is True else None
         block = sensor.get("deployment")
         if block is None:
             if all(value is None for value in values.values()):
@@ -676,6 +701,34 @@ class NodeRedConfig:
                     _put_after(sensors, sensor_name, tail)
                 continue
             _write(block, key, value, previous)
+            previous = key
+
+    def set_radar_cosine(self, name: str, inbound: float | None, outbound: float | None) -> None:
+        """Write sensors.radars.<name>'s two cosine keys as plain numbers after `enabled`, inbound first. None removes a
+        key. A number is written, except that 0 isn't written where the key is absent, so a file with no keys stays as
+        it is, and a value the key already holds is left alone.
+
+        Raises KeyError for a radar that isn't in the file."""
+        radar = _mapping(_mapping(self._file.data.get("sensors")).get("radars")).get(name)
+        if not isinstance(radar, CommentedMap):
+            raise KeyError(name)
+        previous = "enabled"
+        for way, value in (("inbound", inbound), ("outbound", outbound)):
+            key = COSINE_KEYS[way]
+            if value is None:
+                if key in radar:
+                    radars = self._file.data["sensors"]["radars"]
+                    tail = _take_after(radars, name)
+                    _remove(radar, key)
+                    _put_after(radars, name, tail)
+                continue
+            held = radar.get(key)
+            if key in radar and isinstance(held, (int, float)) and not isinstance(held, bool) and held == value:
+                previous = key
+                continue
+            if key not in radar and value == 0:
+                continue
+            _write(radar, key, float(value), previous)
             previous = key
 
     def set_upload(self, enabled: bool, host: str, protocol: str, port: int | None) -> None:

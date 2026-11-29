@@ -140,6 +140,134 @@ def test_fake_correct_mounting_clears_and_rounds_like_the_flows(fake):
     assert [row[key] for key in FIVE] == [None] * 5 and row["road_angle_deg"] is None
 
 
+EIGHT = ("road_angle_deg", "lane_distance_m", "lane_width_m", "lanes_toward", "lanes_away", "turn_lane", "toward_side",
+         "intersection")
+STREET = {"lane_distance_m": 4.5, "lane_width_m": 3.5, "lanes_toward": 2, "lanes_away": 1, "turn_lane": True,
+          "toward_side": "near"}
+
+
+def test_rows_carry_the_eight(fake):
+    row = open_rows(fake, "rad")[0]
+    assert [row[key] for key in EIGHT] == [None] * 8
+
+
+def radar(**values):
+    return mounting("rad", "radars", heading_deg=0, height_m=2.13, pitch_deg=15.0, measured="pitch", **values)
+
+
+def test_fake_engine_starts_a_deployment_on_a_new_road_angle(path, fake):
+    write(path, fake, radar(road_angle_deg=20.0))
+    first = open_rows(fake, "rad")[0]
+    assert first["road_angle_deg"] == 20.0 and len(closed_rows(fake, "rad")) == 1
+    fake.after_config_write()
+    assert open_rows(fake, "rad") == [first]  # the same angle: nothing starts
+    write(path, fake, radar(road_angle_deg=30.0))
+    assert open_rows(fake, "rad")[0]["id"] != first["id"] and open_rows(fake, "rad")[0]["road_angle_deg"] == 30.0
+    assert len(closed_rows(fake, "rad")) == 2
+    write(path, fake, radar())  # an angle taken out is a change of a value that was set too
+    assert open_rows(fake, "rad")[0]["road_angle_deg"] is None and len(closed_rows(fake, "rad")) == 3
+
+
+def test_fake_engine_heals_the_street_in_place(path, fake):
+    write(path, fake, radar(road_angle_deg=20.0))
+    row = open_rows(fake, "rad")[0]
+    count = len(fake.rows)
+    write(path, fake, radar(road_angle_deg=20.0, intersection=True, **STREET))
+    assert len(fake.rows) == count and open_rows(fake, "rad") == [row]  # the same row, healed
+    assert [row[key] for key in EIGHT[1:]] == [4.5, 3.5, 2, 1, True, "near", True]
+    write(path, fake, radar(road_angle_deg=20.0))
+    assert open_rows(fake, "rad") == [row] and [row[key] for key in EIGHT[1:]] == [None] * 7
+
+
+def test_fake_engine_leaves_a_rows_street_alone_while_no_survey_is_named(tmp_path):
+    bare = tmp_path / "bare.yml"
+    bare.write_text(NO_SURVEY.replace(
+        "rad:\n            enabled: true",
+        "rad:\n            enabled: true\n            deployment:\n                heading_deg: 0\n"
+        "                lanes_toward: 1\n"))
+    fake = FakeNodeRed(bare)
+    row = open_rows(fake, "rad")[0]
+    bare.write_text(bare.read_text().replace("lanes_toward: 1", "lanes_toward: 2"))
+    fake.after_config_write()
+    assert open_rows(fake, "rad") == [row] and row["lanes_toward"] == 1  # a row keeps its own, as it keeps its zone
+
+
+def test_a_row_adopts_the_street_with_the_survey(tmp_path):
+    bare = tmp_path / "bare.yml"
+    bare.write_text(NO_SURVEY.replace(
+        "rad:\n            enabled: true",
+        "rad:\n            enabled: true\n            deployment:\n                heading_deg: 0\n"
+        "                road_angle_deg: 20\n                lanes_toward: 1\n                lane_width_m: 3.5\n"))
+    fake = FakeNodeRed(bare)
+    row = open_rows(fake, "rad")[0]
+    assert (row["road_angle_deg"], row["lanes_toward"], row["lane_width_m"]) == (20.0, 1, 3.5)
+    named = f"    heading_deg: 0\n    survey_id: {SURVEY}\n"
+    bare.write_text(bare.read_text().replace("    heading_deg: 0\n", named, 1))
+    fake.after_config_write()
+    assert open_rows(fake, "rad") == [row] and row["survey_id"] == SURVEY
+
+
+def write_keys(path, fake, name, inbound, outbound, enabled=None):
+    config = NodeRedConfig(path)
+    config.set_radar_cosine(name, inbound, outbound)
+    assert config.save()
+    fake.after_config_write()
+
+
+def test_the_fake_radar_answers_the_files_keys_after_a_pause(path, fake):
+    clock = [1000.0]
+    fake._clock = lambda: clock[0]
+    assert FakeNodeRed.RADAR_ANSWERS_AFTER == 3.0
+    write_keys(path, fake, "rad", 20.0, 10.5)
+    clock[0] += 2.9
+    info = fake.report()["radars"]["rad"]["info"]
+    assert (info["cosine_inbound_deg"], info["cosine_outbound_deg"]) == (0, 0)  # what it answered last
+    clock[0] += 0.2
+    info = fake.report()["radars"]["rad"]["info"]
+    assert (info["cosine_inbound_deg"], info["cosine_outbound_deg"]) == (20.0, 10.5)
+    assert list(info) == ["part_number", "firmware_version", "cosine_inbound_deg", "cosine_outbound_deg", "speed_unit",
+                          "sampling_rate", "speed_min", "magnitude_min", "answered_at"]
+    assert (info["part_number"], info["speed_unit"]) == ("OPS243-A", "mph") and "serial" not in str(info).lower()
+    assert info["answered_at"].endswith("Z")
+    write_keys(path, fake, "rad", None, None)  # taken out: the radar is sent 0 and 0
+    assert fake.report()["radars"]["rad"]["info"]["cosine_inbound_deg"] == 20.0
+    clock[0] += 3.0
+    assert fake.report()["radars"]["rad"]["info"]["cosine_inbound_deg"] == 0
+
+
+def test_the_fake_radar_answers_at_the_start(path):
+    path.write_text(CONFIG.replace("rad:\n            enabled: true", "rad:\n            enabled: true\n"
+                                   "            cosine_inbound_deg: 5\n"))
+    info = FakeNodeRed(path).report()["radars"]["rad"]["info"]
+    assert (info["cosine_inbound_deg"], info["cosine_outbound_deg"]) == (5, 0)
+
+
+def test_the_report_lists_every_radar_the_file_lists(path):
+    path.write_text(CONFIG.replace("    airquality_monitors:", "        rad2:\n            enabled: false\n"
+                                   "    airquality_monitors:"))
+    report = FakeNodeRed(path).report()
+    assert list(report["radars"]) == ["rad", "rad2"]
+    on, off = report["radars"]["rad"], report["radars"]["rad2"]
+    assert (on["enabled"], on["port_open"]) == (True, True) and on["last_reading_at"].endswith("Z")
+    assert off == {"enabled": False, "port_open": False, "last_reading_at": None, "info": None}
+
+
+def test_a_radar_that_is_off_has_no_info(path, fake):
+    clock = [1000.0]
+    fake._clock = lambda: clock[0]
+    text = path.read_text()
+    path.write_text(text.replace("rad:\n            enabled: true", "rad:\n            enabled: false"))
+    fake.after_config_write()
+    clock[0] += 5
+    off = fake.report()["radars"]["rad"]
+    assert off["info"] is None and off["port_open"] is False and off["last_reading_at"] is None
+    path.write_text(text)  # on again: it has answered nothing yet, and answers 3 s later
+    fake.after_config_write()
+    assert fake.report()["radars"]["rad"]["info"] is None
+    clock[0] += 3
+    assert fake.report()["radars"]["rad"]["info"]["part_number"] == "OPS243-A"
+
+
 def test_fake_recorded_follows_the_rows_age(fake):
     now = int(time.time() * 1000)
     camera, radar, air = open_rows(fake)[0], open_rows(fake, "rad")[0], open_rows(fake, "air")[0]

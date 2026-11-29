@@ -1272,7 +1272,7 @@
           "location"
         ],
         "summary": "Deploy Place",
-        "description": "Put the place in use: its id, point, zone (blank for none), and each enabled sensor's heading into config.yml (a\nsensor the body leaves out takes the place's stored heading, else the file's), then wait for Node-RED to start the\ndeployments. Moving to another place also removes each sensor's other four from the file, at a place used before\nas at a new one: the store keeps the values last saved there, and `previous` names the sensors whose values wait to\nbe confirmed by a mounting save.\n\nNode-RED not answering isn't an error: the file is written, and `reloaded` is false. The reconcile runs first (see\n_reconciled), so a file tmsetup.sh -f reset gets its precision back before the deploy writes the id beside it.",
+        "description": "Put the place in use: its id, point, zone (blank for none), and each enabled sensor's heading into config.yml (a\nsensor the body leaves out takes the place's stored heading, else the file's), then wait for Node-RED to start the\ndeployments. Moving to another place also removes each sensor's other four and the radar's eight from the file,\nand each radar's two cosine keys, so the radar is sent 0, at a place used before as at a new one: the store keeps\nthe values last saved there, and `previous` names the sensors whose values wait to be confirmed by a mounting\nsave.\n\nNode-RED not answering isn't an error: the file is written, and `reloaded` is false. The reconcile runs first (see\n_reconciled), so a file tmsetup.sh -f reset gets its precision back before the deploy writes the id beside it.",
         "operationId": "deploy_place_api_v1_surveys__survey_id__deploy_post",
         "parameters": [
           {
@@ -1579,7 +1579,7 @@
           "location"
         ],
         "summary": "Place Mounting",
-        "description": "How each enabled sensor is mounted at the place in use, as config.yml has it (with which of tilt and distance\nwas measured, from the store), each sensor's `previous`, and the usual mounts. Node-RED not answering isn't an\nerror: `nodered` is false and no sensor has a deployment or a recorded.",
+        "description": "How each enabled sensor is mounted at the place in use, as config.yml has it (with which of tilt and distance\nwas measured, and whether a radar's angles are typed, from the store; a radar that enabled cameras name reads its\nintersection tick from its own block or any of theirs), each sensor's `previous`, each radar's aim and correction\n(with what the radar last answered), and the usual mounts. A radar's aim is worked out for the range of the model\nit reports, the shorter one while it hasn't said; so is its correction's pair, except that while it hasn't said,\nthe values the store holds keep the pair stored with them. Node-RED not answering isn't an error: `nodered` is\nfalse, no sensor has a deployment or a recorded, and no radar has an answer.",
         "operationId": "place_mounting_api_v1_surveys__survey_id__mounting_get",
         "parameters": [
           {
@@ -1620,7 +1620,7 @@
           "location"
         ],
         "summary": "Save Mounting",
-        "description": "Check (dry_run) or save how the sensors are mounted at the place in use; a sensor the body leaves out keeps its\nvalues, and nothing is written for it: not its row, its block in config.yml, or its stored mounting. The answer\nlists what changed, whether \"Did the unit move or turn?\" must be answered (409 answer_needed for a save without\n`moved`), the answer chosen in advance, and which sensors would start a new deployment.\n\nA save corrects the open row of each sensor whose change is corrected in place, then writes config.yml, then the\nstore, so Node-RED starts a deployment only for a sensor that moved. A refused correction or file save puts the\nrows already corrected back. A sensor the save writes has its stored values confirmed, so its `previous` is null\nfrom then on. A save is refused (502) while Node-RED doesn't answer; a dry run then answers with every sensor's\nrecorded unknown. The reconcile runs first (see _reconciled), and a save whose file no longer names\nthe place by the time it holds the lock is refused (409 config_changed).",
+        "description": "Check (dry_run) or save how the sensors are mounted at the place in use; a sensor the body leaves out keeps its\nvalues, and nothing is written for it: not its row, its block in config.yml, or its stored mounting, except that a\ncamera whose radar the body names is written when the radar's tick changes its own. A radar's tick is read from its\nown block or any of its cameras' (see _current), so a tick written on the camera by hand is kept by a save of\neither, and a save that writes the radar writes it to the radar and its cameras. The answer lists what changed,\nwhether \"Did the unit move or turn?\" must be answered (409 answer_needed for a save without `moved`), the answer\nchosen in advance, which sensors would start a new deployment, and each radar's aim and correction for the values\nsent. A radar's pair is worked out for the range of the model it reports, except that while it hasn't said its\nmodel, the values the store holds keep the pair stored with them (so saving them again writes nothing); the\nanswer after a save takes the pairs it wrote as stored.\n\nA save corrects the open row of each sensor whose change is corrected in place (the five and the angle into the\nroad), then writes config.yml (each sensor's block and each written radar's two cosine keys, in one save), then the\nstore, so Node-RED starts a deployment only for a sensor that moved. A refused correction or file save puts the\nrows already corrected back. A sensor the save writes has its stored values confirmed, so its `previous` is null\nfrom then on, except that a camera written only because its radar's tick changed (its values are what they are\nnow, bar the tick) while its stored values wait keeps them: the store takes the tick alone, and `previous` is\nstill offered. After a save that changed a radar's pair, the answer waits for the radar to confirm it\n(`radar_answered`). A save is refused (502) while Node-RED doesn't answer; a dry run then answers with every\nsensor's recorded unknown. The reconcile runs first (see _reconciled), and a save whose file no longer names the\nplace by the time it holds the lock is refused (409 config_changed).",
         "operationId": "save_mounting_api_v1_surveys__survey_id__mounting_put",
         "parameters": [
           {
@@ -3347,6 +3347,89 @@
   },
   "components": {
     "schemas": {
+      "Aim": {
+        "properties": {
+          "toward": {
+            "$ref": "#/components/schemas/Direction"
+          },
+          "away": {
+            "$ref": "#/components/schemas/Direction"
+          },
+          "lanes": {
+            "items": {
+              "$ref": "#/components/schemas/Lane"
+            },
+            "type": "array",
+            "title": "Lanes"
+          },
+          "range_m": {
+            "type": "number",
+            "title": "Range M"
+          },
+          "beam_across_deg": {
+            "type": "number",
+            "title": "Beam Across Deg"
+          },
+          "outside": {
+            "type": "boolean",
+            "title": "Outside"
+          },
+          "advice_angle_deg": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Advice Angle Deg"
+          },
+          "advice_distance_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Advice Distance M"
+          },
+          "steep": {
+            "type": "boolean",
+            "title": "Steep"
+          },
+          "spread_percent": {
+            "type": "integer",
+            "title": "Spread Percent"
+          },
+          "error_percent": {
+            "type": "integer",
+            "title": "Error Percent"
+          },
+          "cross_percent": {
+            "type": "integer",
+            "title": "Cross Percent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "toward",
+          "away",
+          "lanes",
+          "range_m",
+          "beam_across_deg",
+          "outside",
+          "advice_angle_deg",
+          "advice_distance_m",
+          "steep",
+          "spread_percent",
+          "error_percent",
+          "cross_percent"
+        ],
+        "title": "Aim"
+      },
       "CameraAdd": {
         "properties": {
           "frigate_camera": {
@@ -3580,6 +3663,17 @@
             ],
             "title": "Plate Recognizer"
           },
+          "intersection": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intersection"
+          },
           "zones_missing": {
             "anyOf": [
               {
@@ -3642,6 +3736,7 @@
           "enabled",
           "camera_radar",
           "plate_recognizer",
+          "intersection",
           "zones_missing",
           "zones_off",
           "zone_names"
@@ -3905,6 +4000,73 @@
         ],
         "title": "Corner"
       },
+      "Correction": {
+        "properties": {
+          "cosine_inbound_deg": {
+            "type": "number",
+            "title": "Cosine Inbound Deg"
+          },
+          "cosine_outbound_deg": {
+            "type": "number",
+            "title": "Cosine Outbound Deg"
+          },
+          "file_inbound_deg": {
+            "type": "number",
+            "title": "File Inbound Deg"
+          },
+          "file_outbound_deg": {
+            "type": "number",
+            "title": "File Outbound Deg"
+          },
+          "toward_change_percent": {
+            "type": "number",
+            "title": "Toward Change Percent"
+          },
+          "away_change_percent": {
+            "type": "number",
+            "title": "Away Change Percent"
+          },
+          "would_change": {
+            "type": "boolean",
+            "title": "Would Change"
+          },
+          "in_force": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RadarInForce"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "differs": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Differs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cosine_inbound_deg",
+          "cosine_outbound_deg",
+          "file_inbound_deg",
+          "file_outbound_deg",
+          "toward_change_percent",
+          "away_change_percent",
+          "would_change",
+          "in_force",
+          "differs"
+        ],
+        "title": "Correction",
+        "description": "A radar's two cosine angles: what its values give, what config.yml holds, and what the radar answered."
+      },
       "Credentials": {
         "properties": {
           "username": {
@@ -4107,6 +4269,87 @@
             ],
             "title": "Road Angle Deg"
           },
+          "lane_distance_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lane Distance M"
+          },
+          "lane_width_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lane Width M"
+          },
+          "lanes_toward": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lanes Toward"
+          },
+          "lanes_away": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lanes Away"
+          },
+          "turn_lane": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn Lane"
+          },
+          "toward_side": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "near",
+                  "far"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Toward Side"
+          },
+          "intersection": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intersection"
+          },
           "sensor_type": {
             "type": "string",
             "title": "Sensor Type"
@@ -4140,6 +4383,13 @@
           "view_distance_m",
           "mount",
           "road_angle_deg",
+          "lane_distance_m",
+          "lane_width_m",
+          "lanes_toward",
+          "lanes_away",
+          "turn_lane",
+          "toward_side",
+          "intersection",
           "sensor_type",
           "sensor_name",
           "location_precision"
@@ -4161,6 +4411,53 @@
           "deployments"
         ],
         "title": "DeploymentsOut"
+      },
+      "Direction": {
+        "properties": {
+          "angle_deg": {
+            "type": "number",
+            "title": "Angle Deg"
+          },
+          "reads_low_percent": {
+            "type": "number",
+            "title": "Reads Low Percent"
+          },
+          "raises_percent": {
+            "type": "number",
+            "title": "Raises Percent"
+          },
+          "stretch_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stretch M"
+          },
+          "seconds_at_30_mph": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds At 30 Mph"
+          }
+        },
+        "type": "object",
+        "required": [
+          "angle_deg",
+          "reads_low_percent",
+          "raises_percent",
+          "stretch_m",
+          "seconds_at_30_mph"
+        ],
+        "title": "Direction"
       },
       "Disk": {
         "properties": {
@@ -5041,6 +5338,82 @@
         ],
         "title": "LabelsOut"
       },
+      "Lane": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "toward",
+              "away",
+              "turn"
+            ],
+            "title": "Kind"
+          },
+          "centre_m": {
+            "type": "number",
+            "title": "Centre M"
+          },
+          "from_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From M"
+          },
+          "to_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To M"
+          },
+          "angle_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Angle Deg"
+          },
+          "outside": {
+            "type": "boolean",
+            "title": "Outside"
+          },
+          "left_over_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left Over Percent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "centre_m",
+          "from_m",
+          "to_m",
+          "angle_deg",
+          "outside",
+          "left_over_percent"
+        ],
+        "title": "Lane"
+      },
       "LatLon": {
         "properties": {
           "lat": {
@@ -5458,6 +5831,22 @@
           "pitch_deg": {
             "type": "number",
             "title": "Pitch Deg"
+          },
+          "road_angle_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Road Angle Deg"
+          },
+          "intersection": {
+            "type": "boolean",
+            "title": "Intersection",
+            "default": false
           }
         },
         "type": "object",
@@ -5558,6 +5947,17 @@
               }
             ],
             "title": "Reloaded"
+          },
+          "radar_answered": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Radar Answered"
           }
         },
         "type": "object",
@@ -5568,7 +5968,8 @@
           "ask",
           "suggested",
           "new_deployments",
-          "reloaded"
+          "reloaded",
+          "radar_answered"
         ],
         "title": "MountingOut"
       },
@@ -6241,6 +6642,124 @@
               }
             ],
             "title": "Mount"
+          },
+          "road_angle_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Road Angle Deg"
+          },
+          "lane_distance_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lane Distance M"
+          },
+          "lane_width_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lane Width M"
+          },
+          "lanes_toward": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lanes Toward"
+          },
+          "lanes_away": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lanes Away"
+          },
+          "turn_lane": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn Lane"
+          },
+          "toward_side": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "near",
+                  "far"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Toward Side"
+          },
+          "intersection": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intersection"
+          },
+          "cosine_typed": {
+            "type": "boolean",
+            "title": "Cosine Typed"
+          },
+          "cosine_inbound_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cosine Inbound Deg"
+          },
+          "cosine_outbound_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cosine Outbound Deg"
           }
         },
         "type": "object",
@@ -6249,10 +6768,138 @@
           "height_m",
           "view_distance_m",
           "measured",
-          "mount"
+          "mount",
+          "road_angle_deg",
+          "lane_distance_m",
+          "lane_width_m",
+          "lanes_toward",
+          "lanes_away",
+          "turn_lane",
+          "toward_side",
+          "intersection",
+          "cosine_typed",
+          "cosine_inbound_deg",
+          "cosine_outbound_deg"
         ],
         "title": "PreviousMounting",
         "description": "What was last saved for a sensor at the place, beside its heading. A move there records none of it; it is\noffered until a save writes that sensor."
+      },
+      "RadarInForce": {
+        "properties": {
+          "part_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part Number"
+          },
+          "firmware_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firmware Version"
+          },
+          "cosine_inbound_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cosine Inbound Deg"
+          },
+          "cosine_outbound_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cosine Outbound Deg"
+          },
+          "speed_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speed Unit"
+          },
+          "sampling_rate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sampling Rate"
+          },
+          "speed_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speed Min"
+          },
+          "magnitude_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Magnitude Min"
+          },
+          "answered_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "part_number",
+          "firmware_version",
+          "cosine_inbound_deg",
+          "cosine_outbound_deg",
+          "speed_unit",
+          "sampling_rate",
+          "speed_min",
+          "magnitude_min",
+          "answered_at"
+        ],
+        "title": "RadarInForce",
+        "description": "What the radar last answered, from Node-RED's status: each None where it didn't say."
       },
       "ReferenceOut": {
         "properties": {
@@ -6861,6 +7508,131 @@
             ],
             "title": "Mount"
           },
+          "road_angle_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Road Angle Deg"
+          },
+          "lane_distance_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lane Distance M"
+          },
+          "lane_width_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lane Width M"
+          },
+          "lanes_toward": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lanes Toward"
+          },
+          "lanes_away": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lanes Away"
+          },
+          "turn_lane": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn Lane"
+          },
+          "toward_side": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "near",
+                  "far"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Toward Side"
+          },
+          "intersection": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intersection"
+          },
+          "cosine_typed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cosine Typed"
+          },
+          "cosine_inbound_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cosine Inbound Deg"
+          },
+          "cosine_outbound_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cosine Outbound Deg"
+          },
           "camera": {
             "anyOf": [
               {
@@ -6907,6 +7679,26 @@
                 "type": "null"
               }
             ]
+          },
+          "aim": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Aim"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "correction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Correction"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -6917,9 +7709,12 @@
           "same_as_camera",
           "deployment_id",
           "recorded",
-          "previous"
+          "previous",
+          "aim",
+          "correction"
         ],
-        "title": "SensorMounting"
+        "title": "SensorMounting",
+        "description": "A sensor as the API answers it. `cosine_typed` is always true or false, and a radar's two typed angles are the\npair config.yml holds (after a save, or as a save would leave it); a sensor that isn't a radar has none."
       },
       "SensorMountingIn": {
         "properties": {
@@ -7001,6 +7796,131 @@
             ],
             "title": "Mount"
           },
+          "road_angle_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Road Angle Deg"
+          },
+          "lane_distance_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lane Distance M"
+          },
+          "lane_width_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lane Width M"
+          },
+          "lanes_toward": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lanes Toward"
+          },
+          "lanes_away": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lanes Away"
+          },
+          "turn_lane": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn Lane"
+          },
+          "toward_side": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "near",
+                  "far"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Toward Side"
+          },
+          "intersection": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intersection"
+          },
+          "cosine_typed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cosine Typed"
+          },
+          "cosine_inbound_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cosine Inbound Deg"
+          },
+          "cosine_outbound_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cosine Outbound Deg"
+          },
           "same_as_camera": {
             "type": "boolean",
             "title": "Same As Camera",
@@ -7012,7 +7932,8 @@
           "sensor_type",
           "sensor_name"
         ],
-        "title": "SensorMountingIn"
+        "title": "SensorMountingIn",
+        "description": "A sensor as a save sends it. Each of the five and `measured` is as sent (left out is none); each of the eight,\n`cosine_typed`, and the typed angles that the item leaves out keeps config.yml's value, and null clears it."
       },
       "ServerStatus": {
         "properties": {
