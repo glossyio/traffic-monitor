@@ -69,7 +69,7 @@ When Node-RED starts, it brings a copy from an older version up to date, as [Sch
 
 ### The settings files
 
-Copy each file back over the device's file, then restart the service that reads it:
+Copy each file back over the device's file, then restart the service that reads it. Read the warning below the steps before you put back Node-RED's `config.yml`.
 
 ```bash
 sudo cp ~/node-red-config.yml /opt/traffic-monitor/node-red-tm/config/config.yml
@@ -87,4 +87,6 @@ bash script/tmsetup.sh -t frigate
 sudo systemctl restart frigate.service
 ```
 
-The places are kept in the control app's database. On a device whose control app database is new, open the [Location page](location.md) after putting back `config.yml`, and check which place is in use.
+!!! warning "Put back Node-RED's `config.yml` only where the copy was taken"
+
+    The control app reads a put-back `config.yml` as a hand edit of the location. A `survey_id` that a place on the device has is a move to that place, and an id it doesn't have becomes a new place in use. A changed `lat` or `lon` is a correction of the place in use, which changes the location stored with its records already in the database. Node-RED starts new deployments as soon as the file is saved. [Edit the location by hand](../configuration/node-red-config.md#edit-the-location-by-hand) lists each case. Put the file back when the device is at the place the copy was taken. If the device has moved or its location has been corrected since, make those changes again on the [Location page](location.md) instead of putting the old file back, or copy back only the parts you need.
