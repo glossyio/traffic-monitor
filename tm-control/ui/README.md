@@ -2101,7 +2101,9 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   not a slider, because only five sizes exist and each one is a fixed square: a slider would suggest any width in
   between. The sample under the sizes (`AreaSample.vue`) is a drawn, made-up street grid, not the device's map: it
   shows how big the area is without showing where the device is, and it puts no mark at the circle's centre, because
-  the device can be anywhere in the area and a centre mark reads as "here". The widths come from the API
+  the device can be anywhere in the area and a centre mark reads as "here". For the same reason a lot is drawn as a
+  house-sized rectangle, never as a divider or an outline: the circle sits on the centre of a block, where the four
+  middle lots meet, and a line between them would cross there as a plus. The widths come from the API
   (`GET /sharing`'s `download.areas`, worked out at this device's latitude), so the page holds no copy of the rule
   that makes an area. The caption's home count is of the made-up grid (two columns of ten lots to a block), a rough
   sense of scale, not a count of real homes. The words that depend on where the control sits are props, and what the
