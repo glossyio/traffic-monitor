@@ -24,7 +24,8 @@ const UPDATE = 'GET /api/v1/update'
 const CHECK = 'POST /api/v1/update/check'
 const START = 'POST /api/v1/update/start'
 const LOG = 'GET /api/v1/update/log'
-const DOCS = 'https://docs.trafficmonitor.ai/latest/build-your-own-device-diy/update/'
+const DOCS = 'https://docs.trafficmonitor.ai/latest/build-your-own-device-diy/update-with-the-installer/'
+const BACKUP = 'https://docs.trafficmonitor.ai/latest/use/backup/'
 const CONFIRM_TEXT =
   'The device keeps counting while it downloads and builds the new version, which can take half an hour. Then it ' +
   'stops counting, and this page stops answering, for about 3 minutes while it switches, and longer if it restarts.'
@@ -729,6 +730,60 @@ describe('the Software update page', () => {
 
     const known = await page(updateState())
     expect(button(known.wrapper, 'Check for updates').attributes('disabled')).toBeUndefined()
+  })
+
+  it('links the docs page on backing up beside the restore point sentence', async () => {
+    const { wrapper } = await page(updateState({ offer: STABLE_OFFER }))
+    const links = wrapper.findAll('a').filter((a) => a.attributes('href') === BACKUP)
+    expect(links.length).toBe(1)
+    expect(links[0].text()).toBe('How to back up')
+    expect(links[0].attributes('target')).toBe('_blank')
+    expect(links[0].attributes('rel')).toBe('noopener noreferrer')
+    // after the sentence, in the same part
+    const text = wrapper.text()
+    expect(text.indexOf('How to back up')).toBeGreaterThan(text.indexOf('download the database first.'))
+    wrapper.unmount()
+
+    // beside Try again, which has the sentence too
+    const target = { channel: 'stable', commit: STABLE_OFFER.commit }
+    const tried = await page(
+      updateState({ run: updateRun({ status: 'failed', stage: 'images', reason: 'build_failed' }), retry: target, checks: [] }),
+    )
+    expect(tried.wrapper.findAll('a').filter((a) => a.attributes('href') === BACKUP).length).toBe(1)
+  })
+
+  it('keeps the link to the Sharing page in the sentence itself', async () => {
+    const { wrapper } = await page(updateState({ offer: STABLE_OFFER }))
+    const sentence = wrapper.findAll('p').find((p) => p.text().startsWith('The update saves the settings as a restore point'))
+    expect(sentence).toBeDefined()
+    expect(sentence!.text()).toContain("It doesn't save the counted data: download the database first.")
+    const download = sentence!.findAll('a').find((a) => a.text() === 'download the database')
+    expect(download?.attributes('href')).toBe('/sharing')
+  })
+
+  it('shows no backup link where the sentence is left out', async () => {
+    const target = { channel: 'stable', commit: STABLE_OFFER.commit }
+    const backupLinks = (w: VueWrapper) => w.findAll('a').filter((a) => a.attributes('href') === BACKUP).length
+    const rows = [check('ok', 'c1', 'Storage')]
+
+    // beside Finish the update: the switch had begun, so the restore point exists
+    const cut = await page(updateState({ run: updateRun({ status: 'cut_off', stage: 'switch' }), retry: target, checks: rows }))
+    expect(cut.wrapper.text()).toContain('Finish the update')
+    expect(backupLinks(cut.wrapper)).toBe(0)
+    cut.wrapper.unmount()
+
+    // a failed run a retry cannot help, with a check that is not ok
+    const failed = updateRun({ status: 'failed', stage: 'prepare', reason: 'not_forward' })
+    const noisy = await page(
+      updateState({ run: failed, retry: target, checks: [check('ok', 'c1', 'Storage'), check('warn', 'c2', 'Installed files changed')] }),
+    )
+    expect(noisy.wrapper.text()).toContain('Before you start')
+    expect(backupLinks(noisy.wrapper)).toBe(0)
+    noisy.wrapper.unmount()
+
+    // nothing to start: no sentence, no link
+    const idle = await page(updateState({ offer: { ...STABLE_OFFER, relation: 'identical' }, checks: [check('warn', 'c2', 'Installed files changed')] }))
+    expect(backupLinks(idle.wrapper)).toBe(0)
   })
 
   it('shows every check under an offer that is ahead', async () => {

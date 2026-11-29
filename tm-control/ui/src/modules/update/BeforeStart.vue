@@ -7,6 +7,7 @@
 <script setup lang="ts">
 import CheckList from '../../components/CheckList.vue'
 import type { UpdateState } from './update'
+import { BACKUP_DOCS } from './words'
 
 withDefaults(
   defineProps<{
@@ -25,6 +26,7 @@ withDefaults(
     <p v-if="restore" class="text-body-1 mt-2">
       The update saves the settings as a restore point. It doesn't save the counted data:
       <router-link to="/sharing" class="text-primary">download the database</router-link> first.
+      <a :href="BACKUP_DOCS" target="_blank" rel="noopener noreferrer" class="text-primary text-no-wrap">How to back up</a>
     </p>
   </section>
 </template>

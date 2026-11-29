@@ -2294,7 +2294,7 @@ into words.
 | The update saves the settings as |  the Status page's marks
 | a restore point. It doesn't save |  (CheckList)
 | the counted data: download the   |
-| database first.                  |
+| database first. How to back up   |  a docs link, new tab
 | [Update to 0.8.1]                |  disabled while a check fails
 | +------------------------------+ |
 | | History                   v  | |  folded; the runs, newest first
@@ -2318,7 +2318,8 @@ into words.
   (Stable), "12 changes since this version are available (commit 6666666)." (Development; "1 change ... is"), "This
   device is up to date.", "This device is newer than the latest release.", or, for histories that split and a commit
   GitHub doesn't know, "This device can't be updated from here. Update it with the installer." with a link to the
-  docs' update page. The update button names the target: "Update to 0.8.1", or "Update to commit 6666666".
+  docs' page on updating with the installer (`INSTALLER_DOCS`). The update button names the target: "Update to 0.8.1",
+  or "Update to commit 6666666".
 - **The notes** show only under an offer that is ahead and has notes (`offer.notes`). The part's `h2` is named for what
   it shows: "Release notes" for a Stable offer, "Changes since this version" for a Development one. A Stable offer's
   notes are `ReleaseNotes` in a bordered box that scrolls past 360 px, as the license text does; with no text the page
@@ -2338,7 +2339,15 @@ into words.
   a button: Try again or Finish the update; a failed run whose reason a retry can't help has none, though `retry` is
   set) every row shows; otherwise only the rows that aren't ok, and with none there is no part at all. The restore
   point's sentence shows above Update to ... and above Try again, never above Finish the update: the switch had begun,
-  so the restore point exists, and the sentence would send the admin to download the database mid-switch. The part sits
+  so the restore point exists, and the sentence would send the admin to download the database mid-switch. The
+  sentence ends with a link, "How to back up", to the docs' page on backing up (`BACKUP_DOCS`), after the Sharing
+  link and opening in a new tab with `rel="noopener noreferrer"` (`text-no-wrap`, so at 375 px it moves whole to the
+  next line and never breaks inside "How to back up"), so the sentence's instruction stands without the
+  internet and the link is for the admin who wants the settings files too. It belongs to the sentence, so it is left
+  out wherever the sentence is. Both docs addresses (`INSTALLER_DOCS` and `BACKUP_DOCS`, in `words.ts`) are a contract
+  with every released control app, which links them under `/latest/`, so a docs page keeps its path;
+  `script/tests/test_docs_addresses.py` holds each address that the UI, tm-control, and the revproxy link to a page of
+  the docs that is in the nav. The part sits
   right above the button it explains: Update to ..., or, when the last run has Try again or Finish the update, that
   run's, so a disabled button has its reason above it. When Update to ... also shows, is disabled, and the full list
   sits above the last run's button, the rows that stop it (the errors) show again right above Update, under "Why Update
@@ -2407,8 +2416,8 @@ into words.
   then the two units' journal lines after a blank line, in one bordered box in Vuetify's monospace class that scrolls
   past 360 px and wraps long lines, so nothing scrolls sideways at 375 px.
 - **Reason words** (`words.ts`) are one sentence and the next step where there is one, and never the code. The four
-  that need the installer end "Update it with the installer." and link the docs' update page; `switch_failed` and
-  `health_failed` say the unit may be on the new version and link the Status page. A code this version doesn't know
+  that need the installer end "Update it with the installer." and link the docs' page on updating with the
+  installer; `switch_failed` and `health_failed` say the unit may be on the new version and link the Status page. A code this version doesn't know
   reads "The update failed. The log below has the details." The lookups take only the words' own entries
   (`Object.hasOwn`), so an id such as `constructor` is unknown too.
 

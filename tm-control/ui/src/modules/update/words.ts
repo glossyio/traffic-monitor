@@ -93,7 +93,10 @@ export interface ReasonLink {
   external: boolean
 }
 
-export const INSTALLER_DOCS = 'https://docs.trafficmonitor.ai/latest/build-your-own-device-diy/update/'
+// The two docs addresses are a contract with every released control app, which links them under /latest/:
+// script/tests/test_docs_addresses.py holds each to a page of the docs.
+export const INSTALLER_DOCS = 'https://docs.trafficmonitor.ai/latest/build-your-own-device-diy/update-with-the-installer/'
+export const BACKUP_DOCS = 'https://docs.trafficmonitor.ai/latest/use/backup/'
 const DOCS_LINK: ReasonLink = { href: INSTALLER_DOCS, text: 'How to update with the installer', external: true }
 const STATUS_LINK: ReasonLink = { href: '/status', text: 'Status page', external: false }
 
