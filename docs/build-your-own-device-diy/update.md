@@ -60,7 +60,7 @@ The first four rows and **Installed files changed** show only when they apply. W
 
 ## Start the update
 
-Choose **Update to** and the version, such as **Update to 0.8.1**. The page asks first and says how long it takes; choose **Start the update**. The page then lists the update's stages as it goes through them:
+Choose the button that names the update: the version, such as **Update to 0.8.1**, or on Development the commit, such as **Update to commit 2da617a**. The page asks first and says how long it takes; choose **Start the update**. The page then lists the update's stages as it goes through them:
 
 | Stage | What the device does |
 |---|---|
@@ -87,14 +87,14 @@ Under **Last update**, the page says how the last update ended and shows its sta
 | The page shows | What it means | What to do |
 |---|---|---|
 | A reason that says "nothing was changed", or that ends "then try again", and **Try again** | The update stopped before the switch. The device still runs the old version. | Do what the reason says, such as connecting the device, freeing space, or restarting it. Where it says "The log below has the details", open **Log** at the end of the page. Then choose **Try again**. |
-| "The update stopped before it finished (a restart or a power cut)." | A restart or a power cut stopped the update. With "Nothing was changed.", it stopped before the switch and the device runs the old version. | Choose **Try again**. |
+| "The update stopped before it finished (a restart or a power cut)." | A restart or a power cut stopped the update. With "Nothing was changed.", it stopped before the switch and the device runs the old version. Without it, the switch had begun, and the device may be on the new version. | With "Nothing was changed.", choose **Try again**. Without it, look at the [Status page](../use/device-health.md#the-status-page) first, and choose **Try again** if the device isn't working: it installs the same version again. |
 | "The update was cut off while it was switching." and **Finish the update** | The switch began and didn't end. | Choose **Finish the update**, or restart the device: the update finishes when it starts. No other update can start before this one is finished. |
-| "The update failed while it switched to the new version" or "The new version didn't answer in time after the switch", then "The device may be on the new version, so look at the Status page." | The apps were started again. The device may be on the new version. | Look at the [Status page](../use/device-health.md#the-status-page). If the device isn't working, [ask for help](../help-and-faq/where-can-i-get-support.md) and send the [diagnostics](#when-you-ask-for-help). Contributors: [Restoring by hand](../development/software-update.md#restoring-by-hand). |
+| "The update failed while it switched to the new version" or "The new version didn't answer in time after the switch", then "The device may be on the new version, so look at the Status page." | The apps were started again. The device may be on the new version. | Look at the [Status page](../use/device-health.md#the-status-page). If the device isn't working, connect it to the internet and choose **Try again** once: it installs the same version again. A try that fails at **Download** can't be tried again, and each try saves the settings as they are then as a new restore point. The device keeps the two newest, so a second try loses the one from before the update. If it fails again, [ask for help](../help-and-faq/where-can-i-get-support.md) and send the [diagnostics](#when-you-ask-for-help). Contributors: [Restoring by hand](../development/software-update.md#restoring-by-hand). |
 | A reason that ends "Update it with the installer.", and **How to update with the installer** | This device, or this version, can't be updated from the page. | Use [Update with the installer](update-with-the-installer.md). |
 | "Another install or update is running on this device. Wait for it to end." | Someone is running the installer, or an update is still ending. | Wait, then try again. |
 | "The version the last check found isn't offered any more", "That version isn't newer than the one installed", or "That isn't the version the last check found" | The last check is out of date. | Choose **Check for updates** again. |
 | "The update failed. The log below has the details." | The update failed in a way the page has no words for. | Open **Log** at the end of the page, then try again. If it fails again, [ask for help](../help-and-faq/where-can-i-get-support.md) with the diagnostics. |
-| "The device's data comes from a newer version than that one, so it wasn't installed." | The version on offer is older than the one that last changed the device's data. | Wait for a newer version, then choose **Check for updates** again. |
+| "The device's data comes from a newer version than that one, so it wasn't installed." | The version on offer is older than the one that last changed the device's data. | Wait for a newer version and choose **Check for updates** again, or use [Update with the installer](update-with-the-installer.md). |
 | No **Try again** under a failed update | Trying the same version again would fail the same way. | Do what the reason says. |
 
 ### The page says the device is updating for more than an hour

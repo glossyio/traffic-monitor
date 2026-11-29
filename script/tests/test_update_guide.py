@@ -47,7 +47,8 @@ def test_the_page_has_the_ten_checks_this_guide_was_written_for():
 
 def test_the_guide_names_every_check_the_page_can_show():
     text = guide()
-    missing = sorted(title for title in check_titles() if f"**{title}**" not in text)
+    # Each check has its own row in the table, so deleting a row fails this as well as renaming a check
+    missing = sorted(title for title in check_titles() if f"\n| **{title}** |" not in text)
     assert missing == []
 
 
