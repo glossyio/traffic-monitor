@@ -625,7 +625,7 @@ def places_state(address, cookie, wait=30):
 
     The status report runs the reconcile, so on a claimed unit it reads "done" as soon as Node-RED answers; this
     asks again for up to `wait` seconds while it reads "waiting_nodered". Fails, without showing the body (which
-    holds the places' coordinates), if the answer isn't a places state. Callers keep ids and the precision only.
+    holds the places' coordinates), if the answer isn't a places state. Callers keep ids only.
     """
     deadline = time.monotonic() + wait
     while True:
