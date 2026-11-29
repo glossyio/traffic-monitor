@@ -34,6 +34,7 @@ from tm_control.modules.location import reconcile
 from tm_control.modules.location.access import config_error, load_config, save_config
 from tm_control.modules.location.config import ConfigError, Upload
 from tm_control.modules.location.places import Places
+from tm_control.modules.location.router import NODERED_MESSAGES
 from tm_control.modules.secrets.router import SecretState, secret_state
 from tm_control.modules.sharing import download, follow
 from tm_control.modules.sharing.consents import (
@@ -403,7 +404,8 @@ def preview_download(
     admin: User = Depends(require_admin),
 ):
     """The rows the copy would hold for up to three places, the one in use first, from the request POST /download
-    would post. Nothing is kept or audited."""
+    would post, the deployment rows being the ones the database holds (read from Node-RED). Nothing is kept or
+    audited."""
     app_state = request.app.state
     try:
         reconcile.ensure(app_state, admin.id)
@@ -411,8 +413,14 @@ def preview_download(
         raise config_error(error) from None
     places = Places(app_state.state)
     in_use = places.in_use()
+    in_use_id = in_use.id if in_use else None
+    located = places.located()
+    try:
+        rows = download.stored_rows(app_state.nodered, download.shown(located, in_use_id))
+    except NodeRedError as error:
+        raise ApiError(502, "nodered_error", NODERED_MESSAGES.get(error.code, "Node-RED answered an error.")) from None
     response.headers["Cache-Control"] = "no-store"
-    return download.preview(places.located(), in_use.id if in_use else None, location, size)
+    return download.preview(located, in_use_id, location, size, rows)
 
 
 @router.post("/reviewed", status_code=204, response_class=Response)

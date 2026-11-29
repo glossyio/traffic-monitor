@@ -924,7 +924,8 @@ export interface paths {
         /**
          * Preview Download
          * @description The rows the copy would hold for up to three places, the one in use first, from the request POST /download
-         *     would post. Nothing is kept or audited.
+         *     would post, the deployment rows being the ones the database holds (read from Node-RED). Nothing is kept or
+         *     audited.
          */
         get: operations["preview_download_api_v1_sharing_download_preview_get"];
         put?: never;

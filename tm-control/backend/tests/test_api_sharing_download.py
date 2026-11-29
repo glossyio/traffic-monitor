@@ -31,6 +31,8 @@ from tm_control.modules.sharing.download import (
     copy_request,
     database_bytes,
     preview,
+    shown,
+    stored_rows,
 )
 
 BASE = "http://tm-test.local"
@@ -382,8 +384,28 @@ def preview_of(client, location, size=None):
     return {table["name"]: table for table in r.json()["tables"]}, r.json()
 
 
+def hold_rows(client, survey_id, *values):
+    """The deployment rows the fake database holds for a place, oldest first, each given as (lat, lon,
+    location_precision): what the database holds, whatever the place's location is now."""
+    nodered = client.app.state.nodered
+    nodered.rows[:] = [row for row in nodered.rows if row["survey_id"] != survey_id]
+    for start, (lat, lon, precision) in enumerate(values, 1):
+        nodered.rows.append({
+            "id": f"{start}-{survey_id}-d", "entryStartDateTime": start,
+            "entryEndDateTime": None if start == len(values) else start + 1,
+            "lat": lat, "lon": lon, "location_precision": precision, "survey_id": survey_id,
+            "sensorType": "cameras", "sensorName": "picam_h265",
+        })
+
+
+STORED_NOW = (45.52, -122.69, 2)  # the docs' point as the database stores it
+STORED_BEFORE = (45.5, -122.7, 1)  # as a development build stored it, at one place
+NO_LOCATION = (None, None, None)  # stored before the place had a location
+
+
 def test_preview_shows_the_rows_for_each_choice(admin):
     in_use = locate_in_use(admin)
+    hold_rows(admin, in_use, STORED_NOW)
     tables, body = preview_of(admin, "approximate", 4)
     assert list(tables) == ["deployment", APPROXIMATE_TABLE]
     assert tables["deployment"]["columns"] == ["survey_id", "lat", "lon", "location_precision"]
@@ -409,10 +431,93 @@ def test_preview_shows_the_rows_for_each_choice(admin):
     assert tables[EXACT_TABLE]["rows"] == [[in_use, 45.52252, -122.6912]]
 
 
+def stored_values(client, location, size=None):
+    """What the preview says the copy's deployment table and the added table hold for the place in use."""
+    tables, _ = preview_of(client, location, size)
+    return tables["deployment"]["rows"], next((t["rows"] for name, t in tables.items() if name != "deployment"), None)
+
+
+@pytest.mark.parametrize(
+    "held, deployment, added",
+    [
+        pytest.param([NO_LOCATION], [[None, None, None]], [[45.52, -122.69, 680]], id="stored-before-a-location"),
+        pytest.param([STORED_BEFORE], [[45.5, -122.7, 1]], [[45.52, -122.69, 680]], id="stored-at-one-place"),
+        pytest.param([STORED_BEFORE, STORED_NOW], [[45.52, -122.69, 2], [45.5, -122.7, 1]],
+                     [[45.52, -122.69, 680]], id="two-values-the-newest-first"),
+        pytest.param([STORED_NOW, NO_LOCATION, STORED_NOW, STORED_NOW], [[45.52, -122.69, 2], [None, None, None]],
+                     [[45.52, -122.69, 680]], id="repeats-dropped"),
+        pytest.param([], [], [], id="no-row-names-the-place"),
+    ],
+)
+def test_preview_shows_the_rows_the_database_holds(admin, held, deployment, added):
+    in_use = locate_in_use(admin)  # at the docs' point, whatever the rows hold
+    hold_rows(admin, in_use, *held)
+    shown_deployment, shown_added = stored_values(admin, "approximate", 8)
+    assert shown_deployment == [[in_use, *row] for row in deployment]
+    assert shown_added == [[in_use, *row] for row in added]
+
+
+@pytest.mark.parametrize("location, size", [("none", None), ("approximate", 32)])
+def test_an_emptied_preview_shows_one_empty_row_for_a_place_the_database_names(admin, location, size):
+    in_use = locate_in_use(admin)
+    hold_rows(admin, in_use, STORED_BEFORE, STORED_NOW)
+    deployment, added = stored_values(admin, location, size)
+    assert deployment == [[in_use, None, None, None]]
+    if location == "approximate":
+        assert added == [[in_use, 45.535, -122.695, 2719]]
+    hold_rows(admin, in_use)  # no row names the place: no row in either table
+    deployment, added = stored_values(admin, location, size)
+    assert deployment == []
+    assert added in (None, [])
+
+
+def test_preview_leaves_out_a_place_no_row_names_for_the_exact_choice(admin):
+    in_use = locate_in_use(admin)
+    used_place(admin, "aaaaaaaa-si", 45.0, -122.0)
+    hold_rows(admin, in_use, STORED_NOW)
+    hold_rows(admin, "aaaaaaaa-si")
+    deployment, added = stored_values(admin, "exact")
+    assert deployment == [[in_use, *STORED_NOW]]
+    assert added == [[in_use, 45.52252, -122.6912]]
+
+
+@pytest.mark.parametrize("error", [NodeRedError("unreachable"), NodeRedError("refused", 401)])
+def test_preview_says_so_when_node_red_does_not_answer(admin, monkeypatch, error):
+    locate_in_use(admin)
+
+    def failing(*args):
+        raise error
+
+    monkeypatch.setattr(admin.app.state.nodered, "deployments", failing)
+    r = admin.get(PREVIEW, params={"location": "approximate"})
+    assert r.status_code == 502 and r.json()["error"]["code"] == "nodered_error"
+    assert r.json()["error"]["message"] == NODERED_MESSAGES[error.code]
+    assert "45." not in r.text and "122." not in r.text
+
+
+def test_stored_rows_cuts_each_row_to_its_location_and_drops_repeats():
+    class Database:
+        def deployments(self, survey_id):  # the query's order: the oldest first
+            return {"a": [
+                {"lat": 45.5, "lon": -122.7, "location_precision": 1, "heading_deg": 0},
+                {"lat": True, "lon": float("inf"), "location_precision": True},
+                {"lat": "45.5", "lon": None, "location_precision": 2.0},
+                {"lat": 45.52, "lon": -122.69, "location_precision": 2},
+            ]}.get(survey_id, [])
+
+    places = [type("Place", (), {"id": key})() for key in ("a", "b")]
+    assert stored_rows(Database(), places) == {
+        "a": [(45.52, -122.69, 2), (None, None, None), (45.5, -122.7, 1)],
+        "b": [],
+    }
+
+
 def test_preview_shows_three_places_the_one_in_use_first(admin):
     in_use = locate_in_use(admin)
     for number in range(4):
         used_place(admin, f"{number:08x}-si", 45.0 + number, -122.0)
+    for place in located(admin):
+        hold_rows(admin, place.id, (round(place.lat, 2), round(place.lon, 2), 2))
     tables, body = preview_of(admin, "exact")
     assert len(located(admin)) == 5 and PREVIEW_PLACES == 3
     assert len(tables["deployment"]["rows"]) == 3 == len(tables[EXACT_TABLE]["rows"])
@@ -426,9 +531,12 @@ def test_preview_puts_the_place_in_use_first_whatever_the_lists_order(admin):
         used_place(admin, f"{number:08x}-si", 45.0 + number, -122.0)
     places = list(reversed(located(admin)))
     assert places[-1].id == in_use
-    shown = preview(places, in_use, "exact", 8)
-    assert [row[0] for row in shown.tables[1].rows][0] == in_use
-    assert shown.more_places == 2
+    rows = {place.id: [STORED_NOW] for place in places}
+    held = preview(places, in_use, "exact", 8, rows)
+    assert [row[0] for row in held.tables[0].rows][0] == in_use
+    assert [row[0] for row in held.tables[1].rows][0] == in_use
+    assert held.more_places == 2
+    assert [place.id for place in shown(places, in_use)][0] == in_use
 
 
 def test_preview_with_no_located_place_shows_empty_tables(admin):

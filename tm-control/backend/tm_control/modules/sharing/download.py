@@ -6,10 +6,12 @@ tmdb. The copy is made by Node-RED when the link is fetched: this module works o
 carries and, for each place the device has been at that has one, the point or the area that holds it: the square rule
 is square.py's, and Node-RED does no geometry), posts it under a ticket, and makes the one-time link as
 POST /auth/download-link makes one, for the name `tmdb-copy-<ticket>` that "Validate filenames, setup tar" claims the
-request by. `preview` is the same request shown as the rows the copy would hold for a few places. Nothing here logs a
-coordinate, a ticket, or a link.
+request by. `preview` is the same request shown as the rows the copy would hold for a few places, the `deployment`
+rows being the ones the database holds (`stored_rows` reads them from Node-RED). Nothing here logs a coordinate, a
+ticket, or a link.
 """
 
+import math
 import secrets
 import time
 from typing import Annotated, Literal
@@ -19,7 +21,6 @@ from pydantic import BaseModel, BeforeValidator
 from tm_control.adapters.nodered import NodeRedError
 from tm_control.core.auth import DOWNLOAD_PATH, DOWNLOAD_TOKEN, User
 from tm_control.core.errors import ApiError
-from tm_control.modules.location.coordinates import stored
 from tm_control.modules.location.places import Places, Survey
 from tm_control.modules.location.router import NODERED_MESSAGES
 from tm_control.modules.location.square import SIZES, across_m, area
@@ -40,7 +41,6 @@ def _whole_number(value):
 
 QuerySize = Annotated[Size, BeforeValidator(_whole_number)]  # Size, from a query string
 DEFAULT_SIZE = 8  # the size the database's own rounding names, which the card starts at
-STORED_PRECISION = 2  # the location_precision of a row stored from now on
 
 
 class AreaSize(BaseModel):
@@ -113,27 +113,67 @@ def copy_request(places: list[Survey], location: str, size: int) -> dict:
     return {"location": "approximate", "rounded_rows": size != 32, "places": held}
 
 
-def preview(places: list[Survey], in_use: str | None, location: str, size: int) -> CopyPreview:
+def shown(places: list[Survey], in_use: str | None) -> list[Survey]:
+    """The places a preview shows rows for: the first few, the one in use first."""
+    return sorted(places, key=lambda place: place.id != in_use)[:PREVIEW_PLACES]  # stable: the list's order after it
+
+
+def _number(value) -> float | None:
+    return value if not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(value) else None
+
+
+def _precision(value) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def stored_rows(nodered, places: list[Survey]) -> dict[str, list[tuple[float | None, float | None, int | None]]]:
+    """For each place, the location its deployment rows hold in the database: `(lat, lon, location_precision)` for
+    each different value, the newest row's first. A row keeps the location it was stored with, so a place can hold
+    more than one, or none (an empty list: no row names it). Node-RED answers a place's rows oldest first, by start
+    time. A NodeRedError is raised on."""
+    found = {}
+    for place in places:
+        values = []
+        for row in reversed(nodered.deployments(place.id)):
+            value = (_number(row.get("lat")), _number(row.get("lon")), _precision(row.get("location_precision")))
+            if value not in values:
+                values.append(value)
+        found[place.id] = values
+    return found
+
+
+def preview(
+    places: list[Survey],
+    in_use: str | None,
+    location: str,
+    size: int,
+    rows: dict[str, list[tuple[float | None, float | None, int | None]]],
+) -> CopyPreview:
     """The rows a copy of this kind would hold for the first few places, the one in use first: the deployment table's
-    place, location, and precision columns, and the table the copy adds, from the same request the download posts."""
-    shown = sorted(places, key=lambda place: place.id != in_use)[:PREVIEW_PLACES]  # stable: the list's order after it
-    request = copy_request(shown, location, size)
-    rows = []
-    for place in shown:
+    place, location, and precision columns, and the table the copy adds, from the same request the download posts.
+    `rows` is stored_rows' answer for `shown(places, in_use)`. The deployment rows are the database's own: each
+    different value a place's rows hold, or one empty row when the copy empties them. A place no row names has none
+    there and none in the added table, as the writer leaves it out."""
+    held = shown(places, in_use)
+    request = copy_request(held, location, size)
+    deployment = []
+    for place in held:
+        if not rows.get(place.id):
+            continue
         if request["rounded_rows"]:
-            lat, lon = stored(place.lat, place.lon)
-            rows.append([place.id, lat, lon, STORED_PRECISION])
+            deployment.extend([place.id, *value] for value in rows[place.id])
         else:
-            rows.append([place.id, None, None, None])
-    tables = [PreviewTable(name="deployment", columns=["survey_id", "lat", "lon", "location_precision"], rows=rows)]
+            deployment.append([place.id, None, None, None])
+    tables = [PreviewTable(name="deployment", columns=["survey_id", "lat", "lon", "location_precision"],
+                           rows=deployment)]
     if location != "none":
         columns = ["survey_id", "lat", "lon", *(["radius_m"] if location == "approximate" else [])]
         tables.append(PreviewTable(
             name=APPROXIMATE_TABLE if location == "approximate" else EXACT_TABLE,
             columns=columns,
-            rows=[[place[column] for column in columns] for place in request["places"]],
+            rows=[[place[column] for column in columns] for place in request["places"] if rows.get(place["survey_id"])],
         ))
-    return CopyPreview(tables=tables, more_places=len(places) - len(shown))
+    return CopyPreview(tables=tables, more_places=len(places) - len(held))
 
 
 def link(app_state, admin: User, address: str, body: DownloadIn) -> tuple[str, str]:

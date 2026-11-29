@@ -25,7 +25,14 @@ from tm_control.modules.location.zones import read_zone  # noqa: E402
 from tm_control.adapters.nodered import NodeRedError  # noqa: E402
 from tm_control.fake import FakeNodeRed  # noqa: E402
 from tm_control.modules.location.places import Survey  # noqa: E402
-from tm_control.modules.sharing.download import APPROXIMATE_TABLE, EXACT_TABLE, copy_request, preview  # noqa: E402
+from tm_control.modules.sharing.download import (  # noqa: E402
+    APPROXIMATE_TABLE,
+    EXACT_TABLE,
+    copy_request,
+    preview,
+    shown,
+    stored_rows,
+)
 
 FLOWS = Path(__file__).resolve().parents[2] / "container" / "node-red-tm" / "data" / "flows.json"
 needs_node = needs("node")
@@ -9097,31 +9104,65 @@ CHOICES = [("none", 8), ("approximate", 1), ("approximate", 2), ("approximate", 
            ("approximate", 32), ("exact", 8)]
 
 
+OTHER_ROW = ("1-00000009-d", "aaaaaaaa-si", 45.0, -122.0, 2)
+# What the database holds for the docs' place: stored as it is now, before the place had a location, by a
+# development build at one place, and no row at all
+PLACE_ROWS = {
+    "stored-now": [("1-00000001-d", DOCS_POINT.id, 45.52, -122.69, 2)],
+    "stored-without-a-location": [("1-00000001-d", DOCS_POINT.id, None, None, None)],
+    "stored-at-one-place": [("1-00000001-d", DOCS_POINT.id, 45.5, -122.7, 1)],
+    "no-row": [],
+}
+
+
+def what_node_red_answers(database, survey_id):
+    """The rows "read survey deployments" answers for a place: the node's own statement, run on the database with the
+    parameter bound as "tm-internal: validate survey query" binds it."""
+    import sqlite3
+    sql = named(json.loads(FLOWS.read_text()), "read survey deployments")["sql"]
+    db = sqlite3.connect(database)
+    db.row_factory = sqlite3.Row
+    try:
+        return [dict(row) for row in db.execute(sql, {"survey_id": survey_id})]
+    finally:
+        db.close()
+
+
 @needs_node
 @needs_node_sqlite
+@pytest.mark.parametrize("held", sorted(PLACE_ROWS))
 @pytest.mark.parametrize("location, size", CHOICES)
-def test_the_preview_shows_what_the_writer_writes(tmp_path, location, size):
-    """The request the control app posts is run through the validator and the writer on a copy whose row is stored
-    as the database stores the docs' point; what the copy holds is what the preview says."""
+def test_the_preview_shows_what_the_writer_writes(tmp_path, location, size, held):
+    """The request the control app posts is run through the validator and the writer on a copy; what the copy holds
+    for the place is what the preview says, whatever its rows were stored as. The preview is given the rows Node-RED
+    would answer from that database."""
     request = copy_request([DOCS_POINT], location, size)
     [step] = run_functions([(copy_validator(), copy_msg({"ticket": TICKET, **request}))])["results"]
     handed_on = step["result"][0]["databaseCopy"]
-    files = make_copy_files(tmp_path, [("1-00000001-d", DOCS_POINT.id, 45.52, -122.69, 2)])
+    files = make_copy_files(tmp_path, [*PLACE_ROWS[held], OTHER_ROW])
+
+    class NodeRed:
+        def deployments(self, survey_id):
+            return what_node_red_answers(files["snapshot"] / "tmdb.sqlite", survey_id)
+
+    rows = stored_rows(NodeRed(), shown([DOCS_POINT], DOCS_POINT.id))  # before the writer renames the copy
     step, _ = run_writer(files, {key: handed_on[key] for key in ("location", "rounded_rows", "places")})
     assert step["logged"] == []
     copy = copy_of(files, location)
-    shown = preview([DOCS_POINT], DOCS_POINT.id, location, size)
-    held = {table.name: table for table in shown.tables}
-    deployment = held["deployment"]
-    assert query(copy, f"SELECT {', '.join(deployment.columns)} FROM deployment ORDER BY id") == [
-        tuple(row) for row in deployment.rows]
-    added = [table for table in shown.tables if table.name != "deployment"]
+    held_now = preview([DOCS_POINT], DOCS_POINT.id, location, size, rows)
+    held_tables = {table.name: table for table in held_now.tables}
+    deployment = held_tables["deployment"]
+    assert deployment.columns == ["survey_id", "lat", "lon", "location_precision"]
+    place_rows = query(copy, "SELECT survey_id, lat, lon, location_precision FROM deployment "
+                             f"WHERE survey_id = '{DOCS_POINT.id}' ORDER BY id DESC")
+    assert deployment.rows == [list(row) for row in dict.fromkeys(place_rows)]  # repeats dropped, the newest first
+    added = [table for table in held_now.tables if table.name != "deployment"]
     assert [table.name for table in added] == [name for name in (APPROXIMATE_TABLE, EXACT_TABLE)
                                               if name in tables(copy)]
     for table in added:
         assert [row[1] for row in query(copy, f"PRAGMA table_info({table.name})")] == table.columns
         assert query(copy, f"SELECT * FROM {table.name} ORDER BY survey_id") == [tuple(row) for row in table.rows]
-    assert shown.more_places == 0
+    assert held_now.more_places == 0
 
 
 @pytest.mark.parametrize("body, detail", [case for case in COPY_CASES if isinstance(case[0], dict)])
