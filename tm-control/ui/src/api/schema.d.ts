@@ -717,9 +717,10 @@ export interface paths {
          * Deploy Place
          * @description Put the place in use: its id, point, zone (blank for none), and each enabled sensor's heading into config.yml (a
          *     sensor the body leaves out takes the place's stored heading, else the file's), then wait for Node-RED to start the
-         *     deployments. Moving to another place also removes each sensor's other four from the file, at a place used before
-         *     as at a new one: the store keeps the values last saved there, and `previous` names the sensors whose values wait to
-         *     be confirmed by a mounting save.
+         *     deployments. Moving to another place also removes each sensor's other four and the radar's eight from the file,
+         *     and each radar's two cosine keys, so the radar is sent 0, at a place used before as at a new one: the store keeps
+         *     the values last saved there, and `previous` names the sensors whose values wait to be confirmed by a mounting
+         *     save.
          *
          *     Node-RED not answering isn't an error: the file is written, and `reloaded` is false. The reconcile runs first (see
          *     _reconciled), so a file tmsetup.sh -f reset gets its precision back before the deploy writes the id beside it.
@@ -851,23 +852,37 @@ export interface paths {
         /**
          * Place Mounting
          * @description How each enabled sensor is mounted at the place in use, as config.yml has it (with which of tilt and distance
-         *     was measured, from the store), each sensor's `previous`, and the usual mounts. Node-RED not answering isn't an
-         *     error: `nodered` is false and no sensor has a deployment or a recorded.
+         *     was measured, and whether a radar's angles are typed, from the store; a radar that enabled cameras name reads its
+         *     intersection tick from its own block or any of theirs), each sensor's `previous`, each radar's aim and correction
+         *     (with what the radar last answered), and the usual mounts. A radar's aim is worked out for the range of the model
+         *     it reports, the shorter one while it hasn't said; so is its correction's pair, except that while it hasn't said,
+         *     the values the store holds keep the pair stored with them. Node-RED not answering isn't an error: `nodered` is
+         *     false, no sensor has a deployment or a recorded, and no radar has an answer.
          */
         get: operations["place_mounting_api_v1_surveys__survey_id__mounting_get"];
         /**
          * Save Mounting
          * @description Check (dry_run) or save how the sensors are mounted at the place in use; a sensor the body leaves out keeps its
-         *     values, and nothing is written for it: not its row, its block in config.yml, or its stored mounting. The answer
-         *     lists what changed, whether "Did the unit move or turn?" must be answered (409 answer_needed for a save without
-         *     `moved`), the answer chosen in advance, and which sensors would start a new deployment.
+         *     values, and nothing is written for it: not its row, its block in config.yml, or its stored mounting, except that a
+         *     camera whose radar the body names is written when the radar's tick changes its own. A radar's tick is read from its
+         *     own block or any of its cameras' (see _current), so a tick written on the camera by hand is kept by a save of
+         *     either, and a save that writes the radar writes it to the radar and its cameras. The answer lists what changed,
+         *     whether "Did the unit move or turn?" must be answered (409 answer_needed for a save without `moved`), the answer
+         *     chosen in advance, which sensors would start a new deployment, and each radar's aim and correction for the values
+         *     sent. A radar's pair is worked out for the range of the model it reports, except that while it hasn't said its
+         *     model, the values the store holds keep the pair stored with them (so saving them again writes nothing); the
+         *     answer after a save takes the pairs it wrote as stored.
          *
-         *     A save corrects the open row of each sensor whose change is corrected in place, then writes config.yml, then the
+         *     A save corrects the open row of each sensor whose change is corrected in place (the five and the angle into the
+         *     road), then writes config.yml (each sensor's block and each written radar's two cosine keys, in one save), then the
          *     store, so Node-RED starts a deployment only for a sensor that moved. A refused correction or file save puts the
          *     rows already corrected back. A sensor the save writes has its stored values confirmed, so its `previous` is null
-         *     from then on. A save is refused (502) while Node-RED doesn't answer; a dry run then answers with every sensor's
-         *     recorded unknown. The reconcile runs first (see _reconciled), and a save whose file no longer names
-         *     the place by the time it holds the lock is refused (409 config_changed).
+         *     from then on, except that a camera written only because its radar's tick changed (its values are what they are
+         *     now, bar the tick) while its stored values wait keeps them: the store takes the tick alone, and `previous` is
+         *     still offered. After a save that changed a radar's pair, the answer waits for the radar to confirm it
+         *     (`radar_answered`). A save is refused (502) while Node-RED doesn't answer; a dry run then answers with every
+         *     sensor's recorded unknown. The reconcile runs first (see _reconciled), and a save whose file no longer names the
+         *     place by the time it holds the lock is refused (409 config_changed).
          */
         put: operations["save_mounting_api_v1_surveys__survey_id__mounting_put"];
         post?: never;
@@ -1087,6 +1102,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cameras/{name}/reference/{ticket}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep Reference
+         * @description Keep the held take on the device, for the place in use. No opt-in is needed or changed. The ticket stays good
+         *     for the zip.
+         */
+        post: operations["keep_reference_api_v1_cameras__name__reference__ticket__keep_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cameras/{name}/reference/{ticket}/package": {
         parameters: {
             query?: never;
@@ -1143,6 +1179,87 @@ export interface paths {
          * @description Forget the pictures before their time is up, whether or not they were still held.
          */
         delete: operations["drop_reference_api_v1_cameras__name__reference__ticket__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pictures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Pictures
+         * @description The kept pictures, newest first: the whole device's, or one place's with `survey_id`.
+         */
+        get: operations["list_pictures_api_v1_pictures_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pictures/{picture_id}/{picture}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Picture Frame
+         * @description One of a picture's two frames, as Frigate sent it.
+         */
+        get: operations["picture_frame_api_v1_pictures__picture_id___picture__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pictures/{picture_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Picture
+         * @description Delete a picture: its files, then its row. 204 whether or not there was one.
+         */
+        delete: operations["delete_picture_api_v1_pictures__picture_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pictures/{picture_id}/package": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Picture Package
+         * @description The zip of one picture, as the Cameras page's is: the two frames, the data file (with the place's point as it is
+         *     now, when `location` is true and the place has one), and the drawing.
+         */
+        post: operations["picture_package_api_v1_pictures__picture_id__package_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1677,6 +1794,31 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Aim */
+        Aim: {
+            toward: components["schemas"]["Direction"];
+            away: components["schemas"]["Direction"];
+            /** Lanes */
+            lanes: components["schemas"]["Lane"][];
+            /** Range M */
+            range_m: number;
+            /** Beam Across Deg */
+            beam_across_deg: number;
+            /** Outside */
+            outside: boolean;
+            /** Advice Angle Deg */
+            advice_angle_deg: number | null;
+            /** Advice Distance M */
+            advice_distance_m: number | null;
+            /** Steep */
+            steep: boolean;
+            /** Spread Percent */
+            spread_percent: number;
+            /** Error Percent */
+            error_percent: number;
+            /** Cross Percent */
+            cross_percent: number;
+        };
         /** CameraAdd */
         CameraAdd: {
             /** Frigate Camera */
@@ -1748,6 +1890,8 @@ export interface components {
             camera_radar: string | null;
             /** Plate Recognizer */
             plate_recognizer: boolean | null;
+            /** Intersection */
+            intersection: boolean | null;
             /** Zones Missing */
             zones_missing: string[] | null;
             /** Zones Off */
@@ -1849,6 +1993,29 @@ export interface components {
             /** Y */
             y: number;
         };
+        /**
+         * Correction
+         * @description A radar's two cosine angles: what its values give, what config.yml holds, and what the radar answered.
+         */
+        Correction: {
+            /** Cosine Inbound Deg */
+            cosine_inbound_deg: number;
+            /** Cosine Outbound Deg */
+            cosine_outbound_deg: number;
+            /** File Inbound Deg */
+            file_inbound_deg: number;
+            /** File Outbound Deg */
+            file_outbound_deg: number;
+            /** Toward Change Percent */
+            toward_change_percent: number;
+            /** Away Change Percent */
+            away_change_percent: number;
+            /** Would Change */
+            would_change: boolean;
+            in_force: components["schemas"]["RadarInForce"] | null;
+            /** Differs */
+            differs: boolean | null;
+        };
         /** Credentials */
         Credentials: {
             /** Username */
@@ -1903,6 +2070,20 @@ export interface components {
             mount: string | null;
             /** Road Angle Deg */
             road_angle_deg: number | null;
+            /** Lane Distance M */
+            lane_distance_m: number | null;
+            /** Lane Width M */
+            lane_width_m: number | null;
+            /** Lanes Toward */
+            lanes_toward: number | null;
+            /** Lanes Away */
+            lanes_away: number | null;
+            /** Turn Lane */
+            turn_lane: boolean | null;
+            /** Toward Side */
+            toward_side: ("near" | "far") | null;
+            /** Intersection */
+            intersection: boolean | null;
             /** Sensor Type */
             sensor_type: string;
             /** Sensor Name */
@@ -1914,6 +2095,19 @@ export interface components {
         DeploymentsOut: {
             /** Deployments */
             deployments: components["schemas"]["DeploymentOut"][];
+        };
+        /** Direction */
+        Direction: {
+            /** Angle Deg */
+            angle_deg: number;
+            /** Reads Low Percent */
+            reads_low_percent: number;
+            /** Raises Percent */
+            raises_percent: number;
+            /** Stretch M */
+            stretch_m: number | null;
+            /** Seconds At 30 Mph */
+            seconds_at_30_mph: number | null;
         };
         /** Disk */
         Disk: {
@@ -1932,6 +2126,8 @@ export interface components {
             database_bytes: number | null;
             /** Exact Places */
             exact_places: number;
+            /** Pictures */
+            pictures: number;
         };
         /** DownloadLink */
         DownloadLink: {
@@ -2175,6 +2371,26 @@ export interface components {
             /** Tracked */
             tracked: string[];
         };
+        /** Lane */
+        Lane: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "toward" | "away" | "turn";
+            /** Centre M */
+            centre_m: number;
+            /** From M */
+            from_m: number | null;
+            /** To M */
+            to_m: number | null;
+            /** Angle Deg */
+            angle_deg: number | null;
+            /** Outside */
+            outside: boolean;
+            /** Left Over Percent */
+            left_over_percent: number | null;
+        };
         /** LatLon */
         LatLon: {
             /** Lat */
@@ -2291,6 +2507,13 @@ export interface components {
             height_m: number;
             /** Pitch Deg */
             pitch_deg: number;
+            /** Road Angle Deg */
+            road_angle_deg?: number | null;
+            /**
+             * Intersection
+             * @default false
+             */
+            intersection: boolean;
         };
         /** MountingIn */
         MountingIn: {
@@ -2320,6 +2543,8 @@ export interface components {
             new_deployments: components["schemas"]["SensorKey"][];
             /** Reloaded */
             reloaded: boolean | null;
+            /** Radar Answered */
+            radar_answered: boolean | null;
         };
         /** MountingState */
         MountingState: {
@@ -2452,6 +2677,16 @@ export interface components {
             /** Uuids */
             uuids: string[];
         };
+        /** PackageIn */
+        PackageIn: {
+            /** Location */
+            location: boolean;
+            /**
+             * Looked
+             * @constant
+             */
+            looked: true;
+        };
         /** PasswordChange */
         PasswordChange: {
             /** Current Password */
@@ -2490,6 +2725,40 @@ export interface components {
             ended_at: string | null;
             /** Restore Point */
             restore_point: string | null;
+        };
+        /** PictureOut */
+        PictureOut: {
+            /** Id */
+            id: string;
+            /** Survey Id */
+            survey_id: string;
+            /** Camera */
+            camera: string;
+            /** Taken At */
+            taken_at: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "deployed" | "opted_in" | "mounting" | "setup" | "daylight" | "manual";
+            /**
+             * Mark
+             * @enum {string}
+             */
+            mark: "clear" | "person" | "unchecked";
+            /** After Restart */
+            after_restart: boolean;
+            /** Bytes */
+            bytes: number;
+        };
+        /** PicturesState */
+        PicturesState: {
+            /** Pictures */
+            pictures: components["schemas"]["PictureOut"][];
+            /** Stored */
+            stored: number;
+            /** Stored Bytes */
+            stored_bytes: number;
         };
         /** PlacesState */
         PlacesState: {
@@ -2570,6 +2839,28 @@ export interface components {
             measured: ("pitch" | "distance") | null;
             /** Mount */
             mount: string | null;
+            /** Road Angle Deg */
+            road_angle_deg: number | null;
+            /** Lane Distance M */
+            lane_distance_m: number | null;
+            /** Lane Width M */
+            lane_width_m: number | null;
+            /** Lanes Toward */
+            lanes_toward: number | null;
+            /** Lanes Away */
+            lanes_away: number | null;
+            /** Turn Lane */
+            turn_lane: boolean | null;
+            /** Toward Side */
+            toward_side: ("near" | "far") | null;
+            /** Intersection */
+            intersection: boolean | null;
+            /** Cosine Typed */
+            cosine_typed: boolean;
+            /** Cosine Inbound Deg */
+            cosine_inbound_deg: number | null;
+            /** Cosine Outbound Deg */
+            cosine_outbound_deg: number | null;
         };
         /** PullRequest */
         PullRequest: {
@@ -2579,6 +2870,30 @@ export interface components {
             title: string;
             /** Url */
             url: string;
+        };
+        /**
+         * RadarInForce
+         * @description What the radar last answered, from Node-RED's status: each None where it didn't say.
+         */
+        RadarInForce: {
+            /** Part Number */
+            part_number: string | null;
+            /** Firmware Version */
+            firmware_version: string | null;
+            /** Cosine Inbound Deg */
+            cosine_inbound_deg: number | null;
+            /** Cosine Outbound Deg */
+            cosine_outbound_deg: number | null;
+            /** Speed Unit */
+            speed_unit: string | null;
+            /** Sampling Rate */
+            sampling_rate: number | null;
+            /** Speed Min */
+            speed_min: number | null;
+            /** Magnitude Min */
+            magnitude_min: number | null;
+            /** Answered At */
+            answered_at: string | null;
         };
         /** ReferenceOut */
         ReferenceOut: {
@@ -2733,7 +3048,11 @@ export interface components {
             /** Sensor Name */
             sensor_name: string;
         };
-        /** SensorMounting */
+        /**
+         * SensorMounting
+         * @description A sensor as the API answers it. `cosine_typed` is always true or false, and a radar's two typed angles are the
+         *     pair config.yml holds (after a save, or as a save would leave it); a sensor that isn't a radar has none.
+         */
         SensorMounting: {
             /** Sensor Type */
             sensor_type: string;
@@ -2751,6 +3070,28 @@ export interface components {
             measured?: ("pitch" | "distance") | null;
             /** Mount */
             mount?: string | null;
+            /** Road Angle Deg */
+            road_angle_deg?: number | null;
+            /** Lane Distance M */
+            lane_distance_m?: number | null;
+            /** Lane Width M */
+            lane_width_m?: number | null;
+            /** Lanes Toward */
+            lanes_toward?: number | null;
+            /** Lanes Away */
+            lanes_away?: number | null;
+            /** Turn Lane */
+            turn_lane?: boolean | null;
+            /** Toward Side */
+            toward_side?: ("near" | "far") | null;
+            /** Intersection */
+            intersection?: boolean | null;
+            /** Cosine Typed */
+            cosine_typed?: boolean | null;
+            /** Cosine Inbound Deg */
+            cosine_inbound_deg?: number | null;
+            /** Cosine Outbound Deg */
+            cosine_outbound_deg?: number | null;
             /** Camera */
             camera: string | null;
             /** Same As Camera */
@@ -2760,8 +3101,14 @@ export interface components {
             /** Recorded */
             recorded: boolean | null;
             previous: components["schemas"]["PreviousMounting"] | null;
+            aim: components["schemas"]["Aim"] | null;
+            correction: components["schemas"]["Correction"] | null;
         };
-        /** SensorMountingIn */
+        /**
+         * SensorMountingIn
+         * @description A sensor as a save sends it. Each of the five and `measured` is as sent (left out is none); each of the eight,
+         *     `cosine_typed`, and the typed angles that the item leaves out keeps config.yml's value, and null clears it.
+         */
         SensorMountingIn: {
             /** Sensor Type */
             sensor_type: string;
@@ -2779,6 +3126,28 @@ export interface components {
             measured?: ("pitch" | "distance") | null;
             /** Mount */
             mount?: string | null;
+            /** Road Angle Deg */
+            road_angle_deg?: number | null;
+            /** Lane Distance M */
+            lane_distance_m?: number | null;
+            /** Lane Width M */
+            lane_width_m?: number | null;
+            /** Lanes Toward */
+            lanes_toward?: number | null;
+            /** Lanes Away */
+            lanes_away?: number | null;
+            /** Turn Lane */
+            turn_lane?: boolean | null;
+            /** Toward Side */
+            toward_side?: ("near" | "far") | null;
+            /** Intersection */
+            intersection?: boolean | null;
+            /** Cosine Typed */
+            cosine_typed?: boolean | null;
+            /** Cosine Inbound Deg */
+            cosine_inbound_deg?: number | null;
+            /** Cosine Outbound Deg */
+            cosine_outbound_deg?: number | null;
             /**
              * Same As Camera
              * @default false
@@ -2993,6 +3362,8 @@ export interface components {
             deployment_count: number;
             /** Imported */
             imported: boolean;
+            /** Pictures */
+            pictures: number;
         };
         /** SystemInfo */
         SystemInfo: {
@@ -4924,6 +5295,38 @@ export interface operations {
             };
         };
     };
+    keep_reference_api_v1_cameras__name__reference__ticket__keep_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                ticket: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PictureOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     reference_package_api_v1_cameras__name__reference__ticket__package_get: {
         parameters: {
             query: {
@@ -5009,6 +5412,133 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_pictures_api_v1_pictures_get: {
+        parameters: {
+            query?: {
+                survey_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PicturesState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    picture_frame_api_v1_pictures__picture_id___picture__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                picture_id: string;
+                picture: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_picture_api_v1_pictures__picture_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                picture_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    picture_package_api_v1_pictures__picture_id__package_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                picture_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackageIn"];
+            };
+        };
+        responses: {
+            /** @description The zip */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
             };
             /** @description Validation Error */
             422: {

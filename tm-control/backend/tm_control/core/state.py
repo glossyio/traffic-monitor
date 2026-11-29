@@ -163,6 +163,44 @@ MIGRATIONS = [
     """
     ALTER TABLE surveys ADD COLUMN timezone TEXT;
     """,
+    # The reference pictures an admin keeps on the device (issue #387), one row per picture. Its two frames are files
+    # beside this database, in pictures/<id>/ (modules/pictures/store.py); the row holds what the data file needs. The
+    # place's point is never stored here: a download reads it from the place as it is then.
+    """
+    CREATE TABLE pictures (
+        id TEXT PRIMARY KEY,  -- 16 hex; also the directory's name
+        survey_id TEXT NOT NULL REFERENCES surveys(id) ON DELETE CASCADE,
+        camera TEXT NOT NULL,  -- the sensors.cameras key
+        reason TEXT NOT NULL CHECK (reason IN ('deployed', 'opted_in', 'mounting', 'setup', 'daylight', 'manual')),
+        mark TEXT NOT NULL CHECK (mark IN ('clear', 'person', 'unchecked')),
+        after_restart INTEGER NOT NULL DEFAULT 0 CHECK (after_restart IN (0, 1)),
+        boot_id TEXT NOT NULL,
+        clean_at REAL NOT NULL,  -- Unix seconds
+        zones_at REAL NOT NULL,
+        clean_bytes INTEGER NOT NULL,
+        zones_bytes INTEGER NOT NULL,
+        facts TEXT NOT NULL,  -- JSON: what the data file needs
+        kept_by INTEGER REFERENCES users(id) ON DELETE SET NULL
+    );
+    CREATE INDEX pictures_survey ON pictures (survey_id, clean_at);
+    """,
+    # The radar's aim beside how it is mounted (issue #380): the angle into the road, the street's facts and the two
+    # ticks, and the two cosine angles the place's last save wrote for the radar, typed or worked out (NULL for 0 and
+    # 0), which a reset of config.yml gets back as they are; cosine_typed says whether a person typed them. Every row
+    # from before holds none of them, and none of its angles are typed.
+    """
+    ALTER TABLE survey_sensors ADD COLUMN road_angle_deg REAL;
+    ALTER TABLE survey_sensors ADD COLUMN lane_distance_m REAL;
+    ALTER TABLE survey_sensors ADD COLUMN lane_width_m REAL;
+    ALTER TABLE survey_sensors ADD COLUMN lanes_toward INTEGER;
+    ALTER TABLE survey_sensors ADD COLUMN lanes_away INTEGER;
+    ALTER TABLE survey_sensors ADD COLUMN turn_lane INTEGER;
+    ALTER TABLE survey_sensors ADD COLUMN toward_side TEXT CHECK (toward_side IN ('near', 'far'));
+    ALTER TABLE survey_sensors ADD COLUMN intersection INTEGER;
+    ALTER TABLE survey_sensors ADD COLUMN cosine_typed INTEGER NOT NULL DEFAULT 0 CHECK (cosine_typed IN (0, 1));
+    ALTER TABLE survey_sensors ADD COLUMN cosine_inbound_deg REAL;
+    ALTER TABLE survey_sensors ADD COLUMN cosine_outbound_deg REAL;
+    """,
     # What became of each update the Software update page started or watched (issue #392): one row a run, kept to the
     # newest fifty. Ids, versions, commit ids, codes, times, and the restore point's folder name; no path, no log text,
     # nothing typed. `refused` is a start the job turned away, so it has a target and a reason and no run.

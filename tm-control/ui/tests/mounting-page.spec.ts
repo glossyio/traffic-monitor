@@ -31,6 +31,7 @@ const IN_USE: SurveyOut = {
   open_count: 2,
   deployment_count: 2,
   imported: false,
+  pictures: 0,
   timezone: null,
 }
 
@@ -55,9 +56,9 @@ const MOUNTING = 'GET /api/v1/surveys/a1b2c3d4-si/mounting'
 const SAVE = 'PUT /api/v1/surveys/a1b2c3d4-si/mounting'
 
 const MOUNTS = [
-  { key: 'tripod', title: 'Tripod beside the road', height_m: 2.13, pitch_deg: 15 },
-  { key: 'pole', title: 'Pole or sign post', height_m: 3.66, pitch_deg: 15 },
-  { key: 'window', title: 'Upstairs window over an intersection', height_m: 4.88, pitch_deg: 15 },
+  { key: 'tripod', title: 'Tripod beside the road', height_m: 2.13, pitch_deg: 15, road_angle_deg: 45, intersection: false },
+  { key: 'pole', title: 'Pole or sign post', height_m: 3.66, pitch_deg: 15, road_angle_deg: 30, intersection: false },
+  { key: 'window', title: 'Upstairs window over an intersection', height_m: 4.88, pitch_deg: 15, road_angle_deg: null, intersection: true },
 ]
 
 // A camera on a pole, 12 ft up, tilted 15°, facing NE (40°)
@@ -76,6 +77,8 @@ function sensor(changes: Partial<SensorMounting> = {}): SensorMounting {
     deployment_id: '1790000000000-0a1b2c3d-d',
     recorded: true,
     previous: null,
+    aim: null,
+    correction: null,
     ...changes,
   }
 }
@@ -103,6 +106,20 @@ const AIR = sensor({
 })
 // A camera with nothing recorded but its heading
 const BARE = sensor({ pitch_deg: null, height_m: null, view_distance_m: null, measured: null, mount: null })
+// What a sensor's `previous` holds with none of a radar's aim saved
+const NO_AIM = {
+  road_angle_deg: null,
+  lane_distance_m: null,
+  lane_width_m: null,
+  lanes_toward: null,
+  lanes_away: null,
+  turn_lane: null,
+  toward_side: null,
+  intersection: null,
+  cosine_typed: false,
+  cosine_inbound_deg: null,
+  cosine_outbound_deg: null,
+}
 
 function mounting(sensors: SensorMounting[], changes: Partial<MountingState> = {}): MountingState {
   return { sensors, mounts: MOUNTS, nodered: true, ...changes }
@@ -118,6 +135,7 @@ function out(sensors: SensorMounting[], changes: Partial<MountingOut> = {}): Mou
     suggested: null,
     new_deployments: [],
     reloaded: null,
+    radar_answered: null,
     ...changes,
   }
 }
@@ -692,7 +710,7 @@ describe('the Mounting page', () => {
     })
 
     it('the controls are off while a save is on its way', async () => {
-      const previous = { pitch_deg: 15, height_m: 3.66, view_distance_m: 13.66, measured: 'pitch' as const, mount: 'pole' }
+      const previous = { pitch_deg: 15, height_m: 3.66, view_distance_m: 13.66, measured: 'pitch' as const, mount: 'pole', ...NO_AIM }
       let answer: (response: Response) => void = () => {}
       const { wrapper } = await open(mounting([{ ...BARE, previous }, { ...RADAR, same_as_camera: false }]), {
         [SAVE]: puts(
@@ -841,7 +859,7 @@ describe('the Mounting page', () => {
     })
 
     it('Use these values fills the section and Save sends them', async () => {
-      const previous = { pitch_deg: 15, height_m: 3.66, view_distance_m: 13.66, measured: 'pitch' as const, mount: 'pole' }
+      const previous = { pitch_deg: 15, height_m: 3.66, view_distance_m: 13.66, measured: 'pitch' as const, mount: 'pole', ...NO_AIM }
       const waiting = { ...BARE, previous }
       const { wrapper, api } = await open(mounting([waiting, AIR]), {
         [SAVE]: puts(
@@ -874,6 +892,7 @@ describe('the Mounting page', () => {
         view_distance_m: 13.66,
         measured: 'distance' as const,
         mount: null,
+        ...NO_AIM,
       }
       const { wrapper } = await open(mounting([{ ...BARE, previous }]))
       expect(section(wrapper, 'picam_h265').text()).toContain('From last time: 44.8 ft to the centre of the view')
@@ -881,7 +900,7 @@ describe('the Mounting page', () => {
 
     it('the usual mount follows Use these values and the tick', async () => {
       const previous = { pitch_deg: 15, height_m: 3.66, view_distance_m: 13.66, measured: 'pitch' as const }
-      const pole = { ...previous, mount: 'pole' }
+      const pole = { ...previous, mount: 'pole', ...NO_AIM }
       const { wrapper } = await open(mounting([{ ...BARE, previous: pole }]), {
         [SAVE]: puts(() => out([CAMERA])),
       })
@@ -928,7 +947,7 @@ describe('the Mounting page', () => {
     })
 
     it('the notice goes once the sensor is saved', async () => {
-      const previous = { pitch_deg: 15, height_m: 3.66, view_distance_m: 13.66, measured: 'pitch' as const, mount: 'pole' }
+      const previous = { pitch_deg: 15, height_m: 3.66, view_distance_m: 13.66, measured: 'pitch' as const, mount: 'pole', ...NO_AIM }
       let gets = 0
       const { wrapper } = await open(mounting([BARE]), {
         [MOUNTING]: () => {
@@ -982,7 +1001,7 @@ describe('the Mounting page', () => {
     })
 
     it("a following radar offers its own values from last time when they aren't its camera's", async () => {
-      const own = { pitch_deg: 20, height_m: 2.13, view_distance_m: 5.85, measured: 'pitch' as const, mount: null }
+      const own = { pitch_deg: 20, height_m: 2.13, view_distance_m: 5.85, measured: 'pitch' as const, mount: null, ...NO_AIM }
       const { wrapper, api } = await open(mounting([CAMERA, { ...RADAR, previous: own }]), {
         [SAVE]: puts(() => out([CAMERA, { ...RADAR, same_as_camera: false, previous: own }])),
       })
@@ -1069,7 +1088,7 @@ describe('the Mounting page', () => {
     const WAITING_WORDS =
       "This place has mounting values from the last time the unit was here. They aren't recorded until you confirm " +
       'them.'
-    const PREVIOUS = { pitch_deg: 15, height_m: 3.66, view_distance_m: 13.66, measured: 'pitch' as const, mount: 'pole' }
+    const PREVIOUS = { pitch_deg: 15, height_m: 3.66, view_distance_m: 13.66, measured: 'pitch' as const, mount: 'pole', ...NO_AIM }
     const USED: SurveyOut = { ...IN_USE, id: 'c0ffee01-si', description: 'Corner by the park', status: 'used' }
 
     it('the deploy result says the last values wait to be confirmed', async () => {

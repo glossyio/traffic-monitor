@@ -31,6 +31,7 @@ function place(changes: Partial<SurveyOut>): SurveyOut {
     open_count: 0,
     deployment_count: 2,
     imported: false,
+    pictures: 0,
     ...changes,
   }
 }
@@ -110,6 +111,13 @@ function row(id: string, sensorType: string, sensorName: string, heading: number
     view_distance_m: null,
     mount: null,
     road_angle_deg: null,
+    lane_distance_m: null,
+    lane_width_m: null,
+    lanes_toward: null,
+    lanes_away: null,
+    turn_lane: null,
+    toward_side: null,
+    intersection: null,
     sensor_type: sensorType,
     sensor_name: sensorName,
     location_precision: 1,

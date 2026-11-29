@@ -19,6 +19,7 @@ from tm_control.adapters.redact import REDACTED, redact
 from tm_control.core.auth import Users
 from tm_control.core.manifest import MapInfo
 from tm_control.modules.location import region as region_module
+from tm_control.modules.location.mounting import AIM_FIELDS, COSINE_KEYS
 from tm_control.modules.location.places import Places
 
 BASE = "http://tm-test.local"
@@ -35,9 +36,12 @@ surveys_router = importlib.import_module("tm_control.modules.location.router")
 
 @pytest.fixture(autouse=True)
 def no_waiting(monkeypatch):
-    """Deploy polls Node-RED for up to 20 s; the fake applies a write at once, so a test never needs to wait."""
+    """Deploy polls Node-RED for up to 20 s, and a mounting save that changed a radar's angles polls for the radar's
+    answer as long; the fake applies a write at once, so a test never needs to wait (a test of the radar's answer turns
+    its own wait on)."""
     monkeypatch.setattr(surveys_router, "POLL_INTERVAL", 0.0)
     monkeypatch.setattr(surveys_router, "DEPLOY_TIMEOUT", 0.0)
+    monkeypatch.setattr(surveys_router, "RADAR_TIMEOUT", 0.0)
 
 
 @pytest.fixture(autouse=True)
@@ -548,7 +552,11 @@ def open_rows_by_sensor(found: list[dict]) -> dict:
     return {(row["sensor_type"], row["sensor_name"]): row for row in found if row["ended"] is None}
 
 
-POLE_PREVIOUS = {"pitch_deg": 15.0, "height_m": 3.66, "view_distance_m": 13.66, "measured": "pitch", "mount": "pole"}
+# What `previous` holds of a sensor with none of the radar's aim saved: no fact, and the angles not typed.
+NO_AIM = {**dict.fromkeys(AIM_FIELDS), "cosine_typed": False, "cosine_inbound_deg": None, "cosine_outbound_deg": None}
+POLE_PREVIOUS = {
+    "pitch_deg": 15.0, "height_m": 3.66, "view_distance_m": 13.66, "measured": "pitch", "mount": "pole", **NO_AIM,
+}
 
 
 def mounting_of(client, survey_id, sensor) -> dict:
@@ -680,6 +688,124 @@ def test_deployments_list_their_mounting(admin):
     found = open_rows_by_sensor(rows(admin, first))
     assert [found[CAMERA][key] for key in FIVE] == POLE_FIVE
     assert [found[RADAR][key] for key in FIVE] == [0, None, None, None, None]
+
+
+# The radar's aim: the angle into the road, the street, the tick, and the typed angles
+RADAR_AIM = {
+    "heading_deg": 0, "height_m": 3.0, "pitch_deg": 12.0, "measured": "pitch", "road_angle_deg": 20.0,
+    "lane_distance_m": 2.7, "lane_width_m": 3.4, "lanes_toward": 1, "lanes_away": 1, "turn_lane": True,
+    "toward_side": "near", "intersection": True, "cosine_typed": True, "cosine_inbound_deg": 19.0,
+    "cosine_outbound_deg": 18.5,
+}
+STREET_AND_TICKS = {key: RADAR_AIM[key] for key in AIM_FIELDS}  # the eight as RADAR_AIM gives them
+
+
+def radar_entry(client) -> dict:
+    return file_data(client)["sensors"]["radars"][RADAR[1]]
+
+
+def test_a_move_sends_the_radar_zero(admin):
+    first = first_place(admin)
+    save_mounting(admin, first, mounted(RADAR, **RADAR_AIM))
+    assert {key: own_block(admin, RADAR).get(key) for key in AIM_FIELDS} == STREET_AND_TICKS
+    assert (radar_entry(admin)["cosine_inbound_deg"], radar_entry(admin)["cosine_outbound_deg"]) == (19.0, 18.5)
+    assert own_block(admin, CAMERA)["intersection"] is True  # the radar's tick reaches its camera
+    second = create(admin)["id"]
+    result = deploy(admin, second)
+    assert not any(key in own_block(admin, sensor) for sensor in (CAMERA, RADAR) for key in AIM_FIELDS)
+    assert not any(key in radar_entry(admin) for key in COSINE_KEYS.values())  # so the radar is sent 0
+    radar_row = open_rows_by_sensor(result["deployments"])[RADAR]
+    assert all(radar_row[key] is None for key in AIM_FIELDS)
+    kept = stored_mounting(admin, first, RADAR)
+    assert {key: getattr(kept, key) for key in AIM_FIELDS} == STREET_AND_TICKS
+    assert (kept.cosine_typed, kept.cosine_inbound_deg, kept.cosine_outbound_deg) == (True, 19.0, 18.5)
+
+
+def test_a_return_offers_the_aim_and_records_none_of_it(admin):
+    first = first_place(admin)
+    save_mounting(admin, first, mounted(RADAR, **RADAR_AIM))
+    second = create(admin)["id"]
+    deploy(admin, second)
+    result = deploy(admin, first)
+    assert key_of(RADAR) in result["previous"]
+    assert key_of(CAMERA) in result["previous"]  # its tick waits too
+    found = mounting_of(admin, first, RADAR)
+    previous = found["previous"]
+    assert {key: previous[key] for key in AIM_FIELDS} == STREET_AND_TICKS
+    assert (previous["cosine_typed"], previous["cosine_inbound_deg"], previous["cosine_outbound_deg"]) == (
+        True, 19.0, 18.5,
+    )
+    assert all(found[key] is None for key in AIM_FIELDS) and found["cosine_typed"] is False
+    assert mounting_of(admin, first, CAMERA)["previous"]["intersection"] is True
+    assert not any(key in own_block(admin, sensor) for sensor in (CAMERA, RADAR) for key in AIM_FIELDS)
+    assert not any(key in radar_entry(admin) for key in COSINE_KEYS.values())
+    for sensor in (CAMERA, RADAR):
+        row = open_rows_by_sensor(result["deployments"])[sensor]
+        assert all(row[key] is None for key in AIM_FIELDS)
+
+
+@pytest.mark.parametrize("with_camera", [False, True])
+def test_a_radars_tick_leaves_its_cameras_waiting_values(admin, with_camera):
+    """The camera is written for the tick alone, so what waits for it to be confirmed still waits."""
+    first = first_place(admin)
+    save_mounting(admin, first, mounted(CAMERA, **POLE))
+    deploy(admin, create(admin)["id"])
+    deploy(admin, first)
+    before = mounting_of(admin, first, CAMERA)
+    assert before["previous"] == POLE_PREVIOUS
+    sent = [mounted(RADAR, heading_deg=0, intersection=True)]
+    if with_camera:  # as the page sends it: the camera's section beside the radar's, with its values now
+        sent.append(mounted(CAMERA, heading_deg=before["heading_deg"]))
+    answer = save_mounting(admin, first, *sent)
+    assert own_block(admin, CAMERA)["intersection"] is True  # the camera's block takes the tick
+    assert stored_mounting(admin, first, CAMERA).intersection is True
+    for found in (
+        next(s for s in answer["sensors"] if (s["sensor_type"], s["sensor_name"]) == CAMERA),
+        mounting_of(admin, first, CAMERA),
+    ):
+        assert {k: v for k, v in found["previous"].items() if k != "intersection"} == {
+            k: v for k, v in POLE_PREVIOUS.items() if k != "intersection"
+        }
+        assert found["intersection"] is True
+    assert CAMERA[1] in [row.sensor_name for row in Places(admin.app.state.state).unconfirmed(first)]
+
+
+def test_a_camera_saved_for_more_than_its_radars_tick_is_confirmed(admin):
+    first = first_place(admin)
+    save_mounting(admin, first, mounted(CAMERA, **POLE))
+    deploy(admin, create(admin)["id"])
+    deploy(admin, first)
+    save_mounting(admin, first, mounted(RADAR, heading_deg=0, intersection=True), mounted(CAMERA, **TRIPOD))
+    assert mounting_of(admin, first, CAMERA)["previous"] is None
+    kept = stored_mounting(admin, first, CAMERA)
+    assert (kept.mount, kept.height_m, kept.intersection) == ("tripod", 2.13, True)
+
+
+def test_confirming_last_times_values_writes_them(admin):
+    first = first_place(admin)
+    save_mounting(admin, first, mounted(RADAR, **RADAR_AIM))
+    second = create(admin)["id"]
+    deploy(admin, second)
+    deploy(admin, first)
+    previous = mounting_of(admin, first, RADAR)["previous"]
+    sent = {key: value for key, value in previous.items() if key != "view_distance_m"}
+    answer = save_mounting(admin, first, mounted(RADAR, heading_deg=0, **sent))
+    assert answer["ask"] is False  # the angle is filled in for this use, so nothing counts
+    assert {key: own_block(admin, RADAR).get(key) for key in AIM_FIELDS} == STREET_AND_TICKS
+    assert (radar_entry(admin)["cosine_inbound_deg"], radar_entry(admin)["cosine_outbound_deg"]) == (19.0, 18.5)
+    assert own_block(admin, CAMERA)["intersection"] is True
+    found = mounting_of(admin, first, RADAR)
+    assert found["previous"] is None and found["road_angle_deg"] == 20.0 and found["cosine_typed"] is True
+    row = open_rows_by_sensor(rows(admin, first))[RADAR]
+    assert {key: row[key] for key in AIM_FIELDS} == STREET_AND_TICKS
+
+
+def test_deployments_list_the_eight(admin):
+    first = first_place(admin)
+    save_mounting(admin, first, mounted(RADAR, **RADAR_AIM))
+    found = open_rows_by_sensor(rows(admin, first))
+    assert {key: found[RADAR][key] for key in AIM_FIELDS} == STREET_AND_TICKS
+    assert {key: found[CAMERA][key] for key in AIM_FIELDS} == {**dict.fromkeys(AIM_FIELDS), "intersection": True}
 
 
 def test_correct_heading_on_a_closed_row_leaves_the_file(admin):
@@ -844,6 +970,39 @@ def test_delete_refuses_the_place_in_use_and_removes_a_used_one(admin):
     assert [s["id"] for s in places(admin)["surveys"]] == [place["id"]]
     assert admin.delete(f"/api/v1/surveys/{old}", headers=JSON_HEADERS).status_code == 404
     assert ("survey.delete", old) in audit_rows(admin)
+
+
+def test_deleting_a_place_removes_its_pictures_files_first(admin, monkeypatch):
+    old = first_place(admin)
+    found = admin.post("/api/v1/cameras/picam_h265/reference", headers=JSON_HEADERS).json()
+    picture = admin.post(f"/api/v1/cameras/picam_h265/reference/{found['ticket']}/keep", headers=JSON_HEADERS).json()
+    directory = admin.app.state.pictures.root / picture["id"]
+    assert directory.is_dir()
+    deploy(admin, create(admin)["id"])
+    seen, real = [], Places.delete
+
+    def delete(self, survey_id):
+        seen.append(directory.exists())
+        return real(self, survey_id)
+
+    monkeypatch.setattr(Places, "delete", delete)
+    assert admin.delete(f"/api/v1/surveys/{old}", headers=JSON_HEADERS).status_code == 204
+    assert seen == [False]  # the files went before the place did
+    assert not directory.exists() and admin.app.state.pictures.total() == (0, 0)
+
+
+def test_a_place_says_how_many_pictures_it_has(admin):
+    old = first_place(admin)
+    for _ in range(2):
+        found = admin.post("/api/v1/cameras/picam_h265/reference", headers=JSON_HEADERS).json()
+        r = admin.post(f"/api/v1/cameras/picam_h265/reference/{found['ticket']}/keep", headers=JSON_HEADERS)
+        assert r.status_code == 201
+    other = create(admin)
+    assert other["pictures"] == 0
+    state = places(admin)
+    assert survey(state, old)["pictures"] == 2 and survey(state, other["id"])["pictures"] == 0
+    r = admin.post(f"/api/v1/surveys/{old}/location", json={"lat": 45.0, "lon": -122.0}, headers=ORIGIN)
+    assert r.json()["pictures"] == 2
 
 
 def test_deployments_and_events(admin):

@@ -89,6 +89,34 @@ def test_rows_carry_the_checks_issues(admin):
     assert first["issues"] == [{"level": "warn", "code": "zone_names"}, {"level": "warn", "code": "radar"}]
 
 
+def test_a_cameras_row_says_its_view_takes_in_an_intersection(admin):
+    """The row reads the tick as the engine does: the camera's own deployment block first, else the top-level block;
+    a Frigate camera no entry points at has none to say."""
+    path = admin.app.state.config_path
+    first, second = cameras(admin)["rows"]
+    assert first["intersection"] is False and second["intersection"] is None
+    text = path.read_text()
+    path.write_text(text.replace(
+        "        picam_h265:\n            enabled: true\n",
+        "        picam_h265:\n            enabled: true\n            deployment:\n                intersection: true\n",
+    ))
+    assert cameras(admin)["rows"][0]["intersection"] is True
+    # its own false overrides the top-level block's true
+    path.write_text(text.replace("    heading_deg: 0\n", "    heading_deg: 0\n    intersection: true\n").replace(
+        "        picam_h265:\n            enabled: true\n",
+        "        picam_h265:\n            enabled: true\n            deployment:\n                intersection: false\n",
+    ))
+    assert cameras(admin)["rows"][0]["intersection"] is False
+    # with no block of its own, the top-level block's tick holds
+    path.write_text(text.replace("    heading_deg: 0\n", "    heading_deg: 0\n    intersection: true\n"))
+    assert cameras(admin)["rows"][0]["intersection"] is True
+
+
+def test_a_frigate_camera_no_entry_points_at_says_nothing_of_an_intersection(admin):
+    rows = cameras(admin)["rows"]
+    assert rows[1]["name"] is None and rows[1]["intersection"] is None
+
+
 def test_radars_carry_config_and_port_state(admin, monkeypatch):
     nodered = admin.app.state.nodered
     monkeypatch.setattr(nodered, "report", lambda: {"radars": {"TM_RADAR_SERIAL_PORT_00": {"port_open": True},
@@ -360,6 +388,37 @@ def test_neutral_name_rekeys_moves_the_headings_and_starts_a_deployment(admin, t
     row = r.json()["rows"][0]
     assert (row["name"], row["frigate_camera"], row["neutral"], row["in_frigate"]) == (
         NEUTRAL, "picam_h265", True, "on")
+
+
+def test_a_neutral_name_takes_the_cameras_pictures_with_it(admin, token):
+    admin.get("/api/v1/surveys")  # the first read settles which place is in use
+
+    def keep():
+        found = admin.post("/api/v1/cameras/picam_h265/reference", headers=JSON_HEADERS).json()
+        r = admin.post(f"/api/v1/cameras/picam_h265/reference/{found['ticket']}/keep", headers=JSON_HEADERS)
+        assert r.status_code == 201, r.text
+
+    keep()
+    place = admin.post("/api/v1/surveys", json={"description": None, "lat": None, "lon": None, "headings": []},
+                       headers=ORIGIN).json()["id"]
+    assert admin.post(f"/api/v1/surveys/{place}/deploy", json={"headings": []}, headers=ORIGIN).status_code == 200
+    keep()
+    before = admin.get("/api/v1/pictures").json()
+    assert {one["camera"] for one in before["pictures"]} == {"picam_h265"} and len(before["pictures"]) == 2
+    assert admin.post("/api/v1/cameras/picam_h265/neutral-name", headers=JSON_HEADERS).status_code == 200
+    after = admin.get("/api/v1/pictures").json()
+    assert [one["camera"] for one in after["pictures"]] == [NEUTRAL, NEUTRAL]  # at every place
+    assert [one["id"] for one in after["pictures"]] == [one["id"] for one in before["pictures"]]
+
+
+def test_a_take_held_before_a_neutral_name_cannot_be_kept_after_it(admin, token):
+    admin.get("/api/v1/surveys")  # the first read settles which place is in use
+    found = admin.post("/api/v1/cameras/picam_h265/reference", headers=JSON_HEADERS).json()
+    assert admin.post("/api/v1/cameras/picam_h265/neutral-name", headers=JSON_HEADERS).status_code == 200
+    r = admin.post(f"/api/v1/cameras/picam_h265/reference/{found['ticket']}/keep", headers=JSON_HEADERS)
+    assert (r.status_code, error_code(r)) == (404, "reference_expired")  # not stored under the old key
+    assert admin.app.state.pictures.total() == (0, 0)
+    assert admin.get(f"/api/v1/cameras/picam_h265/reference/{found['ticket']}/clean.jpg").status_code == 404
 
 
 def test_neutral_name_refuses_a_neutral_name_and_a_missing_camera(admin, token):

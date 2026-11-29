@@ -620,6 +620,7 @@ class FakeNodeRed(NodeRed):
     SCHEMA_VERSION = 2
     DATABASE_BYTES = 734_003_200  # 700 MiB: what the status says of the database file
     RECORDS_AFTER = 30.0  # seconds after which a camera's or a radar's open row counts as having recorded traffic
+    RADAR_ANSWERS_AFTER = 3.0  # seconds after config.yml changes before the radars' answers show what it holds
 
     def __init__(self, config_path: Path, settings: Settings | None = None):
         super().__init__("fake")
@@ -634,6 +635,11 @@ class FakeNodeRed(NodeRed):
         self._seen = None  # the file's (inode, size, mtime) when the engine last ran
         self._deployment = None  # config.yml's deployment keys as last read (the engine's global.config.deployment)
         self._upload = False  # config.yml's thingsboard.enabled as last read
+        self._clock = time.time  # tests replace it; the radars' answers are timed by it
+        self._radars: dict[str, tuple[bool, float, float]] = {}  # each radar's enabled and two keys, as last read
+        self._radars_changed_at: float | None = None  # when the file last changed (None before the first read)
+        self._radars_answered = True  # whether the radars have answered what the file held at that time
+        self._radar_info: dict[str, dict | None] = {}  # what each radar answered last
         self._watch()
 
     # the watch node and the engine
@@ -665,10 +671,49 @@ class FakeNodeRed(NodeRed):
         self._deployment = config.deployment()
         self._upload = config.upload().enabled
         self._engine(self._deployment, config.mountings(), config.listed_sensors())
+        enabled, cosines = config.radars(), config.radar_cosines()
+        self._radars = {name: (enabled[name], *cosines[name]) for name in enabled}
+        first = self._radars_changed_at is None
+        self._radars_changed_at = self._clock()
+        self._radars_answered = False
+        if first:  # a unit that is already running has been answered
+            self._answer_radars(self._radars_changed_at)
+
+    def _answer_radars(self, at: float) -> None:
+        """The radars answer what the file holds: an enabled one with a made-up OPS243-A's answers, whose two angles
+        are the file's keys; one that is off, or that the file no longer lists, with none. Never a serial number."""
+        self._radar_info = {
+            name: {
+                "part_number": "OPS243-A", "firmware_version": "1.2.1", "cosine_inbound_deg": inbound,
+                "cosine_outbound_deg": outbound, "speed_unit": "mph", "sampling_rate": 20000, "speed_min": 5,
+                "magnitude_min": 20, "answered_at": _iso(at),
+            } if enabled else None
+            for name, (enabled, inbound, outbound) in self._radars.items()
+        }
+        self._radars_answered = True
+
+    def _radar_report(self) -> dict:
+        """Node-RED's `radars` of the status: every radar the file lists. After RADAR_ANSWERS_AFTER seconds the file
+        stands unchanged, they answer what it holds; until then each answers what it answered last."""
+        now = self._clock()
+        if self._radars_changed_at is None:  # the file has never loaded
+            return {}
+        if not self._radars_answered and now - self._radars_changed_at >= self.RADAR_ANSWERS_AFTER:
+            self._answer_radars(self._radars_changed_at + self.RADAR_ANSWERS_AFTER)
+        return {
+            name: {
+                "enabled": enabled,
+                "port_open": enabled,
+                "last_reading_at": _iso(now - 2) if enabled else None,
+                # an answer from before is kept while the file's change waits to be answered; one that is off has none
+                "info": self._radar_info.get(name) if enabled else None,
+            }
+            for name, (enabled, _, _) in self._radars.items()
+        }
 
     def _engine(self, place, sensors, listed) -> None:
         from tm_control.modules.location.coordinates import round_half_away
-        from tm_control.modules.location.mounting import FIELDS
+        from tm_control.modules.location.mounting import AIM_FIELDS, FIELDS, RADAR_FIELDS
 
         places = {"none": None, "1": 1, "2": 2}[place.precision]
         now = int(time.time() * 1000)
@@ -689,7 +734,8 @@ class FakeNodeRed(NodeRed):
             row = {
                 "id": f"{now}-{secrets.token_hex(4)}-d", "entryStartDateTime": now, "entryEndDateTime": None,
                 **stored, "sensorType": sensor.sensor_type, "sensorName": sensor.sensor_name, "survey_id": survey_id,
-                **{key: getattr(sensor, key) for key in FIELDS}, "road_angle_deg": None, "timezone": place.timezone,
+                **{key: getattr(sensor, key) for key in FIELDS}, **{key: getattr(sensor, key) for key in AIM_FIELDS},
+                "timezone": place.timezone,
             }
             self.rows.append(row)
 
@@ -706,17 +752,22 @@ class FakeNodeRed(NodeRed):
             if row is None:  # 2. no open row
                 insert(sensor, want_survey)
                 continue
-            # the heading as the engine reads a row's, the other four as the row has them (none for a row from before)
+            # the heading as the engine reads a row's, the other four and the angle into the road as the row has them
+            # (none for a row from before); the street and the tick are healed in place, never compared
             same_mounting = _heading_of(row.get("heading_deg")) == sensor.heading_deg and all(
-                row.get(key) == getattr(sensor, key) for key in FIELDS[1:]
+                row.get(key) == getattr(sensor, key) for key in (*FIELDS[1:], *RADAR_FIELDS)
             )
+            healed = {key: getattr(sensor, key) for key in AIM_FIELDS if key not in RADAR_FIELDS}
             if want_survey is not None and row["survey_id"] is None and same_mounting:  # 4. adopt, at the file's zone
-                row.update(stored, survey_id=want_survey, timezone=place.timezone)
+                row.update(stored, survey_id=want_survey, timezone=place.timezone, **healed)
             elif want_survey is not None and (row["survey_id"] != want_survey or not same_mounting):  # 5. new
                 row["entryEndDateTime"] = now
                 insert(sensor, want_survey)
             else:  # 3 and 6: kept; a coarser precision re-rounds the row, and the zone is the file's (under no survey,
-                # the row's own), written in place: a zone never starts or ends a deployment
+                # the row's own), written in place: a zone never starts or ends a deployment, and nor does a change of
+                # the street or the tick
+                if want_survey is not None:
+                    row.update(healed)  # under no survey a row keeps its own street, as it keeps its zone
                 if fineness(row["location_precision"]) > fineness(places):
                     row.update(location(row["lat"], row["lon"], places))
                 if want_survey is not None:
@@ -781,6 +832,7 @@ class FakeNodeRed(NodeRed):
                 "last_failure": None,
             },
             "setup": setup,
+            "radars": self._radar_report(),
         }
 
     def deployments(self, survey_id: str) -> list[dict]:

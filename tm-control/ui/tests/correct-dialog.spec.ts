@@ -29,6 +29,7 @@ function place(changes: Partial<SurveyOut>): SurveyOut {
     open_count: 0,
     deployment_count: 1,
     imported: false,
+    pictures: 0,
     ...changes,
   }
 }
@@ -68,6 +69,13 @@ const DEPLOYMENT: DeploymentOut = {
   view_distance_m: null,
   mount: null,
   road_angle_deg: null,
+  lane_distance_m: null,
+  lane_width_m: null,
+  lanes_toward: null,
+  lanes_away: null,
+  turn_lane: null,
+  toward_side: null,
+  intersection: null,
   sensor_type: 'cameras',
   sensor_name: 'picam_h265',
   location_precision: 2,

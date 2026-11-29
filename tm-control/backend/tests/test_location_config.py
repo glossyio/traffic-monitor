@@ -963,6 +963,203 @@ def test_set_sensor_mounting_creates_the_deployment_block(path):
     assert config.save() is False
 
 
+EIGHT = {
+    "road_angle_deg": 20.0, "lane_distance_m": 4.5, "lane_width_m": 3.5, "lanes_toward": 2, "lanes_away": 1,
+    "turn_lane": True, "toward_side": "near", "intersection": True,
+}
+
+
+def test_mountings_reads_the_eight_as_the_engine_does(path):
+    """Each of the eight comes from the sensor's own block when that has the key (even blank), else the top-level
+    block, as the five do; a block with nothing under it, or one that isn't a mapping, takes the top level's."""
+    path.write_text(
+        "deployment:\n    heading_deg: 90\n    road_angle_deg: 30\n    lane_width_m: 3.5\n    turn_lane: true\n"
+        "    intersection: true\n    toward_side: far\n"
+        "sensors:\n    radars:\n"
+        "        empty:\n            enabled: true\n            deployment:\n"
+        "        own:\n            enabled: true\n            deployment:\n                road_angle_deg: 20.04\n"
+        "                lane_distance_m: 4.5\n                lanes_toward: 2.0\n                lanes_away: 4\n"
+        "                turn_lane:\n                toward_side: sideways\n"
+        "        listed:\n            enabled: true\n            deployment: [1]\n"
+        "    cameras:\n        cam:\n            enabled: true\n            deployment:\n"
+        "                intersection:\n                road_angle_deg: 20\n"
+    )
+    found = {m.sensor_name: m for m in NodeRedConfig(path).mountings()}
+    top = {"heading_deg": 90, "road_angle_deg": 30.0, "lane_width_m": 3.5, "turn_lane": True, "intersection": True,
+           "toward_side": "far"}
+    assert found["empty"] == mounting("empty", "radars", **top)
+    assert found["listed"] == mounting("listed", "radars", **top)
+    assert found["own"] == mounting(
+        "own", "radars", heading_deg=90, road_angle_deg=20.0, lane_distance_m=4.5, lane_width_m=3.5, lanes_toward=2,
+        intersection=True,
+    )  # lanes_away 4 and a side that isn't one are none; a blank tick of its own is none, over the top level's
+    assert found["cam"] == mounting("cam", heading_deg=90)  # a camera has the intersection tick and nothing else
+
+
+def test_set_sensor_mounting_writes_the_eight_in_order_after_the_mount(path):
+    path.write_text(
+        "sensors:\n    radars:\n        r:\n            enabled: true\n            deployment:\n"
+        "                heading_deg: 90  # facing the road\n                note: kept\n"
+    )
+    config = NodeRedConfig(path)
+    config.set_sensor_mounting("radars", "r", mounting("r", "radars", heading_deg=90, height_m=2.13, mount="tripod",
+                                                       **EIGHT))
+    assert config.save() is True
+    assert path.read_text() == (
+        "sensors:\n    radars:\n        r:\n            enabled: true\n            deployment:\n"
+        "                heading_deg: 90  # facing the road\n                height_m: 2.13\n"
+        "                mount: tripod\n                road_angle_deg: 20.0\n                lane_distance_m: 4.5\n"
+        "                lane_width_m: 3.5\n                lanes_toward: 2\n                lanes_away: 1\n"
+        "                turn_lane: true\n                toward_side: near\n                intersection: true\n"
+        "                note: kept\n"
+    )
+    assert NodeRedConfig(path).mountings()[0] == mounting("r", "radars", heading_deg=90, height_m=2.13, mount="tripod",
+                                                          **EIGHT)
+    again = NodeRedConfig(path)  # the same values again change nothing
+    again.set_sensor_mounting("radars", "r", mounting("r", "radars", heading_deg=90, height_m=2.13, mount="tripod",
+                                                      **EIGHT))
+    assert again.save() is False
+
+
+def test_the_eight_go_in_when_the_sensor_has_no_mount(path):
+    path.write_text("sensors:\n    radars:\n        r:\n            enabled: true\n")
+    config = NodeRedConfig(path)
+    config.set_sensor_mounting("radars", "r", mounting("r", "radars", heading_deg=90, road_angle_deg=20.0))
+    config.save()
+    assert read_config(path).data["sensors"]["radars"]["r"]["deployment"] == {"heading_deg": 90, "road_angle_deg": 20.0}
+    # a camera's tick alone, with no heading, still gets its block
+    path.write_text("deployment:\n    heading_deg:\nsensors:\n    cameras:\n        cam:\n            enabled: true\n")
+    config = NodeRedConfig(path)
+    config.set_sensor_mounting("cameras", "cam", mounting("cam", intersection=True))
+    config.save()
+    assert read_config(path).data["sensors"]["cameras"]["cam"]["deployment"] == {
+        "heading_deg": None, "intersection": True}
+
+
+def test_a_none_removes_its_key(path):
+    path.write_text(
+        "sensors:\n    radars:\n        r:\n            enabled: true\n            deployment:\n"
+        "                heading_deg: 90\n                height_m: 2.13\n                road_angle_deg: 20.0  # in\n"
+        "                lane_distance_m: 4.5\n                turn_lane: true\n                toward_side: near\n\n"
+        "    cameras:\n        cam:\n            enabled: true\n"
+    )
+    config = NodeRedConfig(path)
+    config.set_sensor_mounting("radars", "r", mounting("r", "radars", heading_deg=90, height_m=2.13,
+                                                       road_angle_deg=20.0, lane_distance_m=4.5))
+    config.save()
+    assert path.read_text() == (
+        "sensors:\n    radars:\n        r:\n            enabled: true\n            deployment:\n"
+        "                heading_deg: 90\n                height_m: 2.13\n                road_angle_deg: 20.0  # in\n"
+        "                lane_distance_m: 4.5\n\n"
+        "    cameras:\n        cam:\n            enabled: true\n"
+    )  # the blank line after the sensor stays where it was
+
+
+def test_none_removes_the_eight_with_the_four(path):
+    path.write_text(
+        "sensors:\n    radars:\n        r:\n            enabled: true\n            deployment:\n"
+        "                heading_deg: 90\n                height_m: 2.13\n                mount: tripod\n"
+        + "".join(f"                {key}: {str(value).lower() if isinstance(value, bool) else value}\n"
+                  for key, value in EIGHT.items())
+    )
+    config = NodeRedConfig(path)
+    config.set_sensor_mounting("radars", "r", None)
+    assert config.save() is True
+    assert read_config(path).data["sensors"]["radars"]["r"]["deployment"] == {"heading_deg": 90}
+    config = NodeRedConfig(path)
+    config.set_sensor_mounting("radars", "r", None)
+    assert config.save() is False
+
+
+RADARS = (
+    "sensors:\n    radars:\n"
+    "        TM_RADAR_SERIAL_PORT_00:\n            enabled: true  # in use\n"
+    "            opt_api_commands_array: '[]'\n\n"
+    "        TM_RADAR_SERIAL_PORT_01:\n            enabled: false\n            cosine_inbound_deg: 12.5\n"
+    "            cosine_outbound_deg: 7\n"
+    "        TM_RADAR_SERIAL_PORT_02:\n            enabled: true\n            cosine_inbound_deg: 'abc'\n"
+)
+
+
+def test_radar_cosines(path):
+    """Every radar entry's pair, on or off, read as init config defaults reads them: a key that isn't a number from 0
+    to 89 is 0."""
+    path.write_text(RADARS + "        TM_RADAR_SERIAL_PORT_03: 5\n")
+    assert NodeRedConfig(path).radar_cosines() == {
+        "TM_RADAR_SERIAL_PORT_00": (0.0, 0.0), "TM_RADAR_SERIAL_PORT_01": (12.5, 7.0),
+        "TM_RADAR_SERIAL_PORT_02": (0.0, 0.0), "TM_RADAR_SERIAL_PORT_03": (0.0, 0.0),
+    }
+    path.write_text("sensors:\n    cameras:\n        cam:\n            enabled: true\n")
+    assert NodeRedConfig(path).radar_cosines() == {}
+
+
+def test_set_radar_cosine_writes_the_keys_after_enabled(path):
+    path.write_text(RADARS)
+    config = NodeRedConfig(path)
+    config.set_radar_cosine("TM_RADAR_SERIAL_PORT_00", 20.0, 10.5)
+    assert config.save() is True
+    assert path.read_text() == (
+        "sensors:\n    radars:\n"
+        "        TM_RADAR_SERIAL_PORT_00:\n            enabled: true  # in use\n"
+        "            cosine_inbound_deg: 20.0\n            cosine_outbound_deg: 10.5\n"
+        "            opt_api_commands_array: '[]'\n\n"
+        "        TM_RADAR_SERIAL_PORT_01:\n            enabled: false\n            cosine_inbound_deg: 12.5\n"
+        "            cosine_outbound_deg: 7\n"
+        "        TM_RADAR_SERIAL_PORT_02:\n            enabled: true\n            cosine_inbound_deg: 'abc'\n"
+    )
+    assert read_config(path).data["sensors"]["radars"]["TM_RADAR_SERIAL_PORT_00"]["cosine_inbound_deg"] == 20.0
+    config = NodeRedConfig(path)  # a key that is there is replaced in place, and None removes one
+    config.set_radar_cosine("TM_RADAR_SERIAL_PORT_01", 30.0, None)
+    config.save()
+    assert read_config(path).data["sensors"]["radars"]["TM_RADAR_SERIAL_PORT_01"] == {
+        "enabled": False, "cosine_inbound_deg": 30.0}
+    config = NodeRedConfig(path)
+    config.set_radar_cosine("TM_RADAR_SERIAL_PORT_00", 20.0, 10.5)  # what is there already
+    assert config.save() is False
+
+
+def test_a_zero_writes_no_new_key(path):
+    path.write_text(RADARS)
+    config = NodeRedConfig(path)
+    config.set_radar_cosine("TM_RADAR_SERIAL_PORT_00", 0.0, 0)  # no keys: the file stays as it is
+    assert config.save() is False
+    config.set_radar_cosine("TM_RADAR_SERIAL_PORT_00", 0.0, 5.0)  # only the one with a value is added
+    config.save()
+    assert read_config(path).data["sensors"]["radars"]["TM_RADAR_SERIAL_PORT_00"] == {
+        "enabled": True, "cosine_outbound_deg": 5.0, "opt_api_commands_array": "[]"}
+    config = NodeRedConfig(path)
+    config.set_radar_cosine("TM_RADAR_SERIAL_PORT_01", 0.0, 0.0)  # a key that is there is written, 0 or not
+    config.save()
+    assert read_config(path).data["sensors"]["radars"]["TM_RADAR_SERIAL_PORT_01"] == {
+        "enabled": False, "cosine_inbound_deg": 0.0, "cosine_outbound_deg": 0.0}
+
+
+def test_set_radar_cosine_keeps_comments_and_the_extra_commands(path):
+    path.write_text(RADARS.replace("'[]'", "'[\"^/+30.0\\n\"]'  # by hand"))
+    before = path.read_text()
+    config = NodeRedConfig(path)
+    config.set_radar_cosine("TM_RADAR_SERIAL_PORT_00", 20.0, 10.0)
+    config.save()
+    after = path.read_text()
+    assert "enabled: true  # in use" in after and "# by hand" in after
+    assert after == before.replace(
+        "enabled: true  # in use\n", "enabled: true  # in use\n            cosine_inbound_deg: 20.0\n"
+        "            cosine_outbound_deg: 10.0\n", 1)
+    assert read_config(path).data["sensors"]["radars"]["TM_RADAR_SERIAL_PORT_00"]["opt_api_commands_array"] == (
+        '["^/+30.0\\n"]')
+
+
+def test_set_radar_cosine_for_a_radar_not_in_the_file_is_a_key_error(path):
+    config = NodeRedConfig(path)
+    with pytest.raises(KeyError):
+        config.set_radar_cosine("TM_RADAR_SERIAL_PORT_09", 20.0, 10.0)
+    path.write_text("sensors:\n    cameras:\n        cam:\n            enabled: true\n")
+    config = NodeRedConfig(path)
+    with pytest.raises(KeyError):
+        config.set_radar_cosine("TM_RADAR_SERIAL_PORT_00", 0.0, 0.0)
+    assert config.save() is False
+
+
 def test_set_sensor_mounting_for_a_sensor_not_in_the_file_is_a_key_error(path):
     config = NodeRedConfig(path)
     with pytest.raises(KeyError):
