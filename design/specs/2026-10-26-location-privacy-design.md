@@ -28,7 +28,7 @@ The project wants operators to be able to share data, with the maintainer, with 
 ## Goals
 
 1. `tmdb.sqlite` never holds an exact location, on any device, at any setting. **(maintainer)**
-2. **Maximum privacy:** the operator can keep the location out of the database entirely and share nothing, and deployments are still tracked. **(maintainer)**
+2. **Maximum privacy:** the operator can keep the location out of the database entirely and share nothing, and deployments are still tracked. A location is kept out of what leaves the device by choosing No location there, or out of the database by entering none for the place. **(maintainer)**
 3. Sharing with the maintainer's server is opt-in. Sending the exact location there, for internal operations, is a second, separate opt-in. **(maintainer)**
 4. Showing the unit on a public map is its own opt-in, and the map shows a block, not a house. **(maintainer)**
 5. Every consent is recorded with the notice version and can be withdrawn where it was given.
@@ -103,6 +103,10 @@ The project wants operators to be able to share data, with the maintainer, with 
 - **No second database.** tm-control's `state.sqlite` already exists and is already private to the device. **(design call)**
 
 ### 2. Precision
+
+> **Changed 2026-11-28, before any release:** the `database_precision` setting was removed. The database stores 2 decimal places, or nothing for a place with no location, and `location_precision` stays on each row as the record (2, or NULL), so a row stored at 1 place by an earlier build keeps it. A setting that most operators never needed made every one of them weigh a choice, and a coarser database was a poor control over where a location goes: what leaves a device is better chosen where it leaves, at the download and, later, at the server.
+>
+> Of the bullets below, these no longer hold: the `database_precision` setting itself, lowering the precision (and the offer to rewrite rows), and `database_precision` in the lists of `config.yml` keys in section 3. They stay as the record of what was decided then.
 
 - **`database_precision`:** `none`, `1`, or `2` (the default) decimal places. Never finer. The default was `1` until 2026-11-07. **(maintainer)**
   - The operator's "1 significant digit" means one decimal place; read literally, it would turn 45.52 into 50.

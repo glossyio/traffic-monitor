@@ -1,10 +1,10 @@
 ---
-description: Record where a Traffic Monitor is and how each sensor is mounted, choose how precisely the database stores its location, plan places, set a place's time zone, move or turn the device, correct a wrong location or heading, import places from a CSV file, export the exact locations as a list, keep, look at, download, and delete a place's reference pictures, and find where to download a copy of the database with the exact locations.
+description: Record where a Traffic Monitor is and how each sensor is mounted, see how the database stores its location, plan places, set a place's time zone, move or turn the device, correct a wrong location or heading, import places from a CSV file, export the exact locations as a list, keep, look at, download, and delete a place's reference pictures, and find where to download a copy of the database with no, approximate, or exact locations.
 ---
 
 # Places and location
 
-The control app's **Location** page records where the device is and which way its sensors face, and its **Mounting** page records how each sensor is mounted. The Location page also sets how precisely the database stores the location. Only the administrator sees the page, because it shows exact coordinates. A device that stays in one place works without it, so use it when you move the device, turn it, or plan to share its data.
+The control app's **Location** page records where the device is and which way its sensors face, and its **Mounting** page records how each sensor is mounted. Only the administrator sees the page, because it shows exact coordinates. A device that stays in one place works without it, so use it when you move the device, turn it, or plan to share its data.
 
 ## Places and deployments
 
@@ -14,13 +14,13 @@ One place is always **In use**. The others are **Planned**, entered ahead of a m
 
 Each sensor at a place, facing one way, for one stretch of time, is a *deployment*. Every count and reading is stored with its deployment, so you can tell where it was taken after the device moves. Moving to another place, or moving or turning a sensor, starts a new deployment, and the earlier ones keep what they recorded.
 
-The exact location is kept in the control app and in Node-RED's settings file, [`config.yml`](../configuration/node-red-config.md#deployment). The database stores the place's id and the location rounded to the [precision](#choose-the-precision) you choose.
+The exact location is kept in the control app and in Node-RED's settings file, [`config.yml`](../configuration/node-red-config.md#deployment). The database stores the place's id and the location rounded to 2 decimal places, about 1 km (0.6 mi), or no location for a place that has none. To keep a location out of the data, enter none for the place, or choose **No location** when you [download a copy](sharing.md#choose-the-location-in-the-copy).
 
 ## The Location page
 
-**Location** is in the control app's menu, after **Cameras**. The card at the top shows the place in use: its description, its id, the location as the database stores it, the exact location, what the device [shares](sharing.md), and the way each sensor faces. When the place has [mounting values from the last time the unit was there](#a-place-used-before), the card says so and has a **Mounting** button. Above the list, a line says how many pictures the device stores (**The device stores 3 reference pictures.**) once it stores any. Then come the list of places, the [list of exact locations](#export-the-exact-locations), and, last, the [precision](#choose-the-precision). A copy of the database with the exact locations in it is on the [Sharing page](sharing.md#include-each-places-exact-location).
+**Location** is in the control app's menu, after **Cameras**. The card at the top shows the place in use: its description, its id, the location as the database stores it, the exact location, what the device [shares](sharing.md), and the way each sensor faces. When the place has [mounting values from the last time the unit was there](#a-place-used-before), the card says so and has a **Mounting** button. Above the list, a line says how many pictures the device stores (**The device stores 3 reference pictures.**) once it stores any. Then come the list of places and, last, the [list of exact locations](#export-the-exact-locations). A copy of the database with no location, an approximate one, or the exact locations in it is on the [Sharing page](sharing.md#choose-the-location-in-the-copy).
 
-![The Location page on a phone: the place in use with its stored and exact location, the list of places, the Exact locations section with its Export button and a link to the Sharing page, and the Precision section at the end, with its choices closed](../assets/images/location-page.png){ width="300" }
+![The Location page on a phone: the place in use with its stored and exact location, the list of places, and the Exact locations section at the end, with its Export button and a link to the Sharing page](../assets/images/location-page.png){ width="300" }
 
 Each place in the list shows its description, or **No description**, its mark (**In use**, **Planned**, or **Used**), its id, and its location as the database stores it. Select a place to open it. An open place shows:
 
@@ -193,7 +193,7 @@ The limits are a height above 0 and at most 100 m, a tilt from 0 to 90 degrees, 
 
 A correction is for a value that was entered wrong. It changes what the records already say, and starts no new deployment. If the device moved or was turned, [record that](#move-or-turn-the-device) or, at the place in use, [on the Mounting page](#record-how-the-unit-is-mounted) instead.
 
-* **Correct location**, on a used place or the place in use, takes a new latitude and longitude, typed or [picked on a map](#pick-the-point-on-a-map). Every record from the place then says it was at the new point, rounded to the precision each was stored at. For the place in use, `config.yml` takes the new point too. A point more than about 1 km from the old one looks like a move, so the page asks a second time and gives the distance. A place with no location can't be corrected to one: add a new place with the location, and deploy it.
+* **Correct location**, on a used place or the place in use, takes a new latitude and longitude, typed or [picked on a map](#pick-the-point-on-a-map). Every record from the place then says it was at the new point, rounded as each was stored. For the place in use, `config.yml` takes the new point too. A point more than about 1 km from the old one looks like a move, so the page asks a second time and gives the distance. A place with no location can't be corrected to one: add a new place with the location, and deploy it.
 * **Correct heading**, on each deployment that has ended, takes the way the sensor really faced, as a compass point or **Not set**. Every record from that deployment then says so. A deployment that is running at the place in use is corrected on the [Mounting page](#record-how-the-unit-is-mounted) instead: change the heading there and, if the page asks, answer "No, it is where it was. I measured it better." The one exception is a sensor that is listed but turned off in `config.yml`, which has no section on the Mounting page: its running deployment keeps **Correct heading**, and `config.yml` takes the new heading too.
 
 Each correction can have a **Reason**, which is kept with the correction on the device. Copies of the database already downloaded, and data already uploaded, keep the old values.
@@ -263,37 +263,21 @@ The place in use can't be deleted. Deploy another place first.
 
 ## Export the exact locations
 
-**Export exact locations**, above the precision, saves a CSV file with one line for each place: its id, its exact latitude and longitude (empty for a place with no location), its time zone (empty for a place with none), its mark, and when it was added and last changed. It has no descriptions. Use it to match a copy of the database, which holds each place's id and rounded location, with where the device really was, for analysis and mapping.
+**Export exact locations**, at the end of the page, saves a CSV file with one line for each place: its id, its exact latitude and longitude (empty for a place with no location), its time zone (empty for a place with none), its mark, and when it was added and last changed. It has no descriptions. Use it to match a copy of the database, which holds each place's id and rounded location (or none), with where the device really was, for analysis and mapping.
 
-The page asks first, because the file says exactly where the device has been, and anyone you give it to can match it to the database by place id. To get the exact locations inside a copy of the database instead, see [Download your data](sharing.md#include-each-places-exact-location) on the Sharing page.
+The page asks first, because the file says exactly where the device has been, and anyone you give it to can match it to the database by place id. To get the exact locations inside a copy of the database instead, see [Download your data](sharing.md#choose-the-location-in-the-copy) on the Sharing page.
 
-## Download the database with exact locations
+## Download the database with a location
 
-This download moved to the **Download your data** card on the [Sharing page](sharing.md#download-your-data). Tick [**Include each place's exact location**](sharing.md#include-each-places-exact-location) there to save a copy of the database that also holds where the device was.
-
-## Choose the precision
-
-**Precision**, at the end of the page, sets how much of the location the database stores. To better protect your privacy, it's rounded to about 1 km by default. The choices stay closed until you open **Change the precision**, which also shows the current choice, because most devices never need to change it. The setting is for the whole device, not for one place. Each choice shows how the same point would be stored:
-
-| Choice | The database stores |
-|---|---|
-| **No location stored** | No coordinates |
-| **About 10 km** (45.5, -122.7) | One decimal place, about a city |
-| **About 1 km** (45.52, -122.69), the default | Two decimal places, about a neighborhood |
-
-The exact location is never stored in the database. It stays on this device, and leaves it only if you [share it](sharing.md), [export it](#export-the-exact-locations), [download a copy of the database that holds it](sharing.md#include-each-places-exact-location), or save it with a camera's [reference picture](cameras.md#take-a-reference-picture). Choose one and **Save**.
-
-* **A coarser choice** applies to the deployments running now at once. Rows stored before them keep their precision unless you tick **Also round the rows already stored**, which asks first, because it can't be undone.
-* **No location stored** removes the stored location from the deployments running now at once. Tick **Also remove it from the rows already stored** to remove it from every row in the database as well, which also asks first. The exact location stays on the device, but the database can't get the rounded values back.
-* **A finer choice** applies from the next deployment. Rows already stored stay as they are, because what was rounded away can't come back.
+This download is on the **Download your data** card on the [Sharing page](sharing.md#download-your-data). Choose there which location the copy carries: [none, an approximate one, or the exact one](sharing.md#choose-the-location-in-the-copy).
 
 ## What leaves the device
 
 * A place's description, and the reasons you give for corrections, never leave the device.
-* A copy of the database holds the place's id and its location at the stored precision: about a neighborhood at about 1 km, or about a city at about 10 km. The exact location isn't in it, unless you made the copy with [**Include each place's exact location**](sharing.md#include-each-places-exact-location) ticked under **Download your data** on the Sharing page, which adds each place's exact location in a table of its own.
-* Data you [share](sharing.md) carries the location as the database stores it. The exact location goes only if you tick **Share the exact location**, and only for the place in use. The file from [**Export exact locations**](#export-the-exact-locations), and the copy from [**Download your data**](sharing.md#include-each-places-exact-location) with the exact locations, go where you send them.
+* A copy of the database holds the place's id and its location as the database stores it: about a neighborhood, at about 1 km. The exact location isn't in it, unless you chose **The exact location** under **Download your data** on the Sharing page, which adds each place's exact location in a table of its own. **An approximate location** adds an area that holds the device, and **No location** leaves the stored location out of the copy. See [Choose the location in the copy](sharing.md#choose-the-location-in-the-copy).
+* Data you [share](sharing.md) carries the location as the database stores it. The exact location goes only if you tick **Share the exact location**, and only for the place in use. The file from [**Export exact locations**](#export-the-exact-locations), and the copy from [**Download your data**](sharing.md#choose-the-location-in-the-copy) with the exact locations, go where you send them.
 * A camera's [reference picture](cameras.md#take-a-reference-picture) holds the exact location of the place in use unless you clear **Include this place's exact location**, and the pictures show the street. The zip goes where you send it.
 * A [reference picture kept on the device](#reference-pictures) stays on its card. It leaves only in a download you confirmed after looking at both views, and the zip goes where you send it.
-* A correction or a coarser precision changes the device's own records only. Copies of the database already downloaded, and data already uploaded, keep the values they had.
+* A correction changes the device's own records only. Copies of the database already downloaded, and data already uploaded, keep the values they had.
 
 To change these values in `config.yml` by hand, see [Edit the location by hand](../configuration/node-red-config.md#edit-the-location-by-hand).
