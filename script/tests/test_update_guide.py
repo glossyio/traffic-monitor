@@ -8,8 +8,6 @@ page, and it is written for someone who has never used SSH, so it gives no shell
 import re
 from pathlib import Path
 
-import pytest
-
 REPO = Path(__file__).resolve().parents[2]
 GUIDE = REPO / "docs" / "build-your-own-device-diy" / "update.md"
 CHECKS = REPO / "tm-control" / "backend" / "tm_control" / "modules" / "update" / "checks.py"
@@ -56,7 +54,6 @@ def test_the_guide_sends_the_other_cases_to_the_installers_page():
     assert re.search(_LINK.format(re.escape("update-with-the-installer.md")), guide())
 
 
-@pytest.mark.xfail(strict=True, reason="docs/use/backup.md is written in the next change, which links it here")
 def test_the_guide_links_the_page_on_backing_up():
     assert re.search(_LINK.format(re.escape("../use/backup.md")), guide())
 

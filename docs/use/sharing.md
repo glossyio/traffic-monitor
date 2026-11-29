@@ -113,7 +113,7 @@ The **Sharing** check, in the Configuration group, says what is shared: **Not sh
 
 A device that already uploaded before it had these choices keeps uploading, with the location as the database stores it. The exact location stops until an administrator turns it on. The first time someone opens the Status, Location, or Sharing page, the control app adds a `sharing` block to `config.yml` that records this, with the exact location and the public map both off. Node-RED reloads its settings once when that happens. The Status page shows **Review sharing** until an administrator chooses **I've reviewed this** on the Sharing page or saves the page. Until an administrator ticks **I've read the notice** and saves the page, the Sharing check also says so.
 
-The upload of the device's settings, and the Backup & Restore section of the legacy dashboard, are removed while they are reworked.
+The device doesn't upload its settings files, and the legacy dashboard has no Backup & Restore section. To keep a copy of your settings, see [Back up the device](backup.md).
 
 An old `config.yml` that still has the placeholder server `tb.server.com`, with the upload off, gets Traffic Monitor's server when the installer runs.
 

@@ -56,12 +56,16 @@ plugins:
           - get-started/*.md
           - getting-started.md
         Build your own:
-          - build-your-own-device-diy/*.md
+          - build-your-own-device-diy/README.md
+          - build-your-own-device-diy/recommended-hardware.md
+          - build-your-own-device-diy/assembly-instructions.md
+          - build-your-own-device-diy/update-with-the-installer.md
           - software-installation.md
         Deploy:
           - deployment-and-mounting-guide.md
           - setup-guide.md
         Use the device:
+          - build-your-own-device-diy/update.md
           - use/*.md
           - ui/*.md
           - configuration/frigate-config.md
@@ -119,7 +123,6 @@ nav:
       - Hardware: build-your-own-device-diy/recommended-hardware.md
       - Assembly: build-your-own-device-diy/assembly-instructions.md
       - Install the software: software-installation.md
-      - Update the software: build-your-own-device-diy/update.md
       - Update with the installer: build-your-own-device-diy/update-with-the-installer.md
   - Deploy:
       - Choose a site and mount: deployment-and-mounting-guide.md
@@ -129,6 +132,8 @@ nav:
       - Control app and login: use/control-app.md
       - Wi-Fi and the hotspot: use/wifi-hotspot.md
       - Check and fix the device: use/device-health.md
+      - Update the software: build-your-own-device-diy/update.md
+      - Back up the device: use/backup.md
       - Choose the detection model: use/detection.md
       - Cameras: use/cameras.md
       - Places and location: use/location.md

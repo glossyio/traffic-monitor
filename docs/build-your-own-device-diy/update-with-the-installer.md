@@ -19,7 +19,7 @@ Most devices update from the control app's **Software update** page; see [Update
 ## Before you update
 
 * Read the [release notes](https://github.com/glossyio/traffic-monitor/releases). A release that needs a fresh image says so.
-* Download a copy of the database, as Back up the device describes.
+* Download a copy of the database, as [Back up the device](../use/backup.md) describes.
 * Make sure the device has an internet connection. The update downloads packages and rebuilds the container images. Rebuilding Frigate's image compiles ffmpeg on the device, which can take about 20 minutes.
 
 ## Update
@@ -61,7 +61,7 @@ Every app asks for the device's login, and the Node-RED editor has no login of i
 
     **A file that is a symbolic link, or a YAML error (`ERROR`).** The installer refuses to change a `config.yml` or env file that is a symbolic link, and stops. Replace the link with the file itself, then run the installer again. A YAML error in Node-RED's `config.yml` also stops the installer, as one in Frigate's does. Fix the error in `/opt/traffic-monitor/node-red-tm/config/config.yml`, then run the installer again.
 
-A Frigate `config.yml` that you saved and put back may lack the camera stream login and the proxy settings. After you put one back (see Back up the device), run `bash script/tmsetup.sh -t frigate` to add them.
+A Frigate `config.yml` that you saved and put back may lack the camera stream login and the proxy settings. After you put one back (see [Back up the device](../use/backup.md#put-a-copy-back)), run `bash script/tmsetup.sh -t frigate` to add them.
 
 Port 1883 accepts MQTT connections only from the device itself unless the broker has a login. If a display board, Home Assistant, or another device on your network reads MQTT from this device, give the broker a login and give it to that device; see [Connect from other devices](../data-and-payloads/integrations.md#connect-from-other-devices).
 
@@ -106,7 +106,7 @@ A dashboard or script that read `bearing`, from the database or from ThingsBoard
 
 A device that was already uploading to ThingsBoard keeps uploading after an update, with the location as the database stores it: about 1 km unless you changed the precision. The exact location stops until an administrator turns it on. Open the control app's [Sharing page](../use/sharing.md), check the choices, and choose **I've reviewed this** or **Save**; until then the Status page shows **Review sharing**. A device that doesn't upload isn't affected. An old placeholder server address in `config.yml` (`tb.server.com`) changes to Traffic Monitor's server, and only while the upload is off.
 
-The device doesn't upload its settings files, and the legacy dashboard has no Backup & Restore section. To keep a copy of your settings, see Back up the device.
+The device doesn't upload its settings files, and the legacy dashboard has no Backup & Restore section. To keep a copy of your settings, see [Back up the device](../use/backup.md).
 
 ## What an update changes
 

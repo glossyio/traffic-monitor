@@ -13,7 +13,7 @@ An administrator updates the Traffic Monitor software from the control app's **S
 ## Before you update
 
 * Read the release's notes. Once a check finds a release, the page shows them under **Release notes**, with a link to the whole release on GitHub.
-* Save a copy of the database, as Back up the device describes. The update saves the settings as a restore point, but not the counted data.
+* Save a copy of the database, as [Back up the device](../use/backup.md) describes. The update saves the settings as a restore point, but not the counted data.
 * Keep the device connected to the internet until the switch. It downloads the new version and everything the version needs before it changes anything.
 * Allow the time. In the page's words, downloading and building the new version can take half an hour. Then the device stops counting, and the page stops answering, for about 3 minutes while it switches, and longer if it restarts.
 

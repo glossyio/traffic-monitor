@@ -1,0 +1,90 @@
+---
+description: What a Traffic Monitor update saves and what it doesn't, how to save the database and the settings files, what is private in those copies, and how to put them back.
+---
+
+# Back up the device
+
+An update doesn't delete your data. The copies on this page are for a card that fails, or an update that goes wrong. An administrator saves the database from the control app, and the settings files with Cockpit or over SSH.
+
+## What an update saves, and what it doesn't
+
+| What | Saved by an update? |
+|---|---|
+| The device's settings: the two `config.yml` files, go2rtc's settings, the env files, the accounts and places in the control app's database, and the device's secrets | Yes, as a restore point on the device. The two newest are kept. See [the restore point](../development/software-update.md#the-restore-point) for what it holds. |
+| The database of counts, speeds, and readings | No. When an update changes the database's layout, the device first saves one copy of it on the device, and the next such change replaces that copy. See [Schema versions](../data-and-payloads/data-overview.md#schema-versions). |
+| Frigate's recordings and snapshots | No |
+| Kept reference pictures | No |
+| Frigate's detection models | No |
+
+The restore point and the database's one copy are on the same card as the data, so neither helps when the card fails. Save a copy somewhere else before an update, and now and then between updates.
+
+## Save the database
+
+Use the **Download your data** card on the [Sharing page](sharing.md#download-your-data), or the **Download the database** button on the [Data export page](../ui/database.md#download-the-database). Either saves the database to the computer or phone you're using.
+
+## Save the settings
+
+Two files hold the settings a person edits:
+
+* `/opt/traffic-monitor/node-red-tm/config/config.yml`: the device's settings, including its places and sensors.
+* `/opt/traffic-monitor/frigate/config/config.yml`: Frigate's settings, including cameras, zones, and masks.
+
+With Cockpit, open `http://<device>:9090/` and log in with the Raspberry Pi user account, as [System administration](system-admin.md#cockpit) describes. Open **Files**, go to each file's folder, and download the file.
+
+Over SSH, copy each file to your computer. Run this on your computer, not on the device:
+
+```bash
+scp <username>@<hostname>.local:/opt/traffic-monitor/node-red-tm/config/config.yml node-red-config.yml
+scp <username>@<hostname>.local:/opt/traffic-monitor/frigate/config/config.yml frigate-config.yml
+```
+
+!!! warning "Keep these copies private"
+
+    Node-RED's `config.yml` holds the device's exact location. Keep the copy where only people who should know where the device is can read it, and don't post it or attach it to a question. The device's tokens and keys are not in these two files, because the device keeps them apart. After a fresh install, enter them again on their pages: the ThingsBoard token on the [Sharing page](sharing.md#set-the-access-token), the Plate Recognizer token and license key on the [Device page](device-health.md#tokens-and-keys), and the Frigate+ key on the [Detection page](detection.md#frigate-plus).
+
+## What these copies leave out
+
+* The accounts, the places and their exact locations, and the choices you made on the Sharing page are in the control app's own database. It has no download, so a new install sets them up again. An update's restore point holds a copy of that database on the device.
+* Kept pictures leave the device one at a time, from their place on the [Location page](location.md#download-one-picture).
+* The models Frigate runs are downloaded one at a time on the [Detection page](detection.md#download-a-model).
+* Frigate's recordings and snapshots are in `/opt/traffic-monitor/frigate/storage/`. Copy them from there if you want to keep them; they can be large.
+
+## Put a copy back
+
+Do this over SSH, on the device, with a copy you saved earlier. The steps assume the code owner is `tmadmin`, the installer's default; use the owner you chose with `-o` if you chose another.
+
+### The database
+
+The download is a `.tar.gz` file. Unpack it on your computer, and copy the `tmdb.sqlite` inside it to the device, for example to your home folder. Then, on the device:
+
+```bash
+sudo systemctl stop node-red-tm.service
+sudo rm -f /opt/traffic-monitor/node-red-tm/db/tmdb.sqlite-wal /opt/traffic-monitor/node-red-tm/db/tmdb.sqlite-shm
+sudo cp ~/tmdb.sqlite /opt/traffic-monitor/node-red-tm/db/tmdb.sqlite
+sudo chown tmadmin:tmadmin /opt/traffic-monitor/node-red-tm/db/tmdb.sqlite
+sudo systemctl start node-red-tm.service
+```
+
+When Node-RED starts, it brings a copy from an older version up to date, as [Schema versions](../data-and-payloads/data-overview.md#schema-versions) describes. It can't use a copy from a newer version than the device runs: it leaves that copy as it is and logs a warning. Put back a copy from this version or an older one.
+
+### The settings files
+
+Copy each file back over the device's file, then restart the service that reads it:
+
+```bash
+sudo cp ~/node-red-config.yml /opt/traffic-monitor/node-red-tm/config/config.yml
+sudo chown tmadmin:tmadmin /opt/traffic-monitor/node-red-tm/config/config.yml
+sudo cp ~/frigate-config.yml /opt/traffic-monitor/frigate/config/config.yml
+sudo chown tmadmin:tmadmin /opt/traffic-monitor/frigate/config/config.yml
+sudo systemctl restart node-red-tm.service
+sudo systemctl restart frigate.service
+```
+
+A Frigate `config.yml` saved before the device had its stream login and proxy settings lacks them. From the folder you installed from, run this to add what is missing, then restart Frigate again:
+
+```bash
+bash script/tmsetup.sh -t frigate
+sudo systemctl restart frigate.service
+```
+
+The places are kept in the control app's database. On a device whose control app database is new, open the [Location page](location.md) after putting back `config.yml`, and check which place is in use.
