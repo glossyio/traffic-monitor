@@ -2,6 +2,7 @@
 angle, and the percentages the form is told. The numbers were worked from the plan's item 12 as written; the two
 lane_stretch cases were also worked by hand."""
 
+import itertools
 import math
 
 import pytest
@@ -204,3 +205,80 @@ def test_the_range_cuts_a_far_lane_short():
     given = street(toward=3, away=3, turn=True)
     assert lane_at(aim.work_out(3.0, 12.0, 20.0, given, 60.0), 24.8).to_m == 54.55
     assert lane_at(aim.work_out(3.0, 12.0, 20.0, given, 100.0), 24.8).to_m == 90.70
+
+
+# --- the fields the page is told instead of working them out -----------------------------------------------------
+
+
+def test_a_lanes_stretch_is_its_length():
+    result = worked("A")
+    assert [lane.stretch_m for lane in result.lanes] == [14.40, 20.95]  # 22.05 - 7.65 and 34.65 - 13.70
+    for name in CASES:
+        each = worked(name)
+        for lane in each.lanes:
+            if lane.from_m is None:
+                assert lane.stretch_m is None
+            else:
+                assert lane.stretch_m == round_half_away(lane.to_m - lane.from_m, 2)
+        for kind in ("toward", "away"):
+            stretches = [lane.stretch_m for lane in each.lanes if lane.kind == kind and lane.stretch_m is not None]
+            assert getattr(each, kind).stretch_m == (min(stretches) if stretches else None)
+    assert lane_at(worked("E"), 4.4).stretch_m is None  # outside the beam
+    assert lane_at(worked("B"), 14.6).stretch_m == 29.95 and lane_at(worked("B"), 18.0).stretch_m == 33.50
+    assert worked("B").away.stretch_m == 29.95  # the shortest of its lanes'
+    turn = worked("B").lanes[2]
+    assert turn.kind == "turn" and turn.stretch_m is None
+    without = aim.work_out(3.0, None, 20.0, street(), 100.0)
+    assert [lane.stretch_m for lane in without.lanes] == [None, None]
+
+
+# the six facts in street_of's order: distance, width, lanes toward, lanes away, turning lane, toward side
+NOTHING = (None, None, None, None, None, None)
+
+
+@pytest.mark.parametrize("given, expected", [
+    (NOTHING, []),
+    ((None, None, 0, 0, False, None), []),  # a count of 0 and an unticked turning lane aren't entered
+    ((None, 3.4, None, None, None, None), ["lane_distance_m", "lanes"]),  # a width alone
+    ((2.7, None, None, None, None, None), ["lane_width_m", "lanes"]),
+    ((None, None, 1, 1, None, None), ["lane_distance_m", "lane_width_m", "toward_side"]),
+    ((None, None, 1, None, None, None), ["lane_distance_m", "lane_width_m"]),
+    ((None, None, None, None, True, None), ["lane_distance_m", "lane_width_m", "lanes"]),
+    ((None, None, None, None, None, "near"), ["lane_distance_m", "lane_width_m", "lanes"]),
+    ((2.7, 3.4, 0, 0, False, None), ["lanes"]),  # lanes and no distance is the other way about
+    ((None, 3.4, 2, 0, False, "near"), ["lane_distance_m"]),
+    ((2.7, 3.4, 1, 1, False, None), ["toward_side"]),  # lanes both ways and no side
+    ((2.7, 3.4, 2, 1, True, None), ["toward_side"]),
+    ((2.7, 3.4, 1, 0, False, None), []),  # a lane one way needs no side
+    ((2.7, 3.4, 1, 1, False, "far"), []),  # a whole street
+])
+def test_what_a_street_is_missing(given, expected):
+    assert aim.street_missing(*given) == expected
+
+
+def test_street_missing_agrees_with_street_of():
+    distances, counts = (None, 0.0, 2.7), (None, 0, 1, 2)
+    for given in itertools.product(distances, distances, counts, counts, (None, False, True), (None, "near", "far")):
+        entered = any([given[0] is not None, given[1] is not None, bool(given[2]), bool(given[3]), bool(given[4]),
+                       given[5] is not None])
+        missing = aim.street_missing(*given)
+        if aim.street_of(*given) is not None or not entered:
+            assert missing == [], given
+        else:
+            assert missing, given
+            assert all(name in ("lane_distance_m", "lane_width_m", "lanes", "toward_side") for name in missing)
+
+
+def test_the_street_missing_goes_to_the_aim_as_given():
+    assert aim.work_out(3.0, 12.0, 20.0, None, 100.0).street_missing == []
+    given = aim.work_out(3.0, 12.0, 20.0, None, 100.0, street_missing=("lanes",))
+    assert given.street_missing == ["lanes"]
+
+
+@pytest.mark.parametrize("part, expected", [
+    (None, True), ("", True), ("   ", True), ("OPS242", True), ("OPS243", True),
+    ("OPS243-A", False), ("OPS243-C", False), ("ops243-a", False), (" ops243-c ", False),
+])
+def test_range_assumed(part, expected):
+    assert aim.range_assumed(part) is expected
+

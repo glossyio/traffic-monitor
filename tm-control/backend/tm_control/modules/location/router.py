@@ -43,7 +43,9 @@ from tm_control.core.manifest import MapInfo
 from tm_control.modules.auth.deps import client_ip, require_admin
 from tm_control.modules.location import reconcile
 from tm_control.modules.location.access import config_error, load_config, save_config
-from tm_control.modules.location.aim import Aim, change_percent, range_for, street_of, work_out
+from tm_control.modules.location.aim import (
+    Aim, change_percent, range_assumed, range_for, street_missing, street_of, work_out,
+)
 from tm_control.modules.location.config import DEFAULT_PRECISION, SENSOR_TYPES, ConfigError, NodeRedConfig
 from tm_control.modules.location.coordinates import (
     DEPLOYMENT_ID,
@@ -264,9 +266,10 @@ class Correction(BaseModel):
     file_outbound_deg: float
     toward_change_percent: float  # what a save does to speeds, against config.yml's now
     away_change_percent: float
-    would_change: bool  # a save would write another pair than config.yml holds (by more than 0.05)
+    would_change: bool  # a save would write another pair than config.yml holds (by more than ANGLE_APART_DEG)
     in_force: RadarInForce | None  # None when Node-RED or the radar hasn't said
-    differs: bool | None  # the radar's angles aren't config.yml's, by more than 0.05; None when unknown
+    differs: bool | None  # the radar's angles aren't config.yml's, by more than ANGLE_APART_DEG; None when unknown
+    range_assumed: bool  # the aim's range is the shorter one for a model the radar didn't say or the table lacks
 
 
 class SensorMounting(Mounting):
@@ -274,6 +277,7 @@ class SensorMounting(Mounting):
     pair config.yml holds (after a save, or as a save would leave it); a sensor that isn't a radar has none."""
 
     camera: str | None  # for a radar: the first enabled camera whose camera_radar names it
+    radar: str | None  # for a camera: the radar that gives it its tick; None on a camera with a tick of its own
     same_as_camera: bool  # camera is set and the radar's five equal that camera's
     deployment_id: str | None  # its open deployment row; None when Node-RED has none or didn't answer
     recorded: bool | None  # whether that row has recorded traffic; None when Node-RED can't say
@@ -1283,9 +1287,9 @@ class _Radars:
         """The road geometry for a radar's values; None without an angle into the road."""
         if mounting.road_angle_deg is None:
             return None
-        street = street_of(*(getattr(mounting, name) for name in STREET_FIELDS))
-        return work_out(mounting.height_m, mounting.pitch_deg, mounting.road_angle_deg, street,
-                        self.range_m(mounting.sensor_name))
+        facts = tuple(getattr(mounting, name) for name in STREET_FIELDS)
+        return work_out(mounting.height_m, mounting.pitch_deg, mounting.road_angle_deg, street_of(*facts),
+                        self.range_m(mounting.sensor_name), street_missing=tuple(street_missing(*facts)))
 
     def correction(self, mounting: Mounting) -> Correction:
         pair, file = self.pair(mounting), self.file(mounting.sensor_name)
@@ -1300,6 +1304,7 @@ class _Radars:
             would_change=pairs_apart(pair, file),
             in_force=info,
             differs=_differs(info, file),
+            range_assumed=range_assumed(self.part_number(mounting.sensor_name)),
         )
 
 
@@ -1338,11 +1343,13 @@ def _wait_for_radars(nodered, changed: dict[str, tuple[float, float]], saved_at:
 
 
 def _described(
-    found: list[Mounting], cameras: dict, open_rows: dict, recorded: dict, waiting: dict, radars: _Radars
+    found: list[Mounting], cameras: dict, served: dict, open_rows: dict, recorded: dict, waiting: dict,
+    radars: _Radars,
 ) -> list[SensorMounting]:
     """The sensors as the API answers them: each radar's camera and whether it is mounted as that camera is, each
-    sensor's open row and whether it has recorded traffic, the values that wait to be confirmed (see _stored), and for
-    a radar its aim and its correction, with its typed angles the pair config.yml holds (radars.shown)."""
+    camera's radar (`served`, from _camera_radars), each sensor's open row and whether it has recorded traffic, the
+    values that wait to be confirmed (see _stored), and for a radar its aim and its correction, with its typed angles
+    the pair config.yml holds (radars.shown)."""
     by_key = {_key(each): each for each in found}
     described = []
     for each in found:
@@ -1354,6 +1361,7 @@ def _described(
         described.append(SensorMounting(
             **{**each.model_dump(), **dict(zip(_CHOICE, (bool(each.cosine_typed), *shown), strict=True))},
             camera=camera,
+            radar=served[_key(each)][1] if _key(each) in served else None,
             same_as_camera=source is not None and all(getattr(each, f) == getattr(source, f) for f in FIELDS),
             deployment_id=row.id if row is not None else None,
             recorded=recorded.get(row.id) if row is not None else None,
@@ -1509,16 +1517,18 @@ def place_mounting(survey_id: str, request: Request, admin: User = Depends(requi
     cameras = _radar_cameras(config)
     kept, waiting = _stored(app_state, place.id)
     found = _current(config, kept, cameras)
+    served = _camera_radars(config, {_key(each) for each in found})
     radars = _Radars(config.radar_cosines(), _reported_or_none(app_state.nodered), kept)
     try:
         open_rows = _open_rows(_deployments(app_state.nodered.deployments(place.id)))
         recorded = app_state.nodered.recorded(place.id)
     except NodeRedError:
         return MountingState(
-            sensors=_described(found, cameras, {}, {}, waiting, radars), mounts=list(MOUNTS), nodered=False
+            sensors=_described(found, cameras, served, {}, {}, waiting, radars), mounts=list(MOUNTS), nodered=False
         )
     return MountingState(
-        sensors=_described(found, cameras, open_rows, recorded, waiting, radars), mounts=list(MOUNTS), nodered=True
+        sensors=_described(found, cameras, served, open_rows, recorded, waiting, radars), mounts=list(MOUNTS),
+        nodered=True,
     )
 
 
@@ -1600,7 +1610,7 @@ def save_mounting(survey_id: str, body: MountingIn, request: Request, admin: Use
         radars.shown = {**files, **pairs}  # the keys as the save leaves them
         if body.dry_run:
             return MountingOut(
-                saved=False, sensors=_described(new, cameras, open_rows, recorded, waiting, radars), **answer
+                saved=False, sensors=_described(new, cameras, radar_of, open_rows, recorded, waiting, radars), **answer
             )
         if found.ask and body.moved is None:
             raise ApiError(
@@ -1608,7 +1618,7 @@ def save_mounting(survey_id: str, body: MountingIn, request: Request, admin: Use
             )
         if not written:
             return MountingOut(
-                saved=True, sensors=_described(new, cameras, open_rows, recorded, waiting, radars), **answer
+                saved=True, sensors=_described(new, cameras, radar_of, open_rows, recorded, waiting, radars), **answer
             )
 
         starting = {_key(each) for each in found.new_deployments}
@@ -1690,7 +1700,9 @@ def save_mounting(survey_id: str, body: MountingIn, request: Request, admin: Use
         if latest is not None:
             reported = latest
     after = _Radars(config.radar_cosines(), reported, stored)  # the pairs this save wrote stay the ones it writes
-    return MountingOut(saved=True, sensors=_described(new, cameras, open_rows, recorded, waiting, after), **answer)
+    return MountingOut(
+        saved=True, sensors=_described(new, cameras, radar_of, open_rows, recorded, waiting, after), **answer
+    )
 
 
 router.add_api_route(

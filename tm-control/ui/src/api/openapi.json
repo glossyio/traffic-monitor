@@ -3411,6 +3411,13 @@
           "cross_percent": {
             "type": "integer",
             "title": "Cross Percent"
+          },
+          "street_missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Street Missing"
           }
         },
         "type": "object",
@@ -3426,7 +3433,8 @@
           "steep",
           "spread_percent",
           "error_percent",
-          "cross_percent"
+          "cross_percent",
+          "street_missing"
         ],
         "title": "Aim"
       },
@@ -4050,6 +4058,10 @@
               }
             ],
             "title": "Differs"
+          },
+          "range_assumed": {
+            "type": "boolean",
+            "title": "Range Assumed"
           }
         },
         "type": "object",
@@ -4062,7 +4074,8 @@
           "away_change_percent",
           "would_change",
           "in_force",
-          "differs"
+          "differs",
+          "range_assumed"
         ],
         "title": "Correction",
         "description": "A radar's two cosine angles: what its values give, what config.yml holds, and what the radar answered."
@@ -5375,6 +5388,17 @@
             ],
             "title": "To M"
           },
+          "stretch_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stretch M"
+          },
           "angle_deg": {
             "anyOf": [
               {
@@ -5408,6 +5432,7 @@
           "centre_m",
           "from_m",
           "to_m",
+          "stretch_m",
           "angle_deg",
           "outside",
           "left_over_percent"
@@ -7644,6 +7669,17 @@
             ],
             "title": "Camera"
           },
+          "radar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Radar"
+          },
           "same_as_camera": {
             "type": "boolean",
             "title": "Same As Camera"
@@ -7706,6 +7742,7 @@
           "sensor_type",
           "sensor_name",
           "camera",
+          "radar",
           "same_as_camera",
           "deployment_id",
           "recorded",

@@ -265,6 +265,30 @@ def test_mounting_lists_cameras_with_their_radars_then_the_rest(admin):
     ]
 
 
+def test_a_camera_names_the_radar_that_serves_it(admin):
+    in_use = first_place(admin)
+    path = admin.app.state.config_path
+    path.write_text(path.read_text().replace(
+        "    radars:\n",
+        "        second:\n            enabled: true\n            camera_radar: TM_RADAR_SERIAL_PORT_00\n\n"
+        "        third:\n            enabled: true\n            camera_radar: TM_RADAR_SERIAL_PORT_01\n\n"
+        "    radars:\n        TM_RADAR_SERIAL_PORT_01:\n            enabled: false\n",
+    ))
+    sensors = mounting(admin, in_use)["sensors"]
+    assert [(s["sensor_name"], s["radar"]) for s in sensors] == [
+        ("picam_h265", "TM_RADAR_SERIAL_PORT_00"), ("TM_RADAR_SERIAL_PORT_00", None),
+        ("second", "TM_RADAR_SERIAL_PORT_00"),  # a second camera on the same radar has it too
+        ("third", None),  # its radar is off, so nothing gives it a tick
+    ]
+
+
+def test_a_camera_with_no_radar_has_none(admin):
+    in_use = first_place(admin)
+    path = admin.app.state.config_path
+    path.write_text(path.read_text().replace("            camera_radar: TM_RADAR_SERIAL_PORT_00\n", ""))
+    assert of(mounting(admin, in_use)["sensors"], CAMERA)["radar"] is None
+
+
 def test_mounting_reads_a_hand_edit(admin):
     in_use = first_place(admin)
     path = admin.app.state.config_path
@@ -1059,6 +1083,7 @@ def test_a_radar_lists_its_correction_and_no_aim_without_an_angle(admin):
     assert {key: value for key, value in found.items() if key != "in_force"} == {
         "cosine_inbound_deg": 0.0, "cosine_outbound_deg": 0.0, "file_inbound_deg": 0.0, "file_outbound_deg": 0.0,
         "toward_change_percent": 0.0, "away_change_percent": 0.0, "would_change": False, "differs": False,
+        "range_assumed": False,
     }
     in_force = found["in_force"]
     assert {key: in_force[key] for key in in_force if key != "answered_at"} == {
@@ -1096,6 +1121,35 @@ def test_a_radar_that_reports_no_angles(admin, monkeypatch):
     assert (in_force["sampling_rate"], in_force["speed_min"], in_force["magnitude_min"]) == (20000, 5.0, 20.0)
     assert isinstance(in_force["answered_at"], str)
     assert found["would_change"] is False
+
+
+def part_number(text):
+    return lambda info, _: None if info is None else {**info, "part_number": text}
+
+
+def test_the_answer_says_when_the_range_is_assumed(admin, not_recorded):
+    in_use = first_place(admin)
+    saved(admin, in_use, [item(RADAR, **CASE_A)])
+    radar = of(mounting(admin, in_use)["sensors"], RADAR)
+    assert radar["correction"]["in_force"]["part_number"] == "OPS243-A"
+    assert radar["correction"]["range_assumed"] is False and radar["aim"]["range_m"] == 100.0
+    assert of(mounting(admin, in_use)["sensors"], CAMERA)["aim"] is None  # a camera has none to say
+
+
+@pytest.mark.parametrize("change, assumed, range_m", [
+    (part_number("OPS243-C"), False, 60.0),  # a real 60 m is not the assumed 60 m
+    (part_number(" ops243-a "), False, 100.0),
+    (lambda info, _: None, True, UNKNOWN_RANGE_M),
+    (part_number(None), True, UNKNOWN_RANGE_M),
+    (part_number(" "), True, UNKNOWN_RANGE_M),
+    (part_number("OPS999"), True, UNKNOWN_RANGE_M),
+])
+def test_the_range_assumed_follows_the_model_reported_now(admin, not_recorded, monkeypatch, change, assumed, range_m):
+    in_use = first_place(admin)
+    saved(admin, in_use, [item(RADAR, **CASE_A)])
+    reports(admin, monkeypatch, change)
+    radar = of(mounting(admin, in_use)["sensors"], RADAR)
+    assert radar["correction"]["range_assumed"] is assumed and radar["aim"]["range_m"] == range_m
 
 
 def test_mounting_without_nodered_still_works_the_aim_out(admin, not_recorded, monkeypatch):

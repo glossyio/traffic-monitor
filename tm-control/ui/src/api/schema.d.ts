@@ -1802,6 +1802,8 @@ export interface components {
             error_percent: number;
             /** Cross Percent */
             cross_percent: number;
+            /** Street Missing */
+            street_missing: string[];
         };
         /** CameraAdd */
         CameraAdd: {
@@ -1999,6 +2001,8 @@ export interface components {
             in_force: components["schemas"]["RadarInForce"] | null;
             /** Differs */
             differs: boolean | null;
+            /** Range Assumed */
+            range_assumed: boolean;
         };
         /** Credentials */
         Credentials: {
@@ -2368,6 +2372,8 @@ export interface components {
             from_m: number | null;
             /** To M */
             to_m: number | null;
+            /** Stretch M */
+            stretch_m: number | null;
             /** Angle Deg */
             angle_deg: number | null;
             /** Outside */
@@ -3006,6 +3012,8 @@ export interface components {
             cosine_outbound_deg?: number | null;
             /** Camera */
             camera: string | null;
+            /** Radar */
+            radar: string | null;
             /** Same As Camera */
             same_as_camera: boolean;
             /** Deployment Id */
