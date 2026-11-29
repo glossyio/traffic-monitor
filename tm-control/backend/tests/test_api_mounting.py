@@ -16,6 +16,7 @@ from ruamel.yaml import YAML
 from tm_control.adapters.nodered import NodeRedError
 from tm_control.core.auth import Users
 from tm_control.fake import FakeNodeRed
+from tm_control.modules.location import aim
 from tm_control.modules.location import config as location_config
 from tm_control.modules.location import reconcile
 from tm_control.modules.location.aim import UNKNOWN_RANGE_M
@@ -1255,6 +1256,29 @@ def test_a_dry_run_works_the_angles_out(admin):
     assert pair(radar) == pair(radar["correction"])  # the keys as the save would leave them
     assert radar["cosine_typed"] is False
     assert snapshot(admin, in_use) == before
+
+
+def test_a_dry_run_works_a_radars_geometry_out_once(admin, monkeypatch):
+    in_use = first_place(admin)
+    aim._worked.cache_clear()
+    scans = []
+    real = aim._scan
+
+    def counting(*args):
+        scans.append(args)
+        return real(*args)
+
+    monkeypatch.setattr(aim, "_scan", counting)
+    r = put(admin, in_use, [item(RADAR, **CASE_A)], dry_run=True)
+    assert r.status_code == 200, r.text
+    assert of(r.json()["sensors"], RADAR)["aim"] is not None
+    # the pair and the drawing share one run: one set of values, two lanes
+    assert aim._worked.cache_info().misses == 1 and len(scans) == 2
+    again = put(admin, in_use, [item(RADAR, **CASE_A)], dry_run=True)
+    assert again.status_code == 200, again.text
+    assert aim._worked.cache_info().misses == 1 and len(scans) == 2
+    assert of(again.json()["sensors"], RADAR)["aim"] == of(r.json()["sensors"], RADAR)["aim"]
+    aim._worked.cache_clear()
 
 
 def test_a_dry_run_says_what_a_save_does_to_speeds(admin):

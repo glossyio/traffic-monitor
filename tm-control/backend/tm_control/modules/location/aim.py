@@ -9,9 +9,10 @@ takes acos of more than 1: with no height or tilt, or no street, both directions
 """
 
 import math
+from functools import lru_cache
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from tm_control.modules.location.coordinates import round_half_away
 
@@ -29,6 +30,8 @@ ANGLE_MAX_DEG = 89.0
 
 
 class Street(BaseModel):
+    model_config = ConfigDict(frozen=True)  # so a street can be part of the memo's key
+
     lane_distance_m: float
     lane_width_m: float
     lanes_toward: int
@@ -185,7 +188,18 @@ def work_out(height_m: float | None, pitch_deg: float | None, road_angle_deg: fl
              range_m: float, *, street_missing: tuple[str, ...] = ()) -> Aim:
     """Each lane's stretch and angle, each direction's angle and what it does to speeds, and the advice and
     percentages for the angle into the road (items 12 and 13). `street_missing` is what the street's facts lack (the
-    function of that name), put into the answer unchanged."""
+    function of that name), put into the answer unchanged.
+
+    The scans are the slow part (a street far from the unit takes most of a second), and the pair, the drawing, and a
+    dry run sent again all ask with the same values, so the answer for each set of values is kept (the last 32, for
+    every request alike). A caller gets its own copy: changing it changes nothing kept."""
+    return _worked(height_m, pitch_deg, road_angle_deg, street, range_m, tuple(street_missing)).model_copy(deep=True)
+
+
+@lru_cache(maxsize=32)
+def _worked(height_m: float | None, pitch_deg: float | None, road_angle_deg: float, street: Street | None,
+            range_m: float, street_missing: tuple[str, ...]) -> Aim:
+    """work_out's arithmetic; the cache's own result, which no caller sees."""
     road = _clamped(road_angle_deg)
     centres = _centres(street) if street is not None else []
     fits = street is not None and height_m is not None and pitch_deg is not None
@@ -226,12 +240,12 @@ def work_out(height_m: float | None, pitch_deg: float | None, road_angle_deg: fl
                              if _all_in(height_m, pitch_deg, whole, centres, range_m)), None)
         # Steps of 0.25 m either way from the distance given, kept to 0 through 30 m (at most 121):
         # the fewest steps away first, the smaller distance on a tie.
-        moved, given = street.model_copy(), street.lane_distance_m
+        given = street.lane_distance_m
         lowest = math.ceil(-given / ADVICE_STEP_M - 1e-9)
         highest = math.floor((ADVICE_MAX_M - given) / ADVICE_STEP_M + 1e-9)
         steps = (step for step in range(lowest, highest + 1) if step != 0)
         for step in sorted(steps, key=lambda step: (abs(step), step)):
-            moved.lane_distance_m = max(given + step * ADVICE_STEP_M, 0.0)
+            moved = street.model_copy(update={"lane_distance_m": max(given + step * ADVICE_STEP_M, 0.0)})
             if _all_in(height_m, pitch_deg, road, _centres(moved), range_m):
                 advice_distance = round_half_away(moved.lane_distance_m, 2)
                 break

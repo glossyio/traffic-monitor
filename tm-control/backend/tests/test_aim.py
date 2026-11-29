@@ -282,3 +282,78 @@ def test_the_street_missing_goes_to_the_aim_as_given():
 def test_range_assumed(part, expected):
     assert aim.range_assumed(part) is expected
 
+
+
+# --- the memo: the same values are worked out once ----------------------------------------------------------------
+
+
+@pytest.fixture
+def scans(monkeypatch):
+    """The memo emptied, and a list that gets one entry for each scan along a lane's centre line."""
+    aim._worked.cache_clear()
+    seen = []
+    real = aim._scan
+
+    def counting(*args):
+        seen.append(args)
+        return real(*args)
+
+    monkeypatch.setattr(aim, "_scan", counting)
+    yield seen
+    aim._worked.cache_clear()
+
+
+def test_the_same_values_are_worked_out_once(scans):
+    first = aim.work_out(3.0, 12.0, 20.0, street(), 100.0)
+    worked = len(scans)
+    assert worked > 0
+    # an equal street and a whole number for a float make the same key
+    again = aim.work_out(3.0, 12.0, 20, street(), 100)
+    assert len(scans) == worked
+    assert again == first
+    # the street's missing facts are part of the key, and are put into the answer
+    given = aim.work_out(3.0, 12.0, 20.0, street(), 100.0, street_missing=("lanes",))
+    assert given.street_missing == ["lanes"]
+    assert aim.work_out(3.0, 12.0, 20.0, street(), 100.0).street_missing == []
+    # a street that is outside the beam runs the advice search once, not again for the next caller
+    outside = aim.work_out(3.0, 12.0, 20.0, street(distance=99.0), 60.0)
+    worked = len(scans)
+    assert aim.work_out(3.0, 12.0, 20.0, street(distance=99.0), 60.0) == outside
+    assert len(scans) == worked
+
+
+def test_another_range_is_worked_out_again(scans):
+    aim.work_out(3.0, 12.0, 20.0, street(), 100.0)
+    worked = len(scans)
+    short = aim.work_out(3.0, 12.0, 20.0, street(), 60.0)
+    assert len(scans) > worked
+    assert short.range_m == 60.0
+    worked = len(scans)
+    for changed in ((3.1, 12.0, 20.0, street()), (3.0, 12.5, 20.0, street()), (3.0, 12.0, 21.0, street()),
+                    (3.0, 12.0, 20.0, street(distance=3.0)), (3.0, 12.0, 20.0, street(side="far"))):
+        aim.work_out(*changed, 100.0)
+        assert len(scans) > worked, changed
+        worked = len(scans)
+
+
+def test_a_kept_result_cannot_be_changed(scans):
+    first = aim.work_out(3.0, 12.0, 20.0, street(), 100.0)
+    expected = first.model_dump()
+    first.toward.angle_deg = 55.0
+    first.lanes[0].angle_deg = 55.0
+    first.lanes.append(first.lanes[0])
+    first.street_missing.append("lanes")
+    first.range_m = 1.0
+    again = aim.work_out(3.0, 12.0, 20.0, street(), 100.0)
+    assert again.model_dump() == expected
+    assert again is not first and again.lanes is not first.lanes
+
+
+def test_only_the_last_32_sets_of_values_are_kept(scans):
+    for angle in range(33):
+        aim.work_out(3.0, 12.0, float(angle), street(), 100.0)
+    worked = len(scans)
+    aim.work_out(3.0, 12.0, 32.0, street(), 100.0)  # the newest is still kept
+    assert len(scans) == worked
+    aim.work_out(3.0, 12.0, 0.0, street(), 100.0)  # the oldest was let go
+    assert len(scans) > worked
