@@ -214,6 +214,15 @@ def nothing_named_in_a_log(caplog, request):
         assert not any(word in text for word in forbidden), text
 
 
+def status_check(bench):
+    from tm_control.core.checks import Context
+    from tm_control.modules.pictures.checks import reference_pictures
+
+    app = bench.app
+    [check] = reference_pictures(Context(app.settings, app.manifest, app.secrets, app.state))
+    return check
+
+
 def taker_records(caplog):
     return [record for record in caplog.records if record.name == "tm_control.modules.pictures.taker"]
 
@@ -375,6 +384,69 @@ def test_after_a_day_the_take_gives_up_and_stays(bench):
     assert len(bench.asked) == asked
     assert bench.take().gave_up is True
     assert bench.takes.due(bench.clock.boot()) == []
+
+
+def test_a_try_that_raises_gives_up_after_a_day(bench, caplog):
+    bench.answer = RuntimeError("cam_a at 45.0")
+    bench.start()
+    bench.after(WAIT)
+    assert bench.take().failing_since == 1600.0  # the raise starts the run, as a NoShot does
+    bench.after(FAILING_FOR - RETRY)
+    assert bench.take().gave_up is False
+    assert status_check(bench).status == "ok"
+    bench.after(RETRY)
+    take = bench.take()
+    assert (take.gave_up, take.failing_since) == (True, 1600.0)
+    check = status_check(bench)
+    assert check.status == "warn" and "stopped trying" in check.detail
+    assert bench.stored() == [] and bench.entries() == [] and bench.audit() == []
+    asked = len(bench.asked)
+    bench.after(RETRY)
+    assert len(bench.asked) == asked  # a take that gave up is not tried again
+    [start, *rest] = taker_records(caplog)  # the failure is noted by its class only, once
+    assert start.levelno == logging.WARNING and start.args == ("RuntimeError",)
+    assert all(record.args == ("RuntimeError",) for record in rest)
+
+
+def test_a_raise_continues_a_run_of_no_pair(bench):
+    bench.queue = ["no_picture", "unavailable", "no_picture"]
+    bench.answer = RuntimeError("cam_a")
+    bench.start()
+    bench.after(WAIT)
+    for _ in range(5):
+        bench.after(RETRY)  # three with no pair, then raises
+    assert bench.take().failing_since == 1600.0  # a raise doesn't restart the run
+    bench.after(FAILING_FOR - 5 * RETRY - RETRY)
+    assert bench.take().gave_up is False
+    bench.after(RETRY)
+    assert bench.take().gave_up is True
+
+
+def test_a_pair_after_raises_breaks_the_run(bench):
+    bench.answer = RuntimeError("cam_a")
+    bench.start()
+    bench.after(WAIT)
+    for _ in range(3):
+        bench.after(RETRY)
+    assert bench.take().failing_since == 1600.0
+    bench.answer = "clear"
+    bench.after(RETRY)
+    [picture] = bench.stored()
+    assert picture.reason == "deployed"
+    assert bench.take() is None
+
+
+def test_a_raise_after_a_pair_arrived_counts_too(bench, monkeypatch):
+    def broken(*args, **kwargs):
+        raise sqlite3.OperationalError("locked")
+
+    monkeypatch.setattr(Pictures, "add", broken)
+    bench.start()
+    bench.after(WAIT)
+    take = bench.take()
+    assert (take.failing_since, take.gave_up) == (1600.0, False)  # the pair broke no run: the store kept nothing
+    bench.after(FAILING_FOR)
+    assert bench.take().gave_up is True and bench.stored() == []
 
 
 def test_at_the_ceiling_a_take_also_gives_up_after_a_day(bench, monkeypatch):
@@ -736,6 +808,23 @@ def test_the_round_ends_with_its_window(daylight):
     assert [stored.id for stored in daylight.stored()] == [first.id]
 
 
+def test_a_raise_in_a_daylight_round_never_gives_up(daylight):
+    daylight.new_taker(failing_for=3 * RETRY)  # a round looks at most 48 times a day: a short day shows it
+    first = daylight.keep_first("unchecked")
+    daylight.answer = RuntimeError("cam_a")
+    asked = len(daylight.asked)
+    daylight.jump_to(la(10, day=11))
+    daylight.walk_to(la(13, 30, day=11))
+    assert len(daylight.asked) - asked > 6  # well past the short day, inside the window
+    take = daylight.take()
+    assert (take.reason, take.gave_up, take.failing_since) == ("daylight", False, None)
+    assert take.due == daylight.clock.boot() + RETRY  # it tries again in RETRY, as before
+    assert [stored.id for stored in daylight.stored()] == [first.id]
+    daylight.answer = "clear"
+    daylight.after(RETRY)
+    assert daylight.stored()[0].mark == "clear"
+
+
 def test_a_window_that_passed_between_two_looks_ends_the_round(daylight):
     first = daylight.keep_first("unchecked")  # 20:10
     asked = len(daylight.asked)
@@ -973,7 +1062,7 @@ def test_a_step_never_raises_and_logs_a_class_once(bench, caplog):
     assert len(records) == 1
     assert records[0].levelno == logging.WARNING and "RuntimeError" in records[0].getMessage()
     take = bench.take()
-    assert (take.due, take.failing_since, take.gave_up) == (bench.clock.boot() + RETRY, None, False)
+    assert (take.due, take.failing_since, take.gave_up) == (bench.clock.boot() + RETRY, 1600.0, False)
     bench.answer = "clear"
     bench.after(RETRY)
     records = taker_records(caplog)

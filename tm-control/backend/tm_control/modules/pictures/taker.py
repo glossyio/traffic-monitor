@@ -6,9 +6,10 @@ that is due is tried, by the spec's items 24 to 29:
 
 - It is dropped when it belongs to another power-on, its place isn't in use or isn't opted in, or the camera's entry
   is gone or off.
-- At the ceiling, or with no pair from `shoot` (a NoShot), it tries again in RETRY seconds; a first picture's take
-  gives up after FAILING_FOR of such tries in a row, and stays. A take that gave up is never tried again, but each
-  look drops it by the rule above, and an administrator's keep of that camera at that place drops it too.
+- At the ceiling, with no pair from `shoot` (a NoShot), or when the try fails with an error, it tries again in RETRY
+  seconds; a first picture's take gives up after FAILING_FOR of such tries in a row, and stays. A take that gave up
+  is never tried again, but each look drops it by the rule above, and an administrator's keep of that camera at that
+  place drops it too.
 - A first picture's pair is stored when it is clear or unchecked, and when a person has been in view for PERSON_FOR;
   else it is discarded and the take tries again in RETRY.
 - A first picture kept outside the daylight window (window.py) turns its take into a daylight round for it, in the
@@ -202,7 +203,9 @@ class Taker:
                     return None
             self._keep_first(take, shot, now, boot_id, place)
         except Exception as error:  # noqa: BLE001: left for the next look; the text could name a camera
-            self._quietly_save(take, again)
+            # A try that raises counts as one with no pair (item 24.5): the run begins here or goes on from the
+            # take's own start of it (`again` may have cleared it, if a pair came before the raise).
+            self._quietly_save(take, self._failing(replace(again, failing_since=take.failing_since), now))
             return type(error).__name__
         return None
 
