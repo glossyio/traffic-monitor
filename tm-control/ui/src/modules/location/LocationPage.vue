@@ -516,8 +516,8 @@ onMounted(() => {
         <h2 class="text-h6 mb-2">Exact locations</h2>
         <p class="text-body-1 mb-4">
           The database stores each place's location rounded to about 1 km (0.6 mi). To keep a location out of the data,
-          enter none for the place, or choose No location when you download a copy. You can save each place's exact one
-          as a list here. To download the database with the exact locations in it, go to
+          enter none for the place, or choose No location when you download a copy. You can save each place's exact
+          location as a list here. To download the database with the exact locations in it, go to
           <router-link to="/sharing" class="text-primary">Sharing</router-link>.
         </p>
         <div class="d-flex flex-wrap ga-3">

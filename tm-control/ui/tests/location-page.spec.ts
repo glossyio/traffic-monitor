@@ -192,7 +192,7 @@ describe('the Location page', () => {
       expect(note.textContent?.replace(/\s+/g, ' ').trim()).toBe(
         "The database stores each place's location rounded to about 1 km (0.6 mi). To keep a location out of the data, " +
           'enter none for the place, or choose No location when you download a copy. ' +
-          "You can save each place's exact one as a list here. To download the database with the exact locations in it, " +
+          "You can save each place's exact location as a list here. To download the database with the exact locations in it, " +
           'go to Sharing.',
       )
       expect(button(wrapper, 'Export exact locations')).toBeDefined()
