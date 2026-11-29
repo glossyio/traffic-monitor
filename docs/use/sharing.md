@@ -122,7 +122,7 @@ For Traffic Monitor's server, the page requires you to read the notice, and to t
 
 !!! info "The exact location is for you to give or keep"
 
-    The database stores the location rounded, so a shared copy of the database carries the rounded location only. The exact location leaves the device only under **Share the exact location**, or in what you save yourself: the copy of the database from [**Download your data**](#choose-the-location-in-the-copy) with **The exact location** chosen, or the file from [**Export exact locations**](location.md#export-the-exact-locations) on the Location page. You give those yourself, and nothing is sent.
+    The database stores the location rounded, and the **Download the database** button on the [Data export](../ui/database.md#download-the-database) page saves it as it is, so that file carries the rounded location only. The download on this page carries what you choose under **Location in this copy**: no location, an area that holds the device, or the exact location, which is in a copy only when you choose it. The exact location leaves the device only under **Share the exact location**, or in what you save yourself: the copy of the database from [**Download your data**](#choose-the-location-in-the-copy) with **The exact location** chosen, or the file from [**Export exact locations**](location.md#export-the-exact-locations) on the Location page. You give those yourself, and nothing is sent.
 
 ## What the server already has
 
