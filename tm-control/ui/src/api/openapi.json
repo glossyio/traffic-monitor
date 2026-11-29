@@ -1073,28 +1073,6 @@
         }
       }
     },
-    "/api/v1/surveys/database-copy": {
-      "post": {
-        "tags": [
-          "location"
-        ],
-        "summary": "Database Copy",
-        "description": "Hand Node-RED the exact locations of the places this device has been at (in use or used, with a location),\nand answer with a one-time /storefiles link to a copy of the database that holds them in a table of its own.\n\nThe control app never opens the database; Node-RED makes the copy when the link is fetched. A planned place is\nnever sent. The audit row, the log, and every message hold the count only: no coordinate, ticket, or link.",
-        "operationId": "database_copy_api_v1_surveys_database_copy_post",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DatabaseCopyOut"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/surveys/import": {
       "post": {
         "tags": [
@@ -1714,8 +1692,18 @@
           "sharing"
         ],
         "summary": "Start Download",
-        "description": "A one-time link to the whole database, for the Sharing page's Download your data card (without the exact\nlocations; with them, POST /surveys/database-copy). The audit row has no detail, and the link is in no log.",
+        "description": "A one-time link to a copy of the database that carries no location, an approximate one (an area of `size` for\neach place the device has been at that has a location), or the exact one, for the Sharing page's Download your\ndata card. The places are read after the reconcile; Node-RED is handed the copy's request first and makes the\ncopy when the link is fetched. The audit row's detail is the choice and the count of places, and the link is in no\nlog.",
         "operationId": "start_download_api_v1_sharing_download_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DownloadIn"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1723,6 +1711,81 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DownloadOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sharing/download/preview": {
+      "get": {
+        "tags": [
+          "sharing"
+        ],
+        "summary": "Preview Download",
+        "description": "The rows the copy would hold for up to three places, the one in use first, from the request POST /download\nwould post. Nothing is kept or audited.",
+        "operationId": "preview_download_api_v1_sharing_download_preview_get",
+        "parameters": [
+          {
+            "name": "location",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "none",
+                "approximate",
+                "exact"
+              ],
+              "type": "string",
+              "title": "Location"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                1,
+                2,
+                4,
+                8,
+                32
+              ],
+              "type": "integer",
+              "default": 8,
+              "title": "Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopyPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -3388,6 +3451,31 @@
         ],
         "title": "Aim"
       },
+      "AreaSize": {
+        "properties": {
+          "size": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              4,
+              8,
+              32
+            ],
+            "title": "Size"
+          },
+          "across_m": {
+            "type": "integer",
+            "title": "Across M"
+          }
+        },
+        "type": "object",
+        "required": [
+          "size",
+          "across_m"
+        ],
+        "title": "AreaSize"
+      },
       "CameraAdd": {
         "properties": {
           "frigate_camera": {
@@ -3935,6 +4023,27 @@
         "title": "ConsentOut",
         "description": "The latest row recorded for a choice and the server the upload goes to; granted false with no row."
       },
+      "CopyPreview": {
+        "properties": {
+          "tables": {
+            "items": {
+              "$ref": "#/components/schemas/PreviewTable"
+            },
+            "type": "array",
+            "title": "Tables"
+          },
+          "more_places": {
+            "type": "integer",
+            "title": "More Places"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tables",
+          "more_places"
+        ],
+        "title": "CopyPreview"
+      },
       "Corner": {
         "properties": {
           "letter": {
@@ -4044,24 +4153,6 @@
           "password"
         ],
         "title": "Credentials"
-      },
-      "DatabaseCopyOut": {
-        "properties": {
-          "url": {
-            "type": "string",
-            "title": "Url"
-          },
-          "places": {
-            "type": "integer",
-            "title": "Places"
-          }
-        },
-        "type": "object",
-        "required": [
-          "url",
-          "places"
-        ],
-        "title": "DatabaseCopyOut"
       },
       "DeployIn": {
         "properties": {
@@ -4465,15 +4556,53 @@
           "pictures": {
             "type": "integer",
             "title": "Pictures"
+          },
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/AreaSize"
+            },
+            "type": "array",
+            "title": "Areas"
           }
         },
         "type": "object",
         "required": [
           "database_bytes",
           "exact_places",
-          "pictures"
+          "pictures",
+          "areas"
         ],
         "title": "DownloadFacts"
+      },
+      "DownloadIn": {
+        "properties": {
+          "location": {
+            "type": "string",
+            "enum": [
+              "none",
+              "approximate",
+              "exact"
+            ],
+            "title": "Location"
+          },
+          "size": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              4,
+              8,
+              32
+            ],
+            "title": "Size",
+            "default": 8
+          }
+        },
+        "type": "object",
+        "required": [
+          "location"
+        ],
+        "title": "DownloadIn"
       },
       "DownloadLink": {
         "properties": {
@@ -6506,6 +6635,51 @@
           "action"
         ],
         "title": "PowerQueued"
+      },
+      "PreviewTable": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Columns"
+          },
+          "rows": {
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "columns",
+          "rows"
+        ],
+        "title": "PreviewTable"
       },
       "PreviousMounting": {
         "properties": {

@@ -8,6 +8,7 @@ Neither needs a device's secrets, manifest, or state.
 import copy
 import json
 import math
+import re
 import secrets
 import shutil
 import tempfile
@@ -600,7 +601,7 @@ class FakeNodeRed(NodeRed):
         self.settings = settings  # for the fake Frigate's detection switches; None: every camera's detection is on
         self.tracked_objects: list[dict] | None = [{"label": "car", "stationary": True}]  # what the fake Frigate tracks
         self.rows: list[dict] = []
-        self.exact_copies: dict[str, list[dict]] = {}  # ticket -> the places a database copy was asked for
+        self.copies: dict[str, dict] = {}  # ticket -> the request a database copy was asked for
         self.setup: dict | None = None  # the last setup snapshot posted
         self._setup_received_at: str | None = None
         self._lock = threading.RLock()
@@ -852,8 +853,49 @@ class FakeNodeRed(NodeRed):
                 if row["survey_id"] == survey_id:
                     row["timezone"] = zone
 
-    def keep_exact_copy(self, ticket: str, places: list[dict]) -> None:
-        self.exact_copies[ticket] = [dict(place) for place in places]
+    def keep_copy(self, ticket: str, request: dict) -> None:
+        """What the flows' "tm-internal: validate database copy" refuses is refused, naming nothing: a ticket that
+        isn't 32 lowercase hex characters, a location that isn't none, approximate, or exact, rounded_rows that isn't
+        what the location takes, or places that aren't a list of the right length of a survey id and finite
+        coordinates in range (and for approximate a whole radius from 1 to 5000), each survey id once. A request is
+        kept as the flows keep it: each place with its own keys only."""
+        from tm_control.modules.location.coordinates import SURVEY_ID
+
+        def whole(value) -> bool:  # JavaScript can't tell 340.0 from 340
+            return not isinstance(value, bool) and (isinstance(value, int) or (isinstance(value, float)
+                                                                                 and value.is_integer()))
+
+        def number(value, limit) -> bool:
+            return (not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(value)
+                    and -limit <= value <= limit)
+
+        kinds = {"none": (0, 0, (False,)), "approximate": (0, 10000, (True, False)), "exact": (1, 10000, (True,))}
+        body = request if isinstance(request, Mapping) else {}
+        location, rounded_rows, places = body.get("location"), body.get("rounded_rows"), body.get("places")
+        if not isinstance(ticket, str) or not re.fullmatch(r"[0-9a-f]{32}", ticket):
+            raise NodeRedError("bad_request", 400)
+        if not isinstance(location, str) or location not in kinds:
+            raise NodeRedError("bad_request", 400)
+        fewest, most, allowed = kinds[location]
+        if not any(rounded_rows is value for value in allowed):
+            raise NodeRedError("bad_request", 400)
+        if not isinstance(places, list) or not fewest <= len(places) <= most:
+            raise NodeRedError("bad_request", 400)
+        kept, seen = [], set()
+        for place in places:
+            if (not isinstance(place, Mapping) or not isinstance(place.get("survey_id"), str)
+                    or not SURVEY_ID.fullmatch(place["survey_id"]) or place["survey_id"] in seen
+                    or not number(place.get("lat"), 90) or not number(place.get("lon"), 180)):
+                raise NodeRedError("bad_request", 400)
+            one = {"survey_id": place["survey_id"], "lat": place["lat"], "lon": place["lon"]}
+            if location == "approximate":
+                radius = place.get("radius_m")
+                if not whole(radius) or not 1 <= radius <= 5000:
+                    raise NodeRedError("bad_request", 400)
+                one["radius_m"] = int(radius)
+            seen.add(place["survey_id"])
+            kept.append(one)
+        self.copies[ticket] = {"location": location, "rounded_rows": rounded_rows, "places": kept}
 
     def correct_heading(self, deployment_id: str, heading_deg) -> None:
         from tm_control.modules.location.coordinates import DEPLOYMENT_ID

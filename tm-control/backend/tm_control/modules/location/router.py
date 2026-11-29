@@ -5,8 +5,8 @@ place (POST), edit or delete one, deploy one (write it and its sensors' headings
 for Node-RED to start the deployments), correct a used place's location or one deployment's heading, set or clear a
 place's time zone, read and save how each sensor is mounted at the place in use (asking "Did the unit move or turn?"
 when it matters, and for a radar its aim, the two cosine angles it is sent, and waiting for it to confirm them), export
-the places with their exact coordinates and zones, start a database copy that holds them (a one-time download link;
-Node-RED makes the copy), and import planned places from CSV.
+the places with their exact coordinates and zones, and import planned places from CSV. (The database copy that holds
+them is the Sharing page's.)
 
 Every write to config.yml or the places store holds app.state.reconcile_lock, so a GET's reconcile never sees half of
 one. config.yml is written before the store, so a refused or failed save leaves both as they were. No coordinate,
@@ -23,7 +23,6 @@ import io
 import logging
 import math
 import re
-import secrets
 import time
 from datetime import datetime, timezone
 from functools import cache
@@ -37,10 +36,10 @@ from pydantic import BaseModel, Field
 
 from tm_control.adapters import network, timedate
 from tm_control.adapters.nodered import NodeRedError
-from tm_control.core.auth import DOWNLOAD_PATH, DOWNLOAD_TOKEN, Audit, User
+from tm_control.core.auth import Audit, User
 from tm_control.core.errors import ApiError
 from tm_control.core.manifest import MapInfo
-from tm_control.modules.auth.deps import client_ip, require_admin
+from tm_control.modules.auth.deps import require_admin
 from tm_control.modules.location import reconcile
 from tm_control.modules.location.access import config_error, load_config, save_config
 from tm_control.modules.location.aim import Aim, change_percent, range_for, street_of, work_out
@@ -304,11 +303,6 @@ class MountingOut(BaseModel):
     new_deployments: list[SensorKey]
     reloaded: bool | None  # after a save that starts deployments: whether Node-RED was seen to
     radar_answered: bool | None  # after a save that changed a radar's angles: whether each radar confirmed them
-
-
-class DatabaseCopyOut(BaseModel):
-    url: str  # a one-time /storefiles link to the copy
-    places: int  # how many places' exact locations the copy holds
 
 
 class ImportIn(BaseModel):
@@ -616,42 +610,6 @@ def export_places(request: Request, admin: User = Depends(require_admin)):
             "Cache-Control": "no-store",
         },
     )
-
-
-@router.post("/database-copy", response_model=DatabaseCopyOut)
-def database_copy(request: Request, response: Response, admin: User = Depends(require_admin)):
-    """Hand Node-RED the exact locations of the places this device has been at (in use or used, with a location),
-    and answer with a one-time /storefiles link to a copy of the database that holds them in a table of its own.
-
-    The control app never opens the database; Node-RED makes the copy when the link is fetched. A planned place is
-    never sent. The audit row, the log, and every message hold the count only: no coordinate, ticket, or link.
-    """
-    app_state = request.app.state
-    try:
-        reconcile.ensure(app_state, admin.id)
-    except ConfigError as error:
-        raise config_error(error) from None
-    places = [
-        {"survey_id": place.id, "lat": place.lat, "lon": place.lon} for place in Places(app_state.state).located()
-    ]
-    if not places:
-        raise ApiError(
-            409,
-            "no_exact_locations",
-            "No place this device has been at has an exact location, so a copy would hold nothing more than the "
-            "download without the box ticked.",
-        )
-    ticket = secrets.token_hex(16)
-    try:
-        app_state.nodered.keep_exact_copy(ticket, places)
-    except NodeRedError as error:
-        raise _nodered_error(error, "The copy wasn't started.") from None
-    files = f"tmdb-exact-{ticket}"
-    # Always with a token: a browser with a session never spends it, and Android's downloader, which has none, needs it.
-    token = app_state.download_grants.issue(admin, client_ip(request), files, time.monotonic())
-    Audit(app_state.state).record(admin.id, "survey.database_copy", str(len(places)))
-    response.headers["Cache-Control"] = "no-store"
-    return {"url": f"{DOWNLOAD_PATH}?files={files}&{DOWNLOAD_TOKEN}={token}", "places": len(places)}
 
 
 @router.post("/import", response_model=ImportOut)

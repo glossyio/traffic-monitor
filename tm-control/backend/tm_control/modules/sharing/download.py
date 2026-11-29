@@ -1,28 +1,74 @@
-"""The Sharing page's download card: what it shows an admin, and the link its plain download starts from.
+"""The Sharing page's download card: what it shows an admin, the copy of the database it makes a link to, and what that
+copy would hold.
 
 The size is Node-RED's (its status's database_bytes, read for the server's state already); the control app never opens
-tmdb. The count is of the places the device has been at that have an exact location, which a copy with them would hold.
-The link is made as POST /auth/download-link makes one, for the name the Dashboard's download sends and "Validate
-filenames, setup tar" takes for the whole database. Nothing here logs a link or a token.
+tmdb. The copy is made by Node-RED when the link is fetched: this module works out the copy's request (the location it
+carries and, for each place the device has been at that has one, the point or the area that holds it: the square rule
+is square.py's, and Node-RED does no geometry), posts it under a ticket, and makes the one-time link as
+POST /auth/download-link makes one, for the name `tmdb-copy-<ticket>` that "Validate filenames, setup tar" claims the
+request by. `preview` is the same request shown as the rows the copy would hold for a few places. Nothing here logs a
+coordinate, a ticket, or a link.
 """
 
+import secrets
 import time
+from typing import Annotated, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, BeforeValidator
 
 from tm_control.adapters.nodered import NodeRedError
 from tm_control.core.auth import DOWNLOAD_PATH, DOWNLOAD_TOKEN, User
 from tm_control.core.errors import ApiError
-from tm_control.modules.location.places import Places
+from tm_control.modules.location.coordinates import stored
+from tm_control.modules.location.places import Places, Survey
 from tm_control.modules.location.router import NODERED_MESSAGES
+from tm_control.modules.location.square import SIZES, across_m, area
 
-DATABASE_FILES = "/db/tmdb.sqlite"
+# The tables a copy adds (Node-RED's "write locations into the copy" creates them; a test ties the names together)
+APPROXIMATE_TABLE = "survey_approximate_location"
+EXACT_TABLE = "survey_exact_location"
+PREVIEW_PLACES = 3  # how many places the preview shows rows for
+
+Location = Literal["none", "approximate", "exact"]
+Size = Literal[1, 2, 4, 8, 32]
+
+
+def _whole_number(value):
+    """A query string's size arrives as text; a body's is a number already."""
+    return int(value) if isinstance(value, str) and value.isascii() and value.isdecimal() else value
+
+
+QuerySize = Annotated[Size, BeforeValidator(_whole_number)]  # Size, from a query string
+DEFAULT_SIZE = 8  # the size the database's own rounding names, which the card starts at
+STORED_PRECISION = 2  # the location_precision of a row stored from now on
+
+
+class AreaSize(BaseModel):
+    size: Size
+    across_m: int  # the width of the square of that size, in whole metres, at the card's latitude
 
 
 class DownloadFacts(BaseModel):
     database_bytes: int | None  # None when Node-RED didn't answer or gave anything but a whole number from 0
     exact_places: int  # the places in use or used that have both coordinates
     pictures: int  # the reference pictures kept on the device; not part of any download here
+    areas: list[AreaSize]  # the sizes' widths; empty when no place has a location
+
+
+class DownloadIn(BaseModel):
+    location: Location
+    size: Size = DEFAULT_SIZE  # matters only for an approximate location
+
+
+class PreviewTable(BaseModel):
+    name: str
+    columns: list[str]
+    rows: list[list[str | float | int | None]]
+
+
+class CopyPreview(BaseModel):
+    tables: list[PreviewTable]
+    more_places: int  # the located places past the ones shown
 
 
 def database_bytes(report: dict | None) -> int | None:
@@ -38,20 +84,82 @@ def database_bytes(report: dict | None) -> int | None:
 
 def facts(app_state, report: dict | None) -> DownloadFacts:
     # The store as it is, without the reconcile GET /surveys runs: the copy's own route runs it before it reads them.
+    located = Places(app_state.state).located()  # in use first, so the first is the place in use when it has a point
     return DownloadFacts(
         database_bytes=database_bytes(report),
-        exact_places=len(Places(app_state.state).located()),
+        exact_places=len(located),
         pictures=app_state.pictures.total()[0],
+        areas=[AreaSize(size=size, across_m=across_m(located[0].lat, size)) for size in SIZES] if located else [],
     )
 
 
-def link(app_state, admin: User, address: str) -> str:
-    """A one-time /storefiles link to the whole database, once Node-RED answers its status (so a stopped Node-RED is a
-    message on the card, not nginx's error page after the browser has left)."""
+def copy_request(places: list[Survey], location: str, size: int) -> dict:
+    """What Node-RED is asked to write into a copy: the location, whether the copy's deployment rows keep the rounded
+    location they were stored with, and the places (the ones the device has been at that have a point: see
+    Places.located). None carries no place. An approximate location carries the area of `size` that holds each point,
+    and at size 32, which is wider than the rounding, the rows are emptied. The exact one carries the points."""
+    if location == "none":
+        return {"location": "none", "rounded_rows": False, "places": []}
+    if location == "exact":
+        return {
+            "location": "exact",
+            "rounded_rows": True,
+            "places": [{"survey_id": place.id, "lat": place.lat, "lon": place.lon} for place in places],
+        }
+    held = []
+    for place in places:
+        found = area(place.lat, place.lon, size)
+        held.append({"survey_id": place.id, "lat": found.lat, "lon": found.lon, "radius_m": found.radius_m})
+    return {"location": "approximate", "rounded_rows": size != 32, "places": held}
+
+
+def preview(places: list[Survey], in_use: str | None, location: str, size: int) -> CopyPreview:
+    """The rows a copy of this kind would hold for the first few places, the one in use first: the deployment table's
+    place, location, and precision columns, and the table the copy adds, from the same request the download posts."""
+    shown = sorted(places, key=lambda place: place.id != in_use)[:PREVIEW_PLACES]  # stable: the list's order after it
+    request = copy_request(shown, location, size)
+    rows = []
+    for place in shown:
+        if request["rounded_rows"]:
+            lat, lon = stored(place.lat, place.lon)
+            rows.append([place.id, lat, lon, STORED_PRECISION])
+        else:
+            rows.append([place.id, None, None, None])
+    tables = [PreviewTable(name="deployment", columns=["survey_id", "lat", "lon", "location_precision"], rows=rows)]
+    if location != "none":
+        columns = ["survey_id", "lat", "lon", *(["radius_m"] if location == "approximate" else [])]
+        tables.append(PreviewTable(
+            name=APPROXIMATE_TABLE if location == "approximate" else EXACT_TABLE,
+            columns=columns,
+            rows=[[place[column] for column in columns] for place in request["places"]],
+        ))
+    return CopyPreview(tables=tables, more_places=len(places) - len(shown))
+
+
+def link(app_state, admin: User, address: str, body: DownloadIn) -> tuple[str, str]:
+    """A one-time /storefiles link to a copy of the database of the kind asked for, and the audit row's detail.
+
+    Node-RED is handed the copy's request first, under the ticket the link names, so a stopped or older Node-RED is a
+    message on the card, not nginx's error page after the browser has left. Nothing is made until it has taken it."""
+    places = Places(app_state.state).located()
+    if body.location == "exact" and not places:
+        raise ApiError(
+            409,
+            "no_exact_locations",
+            "No place this device has been at has a location, so a copy can't hold an exact one.",
+        )
+    ticket = secrets.token_hex(16)
     try:
-        app_state.nodered.report()
+        app_state.nodered.keep_copy(ticket, copy_request(places, body.location, body.size))
     except NodeRedError as error:
         text = NODERED_MESSAGES.get(error.code, "Node-RED answered an error.")
         raise ApiError(502, "nodered_error", f"The download wasn't started. {text}") from None
-    token = app_state.download_grants.issue(admin, address, DATABASE_FILES, time.monotonic())
-    return f"{DOWNLOAD_PATH}?files={DATABASE_FILES}&{DOWNLOAD_TOKEN}={token}"
+    files = f"tmdb-copy-{ticket}"
+    # Always with a token: a browser with a session never spends it, and Android's downloader, which has none, needs it.
+    token = app_state.download_grants.issue(admin, address, files, time.monotonic())
+    detail = {
+        "none": "none",
+        "approximate": f"approximate size={body.size} places={len(places)}",
+        "exact": f"exact places={len(places)}",
+    }[body.location]
+    return f"{DOWNLOAD_PATH}?files={files}&{DOWNLOAD_TOKEN}={token}", detail

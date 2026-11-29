@@ -1,16 +1,17 @@
-// The Download your data card: the database's size, the box for the exact locations, the question, and the two
-// requests behind one button.
+// The Download your data card: the database's size, the box for the exact locations, the question, and the one
+// request behind its button.
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { components } from '../src/api/schema'
 import * as download from '../src/components/download'
 import DownloadCard from '../src/modules/sharing/DownloadCard.vue'
 import { ADMIN, DOWNLOAD_FACTS, apiError, json, signedIn } from './fake-api'
 import { clickInDialog, dialogText, field, mountAlone } from './mount'
 
-const PLAIN = 'POST /api/v1/sharing/download'
-const EXACT = 'POST /api/v1/surveys/database-copy'
-const PLAIN_LINK = '/storefiles?files=/db/tmdb.sqlite&tm_token=abc'
-const EXACT_LINK = '/storefiles?files=tmdb-exact-0123456789abcdef0123456789abcdef&tm_token=def'
+type DownloadFacts = components['schemas']['DownloadFacts']
+
+const DOWNLOAD = 'POST /api/v1/sharing/download'
+const LINK = '/storefiles?files=tmdb-copy-0123456789abcdef0123456789abcdef&tm_token=abc'
 const BOX = "Include each place's exact location"
 
 const SUBTITLE = "Save a copy of this device's database on the computer or phone you're using. Nothing is uploaded."
@@ -22,25 +23,24 @@ const COPY_FIRST = 'The device makes a copy first, so the download can take a fe
 const WARNING =
   'This copy of the database includes the exact location of each place the device has been at. The database on this device keeps its rounded locations. Give the copy only to someone who should know where the device was.'
 const NO_MEDIA = 'The file holds no pictures or video, and no passwords or tokens.'
-// The API's own words: modules/sharing/download.py with NODERED_MESSAGES, and modules/location/router.py's 409
+// The API's own words: modules/sharing/download.py with NODERED_MESSAGES
 const NOT_STARTED = "The download wasn't started. Node-RED didn't answer."
 const NO_EXACT_LOCATIONS =
-  'No place this device has been at has an exact location, so a copy would hold nothing more than the download without the box ticked.'
+  "No place this device has been at has a location, so a copy can't hold an exact one."
 const NOTE_START =
   'The device is making a copy of the database. The download starts by itself when the copy is ready, which can take a few minutes for a large database. The file\'s name ends in '
 
 const answers = (extra: Record<string, unknown> = {}) => ({
-  [PLAIN]: { url: PLAIN_LINK },
-  [EXACT]: { url: EXACT_LINK, places: 2 },
+  [DOWNLOAD]: { url: LINK },
   ...extra,
 })
 
-function mountCard(facts: { database_bytes: number | null; exact_places: number; pictures: number } = DOWNLOAD_FACTS) {
+function mountCard(facts: DownloadFacts = DOWNLOAD_FACTS) {
   return mountAlone(DownloadCard, { facts })
 }
 
-const posts = (api: { sent: { method: string; path: string }[] }, path: string) =>
-  api.sent.filter((r) => r.method === 'POST' && r.path === path)
+const posts = (api: { sent: { method: string; path: string; body: unknown }[] }) =>
+  api.sent.filter((r) => r.method === 'POST' && r.path === '/api/v1/sharing/download')
 
 function sizeShown(wrapper: VueWrapper) {
   const label = wrapper.findAll('.text-body-2').find((d) => d.text() === 'Database size')
@@ -71,7 +71,7 @@ describe('the Download your data card', () => {
 
   it('shows no size when the device has none', () => {
     signedIn(ADMIN, answers())
-    const wrapper = mountCard({ database_bytes: null, exact_places: 2, pictures: 0 })
+    const wrapper = mountCard({ ...DOWNLOAD_FACTS, database_bytes: null })
     expect(wrapper.text()).not.toContain('Database size')
     expect(wrapper.text()).toContain(SUBTITLE)
     expect(wrapper.findAll('button').some((b) => b.text() === 'Download')).toBe(true)
@@ -101,7 +101,7 @@ describe('the Download your data card', () => {
 
     it('still says it when the database has no size', () => {
       signedIn(ADMIN, answers())
-      const wrapper = mountCard({ database_bytes: null, exact_places: 0, pictures: 1 })
+      const wrapper = mountCard({ ...DOWNLOAD_FACTS, database_bytes: null, exact_places: 0, areas: [], pictures: 1 })
       expect(stored(wrapper)).toBe('1')
       expect(wrapper.text()).toContain(LINE)
     })
@@ -128,7 +128,7 @@ describe('the Download your data card', () => {
 
   it('turns the box off and says why when no place has an exact location', () => {
     signedIn(ADMIN, answers())
-    const wrapper = mountCard({ database_bytes: 734003200, exact_places: 0, pictures: 0 })
+    const wrapper = mountCard({ ...DOWNLOAD_FACTS, exact_places: 0, areas: [] })
     expect(field(wrapper, BOX).element.disabled).toBe(true)
     expect(wrapper.text()).toContain('No place this device has been at has an exact location yet.')
     expect(wrapper.text()).not.toContain('Without it, the file holds')
@@ -160,17 +160,16 @@ describe('the Download your data card', () => {
     expect(wrapper.text()).not.toContain(NOTE_START)
   })
 
-  it('asks the Sharing API for a plain download and opens its link', async () => {
+  it('asks for an approximate copy at size 8 when the box is not ticked, and opens the link', async () => {
     const api = signedIn(ADMIN, answers())
     const open = vi.spyOn(download, 'openDownload').mockImplementation(() => {})
     const wrapper = mountCard()
     await press(wrapper, 'Download')
     await clickInDialog('Download')
-    expect(posts(api, '/api/v1/sharing/download')).toHaveLength(1)
-    expect(posts(api, '/api/v1/surveys/database-copy')).toHaveLength(0)
+    expect(posts(api).map((r) => r.body)).toEqual([{ location: 'approximate', size: 8 }])
     expect(open).toHaveBeenCalledTimes(1)
-    expect(open).toHaveBeenCalledWith(PLAIN_LINK)
-    expect(wrapper.text()).toContain(`${NOTE_START}tmdb.tar.gz.`)
+    expect(open).toHaveBeenCalledWith(LINK)
+    expect(wrapper.text()).toContain(`${NOTE_START}tmdb-approximate-locations.tar.gz.`)
   })
 
   it('shows the warning when the box is ticked', async () => {
@@ -188,17 +187,16 @@ describe('the Download your data card', () => {
     expect(api.sent.some((r) => r.method === 'POST')).toBe(false)
   })
 
-  it('asks the Location API for a download with exact locations', async () => {
+  it('asks for the exact copy when the box is ticked', async () => {
     const api = signedIn(ADMIN, answers())
     const open = vi.spyOn(download, 'openDownload').mockImplementation(() => {})
     const wrapper = mountCard()
     await field(wrapper, BOX).setValue(true)
     await press(wrapper, 'Download')
     await clickInDialog('Download')
-    expect(posts(api, '/api/v1/surveys/database-copy')).toHaveLength(1)
-    expect(posts(api, '/api/v1/sharing/download')).toHaveLength(0)
+    expect(posts(api).map((r) => r.body)).toEqual([{ location: 'exact', size: 8 }])
     expect(open).toHaveBeenCalledTimes(1)
-    expect(open).toHaveBeenCalledWith(EXACT_LINK)
+    expect(open).toHaveBeenCalledWith(LINK)
     expect(wrapper.text()).toContain(`${NOTE_START}tmdb-exact-locations.tar.gz.`)
   })
 
@@ -224,19 +222,19 @@ describe('the Download your data card', () => {
     const wrapper = mountCard()
     await press(wrapper, 'Download')
     await clickInDialog('Download')
-    await wrapper.setProps({ facts: { database_bytes: 1, exact_places: 2, pictures: 0 } })
-    expect(wrapper.text()).toContain(`${NOTE_START}tmdb.tar.gz.`)
+    await wrapper.setProps({ facts: { ...DOWNLOAD_FACTS, database_bytes: 1 } })
+    expect(wrapper.text()).toContain(`${NOTE_START}tmdb-approximate-locations.tar.gz.`)
     expect(downloadButton(wrapper).element.disabled).toBe(true)
     expect(field(wrapper, BOX).element.disabled).toBe(true)
     expect(sizeShown(wrapper)).toBe('less than 1 MB')
   })
 
   it("keeps a refused download's message when the page reads new facts", async () => {
-    signedIn(ADMIN, answers({ [PLAIN]: apiError(502, 'nodered_error', NOT_STARTED) }))
+    signedIn(ADMIN, answers({ [DOWNLOAD]: apiError(502, 'nodered_error', NOT_STARTED) }))
     const wrapper = mountCard()
     await press(wrapper, 'Download')
     await clickInDialog('Download')
-    await wrapper.setProps({ facts: { database_bytes: 1, exact_places: 2, pictures: 0 } })
+    await wrapper.setProps({ facts: { ...DOWNLOAD_FACTS, database_bytes: 1 } })
     expect(wrapper.text()).toContain(NOT_STARTED)
   })
 
@@ -244,7 +242,7 @@ describe('the Download your data card', () => {
     const api = signedIn(ADMIN, answers())
     const wrapper = mountCard()
     await field(wrapper, BOX).setValue(true)
-    await wrapper.setProps({ facts: { database_bytes: 734003200, exact_places: 0, pictures: 0 } })
+    await wrapper.setProps({ facts: { ...DOWNLOAD_FACTS, exact_places: 0, areas: [] } })
     expect(field(wrapper, BOX).element.checked).toBe(true)
     expect(field(wrapper, BOX).element.disabled).toBe(false)
     expect(wrapper.text()).toContain('No place this device has been at has an exact location yet.')
@@ -259,10 +257,10 @@ describe('the Download your data card', () => {
   })
 
   it.each([
-    ['the plain route', false, PLAIN, 502, 'nodered_error', NOT_STARTED],
-    ['the exact route', true, EXACT, 409, 'no_exact_locations', NO_EXACT_LOCATIONS],
-  ])("shows the API's message and opens nothing when the download can't start (%s)", async (_n, ticked, route, status, code, message) => {
-    const api = signedIn(ADMIN, answers({ [route]: apiError(status, code, message) }))
+    ['an approximate copy', false, 502, 'nodered_error', NOT_STARTED],
+    ['the exact copy', true, 409, 'no_exact_locations', NO_EXACT_LOCATIONS],
+  ])("shows the API's message and opens nothing when the download can't start (%s)", async (_n, ticked, status, code, message) => {
+    const api = signedIn(ADMIN, answers({ [DOWNLOAD]: apiError(status, code, message) }))
     const open = vi.spyOn(download, 'openDownload').mockImplementation(() => {})
     const wrapper = mountCard()
     if (ticked) await field(wrapper, BOX).setValue(true)
@@ -281,7 +279,7 @@ describe('the Download your data card', () => {
     let calls = 0
     signedIn(
       ADMIN,
-      answers({ [PLAIN]: () => (++calls === 1 ? apiError(502, 'nodered_error', NOT_STARTED) : json(200, { url: PLAIN_LINK })) }),
+      answers({ [DOWNLOAD]: () => (++calls === 1 ? apiError(502, 'nodered_error', NOT_STARTED) : json(200, { url: LINK })) }),
     )
     const open = vi.spyOn(download, 'openDownload').mockImplementation(() => {})
     const wrapper = mountCard()
@@ -291,7 +289,7 @@ describe('the Download your data card', () => {
     await press(wrapper, 'Download')
     await clickInDialog('Download')
     expect(wrapper.text()).not.toContain(NOT_STARTED)
-    expect(open).toHaveBeenCalledWith(PLAIN_LINK)
+    expect(open).toHaveBeenCalledWith(LINK)
     expect(wrapper.text()).toContain(NOTE_START)
   })
 })

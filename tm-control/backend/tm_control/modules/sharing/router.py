@@ -7,8 +7,10 @@ choices: under app.state.reconcile_lock, the store first follows config.yml (so 
 is what the save is judged against), then config.yml is written (the thingsboard: and sharing: blocks) and the
 consent rows second, so a refused save records nothing; should the rows fail, the follow step writes the file back to
 what the store holds. POST /reviewed clears the review an upload found on asks for. For an admin, GET and PUT also
-carry `download` (the download card's facts), and POST /download makes the plain database's one-time link
-(download.py).
+carry `download` (the download card's facts). POST /download (admins) takes the location a copy of the database
+carries (none, an approximate area of one of five sizes, or the exact one), hands Node-RED the copy's request under a
+ticket, and answers a one-time link to it; GET /download/preview answers the rows such a copy would hold for a few
+places. Both read the places after the reconcile that GET /surveys runs (download.py).
 
 No host, token, or notice version is logged, audited, or put in an error message: audit rows name the fields that
 changed, never a value.
@@ -28,8 +30,10 @@ from tm_control.core.errors import ApiError
 from tm_control.core.secrets import THINGSBOARD_ACCESS_TOKEN
 from tm_control.modules import Module
 from tm_control.modules.auth.deps import client_ip, current_user, require_admin
+from tm_control.modules.location import reconcile
 from tm_control.modules.location.access import config_error, load_config, save_config
 from tm_control.modules.location.config import ConfigError, Upload
+from tm_control.modules.location.places import Places
 from tm_control.modules.secrets.router import SecretState, secret_state
 from tm_control.modules.sharing import download, follow
 from tm_control.modules.sharing.consents import (
@@ -41,7 +45,14 @@ from tm_control.modules.sharing.consents import (
     normalize_host,
     target_key,
 )
-from tm_control.modules.sharing.download import DownloadFacts
+from tm_control.modules.sharing.download import (
+    DEFAULT_SIZE,
+    CopyPreview,
+    DownloadFacts,
+    DownloadIn,
+    Location,
+    QuerySize,
+)
 from tm_control.modules.sharing.server import ServerStatus, server_status
 
 router = APIRouter(prefix="/sharing", tags=["sharing"])
@@ -366,14 +377,42 @@ def save_sharing(body: SharingIn, request: Request, admin: User = Depends(requir
 
 
 @router.post("/download", response_model=DownloadOut)
-def start_download(request: Request, response: Response, admin: User = Depends(require_admin)):
-    """A one-time link to the whole database, for the Sharing page's Download your data card (without the exact
-    locations; with them, POST /surveys/database-copy). The audit row has no detail, and the link is in no log."""
+def start_download(body: DownloadIn, request: Request, response: Response, admin: User = Depends(require_admin)):
+    """A one-time link to a copy of the database that carries no location, an approximate one (an area of `size` for
+    each place the device has been at that has a location), or the exact one, for the Sharing page's Download your
+    data card. The places are read after the reconcile; Node-RED is handed the copy's request first and makes the
+    copy when the link is fetched. The audit row's detail is the choice and the count of places, and the link is in no
+    log."""
     app_state = request.app.state
-    url = download.link(app_state, admin, client_ip(request))
-    Audit(app_state.state).record(admin.id, "sharing.download")
+    try:
+        reconcile.ensure(app_state, admin.id)
+    except ConfigError as error:
+        raise config_error(error) from None
+    url, detail = download.link(app_state, admin, client_ip(request), body)
+    Audit(app_state.state).record(admin.id, "sharing.download", detail)
     response.headers["Cache-Control"] = "no-store"
     return {"url": url}
+
+
+@router.get("/download/preview", response_model=CopyPreview)
+def preview_download(
+    request: Request,
+    response: Response,
+    location: Location,
+    size: QuerySize = DEFAULT_SIZE,
+    admin: User = Depends(require_admin),
+):
+    """The rows the copy would hold for up to three places, the one in use first, from the request POST /download
+    would post. Nothing is kept or audited."""
+    app_state = request.app.state
+    try:
+        reconcile.ensure(app_state, admin.id)
+    except ConfigError as error:
+        raise config_error(error) from None
+    places = Places(app_state.state)
+    in_use = places.in_use()
+    response.headers["Cache-Control"] = "no-store"
+    return download.preview(places.located(), in_use.id if in_use else None, location, size)
 
 
 @router.post("/reviewed", status_code=204, response_class=Response)

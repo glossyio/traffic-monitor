@@ -22,7 +22,10 @@ from tm_control.modules.setup_history import snapshot  # noqa: E402  (needs tm-c
 from tm_control.modules.location import mounting  # noqa: E402
 from tm_control.modules.location.coordinates import read_heading  # noqa: E402
 from tm_control.modules.location.zones import read_zone  # noqa: E402
-from tm_control.modules.sharing.download import DATABASE_FILES  # noqa: E402
+from tm_control.adapters.nodered import NodeRedError  # noqa: E402
+from tm_control.fake import FakeNodeRed  # noqa: E402
+from tm_control.modules.location.places import Survey  # noqa: E402
+from tm_control.modules.sharing.download import APPROXIMATE_TABLE, EXACT_TABLE, copy_request, preview  # noqa: E402
 
 FLOWS = Path(__file__).resolve().parents[2] / "container" / "node-red-tm" / "data" / "flows.json"
 needs_node = needs("node")
@@ -56,16 +59,6 @@ def test_database_download_tars_a_copy():
     assert "VACUUM INTO" in one("copy database first?")["func"]
     assert set(one("catch database copy")["scope"]) == {copy["id"], one("copy database first?")["id"],
                                                         one("write locations into the copy")["id"]}
-
-
-def test_the_control_app_names_the_database_as_the_download_flow_does():
-    """The plain database download's link is for the name "Validate filenames, setup tar" takes for the whole database,
-    and that name is the file the status reports the size of."""
-    flows = json.loads(FLOWS.read_text())
-    [validate] = [node for node in flows if node.get("name") == "Validate filenames, setup tar"]
-    assert f'files == "{DATABASE_FILES}"' in validate["func"]
-    env = (FLOWS.parents[1] / "node-red-tm.env.j2").read_text().splitlines()
-    assert f"TM_DATABASE_PATH_TMDB={DATABASE_FILES}" in env
 
 
 def test_download_names_cannot_become_tar_options():
@@ -2925,14 +2918,14 @@ def copy_validator():
     return named(json.loads(FLOWS.read_text()), COPY_VALIDATOR)
 
 
-@needs_node
-@pytest.mark.parametrize("body, detail", [
+COPY_CASES = [
     (NONE_BODY, None),
     (APPROXIMATE_BODY, None),
     ({**APPROXIMATE_BODY, "rounded_rows": False}, None),
     ({**APPROXIMATE_BODY, "places": []}, None),
     ({**APPROXIMATE_BODY, "places": [{**AREA_PLACE, "radius_m": 1}]}, None),
     ({**APPROXIMATE_BODY, "places": [{**AREA_PLACE, "radius_m": 5000}]}, None),
+    ({**APPROXIMATE_BODY, "places": [{**AREA_PLACE, "radius_m": 340.0}]}, None),  # JSON can't tell 340.0 from 340
     (EXACT_BODY, None),
     ({**EXACT_BODY, "ticket": TICKET.upper()}, "ticket"),
     ({**EXACT_BODY, "ticket": TICKET[:-1]}, "ticket"),
@@ -2948,6 +2941,7 @@ def copy_validator():
     ({**APPROXIMATE_BODY, "places": [{**AREA_PLACE, "radius_m": 5001}]}, "places"),
     ({**APPROXIMATE_BODY, "places": [{**AREA_PLACE, "radius_m": 1.5}]}, "places"),
     ({**APPROXIMATE_BODY, "places": [{**AREA_PLACE, "radius_m": "340"}]}, "places"),
+    ({**APPROXIMATE_BODY, "places": [{**AREA_PLACE, "radius_m": True}]}, "places"),
     ({**APPROXIMATE_BODY, "places": [PLACE]}, "places"),
     ({key: value for key, value in APPROXIMATE_BODY.items() if key != "rounded_rows"}, "rounded_rows"),
     ({**APPROXIMATE_BODY, "rounded_rows": "false"}, "rounded_rows"),
@@ -2963,7 +2957,11 @@ def copy_validator():
     ({**EXACT_BODY, "places": [{**PLACE, "lon": -180.5}]}, "places"),
     ({**EXACT_BODY, "places": [{**PLACE, "survey_id": "x' OR 1=1"}]}, "places"),
     ({**EXACT_BODY, "places": [{**PLACE, "survey_id": "3F9A1C2E-si"}]}, "places"),
-])
+]
+
+
+@needs_node
+@pytest.mark.parametrize("body, detail", COPY_CASES)
 def test_copy_request_is_validated(body, detail):
     [step] = run_functions([(copy_validator(), copy_msg(body))])["results"]
     passed, refused = step["result"]
@@ -9085,6 +9083,61 @@ def test_no_copy_node_holds_the_squares_rule():
         code = by_id[node_id].get("func", "")
         for rule in ("1250", "111320", "Math.cos"):
             assert rule not in code, (by_id[node_id].get("name"), rule)
+
+
+def test_the_control_app_names_the_copys_tables_as_the_writer_does():
+    """The Sharing page's preview names the table a copy adds; the writer is what creates it."""
+    code = writer_node()["func"]
+    assert f"CREATE TABLE {APPROXIMATE_TABLE} (" in code and f"CREATE TABLE {EXACT_TABLE} (" in code
+
+
+DOCS_POINT = Survey(id="3f9a1c2e-si", description=None, lat=45.52252, lon=-122.6912, status="used", source="ui",
+                    created_at="", updated_at="", headings=[], timezone=None)
+CHOICES = [("none", 8), ("approximate", 1), ("approximate", 2), ("approximate", 4), ("approximate", 8),
+           ("approximate", 32), ("exact", 8)]
+
+
+@needs_node
+@needs_node_sqlite
+@pytest.mark.parametrize("location, size", CHOICES)
+def test_the_preview_shows_what_the_writer_writes(tmp_path, location, size):
+    """The request the control app posts is run through the validator and the writer on a copy whose row is stored
+    as the database stores the docs' point; what the copy holds is what the preview says."""
+    request = copy_request([DOCS_POINT], location, size)
+    [step] = run_functions([(copy_validator(), copy_msg({"ticket": TICKET, **request}))])["results"]
+    handed_on = step["result"][0]["databaseCopy"]
+    files = make_copy_files(tmp_path, [("1-00000001-d", DOCS_POINT.id, 45.52, -122.69, 2)])
+    step, _ = run_writer(files, {key: handed_on[key] for key in ("location", "rounded_rows", "places")})
+    assert step["logged"] == []
+    copy = copy_of(files, location)
+    shown = preview([DOCS_POINT], DOCS_POINT.id, location, size)
+    held = {table.name: table for table in shown.tables}
+    deployment = held["deployment"]
+    assert query(copy, f"SELECT {', '.join(deployment.columns)} FROM deployment ORDER BY id") == [
+        tuple(row) for row in deployment.rows]
+    added = [table for table in shown.tables if table.name != "deployment"]
+    assert [table.name for table in added] == [name for name in (APPROXIMATE_TABLE, EXACT_TABLE)
+                                              if name in tables(copy)]
+    for table in added:
+        assert [row[1] for row in query(copy, f"PRAGMA table_info({table.name})")] == table.columns
+        assert query(copy, f"SELECT * FROM {table.name} ORDER BY survey_id") == [tuple(row) for row in table.rows]
+    assert shown.more_places == 0
+
+
+@pytest.mark.parametrize("body, detail", [case for case in COPY_CASES if isinstance(case[0], dict)])
+def test_the_fake_refuses_what_the_validator_refuses(body, detail):
+    """FakeNodeRed.keep_copy takes the ticket and the rest of the body, and answers as the validator does: 400 for
+    every refused body, nothing kept; the accepted ones are kept."""
+    fake = FakeNodeRed("/nonexistent/config.yml")
+    request = {key: value for key, value in body.items() if key != "ticket"}
+    if detail is None:
+        fake.keep_copy(body["ticket"], request)
+        assert list(fake.copies) == [body["ticket"]]
+        return
+    with pytest.raises(NodeRedError) as raised:
+        fake.keep_copy(body.get("ticket"), request)
+    assert (raised.value.code, raised.value.status) == ("bad_request", 400)
+    assert fake.copies == {}
 
 
 def test_only_the_copy_writer_opens_a_database_itself():

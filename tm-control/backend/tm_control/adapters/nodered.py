@@ -172,9 +172,10 @@ class NodeRed:
             raise NodeRedError("unexpected")
         return [{"label": one["label"], "stationary": one["stationary"]} for one in objects]
 
-    def keep_exact_copy(self, ticket: str, places: list[dict]) -> None:
-        """Hand Node-RED the exact locations of places for one database copy, under a ticket it keeps for ten minutes."""
-        self._call("POST", "/database/exact-copy", body={"ticket": ticket, "places": places})
+    def keep_copy(self, ticket: str, request: dict) -> None:
+        """Hand Node-RED the request for one database copy (its location, whether the deployment rows keep their
+        rounded location, and the places' points or areas), under a ticket it keeps for ten minutes."""
+        self._call("POST", "/database/copy", body={"ticket": ticket, **request})
 
     def post_setup(self, body: dict) -> None:
         """Hand Node-RED a setup snapshot (the control app's setup history); it answers 200 with {"changed": n}, the number of rows it opened."""

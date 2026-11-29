@@ -1,9 +1,9 @@
 <!--
   The Download your data card at the top of the Sharing page, for admins: the database's size, a box for the exact
-  locations, and one Download button. The button asks first, in a question that says what the file holds. Unticked, it
-  asks POST /sharing/download for a link to the database as it is stored (rounded locations); ticked, it asks
-  POST /surveys/database-copy for the copy that holds the exact locations. Either answer is a link, which the browser
-  opens (openDownload) and the device then makes the copy, which can take minutes.
+  locations, and one Download button. The button asks first, in a question that says what the file holds. Either way
+  it asks POST /sharing/download, for an approximate copy at size 8 (the database's own rounding) unticked and the
+  exact one ticked. The answer is a link, which the browser opens (openDownload) and the device then makes the copy,
+  which can take minutes.
   The tick, the error, and "started" are this card's own state: the page reads its state again after a save and after
   "I've reviewed this", and a new `facts` changes none of them. Once a download has started, Download and the box stay
   off until the page is reloaded, because each download makes a full copy of the database on the device.
@@ -45,7 +45,7 @@ const exact = ref(false) // unticked whenever the page opens
 const asking = ref(false)
 const sending = ref(false)
 const error = ref('')
-const started = ref<'' | 'plain' | 'exact'>('') // set once the request is answered; stays set until the page is reloaded
+const started = ref<'' | 'approximate' | 'exact'>('') // set once the request is answered; stays set until the page is reloaded
 
 const canTick = computed(() => props.facts.exact_places > 0)
 // The stored reference pictures are counted here and said to be outside this download: they are downloaded or deleted,
@@ -60,18 +60,18 @@ const items = computed(() => [
     ? [{ label: 'Reference pictures stored', value: String(props.facts.pictures), note: PICTURES_NOTE }]
     : []),
 ])
-const fileName = computed(() => (started.value === 'exact' ? 'tmdb-exact-locations.tar.gz' : 'tmdb.tar.gz'))
+const fileName = computed(() => `tmdb-${started.value}-locations.tar.gz`)
 
 async function download() {
   const withExact = exact.value
   sending.value = true
   error.value = ''
   try {
-    const { data } = withExact
-      ? await api.POST('/api/v1/surveys/database-copy')
-      : await api.POST('/api/v1/sharing/download')
+    const { data } = await api.POST('/api/v1/sharing/download', {
+      body: { location: withExact ? 'exact' : 'approximate', size: 8 },
+    })
     openDownload(data!.url)
-    started.value = withExact ? 'exact' : 'plain'
+    started.value = withExact ? 'exact' : 'approximate'
   } catch (caught) {
     error.value = messageOf(caught)
   } finally {

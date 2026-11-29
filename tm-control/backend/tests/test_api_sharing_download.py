@@ -1,8 +1,10 @@
-"""The Sharing page's download card, API side: GET /sharing's `download` (the database's size from Node-RED's status
-and how many places have an exact location) and POST /sharing/download (a one-time link to the plain database).
+"""The Sharing page's download card, API side: GET /sharing's `download` (the database's size from Node-RED's status,
+how many places have an exact location, and the widths of the area sizes), POST /sharing/download (a one-time link to
+a copy of the database that carries no location, an approximate one, or the exact one) and GET /sharing/download/preview
+(the rows such a copy would hold).
 
-claimed_client runs in fake mode: its Node-RED is fake.FakeNodeRed, whose status reports FakeNodeRed.DATABASE_BYTES.
-No link, token, or coordinate reaches a log line or an audit row.
+claimed_client runs in fake mode: its Node-RED is fake.FakeNodeRed, whose status reports FakeNodeRed.DATABASE_BYTES and
+which keeps the copy's request under its ticket. No link, token, ticket, or coordinate reaches a log line or an audit row.
 """
 
 import json
@@ -10,6 +12,7 @@ import logging
 import re
 import sqlite3
 from pathlib import Path
+from typing import get_args
 
 import pytest
 from fastapi.testclient import TestClient
@@ -19,7 +22,16 @@ from tm_control.core.auth import Users
 from tm_control.fake import FakeNodeRed
 from tm_control.modules.location.places import Places
 from tm_control.modules.location.router import NODERED_MESSAGES
-from tm_control.modules.sharing.download import database_bytes
+from tm_control.modules.location.square import SIZES, across_m
+from tm_control.modules.sharing.download import (
+    APPROXIMATE_TABLE,
+    EXACT_TABLE,
+    PREVIEW_PLACES,
+    Size,
+    copy_request,
+    database_bytes,
+    preview,
+)
 
 BASE = "http://tm-test.local"
 ORIGIN = {"Origin": BASE}
@@ -27,7 +39,8 @@ JSON_HEADERS = {**ORIGIN, "Content-Type": "application/json"}  # the cross-site 
 ADMIN = ("admin", "correct horse 1")
 VIEWER = ("viewer", "viewer pass 1")
 URL = "/api/v1/sharing/download"
-LINK = re.compile(r"^/storefiles\?files=/db/tmdb\.sqlite&tm_token=([A-Za-z0-9_-]+)$")
+PREVIEW = f"{URL}/preview"
+LINK = re.compile(r"^/storefiles\?files=tmdb-copy-([0-9a-f]{32})&tm_token=([A-Za-z0-9_-]+)$")
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
@@ -69,6 +82,19 @@ def unreachable(*args):
     raise NodeRedError("unreachable")
 
 
+def widths(latitude: float) -> list[dict]:
+    return [{"size": size, "across_m": across_m(latitude, size)} for size in SIZES]
+
+
+def used_place(client, survey_id, lat=None, lon=None, status="used"):
+    return Places(client.app.state.state).create(survey_id, None, lat, lon, [], "ui", status, None)
+
+
+def unlocate(client, survey_id):
+    with sqlite3.connect(client.app.state.state.path) as con:
+        con.execute("UPDATE surveys SET lat = NULL, lon = NULL WHERE id = ?", (survey_id,))
+
+
 # What GET and PUT /sharing say
 
 
@@ -80,21 +106,50 @@ def test_an_admin_gets_the_size_and_the_count(admin):
     locate_in_use(admin)
     Places(admin.app.state.state).create("aaaaaaaa-si", None, None, None, [], "ui", "used", None)  # no location
     assert sharing(admin)["download"] == {
-        "database_bytes": FakeNodeRed.DATABASE_BYTES, "exact_places": 1, "pictures": 0}
+        "database_bytes": FakeNodeRed.DATABASE_BYTES, "exact_places": 1, "pictures": 0, "areas": widths(45.52252)}
+
+
+def leave_no_located_place(client) -> None:
+    """The place in use has no location, the first place is used and has none either, and a located one is only
+    planned: the unit has been at no place that has a location (a new unit, or one whose places were never given one)."""
+    in_use = client.get("/api/v1/surveys").json()["in_use"]
+    created = client.post("/api/v1/surveys", json={"description": None, "lat": None, "lon": None, "headings": []},
+                          headers=ORIGIN)
+    assert created.status_code == 201, created.text
+    r = client.post(f"/api/v1/surveys/{created.json()['id']}/deploy", json={"headings": []}, headers=ORIGIN)
+    assert r.status_code == 200, r.text  # in use with no location; the first place is used now
+    unlocate(client, in_use)
+    client.post("/api/v1/surveys", json={"description": None, "lat": 45.0, "lon": -122.0, "headings": []},
+                headers=ORIGIN)  # located, but planned
 
 
 def test_an_admin_on_a_unit_with_no_located_place_gets_a_count_of_zero(admin):
-    in_use = admin.get("/api/v1/surveys").json()["in_use"]
-    created = admin.post("/api/v1/surveys", json={"description": None, "lat": None, "lon": None, "headings": []},
-                         headers=ORIGIN)
-    assert created.status_code == 201, created.text
-    r = admin.post(f"/api/v1/surveys/{created.json()['id']}/deploy", json={"headings": []}, headers=ORIGIN)
-    assert r.status_code == 200, r.text  # in use with no location; the first place is used now
-    with sqlite3.connect(admin.app.state.state.path) as con:
-        con.execute("UPDATE surveys SET lat = NULL, lon = NULL WHERE id = ?", (in_use,))
-    admin.post("/api/v1/surveys", json={"description": None, "lat": 45.0, "lon": -122.0, "headings": []},
-               headers=ORIGIN)  # located, but planned
+    leave_no_located_place(admin)
     assert sharing(admin)["download"]["exact_places"] == 0
+
+
+def test_an_admin_gets_the_sizes_widths(admin):
+    in_use = admin.get("/api/v1/surveys").json()["in_use"]
+    area = sharing(admin)["download"]["areas"]  # the place in use is at the fixtures' 45.0, -122.0
+    assert [(one["size"], one["across_m"]) for one in area] == [(1, 172), (2, 342), (4, 682), (8, 1364), (32, 5454)]
+    # the place in use has no location: the first place the device has been at that has one gives the latitude
+    unlocate(admin, in_use)
+    used_place(admin, "aaaaaaaa-si", 60.0, 10.0)
+    area = sharing(admin)["download"]["areas"]
+    assert area == widths(60.0) and area != widths(45.0)
+    # the place in use, when it has a location, wins over a used one
+    used_place(admin, "cccccccc-si", 10.0, 10.0, "planned")
+    Places(admin.app.state.state).set_point(in_use, 45.0, -122.0)
+    assert sharing(admin)["download"]["areas"] == widths(45.0)
+
+
+def test_a_unit_with_no_located_place_has_no_sizes(admin):
+    leave_no_located_place(admin)
+    assert sharing(admin)["download"]["areas"] == []
+
+
+def test_a_viewer_gets_no_sizes(viewer):
+    assert sharing(viewer)["download"] is None
 
 
 def test_the_facts_hold_the_pictures_on_the_device(admin):
@@ -114,14 +169,15 @@ def test_the_put_answers_with_the_facts_too(admin):
     }
     r = admin.put("/api/v1/sharing", json=body, headers=ORIGIN)
     assert r.status_code == 200, r.text
-    assert r.json()["download"] == {"database_bytes": FakeNodeRed.DATABASE_BYTES, "exact_places": 1, "pictures": 0}
+    assert r.json()["download"] == {
+        "database_bytes": FakeNodeRed.DATABASE_BYTES, "exact_places": 1, "pictures": 0, "areas": widths(45.52252)}
 
 
 def test_the_size_is_none_when_node_red_does_not_answer(admin, monkeypatch):
     locate_in_use(admin)
     monkeypatch.setattr(admin.app.state.nodered, "report", unreachable)
     body = sharing(admin)
-    assert body["download"] == {"database_bytes": None, "exact_places": 1, "pictures": 0}
+    assert body["download"] == {"database_bytes": None, "exact_places": 1, "pictures": 0, "areas": widths(45.52252)}
     assert body["server"]["state"] == "unknown"
 
 
@@ -151,31 +207,161 @@ def test_database_bytes_reads_only_a_whole_number(report, expected):
 # POST /sharing/download
 
 
-def test_download_is_admin_only(claimed_client, login):
-    before = audit_rows(claimed_client)
-    assert claimed_client.post(URL, headers=JSON_HEADERS).status_code == 401
-    assert audit_rows(claimed_client) == before
+APPROXIMATE_8 = {"location": "approximate", "size": 8}
+CHOICES = [
+    pytest.param({"location": "none"}, "none", id="none"),
+    pytest.param({"location": "approximate"}, "approximate size=8 places=1", id="approximate-default-size"),
+    pytest.param({"location": "approximate", "size": 1}, "approximate size=1 places=1", id="approximate-1"),
+    pytest.param({"location": "approximate", "size": 4}, "approximate size=4 places=1", id="approximate-4"),
+    pytest.param({"location": "approximate", "size": 32}, "approximate size=32 places=1", id="approximate-32"),
+    pytest.param({"location": "exact"}, "exact places=1", id="exact"),
+]
+
+
+def request_kept(client, ticket: str) -> dict:
+    return client.app.state.nodered.copies[ticket]
+
+
+def located(client):
+    return Places(client.app.state.state).located()
+
+
+def test_the_sizes_the_routes_take_are_the_squares_sizes():
+    assert get_args(Size) == SIZES
+
+
+def test_copy_request_for_each_choice(admin):
+    in_use = locate_in_use(admin)  # the docs' example point, 45.52252, -122.6912
+    used_place(admin, "aaaaaaaa-si")  # used, no location
+    used_place(admin, "bbbbbbbb-si", 45.0, -122.0, "planned")  # located, never been at
+    places = located(admin)
+    assert copy_request(places, "none", 8) == {"location": "none", "rounded_rows": False, "places": []}
+    assert copy_request(places, "approximate", 4) == {
+        "location": "approximate", "rounded_rows": True,
+        "places": [{"survey_id": in_use, "lat": 45.5225, "lon": -122.6925, "radius_m": 340}],
+    }
+    assert copy_request(places, "approximate", 8)["places"] == [
+        {"survey_id": in_use, "lat": 45.52, "lon": -122.69, "radius_m": 680}]
+    wide = copy_request(places, "approximate", 32)
+    assert wide["rounded_rows"] is False
+    assert wide["places"] == [{"survey_id": in_use, "lat": 45.535, "lon": -122.695, "radius_m": 2719}]
+    assert copy_request(places, "exact", 8) == {
+        "location": "exact", "rounded_rows": True,
+        "places": [{"survey_id": in_use, "lat": 45.52252, "lon": -122.6912}],
+    }
+    for size in SIZES:  # a planned place is in none of them
+        for choice in ("none", "approximate", "exact"):
+            assert "bbbbbbbb-si" not in str(copy_request(places, choice, size))
+
+
+@pytest.mark.parametrize("body, detail", CHOICES)
+def test_download_posts_the_request_and_answers_a_link(admin, body, detail):
+    locate_in_use(admin)
+    rows, grants = audit_rows(admin), len(admin.app.state.download_grants)
+    r = admin.post(URL, json=body, headers=JSON_HEADERS)
+    assert r.status_code == 200, r.text
+    assert r.headers["cache-control"] == "no-store"
+    found = LINK.match(r.json()["url"])
+    assert found, r.json()
+    ticket = found.group(1)
+    assert list(admin.app.state.nodered.copies) == [ticket]
+    assert request_kept(admin, ticket) == copy_request(located(admin), body["location"], body.get("size", 8))
+    assert len(admin.app.state.download_grants) == grants + 1
+    assert audit_rows(admin) == [*rows, ("sharing.download", detail)]
+
+
+def test_each_download_has_its_own_ticket(admin):
+    locate_in_use(admin)
+    first = admin.post(URL, json=APPROXIMATE_8, headers=JSON_HEADERS).json()["url"]
+    second = admin.post(URL, json=APPROXIMATE_8, headers=JSON_HEADERS).json()["url"]
+    assert LINK.match(first).group(1) != LINK.match(second).group(1)
+    assert len(admin.app.state.nodered.copies) == 2
+
+
+def test_the_audit_detail_counts_every_located_place(admin):
+    locate_in_use(admin)
+    used_place(admin, "aaaaaaaa-si", 45.0, -122.0)
+    used_place(admin, "bbbbbbbb-si")  # no location
+    used_place(admin, "cccccccc-si", 46.0, -122.0, "planned")
+    admin.post(URL, json={"location": "exact"}, headers=JSON_HEADERS)
+    admin.post(URL, json={"location": "approximate", "size": 2}, headers=JSON_HEADERS)
+    details = [detail for action, detail in audit_rows(admin) if action == "sharing.download"]
+    assert details == ["exact places=2", "approximate size=2 places=2"]
+
+
+def test_an_approximate_copy_with_no_located_place_is_the_database_as_it_is(admin):
+    leave_no_located_place(admin)
+    r = admin.post(URL, json=APPROXIMATE_8, headers=JSON_HEADERS)
+    assert r.status_code == 200, r.text
+    ticket = LINK.match(r.json()["url"]).group(1)
+    assert request_kept(admin, ticket) == {"location": "approximate", "rounded_rows": True, "places": []}
+    assert ("sharing.download", "approximate size=8 places=0") in audit_rows(admin)
+
+
+def test_an_exact_copy_needs_a_located_place(admin):
+    leave_no_located_place(admin)
+    rows, grants = audit_rows(admin), len(admin.app.state.download_grants)
+    r = admin.post(URL, json={"location": "exact"}, headers=JSON_HEADERS)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "no_exact_locations"
+    assert r.json()["error"]["message"] == (
+        "No place this device has been at has a location, so a copy can't hold an exact one.")
+    assert admin.app.state.nodered.copies == {}
+    assert len(admin.app.state.download_grants) == grants
+    assert audit_rows(admin) == rows
+
+
+@pytest.mark.parametrize(
+    "body",
+    [None, {}, {"location": "rounded"}, {"location": "approximate", "size": 3}, {"location": "exact", "size": "big"},
+     {"size": 8}],
+)
+def test_download_refuses_a_body_it_does_not_know(admin, body):
+    locate_in_use(admin)
+    rows, grants = audit_rows(admin), len(admin.app.state.download_grants)
+    r = admin.post(URL, json=body, headers=JSON_HEADERS) if body is not None else admin.post(URL, headers=JSON_HEADERS)
+    assert r.status_code == 422
+    assert admin.app.state.nodered.copies == {}
+    assert len(admin.app.state.download_grants) == grants
+    assert audit_rows(admin) == rows
+
+
+@pytest.mark.parametrize("error", [NodeRedError("unreachable"), NodeRedError("refused", 401),
+                                   NodeRedError("unexpected", 404)])
+def test_download_makes_no_link_when_node_red_refuses_the_request(admin, monkeypatch, error):
+    """A 404 is older flows, which don't know the route yet (an update in progress)."""
+    locate_in_use(admin)
+
+    def failing(*args):
+        raise error
+
+    monkeypatch.setattr(admin.app.state.nodered, "keep_copy", failing)
+    rows = audit_rows(admin)
+    r = admin.post(URL, json=APPROXIMATE_8, headers=JSON_HEADERS)
+    assert r.status_code == 502 and r.json()["error"]["code"] == "nodered_error"
+    assert r.json()["error"]["message"] == (
+        f"The download wasn't started. {NODERED_MESSAGES.get(error.code, 'Node-RED answered an error.')}")
+    assert len(admin.app.state.download_grants) == 0
+    assert audit_rows(admin) == rows
+
+
+def test_download_and_preview_are_admin_only(claimed_client, login):
+    for method, url, kwargs in (("post", URL, {"json": APPROXIMATE_8}),
+                                ("get", PREVIEW, {"params": {"location": "none"}})):
+        assert getattr(claimed_client, method)(url, headers=JSON_HEADERS, **kwargs).status_code == 401
     Users(claimed_client.app.state.state).create(*VIEWER, "viewer")
     login(claimed_client, *VIEWER)
     before = audit_rows(claimed_client)
-    assert claimed_client.post(URL, headers=JSON_HEADERS).status_code == 403
+    for method, url, kwargs in (("post", URL, {"json": APPROXIMATE_8}),
+                                ("get", PREVIEW, {"params": {"location": "none"}})):
+        assert getattr(claimed_client, method)(url, headers=JSON_HEADERS, **kwargs).status_code == 403
+    assert claimed_client.app.state.nodered.copies == {}
     assert len(claimed_client.app.state.download_grants) == 0
     assert audit_rows(claimed_client) == before
 
 
-def test_download_answers_a_one_time_link_to_the_database(admin):
-    before = len(admin.app.state.download_grants)
-    rows = audit_rows(admin)
-    r = admin.post(URL, headers=JSON_HEADERS)
-    assert r.status_code == 200, r.text
-    assert r.headers["cache-control"] == "no-store"
-    assert LINK.match(r.json()["url"]), r.json()
-    assert len(admin.app.state.download_grants) == before + 1
-    assert audit_rows(admin) == [*rows, ("sharing.download", None)]
-
-
 def test_the_link_passes_verify_once_without_a_session(admin):
-    url = admin.post(URL, headers=JSON_HEADERS).json()["url"]
+    locate_in_use(admin)
+    url = admin.post(URL, json=APPROXIMATE_8, headers=JSON_HEADERS).json()["url"]
     helper = TestClient(admin.app, base_url=BASE)
 
     def verify():
@@ -185,33 +371,110 @@ def test_the_link_passes_verify_once_without_a_session(admin):
     assert verify().status_code == 401
 
 
-@pytest.mark.parametrize("code", ["unreachable", "refused"])
-def test_download_makes_no_link_when_node_red_does_not_answer(admin, monkeypatch, code):
-    def failing(*args):
-        raise NodeRedError(code)
+# GET /sharing/download/preview
 
-    monkeypatch.setattr(admin.app.state.nodered, "report", failing)
+
+def preview_of(client, location, size=None):
+    params = {"location": location, **({} if size is None else {"size": size})}
+    r = client.get(PREVIEW, params=params)
+    assert r.status_code == 200, r.text
+    assert r.headers["cache-control"] == "no-store"
+    return {table["name"]: table for table in r.json()["tables"]}, r.json()
+
+
+def test_preview_shows_the_rows_for_each_choice(admin):
+    in_use = locate_in_use(admin)
+    tables, body = preview_of(admin, "approximate", 4)
+    assert list(tables) == ["deployment", APPROXIMATE_TABLE]
+    assert tables["deployment"]["columns"] == ["survey_id", "lat", "lon", "location_precision"]
+    assert tables["deployment"]["rows"] == [[in_use, 45.52, -122.69, 2]]
+    assert tables[APPROXIMATE_TABLE]["columns"] == ["survey_id", "lat", "lon", "radius_m"]
+    assert tables[APPROXIMATE_TABLE]["rows"] == [[in_use, 45.5225, -122.6925, 340]]
+    assert body["more_places"] == 0
+    # size 8 is the rows as stored, with the area of the same square
+    tables, _ = preview_of(admin, "approximate")
+    assert tables["deployment"]["rows"] == [[in_use, 45.52, -122.69, 2]]
+    assert tables[APPROXIMATE_TABLE]["rows"] == [[in_use, 45.52, -122.69, 680]]
+    # size 32 and no location: the rows are emptied
+    tables, _ = preview_of(admin, "approximate", 32)
+    assert tables["deployment"]["rows"] == [[in_use, None, None, None]]
+    assert tables[APPROXIMATE_TABLE]["rows"] == [[in_use, 45.535, -122.695, 2719]]
+    tables, _ = preview_of(admin, "none")
+    assert list(tables) == ["deployment"]
+    assert tables["deployment"]["rows"] == [[in_use, None, None, None]]
+    tables, _ = preview_of(admin, "exact")
+    assert list(tables) == ["deployment", EXACT_TABLE]
+    assert tables["deployment"]["rows"] == [[in_use, 45.52, -122.69, 2]]
+    assert tables[EXACT_TABLE]["columns"] == ["survey_id", "lat", "lon"]
+    assert tables[EXACT_TABLE]["rows"] == [[in_use, 45.52252, -122.6912]]
+
+
+def test_preview_shows_three_places_the_one_in_use_first(admin):
+    in_use = locate_in_use(admin)
+    for number in range(4):
+        used_place(admin, f"{number:08x}-si", 45.0 + number, -122.0)
+    tables, body = preview_of(admin, "exact")
+    assert len(located(admin)) == 5 and PREVIEW_PLACES == 3
+    assert len(tables["deployment"]["rows"]) == 3 == len(tables[EXACT_TABLE]["rows"])
+    assert tables["deployment"]["rows"][0][0] == in_use and tables[EXACT_TABLE]["rows"][0][0] == in_use
+    assert body["more_places"] == 2
+
+
+def test_preview_puts_the_place_in_use_first_whatever_the_lists_order(admin):
+    in_use = locate_in_use(admin)
+    for number in range(4):
+        used_place(admin, f"{number:08x}-si", 45.0 + number, -122.0)
+    places = list(reversed(located(admin)))
+    assert places[-1].id == in_use
+    shown = preview(places, in_use, "exact", 8)
+    assert [row[0] for row in shown.tables[1].rows][0] == in_use
+    assert shown.more_places == 2
+
+
+def test_preview_with_no_located_place_shows_empty_tables(admin):
+    leave_no_located_place(admin)
+    tables, body = preview_of(admin, "approximate")
+    assert tables["deployment"]["rows"] == [] and tables[APPROXIMATE_TABLE]["rows"] == []
+    assert body["more_places"] == 0
+
+
+@pytest.mark.parametrize("params", [{}, {"location": "rounded"}, {"location": "approximate", "size": 3}])
+def test_preview_refuses_what_it_does_not_know(admin, params):
+    assert admin.get(PREVIEW, params=params).status_code == 422
+
+
+def test_preview_writes_no_audit_row_and_keeps_nothing(admin):
+    locate_in_use(admin)
     rows = audit_rows(admin)
-    r = admin.post(URL, headers=JSON_HEADERS)
-    assert r.status_code == 502 and r.json()["error"]["code"] == "nodered_error"
-    assert r.json()["error"]["message"] == f"The download wasn't started. {NODERED_MESSAGES[code]}"
-    assert len(admin.app.state.download_grants) == 0
+    for location in ("none", "approximate", "exact"):
+        preview_of(admin, location)
     assert audit_rows(admin) == rows
+    assert admin.app.state.nodered.copies == {}
+    assert len(admin.app.state.download_grants) == 0
 
 
-def test_no_token_reaches_a_log_line_or_an_audit_row(admin, caplog):
+def test_no_coordinate_ticket_or_token_reaches_a_log_line_or_an_audit_row(admin, caplog):
     caplog.set_level(logging.DEBUG)
-    r = admin.post(URL, headers=JSON_HEADERS)
-    assert r.status_code == 200
-    url = r.json()["url"]
-    token = LINK.match(url).group(1)
+    locate_in_use(admin)
     helper = TestClient(admin.app, base_url=BASE)
-    for expected in (200, 401):  # the one call that carries the token in a request: verify's X-Original-URI
-        verify = helper.get("/api/v1/auth/verify", headers={"X-Original-URI": url, "X-TM-Required-Role": "admin"})
-        assert verify.status_code == expected
-    for action, detail in audit_rows(admin):
-        assert token not in action and token not in (detail or "")
+    found = []
+    for body, _ in (choice.values for choice in CHOICES):
+        r = admin.post(URL, json=body, headers=JSON_HEADERS)
+        assert r.status_code == 200
+        url = r.json()["url"]
+        found.append((LINK.match(url).group(1), LINK.match(url).group(2)))
+        for expected in (200, 401):  # the one call that carries the token in a request: verify's X-Original-URI
+            verify = helper.get("/api/v1/auth/verify", headers={"X-Original-URI": url, "X-TM-Required-Role": "admin"})
+            assert verify.status_code == expected
+    for location in ("none", "approximate", "exact"):
+        preview_of(admin, location)
     assert any("download link used by" in record.getMessage() for record in caplog.records)  # capture works
+    needles = ["45.", "122.", *(value for pair in found for value in pair)]
+    for action, detail in audit_rows(admin):
+        for needle in needles:
+            assert needle not in action and needle not in (detail or "")
     for record in caplog.records:
-        assert token not in record.getMessage()
-        assert "/storefiles?" not in record.getMessage()
+        message = record.getMessage()
+        assert "/storefiles?" not in message
+        for needle in needles:
+            assert needle not in message
