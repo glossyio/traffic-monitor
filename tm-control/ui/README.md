@@ -2095,6 +2095,18 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   Download and the box stay off until the page is reloaded, because each download makes a full copy of the database on
   the device. In fake mode the answered link points at `/storefiles`, which the dev server doesn't serve, so nothing
   downloads.
+- **Location choice (`components/LocationChoice.vue`).** One control asks what location leaves the device, wherever a
+  location leaves: the Download your data card uses it, and the choices for what the server receives and for how each
+  place shows on the public map are to use the same control, so the three read the same way. Sizes are five buttons,
+  not a slider, because only five sizes exist and each one is a fixed square: a slider would suggest any width in
+  between. The sample under the sizes (`AreaSample.vue`) is a drawn, made-up street grid, not the device's map: it
+  shows how big the area is without showing where the device is, and it puts no mark at the circle's centre, because
+  the device can be anywhere in the area and a centre mark reads as "here". The widths come from the API
+  (`GET /sharing`'s `download.areas`, worked out at this device's latitude), so the page holds no copy of the rule
+  that makes an area. The caption's home count is of the made-up grid (two columns of ten lots to a block), a rough
+  sense of scale, not a count of real homes. The words that depend on where the control sits are props, and what the
+  copy holds goes in its default slot, in a panel that starts closed. The size is kept when another choice is picked.
+  A chosen exact location stays a live radio when exact is turned off, so it can be left.
 
 #### What the screenshot review changed
 
