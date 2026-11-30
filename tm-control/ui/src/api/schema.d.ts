@@ -877,16 +877,18 @@ export interface paths {
          *     road), then writes config.yml (each sensor's block and each written radar's two cosine keys, in one save), then the
          *     store, so Node-RED starts a deployment only for a sensor that moved. A refused correction or file save puts the
          *     rows already corrected back. A sensor the save writes has its stored values confirmed, so its `previous` is null
-         *     from then on, except that a camera whose stored values wait and whose radar's tick changes its own keeps them when
-         *     the save would not write it with the tick set aside (the body leaves it out, or names it with values that are the
-         *     file's and the store's for this use, a waiting row counting as its heading alone): the store takes the tick alone,
-         *     and `previous` is still offered. Named with values of its own, it is confirmed like any sensor. A camera that names
-         *     a radar the save writes, and that the save doesn't write, has the radar's tick in its block already; its stored
-         *     tick takes it where it differs (whether its row waits, and its other values, stay), so a reset of config.yml puts
-         *     the tick back on the camera, which Node-RED reads. After a save that changed a radar's pair, the answer waits for
-         *     the radar to confirm it (`radar_answered`). A save is refused (502) while Node-RED doesn't answer; a dry run then
-         *     answers with every sensor's recorded unknown. The reconcile runs first (see _reconciled), and a save whose file no
-         *     longer names the place by the time it holds the lock is refused (409 config_changed).
+         *     from then on. A camera whose stored values wait and whose radar serves it keeps them on any save that would not
+         *     write it with the tick set aside, whether or not the tick changes in that save (the body leaves it out, or names it
+         *     with values that are the file's and the store's for this use, a waiting row counting as its heading alone): where
+         *     the tick changes, the camera is written for the tick alone and the store takes the tick alone, and `previous` is
+         *     still offered. Named with values of its own, it is confirmed like any sensor. A camera that names a radar the save
+         *     writes, and that the save doesn't write, has the radar's tick in its block already; its stored tick takes it where
+         *     it differs, and nothing else in its store row changes (values that wait still wait), so a reset of config.yml puts
+         *     the tick back on a camera whose values are confirmed, the block Node-RED reads. After a save that changed a radar's
+         *     pair, the answer waits for the radar to confirm it (`radar_answered`). A save is refused (502) while Node-RED
+         *     doesn't answer; a dry run then answers with every sensor's recorded unknown. The reconcile runs first (see
+         *     _reconciled), and a save whose file no longer names the place by the time it holds the lock is refused
+         *     (409 config_changed).
          */
         put: operations["save_mounting_api_v1_surveys__survey_id__mounting_put"];
         post?: never;

@@ -1679,7 +1679,7 @@ def test_a_waiting_camera_sent_empty_beside_its_radar_still_waits(admin, not_rec
     sent = as_given(of(mounting(admin, in_use)["sensors"], CAMERA))
     answer = saved(admin, in_use, [item(RADAR, heading_deg=0, intersection=True), sent])
     for found in (of(answer["sensors"], CAMERA), of(mounting(admin, in_use)["sensors"], CAMERA)):
-        assert without_tick(found["previous"]) == without_tick(POLE_PREVIOUS)
+        assert found["previous"] == {**POLE_PREVIOUS, "intersection": True}
         assert found["intersection"] is True
     assert block(admin, CAMERA)["intersection"] is True
     kept = store(admin, in_use)[CAMERA]
@@ -1701,6 +1701,56 @@ def test_a_waiting_camera_ticked_by_hand_still_waits_when_its_radar_is_unticked(
     kept = store(admin, in_use)[CAMERA]
     assert kept.height_m == 3.66 and kept.intersection is None
     assert CAMERA[1] in [row.sensor_name for row in Places(admin.app.state.state).unconfirmed(in_use)]
+
+
+def still_waits_ticked(client, survey_id, answer: dict) -> None:
+    """The camera's pole values still wait with the radar's tick: offered as `previous` (in the save's answer and
+    in GET's), kept in the store row, and the row unconfirmed."""
+    for found in (of(answer["sensors"], CAMERA), of(mounting(client, survey_id)["sensors"], CAMERA)):
+        assert found["previous"] == {**POLE_PREVIOUS, "intersection": True}
+        assert found["intersection"] is True
+    kept = store(client, survey_id)[CAMERA]
+    assert [getattr(kept, key) for key in FIVE] == [0, 15.0, 3.66, POLE_DISTANCE, "pole"]
+    assert kept.measured == "pitch" and kept.intersection is True
+    assert CAMERA[1] in [row.sensor_name for row in Places(client.app.state.state).unconfirmed(survey_id)]
+
+
+def test_a_waiting_camera_sent_empty_again_beside_its_ticked_radar_still_waits(admin, not_recorded):
+    """The camera sent empty beside its radar's tick, as the page sends it, and then the very same save again: the
+    tick is in the camera's block by then, and its values still wait."""
+    in_use = returned(admin)
+    sent = as_given(of(mounting(admin, in_use)["sensors"], CAMERA))
+    body = [item(RADAR, heading_deg=0, intersection=True), sent]
+    still_waits_ticked(admin, in_use, saved(admin, in_use, body))
+    still_waits_ticked(admin, in_use, saved(admin, in_use, body))
+
+
+def test_a_waiting_camera_still_waits_when_a_later_save_changes_only_its_radar(admin, not_recorded):
+    """As above, and the second save changes only the radar's height."""
+    in_use = returned(admin)
+    sent = as_given(of(mounting(admin, in_use)["sensors"], CAMERA))
+    still_waits_ticked(admin, in_use, saved(admin, in_use, [item(RADAR, heading_deg=0, intersection=True), sent]))
+    answer = saved(admin, in_use, [item(RADAR, heading_deg=0, height_m=2.0, intersection=True), sent])
+    still_waits_ticked(admin, in_use, answer)
+    assert block(admin, RADAR)["height_m"] == 2.0
+
+
+def test_a_waiting_camera_ticked_by_hand_still_waits_beside_its_radar_sent_ticked(admin, not_recorded):
+    """The camera's block ticked by hand after a return, and a save that names the camera with its empty section and
+    the radar ticked, as read: no tick changes, and the camera's values still wait."""
+    in_use = returned(admin)
+    hand_edit(admin, CAMERA, intersection=True)
+    sent = as_given(of(mounting(admin, in_use)["sensors"], CAMERA))
+    still_waits_ticked(admin, in_use, saved(admin, in_use, [item(RADAR, heading_deg=0, intersection=True), sent]))
+
+
+def test_a_waiting_camera_ticked_by_hand_still_waits_when_todays_page_saves(admin, not_recorded):
+    """The camera's block ticked by hand after a return, and today's page's save: every sensor as GET gave it, with
+    the five, measured, and same_as_camera, and no aim field."""
+    in_use = returned(admin)
+    hand_edit(admin, CAMERA, intersection=True)
+    body = [{key: found[key] for key in OLD_PAGE} for found in mounting(admin, in_use)["sensors"]]
+    still_waits_ticked(admin, in_use, saved(admin, in_use, body))
 
 
 # The radar's aim: the radar's answer

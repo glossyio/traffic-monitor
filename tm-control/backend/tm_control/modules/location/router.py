@@ -1466,9 +1466,9 @@ def _to_write(new: Mounting, now: Mounting, kept: Mounting | None, radars: _Rada
     return kept_pair(pair) != stored_pair or pairs_apart(pair, radars.file(new.sensor_name))
 
 
-def _untick(item: Mounting | None) -> Mounting | None:
+def _untick(item: Mounting) -> Mounting:
     """The sensor with its intersection tick set aside, so that _to_write compares the rest."""
-    return None if item is None else item.model_copy(update={"intersection": None})
+    return item.model_copy(update={"intersection": None})
 
 
 def _value_text(value) -> str:
@@ -1548,16 +1548,18 @@ def save_mounting(survey_id: str, body: MountingIn, request: Request, admin: Use
     road), then writes config.yml (each sensor's block and each written radar's two cosine keys, in one save), then the
     store, so Node-RED starts a deployment only for a sensor that moved. A refused correction or file save puts the
     rows already corrected back. A sensor the save writes has its stored values confirmed, so its `previous` is null
-    from then on, except that a camera whose stored values wait and whose radar's tick changes its own keeps them when
-    the save would not write it with the tick set aside (the body leaves it out, or names it with values that are the
-    file's and the store's for this use, a waiting row counting as its heading alone): the store takes the tick alone,
-    and `previous` is still offered. Named with values of its own, it is confirmed like any sensor. A camera that names
-    a radar the save writes, and that the save doesn't write, has the radar's tick in its block already; its stored
-    tick takes it where it differs (whether its row waits, and its other values, stay), so a reset of config.yml puts
-    the tick back on the camera, which Node-RED reads. After a save that changed a radar's pair, the answer waits for
-    the radar to confirm it (`radar_answered`). A save is refused (502) while Node-RED doesn't answer; a dry run then
-    answers with every sensor's recorded unknown. The reconcile runs first (see _reconciled), and a save whose file no
-    longer names the place by the time it holds the lock is refused (409 config_changed)."""
+    from then on. A camera whose stored values wait and whose radar serves it keeps them on any save that would not
+    write it with the tick set aside, whether or not the tick changes in that save (the body leaves it out, or names it
+    with values that are the file's and the store's for this use, a waiting row counting as its heading alone): where
+    the tick changes, the camera is written for the tick alone and the store takes the tick alone, and `previous` is
+    still offered. Named with values of its own, it is confirmed like any sensor. A camera that names a radar the save
+    writes, and that the save doesn't write, has the radar's tick in its block already; its stored tick takes it where
+    it differs, and nothing else in its store row changes (values that wait still wait), so a reset of config.yml puts
+    the tick back on a camera whose values are confirmed, the block Node-RED reads. After a save that changed a radar's
+    pair, the answer waits for the radar to confirm it (`radar_answered`). A save is refused (502) while Node-RED
+    doesn't answer; a dry run then answers with every sensor's recorded unknown. The reconcile runs first (see
+    _reconciled), and a save whose file no longer names the place by the time it holds the lock is refused
+    (409 config_changed)."""
     app_state = request.app.state
     _reconciled(app_state, admin)
     with app_state.reconcile_lock:
@@ -1590,22 +1592,24 @@ def save_mounting(survey_id: str, body: MountingIn, request: Request, admin: Use
         }
         before = {_key(each): each for each in old}
         named = {_key(item) for item in body.sensors}
-        written = [
-            each for each in new
-            if (_key(each) in named and _to_write(each, before[_key(each)], kept.get(_key(each)), radars))
-            # a camera the body leaves out is written only for its radar's tick
-            or (_key(each) in ticked and each.intersection != before[_key(each)].intersection)
-        ]
-        # a camera whose row waits and whose radar's tick changes its own keeps what waits when, with the tick set
-        # aside, the save wouldn't write it: the store takes the tick alone
-        tick_only = {
-            _key(each) for each in written
-            if _key(each) in waiting and _key(each) in radar_of
-            and each.intersection != before[_key(each)].intersection
-            and (_key(each) not in named or not _to_write(
-                *(_untick(found) for found in (each, before[_key(each)], kept.get(_key(each)))), radars
-            ))
-        }
+        written: list[Mounting] = []
+        tick_only: set[tuple[str, str]] = set()  # cameras written for their radar's tick alone, whose rows still wait
+        for each in new:
+            key = _key(each)
+            tick_changes = each.intersection != before[key].intersection
+            if key in waiting and key in radar_of:
+                # its tick is its radar's, so it is written for values of its own only when the save would write it
+                # with the tick set aside, whether or not the tick changes in this save (a waiting row has a store row)
+                sent, in_file, in_store = _untick(each), _untick(before[key]), _untick(kept[key])
+                if key in named and _to_write(sent, in_file, in_store, radars):
+                    written.append(each)
+                elif tick_changes:  # the store takes the tick alone, and the rest still waits
+                    written.append(each)
+                    tick_only.add(key)
+            elif key in named and _to_write(each, before[key], kept.get(key), radars):
+                written.append(each)
+            elif key in ticked and tick_changes:  # a camera the body leaves out is written only for its radar's tick
+                written.append(each)
         pairs = {each.sensor_name: radars.pair(each) for each in written if each.sensor_type == "radars"}
         radars.shown = {**files, **pairs}  # the keys as the save leaves them
         if body.dry_run:
