@@ -419,7 +419,9 @@ def test_a_copy_holds_the_location_that_was_chosen(host, address, admin_session,
     its view with a radius_m above 0 for each place, and, from size 32 up, a `deployment` table with no lat (it is
     finer than the area); exact, survey_exact_location and deployment_exact, and a `deployment` table that still
     carries its rounding. The device's own database never gets a table or a view, and keeps its rows' lat. No copy is
-    left behind.
+    left behind. An added table must have a row only when the database's deployment table names a place: the writer
+    adds a place only when the copy's deployment rows name it, so a located place with no row (a unit with every
+    sensor off) has none.
 
     Only counts are read and printed. The archive is fetched into a temporary folder here, removed afterwards, and
     not above 500 MB.
@@ -434,6 +436,8 @@ def test_a_copy_holds_the_location_that_was_chosen(host, address, admin_session,
         pytest.skip("no place this device has been at has a location (an exact copy answers 409)")
     live_sql = "SELECT count(*) FROM deployment WHERE lat IS NOT NULL"
     before = db_query(host, codedir, live_sql)[0][0]
+    named_sql = "SELECT count(DISTINCT survey_id) FROM deployment WHERE survey_id IS NOT NULL"
+    named = db_query(host, codedir, named_sql)[0][0]
     status, url, _ = sharing_download_answer(address, admin_session, location, size)
     assert status == 200 and url is not None, f"POST {API}/sharing/download for {location} answered HTTP {status}"
     folder = tempfile.mkdtemp(prefix="tmdev-copy-")
@@ -470,15 +474,20 @@ def test_a_copy_holds_the_location_that_was_chosen(host, address, admin_session,
             f"the database's: {before} before the download and {after} after it")
     if location == "approximate":
         rows = found["survey_approximate_location"]
-        assert (1 if places else 0) <= rows <= places, (
-            f"survey_approximate_location has {rows} rows for {places} places with a location")
+        assert (1 if places and named else 0) <= rows <= places, (
+            f"survey_approximate_location has {rows} rows for {places} places with a location "
+            f"and {named} places the deployment table names")
         with_radius = found["survey_approximate_location with a radius_m"]
         assert with_radius == rows, f"{rows - with_radius} rows of survey_approximate_location have no radius_m above 0"
         assert (found["deployment_approximate"] >= 1) == (rows >= 1), (
             "deployment_approximate has an approximate_lat row only when survey_approximate_location has rows")
     if location == "exact":
-        assert found["survey_exact_location"] >= 1, "survey_exact_location in the copy has no rows"
-        assert found["deployment_exact"] >= 1, "deployment_exact in the copy has no exact_lat row"
+        rows = found["survey_exact_location"]
+        assert (1 if named else 0) <= rows <= places, (
+            f"survey_exact_location has {rows} rows for {places} places with a location "
+            f"and {named} places the deployment table names")
+        assert (found["deployment_exact"] >= 1) == (rows >= 1), (
+            "deployment_exact has an exact_lat row only when survey_exact_location has rows")
         key = "deployment with a lat and no location_precision"
         assert found[key] == 0, f"{found[key]} rows of the copy's deployment table have a lat and no location_precision"
     # The device's own database never holds a table or a view a copy adds, nor loses a lat, and the copy on the Pi is
