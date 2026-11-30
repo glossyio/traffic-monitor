@@ -1753,6 +1753,84 @@ def test_a_waiting_camera_ticked_by_hand_still_waits_when_todays_page_saves(admi
     still_waits_ticked(admin, in_use, saved(admin, in_use, body))
 
 
+def test_a_save_of_the_radar_makes_no_row_for_a_camera_that_has_none(admin, not_recorded):
+    """A camera ticked by hand that has no store row (added or switched on since the place came into use), and a save
+    of its radar: the camera's block already has the tick, so it isn't written, and its store gets no row."""
+    in_use = first_place(admin)
+    forget(admin, in_use, CAMERA)
+    hand_tick(admin, CAMERA)
+    saved(admin, in_use, [item(RADAR, heading_deg=0, height_m=2.0)])
+    assert block(admin, CAMERA) == {"intersection": True}
+    assert CAMERA not in store(admin, in_use)
+    assert store(admin, in_use)[RADAR].intersection is True
+
+
+def test_a_radar_saved_unticked_clears_its_cameras_stored_tick(admin, not_recorded):
+    """The camera's stored tick is set and its block's isn't, and the radar, ticked by hand, is saved alone and
+    unticked: the camera isn't written (its tick doesn't change), and its stored tick is cleared, so a reset can't
+    bring back a tick the radar no longer has."""
+    in_use = first_place(admin)
+    Places(admin.app.state.state).set_tick(in_use, *CAMERA, True)
+    hand_tick(admin, RADAR)
+    saved(admin, in_use, [item(RADAR, heading_deg=0, intersection=False)])
+    assert "intersection" not in block(admin, CAMERA) and "intersection" not in block(admin, RADAR)
+    assert store(admin, in_use)[CAMERA].intersection is None
+    sensors = mounting(admin, in_use)["sensors"]
+    assert of(sensors, CAMERA)["intersection"] is None and of(sensors, RADAR)["intersection"] is None
+
+
+def test_a_reset_brings_the_radars_tick_back_on_a_waiting_camera(admin, not_recorded):
+    """After a return, the page's ordinary save (the radar ticked, the camera sent empty) leaves the camera waiting
+    with the tick stored. A reset and a read put the radar's tick back on the camera's block too, which Node-RED
+    reads, and the values that wait stay out of the file."""
+    in_use = returned(admin)
+    deployed = admin.app.state.config_path.read_text()
+    sent = as_given(of(mounting(admin, in_use)["sensors"], CAMERA))
+    still_waits_ticked(admin, in_use, saved(admin, in_use, [item(RADAR, heading_deg=0, intersection=True), sent]))
+    reset_as_tmsetup_leaves_it(admin, deployed, in_use)
+    assert "intersection" not in block(admin, CAMERA) and "intersection" not in block(admin, RADAR)
+    sensors = mounting(admin, in_use)["sensors"]  # its reconcile puts the place back
+    assert block(admin, CAMERA) == {"heading_deg": 0, "intersection": True}
+    assert block(admin, RADAR) == {"heading_deg": 0, "intersection": True}
+    assert of(sensors, CAMERA)["intersection"] is True and of(sensors, RADAR)["intersection"] is True
+    assert of(sensors, CAMERA)["previous"] == {**POLE_PREVIOUS, "intersection": True}  # still waits
+
+
+def test_a_reset_brings_the_radars_tick_back_on_a_camera_with_no_store_row(admin, not_recorded):
+    """A camera with no store row, ticked by hand, and a save of the radar alone: after a reset and a read, both
+    blocks have the tick. The camera's heading is as the reset file has it (blank), as before."""
+    in_use = first_place(admin)
+    deployed = admin.app.state.config_path.read_text()
+    forget(admin, in_use, CAMERA)
+    hand_tick(admin, CAMERA)
+    saved(admin, in_use, [item(RADAR, heading_deg=0, height_m=2.0)])
+    reset_as_tmsetup_leaves_it(admin, deployed, in_use)
+    assert block(admin, CAMERA) == {} and "intersection" not in block(admin, RADAR)
+    sensors = mounting(admin, in_use)["sensors"]
+    assert block(admin, CAMERA) == {"heading_deg": None, "intersection": True}
+    assert block(admin, RADAR) == {"heading_deg": 0, "height_m": 2.0, "intersection": True}
+    assert of(sensors, CAMERA)["intersection"] is True and of(sensors, RADAR)["intersection"] is True
+    assert of(sensors, CAMERA)["heading_deg"] is None
+    assert CAMERA not in store(admin, in_use)
+
+
+@pytest.mark.parametrize("own_tick", [None, True])
+def test_a_reset_gives_a_camera_no_radar_serves_its_own_stored_tick_only(admin, not_recorded, own_tick):
+    """A camera that names no radar keeps a tick of its own: after a reset, the loop puts back the one stored for it,
+    and the radar's tick, put back on the radar, isn't given to it."""
+    in_use = first_place(admin)
+    path = admin.app.state.config_path
+    path.write_text(path.read_text().replace("            camera_radar: TM_RADAR_SERIAL_PORT_00\n", ""))
+    deployed = path.read_text()
+    saved(admin, in_use, [item(CAMERA, **POLE, intersection=own_tick), item(RADAR, heading_deg=0, intersection=True)])
+    reset_as_tmsetup_leaves_it(admin, deployed, in_use)
+    sensors = mounting(admin, in_use)["sensors"]
+    assert block(admin, CAMERA).get("intersection") is own_tick
+    assert block(admin, CAMERA)["height_m"] == 3.66
+    assert block(admin, RADAR) == {"heading_deg": 0, "intersection": True}
+    assert of(sensors, CAMERA)["intersection"] is own_tick and of(sensors, RADAR)["intersection"] is True
+
+
 # The radar's aim: the radar's answer
 
 

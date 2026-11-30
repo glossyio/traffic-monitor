@@ -1122,17 +1122,6 @@ def _stored(app_state, survey_id: str) -> tuple[dict, dict]:
     return kept, waiting
 
 
-def _camera_radars(config: NodeRedConfig, enabled: set[tuple[str, str]]) -> dict[tuple[str, str], tuple[str, str]]:
-    """Each enabled camera whose camera_radar names an enabled radar -> that radar: the camera's intersection tick is
-    the radar's (decision 17). A camera with no radar has a tick of its own."""
-    found = {}
-    for camera in config.cameras():
-        key, radar = ("cameras", camera.name), ("radars", camera.camera_radar)
-        if camera.enabled and camera.camera_radar is not None and key in enabled and radar in enabled:
-            found[key] = radar
-    return found
-
-
 def _with_measured(found: Mounting, kept: Mounting | None) -> Mounting:
     """The file's values with `measured`: the store's when the file holds that one, else the tilt when the file has
     one, else the distance when it has one."""
@@ -1162,7 +1151,7 @@ def _current(config: NodeRedConfig, kept: dict, cameras: dict) -> list[Mounting]
         _with_choice(_with_measured(each, kept.get(_key(each))), kept.get(_key(each)), files)
         for each in config.mountings()
     ]
-    found = with_cameras_ticks(found, _camera_radars(config, {_key(each) for each in found}))
+    found = with_cameras_ticks(found, config.camera_radars())
     radar_of = {camera: radar for radar, camera in cameras.items()}
     by_key = {_key(each): each for each in found}
     ordered = []
@@ -1347,9 +1336,9 @@ def _described(
     radars: _Radars,
 ) -> list[SensorMounting]:
     """The sensors as the API answers them: each radar's camera and whether it is mounted as that camera is, each
-    camera's radar (`served`, from _camera_radars), each sensor's open row and whether it has recorded traffic, the
-    values that wait to be confirmed (see _stored), and for a radar its aim and its correction, with its typed angles
-    the pair config.yml holds (radars.shown)."""
+    camera's radar (`served`, from NodeRedConfig.camera_radars), each sensor's open row and whether it has recorded
+    traffic, the values that wait to be confirmed (see _stored), and for a radar its aim and its correction, with its
+    typed angles the pair config.yml holds (radars.shown)."""
     by_key = {_key(each): each for each in found}
     described = []
     for each in found:
@@ -1517,7 +1506,7 @@ def place_mounting(survey_id: str, request: Request, admin: User = Depends(requi
     cameras = _radar_cameras(config)
     kept, waiting = _stored(app_state, place.id)
     found = _current(config, kept, cameras)
-    served = _camera_radars(config, {_key(each) for each in found})
+    served = config.camera_radars()
     radars = _Radars(config.radar_cosines(), _reported_or_none(app_state.nodered), kept)
     try:
         open_rows = _open_rows(_deployments(app_state.nodered.deployments(place.id)))
@@ -1554,12 +1543,13 @@ def save_mounting(survey_id: str, body: MountingIn, request: Request, admin: Use
     the tick changes, the camera is written for the tick alone and the store takes the tick alone, and `previous` is
     still offered. Named with values of its own, it is confirmed like any sensor. A camera that names a radar the save
     writes, and that the save doesn't write, has the radar's tick in its block already; its stored tick takes it where
-    it differs, and nothing else in its store row changes (values that wait still wait), so a reset of config.yml puts
-    the tick back on a camera whose values are confirmed, the block Node-RED reads. After a save that changed a radar's
-    pair, the answer waits for the radar to confirm it (`radar_answered`). A save is refused (502) while Node-RED
-    doesn't answer; a dry run then answers with every sensor's recorded unknown. The reconcile runs first (see
-    _reconciled), and a save whose file no longer names the place by the time it holds the lock is refused
-    (409 config_changed)."""
+    it differs, and nothing else in its store row changes (values that wait still wait), so the store holds the file's
+    tick. A reset of config.yml that puts a radar's stored values back puts its tick back on each enabled camera that
+    names it too, the block Node-RED reads, whether the camera's values wait or it has no store row (see
+    reconcile._restore_mountings). After a save that changed a radar's pair, the answer waits for the radar to confirm
+    it (`radar_answered`). A save is refused (502) while Node-RED doesn't answer; a dry run then answers with every
+    sensor's recorded unknown. The reconcile runs first (see _reconciled), and a save whose file no longer names the
+    place by the time it holds the lock is refused (409 config_changed)."""
     app_state = request.app.state
     _reconciled(app_state, admin)
     with app_state.reconcile_lock:
@@ -1571,7 +1561,7 @@ def save_mounting(survey_id: str, body: MountingIn, request: Request, admin: Use
         cameras = _radar_cameras(config)
         kept, waiting = _stored(app_state, place.id)
         old = _current(config, kept, cameras)
-        radar_of = _camera_radars(config, {_key(each) for each in old})
+        radar_of = config.camera_radars()
         new, ticked = _requested(body.sensors, old, cameras, radar_of)
         try:
             open_rows = _open_rows(_deployments(app_state.nodered.deployments(place.id)))
@@ -1663,7 +1653,7 @@ def save_mounting(survey_id: str, body: MountingIn, request: Request, admin: Use
             places.set_mounting(place.id, stored[_key(each)])
             waiting.pop(_key(each), None)
         # a camera this save doesn't write already has its radar's tick in its block; its store row takes it too, so a
-        # reset puts the tick back on the camera, which Node-RED reads
+        # reset that puts the camera's own values back brings back the file's tick, not an old one
         writes = {_key(each): each for each in written}
         for camera, radar in radar_of.items():
             if camera in writes or radar not in writes:

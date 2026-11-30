@@ -883,12 +883,13 @@ export interface paths {
          *     the tick changes, the camera is written for the tick alone and the store takes the tick alone, and `previous` is
          *     still offered. Named with values of its own, it is confirmed like any sensor. A camera that names a radar the save
          *     writes, and that the save doesn't write, has the radar's tick in its block already; its stored tick takes it where
-         *     it differs, and nothing else in its store row changes (values that wait still wait), so a reset of config.yml puts
-         *     the tick back on a camera whose values are confirmed, the block Node-RED reads. After a save that changed a radar's
-         *     pair, the answer waits for the radar to confirm it (`radar_answered`). A save is refused (502) while Node-RED
-         *     doesn't answer; a dry run then answers with every sensor's recorded unknown. The reconcile runs first (see
-         *     _reconciled), and a save whose file no longer names the place by the time it holds the lock is refused
-         *     (409 config_changed).
+         *     it differs, and nothing else in its store row changes (values that wait still wait), so the store holds the file's
+         *     tick. A reset of config.yml that puts a radar's stored values back puts its tick back on each enabled camera that
+         *     names it too, the block Node-RED reads, whether the camera's values wait or it has no store row (see
+         *     reconcile._restore_mountings). After a save that changed a radar's pair, the answer waits for the radar to confirm
+         *     it (`radar_answered`). A save is refused (502) while Node-RED doesn't answer; a dry run then answers with every
+         *     sensor's recorded unknown. The reconcile runs first (see _reconciled), and a save whose file no longer names the
+         *     place by the time it holds the lock is refused (409 config_changed).
          */
         put: operations["save_mounting_api_v1_surveys__survey_id__mounting_put"];
         post?: never;
