@@ -29,7 +29,7 @@ Two files hold the settings a person edits:
 * `/opt/traffic-monitor/node-red-tm/config/config.yml`: the device's settings, including its places and sensors.
 * `/opt/traffic-monitor/frigate/config/config.yml`: Frigate's settings, including cameras, zones, and masks.
 
-With Cockpit, open `http://<device>:9090/` and log in with the Raspberry Pi user account, as [System administration](system-admin.md#cockpit) describes. Open **Files**, go to each file's folder, and download the file.
+With Cockpit, open `http://<device>:9090/` and log in with the Raspberry Pi user account, as [System administration](system-admin.md#cockpit) describes. Turn on **Administrative access**, which the settings files need, open **Tools → File Browser**, go to each file's folder, and download the file.
 
 Over SSH, copy each file to your computer. Run this on your computer, not on the device:
 

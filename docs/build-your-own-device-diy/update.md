@@ -105,7 +105,7 @@ While the device switches, a page that can't reach it says that the Traffic Moni
 
 1. Open [Cockpit](../use/system-admin.md#cockpit) at `http://<device>:9090/`, with the name or address you use for the home page.
 2. Log in with your Raspberry Pi user account.
-3. Restart the device: on the **Overview** page, choose **Restart**.
+3. Restart the device: on the **Overview** page, choose **Reboot**.
 
 The update finishes when the device starts.
 
