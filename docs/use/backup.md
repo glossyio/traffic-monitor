@@ -11,7 +11,7 @@ An update doesn't delete your data. The copies on this page are for a card that 
 | What | Saved by an update? |
 |---|---|
 | The device's settings: the two `config.yml` files, go2rtc's settings, the env files, the accounts and places in the control app's database, and the device's secrets | Yes, as a restore point on the device. The two newest are kept. See [the restore point](../development/software-update.md#the-restore-point) for what it holds. |
-| The database of counts, speeds, and readings | No. When an update changes the database's layout, the device first saves one copy of it on the device, and the next such change replaces that copy. See [Schema versions](../data-and-payloads/data-overview.md#schema-versions). |
+| The database of counts, speeds, and readings | No. When an update changes the database's layout, the device first saves one copy of it on the device, when there is room for one, and the next such change replaces that copy. See [Schema versions](../data-and-payloads/data-overview.md#schema-versions). |
 | Frigate's recordings and snapshots | No |
 | Kept reference pictures | No |
 | Frigate's detection models | No |
@@ -31,23 +31,33 @@ Two files hold the settings a person edits:
 
 With Cockpit, open `http://<device>:9090/` and log in with the Raspberry Pi user account, as [System administration](system-admin.md#cockpit) describes. Turn on **Administrative access**, which the settings files need, open **Tools → File Browser**, go to each file's folder, and download the file.
 
-Over SSH, copy each file to your computer. Run this on your computer, not on the device:
+Over SSH, the files belong to the device's own account, so first copy each one to your home folder, readable by you alone. On the device:
 
 ```bash
-scp <username>@<hostname>.local:/opt/traffic-monitor/node-red-tm/config/config.yml node-red-config.yml
-scp <username>@<hostname>.local:/opt/traffic-monitor/frigate/config/config.yml frigate-config.yml
+sudo cat /opt/traffic-monitor/node-red-tm/config/config.yml > ~/node-red-config.yml
+sudo cat /opt/traffic-monitor/frigate/config/config.yml > ~/frigate-config.yml
+chmod 600 ~/node-red-config.yml ~/frigate-config.yml
 ```
+
+Then fetch the two copies. Run this on your computer, not on the device:
+
+```bash
+scp <username>@<hostname>.local:node-red-config.yml .
+scp <username>@<hostname>.local:frigate-config.yml .
+```
+
+When you have them, remove the copies from the device's home folder: `rm ~/node-red-config.yml ~/frigate-config.yml`.
 
 !!! warning "Keep these copies private"
 
-    Node-RED's `config.yml` holds the device's exact location. Keep the copy where only people who should know where the device is can read it, and don't post it or attach it to a question. The device's tokens and keys are not in these two files, because the device keeps them apart. After a fresh install, enter them again on their pages: the ThingsBoard token on the [Sharing page](sharing.md#set-the-access-token), the Plate Recognizer token and license key on the [Device page](device-health.md#tokens-and-keys), and the Frigate+ key on the [Detection page](detection.md#frigate-plus).
+    Node-RED's `config.yml` holds the device's exact location. Keep the copy where only people who should know where the device is can read it, and don't post it or attach it to a question. Frigate's `config.yml` holds a camera's login if you typed one into a stream's address. The device's own tokens and keys are not in these two files, because the device keeps them apart. After a fresh install, enter them again on their pages: the ThingsBoard token on the [Sharing page](sharing.md#set-the-access-token), the Plate Recognizer token and license key on the [Device page](device-health.md#tokens-and-keys), and the Frigate+ key on the [Detection page](detection.md#frigate-plus).
 
 ## What these copies leave out
 
 * The accounts, the places and their exact locations, and the choices you made on the Sharing page are in the control app's own database. It has no download, so a new install sets them up again. An update's restore point holds a copy of that database on the device.
 * Kept pictures leave the device one at a time, from their place on the [Location page](location.md#download-one-picture).
 * The models Frigate runs are downloaded one at a time on the [Detection page](detection.md#download-a-model).
-* Frigate's recordings and snapshots are in `/opt/traffic-monitor/frigate/storage/`. Copy them from there if you want to keep them; they can be large.
+* Frigate's recordings and snapshots are in `/opt/traffic-monitor/frigate/storage/`. Copy them from there with `sudo` if you want to keep them; they can be large.
 
 ## Put a copy back
 
@@ -55,7 +65,11 @@ Do this over SSH, on the device, with a copy you saved earlier. The command that
 
 ### The database
 
-The download is a `.tar.gz` file. Unpack it on your computer, and copy the `tmdb.sqlite` inside it to the device, for example to your home folder. Then, on the device:
+The download is a `.tar.gz` file. Unpack it on your computer, and copy the `tmdb.sqlite` inside it to the device, for example to your home folder.
+
+Put back only the plain download, the one whose file is named `tmdb.sqlite`. A copy that holds each place's exact location (`tmdb-exact-locations.sqlite`) is not for putting back: it would leave the exact locations in the device's database, and every later download of the database would carry them.
+
+Then, on the device:
 
 ```bash
 sudo systemctl stop node-red-tm.service

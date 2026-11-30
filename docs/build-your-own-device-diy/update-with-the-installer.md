@@ -19,7 +19,7 @@ Most devices update from the control app's **Software update** page; see [Update
 ## Before you update
 
 * Read the [release notes](https://github.com/glossyio/traffic-monitor/releases). A release that needs a fresh image says so.
-* Download a copy of the database, as [Back up the device](../use/backup.md) describes.
+* Download a copy of the database. On a version before 0.8.0, use the [Data export](../ui/database.md#download-the-database) page; on 0.8.0 or later, [Back up the device](../use/backup.md) describes the ways.
 * Make sure the device has an internet connection. The update downloads packages and rebuilds the container images. Rebuilding Frigate's image compiles ffmpeg on the device, which can take about 20 minutes.
 
 ## Update
@@ -61,7 +61,7 @@ Every app asks for the device's login, and the Node-RED editor has no login of i
 
     **A file that is a symbolic link, or a YAML error (`ERROR`).** The installer refuses to change a `config.yml` or env file that is a symbolic link, and stops. Replace the link with the file itself, then run the installer again. A YAML error in Node-RED's `config.yml` also stops the installer, as one in Frigate's does. Fix the error in `/opt/traffic-monitor/node-red-tm/config/config.yml`, then run the installer again.
 
-A Frigate `config.yml` that you saved and put back may lack the camera stream login and the proxy settings. After you put one back (see [Back up the device](../use/backup.md#put-a-copy-back)), run `bash script/tmsetup.sh -t frigate` to add them.
+A Frigate `config.yml` that you saved and put back may lack the camera stream login and the proxy settings. [Put a copy back](../use/backup.md#put-a-copy-back) has the command that adds them.
 
 Port 1883 accepts MQTT connections only from the device itself unless the broker has a login. If a display board, Home Assistant, or another device on your network reads MQTT from this device, give the broker a login and give it to that device; see [Connect from other devices](../data-and-payloads/integrations.md#connect-from-other-devices).
 
@@ -123,5 +123,9 @@ Each installer tag reruns one component, plus anything that has to change with i
 ```bash
 bash script/tmsetup.sh -t node-red-tm
 ```
+
+!!! warning "After an update from the Software update page"
+
+    A tag installs its component from the folder you run it from, and the tags that [Tags](../reference/tmsetup.md#tags) says change together install the control app from there too. An update from the Software update page doesn't change that folder, so afterwards the folder holds an older version than the device runs, and a tag run from it puts the older version's files back. Compare the two first: the line under the Software update page's title gives the installed commit, and `git rev-parse --short=7 HEAD` in the folder gives the folder's. If they differ, update the folder and rerun the whole installer, as under [Update](#update), before you run a tag.
 
 [Installer options](../reference/tmsetup.md) lists the tags and flags.

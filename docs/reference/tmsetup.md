@@ -43,6 +43,8 @@ Remote runs:
 
 Each tag reruns one part of the install. Without `-t`, everything runs. The pod, the reverse proxy, and the control app that checks every login have to change together, so the `podman`, `frigate`, `node-red-tm`, `go2rtc`, `revproxy`, and `tm-control` tags each update all three.
 
+On a device that was updated from the control app's Software update page, read [Update one component](../build-your-own-device-diy/update-with-the-installer.md#update-one-component) before you run a tag.
+
 | Tag | What it does |
 |---|---|
 | `base` | Operating system packages, the owner account, and Cockpit. It runs with every `-t`. |
