@@ -51,7 +51,7 @@ scp <username>@<hostname>.local:/opt/traffic-monitor/frigate/config/config.yml f
 
 ## Put a copy back
 
-Do this over SSH, on the device, with a copy you saved earlier. The steps assume the code owner is `tmadmin`, the installer's default; use the owner you chose with `-o` if you chose another.
+Do this over SSH, on the device, with a copy you saved earlier. The command that updates Frigate's settings runs as the code owner, which the steps assume is `tmadmin`, the installer's default; use the owner you chose with `-o` if you chose another.
 
 ### The database
 
@@ -59,11 +59,12 @@ The download is a `.tar.gz` file. Unpack it on your computer, and copy the `tmdb
 
 ```bash
 sudo systemctl stop node-red-tm.service
-sudo rm -f /opt/traffic-monitor/node-red-tm/db/tmdb.sqlite-wal /opt/traffic-monitor/node-red-tm/db/tmdb.sqlite-shm
+sudo rm -f /opt/traffic-monitor/node-red-tm/db/tmdb.sqlite-journal /opt/traffic-monitor/node-red-tm/db/tmdb.sqlite-wal /opt/traffic-monitor/node-red-tm/db/tmdb.sqlite-shm
 sudo cp ~/tmdb.sqlite /opt/traffic-monitor/node-red-tm/db/tmdb.sqlite
-sudo chown tmadmin:tmadmin /opt/traffic-monitor/node-red-tm/db/tmdb.sqlite
 sudo systemctl start node-red-tm.service
 ```
+
+Copying over the device's file keeps its owner and permissions. The removal clears a journal that a crash may have left, which SQLite would otherwise apply to the copy.
 
 When Node-RED starts, it brings a copy from an older version up to date, as [Schema versions](../data-and-payloads/data-overview.md#schema-versions) describes. It can't use a copy from a newer version than the device runs: it leaves that copy as it is and logs a warning. Put back a copy from this version or an older one.
 
@@ -73,19 +74,19 @@ Copy each file back over the device's file, then restart the service that reads 
 
 ```bash
 sudo cp ~/node-red-config.yml /opt/traffic-monitor/node-red-tm/config/config.yml
-sudo chown tmadmin:tmadmin /opt/traffic-monitor/node-red-tm/config/config.yml
 sudo cp ~/frigate-config.yml /opt/traffic-monitor/frigate/config/config.yml
-sudo chown tmadmin:tmadmin /opt/traffic-monitor/frigate/config/config.yml
 sudo systemctl restart node-red-tm.service
 sudo systemctl restart frigate.service
 ```
 
-A Frigate `config.yml` saved before the device had its stream login and proxy settings lacks them. From the folder you installed from, run this to add what is missing, then restart Frigate again:
+A Frigate `config.yml` saved before the device had its stream login and proxy settings lacks them. Run this to add what is missing, then restart Frigate again:
 
 ```bash
-bash script/tmsetup.sh -t frigate
+sudo -u tmadmin tm-control migrate --frigate-config /opt/traffic-monitor/frigate/config/config.yml
 sudo systemctl restart frigate.service
 ```
+
+The command prints `up to date` when nothing is missing.
 
 !!! warning "Put back Node-RED's `config.yml` only where the copy was taken"
 
