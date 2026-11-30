@@ -60,6 +60,8 @@ The first four rows and **Installed files changed** show only when they apply. W
 
 ## Start the update
 
+![The Software update page in the control app on a computer, with an update on offer on the Development channel: the Channel choice, Check for updates, the changes since this version, the Before you start checks, the sentence about the restore point and backing up, and the Update to button](../assets/images/software-update-page.png)
+
 Choose the button that names the update: the version, such as **Update to 0.8.1**, or on Development the commit, such as **Update to commit 2da617a**. The page asks first and says how long it takes; choose **Start the update**. The page then lists the update's stages as it goes through them:
 
 | Stage | What the device does |
@@ -82,7 +84,7 @@ When the update is done, the page says "Updated to 0.8.1" and that the settings 
 
 ## If an update stops
 
-Under **Last update**, the page says how the last update ended and shows its stages. A start that the device refused shows above it, under **The update didn't start**. **Try again** starts the same version again, after asking. When a check stops it, the button is disabled and the check shows above it. Find the words on your screen in the first column:
+Under **Last update**, the page says how the last update ended and, when it stopped, shows its stages. A start that the device refused shows above it, under **The update didn't start**. **Try again** starts the same version again, after asking. When a check stops it, the button is disabled and the check shows above it. Find the words on your screen in the first column:
 
 | The page shows | What it means | What to do |
 |---|---|---|
