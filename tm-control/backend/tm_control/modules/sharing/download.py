@@ -126,9 +126,11 @@ def copy_request(places: list[Survey], location: str, size: int) -> dict:
     return {"location": "approximate", "rounded_rows": size != 32, "places": held}
 
 
-def shown(places: list[Survey], in_use: str | None) -> list[Survey]:
-    """The places a preview shows rows for: the first few, the one in use first."""
-    return sorted(places, key=lambda place: place.id != in_use)[:PREVIEW_PLACES]  # stable: the list's order after it
+def shown(located: list[Survey], in_use: Survey | None) -> list[Survey]:
+    """The places a preview shows rows for: the place in use first, whether or not it has a location, then the
+    located places in their list's order, the first few."""
+    first = [] if in_use is None else [in_use]
+    return [*first, *(place for place in located if in_use is None or place.id != in_use.id)][:PREVIEW_PLACES]
 
 
 def _number(value) -> float | None:
@@ -156,19 +158,22 @@ def stored_rows(nodered, places: list[Survey]) -> dict[str, list[tuple[float | N
 
 
 def preview(
-    places: list[Survey],
-    in_use: str | None,
+    located: list[Survey],
+    in_use: Survey | None,
     location: str,
     size: int,
     rows: dict[str, list[tuple[float | None, float | None, int | None]]],
 ) -> CopyPreview:
     """The rows a copy of this kind would hold for the first few places, the one in use first: the deployment table's
     place, location, and precision columns, and the table the copy adds, from the same request the download posts.
-    `rows` is stored_rows' answer for `shown(places, in_use)`. The deployment rows are the database's own: each
-    different value a place's rows hold, or one empty row when the copy empties them. A place no row names has none
-    there and none in the added table, as the writer leaves it out."""
-    held = shown(places, in_use)
-    request = copy_request(held, location, size)
+    `located` is Places.located(), and `rows` is stored_rows' answer for `shown(located, in_use)`. The deployment rows
+    are the database's own: each different value a place's rows hold, or one empty row when the copy empties them. A
+    place in use with no location is shown by its deployment rows only, since the request, like the download's, holds
+    only located places; `more_places` counts the located places not shown. A place no row names has none there and
+    none in the added table, as the writer leaves it out."""
+    held = shown(located, in_use)
+    ids = {place.id for place in located}
+    request = copy_request([place for place in held if place.id in ids], location, size)
     deployment = []
     for place in held:
         if not rows.get(place.id):
@@ -186,7 +191,7 @@ def preview(
             columns=columns,
             rows=[[place[column] for column in columns] for place in request["places"] if rows.get(place["survey_id"])],
         ))
-    return CopyPreview(tables=tables, more_places=len(places) - len(held))
+    return CopyPreview(tables=tables, more_places=len(located) - sum(place.id in ids for place in held))
 
 
 def link(app_state, admin: User, address: str, body: DownloadIn) -> tuple[str, str]:

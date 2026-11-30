@@ -9100,19 +9100,24 @@ def test_the_control_app_names_the_copys_tables_as_the_writer_does():
 
 DOCS_POINT = Survey(id="3f9a1c2e-si", description=None, lat=45.52252, lon=-122.6912, status="used", source="ui",
                     created_at="", updated_at="", headings=[], timezone=None)
+NO_POINT = Survey(id="bbbbbbbb-si", description=None, lat=None, lon=None, status="in_use", source="ui",
+                  created_at="", updated_at="", headings=[], timezone=None)  # the place in use, with no location
 CHOICES = [("none", 8), ("approximate", 1), ("approximate", 2), ("approximate", 4), ("approximate", 8),
            ("approximate", 32), ("exact", 8)]
 
 
 OTHER_ROW = ("1-00000009-d", "aaaaaaaa-si", 45.0, -122.0, 2)
 # What the database holds for the docs' place: stored as it is now, before the place had a location, by a
-# development build at one place, and no row at all
+# development build at one place, and no row at all; and stored as it is now while the place in use has no location
 PLACE_ROWS = {
     "stored-now": [("1-00000001-d", DOCS_POINT.id, 45.52, -122.69, 2)],
     "stored-without-a-location": [("1-00000001-d", DOCS_POINT.id, None, None, None)],
     "stored-at-one-place": [("1-00000001-d", DOCS_POINT.id, 45.5, -122.7, 1)],
     "no-row": [],
+    "in-use-without-a-location": [("1-00000001-d", DOCS_POINT.id, 45.52, -122.69, 2),
+                                  ("1-00000002-d", NO_POINT.id, None, None, None)],
 }
+IN_USE = {"in-use-without-a-location": NO_POINT}  # the place in use for a database; the docs' place otherwise
 
 
 def what_node_red_answers(database, survey_id):
@@ -9135,7 +9140,8 @@ def what_node_red_answers(database, survey_id):
 def test_the_preview_shows_what_the_writer_writes(tmp_path, location, size, held):
     """The request the control app posts is run through the validator and the writer on a copy; what the copy holds
     for the place is what the preview says, whatever its rows were stored as. The preview is given the rows Node-RED
-    would answer from that database."""
+    would answer from that database. A place in use with no location is shown first, and only its deployment rows."""
+    in_use = IN_USE.get(held, DOCS_POINT)
     request = copy_request([DOCS_POINT], location, size)
     [step] = run_functions([(copy_validator(), copy_msg({"ticket": TICKET, **request}))])["results"]
     handed_on = step["result"][0]["databaseCopy"]
@@ -9145,17 +9151,20 @@ def test_the_preview_shows_what_the_writer_writes(tmp_path, location, size, held
         def deployments(self, survey_id):
             return what_node_red_answers(files["snapshot"] / "tmdb.sqlite", survey_id)
 
-    rows = stored_rows(NodeRed(), shown([DOCS_POINT], DOCS_POINT.id))  # before the writer renames the copy
+    rows = stored_rows(NodeRed(), shown([DOCS_POINT], in_use))  # before the writer renames the copy
     step, _ = run_writer(files, {key: handed_on[key] for key in ("location", "rounded_rows", "places")})
     assert step["logged"] == []
     copy = copy_of(files, location)
-    held_now = preview([DOCS_POINT], DOCS_POINT.id, location, size, rows)
+    held_now = preview([DOCS_POINT], in_use, location, size, rows)
     held_tables = {table.name: table for table in held_now.tables}
     deployment = held_tables["deployment"]
     assert deployment.columns == ["survey_id", "lat", "lon", "location_precision"]
-    place_rows = query(copy, "SELECT survey_id, lat, lon, location_precision FROM deployment "
-                             f"WHERE survey_id = '{DOCS_POINT.id}' ORDER BY id DESC")
-    assert deployment.rows == [list(row) for row in dict.fromkeys(place_rows)]  # repeats dropped, the newest first
+    copy_rows = []
+    for survey_id in dict.fromkeys([in_use.id, DOCS_POINT.id]):  # the one in use first
+        place_rows = query(copy, "SELECT survey_id, lat, lon, location_precision FROM deployment "
+                                 f"WHERE survey_id = '{survey_id}' ORDER BY id DESC")
+        copy_rows.extend(list(row) for row in dict.fromkeys(place_rows))  # repeats dropped, the newest first
+    assert deployment.rows == copy_rows
     added = [table for table in held_now.tables if table.name != "deployment"]
     assert [table.name for table in added] == [name for name in (APPROXIMATE_TABLE, EXACT_TABLE)
                                               if name in tables(copy)]

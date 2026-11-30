@@ -24,7 +24,7 @@ from tm_control.modules.location import reconcile
 from tm_control.modules.location.config import ConfigError
 from tm_control.modules.location.places import Places
 from tm_control.modules.location.router import NODERED_MESSAGES
-from tm_control.modules.location.square import SIZES, across_m
+from tm_control.modules.location.square import SIZES, across_m, area
 from tm_control.modules.sharing.download import (
     APPROXIMATE_TABLE,
     EXACT_TABLE,
@@ -579,17 +579,66 @@ def test_preview_puts_the_place_in_use_first_whatever_the_lists_order(admin):
     places = list(reversed(located(admin)))
     assert places[-1].id == in_use
     rows = {place.id: [STORED_NOW] for place in places}
-    held = preview(places, in_use, "exact", 8, rows)
+    place_in_use = Places(admin.app.state.state).in_use()
+    held = preview(places, place_in_use, "exact", 8, rows)
     assert [row[0] for row in held.tables[0].rows][0] == in_use
     assert [row[0] for row in held.tables[1].rows][0] == in_use
     assert held.more_places == 2
-    assert [place.id for place in shown(places, in_use)][0] == in_use
+    assert [place.id for place in shown(places, place_in_use)][0] == in_use
 
 
-def test_preview_with_no_located_place_shows_empty_tables(admin):
-    leave_no_located_place(admin)
+def put_in_use_a_place_with_no_location(client) -> tuple[str, str]:
+    """A new place with no location is put in use; the first place, at the fixtures' 45.0, -122.0, is used now. Each
+    holds one deployment row as the database stores it. Answers the two ids, the one in use first."""
+    first = client.get("/api/v1/surveys").json()["in_use"]
+    created = client.post("/api/v1/surveys", json={"description": None, "lat": None, "lon": None, "headings": []},
+                          headers=ORIGIN)
+    assert created.status_code == 201, created.text
+    in_use = created.json()["id"]
+    r = client.post(f"/api/v1/surveys/{in_use}/deploy", json={"headings": []}, headers=ORIGIN)
+    assert r.status_code == 200, r.text
+    hold_rows(client, in_use, NO_LOCATION)
+    hold_rows(client, first, (45.0, -122.0, 2))
+    return in_use, first
+
+
+def test_preview_shows_the_place_in_use_first_when_it_has_no_location(admin):
+    """The place the operator is at is in the section even with no location: its deployment rows, as the copy holds
+    them, and no row in the table the copy adds, which holds only places with a location."""
+    in_use, first = put_in_use_a_place_with_no_location(admin)
     tables, body = preview_of(admin, "approximate")
-    assert tables["deployment"]["rows"] == [] and tables[APPROXIMATE_TABLE]["rows"] == []
+    assert tables["deployment"]["rows"] == [[in_use, None, None, None], [first, 45.0, -122.0, 2]]
+    found = area(45.0, -122.0, 8)
+    assert tables[APPROXIMATE_TABLE]["rows"] == [[first, found.lat, found.lon, found.radius_m]]
+    assert body["more_places"] == 0
+    tables, _ = preview_of(admin, "exact")
+    assert tables["deployment"]["rows"] == [[in_use, None, None, None], [first, 45.0, -122.0, 2]]
+    assert tables[EXACT_TABLE]["rows"] == [[first, 45.0, -122.0]]
+    tables, _ = preview_of(admin, "none")
+    assert tables["deployment"]["rows"] == [[in_use, None, None, None], [first, None, None, None]]
+
+
+def test_more_places_counts_the_located_places_left_out(admin):
+    """With the place in use shown though it has no location, two of four located places fit beside it, and the other
+    two are `more_places`: the place in use is never counted there."""
+    in_use, first = put_in_use_a_place_with_no_location(admin)
+    for number in range(3):
+        used_place(admin, f"{number:08x}-si", 46.0 + number, -122.0)
+    places = located(admin)
+    assert len(places) == 4 and in_use not in [place.id for place in places]
+    rows = {place.id: [STORED_NOW] for place in places} | {in_use: [NO_LOCATION]}
+    held = preview(places, Places(admin.app.state.state).in_use(), "exact", 8, rows)
+    assert [row[0] for row in held.tables[0].rows] == [in_use, places[0].id, places[1].id]
+    assert [row[0] for row in held.tables[1].rows] == [places[0].id, places[1].id]
+    assert held.more_places == 2
+
+
+def test_preview_with_no_located_place_shows_the_place_in_use_and_no_area(admin):
+    leave_no_located_place(admin)
+    in_use = admin.get("/api/v1/surveys").json()["in_use"]
+    hold_rows(admin, in_use, NO_LOCATION)
+    tables, body = preview_of(admin, "approximate")
+    assert tables["deployment"]["rows"] == [[in_use, None, None, None]] and tables[APPROXIMATE_TABLE]["rows"] == []
     assert body["more_places"] == 0
 
 
