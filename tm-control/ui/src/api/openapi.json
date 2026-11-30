@@ -3414,7 +3414,13 @@
           },
           "street_missing": {
             "items": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "lane_distance_m",
+                "lane_width_m",
+                "lanes",
+                "toward_side"
+              ]
             },
             "type": "array",
             "title": "Street Missing"

@@ -28,6 +28,9 @@ ADVICE_STEP_M = 0.25
 ADVICE_MAX_M = 30.0
 ANGLE_MAX_DEG = 89.0
 
+# What a street's facts can lack (street_missing), in the order they are listed.
+StreetFact = Literal["lane_distance_m", "lane_width_m", "lanes", "toward_side"]
+
 
 class Street(BaseModel):
     model_config = ConfigDict(frozen=True)  # so a street can be part of the memo's key
@@ -72,7 +75,7 @@ class Aim(BaseModel):
     spread_percent: int
     error_percent: int
     cross_percent: int
-    street_missing: list[str]  # what the street's facts lack to make one (see street_missing); empty otherwise
+    street_missing: list[StreetFact]  # what the street's facts lack to make one (see street_missing); empty otherwise
 
 
 def range_for(part_number: str | None) -> float:
@@ -97,7 +100,7 @@ def street_of(lane_distance_m, lane_width_m, lanes_toward, lanes_away, turn_lane
                   turn_lane=bool(turn_lane), toward_side=toward_side if toward and away else "near")
 
 
-def street_missing(lane_distance_m, lane_width_m, lanes_toward, lanes_away, turn_lane, toward_side) -> list[str]:
+def street_missing(lane_distance_m, lane_width_m, lanes_toward, lanes_away, turn_lane, toward_side) -> list[StreetFact]:
     """With at least one of the street's six facts entered and no street made of them (street_of), the names of what
     is missing: lane_distance_m, lane_width_m, lanes (no lane either way), then toward_side (lanes both ways and no
     side). Empty otherwise. A count of 0 and an unticked turning lane aren't entered."""
@@ -106,7 +109,7 @@ def street_missing(lane_distance_m, lane_width_m, lanes_toward, lanes_away, turn
                toward_side is not None)
     if not any(entered):
         return []
-    missing = []
+    missing: list[StreetFact] = []
     if lane_distance_m is None:
         missing.append("lane_distance_m")
     if lane_width_m is None:
@@ -185,7 +188,7 @@ def _direction(angle_deg: float, stretches: list[float]) -> Direction:
 
 
 def work_out(height_m: float | None, pitch_deg: float | None, road_angle_deg: float, street: Street | None,
-             range_m: float, *, street_missing: tuple[str, ...] = ()) -> Aim:
+             range_m: float, *, street_missing: tuple[StreetFact, ...] = ()) -> Aim:
     """Each lane's stretch and angle, each direction's angle and what it does to speeds, and the advice and
     percentages for the angle into the road (items 12 and 13). `street_missing` is what the street's facts lack (the
     function of that name), put into the answer unchanged.
@@ -193,12 +196,15 @@ def work_out(height_m: float | None, pitch_deg: float | None, road_angle_deg: fl
     The scans are the slow part (a street far from the unit takes most of a second), and the pair, the drawing, and a
     dry run sent again all ask with the same values, so the answer for each set of values is kept (the last 32, for
     every request alike). A caller gets its own copy: changing it changes nothing kept."""
+    # The pair (the router's `mounting.cosines` call passes no `street_missing`) and the drawing share one entry only
+    # because `street_missing` is empty whenever a street exists. Without a street the two calls differ in that
+    # argument and keep an entry each, which only costs a second scan.
     return _worked(height_m, pitch_deg, road_angle_deg, street, range_m, tuple(street_missing)).model_copy(deep=True)
 
 
 @lru_cache(maxsize=32)
 def _worked(height_m: float | None, pitch_deg: float | None, road_angle_deg: float, street: Street | None,
-            range_m: float, street_missing: tuple[str, ...]) -> Aim:
+            range_m: float, street_missing: tuple[StreetFact, ...]) -> Aim:
     """work_out's arithmetic; the cache's own result, which no caller sees."""
     road = _clamped(road_angle_deg)
     centres = _centres(street) if street is not None else []

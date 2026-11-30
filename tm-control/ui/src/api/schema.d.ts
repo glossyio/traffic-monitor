@@ -1806,7 +1806,7 @@ export interface components {
             /** Cross Percent */
             cross_percent: number;
             /** Street Missing */
-            street_missing: string[];
+            street_missing: ("lane_distance_m" | "lane_width_m" | "lanes" | "toward_side")[];
         };
         /** CameraAdd */
         CameraAdd: {

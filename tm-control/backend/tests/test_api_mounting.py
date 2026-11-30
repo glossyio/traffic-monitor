@@ -1961,6 +1961,27 @@ def test_a_radar_that_reports_no_angles_confirms_by_answering(admin, not_recorde
     assert correction(answer["sensors"])["differs"] is None
 
 
+@pytest.fixture
+def late_radar(monkeypatch):
+    """Fake mode's radar in its "late" mode (TM_CONTROL_FAKE_RADAR), with a wait of 0.3 s polled every 0.05 s. Put it
+    before `admin` in a test's arguments: the app reads the setting when it is made."""
+    monkeypatch.setenv("TM_CONTROL_FAKE_RADAR", "late")
+    monkeypatch.setattr(surveys_router, "RADAR_TIMEOUT", 0.3)
+    monkeypatch.setattr(surveys_router, "POLL_INTERVAL", 0.05)
+
+
+def test_a_late_radar_never_answers_a_change_through_the_api(late_radar, admin, not_recorded, monkeypatch):
+    in_use = first_place(admin)
+    answer = saved(admin, in_use, [item(RADAR, heading_deg=0, road_angle_deg=20.0)])
+    assert answer["radar_answered"] is False
+    found = correction(answer["sensors"])
+    assert pair(found["in_force"]) == (0.0, 0.0) and found["differs"] is True  # still what it answered at the start
+    assert keys(admin) == (20.0, 20.0)  # the save stands
+    monkeypatch.setattr(admin.app.state.nodered, "_clock", lambda: time.time() + 3600)  # an hour on, still unchanged
+    found = correction(mounting(admin, in_use)["sensors"])
+    assert pair(found["in_force"]) == (0.0, 0.0) and found["differs"] is True
+
+
 def test_a_save_that_changes_no_pair_does_not_wait(admin, not_recorded, radar_time):
     in_use = first_place(admin)
     answer = fill_camera(admin, in_use)
