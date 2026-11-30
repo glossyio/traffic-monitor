@@ -2,8 +2,9 @@
   Which location leaves the device: none, an approximate one of five sizes, or the exact one. Each choice's note is
   smaller text under it, never in brackets after its label. The page gives the words that depend on where the control
   sits (`noneNote`, the whole note under No location; `areaNote`, `noSizesNote`, `exactOff`, the reason the exact choice
-  is off, shown under its own note; `detailsTitle`) and, in the default slot, what the copy holds, which sits in a closed panel under the choices. The size is kept when another
-  choice is picked, so coming back to approximate shows the size that was chosen before.
+  is off, shown under its own note; `detailsTitle`) and, in the default slot, what the copy holds, which sits in a
+  closed panel under the choices. The size is kept when another choice is picked, so coming back to approximate shows
+  the size that was chosen before.
 -->
 <script setup lang="ts">
 import { computed, useId } from 'vue'

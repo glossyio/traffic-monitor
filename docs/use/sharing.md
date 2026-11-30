@@ -40,7 +40,7 @@ The five sizes are fixed squares of the map, and the copy holds, for each place,
 | Fourth | 0.8 mi (1.4 km) | 45.52, -122.69 and 680 | 1,100 |
 | Fifth | 3.4 mi (5.4 km) | 45.535, -122.695 and 2719 | 18,000 |
 
-* **The fourth size** is the square the database's own rounding names: every place whose rounded location is the same falls in the same square. The copy then holds nothing the database doesn't.
+* **The fourth size** is the square the database's own rounding names: every place whose rounded location is the same falls in the same square. The copy then holds what the database stores for a place from now on.
 * **The first three** are finer than the database's rounding. The question says so: "That is closer than the rounded location the database stores." Give such a copy only to someone who may know where the device is that closely.
 * **The fifth** is wider than the rounding. The copy leaves each place's rounded location out, because it is closer than the area, so the area is the only location in the file.
 
@@ -48,7 +48,7 @@ Under the sizes, a made-up street grid shows what a circle of the chosen size ta
 
 #### What this copy holds
 
-The closed section **What this copy holds** shows, once you open it, what the file would hold for the choice, so you can look before you download. Its first line says it in a sentence, such as "Each place's location rounded to about 1 km (0.6 mi), as the database stores it." Under it are the rows for up to three places, the one in use first, and "and 4 more places" for the rest: the `deployment` table's `survey_id`, `lat`, `lon`, and `location_precision`, and the table the copy adds. The place in use is there even when it has no location: its `deployment` rows show with their location empty, and the added table has no row for it. The `deployment` rows are the database's own, so a place that was given its location after it started shows more than one row, each with the location it was stored with. The section asks the device again when you change the choice while it is open, and nothing in it is saved or sent.
+The closed section **What this copy holds** shows, once you open it, what the file would hold for the choice, so you can look before you download. Its first line says it in a sentence, such as "Each place's location rounded to about 1 km (0.6 mi), as the database stores it." Under it are the rows for up to three places, the one in use first, and "and 4 more places" for the rest: the `deployment` table's `survey_id`, `lat`, `lon`, and `location_precision`, and the table the copy adds. The place in use is there even when it has no location: its `deployment` rows show with their location empty, and the added table has no row for it. The `deployment` rows are the database's own, so a place that was given its location after it started can show more than one row, each with the location it was stored with. The section asks the device again when you change the choice while it is open, and nothing in it is saved or sent.
 
 ### What the copy adds
 
@@ -91,7 +91,7 @@ The table holds the places the device has been at that have a location, and that
 
 A [correction](location.md#correct-a-wrong-location-or-heading) shows in the copy as corrected: the place has one point, and a corrected place has the new one, with its rows' rounded location corrected the same way, and its area is the one for the new point. A copy you downloaded earlier keeps the values it had, so two copies of the same device can differ, and the newer one is right. The copy doesn't hold the record of corrections.
 
-The database on the device is unchanged: it never holds either table or view, and the **Download the database** button on the Data export page still saves rounded locations only. The device removes its working copy when the download ends, and a copy that leaves a location out holds no trace of it in the file's free space. The file you saved with an exact location says where the device was, so give it only to people who should know. The table holds what the [`exact_location`](../data-and-payloads/data-overview.md#the-location-in-a-database-copy) attribute holds when you share the exact location.
+The database on the device is unchanged: it never holds either table or view, and the **Download the database** button on the Data export page still saves rounded locations only. The device removes its working copy when the download ends, and a copy that leaves a location out holds no trace of it in the file's free space. The file you saved with an exact location says where the device was, so give it only to people who should know. The `survey_exact_location` table holds what the [`exact_location`](../data-and-payloads/data-overview.md#the-location-in-a-database-copy) attribute holds when you share the exact location.
 
 ## Choose the server
 

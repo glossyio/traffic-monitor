@@ -58,7 +58,9 @@ DEFAULT_SIZE = 8  # the size the database's own rounding names, which the card s
 
 class AreaSize(BaseModel):
     size: Size
-    across_m: int  # the width of the square of that size, in whole metres, at the card's latitude
+    # The diameter of the circle that holds the square of that size (twice its radius_m), in whole metres, at the
+    # card's latitude
+    across_m: int
 
 
 class DownloadFacts(BaseModel):

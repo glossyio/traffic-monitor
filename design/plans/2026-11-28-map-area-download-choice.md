@@ -391,7 +391,7 @@ Marked tricky: the one node that writes a database file, and the one place a cop
 
 ### Task 6b: The fixes from the review of Tasks 1 to 6
 
-Added 2026-11-28. The review is `review-tasks1-6.md` in the build's ledger; its finding numbers are in brackets below. Three commits, in this order.
+Added 2026-11-28, after a review of Tasks 1 to 6; its finding numbers are in brackets below. Three commits, in this order.
 
 **Files:**
 - Modify: `tm-control/backend/tm_control/modules/sharing/download.py`, `modules/sharing/router.py`, `modules/location/router.py` (its header comment), `fake.py` (only if `FakeNodeRed.deployments` lacks a key the flows' query returns)
