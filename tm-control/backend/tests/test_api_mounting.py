@@ -7,6 +7,8 @@ and fake.FakeNodeRed, whose open rows count as having recorded traffic once they
 
 import logging
 import math
+import time
+from datetime import datetime, timezone
 
 import pytest
 from ruamel.yaml import YAML
@@ -16,11 +18,14 @@ from tm_control.core.auth import Users
 from tm_control.fake import FakeNodeRed
 from tm_control.modules.location import config as location_config
 from tm_control.modules.location import reconcile
+from tm_control.modules.location.aim import UNKNOWN_RANGE_M
+from tm_control.modules.location.mounting import AIM_FIELDS, Mounting, cosines
 from tm_control.modules.location.places import Places
 from tm_control.modules.pictures.takes import Takes
 
 from test_api_surveys import (  # noqa: F401  (no_waiting and admin are fixtures)
     CAMERA,
+    NO_AIM,
     ORIGIN,
     RADAR,
     VIEWER,
@@ -33,12 +38,17 @@ from test_api_surveys import (  # noqa: F401  (no_waiting and admin are fixtures
     first_place,
     no_waiting,
     rows,
+    surveys_router,
 )
 
 FIVE = ("heading_deg", "pitch_deg", "height_m", "view_distance_m", "mount")
 POLE = {"heading_deg": 0, "pitch_deg": 15.0, "height_m": 3.66, "measured": "pitch", "mount": "pole"}
 POLE_DISTANCE = 13.66  # 3.66 m / tan(15 degrees)
 AIR = ("airquality_monitors", "sensorname01")  # in the fixture, but not enabled
+STREET = {"lane_distance_m": 2.7, "lane_width_m": 3.4, "lanes_toward": 1, "lanes_away": 1, "toward_side": "near"}
+# test_aim's case A: 3 m up, tilted 12 degrees, 20 degrees into a street with a lane each way
+CASE_A = {"heading_deg": 0, "height_m": 3.0, "pitch_deg": 12.0, "measured": "pitch", "road_angle_deg": 20.0, **STREET}
+OLD_PAGE = ("sensor_type", "sensor_name", *FIVE, "measured", "same_as_camera")  # what the page sends before PR 4
 
 
 @pytest.fixture
@@ -124,6 +134,71 @@ def snapshot(client, survey_id):
 
 def five(row: dict) -> list:
     return [row[key] for key in FIVE]
+
+
+def keys(client) -> tuple:
+    """The radar's two cosine keys in config.yml, None where there is none."""
+    radar = file_data(client)["sensors"]["radars"][RADAR[1]]
+    return (radar.get("cosine_inbound_deg"), radar.get("cosine_outbound_deg"))
+
+
+def set_keys(client, inbound, outbound) -> None:
+    """A hand edit of the radar's two keys."""
+    path = client.app.state.config_path
+    yaml = YAML()
+    data = yaml.load(path.read_text())
+    data["sensors"]["radars"][RADAR[1]].update(cosine_inbound_deg=inbound, cosine_outbound_deg=outbound)
+    with path.open("w") as out:
+        yaml.dump(data, out)
+
+
+def correction(sensors: list[dict]) -> dict:
+    return of(sensors, RADAR)["correction"]
+
+
+def pair(found: dict) -> tuple:
+    return (found["cosine_inbound_deg"], found["cosine_outbound_deg"])
+
+
+def iso(when: float) -> str:
+    return datetime.fromtimestamp(when, timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+@pytest.fixture
+def radar_time(admin, monkeypatch):
+    """The save waits for the radar's answer for up to a minute, and each of its sleeps moves the fake radar's clock a
+    second on, so the fake answers after three (RADAR_ANSWERS_AFTER). Returns the sleeps."""
+    ahead = []
+    monkeypatch.setattr(admin.app.state.nodered, "_clock", lambda: time.time() + len(ahead))
+    monkeypatch.setattr(surveys_router, "RADAR_TIMEOUT", 60.0)
+
+    def sleep(seconds):
+        assert len(ahead) < 30, "the save kept waiting"
+        ahead.append(seconds)
+
+    monkeypatch.setattr(surveys_router, "sleep", sleep)
+    return ahead
+
+
+def reports(client, monkeypatch, change):
+    """Node-RED's status as `change(radar's info, report number)` leaves the radar's info."""
+    nodered = client.app.state.nodered
+    real = nodered.report
+    count = []
+
+    def changed():
+        found = real()
+        count.append(1)
+        entry = found["radars"][RADAR[1]]
+        entry["info"] = change(entry["info"], len(count))
+        return found
+
+    monkeypatch.setattr(nodered, "report", changed)
+    return count
+
+
+def without_angles(info, _):
+    return None if info is None else {k: v for k, v in info.items() if not k.startswith("cosine_")}
 
 
 def fill_camera(client, survey_id) -> dict:
@@ -294,6 +369,11 @@ def test_a_dry_run_writes_nothing(admin, recorded):
     assert r.status_code == 200, r.text
     assert r.json()["ask"] is True and r.json()["suggested"] == "moved"
     assert snapshot(admin, in_use) == before
+    # and one with the radar's aim
+    r = put(admin, in_use, [item(RADAR, **CASE_A)], dry_run=True)
+    assert r.status_code == 200, r.text
+    assert r.json()["radar_answered"] is None and of(r.json()["sensors"], RADAR)["aim"] is not None
+    assert snapshot(admin, in_use) == before
 
 
 def test_a_dry_run_works_out_the_distance(admin):
@@ -309,23 +389,34 @@ def test_a_dry_run_works_out_the_distance(admin):
     assert (found["pitch_deg"], found["view_distance_m"], found["measured"]) == (14.9, 13.72, "distance")
 
 
-@pytest.mark.parametrize("values, field", [
-    ({"pitch_deg": 91.0, "measured": "pitch"}, "pitch_deg"),
-    ({"pitch_deg": "40", "measured": "pitch"}, "pitch_deg"),
-    ({"heading_deg": True}, "heading_deg"),
-    ({"heading_deg": 360}, "heading_deg"),
-    ({"height_m": 100.5}, "height_m"),
-    ({"view_distance_m": 1200.0, "measured": "distance"}, "view_distance_m"),
-    ({"mount": "ladder"}, "mount"),
-    ({"pitch_deg": 15.0}, "pitch_deg"),  # a tilt with no measured one
-    ({"measured": "tilt"}, "measured"),
-    ({"same_as_camera": "yes"}, "same_as_camera"),
+@pytest.mark.parametrize("sensor, values, field", [
+    (CAMERA, {"pitch_deg": 91.0, "measured": "pitch"}, "pitch_deg"),
+    (CAMERA, {"pitch_deg": "40", "measured": "pitch"}, "pitch_deg"),
+    (CAMERA, {"heading_deg": True}, "heading_deg"),
+    (CAMERA, {"heading_deg": 360}, "heading_deg"),
+    (CAMERA, {"height_m": 100.5}, "height_m"),
+    (CAMERA, {"view_distance_m": 1200.0, "measured": "distance"}, "view_distance_m"),
+    (CAMERA, {"mount": "ladder"}, "mount"),
+    (CAMERA, {"pitch_deg": 15.0}, "pitch_deg"),  # a tilt with no measured one
+    (CAMERA, {"measured": "tilt"}, "measured"),
+    (CAMERA, {"same_as_camera": "yes"}, "same_as_camera"),
+    # the radar's: the angle, a length, a count, the side, a tick, a typed angle; and a radar's fact on a camera
+    (RADAR, {"road_angle_deg": 90.0}, "road_angle_deg"),
+    (RADAR, {"lane_width_m": 12.0}, "lane_width_m"),
+    (RADAR, {"lanes_toward": 4}, "lanes_toward"),
+    (RADAR, {"toward_side": "middle"}, "toward_side"),
+    (RADAR, {"turn_lane": "yes"}, "turn_lane"),
+    (RADAR, {"cosine_typed": True, "cosine_inbound_deg": 95.0}, "cosine_inbound_deg"),
+    (RADAR, {"same_as_camera": True, "road_angle_deg": 90.0}, "road_angle_deg"),
+    (CAMERA, {"road_angle_deg": 20.0}, "road_angle_deg"),
+    (CAMERA, {"turn_lane": True}, "turn_lane"),
+    (CAMERA, {"cosine_typed": True}, "cosine_typed"),
 ])
-def test_a_dry_run_names_the_field_it_refuses(admin, values, field):
+def test_a_dry_run_names_the_field_it_refuses(admin, sensor, values, field):
     in_use = first_place(admin)
     before = snapshot(admin, in_use)
     for dry_run in (True, False):
-        r = put(admin, in_use, [item(CAMERA, **values)], dry_run=dry_run)
+        r = put(admin, in_use, [item(sensor, **values)], dry_run=dry_run)
         assert r.status_code == 422, r.text
         error = r.json()["error"]
         assert error["code"] == "validation"
@@ -417,8 +508,8 @@ def test_a_change_without_traffic_is_corrected_in_place(admin, not_recorded):
 
 
 def test_a_correction_leaves_the_rows_road_angle(admin, not_recorded, monkeypatch):
-    """The form has no field for the angle into the road: a radar's row and file hold 20 by a hand edit, and a
-    "measured it better" save of its height keeps 20 in both."""
+    """A save that doesn't name the angle into the road keeps the file's: a radar's row and file hold 20 by a hand
+    edit, and a "measured it better" save of its height keeps 20 in both."""
     in_use = first_place(admin)
     radar = open_row(admin, in_use, RADAR)
     next(row for row in admin.app.state.nodered.rows if row["id"] == radar["id"])["road_angle_deg"] = 20.0
@@ -440,7 +531,7 @@ def test_a_correction_leaves_the_rows_road_angle(admin, not_recorded, monkeypatc
 
     monkeypatch.setattr(nodered, "correct_mounting", watching)
     saved(admin, in_use, [item(RADAR, heading_deg=0, height_m=2.13, pitch_deg=15.0, measured="pitch")])
-    assert sent == [(radar["id"], 20.0)]  # the row's own angle, never a new one
+    assert sent == [(radar["id"], 20.0)]  # the file's angle, which is the row's
     after = open_row(admin, in_use, RADAR)
     assert after["id"] == radar["id"] and after["height_m"] == 2.13 and after["road_angle_deg"] == 20.0
     found = block(admin, RADAR)
@@ -448,7 +539,8 @@ def test_a_correction_leaves_the_rows_road_angle(admin, not_recorded, monkeypatc
 
 
 def test_a_row_put_back_keeps_its_road_angle(admin, not_recorded, monkeypatch):
-    """A save that fails after a row was corrected sends the row back with the five it had and the angle it holds."""
+    """A save that fails after a row was corrected sends the row back with the five it had and the angle it holds. The
+    row holds 20 and the file none, so the correction sends the file's none, and the put-back the row's 20."""
     in_use = first_place(admin)
     radar = open_row(admin, in_use, RADAR)
     next(row for row in admin.app.state.nodered.rows if row["id"] == radar["id"])["road_angle_deg"] = 20.0
@@ -467,7 +559,7 @@ def test_a_row_put_back_keeps_its_road_angle(admin, not_recorded, monkeypatch):
     r = put(admin, in_use, [item(CAMERA, **POLE), item(RADAR, **radar_values)])
     monkeypatch.undo()
     assert r.status_code == 502
-    assert [angle for deployment_id, angle in sent if deployment_id == radar["id"]] == [20.0, 20.0]
+    assert [angle for deployment_id, angle in sent if deployment_id == radar["id"]] == [None, 20.0]
     assert open_row(admin, in_use, RADAR)["road_angle_deg"] == 20.0
 
 
@@ -628,7 +720,7 @@ def test_a_named_sensor_with_no_store_row_gets_one(admin, not_recorded):
 
 
 POLE_PREVIOUS = {"pitch_deg": 15.0, "height_m": 3.66, "view_distance_m": POLE_DISTANCE, "measured": "pitch",
-                 "mount": "pole"}
+                 "mount": "pole", **NO_AIM}
 
 
 def returned(client) -> str:
@@ -696,6 +788,21 @@ def test_correct_heading_keeps_the_previous_values(admin, recorded):
     assert five(found) == [90, None, None, None, None] and found["previous"] == POLE_PREVIOUS
     assert store(admin, in_use)[CAMERA].height_m == 3.66
     assert [block(admin, CAMERA).get(key) for key in FIVE] == [90, None, None, None, None]
+
+
+def test_a_previous_worked_out_pair_is_not_typed(admin, recorded):
+    """A radar whose last save at the place wrote a pair worked out from an angle into the road, nothing typed, comes
+    back with that pair in `previous` and `cosine_typed` false, so the page doesn't offer it as typed."""
+    in_use = first_place(admin)
+    saved(admin, in_use, [item(RADAR, heading_deg=0, road_angle_deg=20.0)])
+    written = keys(admin)
+    assert written == (20.0, 20.0) and store(admin, in_use)[RADAR].cosine_typed is False
+    deploy(admin, create(admin)["id"])
+    deploy(admin, in_use)
+    previous = of(mounting(admin, in_use)["sensors"], RADAR)["previous"]
+    assert previous is not None
+    assert previous["cosine_typed"] is False and previous["road_angle_deg"] == 20.0
+    assert pair(previous) == written
 
 
 def test_a_sensor_that_is_not_enabled_is_refused(admin):
@@ -792,6 +899,7 @@ def test_a_correction_that_fails_after_node_red_applied_it_is_put_back(admin, no
 def test_a_refused_file_puts_the_rows_back(admin, not_recorded, monkeypatch, caplog):
     in_use = first_place(admin)
     row = open_row(admin, in_use, CAMERA)
+    radar = open_row(admin, in_use, RADAR)
     real_save = location_config.NodeRedConfig.save
 
     def edited_first(self):
@@ -800,8 +908,12 @@ def test_a_refused_file_puts_the_rows_back(admin, not_recorded, monkeypatch, cap
         return real_save(self)
 
     monkeypatch.setattr(location_config.NodeRedConfig, "save", edited_first)
-    r = put(admin, in_use, [item(CAMERA, **POLE)])
+    r = put(admin, in_use, [item(CAMERA, **POLE), item(RADAR, heading_deg=0, road_angle_deg=20.0)])
     monkeypatch.undo()
+    radar_after = open_row(admin, in_use, RADAR)
+    assert radar_after["road_angle_deg"] is None and five(radar_after) == five(radar)
+    assert keys(admin) == (None, None) and "road_angle_deg" not in block(admin, RADAR)
+    assert store(admin, in_use)[RADAR].road_angle_deg is None
     assert r.status_code == 409 and r.json()["error"]["code"] == "config_changed"
     # The hand edit makes Node-RED read the file again while the row is corrected, so it may start a deployment, as
     # the fake's does here; either way the row holds its old values again, and the new one the file's.
@@ -867,6 +979,23 @@ def test_a_save_into_a_reset_file_brings_the_place_back_first(admin, recorded):
     assert file_data(admin)["deployment"]["survey_id"] == in_use
     found = block(admin, CAMERA)
     assert [found.get(key) for key in FIVE] == [0, 15.0, 3.66, POLE_DISTANCE, "pole"]
+
+
+def test_a_reset_gets_back_the_pair_the_save_wrote(admin, not_recorded):
+    """The reset restores the pair the save worked out for the radar's own range (an OPS243-A's 100 m), never a pair
+    worked out again: with three lanes each way, 60 m would give the far lanes another angle."""
+    in_use = first_place(admin)
+    deployed = admin.app.state.config_path.read_text()
+    street = {**CASE_A, "lanes_toward": 3, "lanes_away": 3, "turn_lane": True}
+    answer = saved(admin, in_use, [item(RADAR, **street)])
+    written = keys(admin)
+    assert written == pair(correction(answer["sensors"])) and of(answer["sensors"], RADAR)["aim"]["range_m"] == 100.0
+    assert cosines(Mounting(sensor_type=RADAR[0], sensor_name=RADAR[1], **street), UNKNOWN_RANGE_M) != written
+    reset_as_tmsetup_leaves_it(admin, deployed, in_use)
+    assert keys(admin) == (None, None)
+    found = correction(mounting(admin, in_use)["sensors"])  # its reconcile puts the place back
+    assert keys(admin) == written
+    assert found["would_change"] is False and pair(found) == written
 
 
 def test_a_reset_file_reads_as_the_place_left_it(admin, recorded):
@@ -986,3 +1115,641 @@ def test_a_save_at_a_place_that_keeps_none_starts_none(admin, recorded):
     fill_camera(admin, in_use)
     saved(admin, in_use, [item(CAMERA, **{**POLE, "heading_deg": 90})], moved=True)
     assert waiting_takes(admin) == []
+
+
+# The radar's aim: reading
+
+
+def test_a_radar_lists_its_correction_and_no_aim_without_an_angle(admin):
+    in_use = first_place(admin)
+    sensors = mounting(admin, in_use)["sensors"]
+    camera, radar = of(sensors, CAMERA), of(sensors, RADAR)
+    assert camera["aim"] is None and camera["correction"] is None
+    assert camera["cosine_typed"] is False and pair(camera) == (None, None)
+    assert radar["aim"] is None and radar["cosine_typed"] is False
+    assert pair(radar) == (0.0, 0.0)  # the file's keys, none written: 0
+    found = radar["correction"]
+    assert {key: value for key, value in found.items() if key != "in_force"} == {
+        "cosine_inbound_deg": 0.0, "cosine_outbound_deg": 0.0, "file_inbound_deg": 0.0, "file_outbound_deg": 0.0,
+        "toward_change_percent": 0.0, "away_change_percent": 0.0, "would_change": False, "differs": False,
+    }
+    in_force = found["in_force"]
+    assert {key: in_force[key] for key in in_force if key != "answered_at"} == {
+        "part_number": "OPS243-A", "firmware_version": "1.2.1", "cosine_inbound_deg": 0.0, "cosine_outbound_deg": 0.0,
+        "speed_unit": "mph", "sampling_rate": 20000, "speed_min": 5.0, "magnitude_min": 20.0,
+    }
+    assert isinstance(in_force["answered_at"], str)
+    assert "serial" not in str(found).lower()
+
+
+def test_a_hand_set_pair_reads_as_typed(admin):
+    """A radar whose stored row holds its heading alone (no pair saved through the control app) and whose keys aren't
+    both 0 got them from the upgrade or a hand edit: typed."""
+    in_use = first_place(admin)
+    stored = store(admin, in_use)[RADAR]
+    assert (stored.cosine_typed, stored.cosine_inbound_deg, stored.cosine_outbound_deg) == (False, None, None)
+    set_keys(admin, 25, 24.5)
+    radar = of(mounting(admin, in_use)["sensors"], RADAR)
+    assert radar["cosine_typed"] is True and pair(radar) == (25.0, 24.5)
+    found = radar["correction"]
+    assert pair(found) == (25.0, 24.5) and (found["file_inbound_deg"], found["file_outbound_deg"]) == (25.0, 24.5)
+    assert found["would_change"] is False
+
+
+def test_a_radar_that_reports_no_angles(admin, monkeypatch):
+    in_use = first_place(admin)
+    reports(admin, monkeypatch, without_angles)
+    found = correction(mounting(admin, in_use)["sensors"])
+    assert found["differs"] is None
+    in_force = found["in_force"]
+    assert (in_force["cosine_inbound_deg"], in_force["cosine_outbound_deg"]) == (None, None)
+    assert (in_force["part_number"], in_force["firmware_version"], in_force["speed_unit"]) == (
+        "OPS243-A", "1.2.1", "mph",
+    )
+    assert (in_force["sampling_rate"], in_force["speed_min"], in_force["magnitude_min"]) == (20000, 5.0, 20.0)
+    assert isinstance(in_force["answered_at"], str)
+    assert found["would_change"] is False
+
+
+def test_mounting_without_nodered_still_works_the_aim_out(admin, not_recorded, monkeypatch):
+    in_use = first_place(admin)
+    saved(admin, in_use, [item(RADAR, **CASE_A)])
+
+    def unreachable(*args):
+        raise NodeRedError("unreachable")
+
+    for name in ("deployments", "recorded", "report"):
+        monkeypatch.setattr(admin.app.state.nodered, name, unreachable)
+    state = mounting(admin, in_use)
+    assert state["nodered"] is False
+    radar = of(state["sensors"], RADAR)
+    assert radar["aim"]["range_m"] == UNKNOWN_RANGE_M  # no model reported: the shorter range
+    assert radar["correction"]["in_force"] is None and radar["correction"]["differs"] is None
+
+
+# A street whose stretches end past 60 m: an OPS243-A's 100 m and the shorter range give other pairs
+WIDE_STREET = {**CASE_A, "lanes_toward": 3, "lanes_away": 3, "turn_lane": True}
+WIDE_AT_100 = (18.7, 19.3)
+WIDE_AT_60 = (18.7, 23.4)
+
+
+def no_answer(info, _):
+    return None
+
+
+def no_part_number(info, _):
+    return None if info is None else {**info, "part_number": None}
+
+
+@pytest.mark.parametrize("unsaid", [no_answer, no_part_number])
+def test_a_radar_that_has_not_said_its_model_keeps_the_stored_pair(admin, not_recorded, monkeypatch, unsaid):
+    """Node-RED has no answer for some seconds after it starts, and none while the radar is unplugged: the same values
+    keep the pair the save wrote for the radar's own range, so nothing reads as a change and a save writes nothing."""
+    in_use = first_place(admin)
+    saved(admin, in_use, [item(RADAR, **WIDE_STREET)])  # the fake answers as an OPS243-A
+    assert keys(admin) == WIDE_AT_100
+    reports(admin, monkeypatch, unsaid)
+    state = mounting(admin, in_use)
+    radar = of(state["sensors"], RADAR)
+    assert pair(radar["correction"]) == WIDE_AT_100 and radar["correction"]["would_change"] is False
+    assert radar["aim"]["range_m"] == UNKNOWN_RANGE_M  # the drawing still takes the range reported now
+    before = snapshot(admin, in_use)
+    answer = saved(admin, in_use, [item(RADAR, **WIDE_STREET)])
+    assert correction(answer["sensors"])["would_change"] is False and answer["radar_answered"] is None
+    assert snapshot(admin, in_use) == before  # the keys, the store, the rows, and no audit row
+    assert keys(admin) == WIDE_AT_100
+
+
+def test_a_changed_value_without_the_model_takes_the_shorter_range(admin, not_recorded, monkeypatch):
+    in_use = first_place(admin)
+    saved(admin, in_use, [item(RADAR, **WIDE_STREET)])
+    reports(admin, monkeypatch, no_answer)
+    changed = {**WIDE_STREET, "pitch_deg": 12.5}
+    expected = cosines(Mounting(sensor_type=RADAR[0], sensor_name=RADAR[1], **changed), UNKNOWN_RANGE_M)
+    assert expected != cosines(Mounting(sensor_type=RADAR[0], sensor_name=RADAR[1], **changed), 100.0)
+    r = put(admin, in_use, [item(RADAR, **changed)], dry_run=True)
+    assert r.status_code == 200, r.text
+    assert pair(correction(r.json()["sensors"])) == expected
+    saved(admin, in_use, [item(RADAR, **changed)])
+    assert keys(admin) == expected
+
+
+def test_nothing_stored_without_the_model_takes_the_shorter_range(admin, not_recorded, monkeypatch):
+    in_use = first_place(admin)
+    reports(admin, monkeypatch, no_answer)
+    saved(admin, in_use, [item(RADAR, **WIDE_STREET)])
+    assert keys(admin) == WIDE_AT_60
+
+
+def test_the_answer_after_a_save_shows_the_pair_it_wrote(admin, not_recorded, radar_time, monkeypatch):
+    """The save works the pair out for the model reported then; the answer after it, read when the radar's answer
+    no longer says the model, shows that pair as the one the save writes, not one for the shorter range."""
+    in_use = first_place(admin)
+    reports(admin, monkeypatch, lambda info, count: info if count == 1 else no_part_number(info, count))
+    answer = saved(admin, in_use, [item(RADAR, **WIDE_STREET)])
+    assert answer["radar_answered"] is True and keys(admin) == WIDE_AT_100
+    found = correction(answer["sensors"])
+    assert found["in_force"]["part_number"] is None
+    assert pair(found) == WIDE_AT_100 and found["would_change"] is False
+
+
+# The radar's aim: dry run
+
+
+def test_a_dry_run_works_the_angles_out(admin):
+    in_use = first_place(admin)
+    before = snapshot(admin, in_use)
+    r = put(admin, in_use, [item(RADAR, **CASE_A)], dry_run=True)
+    assert r.status_code == 200, r.text
+    radar = of(r.json()["sensors"], RADAR)
+    found = radar["aim"]
+    assert found["range_m"] == 100.0  # the fake reports an OPS243-A
+    assert found["toward"]["angle_deg"] in (18.6, 18.7) and found["away"]["angle_deg"] in (18.6, 18.7)
+    assert [(lane["kind"], lane["centre_m"], lane["from_m"], lane["to_m"]) for lane in found["lanes"]] == [
+        ("toward", 4.4, 7.65, 22.05), ("away", 7.8, 13.70, 34.65),
+    ]
+    assert (found["toward"]["stretch_m"], found["toward"]["seconds_at_30_mph"]) == (14.40, 1.1)
+    assert (found["error_percent"], found["cross_percent"], found["steep"]) == (3, 36, False)
+    assert pair(radar["correction"]) == (found["toward"]["angle_deg"], found["away"]["angle_deg"])
+    assert pair(radar) == pair(radar["correction"])  # the keys as the save would leave them
+    assert radar["cosine_typed"] is False
+    assert snapshot(admin, in_use) == before
+
+
+def test_a_dry_run_says_what_a_save_does_to_speeds(admin):
+    in_use = first_place(admin)
+    r = put(admin, in_use, [item(RADAR, heading_deg=0, road_angle_deg=20.0)], dry_run=True)
+    assert r.status_code == 200, r.text
+    found = correction(r.json()["sensors"])
+    assert pair(found) == (20.0, 20.0)  # no height or tilt: both directions get the angle
+    assert (found["file_inbound_deg"], found["file_outbound_deg"]) == (0.0, 0.0)
+    assert (found["toward_change_percent"], found["away_change_percent"]) == (6.4, 6.4)  # 1 / cos 20° - 1
+    assert found["would_change"] is True
+    assert found["differs"] is False  # the radar is in step with the file, which hasn't changed
+    assert r.json()["ask"] is False  # a first angle doesn't count
+
+
+def test_a_half_entered_street_gives_the_road_angle_both_ways(admin):
+    in_use = first_place(admin)
+    sent = {**CASE_A, "lane_width_m": None}
+    r = put(admin, in_use, [item(RADAR, **sent)], dry_run=True)
+    assert r.status_code == 200, r.text
+    radar = of(r.json()["sensors"], RADAR)
+    assert (radar["aim"]["toward"]["angle_deg"], radar["aim"]["away"]["angle_deg"]) == (20.0, 20.0)
+    assert radar["aim"]["lanes"] == []
+    assert pair(radar["correction"]) == (20.0, 20.0)
+    assert (radar["lane_distance_m"], radar["lane_width_m"], radar["lanes_toward"]) == (2.7, None, 1)
+
+
+# The radar's aim: what a body leaves out
+
+
+def test_an_item_without_the_radar_fields_keeps_them(admin, not_recorded):
+    in_use = first_place(admin)
+    typed = {"cosine_typed": True, "cosine_inbound_deg": 19.0, "cosine_outbound_deg": 18.5}
+    saved(admin, in_use, [item(RADAR, **CASE_A, turn_lane=True, intersection=True, **typed)])
+    kept = {key: block(admin, RADAR).get(key) for key in AIM_FIELDS}
+    assert kept["road_angle_deg"] == 20.0 and kept["turn_lane"] is True and kept["intersection"] is True
+    assert keys(admin) == (19.0, 18.5)
+    loaded = of(mounting(admin, in_use)["sensors"], RADAR)
+    sent = {key: loaded[key] for key in OLD_PAGE}
+    sent["height_m"] = 3.2
+    answer = saved(admin, in_use, [sent])
+    assert of(answer["sensors"], RADAR)["height_m"] == 3.2
+    assert {key: block(admin, RADAR).get(key) for key in AIM_FIELDS} == kept
+    assert keys(admin) == (19.0, 18.5)
+    stored = store(admin, in_use)[RADAR]
+    assert {key: getattr(stored, key) for key in AIM_FIELDS} == kept and stored.height_m == 3.2
+    assert (stored.cosine_typed, stored.cosine_inbound_deg, stored.cosine_outbound_deg) == (True, 19.0, 18.5)
+    assert block(admin, CAMERA).get("intersection") is True
+
+
+def test_a_null_clears_a_radar_field(admin, not_recorded):
+    in_use = first_place(admin)
+    saved(admin, in_use, [item(RADAR, **CASE_A, turn_lane=True)])
+    answer = saved(admin, in_use, [item(RADAR, heading_deg=0, road_angle_deg=None, lane_width_m=None, turn_lane=None)])
+    found = block(admin, RADAR)
+    assert not any(key in found for key in ("road_angle_deg", "lane_width_m", "turn_lane"))
+    assert found["lane_distance_m"] == 2.7 and found["lanes_toward"] == 1  # what the body didn't name stays
+    assert keys(admin) == (0.0, 0.0)  # no angle: the pair is 0
+    stored = store(admin, in_use)[RADAR]
+    assert (stored.road_angle_deg, stored.lane_width_m, stored.turn_lane, stored.lane_distance_m) == (
+        None, None, None, 2.7,
+    )
+    assert of(answer["sensors"], RADAR)["aim"] is None
+
+
+def test_a_hand_edit_of_the_keys_shows_as_a_change_to_save(admin, not_recorded):
+    in_use = first_place(admin)
+    saved(admin, in_use, [item(RADAR, heading_deg=0, road_angle_deg=20.0)])
+    assert keys(admin) == (20.0, 20.0)
+    stored = store(admin, in_use)[RADAR]
+    assert (stored.cosine_typed, stored.cosine_inbound_deg, stored.cosine_outbound_deg) == (False, 20.0, 20.0)
+    set_keys(admin, 5, 5)
+    loaded = of(mounting(admin, in_use)["sensors"], RADAR)
+    assert loaded["cosine_typed"] is False  # the store says worked out
+    found = loaded["correction"]
+    assert pair(found) == (20.0, 20.0) and (found["file_inbound_deg"], found["file_outbound_deg"]) == (5.0, 5.0)
+    assert found["would_change"] is True
+    sent = {key: loaded[key] for key in (*OLD_PAGE, *NO_AIM)}  # everything as loaded, the typed pair 5 and 5 too
+    answer = saved(admin, in_use, [sent])
+    assert keys(admin) == (20.0, 20.0)
+    assert correction(answer["sensors"])["would_change"] is False
+
+
+# The radar's aim: saving
+
+
+def test_a_first_angle_corrects_the_open_row_and_writes_the_keys(admin, recorded):
+    in_use = first_place(admin)
+    row = open_row(admin, in_use, RADAR)
+    answer = saved(admin, in_use, [item(RADAR, heading_deg=0, road_angle_deg=20.0)])
+    assert answer["ask"] is False and answer["new_deployments"] == []
+    after = open_row(admin, in_use, RADAR)
+    assert after["id"] == row["id"] and after["road_angle_deg"] == 20.0
+    assert block(admin, RADAR)["road_angle_deg"] == 20.0
+    assert keys(admin) == (20.0, 20.0)
+    assert store(admin, in_use)[RADAR].road_angle_deg == 20.0
+    assert of(answer["sensors"], RADAR)["deployment_id"] == row["id"]
+    detail = next(detail for action, detail in audit_rows(admin) if action == "survey.correct_mounting")
+    assert detail == f"{in_use} {row['id']} road_angle_deg none>20.0"
+
+
+def test_a_changed_angle_with_traffic_needs_the_answer(admin, recorded):
+    in_use = first_place(admin)
+    saved(admin, in_use, [item(RADAR, heading_deg=0, road_angle_deg=20.0)])
+    before = snapshot(admin, in_use)
+    for angle, suggested in ((25.0, "measured"), (30.0, "moved")):
+        r = put(admin, in_use, [item(RADAR, heading_deg=0, road_angle_deg=angle)], dry_run=True)
+        assert r.status_code == 200, r.text
+        assert (r.json()["ask"], r.json()["suggested"]) == (True, suggested)
+        assert [(c["field"], c["counts"]) for c in r.json()["changes"]] == [("road_angle_deg", True)]
+        r = put(admin, in_use, [item(RADAR, heading_deg=0, road_angle_deg=angle)])
+        assert r.status_code == 409 and r.json()["error"]["code"] == "answer_needed"
+    assert snapshot(admin, in_use) == before
+
+
+def test_moved_starts_a_new_deployment_for_the_radar_only(admin, recorded):
+    in_use = first_place(admin)
+    saved(admin, in_use, [item(RADAR, heading_deg=0, road_angle_deg=20.0)])
+    camera, radar = open_row(admin, in_use, CAMERA), open_row(admin, in_use, RADAR)
+    answer = saved(admin, in_use, [item(RADAR, heading_deg=0, road_angle_deg=35.0)], moved=True)
+    assert answer["new_deployments"] == [{"sensor_type": "radars", "sensor_name": RADAR[1]}]
+    assert answer["reloaded"] is True
+    closed = next(row for row in rows(admin, in_use) if row["id"] == radar["id"])
+    assert closed["ended"] is not None and closed["road_angle_deg"] == 20.0
+    new = open_row(admin, in_use, RADAR)
+    assert new["id"] != radar["id"] and new["road_angle_deg"] == 35.0
+    assert open_row(admin, in_use, CAMERA)["id"] == camera["id"]
+    assert keys(admin) == (35.0, 35.0)
+
+
+def test_measured_corrects_the_row_and_still_changes_the_keys(admin, recorded):
+    in_use = first_place(admin)
+    saved(admin, in_use, [item(RADAR, heading_deg=0, road_angle_deg=20.0)])
+    radar = open_row(admin, in_use, RADAR)
+    answer = saved(admin, in_use, [item(RADAR, heading_deg=0, road_angle_deg=25.0)], moved=False)
+    assert answer["new_deployments"] == []
+    after = open_row(admin, in_use, RADAR)
+    assert after["id"] == radar["id"] and after["road_angle_deg"] == 25.0
+    assert keys(admin) == (25.0, 25.0)
+    details = [detail for action, detail in audit_rows(admin) if action == "survey.correct_mounting"]
+    assert details[-1] == f"{in_use} {radar['id']} road_angle_deg 20.0>25.0"
+
+
+def test_a_save_of_the_street_alone_starts_nothing(admin, recorded):
+    in_use = first_place(admin)
+    first = {key: CASE_A[key] for key in ("heading_deg", "height_m", "pitch_deg", "measured", "road_angle_deg")}
+    saved(admin, in_use, [item(RADAR, **first)])
+    radar = open_row(admin, in_use, RADAR)
+    assert keys(admin) == (20.0, 20.0)  # no street: the angle both ways
+    answer = saved(admin, in_use, [item(RADAR, **CASE_A, turn_lane=True)])
+    assert answer["ask"] is False and answer["changes"] == [] and answer["new_deployments"] == []
+    after = open_row(admin, in_use, RADAR)
+    assert after["id"] == radar["id"]
+    assert {key: after[key] for key in (*STREET, "turn_lane")} == {**STREET, "turn_lane": True}
+    assert keys(admin) == pair(correction(answer["sensors"])) and keys(admin) != (20.0, 20.0)
+
+
+def test_typed_angles_are_written_as_typed_and_stored(admin, not_recorded):
+    in_use = first_place(admin)
+    typed = {"cosine_typed": True, "cosine_inbound_deg": 25.04, "cosine_outbound_deg": 24.5}
+    answer = saved(admin, in_use, [item(RADAR, heading_deg=0, road_angle_deg=20.0, **typed)])
+    assert keys(admin) == (25.0, 24.5)
+    stored = store(admin, in_use)[RADAR]
+    assert (stored.cosine_typed, stored.cosine_inbound_deg, stored.cosine_outbound_deg) == (True, 25.0, 24.5)
+    radar = of(answer["sensors"], RADAR)
+    assert radar["cosine_typed"] is True and pair(radar) == (25.0, 24.5) and pair(radar["correction"]) == (25.0, 24.5)
+    loaded = of(mounting(admin, in_use)["sensors"], RADAR)
+    assert loaded["cosine_typed"] is True and pair(loaded) == (25.0, 24.5)
+    assert loaded["aim"]["toward"]["angle_deg"] == 20.0  # the aim is still worked out beside them
+
+
+def test_going_back_to_worked_out_writes_the_worked_out_pair(admin, not_recorded):
+    in_use = first_place(admin)
+    typed = {"cosine_typed": True, "cosine_inbound_deg": 25.0, "cosine_outbound_deg": 24.5}
+    saved(admin, in_use, [item(RADAR, heading_deg=0, road_angle_deg=20.0, **typed)])
+    saved(admin, in_use, [item(RADAR, heading_deg=0, road_angle_deg=20.0, cosine_typed=False)])
+    assert keys(admin) == (20.0, 20.0)
+    stored = store(admin, in_use)[RADAR]  # the pair the save wrote, worked out
+    assert (stored.cosine_typed, stored.cosine_inbound_deg, stored.cosine_outbound_deg) == (False, 20.0, 20.0)
+    assert of(mounting(admin, in_use)["sensors"], RADAR)["cosine_typed"] is False
+
+
+def test_a_cameras_height_change_moves_its_radars_pair(admin, not_recorded):
+    in_use = first_place(admin)
+    camera = {key: CASE_A[key] for key in ("heading_deg", "height_m", "pitch_deg", "measured")}
+    aim = {key: CASE_A[key] for key in ("road_angle_deg", *STREET)}
+    saved(admin, in_use, [item(CAMERA, **camera), item(RADAR, same_as_camera=True, **aim)])
+    radar = of(mounting(admin, in_use)["sensors"], RADAR)
+    assert radar["same_as_camera"] is True and radar["height_m"] == 3.0 and radar["road_angle_deg"] == 20.0
+    before = keys(admin)
+    assert before == pair(radar["correction"])
+    answer = saved(admin, in_use, [item(CAMERA, **{**camera, "height_m": 6.0}), item(RADAR, same_as_camera=True)])
+    radar = of(answer["sensors"], RADAR)
+    assert radar["height_m"] == 6.0 and radar["road_angle_deg"] == 20.0  # the five copied, its own aim kept
+    assert keys(admin) == pair(radar["correction"]) and keys(admin) != before
+    assert block(admin, RADAR)["road_angle_deg"] == 20.0
+
+
+# The radar's aim: the intersection tick
+
+
+def test_a_radars_tick_reaches_its_cameras(admin, not_recorded):
+    in_use = first_place(admin)
+    answer = saved(admin, in_use, [item(RADAR, heading_deg=0, intersection=True)])
+    assert of(answer["sensors"], CAMERA)["intersection"] is True
+    assert block(admin, CAMERA)["intersection"] is True and block(admin, RADAR)["intersection"] is True
+    assert store(admin, in_use)[CAMERA].intersection is True
+    saved(admin, in_use, [item(RADAR, heading_deg=0, intersection=False)])  # a tick box's "no" is none
+    assert "intersection" not in block(admin, CAMERA) and "intersection" not in block(admin, RADAR)
+    assert store(admin, in_use)[CAMERA].intersection is None
+
+
+def test_a_camera_with_a_radar_cannot_tick_for_itself(admin, not_recorded):
+    in_use = first_place(admin)
+    answer = saved(admin, in_use, [item(CAMERA, **POLE, intersection=True)])
+    assert of(answer["sensors"], CAMERA)["intersection"] is None
+    assert "intersection" not in block(admin, CAMERA)
+    saved(admin, in_use, [item(CAMERA, **POLE, intersection=False), item(RADAR, heading_deg=0, intersection=True)])
+    assert block(admin, CAMERA)["intersection"] is True  # the radar's wins
+
+
+def test_a_camera_with_no_radar_keeps_its_own_tick(admin, not_recorded):
+    in_use = first_place(admin)
+    path = admin.app.state.config_path
+    path.write_text(path.read_text().replace("            camera_radar: TM_RADAR_SERIAL_PORT_00\n", ""))
+    saved(admin, in_use, [item(CAMERA, **POLE, intersection=True), item(RADAR, heading_deg=0, intersection=None)])
+    assert block(admin, CAMERA)["intersection"] is True
+    assert "intersection" not in block(admin, RADAR)
+
+
+def test_a_camera_left_out_is_written_only_for_its_radars_tick(admin, not_recorded):
+    """A save that names the radar alone writes its camera for the tick, and nothing of the camera otherwise."""
+    in_use = first_place(admin)
+    path = admin.app.state.config_path
+    camera = "            camera_radar: TM_RADAR_SERIAL_PORT_00\n"
+    edited = camera + "            deployment:\n                heading_deg: 90\n"
+    path.write_text(path.read_text().replace(camera, edited))
+    saved(admin, in_use, [item(RADAR, heading_deg=0, height_m=2.0)])
+    assert store(admin, in_use)[CAMERA].heading_deg == 0  # the hand edit, which the store never saw, isn't confirmed
+    assert block(admin, CAMERA) == {"heading_deg": 90}
+    saved(admin, in_use, [item(RADAR, heading_deg=0, height_m=2.0, intersection=True)])
+    assert block(admin, CAMERA) == {"heading_deg": 90, "intersection": True}
+    assert store(admin, in_use)[CAMERA].intersection is True
+
+
+def hand_tick(client, sensor) -> None:
+    """Writes `intersection: true` into the sensor's deployment: block by hand, as the setup guide says to."""
+    path = client.app.state.config_path
+    after = {
+        CAMERA: "            camera_radar: TM_RADAR_SERIAL_PORT_00\n",
+        RADAR: "            opt_api_commands_array: '[]'\n",
+    }[sensor]
+    ticked = "            deployment:\n                intersection: true\n"
+    path.write_text(path.read_text().replace(after, after + ticked))
+    assert block(client, sensor) == {"intersection": True}
+
+
+def test_get_reads_a_radar_ticked_by_its_camera(admin, not_recorded):
+    in_use = first_place(admin)
+    hand_tick(admin, CAMERA)
+    sensors = mounting(admin, in_use)["sensors"]
+    assert of(sensors, RADAR)["intersection"] is True and of(sensors, CAMERA)["intersection"] is True
+
+
+def test_a_tick_on_the_camera_survives_a_save_of_the_camera(admin, not_recorded):
+    in_use = first_place(admin)
+    hand_tick(admin, CAMERA)
+    sent = item(CAMERA, **POLE)  # as the page sends it today: no intersection key at all
+    assert "intersection" not in sent
+    answer = saved(admin, in_use, [sent])
+    assert of(answer["sensors"], CAMERA)["height_m"] == 3.66
+    assert block(admin, CAMERA)["intersection"] is True and block(admin, CAMERA)["height_m"] == 3.66
+    assert store(admin, in_use)[CAMERA].intersection is True
+    assert of(mounting(admin, in_use)["sensors"], RADAR)["intersection"] is True
+
+
+def test_a_tick_on_the_camera_survives_a_save_of_the_radar_alone(admin, not_recorded):
+    in_use = first_place(admin)
+    hand_tick(admin, CAMERA)
+    saved(admin, in_use, [item(RADAR, heading_deg=0, height_m=2.0)])
+    assert block(admin, CAMERA) == {"intersection": True}
+    assert block(admin, RADAR)["intersection"] is True and block(admin, RADAR)["height_m"] == 2.0
+
+
+@pytest.mark.parametrize("named", [RADAR, CAMERA])
+def test_a_tick_on_the_radar_alone_reaches_the_camera(admin, not_recorded, named):
+    in_use = first_place(admin)
+    hand_tick(admin, RADAR)
+    sent = item(RADAR, heading_deg=0, height_m=2.0) if named == RADAR else item(CAMERA, **POLE)
+    saved(admin, in_use, [sent])
+    assert block(admin, RADAR)["intersection"] is True and block(admin, CAMERA)["intersection"] is True
+    assert store(admin, in_use)[CAMERA].intersection is True
+
+
+def test_a_radars_no_clears_a_tick_held_only_by_its_camera(admin, not_recorded):
+    in_use = first_place(admin)
+    hand_tick(admin, CAMERA)
+    assert of(mounting(admin, in_use)["sensors"], RADAR)["intersection"] is True  # the radar reads its camera's tick
+    saved(admin, in_use, [item(RADAR, heading_deg=0, intersection=False)])
+    assert "intersection" not in block(admin, CAMERA) and "intersection" not in block(admin, RADAR)
+    assert store(admin, in_use)[CAMERA].intersection is None
+    assert of(mounting(admin, in_use)["sensors"], RADAR)["intersection"] is None
+
+
+def test_a_radar_sent_no_tick_clears_every_camera_naming_it(admin, not_recorded):
+    """Two enabled cameras name the radar and one of them is ticked by hand: a save of the radar with a null tick
+    leaves none of the cameras and not the radar with it."""
+    in_use = first_place(admin)
+    hand_tick(admin, CAMERA)
+    path = admin.app.state.config_path
+    path.write_text(path.read_text().replace(
+        "    radars:\n",
+        "        second:\n            enabled: true\n            camera_radar: TM_RADAR_SERIAL_PORT_00\n\n"
+        "    radars:\n"))
+    second = ("cameras", "second")
+    assert [block(admin, sensor) for sensor in (CAMERA, second, RADAR)] == [{"intersection": True}, {}, {}]
+    assert of(mounting(admin, in_use)["sensors"], RADAR)["intersection"] is True
+    saved(admin, in_use, [item(RADAR, heading_deg=0, intersection=None)])
+    assert ["intersection" in block(admin, sensor) for sensor in (CAMERA, second, RADAR)] == [False] * 3
+    assert of(mounting(admin, in_use)["sensors"], RADAR)["intersection"] is None
+
+
+def test_a_false_tick_or_choice_on_a_sensor_without_one_is_none(admin, not_recorded):
+    """A tick box can't tell no from nobody said, so false is none, also where the fact doesn't apply."""
+    in_use = first_place(admin)
+    r = put(admin, in_use, [item(CAMERA, **POLE, turn_lane=False, cosine_typed=False)], dry_run=True)
+    assert r.status_code == 200, r.text
+    assert of(r.json()["sensors"], CAMERA)["turn_lane"] is None
+
+
+# The radar's aim: the radar's answer
+
+
+def test_a_save_waits_for_the_radars_answer(admin, not_recorded, radar_time):
+    in_use = first_place(admin)
+    answer = saved(admin, in_use, [item(RADAR, heading_deg=0, road_angle_deg=20.0)])
+    assert answer["radar_answered"] is True
+    assert len(radar_time) == 3  # the fake answers three seconds after the file changed
+    found = correction(answer["sensors"])
+    assert found["differs"] is False and pair(found["in_force"]) == (20.0, 20.0)
+    assert (found["file_inbound_deg"], found["file_outbound_deg"]) == (20.0, 20.0) and found["would_change"] is False
+
+
+def test_a_radar_that_does_not_answer_in_time(admin, not_recorded, monkeypatch):
+    monkeypatch.setattr(FakeNodeRed, "RADAR_ANSWERS_AFTER", math.inf)
+    in_use = first_place(admin)
+    answer = saved(admin, in_use, [item(RADAR, heading_deg=0, road_angle_deg=20.0)])
+    assert answer["radar_answered"] is False
+    found = correction(answer["sensors"])
+    assert pair(found["in_force"]) == (0.0, 0.0) and found["differs"] is True  # what it answered before
+    assert keys(admin) == (20.0, 20.0) and store(admin, in_use)[RADAR].road_angle_deg == 20.0  # the save stands
+
+
+SECOND_RADAR = ("radars", "TM_RADAR_SERIAL_PORT_01")
+
+
+def add_second_radar(client) -> None:
+    """A second enabled radar, tied to no camera, under sensors.radars."""
+    path = client.app.state.config_path
+    path.write_text(path.read_text().replace(
+        "    radars:\n", "    radars:\n        TM_RADAR_SERIAL_PORT_01:\n            enabled: true\n"))
+
+
+def real_wait(admin, monkeypatch) -> list:
+    """A wait of 0.3 s, polled as fast as it can be: the first poll moves the fake radars' clock four seconds on, so
+    they answer what the file holds. Returns the polls' sleeps."""
+    sleeps = []
+    monkeypatch.setattr(admin.app.state.nodered, "_clock", lambda: time.time() + (4 if sleeps else 0))
+    monkeypatch.setattr(surveys_router, "RADAR_TIMEOUT", 0.3)
+    monkeypatch.setattr(surveys_router, "sleep", lambda seconds: (sleeps.append(seconds), time.sleep(0.01)))
+    return sleeps
+
+
+def test_two_radars_of_which_one_confirms(admin, not_recorded, monkeypatch):
+    """A save that changes both radars' pairs has been confirmed only when both have answered with them."""
+    in_use = first_place(admin)
+    add_second_radar(admin)
+    sleeps = real_wait(admin, monkeypatch)
+    sent = [item(RADAR, heading_deg=0, road_angle_deg=20.0), item(SECOND_RADAR, heading_deg=0, road_angle_deg=20.0)]
+    answer = saved(admin, in_use, sent)
+    assert answer["radar_answered"] is True and sleeps  # both answered, after the first poll
+    # the second keeps answering with the angles from before, after the save
+    nodered = admin.app.state.nodered
+    real = nodered.report
+
+    def second_is_stale():
+        found = real()
+        entry = found["radars"][SECOND_RADAR[1]]
+        entry["info"] = {**entry["info"], "cosine_inbound_deg": 0.0, "cosine_outbound_deg": 0.0,
+                         "answered_at": iso(time.time() + 1)}
+        return found
+
+    monkeypatch.setattr(nodered, "report", second_is_stale)
+    sleeps.clear()
+    answer = saved(admin, in_use, [item(RADAR, heading_deg=0, road_angle_deg=25.0),
+                                   item(SECOND_RADAR, heading_deg=0, road_angle_deg=25.0)], moved=False)
+    assert answer["radar_answered"] is False and len(sleeps) > 1  # it polled until the 0.3 s were up
+    assert pair(correction(answer["sensors"])["in_force"]) == (25.0, 25.0)  # the first did answer the new pair
+    radars = file_data(admin)["sensors"]["radars"]  # and the save stands for both
+    assert [(radars[name]["cosine_inbound_deg"], radars[name]["cosine_outbound_deg"])
+            for name in (RADAR[1], SECOND_RADAR[1])] == [(25.0, 25.0)] * 2
+    assert of(answer["sensors"], SECOND_RADAR)["correction"]["differs"] is True
+
+
+def test_an_unreachable_nodered_ends_the_wait_at_once(admin, not_recorded, monkeypatch):
+    """Once the file is written, the status call fails as unreachable: no sleep, no second call, however long the
+    wait is allowed to be."""
+    in_use = first_place(admin)
+    monkeypatch.setattr(surveys_router, "RADAR_TIMEOUT", 60.0)
+
+    def never(seconds):
+        raise AssertionError("the wait slept")
+
+    monkeypatch.setattr(surveys_router, "sleep", never)
+    nodered = admin.app.state.nodered
+    real = nodered.report
+    after_the_write = []
+
+    def report():
+        if keys(admin) == (20.0, 20.0):
+            after_the_write.append(1)
+            raise NodeRedError("unreachable")
+        return real()
+
+    monkeypatch.setattr(nodered, "report", report)
+    answer = saved(admin, in_use, [item(RADAR, heading_deg=0, road_angle_deg=20.0)])
+    assert answer["radar_answered"] is False
+    assert len(after_the_write) == 1  # the wait's one call
+    assert keys(admin) == (20.0, 20.0) and store(admin, in_use)[RADAR].road_angle_deg == 20.0  # the save stands
+
+
+def test_an_answer_with_the_angles_from_before_is_not_the_confirmation(admin, not_recorded, radar_time, monkeypatch):
+    """A round that was running when the save landed answers after it with the angles from before."""
+    in_use = first_place(admin)
+
+    def from_before_for_four_polls(info, _):
+        if len(radar_time) >= 4:
+            return info
+        return {**info, "cosine_inbound_deg": 0.0, "cosine_outbound_deg": 0.0, "answered_at": iso(time.time() + 1)}
+
+    reports(admin, monkeypatch, from_before_for_four_polls)
+    answer = saved(admin, in_use, [item(RADAR, heading_deg=0, road_angle_deg=20.0)])
+    assert answer["radar_answered"] is True and len(radar_time) == 4
+    assert correction(answer["sensors"])["differs"] is False
+    # with only the answer from before, the radar hasn't confirmed
+    monkeypatch.setattr(surveys_router, "RADAR_TIMEOUT", 0.0)
+    reports(admin, monkeypatch, lambda info, _: {**info, "answered_at": iso(time.time() + 1)})
+    answer = saved(admin, in_use, [item(RADAR, heading_deg=0, road_angle_deg=25.0)], moved=False)
+    assert answer["radar_answered"] is False and correction(answer["sensors"])["differs"] is True
+    assert keys(admin) == (25.0, 25.0)
+
+
+def test_a_radar_that_reports_no_angles_confirms_by_answering(admin, not_recorded, radar_time, monkeypatch):
+    in_use = first_place(admin)
+    reports(admin, monkeypatch, without_angles)
+    answer = saved(admin, in_use, [item(RADAR, heading_deg=0, road_angle_deg=20.0)])
+    assert answer["radar_answered"] is True and len(radar_time) == 3
+    assert correction(answer["sensors"])["differs"] is None
+
+
+def test_a_save_that_changes_no_pair_does_not_wait(admin, not_recorded, radar_time):
+    in_use = first_place(admin)
+    answer = fill_camera(admin, in_use)
+    assert answer["radar_answered"] is None
+    answer = saved(admin, in_use, [item(RADAR, heading_deg=0, height_m=2.0, pitch_deg=10.0, measured="pitch")])
+    assert answer["radar_answered"] is None and keys(admin) == (None, None)
+    assert radar_time == []
+
+
+# The radar's aim: records
+
+
+def test_a_changed_pair_is_audited_once(admin, not_recorded):
+    in_use = first_place(admin)
+    sent = [item(RADAR, heading_deg=0, road_angle_deg=20.0)]
+    saved(admin, in_use, sent)
+    saved(admin, in_use, sent)
+    found = [detail for action, detail in audit_rows(admin) if action == "survey.radar_cosine"]
+    assert found == [f"{in_use} {RADAR[1]} inbound 0.0>20.0 outbound 0.0>20.0"]

@@ -1047,6 +1047,97 @@ def test_mounting_limits_match_the_control_apps():
             assert refused is None and passed["params"][f"${key}"] == want, (key, value)
 
 
+# The same table for the eight facts of where a radar points: each limit, one step past it, and the rounding edges (the
+# doubles' exact values, as above), through "init config defaults" on a radar's own block. A blank tick or side is none
+# with no error; a false tick is none with no error.
+RADAR_KEY = ("radars", "TM_RADAR_SERIAL_PORT_00")
+AIM_LIMIT_EDGES = {
+    "road_angle_deg": [0, 89, 89.04, 89.05, 89.06, 90, -0.04, -0.05, -0.06, -1, 20.04, 0.04, "20", True, [1]],
+    "lane_distance_m": [0, 100, 100.004, 100.005, 100.006, 101, -0.004, -0.005, -0.006, -1, 2.665, "2", True, [1]],
+    "lane_width_m": [0.01, 10, 0, 0.004, 0.005, 10.004, 10.005, 10.006, 11, -2, 3.665, "3", False, [1]],
+    "lanes_toward": [0, 3, 2, 4, -1, 1.5, 2.0, 1e30, "2", True, False, [1]],
+    "lanes_away": [0, 3, 2, 4, -1, 1.5, 2.0, 1e30, "2", True, False, [1]],
+    "turn_lane": [True, False, None, "", "yes", "true", 1, 0, [1]],
+    "toward_side": ["near", "far", None, "", "Near", "left", "near ", 5, True, [1]],
+    "intersection": [True, False, None, "", "yes please", 1, 0, [1]],
+}
+
+
+def _is_blank_or_false(key, value):
+    """A value the flows read as none without an error: blank, or a tick that is false."""
+    return value is None or (isinstance(value, str) and value == "") or (
+        key in ("turn_lane", "intersection") and value is False)
+
+
+@needs_node
+def test_aim_limits_match_the_control_apps():
+    """Each limit of the eight, one step past it, and the rounding edges go through "init config defaults" on what
+    config.yml gives, and what it keeps or refuses is what mounting.read keeps or refuses. A deployment: block with
+    nothing under it, or anything else that isn't a mapping, is no block in both, on a radar and on a camera."""
+    flows = json.loads(FLOWS.read_text())
+    defaults = named(flows, "init config defaults")
+    validator = named(flows, "tm-internal: validate mounting correction")
+    cases = [(key, value) for key, values in AIM_LIMIT_EDGES.items() for value in values]
+    expected = [getattr(mounting.read(*RADAR_KEY, {key: value}), key) for key, value in cases]
+    assert any(value is None for value in expected) and any(value is not None for value in expected)
+
+    steps = [(defaults, {"payload": aim_config({"heading_deg": 180, key: value})}) for key, value in cases]
+    for (key, value), step, want in zip(cases, run_functions(steps)["results"], expected):
+        radar = step["result"]["payload"]["sensors"]["radars"]["TM_RADAR_SERIAL_PORT_00"]["deployment"]
+        assert radar[key] == want and isinstance(radar[key], bool) == isinstance(want, bool), (key, value)
+        errors = [text for level, text, with_msg in step["logged"] if level == "error"]
+        refused = want is None and not _is_blank_or_false(key, value)
+        assert errors == ([f"{RADAR_DEPLOYMENT_PATH}.{key} {AIM_ERRORS[key]}"] if refused else []), (key, value)
+
+    # the angle into the road is the one of the eight the correction's validator takes
+    edges = AIM_LIMIT_EDGES["road_angle_deg"]
+    steps = [(validator, {"req": {"params": {"id": DEPLOYMENT_ID}}, "payload": mounting_body(road_angle_deg=value)})
+             for value in edges]
+    for value, step in zip(edges, run_functions(steps)["results"]):
+        want = mounting.read(*RADAR_KEY, {"road_angle_deg": value}).road_angle_deg
+        passed, refused = step["result"]
+        if want is None:
+            assert passed is None and refused["payload"] == bad_request("road_angle_deg"), value
+        else:
+            assert refused is None and passed["params"]["$road_angle_deg"] == want, value
+
+    # no block
+    for block in (None, [], "text", 5):
+        config = aim_config()
+        for kind, name in (RADAR_KEY, CAMERA_KEY):
+            config["sensors"][kind][name]["deployment"] = block
+        payload, logged = init_defaults(config)
+        assert logged == []
+        for kind, name in (RADAR_KEY, CAMERA_KEY):
+            read = mounting.read(kind, name, block)
+            assert aim_of(payload, kind, name) == {key: getattr(read, key) for key in AIM_KEYS}, (kind, block)
+
+
+# The radar's cosine keys: each a number that rounds to 0 through 89 at one decimal, else 0.
+COSINE_VALUES = [MISSING, None, "", 0, 89, 18.94, 18.56, 0.04, 0.05, 89.04, 89.05, 89.06, 89.96, -0.04, -0.05, -1, 90,
+                 12.25, "20", True, False, [20]]
+
+
+@needs_node
+def test_cosine_keys_are_read_as_the_control_app_reads_them():
+    """Both keys, over each value and its neighbour in the list, go through "init config defaults" on a radar's entry
+    and through mounting.read_cosine; they give the same two numbers."""
+    pairs = list(zip(COSINE_VALUES, COSINE_VALUES[1:] + COSINE_VALUES[:1]))
+    keys = ("cosine_inbound_deg", "cosine_outbound_deg")
+    defaults = named(json.loads(FLOWS.read_text()), "init config defaults")
+    configs = [dict(zip(keys, pair)) for pair in pairs]
+    steps = [(defaults, {"payload": radar_config(**given)}) for given in configs]
+    kept = []
+    for given, step in zip(configs, run_functions(steps)["results"]):
+        radar = step["result"]["payload"]["sensors"]["radars"][RADAR_NAME]
+        read = {key: value for key, value in given.items() if value is not MISSING}
+        assert (radar["cosine_inbound_deg"], radar["cosine_outbound_deg"]) == mounting.read_cosine(read), given
+        kept.append(mounting.read_cosine(read))
+    assert any(pair != (0, 0) for pair in kept) and any(0 in pair for pair in kept)
+    # an entry that isn't a mapping is read as zero in both
+    assert mounting.read_cosine(None) == (0, 0)
+
+
 # The radar's setup: the Traffic Monitor's own commands, then the extra commands from opt_api_commands_array, then the
 # two cosine angles from their typed keys, each with one decimal. A ^/ command reaches the radar only from the keys. A
 # config error names the key's path and never the value.

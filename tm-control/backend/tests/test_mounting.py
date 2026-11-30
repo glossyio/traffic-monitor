@@ -8,6 +8,7 @@ from pydantic import ValidationError
 from ruamel.yaml.scalarfloat import ScalarFloat
 from ruamel.yaml.scalarint import ScalarInt
 
+from tm_control.modules.location import aim
 from tm_control.modules.location import mounting as m
 
 CAMERA = ("cameras", "picam_h265")
@@ -97,10 +98,10 @@ def test_the_mount_the_file_holds_passes_as_it_is():
 
 
 def test_the_usual_mounts():
-    assert [(x.key, x.title, x.height_m, x.pitch_deg) for x in m.MOUNTS] == [
-        ("tripod", "Tripod beside the road", 2.13, 15.0),
-        ("pole", "Pole or sign post", 3.66, 15.0),
-        ("window", "Upstairs window over an intersection", 4.88, 15.0),
+    assert [(x.key, x.title, x.height_m, x.pitch_deg, x.road_angle_deg, x.intersection) for x in m.MOUNTS] == [
+        ("tripod", "Tripod beside the road", 2.13, 15.0, 45.0, False),
+        ("pole", "Pole or sign post", 3.66, 15.0, 30.0, False),
+        ("window", "Upstairs window over an intersection", 4.88, 15.0, None, True),
     ]
 
 
@@ -118,6 +119,19 @@ REFUSED = [
     ("mount", "bench"), ("mount", ""), ("mount", "Pole"), ("mount", 5),
     ("measured", "height"), ("measured", ""),
 ]
+# the eight of the radar's aim, one step past each limit and what isn't the right kind; each is on a radar
+AIM_REFUSED = [
+    ("road_angle_deg", 89.06), ("road_angle_deg", -0.06), ("road_angle_deg", 90), ("road_angle_deg", True),
+    ("road_angle_deg", "20"), ("road_angle_deg", float("nan")),
+    ("lane_distance_m", 100.006), ("lane_distance_m", -0.006), ("lane_distance_m", True), ("lane_distance_m", "2.7"),
+    ("lane_width_m", 0), ("lane_width_m", 0.004), ("lane_width_m", 10.006), ("lane_width_m", -1), ("lane_width_m", False),
+    ("lanes_toward", 4), ("lanes_toward", -1), ("lanes_toward", 1.5), ("lanes_toward", "2"), ("lanes_toward", True),
+    ("lanes_away", 4), ("lanes_away", -1), ("lanes_away", 1.5), ("lanes_away", "2"), ("lanes_away", False),
+    ("turn_lane", "yes"), ("turn_lane", 1), ("intersection", "yes please"), ("intersection", 1),
+    ("toward_side", "left"), ("toward_side", ""), ("toward_side", "Near"), ("toward_side", 5),
+    ("cosine_inbound_deg", 90), ("cosine_inbound_deg", -0.06), ("cosine_inbound_deg", 89.96),
+    ("cosine_outbound_deg", 90), ("cosine_outbound_deg", "20"), ("cosine_outbound_deg", True),
+]
 
 
 @pytest.mark.parametrize("field, value", REFUSED)
@@ -130,6 +144,86 @@ def test_checked_refuses(field, value):
     assert raised.value.field == field
     if str(value) not in ("", "0"):  # the sentences hold a 0 and the empty text, whatever the value
         assert repr(value) not in str(raised.value) and str(value) not in str(raised.value)
+
+
+@pytest.mark.parametrize("field, value", AIM_REFUSED)
+def test_checked_refuses_what_is_outside_the_aim_limits(field, value):
+    with pytest.raises(m.MountingError) as raised:
+        m.checked(raw_mounting(RADAR, cosine_typed=True, **{field: value}))
+    assert raised.value.field == field
+    if str(value) not in ("", "0"):  # the sentences hold a 0 and the empty text, whatever the value
+        assert repr(value) not in str(raised.value) and str(value) not in str(raised.value)
+
+
+@pytest.mark.parametrize("field, value", [
+    ("road_angle_deg", 20.0), ("lane_distance_m", 2.7), ("lane_width_m", 3.4), ("lanes_toward", 1), ("lanes_away", 1),
+    ("turn_lane", True), ("toward_side", "near"), ("cosine_typed", True), ("cosine_inbound_deg", 18.9),
+    ("cosine_outbound_deg", 18.6),
+])
+@pytest.mark.parametrize("key", [CAMERA, AIR])
+def test_the_radars_fields_are_refused_on_another_kind_of_sensor(key, field, value):
+    with pytest.raises(m.MountingError) as raised:
+        m.checked(mounting(key, **{field: value}))
+    assert raised.value.field == field
+
+
+def test_an_air_quality_monitor_has_no_intersection_and_a_camera_has_its_own():
+    with pytest.raises(m.MountingError) as raised:
+        m.checked(mounting(AIR, heading_deg=40, intersection=True))
+    assert raised.value.field == "intersection"
+    assert m.checked(mounting(CAMERA, intersection=True)).intersection is True
+    assert m.checked(mounting(RADAR, intersection=True)).intersection is True
+
+
+@pytest.mark.parametrize("field, value", [
+    ("road_angle_deg", 0), ("road_angle_deg", 89), ("lane_distance_m", 0),
+    ("lane_distance_m", 100), ("lane_width_m", 0.01), ("lane_width_m", 10), ("lanes_toward", 0), ("lanes_toward", 3),
+    ("lanes_away", 0), ("lanes_away", 3), ("toward_side", "far"), ("cosine_inbound_deg", 0), ("cosine_outbound_deg", 89),
+])
+def test_the_aim_limits_are_inclusive(field, value):
+    assert getattr(m.checked(mounting(RADAR, cosine_typed=True, **{field: value})), field) == value
+
+
+def test_the_aim_is_rounded_and_the_limit_is_checked_on_the_rounded_value():
+    given = m.checked(mounting(RADAR, cosine_typed=True, road_angle_deg=20.04, lane_distance_m=2.704,
+                               lane_width_m=3.396, cosine_inbound_deg=18.94, cosine_outbound_deg=18.56))
+    assert (given.road_angle_deg, given.lane_distance_m, given.lane_width_m) == (20.0, 2.7, 3.4)
+    assert (given.cosine_inbound_deg, given.cosine_outbound_deg) == (18.9, 18.6)
+    assert m.checked(mounting(RADAR, road_angle_deg=89.04)).road_angle_deg == 89.0
+    level = m.checked(mounting(RADAR, road_angle_deg=-0.04)).road_angle_deg
+    assert level == 0.0 and math.copysign(1.0, level) == 1.0
+    with pytest.raises(m.MountingError):
+        m.checked(mounting(RADAR, lane_width_m=0.004))  # rounds to 0, which a width refuses
+
+
+def test_a_radar_keeps_its_street_and_the_camera_nothing_of_it():
+    street = dict(lane_distance_m=2.7, lane_width_m=3.4, lanes_toward=1, lanes_away=2, turn_lane=True,
+                  toward_side="near", road_angle_deg=20.0, intersection=True)
+    given = m.checked(mounting(RADAR, **street))
+    assert {key: getattr(given, key) for key in street} == street
+    assert (given.cosine_typed, given.cosine_inbound_deg, given.cosine_outbound_deg) == (False, None, None)
+    camera = m.checked(mounting(CAMERA, intersection=True))
+    assert camera.intersection is True
+    assert all(getattr(camera, key) is None for key in street if key != "intersection")
+
+
+def test_a_false_tick_is_stored_as_nothing():
+    for key in (RADAR, CAMERA):
+        given = m.checked(mounting(key, intersection=False))
+        assert given.intersection is None
+    given = m.checked(mounting(RADAR, turn_lane=False, intersection=False))
+    assert (given.turn_lane, given.intersection) == (None, None)
+    assert m.checked(mounting(RADAR, turn_lane=True, intersection=True)).turn_lane is True
+    assert m.checked(mounting(RADAR)).turn_lane is None and m.checked(mounting(RADAR)).intersection is None
+
+
+def test_typed_angles_are_dropped_unless_typed():
+    kept = m.checked(mounting(RADAR, cosine_typed=True, cosine_inbound_deg=18.9, cosine_outbound_deg=18.6))
+    assert (kept.cosine_typed, kept.cosine_inbound_deg, kept.cosine_outbound_deg) == (True, 18.9, 18.6)
+    half = m.checked(mounting(RADAR, cosine_typed=True, cosine_inbound_deg=18.9))
+    assert (half.cosine_inbound_deg, half.cosine_outbound_deg) == (18.9, None)
+    dropped = m.checked(mounting(RADAR, cosine_inbound_deg=18.9, cosine_outbound_deg=18.6))
+    assert (dropped.cosine_typed, dropped.cosine_inbound_deg, dropped.cosine_outbound_deg) == (False, None, None)
 
 
 @pytest.mark.parametrize("field, value", [("pitch_deg", 12.5), ("view_distance_m", 9.0)])
@@ -227,6 +321,96 @@ def test_read_takes_the_round_trip_loaders_numbers():
     given = {"heading_deg": ScalarInt(40), "pitch_deg": ScalarFloat(14.94), "height_m": ScalarInt(3)}
     read = m.read(*CAMERA, given)
     assert (read.heading_deg, read.pitch_deg, read.height_m) == (40, 14.9, 3.0)
+
+
+AIM_FIELDS_GIVEN = {"road_angle_deg": 20.04, "lane_distance_m": 2.7, "lane_width_m": 3.4, "lanes_toward": 1,
+                    "lanes_away": 2, "turn_lane": True, "toward_side": "near", "intersection": True}
+AIM_FIELDS_KEPT = {**AIM_FIELDS_GIVEN, "road_angle_deg": 20.0}
+AIM_BAD = [("road_angle_deg", 90), ("road_angle_deg", -1), ("road_angle_deg", "20"), ("lane_distance_m", -1),
+           ("lane_distance_m", 101), ("lane_width_m", 0), ("lane_width_m", 10.01), ("lanes_toward", 4),
+           ("lanes_toward", 1.5), ("lanes_toward", "2"), ("lanes_away", True), ("turn_lane", "yes"),
+           ("toward_side", "left"), ("intersection", "yes please"), ("intersection", 1)]
+
+
+def aim_values(sensor_type, raw) -> dict:
+    read = m.read(sensor_type, "x", raw)
+    return {key: getattr(read, key) for key in m.AIM_FIELDS}
+
+
+@pytest.mark.parametrize("given, expected", [
+    ({}, dict.fromkeys(m.AIM_FIELDS)),
+    (dict.fromkeys(m.AIM_FIELDS), dict.fromkeys(m.AIM_FIELDS)),
+    (dict.fromkeys(m.AIM_FIELDS, ""), dict.fromkeys(m.AIM_FIELDS)),
+    (AIM_FIELDS_GIVEN, AIM_FIELDS_KEPT),
+    *[({**AIM_FIELDS_GIVEN, key: bad}, {**AIM_FIELDS_KEPT, key: None}) for key, bad in AIM_BAD],
+])
+def test_read_drops_what_the_flows_drop_in_the_aim(given, expected):
+    assert aim_values("radars", given) == expected
+
+
+@pytest.mark.parametrize("key, value", [("road_angle_deg", 0), ("road_angle_deg", 89), ("lane_distance_m", 0),
+                                        ("lane_distance_m", 100), ("lane_width_m", 0.01), ("lane_width_m", 10),
+                                        ("lanes_toward", 0), ("lanes_toward", 3), ("lanes_away", 3),
+                                        ("toward_side", "far")])
+def test_read_aim_limits_are_inclusive(key, value):
+    assert aim_values("radars", {key: value})[key] == value
+
+
+def test_read_takes_a_whole_number_of_lanes_as_the_flows_do():
+    """JavaScript's 2.0 is 2; a count the round-trip loader gives is taken too; a bool is no count."""
+    assert aim_values("radars", {"lanes_toward": 2.0})["lanes_toward"] == 2
+    assert aim_values("radars", {"lanes_away": ScalarInt(3)})["lanes_away"] == 3
+    assert aim_values("radars", {"lanes_away": ScalarFloat(1.0)})["lanes_away"] == 1
+    for bad in (True, 2.5, float("nan"), math.inf, 1e30, "1", [1]):
+        assert aim_values("radars", {"lanes_toward": bad})["lanes_toward"] is None
+
+
+def test_read_takes_false_and_blank_ticks_as_empty():
+    for value in (False, None, "", 0):
+        read = aim_values("radars", {"turn_lane": value, "intersection": value})
+        assert (read["turn_lane"], read["intersection"]) == (None, None)
+
+
+def test_a_radar_reads_ticked_when_it_or_a_camera_naming_it_is():
+    other_camera, other_radar = ("cameras", "side"), ("radars", "TM_RADAR_SERIAL_PORT_01")
+    pairs = {CAMERA: RADAR, other_camera: RADAR}
+    for ticks, expected in (
+        ((None, None, None), None),  # nobody ticked
+        ((True, None, None), True),  # the radar's own
+        ((None, True, None), True),  # a camera's, as the setup guide has it
+        ((None, None, True), True),  # the other camera's
+    ):
+        found = [
+            mounting(RADAR, intersection=ticks[0]),
+            mounting(CAMERA, intersection=ticks[1]),
+            mounting(other_camera, intersection=ticks[2]),
+            mounting(other_radar),
+        ]
+        read = m.with_cameras_ticks(found, pairs)
+        assert read[0].intersection is expected
+        assert [each.intersection for each in read[1:3]] == list(ticks[1:])  # cameras read their own blocks
+        assert read[3].intersection is None  # a radar no camera names reads its own
+    # a camera's tick reaches only the radar it names
+    alone = m.with_cameras_ticks([mounting(CAMERA, intersection=True), mounting(other_radar)], {CAMERA: RADAR})
+    assert alone[1].intersection is None
+
+
+def test_read_keeps_a_radars_keys_on_a_radar_only():
+    camera = aim_values("cameras", AIM_FIELDS_GIVEN)
+    assert camera == {**dict.fromkeys(m.AIM_FIELDS), "intersection": True}
+    air = aim_values("airquality_monitors", AIM_FIELDS_GIVEN)
+    assert air == dict.fromkeys(m.AIM_FIELDS)
+
+
+@pytest.mark.parametrize("raw", [None, [], "text", 5])
+def test_read_takes_a_block_that_isnt_a_mapping_as_no_block(raw):
+    for sensor_type in ("radars", "cameras", "airquality_monitors"):
+        assert aim_values(sensor_type, raw) == dict.fromkeys(m.AIM_FIELDS)
+
+
+def test_read_leaves_the_typed_angles_to_read_cosine():
+    read = m.read("radars", "x", {**AIM_FIELDS_GIVEN, "cosine_inbound_deg": 18.9})
+    assert (read.cosine_typed, read.cosine_inbound_deg, read.cosine_outbound_deg) == (None, None, None)
 
 
 def test_read_never_raises():
@@ -347,12 +531,18 @@ def test_a_save_that_changes_nothing_that_counts_does_not_ask():
      dict(height_m=2.13, view_distance_m=7.0, measured="distance"), "measured"),
     (dict(height_m=2.13, view_distance_m=7.95, measured="distance"),
      dict(height_m=2.13, view_distance_m=5.0, measured="distance"), "moved"),
+    # the angle into the road, sized like the height
+    (dict(road_angle_deg=20.0), dict(road_angle_deg=29.9), "measured"),
+    (dict(road_angle_deg=20.0), dict(road_angle_deg=30.0), "moved"),
+    (dict(road_angle_deg=30.0), dict(road_angle_deg=20.0), "moved"),
     # a distance changed with no tilt on either side
     (dict(view_distance_m=7.95, measured="distance"), dict(view_distance_m=30.0, measured="distance"), "measured"),
 ], ids=lambda value: str(value)[:30])
 def test_the_answer_chosen(old, new, suggested):
+    key = RADAR if "road_angle_deg" in old else CAMERA
+
     def worked(values):
-        return m.checked(mounting(**values)) if "measured" in values else mounting(**values)
+        return m.checked(mounting(key, **values)) if "measured" in values else mounting(key, **values)
     result = review(worked(old), worked(new))
     assert result.ask is True
     assert result.suggested == suggested
@@ -439,3 +629,297 @@ def test_choosing_the_other_as_measured_is_not_a_change():
     assert new.pitch_deg == 62.1
     result = review(old, new, {CAMERA: True})
     assert result.changes == [] and result.ask is False and result.suggested is None
+
+
+# --- the angle into the road counts like the height; the street's facts, the tick, and the typed angles never ----
+
+
+def test_the_road_angle_counts_like_the_height():
+    changed = review(mounting(RADAR, road_angle_deg=20.0), mounting(RADAR, road_angle_deg=45.0))
+    assert [(c.field, c.counts) for c in changed.changes] == [("road_angle_deg", True)]
+    assert changed.ask is True and changed.suggested == "moved"
+    cleared = review(mounting(RADAR, road_angle_deg=20.0), mounting(RADAR))
+    assert [(c.field, c.counts) for c in cleared.changes] == [("road_angle_deg", True)]
+    assert cleared.ask is True and cleared.suggested == "measured"  # clearing has no size
+    filled = review(mounting(RADAR), mounting(RADAR, road_angle_deg=45.0))
+    assert [(c.field, c.counts) for c in filled.changes] == [("road_angle_deg", False)]
+    assert filled.ask is False and filled.suggested is None
+    unchanged = review(mounting(RADAR, road_angle_deg=20.0), mounting(RADAR, road_angle_deg=20.0))
+    assert unchanged.changes == [] and unchanged.ask is False
+
+
+def test_a_changed_road_angle_starts_a_deployment_when_moved():
+    result = review(mounting(RADAR, road_angle_deg=20.0), mounting(RADAR, road_angle_deg=45.0), moved=True)
+    assert result.new_deployments == [m.SensorKey(sensor_type=RADAR[0], sensor_name=RADAR[1])]
+    assert review(mounting(RADAR, road_angle_deg=20.0), mounting(RADAR, road_angle_deg=45.0), {RADAR: False}).ask is False
+
+
+def test_the_streets_facts_and_the_tick_are_never_listed():
+    old = mounting(RADAR, road_angle_deg=20.0, lane_distance_m=2.7, lane_width_m=3.4, lanes_toward=1, lanes_away=2,
+                   turn_lane=True, toward_side="near", intersection=True, cosine_typed=True, cosine_inbound_deg=18.9,
+                   cosine_outbound_deg=18.6)
+    new = mounting(RADAR, road_angle_deg=20.0, lane_distance_m=9.0, lane_width_m=3.0, lanes_toward=3, lanes_away=0,
+                   turn_lane=None, toward_side="far", intersection=None, cosine_typed=False)
+    result = review(old, new, moved=True)
+    assert (result.changes, result.ask, result.suggested, result.new_deployments) == ([], False, None, [])
+    # nor a camera's own tick
+    result = review(mounting(CAMERA, intersection=True), mounting(CAMERA))
+    assert result.changes == [] and result.ask is False
+
+
+# --- the cosine angles -------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("given, expected", [
+    ({}, (0, 0)),
+    ({"cosine_inbound_deg": None, "cosine_outbound_deg": ""}, (0, 0)),
+    ({"cosine_inbound_deg": 18.94, "cosine_outbound_deg": 18.56}, (18.9, 18.6)),
+    ({"cosine_inbound_deg": 0, "cosine_outbound_deg": 89}, (0, 89)),
+    ({"cosine_inbound_deg": ScalarFloat(18.94), "cosine_outbound_deg": ScalarInt(20)}, (18.9, 20)),
+    *[({"cosine_inbound_deg": bad, "cosine_outbound_deg": 18.6}, (0, 18.6))
+      for bad in ("20", True, -1, 90, 89.96, [20], float("nan"), math.inf, 1e300)],
+    *[({"cosine_inbound_deg": 18.9, "cosine_outbound_deg": bad}, (18.9, 0))
+      for bad in ("20", True, -1, 90, 89.96, [20], float("nan"), math.inf, 1e300)],
+])
+def test_read_cosine(given, expected):
+    assert m.read_cosine(given) == expected
+
+
+@pytest.mark.parametrize("radar", [None, [], "text", 5])
+def test_read_cosine_takes_what_isnt_a_mapping_as_zero(radar):
+    assert m.read_cosine(radar) == (0, 0)
+
+
+STREET = dict(lane_distance_m=2.7, lane_width_m=3.4, lanes_toward=1, lanes_away=2, toward_side="near")
+GEOMETRY = dict(height_m=3.66, pitch_deg=15.0, road_angle_deg=20.0)
+RANGE_M = 60.0
+
+
+def worked_out(**values):
+    street = aim.street_of(*(values.get(key) for key in m.STREET_FIELDS))
+    result = aim.work_out(values.get("height_m"), values.get("pitch_deg"), values["road_angle_deg"], street, RANGE_M)
+    return result.toward.angle_deg, result.away.angle_deg
+
+
+@pytest.mark.parametrize("values, expected", [
+    # typed: the pair, and a None is 0
+    (dict(cosine_typed=True, cosine_inbound_deg=18.9, cosine_outbound_deg=18.6, **GEOMETRY), (18.9, 18.6)),
+    (dict(cosine_typed=True, cosine_inbound_deg=18.9, **GEOMETRY), (18.9, 0)),
+    (dict(cosine_typed=True, cosine_outbound_deg=18.6), (0, 18.6)),
+    (dict(cosine_typed=True), (0, 0)),
+    # no angle into the road, nothing typed
+    (dict(), (0, 0)),
+    (dict(height_m=3.66, pitch_deg=15.0, **STREET), (0, 0)),
+    (dict(cosine_inbound_deg=18.9, cosine_outbound_deg=18.6, **GEOMETRY), None),  # typed angles ignored: not ticked
+    # worked out, with and without a street, and without a height or tilt
+    (dict(**GEOMETRY), None),
+    (dict(**GEOMETRY, **STREET), None),
+    (dict(road_angle_deg=20.0), (20.0, 20.0)),
+    ({**GEOMETRY, "road_angle_deg": 0.0}, (0.0, 0.0)),
+    ({**GEOMETRY, **STREET, "road_angle_deg": 89.0}, None),
+])
+def test_cosines(values, expected):
+    got = m.cosines(mounting(RADAR, **values), RANGE_M)
+    if expected is None:
+        expected = worked_out(**values)
+    assert got == pytest.approx(expected) and len(got) == 2
+
+
+def test_cosines_are_inbound_then_outbound():
+    """Inbound is the radar's toward (^/+) and outbound its away (^/-): the street's lanes give them differently."""
+    values = dict(**GEOMETRY, **STREET)
+    inbound, outbound = m.cosines(mounting(RADAR, **values), RANGE_M)
+    toward, away = worked_out(**values)
+    assert (inbound, outbound) == (toward, away)
+    assert inbound != outbound
+    assert all(0 <= angle <= m.COSINE_MAX_DEG for angle in (inbound, outbound))
+
+
+# A street whose stretches end past 60 m: the pair differs between an OPS243-A's 100 m and the shorter range
+WIDE = dict(height_m=3.0, pitch_deg=12.0, road_angle_deg=20.0, lane_distance_m=2.7, lane_width_m=3.4, lanes_toward=3,
+            lanes_away=3, turn_lane=True, toward_side="near")
+WIDE_AT_100 = (18.7, 19.3)
+WIDE_AT_60 = (18.7, 23.4)
+
+
+def stored_row(pair=(None, None), **values) -> m.Mounting:
+    return mounting(RADAR, **values, cosine_typed=False, cosine_inbound_deg=pair[0], cosine_outbound_deg=pair[1])
+
+
+def test_the_wide_street_has_two_pairs():
+    assert m.cosines(mounting(RADAR, **WIDE), 100.0) == WIDE_AT_100
+    assert m.cosines(mounting(RADAR, **WIDE), aim.UNKNOWN_RANGE_M) == WIDE_AT_60
+
+
+def test_written_pair_keeps_the_stored_pair_while_the_model_is_unknown():
+    """The radar hasn't said its model and the values are the store's: the pair the save wrote, not the shorter
+    range's."""
+    assert m.written_pair(mounting(RADAR, **WIDE), stored_row(WIDE_AT_100, **WIDE), None) == WIDE_AT_100
+
+
+@pytest.mark.parametrize("part_number", [None, "", "  "])
+def test_written_pair_reads_a_blank_part_number_as_no_model_said(part_number):
+    """aim.range_for reads a blank part number as unknown too, so the stored pair is kept for it as for None."""
+    assert m.written_pair(mounting(RADAR, **WIDE), stored_row(WIDE_AT_100, **WIDE), part_number) == WIDE_AT_100
+
+
+def test_written_pair_with_none_stored_is_zero():
+    assert m.written_pair(mounting(RADAR, **WIDE), stored_row(**WIDE), None) == (0.0, 0.0)
+
+
+def test_written_pair_ignores_what_cosines_does_not_read():
+    """The heading, the distance, the mount, the tick at an intersection, `measured`, and typed angles that aren't
+    ticked don't give the pair, so they don't count as a change."""
+    given = mounting(RADAR, **WIDE, heading_deg=90, view_distance_m=14.1, mount="pole", intersection=True,
+                     measured="pitch", cosine_inbound_deg=5.0, cosine_outbound_deg=6.0)
+    assert m.written_pair(given, stored_row(WIDE_AT_100, **WIDE, heading_deg=0), None) == WIDE_AT_100
+
+
+def test_written_pair_reads_a_none_tick_and_count_as_cosines_does():
+    stored = stored_row(WIDE_AT_100, **{**WIDE, "lanes_toward": 0, "turn_lane": None})
+    given = mounting(RADAR, **{**WIDE, "lanes_toward": None, "turn_lane": False})
+    assert m.written_pair(given, stored, None) == WIDE_AT_100
+
+
+@pytest.mark.parametrize("change", [
+    {"height_m": 3.1}, {"pitch_deg": 13.0}, {"road_angle_deg": 21.0}, {"lane_distance_m": 3.0},
+    {"lane_width_m": 3.5}, {"lanes_toward": 2}, {"lanes_away": 2}, {"turn_lane": None}, {"toward_side": "far"},
+])
+def test_written_pair_uses_the_shorter_range_when_a_value_differs(change):
+    given = mounting(RADAR, **{**WIDE, **change})
+    assert m.written_pair(given, stored_row(WIDE_AT_100, **WIDE), None) == m.cosines(given, aim.UNKNOWN_RANGE_M)
+
+
+def test_written_pair_uses_the_shorter_range_with_nothing_stored():
+    given = mounting(RADAR, **WIDE)
+    assert m.written_pair(given, None, None) == WIDE_AT_60
+    # a row whose values wait after a move counts as its heading alone, so it holds none of them
+    assert m.written_pair(given, stored_row(heading_deg=0), None) == WIDE_AT_60
+
+
+def test_written_pair_uses_the_shorter_range_when_the_typing_changed():
+    """The store's pair was typed and the values are worked out now: not the store's values."""
+    stored = mounting(RADAR, **WIDE, cosine_typed=True, cosine_inbound_deg=10.0, cosine_outbound_deg=11.0)
+    assert m.written_pair(mounting(RADAR, **WIDE, cosine_typed=False), stored, None) == WIDE_AT_60
+
+
+@pytest.mark.parametrize("stored_pair", [WIDE_AT_100, (10.0, 11.0), (None, None)])
+@pytest.mark.parametrize("part_number, expected", [("OPS243-A", WIDE_AT_100), ("OPS243-C", WIDE_AT_60)])
+def test_written_pair_uses_the_models_range_once_it_is_known(stored_pair, part_number, expected):
+    assert m.written_pair(mounting(RADAR, **WIDE), stored_row(stored_pair, **WIDE), part_number) == expected
+    changed = mounting(RADAR, **{**WIDE, "pitch_deg": 13.0})
+    assert m.written_pair(changed, stored_row(stored_pair, **WIDE), part_number) == m.cosines(
+        changed, aim.range_for(part_number)
+    )
+
+
+@pytest.mark.parametrize("part_number", [None, "OPS243-A"])
+@pytest.mark.parametrize("stored", [None, "same", "other"])
+def test_written_pair_of_a_typed_pair_is_the_typed_pair(part_number, stored):
+    given = mounting(RADAR, **WIDE, cosine_typed=True, cosine_inbound_deg=18.9, cosine_outbound_deg=18.6)
+    row = {None: None, "same": given, "other": stored_row(WIDE_AT_100, **WIDE)}[stored]
+    assert m.written_pair(given, row, part_number) == (18.9, 18.6)
+
+
+def test_the_road_angle_limit_has_one_source():
+    assert m.ROAD_ANGLE_MAX_DEG == aim.ANGLE_MAX_DEG == m.COSINE_MAX_DEG == 89.0
+    assert (m.LANE_DISTANCE_MAX_M, m.LANE_WIDTH_MAX_M, m.LANES_MAX, m.MOVED_ROAD_ANGLE_DEG) == (100.0, 10.0, 3, 10.0)
+    assert m.RADARS == "radars" and m.RADAR_FIELDS == ("road_angle_deg",)
+    assert m.STREET_FIELDS == ("lane_distance_m", "lane_width_m", "lanes_toward", "lanes_away", "turn_lane",
+                               "toward_side")
+    assert m.AIM_FIELDS == m.RADAR_FIELDS + m.STREET_FIELDS + ("intersection",)
+
+
+def test_the_new_fields_are_optional_in_a_request_schema():
+    """The UI's client is typed from the schema, where a field with a default comes out required. A body that leaves
+    these out must type-check, and a save reads which of them were left out (model_fields_set)."""
+    schema = m.Mounting.model_json_schema()
+    new = (*m.AIM_FIELDS, "cosine_typed", "cosine_inbound_deg", "cosine_outbound_deg")
+    assert all(key in schema["properties"] for key in new)
+    # a default of null is optional in the typed client; any other default makes the field required there
+    assert not [key for key in new if key in schema.get("required", []) or schema["properties"][key].get("default")
+                is not None]
+    assert m.Mounting(sensor_type="radars", sensor_name="x").model_fields_set == {"sensor_type", "sensor_name"}
+
+
+# --- the rules the router used to hold: what differs, what reads as typed, the pair as stored -----------------
+
+
+def test_the_ticks_and_the_cosine_names_have_one_definition():
+    assert m.TICKS == ("turn_lane", "intersection")
+    assert m.COSINE_FIELDS == ("cosine_inbound_deg", "cosine_outbound_deg")
+    assert m.ANGLE_APART_DEG == 0.05
+    assert set(m.COSINE_FIELDS) <= set(m.Mounting.model_fields) and set(m.TICKS) <= set(m.AIM_FIELDS)
+
+
+def test_pairs_are_apart_past_a_twentieth_of_a_degree():
+    assert m.pairs_apart((18.0, 19.0), (18.0, 19.0)) is False
+    assert m.pairs_apart((18.0, 19.0), (18.04, 19.0)) is False  # within 0.05
+    assert m.pairs_apart((18.0, 19.0), (18.0, 18.96)) is False
+    assert m.pairs_apart((18.0, 19.0), (18.06, 19.0)) is True
+    assert m.pairs_apart((18.0, 19.0), (18.0, 19.06)) is True
+    assert m.pairs_apart((0.0, 0.0), (0.0, 0.0)) is False
+
+
+@pytest.mark.parametrize("answered, file, expected", [
+    ((18.0, 19.0), (18.0, 19.0), False),  # both given and equal
+    ((18.0, 19.0), (18.04, 18.96), False),  # both given, within 0.05
+    ((18.0, 19.0), (18.1, 19.0), True),  # one off by more than 0.05
+    ((18.0, 19.0), (18.0, 19.1), True),
+    ((None, None), (18.0, 19.0), None),  # it gave neither
+    ((18.0, None), (18.0, 19.0), None),  # it gave one, which agrees: not both
+    ((18.1, None), (18.0, 19.0), True),  # it gave one, which doesn't
+    ((None, 19.1), (18.0, 19.0), True),
+])
+def test_the_answered_angles_differ_from_the_files(answered, file, expected):
+    assert m.answered_differs(answered, file) is expected
+
+
+@pytest.mark.parametrize("stored, file, expected", [
+    (mounting(RADAR, cosine_typed=True), (0.0, 0.0), True),  # the store says typed
+    (mounting(RADAR, cosine_typed=True, cosine_inbound_deg=18.0, cosine_outbound_deg=19.0), (18.0, 19.0), True),
+    (stored_row((18.0, 19.0)), (18.0, 19.0), False),  # a save wrote a pair: worked out
+    (stored_row((18.0, 19.0)), (30.0, 31.0), False),  # even when the file has others
+    (stored_row((18.0, None)), (30.0, 31.0), False),  # one angle of a pair is still a pair a save wrote
+    (stored_row(), (30.0, 0.0), True),  # no pair a save wrote, and the file's keys aren't both 0
+    (stored_row(), (0.0, 31.0), True),
+    (stored_row(), (0.0, 0.0), False),
+    (stored_row(heading_deg=90), (30.0, 31.0), True),  # a row that holds a heading alone, or waits, is no pair
+    (None, (30.0, 31.0), True),  # no row
+    (None, (0.0, 0.0), False),
+])
+def test_a_radars_angles_read_as_typed(stored, file, expected):
+    assert m.reads_typed(stored, file) is expected
+
+
+@pytest.mark.parametrize("pair, expected", [
+    ((0.0, 0.0), (None, None)),
+    ((18.0, 0.0), (18.0, 0.0)),
+    ((0.0, 19.0), (0.0, 19.0)),
+    ((18.0, 19.0), (18.0, 19.0)),
+])
+def test_zero_and_zero_is_stored_as_none(pair, expected):
+    assert m.kept_pair(pair) == expected
+
+
+def test_a_false_tick_or_choice_is_read_as_none_not_refused():
+    for key in (RADAR, CAMERA):
+        assert m.checked(mounting(key, intersection=False)).intersection is None
+    assert m.checked(mounting(CAMERA, turn_lane=False, intersection=False)).intersection is None
+    assert m.checked(mounting(RADAR, turn_lane=False, intersection=False)).turn_lane is None
+    assert m.checked(mounting(CAMERA, cosine_typed=False)).cosine_typed is False
+    assert m.checked(mounting(AIR, heading_deg=40, intersection=False, turn_lane=False, cosine_typed=False)
+                     ).heading_deg == 40
+
+
+@pytest.mark.parametrize("key, field", [(CAMERA, "turn_lane"), (AIR, "turn_lane"), (AIR, "intersection")])
+def test_a_true_tick_where_there_is_none_is_still_refused(key, field):
+    with pytest.raises(m.MountingError) as raised:
+        m.checked(mounting(key, heading_deg=40, **{field: True}))
+    assert raised.value.field == field
+
+
+def test_a_true_choice_on_a_camera_is_still_refused():
+    with pytest.raises(m.MountingError) as raised:
+        m.checked(mounting(CAMERA, cosine_typed=True))
+    assert raised.value.field == "cosine_typed"

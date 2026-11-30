@@ -11,17 +11,25 @@ from pydantic import BaseModel, Field
 
 from tm_control.core.auth import _reading, _timestamp, _writing
 from tm_control.core.state import State
-from tm_control.modules.location.mounting import Mounting
+from tm_control.modules.location.mounting import AIM_FIELDS, COSINE_FIELDS, TICKS, Mounting
 
 STATUSES = ("planned", "in_use", "used")
 SOURCES = ("ui", "csv", "default", "imported_config", "imported_backup")
 
 _SURVEY_COLUMNS = "id, description, lat, lon, status, source, created_at, updated_at, timezone, keep_pictures"
 _MOUNTING_COLUMNS = ("pitch_deg", "height_m", "view_distance_m", "measured", "mount")  # beside heading_deg
+# The two cosine angles the place's last save wrote for a radar, typed or worked out (NULL for 0 and 0): a reset of
+# config.yml gets them back as they are. cosine_typed says whether a person typed them.
+# The eleven a radar's aim adds: the eight (AIM_FIELDS, in its order), whether the two angles are typed, and the pair.
+_AIM_COLUMNS = (*AIM_FIELDS, "cosine_typed", *COSINE_FIELDS)
 _HOLDS_THE_FOUR = "(pitch_deg IS NOT NULL OR height_m IS NOT NULL OR view_distance_m IS NOT NULL OR mount IS NOT NULL)"
+# A row that holds any of the eight, or a pair a save wrote, waits to be confirmed after a move too.
+_HOLDS_THE_AIM = (
+    "(" + " OR ".join(f"{column} IS NOT NULL" for column in (*AIM_FIELDS, *COSINE_FIELDS)) + " OR cosine_typed = 1)"
+)
 _MOUNTING_SELECT = (
-    "SELECT sensor_type, sensor_name, heading_deg, pitch_deg, height_m, view_distance_m, measured, mount "
-    "FROM survey_sensors WHERE survey_id = ?"
+    "SELECT sensor_type, sensor_name, heading_deg, pitch_deg, height_m, view_distance_m, measured, mount, "
+    + ", ".join(_AIM_COLUMNS) + " FROM survey_sensors WHERE survey_id = ?"
 )
 # In use first, then planned (newest first), then used (most recently changed first).
 _LIST_ORDER = """
@@ -59,6 +67,21 @@ def _insert_headings(con, survey_id: str, headings: list[SensorHeading]) -> None
         "INSERT INTO survey_sensors (survey_id, sensor_type, sensor_name, heading_deg) VALUES (?, ?, ?, ?)",
         [(survey_id, h.sensor_type, h.sensor_name, h.heading_deg) for h in headings],
     )
+
+
+def _mounting_of(row) -> Mounting:
+    """A stored row as a Mounting: a tick is True or None, and whether the angles are typed is a real bool."""
+    found = dict(row)
+    for key in TICKS:
+        found[key] = True if found[key] else None
+    found["cosine_typed"] = bool(found["cosine_typed"])
+    return Mounting(**found)
+
+
+def _stored(mounting: Mounting, key: str):
+    """What a column holds for one of the eight: a tick is 1 or NULL (never 0), anything else as it is."""
+    value = getattr(mounting, key)
+    return (1 if value else None) if key in TICKS else value
 
 
 def _surveys(con, where: str = "", args: tuple = ()) -> list[Survey]:
@@ -151,7 +174,7 @@ class Places:
                 "UPDATE surveys SET description = ?, lat = ?, lon = ?, timezone = ?, updated_at = ? WHERE id = ?",
                 (description, lat, lon, timezone, _timestamp(), survey_id),
             )
-            kept_columns = (*_MOUNTING_COLUMNS, "unconfirmed")
+            kept_columns = (*_MOUNTING_COLUMNS, *_AIM_COLUMNS, "unconfirmed")
             kept = {
                 (row["sensor_type"], row["sensor_name"]): tuple(row[column] for column in kept_columns)
                 for row in con.execute(
@@ -161,7 +184,7 @@ class Places:
             }
             con.execute("DELETE FROM survey_sensors WHERE survey_id = ?", (survey_id,))
             _insert_headings(con, survey_id, headings)
-            for (sensor_type, sensor_name), values in kept.items():  # a sensor that stays keeps its other four
+            for (sensor_type, sensor_name), values in kept.items():  # a sensor that stays keeps its other values
                 con.execute(
                     f"UPDATE survey_sensors SET {', '.join(f'{column} = ?' for column in kept_columns)} "
                     "WHERE survey_id = ? AND sensor_type = ? AND sensor_name = ?",
@@ -171,7 +194,8 @@ class Places:
 
     def set_in_use(self, survey_id: str, now: float | None = None) -> None:
         """Make this place the one in use; the previous one becomes used. A place that wasn't in use has each row that
-        holds any of the other four marked unconfirmed: a move records none of them until a save confirms them."""
+        holds any of the other four, any of the radar's eight, or a written pair marked unconfirmed: a move records
+        none of them until a save confirms them."""
         at = _timestamp(now)
         with _writing(self.state) as con:
             row = con.execute("SELECT status FROM surveys WHERE id = ?", (survey_id,)).fetchone()
@@ -183,7 +207,8 @@ class Places:
                         (at, survey_id))
             con.execute("UPDATE surveys SET status = 'in_use', updated_at = ? WHERE id = ?", (at, survey_id))
             con.execute(
-                f"UPDATE survey_sensors SET unconfirmed = 1 WHERE survey_id = ? AND {_HOLDS_THE_FOUR}", (survey_id,)
+                "UPDATE survey_sensors SET unconfirmed = 1 "
+                f"WHERE survey_id = ? AND ({_HOLDS_THE_FOUR} OR {_HOLDS_THE_AIM})", (survey_id,)
             )
 
     def set_point(self, survey_id: str, lat: float | None, lon: float | None, now: float | None = None) -> None:
@@ -233,36 +258,50 @@ class Places:
         """The place's sensors with how each is mounted, as stored, confirmed or not, in the order they were
         inserted."""
         with _reading(self.state) as con:
-            return [Mounting(**dict(row)) for row in con.execute(f"{_MOUNTING_SELECT} ORDER BY rowid", (survey_id,))]
+            return [_mounting_of(row) for row in con.execute(f"{_MOUNTING_SELECT} ORDER BY rowid", (survey_id,))]
 
     def unconfirmed(self, survey_id: str) -> _MountingList:
-        """The place's sensors whose other four wait to be confirmed (see set_in_use), as stored, in the order they
-        were inserted."""
+        """The place's sensors whose other four, eight, or written pair wait to be confirmed (see set_in_use), as
+        stored, in the order they were inserted."""
         with _reading(self.state) as con:
             return [
-                Mounting(**dict(row))
+                _mounting_of(row)
                 for row in con.execute(f"{_MOUNTING_SELECT} AND unconfirmed = 1 ORDER BY rowid", (survey_id,))
             ]
 
     def set_mounting(self, survey_id: str, mounting: Mounting) -> None:
-        """Replace one sensor's heading and the other four in place (so its order among the place's sensors is kept),
-        inserting the row when the sensor has none. What it stores is confirmed."""
+        """Replace one sensor's heading, the other four, the eight, and the written pair in place (so its order among
+        the place's sensors is kept), inserting the row when the sensor has none. What it stores is confirmed. A tick
+        is stored as 1 or empty, and `cosine_typed` not said is stored as 0."""
         values = (
             mounting.heading_deg, mounting.pitch_deg, mounting.height_m, mounting.view_distance_m, mounting.measured,
             mounting.mount,
+            *(_stored(mounting, key) for key in AIM_FIELDS),
+            1 if mounting.cosine_typed else 0, *(getattr(mounting, key) for key in COSINE_FIELDS),
         )
+        columns = ("heading_deg", *_MOUNTING_COLUMNS, *_AIM_COLUMNS)
         with _writing(self.state) as con:
             cursor = con.execute(
-                "UPDATE survey_sensors SET heading_deg = ?, pitch_deg = ?, height_m = ?, view_distance_m = ?, "
-                "measured = ?, mount = ?, unconfirmed = 0 WHERE survey_id = ? AND sensor_type = ? AND sensor_name = ?",
+                f"UPDATE survey_sensors SET {', '.join(f'{column} = ?' for column in columns)}, unconfirmed = 0 "
+                "WHERE survey_id = ? AND sensor_type = ? AND sensor_name = ?",
                 (*values, survey_id, mounting.sensor_type, mounting.sensor_name),
             )
             if cursor.rowcount == 0:
                 con.execute(
-                    "INSERT INTO survey_sensors (survey_id, sensor_type, sensor_name, heading_deg, pitch_deg, "
-                    "height_m, view_distance_m, measured, mount) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    f"INSERT INTO survey_sensors (survey_id, sensor_type, sensor_name, {', '.join(columns)}) "
+                    f"VALUES (?, ?, ?, {', '.join('?' * len(columns))})",
                     (survey_id, mounting.sensor_type, mounting.sensor_name, *values),
                 )
+
+    def set_tick(self, survey_id: str, sensor_type: str, sensor_name: str, intersection: bool | None) -> None:
+        """Replace one sensor's intersection tick alone, stored as 1 or empty. Every other column, and whether the row
+        waits to be confirmed, stay as they are, and a sensor with no row gets none."""
+        with _writing(self.state) as con:
+            con.execute(
+                "UPDATE survey_sensors SET intersection = ? "
+                "WHERE survey_id = ? AND sensor_type = ? AND sensor_name = ?",
+                (1 if intersection else None, survey_id, sensor_type, sensor_name),
+            )
 
     def rename_sensor(self, sensor_type: str, old: str, new: str) -> None:
         """Move every place's heading for a sensor to its new name, keeping each row's place in the order. A place

@@ -15,7 +15,7 @@ from tm_control.core.state import State
 from tm_control.fake import FakeNodeRed
 from tm_control.modules.location import reconcile
 from tm_control.modules.location.config import NodeRedConfig
-from tm_control.modules.location.mounting import Mounting
+from tm_control.modules.location.mounting import Mounting, cosines
 from tm_control.modules.location.places import Places, SensorHeading
 from tm_control.modules.sharing import follow
 from tm_control.modules.sharing.consents import MAINTAINER, PRE_CONSENT, Consents
@@ -752,6 +752,110 @@ def test_a_reset_file_gets_the_mounting_back(unit, monkeypatch):
     assert unit.nodered.rows == rows  # the same two rows: none new, none closed
     assert Places(unit.state).mountings(place.id)[0].measured == "pitch"  # the store keeps what it had
     assert reconcile.ensure(unit).followed == "none"
+
+
+RADAR_KEY = ("radars", "TM_RADAR_SERIAL_PORT_00")
+AIMED = {
+    "heading_deg": 0, "pitch_deg": 15.0, "height_m": 2.13, "view_distance_m": 7.95, "measured": "pitch",
+    "mount": "tripod", "road_angle_deg": 20.0, "lane_distance_m": 4.5, "lane_width_m": 3.5, "lanes_toward": 2,
+    "lanes_away": 1, "turn_lane": True, "toward_side": "near", "intersection": True,
+}
+
+
+SAVED_RANGE_M = 100.0  # an OPS243-A's: the pair a save works out is for the radar's own range, not the unknown 60 m
+
+
+def aimed_unit(unit, written=True, **extra):
+    """The place in use with its radar mounted and aimed as a save leaves it (stored with the pair the save wrote, and
+    written in the file with its two keys unless `written` is False, as after a move that removed them), a Node-RED
+    fake running the engine over the file, and then the file reset as tmsetup.sh -f leaves it. Returns the place and
+    the radar's stored mounting."""
+    reconcile.ensure(unit)
+    place = Places(unit.state).in_use()
+    given = Mounting(sensor_type=RADAR_KEY[0], sensor_name=RADAR_KEY[1], **{**AIMED, **extra})
+    pair = cosines(given, SAVED_RANGE_M)
+    given = given.model_copy(update=dict(zip(("cosine_inbound_deg", "cosine_outbound_deg"), pair, strict=True)))
+    Places(unit.state).set_mounting(place.id, given)
+    if written:
+        config = NodeRedConfig(unit.config_path)
+        config.set_sensor_mounting(*RADAR_KEY, given)
+        config.set_radar_cosine(RADAR_KEY[1], *pair)
+        config.save()
+    unit.nodered = FakeNodeRed(unit.config_path)
+    shutil.copy(FIXTURES / "node_red_config_ok.yml", unit.config_path)
+    edit(unit, "heading_deg: 0\n", "heading_deg:\n")
+    return place, given
+
+
+def radar_block(unit):
+    return dict(read_config(unit.config_path).data["sensors"]["radars"][RADAR_KEY[1]].get("deployment") or {})
+
+
+def radar_keys(unit):
+    radar = read_config(unit.config_path).data["sensors"]["radars"][RADAR_KEY[1]]
+    return {key: radar[key] for key in ("cosine_inbound_deg", "cosine_outbound_deg") if key in radar}
+
+
+def test_a_reset_file_gets_the_aim_and_the_keys_back(unit, monkeypatch):
+    """The place's id, the heading, the five, the eight, and the radar's two keys go back in one save, so the engine
+    sees the whole mounting when it sees the id and starts no deployment."""
+    place, given = aimed_unit(unit)
+    inbound, outbound = given.cosine_inbound_deg, given.cosine_outbound_deg  # the stored pair, put back as it is
+    assert inbound > 0 and outbound > 0  # the keys are worth checking
+    unit.nodered.after_config_write()  # the reset file: no survey id, so the open rows are kept
+    rows = [dict(row) for row in unit.nodered.rows]
+    saves = []
+    real = NodeRedConfig.save
+    monkeypatch.setattr(
+        NodeRedConfig, "save", lambda self, *args, **kwargs: saves.append(1) or real(self, *args, **kwargs)
+    )
+    assert reconcile.ensure(unit).followed == "restored"
+    assert len(saves) == 1
+    assert file_deployment(unit)["survey_id"] == place.id
+    assert radar_block(unit) == {key: value for key, value in AIMED.items() if key != "measured"}
+    assert radar_keys(unit) == {"cosine_inbound_deg": inbound, "cosine_outbound_deg": outbound}
+    unit.nodered.after_config_write()
+    assert unit.nodered.rows == rows  # the same rows: none new, none closed, the radar's seven in place
+    assert reconcile.ensure(unit).followed == "none"
+
+
+def test_values_that_wait_do_not_go_back(unit):
+    """After a move back the stored values wait to be confirmed: the reset file gets the id and the heading, and
+    none of the eight, none of the five, and no key."""
+    place, given = aimed_unit(unit, written=False)
+    places = Places(unit.state)
+    places.create("3f9a1c2e-si", None, None, None, [], "ui", "planned", None)
+    places.set_in_use("3f9a1c2e-si")
+    places.set_in_use(place.id)
+    assert RADAR_KEY in [(m.sensor_type, m.sensor_name) for m in places.unconfirmed(place.id)]
+    unit.nodered.after_config_write()
+    rows = [dict(row) for row in unit.nodered.rows]
+    assert reconcile.ensure(unit).followed == "restored"
+    assert radar_block(unit) == {"heading_deg": 0}
+    assert radar_keys(unit) == {}
+    unit.nodered.after_config_write()
+    assert unit.nodered.rows == rows
+    assert places.mountings(place.id)[1].road_angle_deg == 20.0  # still offered
+
+
+def test_typed_angles_go_back_as_typed(unit):
+    place, given = aimed_unit(unit, cosine_typed=True, cosine_inbound_deg=21.5, cosine_outbound_deg=0.0)
+    assert reconcile.ensure(unit).followed == "restored"
+    assert radar_keys(unit) == {"cosine_inbound_deg": 21.5}  # a 0 is not written where the key is absent
+    assert NodeRedConfig(unit.config_path).radar_cosines()[RADAR_KEY[1]] == (21.5, 0.0)
+    assert radar_block(unit)["road_angle_deg"] == 20.0
+    typed = Places(unit.state).mountings(place.id)[1]
+    assert (typed.cosine_typed, typed.cosine_inbound_deg) == (True, 21.5)  # the store keeps what it had
+
+
+def test_a_radar_with_keys_of_its_own_keeps_them(unit):
+    """A correction typed into the reset file is the operator's: the stored aim doesn't go over it."""
+    aimed_unit(unit)
+    edit(unit, "            opt_api_commands_array: '[]'\n",
+         "            opt_api_commands_array: '[]'\n            cosine_inbound_deg: 12.5\n")
+    assert reconcile.ensure(unit).followed == "restored"
+    assert radar_keys(unit) == {"cosine_inbound_deg": 12.5}
+    assert radar_block(unit) == {"heading_deg": 0}
 
 
 def test_a_reset_file_gets_no_unconfirmed_mounting_back(unit):

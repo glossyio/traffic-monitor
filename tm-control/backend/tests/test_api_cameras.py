@@ -90,6 +90,34 @@ def test_rows_carry_the_checks_issues(admin):
     assert first["issues"] == [{"level": "warn", "code": "zone_names"}, {"level": "warn", "code": "radar"}]
 
 
+def test_a_cameras_row_says_its_view_takes_in_an_intersection(admin):
+    """The row reads the tick as the engine does: the camera's own deployment block first, else the top-level block;
+    a Frigate camera no entry points at has none to say."""
+    path = admin.app.state.config_path
+    first, second = cameras(admin)["rows"]
+    assert first["intersection"] is False and second["intersection"] is None
+    text = path.read_text()
+    path.write_text(text.replace(
+        "        picam_h265:\n            enabled: true\n",
+        "        picam_h265:\n            enabled: true\n            deployment:\n                intersection: true\n",
+    ))
+    assert cameras(admin)["rows"][0]["intersection"] is True
+    # its own false overrides the top-level block's true
+    path.write_text(text.replace("    heading_deg: 0\n", "    heading_deg: 0\n    intersection: true\n").replace(
+        "        picam_h265:\n            enabled: true\n",
+        "        picam_h265:\n            enabled: true\n            deployment:\n                intersection: false\n",
+    ))
+    assert cameras(admin)["rows"][0]["intersection"] is False
+    # with no block of its own, the top-level block's tick holds
+    path.write_text(text.replace("    heading_deg: 0\n", "    heading_deg: 0\n    intersection: true\n"))
+    assert cameras(admin)["rows"][0]["intersection"] is True
+
+
+def test_a_frigate_camera_no_entry_points_at_says_nothing_of_an_intersection(admin):
+    rows = cameras(admin)["rows"]
+    assert rows[1]["name"] is None and rows[1]["intersection"] is None
+
+
 def test_radars_carry_config_and_port_state(admin, monkeypatch):
     nodered = admin.app.state.nodered
     monkeypatch.setattr(nodered, "report", lambda: {"radars": {"TM_RADAR_SERIAL_PORT_00": {"port_open": True},
