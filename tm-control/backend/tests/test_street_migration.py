@@ -182,6 +182,30 @@ def test_an_old_key_beside_a_blank_new_one_fills_it(tmp_path, capsys, blank):
     assert "WARNING" not in printed
 
 
+def test_a_filled_key_keeps_its_own_comment(tmp_path):
+    block = "lanes_inbound:   # new\nlanes_toward: 2  # old\n# about the turn lane\nturn_lane: true\n"
+    config = radar_config(tmp_path, block)
+    assert migrate.run_node_red_street(config) == 0
+    text = config.read_text()
+    lines = text.splitlines()
+    (filled,) = [line for line in lines if line.strip().startswith("lanes_inbound")]
+    assert filled.strip().startswith("lanes_inbound: 2") and filled.endswith("# new")
+    assert "# old" not in text
+    (comment,) = [i for i, line in enumerate(lines) if line.strip() == "# about the turn lane"]
+    assert lines[comment + 1].strip() == "turn_lane: true"
+
+
+def test_a_blank_old_key_beside_a_blank_new_one_is_removed_quietly(tmp_path, capsys):
+    config = radar_config(tmp_path, "lanes_inbound:\nlanes_toward:\nturn_lane: true\n")
+    assert migrate.run_node_red_street(config) == 0
+    saved = radar_block(config)
+    assert list(saved) == ["lanes_inbound", "turn_lane"]
+    assert saved["lanes_inbound"] is None
+    printed = output(capsys)
+    assert f"removed {RADAR_PATH}.lanes_toward, which sat beside lanes_inbound" in printed
+    assert "WARNING" not in printed
+
+
 def test_an_old_key_beside_the_same_value_is_removed_quietly(tmp_path, capsys):
     config = radar_config(tmp_path, "lanes_inbound: 2\nlanes_toward: 2\nturn_lane: true\n")
     assert migrate.run_node_red_street(config) == 0
