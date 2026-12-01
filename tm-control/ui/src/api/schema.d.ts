@@ -938,8 +938,11 @@ export interface paths {
          * @description A one-time link to a copy of the database that carries no location, an approximate one (an area of `size` for
          *     each place the device has been at that has a location), or the exact one, for the Sharing page's Download your
          *     data card. The places are read after the reconcile; Node-RED is handed the copy's request first and makes the
-         *     copy when the link is fetched. The audit row's detail is the choice and the count of places, and the link is in no
-         *     log.
+         *     copy when the link is fetched. The body's `pictures` (stored picture ids, each once, none by default) puts those
+         *     pictures in the archive, and `looked` must then be true: 422 otherwise. A picture that is gone is 409
+         *     `picture_gone`, too little free space 409 `no_space`, two pictures that would have one file name 409
+         *     `same_name`, and a Node-RED that doesn't take the pictures 502 `nodered_old`. The audit row's detail is the choice
+         *     and the count of places, and ` pictures=<n>` when it carries pictures, never a picture; the link is in no log.
          */
         post: operations["start_download_api_v1_sharing_download_post"];
         delete?: never;
