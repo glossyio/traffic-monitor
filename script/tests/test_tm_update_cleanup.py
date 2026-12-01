@@ -565,3 +565,66 @@ def test_a_failed_run_keeps_its_work_folder(tmp_path, monkeypatch):
     device.unit_state["frigate.service"] = "failed"
     assert device.main() == 1
     assert device.work.is_dir()
+
+
+def _full_work_folder(ctx, hand_over):
+    """The work folder as a run leaves it: the world's build folders and facts.json, the downloads, the vars, the
+    settings check's venv, and the hand-over file."""
+    work = ctx.handover.work_dir
+    (work / "stage" / "apt").mkdir(parents=True)
+    (work / "stage" / "apt" / "package.deb").write_bytes(b"x" * 4096)
+    (work / "check-venv" / "bin").mkdir(parents=True)
+    (work / "vars.json").write_text("{}")
+    hand_over.write_text("{}")
+    return work
+
+
+def test_emptying_the_work_folder_never_raises(world, monkeypatch):
+    ctx, podman, run = world
+    hand_over = ctx.handover.work_dir / "handover.json"
+    work = _full_work_folder(ctx, hand_over)
+    real_rmtree = shutil.rmtree
+
+    def rmtree(path, *args, **kwargs):
+        if Path(path) == work / "build":
+            raise PermissionError("busy")
+        return real_rmtree(path, *args, **kwargs)
+
+    monkeypatch.setattr(cleanup.shutil, "rmtree", rmtree)
+    cleanup.empty_work_folder(ctx.paths, ctx.handover, hand_over, ctx.log)
+    # What stays is named in the log and left to remove_work_folder; the rest went
+    assert sorted(entry.name for entry in work.iterdir()) == ["build", "handover.json"]
+    assert f"could not remove {work / 'build'}: PermissionError" in log_text(ctx)
+
+    def boom(self):
+        raise RuntimeError("can't list")
+
+    real_iterdir = Path.iterdir
+    monkeypatch.setattr(Path, "iterdir", boom)
+    cleanup.empty_work_folder(ctx.paths, ctx.handover, hand_over, ctx.log)
+    monkeypatch.setattr(Path, "iterdir", real_iterdir)
+    assert "could not empty the work folder: RuntimeError" in log_text(ctx)
+    real_rmtree(work)
+    cleanup.empty_work_folder(ctx.paths, ctx.handover, hand_over, ctx.log)  # no folder at all
+
+
+def test_a_hand_over_kept_elsewhere_changes_nothing(world, tmp_path):
+    ctx, podman, run = world
+    # A file of that name in the folder is not the hand-over when the hand-over is somewhere else
+    work = _full_work_folder(ctx, ctx.handover.work_dir / "handover.json")
+    elsewhere = tmp_path / "handover.json"
+    elsewhere.write_text("{}")
+    cleanup.empty_work_folder(ctx.paths, ctx.handover, elsewhere, ctx.log)
+    assert work.is_dir() and list(work.iterdir()) == []
+    assert elsewhere.is_file()
+
+
+def test_facts_go_first_so_a_clean_up_carried_on_part_way_leaves_the_images_alone(world):
+    ctx, podman, run = world
+    hand_over = ctx.handover.work_dir / "handover.json"
+    work = _full_work_folder(ctx, hand_over)
+    cleanup.empty_work_folder(ctx.paths, ctx.handover, hand_over, ctx.log)
+    removed = [line.split("removed ", 1)[1] for line in log_text(ctx).splitlines() if " removed " in line]
+    assert removed[0] == str(work / "facts.json")
+    assert sorted(removed) == sorted(str(work / name) for name in ("build", "check-venv", "facts.json", "stage",
+                                                                   "vars.json"))

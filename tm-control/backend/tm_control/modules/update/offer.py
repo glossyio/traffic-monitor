@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from ...adapters import github
 from ...adapters.github import GithubError
+from .notes import Notes, changes_since, release_notes
 
 _COMMIT = re.compile(r"[0-9a-f]{40}")
 _TAG = re.compile(r"v[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}")
@@ -24,6 +25,7 @@ class Offer(BaseModel):
     released_at: str | None
     ahead_by: int | None
     checked_at: str
+    notes: Notes | None = None  # set only when the relation is "ahead"
 
 
 def _version_key(value: str) -> tuple[int, int, int, bool] | None:
@@ -65,7 +67,12 @@ def check(repo: str, installed_commit: str, installed_version: str, channel: str
             known = False
     if not known and channel == "stable":
         relation = _by_version(installed_version, version)
+    notes = None
+    if relation == "ahead":
+        notes = release_notes(repo, tag, release["body"]) if channel == "stable" else changes_since(
+            repo, installed_commit, commit)
+    checked_at = now.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
     return Offer(
         channel=channel, relation=relation, version=version, commit=commit, tag=tag, released_at=released_at,
-        ahead_by=ahead_by, checked_at=now.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
+        ahead_by=ahead_by, checked_at=checked_at, notes=notes,
     )

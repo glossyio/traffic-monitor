@@ -1,0 +1,345 @@
+[
+  {
+    "sha": "18f1da1ee4efa5274d3de6c5e936328a1ba9f0f9",
+    "node_id": "C_kwDOKwa369oAKDE4ZjFkYTFlZTRlZmE1Mjc0ZDNkZTZjNWU5MzYzMjhhMWJhOWYwZjk",
+    "commit": {
+      "author": {
+        "name": "Example Person",
+        "email": "person@example.invalid",
+        "date": "2026-11-28T06:40:36Z"
+      },
+      "committer": {
+        "name": "Example Person",
+        "email": "person@example.invalid",
+        "date": "2026-11-28T06:40:36Z"
+      },
+      "message": "Merge pull request #390 from glossyio/feature/update-job-and-page/378\n\ntmupdate PR 3: Update from the control app: the update job and the Software update page",
+      "tree": {
+        "sha": "b65c92a4bf59900eb92a6ba010fdff5023701c80",
+        "url": "https://api.github.com/repos/glossyio/traffic-monitor/git/trees/b65c92a4bf59900eb92a6ba010fdff5023701c80"
+      },
+      "url": "https://api.github.com/repos/glossyio/traffic-monitor/git/commits/18f1da1ee4efa5274d3de6c5e936328a1ba9f0f9",
+      "comment_count": 0,
+      "verification": {
+        "verified": true,
+        "reason": "valid",
+        "signature": "<signature>",
+        "payload": "<payload>",
+        "verified_at": "2026-11-28T06:40:37Z"
+      }
+    },
+    "url": "https://api.github.com/repos/glossyio/traffic-monitor/commits/18f1da1ee4efa5274d3de6c5e936328a1ba9f0f9",
+    "html_url": "https://github.com/glossyio/traffic-monitor/commit/18f1da1ee4efa5274d3de6c5e936328a1ba9f0f9",
+    "comments_url": "https://api.github.com/repos/glossyio/traffic-monitor/commits/18f1da1ee4efa5274d3de6c5e936328a1ba9f0f9/comments",
+    "author": {
+      "login": "example-user",
+      "id": 1,
+      "node_id": "U_example",
+      "avatar_url": "https://avatars.example.invalid/u/1",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/example-user",
+      "html_url": "https://github.com/example-user",
+      "followers_url": "https://api.github.com/users/example-user/followers",
+      "following_url": "https://api.github.com/users/example-user/following{/other_user}",
+      "gists_url": "https://api.github.com/users/example-user/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/example-user/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/example-user/subscriptions",
+      "organizations_url": "https://api.github.com/users/example-user/orgs",
+      "repos_url": "https://api.github.com/users/example-user/repos",
+      "events_url": "https://api.github.com/users/example-user/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/example-user/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "committer": {
+      "login": "example-user",
+      "id": 1,
+      "node_id": "U_example",
+      "avatar_url": "https://avatars.example.invalid/u/1",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/example-user",
+      "html_url": "https://github.com/example-user",
+      "followers_url": "https://api.github.com/users/example-user/followers",
+      "following_url": "https://api.github.com/users/example-user/following{/other_user}",
+      "gists_url": "https://api.github.com/users/example-user/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/example-user/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/example-user/subscriptions",
+      "organizations_url": "https://api.github.com/users/example-user/orgs",
+      "repos_url": "https://api.github.com/users/example-user/repos",
+      "events_url": "https://api.github.com/users/example-user/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/example-user/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "parents": [
+      {
+        "sha": "1a8a5dd570b302b696028aa2639824bf2306b1f8",
+        "url": "https://api.github.com/repos/glossyio/traffic-monitor/commits/1a8a5dd570b302b696028aa2639824bf2306b1f8",
+        "html_url": "https://github.com/glossyio/traffic-monitor/commit/1a8a5dd570b302b696028aa2639824bf2306b1f8"
+      },
+      {
+        "sha": "4e22e9f57c7dc9f02b0e604be0489fbb2bcbf87e",
+        "url": "https://api.github.com/repos/glossyio/traffic-monitor/commits/4e22e9f57c7dc9f02b0e604be0489fbb2bcbf87e",
+        "html_url": "https://github.com/glossyio/traffic-monitor/commit/4e22e9f57c7dc9f02b0e604be0489fbb2bcbf87e"
+      }
+    ]
+  },
+  {
+    "sha": "4e22e9f57c7dc9f02b0e604be0489fbb2bcbf87e",
+    "node_id": "C_kwDOKwa369oAKDRlMjJlOWY1N2M3ZGM5ZjAyYjBlNjA0YmUwNDg5ZmJiMmJjYmY4N2U",
+    "commit": {
+      "author": {
+        "name": "Example Person",
+        "email": "person@example.invalid",
+        "date": "2026-11-28T06:04:32Z"
+      },
+      "committer": {
+        "name": "Example Person",
+        "email": "person@example.invalid",
+        "date": "2026-11-28T06:04:32Z"
+      },
+      "message": "Merge dev into the update job and page branch\n\ndev now holds radar-aim PR 1 (#385) and PR 2 (#388), so this branch",
+      "tree": {
+        "sha": "b65c92a4bf59900eb92a6ba010fdff5023701c80",
+        "url": "https://api.github.com/repos/glossyio/traffic-monitor/git/trees/b65c92a4bf59900eb92a6ba010fdff5023701c80"
+      },
+      "url": "https://api.github.com/repos/glossyio/traffic-monitor/git/commits/4e22e9f57c7dc9f02b0e604be0489fbb2bcbf87e",
+      "comment_count": 0,
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "signature": null,
+        "payload": null,
+        "verified_at": null
+      }
+    },
+    "url": "https://api.github.com/repos/glossyio/traffic-monitor/commits/4e22e9f57c7dc9f02b0e604be0489fbb2bcbf87e",
+    "html_url": "https://github.com/glossyio/traffic-monitor/commit/4e22e9f57c7dc9f02b0e604be0489fbb2bcbf87e",
+    "comments_url": "https://api.github.com/repos/glossyio/traffic-monitor/commits/4e22e9f57c7dc9f02b0e604be0489fbb2bcbf87e/comments",
+    "author": {
+      "login": "example-user",
+      "id": 1,
+      "node_id": "U_example",
+      "avatar_url": "https://avatars.example.invalid/u/1",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/example-user",
+      "html_url": "https://github.com/example-user",
+      "followers_url": "https://api.github.com/users/example-user/followers",
+      "following_url": "https://api.github.com/users/example-user/following{/other_user}",
+      "gists_url": "https://api.github.com/users/example-user/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/example-user/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/example-user/subscriptions",
+      "organizations_url": "https://api.github.com/users/example-user/orgs",
+      "repos_url": "https://api.github.com/users/example-user/repos",
+      "events_url": "https://api.github.com/users/example-user/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/example-user/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "committer": {
+      "login": "example-user",
+      "id": 1,
+      "node_id": "U_example",
+      "avatar_url": "https://avatars.example.invalid/u/1",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/example-user",
+      "html_url": "https://github.com/example-user",
+      "followers_url": "https://api.github.com/users/example-user/followers",
+      "following_url": "https://api.github.com/users/example-user/following{/other_user}",
+      "gists_url": "https://api.github.com/users/example-user/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/example-user/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/example-user/subscriptions",
+      "organizations_url": "https://api.github.com/users/example-user/orgs",
+      "repos_url": "https://api.github.com/users/example-user/repos",
+      "events_url": "https://api.github.com/users/example-user/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/example-user/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "parents": [
+      {
+        "sha": "66f789b44270e8e7bc891701adef9a2a8db2112f",
+        "url": "https://api.github.com/repos/glossyio/traffic-monitor/commits/66f789b44270e8e7bc891701adef9a2a8db2112f",
+        "html_url": "https://github.com/glossyio/traffic-monitor/commit/66f789b44270e8e7bc891701adef9a2a8db2112f"
+      },
+      {
+        "sha": "1a8a5dd570b302b696028aa2639824bf2306b1f8",
+        "url": "https://api.github.com/repos/glossyio/traffic-monitor/commits/1a8a5dd570b302b696028aa2639824bf2306b1f8",
+        "html_url": "https://github.com/glossyio/traffic-monitor/commit/1a8a5dd570b302b696028aa2639824bf2306b1f8"
+      }
+    ]
+  },
+  {
+    "sha": "1a8a5dd570b302b696028aa2639824bf2306b1f8",
+    "node_id": "C_kwDOKwa369oAKDFhOGE1ZGQ1NzBiMzAyYjY5NjAyOGFhMjYzOTgyNGJmMjMwNmIxZjg",
+    "commit": {
+      "author": {
+        "name": "Example Person",
+        "email": "person@example.invalid",
+        "date": "2026-11-28T05:57:13Z"
+      },
+      "committer": {
+        "name": "Example Person",
+        "email": "person@example.invalid",
+        "date": "2026-11-28T05:57:13Z"
+      },
+      "message": "Merge pull request #388 from glossyio/feature/radar-aim-records/380",
+      "tree": {
+        "sha": "de7d7f7955020b6fe92b696e452fdc0774df6c5a",
+        "url": "https://api.github.com/repos/glossyio/traffic-monitor/git/trees/de7d7f7955020b6fe92b696e452fdc0774df6c5a"
+      },
+      "url": "https://api.github.com/repos/glossyio/traffic-monitor/git/commits/1a8a5dd570b302b696028aa2639824bf2306b1f8",
+      "comment_count": 0,
+      "verification": {
+        "verified": true,
+        "reason": "valid",
+        "signature": "<signature>",
+        "payload": "<payload>",
+        "verified_at": "2026-11-28T05:57:13Z"
+      }
+    },
+    "url": "https://api.github.com/repos/glossyio/traffic-monitor/commits/1a8a5dd570b302b696028aa2639824bf2306b1f8",
+    "html_url": "https://github.com/glossyio/traffic-monitor/commit/1a8a5dd570b302b696028aa2639824bf2306b1f8",
+    "comments_url": "https://api.github.com/repos/glossyio/traffic-monitor/commits/1a8a5dd570b302b696028aa2639824bf2306b1f8/comments",
+    "author": {
+      "login": "example-user",
+      "id": 1,
+      "node_id": "U_example",
+      "avatar_url": "https://avatars.example.invalid/u/1",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/example-user",
+      "html_url": "https://github.com/example-user",
+      "followers_url": "https://api.github.com/users/example-user/followers",
+      "following_url": "https://api.github.com/users/example-user/following{/other_user}",
+      "gists_url": "https://api.github.com/users/example-user/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/example-user/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/example-user/subscriptions",
+      "organizations_url": "https://api.github.com/users/example-user/orgs",
+      "repos_url": "https://api.github.com/users/example-user/repos",
+      "events_url": "https://api.github.com/users/example-user/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/example-user/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "committer": {
+      "login": "example-user",
+      "id": 1,
+      "node_id": "U_example",
+      "avatar_url": "https://avatars.example.invalid/u/1",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/example-user",
+      "html_url": "https://github.com/example-user",
+      "followers_url": "https://api.github.com/users/example-user/followers",
+      "following_url": "https://api.github.com/users/example-user/following{/other_user}",
+      "gists_url": "https://api.github.com/users/example-user/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/example-user/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/example-user/subscriptions",
+      "organizations_url": "https://api.github.com/users/example-user/orgs",
+      "repos_url": "https://api.github.com/users/example-user/repos",
+      "events_url": "https://api.github.com/users/example-user/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/example-user/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "parents": [
+      {
+        "sha": "9904097cc2bef8e9d8c42c419c50f694b9b63999",
+        "url": "https://api.github.com/repos/glossyio/traffic-monitor/commits/9904097cc2bef8e9d8c42c419c50f694b9b63999",
+        "html_url": "https://github.com/glossyio/traffic-monitor/commit/9904097cc2bef8e9d8c42c419c50f694b9b63999"
+      },
+      {
+        "sha": "6c33e558f28a001925140d7536429af174bb54dd",
+        "url": "https://api.github.com/repos/glossyio/traffic-monitor/commits/6c33e558f28a001925140d7536429af174bb54dd",
+        "html_url": "https://github.com/glossyio/traffic-monitor/commit/6c33e558f28a001925140d7536429af174bb54dd"
+      }
+    ]
+  },
+  {
+    "sha": "66f789b44270e8e7bc891701adef9a2a8db2112f",
+    "node_id": "C_kwDOKwa369oAKDY2Zjc4OWI0NDI3MGU4ZTdiYzg5MTcwMWFkZWY5YTJhOGRiMjExMmY",
+    "commit": {
+      "author": {
+        "name": "Example Person",
+        "email": "person@example.invalid",
+        "date": "2026-11-28T03:39:32Z"
+      },
+      "committer": {
+        "name": "Example Person",
+        "email": "person@example.invalid",
+        "date": "2026-11-28T03:40:10Z"
+      },
+      "message": "Name the right contract test, and tighten two small things after the update fixes",
+      "tree": {
+        "sha": "e674830c6cc4d074728583dd293ed5d5b8d0e64f",
+        "url": "https://api.github.com/repos/glossyio/traffic-monitor/git/trees/e674830c6cc4d074728583dd293ed5d5b8d0e64f"
+      },
+      "url": "https://api.github.com/repos/glossyio/traffic-monitor/git/commits/66f789b44270e8e7bc891701adef9a2a8db2112f",
+      "comment_count": 0,
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "signature": null,
+        "payload": null,
+        "verified_at": null
+      }
+    },
+    "url": "https://api.github.com/repos/glossyio/traffic-monitor/commits/66f789b44270e8e7bc891701adef9a2a8db2112f",
+    "html_url": "https://github.com/glossyio/traffic-monitor/commit/66f789b44270e8e7bc891701adef9a2a8db2112f",
+    "comments_url": "https://api.github.com/repos/glossyio/traffic-monitor/commits/66f789b44270e8e7bc891701adef9a2a8db2112f/comments",
+    "author": {
+      "login": "example-user",
+      "id": 1,
+      "node_id": "U_example",
+      "avatar_url": "https://avatars.example.invalid/u/1",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/example-user",
+      "html_url": "https://github.com/example-user",
+      "followers_url": "https://api.github.com/users/example-user/followers",
+      "following_url": "https://api.github.com/users/example-user/following{/other_user}",
+      "gists_url": "https://api.github.com/users/example-user/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/example-user/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/example-user/subscriptions",
+      "organizations_url": "https://api.github.com/users/example-user/orgs",
+      "repos_url": "https://api.github.com/users/example-user/repos",
+      "events_url": "https://api.github.com/users/example-user/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/example-user/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "committer": {
+      "login": "example-user",
+      "id": 1,
+      "node_id": "U_example",
+      "avatar_url": "https://avatars.example.invalid/u/1",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/example-user",
+      "html_url": "https://github.com/example-user",
+      "followers_url": "https://api.github.com/users/example-user/followers",
+      "following_url": "https://api.github.com/users/example-user/following{/other_user}",
+      "gists_url": "https://api.github.com/users/example-user/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/example-user/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/example-user/subscriptions",
+      "organizations_url": "https://api.github.com/users/example-user/orgs",
+      "repos_url": "https://api.github.com/users/example-user/repos",
+      "events_url": "https://api.github.com/users/example-user/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/example-user/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "parents": [
+      {
+        "sha": "0b0b9b89852cdd473a92089db2783305c09d1000",
+        "url": "https://api.github.com/repos/glossyio/traffic-monitor/commits/0b0b9b89852cdd473a92089db2783305c09d1000",
+        "html_url": "https://github.com/glossyio/traffic-monitor/commit/0b0b9b89852cdd473a92089db2783305c09d1000"
+      }
+    ]
+  }
+]

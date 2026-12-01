@@ -511,7 +511,8 @@ def test_the_report_reads_each_unit_once(device_client, login, systemctl):
     login(device_client, *ADMIN)
     service_group(device_client)
     shows = [call[-1] for call in systemctl.calls if call[:2] == ["systemctl", "show"]]
-    assert sorted(shows) == sorted(INSTALLED)
+    update_units = ("tm-job-update.service", "tm-update-resume.service")  # the update's Status row asks for these
+    assert sorted(unit for unit in shows if unit not in update_units) == sorted(INSTALLED)
 
 
 def test_show_units_bounds_each_call(monkeypatch):

@@ -7,6 +7,7 @@ and reason codes pass through as text, so a code a later version adds still show
 
 import json
 import os
+from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
@@ -86,18 +87,22 @@ def _stages(value: object) -> list[StageRow]:
     return rows
 
 
-def derive(state: object, *, unit_running: bool, marker: bool, boot_id: str | None) -> Run | None:
+def derive(
+    state: object, *, unit_running: bool, marker: bool, boot_id: str | None, stopping: bool = False
+) -> Run | None:
     """The run to show, or None when there is nothing readable and no unit running.
 
     state is the parsed file, None when there is no file, or anything else (DAMAGED, say) for a file this version
-    can't read."""
+    can't read. stopping: no unit does more than run its ExecStopPost commands, so a final file is shown as it will be
+    once the units are inactive."""
     readable = isinstance(state, dict) and state.get("schema") == 1 and not isinstance(state.get("schema"), bool)
     file = state if readable else {}
     final = file.get("result") if file.get("result") in ("ok", "failed") else None
-    if unit_running:
+    if unit_running and not (stopping and final):
         if not readable or final:
             # An unreadable file isn't known to be this run's, and a final one is an older run's until the job writes
-            # its own, so neither is shown. No file at all is a first run that hasn't written one yet.
+            # its own (unless the units are only stopping), so neither is shown. No file at all is a first run that
+            # hasn't written one yet.
             return Run(status="running", readable=readable or state is None)
         return _run("running", file)
     if not readable:
@@ -150,12 +155,16 @@ def _state_file(path: Path) -> object:
         return DAMAGED
 
 
-def _running(unit: str) -> bool:
-    """False when the unit is inactive or failed; a unit that can't be asked is taken to be running."""
+ENDED = ("inactive", "failed")
+STOPPING = "deactivating"
+
+
+def _active_state(unit: str) -> str | None:
+    """The unit's ActiveState; None when it can't be asked."""
     try:
-        return systemd.show_unit(unit, ["ActiveState"]).get("ActiveState") not in ("inactive", "failed")
+        return systemd.show_unit(unit, ["ActiveState"]).get("ActiveState")
     except RuntimeError:
-        return True
+        return None
 
 
 def _boot_id() -> str | None:
@@ -165,16 +174,45 @@ def _boot_id() -> str | None:
         return None
 
 
-def read(app_state) -> Run | None:
+def read_folder(update_dir: Path) -> Run | None:
     """The run to show now: the state file, the two units (as the network join's is read), the marker, and this boot."""
-    folder = app_state.settings.update_dir
     try:
-        marker = (folder / MARKER_FILE).is_file()
+        marker = (update_dir / MARKER_FILE).is_file()
     except OSError:
         marker = False
+    states = [_active_state(unit) for unit in (JOB_UNIT, RESUME_UNIT)]
     return derive(
-        _state_file(folder / STATE_FILE),
-        unit_running=_running(JOB_UNIT) or _running(RESUME_UNIT),
+        _state_file(update_dir / STATE_FILE),
+        # A unit that can't be asked (None), or is in a state this version doesn't know, is taken to be running
+        unit_running=any(state not in ENDED for state in states),
         marker=marker,
         boot_id=_boot_id(),
+        # ...and never to be only stopping
+        stopping=STOPPING in states and all(state in ENDED or state == STOPPING for state in states),
     )
+
+
+def read(app_state) -> Run | None:
+    return read_folder(app_state.settings.update_dir)
+
+
+def when(text: object) -> datetime | None:
+    """A stage row's time as an aware datetime; None for anything that isn't an ISO time with an offset."""
+    if not isinstance(text, str):
+        return None
+    try:
+        found = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    return found if found.tzinfo is not None else None
+
+
+def last_stage_time(run: Run) -> str | None:
+    """The latest time any stage row of the run holds, as recorded; None when no row holds a time that reads."""
+    latest, text = None, None
+    for row in run.stages:
+        for candidate in (row.started_at, row.finished_at):
+            moment = when(candidate)
+            if moment is not None and (latest is None or moment > latest):
+                latest, text = moment, candidate
+    return text

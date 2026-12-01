@@ -111,9 +111,15 @@ sudo tm-control reset-admin
 
 It removes every account, the administrator and all viewers, and prints a new setup code. Then [claim the device](#claim-the-device) again with that code. Your data and settings stay as they are.
 
+## While an update runs
+
+When an administrator starts an update from the **Software update** page, everyone who is signed in sees a line about it at the top of the home page: **An update to 0.8.1 is running** while it goes. Afterwards the line stays for a day after an update finishes or fails, for a day after the last step of one that stopped before it finished, and, for one that was cut off while it switched, until it is finished. An administrator's line has a **See it** button that opens the Software update page. A viewer sees the line alone. The line follows the update by itself while it runs.
+
+Near the end the device stops answering for a few minutes while it switches to the new version. The Software update page says so and keeps trying. A page that can't reach the control app at that time says **The device is updating** instead of the control app isn't answering, and opens the app again by itself when the device answers. An app that you open meanwhile shows a page that says the Traffic Monitor is updating and tries again every 30 seconds. You don't need to do anything. The page also says that if it is still there after an hour, you should open Cockpit and restart the device, which finishes the update. The device's address `/update-switching` is what tells these pages that an update is under way. It answers anyone on your network with only a yes or a no.
+
 ## If the control app is down
 
-When the control app doesn't answer, the apps can't check your login. Every app then shows a page that says the control app isn't answering, and the home page says **The control app isn't answering**. To start it again:
+When the control app doesn't answer, the apps can't check your login. Every app then shows a page that says the control app isn't answering, and the home page says **The control app isn't answering**. (While an update switches, they say that the device is updating instead; see [While an update runs](#while-an-update-runs).) To start it again:
 
 * In a browser, open Cockpit at `http://<device>:9090`. It doesn't need the control app. Log in with your Raspberry Pi user account, go to **Services**, open `tm-control.service`, and restart it.
 * Over SSH, run:

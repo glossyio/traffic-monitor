@@ -3291,6 +3291,36 @@
         }
       }
     },
+    "/api/v1/update/notice": {
+      "get": {
+        "tags": [
+          "update"
+        ],
+        "summary": "Get Notice",
+        "description": "That an update is running, was cut off, or ended within a day: for every signed-in user, from the run only.",
+        "operationId": "get_notice_api_v1_update_notice_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Notice"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Notice Api V1 Update Notice Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/update/check": {
       "post": {
         "tags": [
@@ -6238,6 +6268,102 @@
         ],
         "title": "NewUser"
       },
+      "Notes": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "release",
+              "changes"
+            ],
+            "title": "Kind"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/PullRequest"
+            },
+            "type": "array",
+            "title": "Changes"
+          },
+          "more": {
+            "type": "boolean",
+            "title": "More"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "text",
+          "changes",
+          "more",
+          "url"
+        ],
+        "title": "Notes"
+      },
+      "Notice": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "ok",
+              "failed",
+              "interrupted",
+              "cut_off"
+            ],
+            "title": "Status"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "version",
+          "commit",
+          "at"
+        ],
+        "title": "Notice"
+      },
       "NoticeOut": {
         "properties": {
           "version": {
@@ -6351,6 +6477,16 @@
           "checked_at": {
             "type": "string",
             "title": "Checked At"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Notes"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -6421,6 +6557,163 @@
           "new_password"
         ],
         "title": "PasswordChange"
+      },
+      "PastRun": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "title": "Run Id"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "from_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Version"
+          },
+          "from_commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Commit"
+          },
+          "to_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Version"
+          },
+          "to_commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Commit"
+          },
+          "to_tag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Tag"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "failed",
+              "interrupted",
+              "cut_off",
+              "refused"
+            ],
+            "title": "Status"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "restore_point": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restore Point"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id",
+          "channel",
+          "from_version",
+          "from_commit",
+          "to_version",
+          "to_commit",
+          "to_tag",
+          "status",
+          "reason",
+          "stage",
+          "started_at",
+          "ended_at",
+          "restore_point"
+        ],
+        "title": "PastRun"
       },
       "PictureOut": {
         "properties": {
@@ -6909,6 +7202,29 @@
         ],
         "title": "PreviousMounting",
         "description": "What was last saved for a sensor at the place, beside its heading. A move there records none of it; it is\noffered until a save writes that sensor."
+      },
+      "PullRequest": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "title",
+          "url"
+        ],
+        "title": "PullRequest"
       },
       "RadarInForce": {
         "properties": {
@@ -9327,6 +9643,17 @@
                 "type": "null"
               }
             ]
+          },
+          "can_retry": {
+            "type": "boolean",
+            "title": "Can Retry"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/PastRun"
+            },
+            "type": "array",
+            "title": "History"
           }
         },
         "type": "object",
@@ -9337,7 +9664,9 @@
           "can_start",
           "run",
           "started",
-          "retry"
+          "retry",
+          "can_retry",
+          "history"
         ],
         "title": "UpdateState"
       },

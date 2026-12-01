@@ -1,7 +1,6 @@
 """An update's status as the control app works it out: the state file, the two units, the resume marker, and this
 boot's id. The units and the files are stood in for; no test reads the machine's own update folder."""
 
-import copy
 import dataclasses
 import json
 from pathlib import Path
@@ -9,9 +8,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from tm_control.core.manifest import Manifest, UpdateInfo
 from tm_control.core.settings import Settings
-from tm_control.modules.update import checks, run
+from tm_control.modules.update import run
 from tm_control.modules.update.run import derive
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -289,6 +287,78 @@ def test_a_restart_about_to_happen_is_a_run_that_is_going(world):
     assert run.read(world.app_state).status == "interrupted"
 
 
+# A unit that is only stopping: its main command has ended, and its ExecStopPost commands run
+
+UNITS = {"job": run.JOB_UNIT, "resume": run.RESUME_UNIT}
+
+
+def nothing_of_it(found):
+    return (found.status, found.readable, found.run_id, found.stages, found.to_commit) == (
+        "running", True, None, [], None)
+
+
+@pytest.mark.parametrize("which", ["job", "resume"])
+@pytest.mark.parametrize(("file", "status"), [("ok", "ok"), ("failed", "failed")])
+def test_a_unit_that_is_only_stopping_over_a_final_file_shows_that_run(world, which, file, status):
+    held = fixture(file)
+    (world.folder / "state.json").write_text(json.dumps(held))
+    world.units.active[UNITS[which]] = "deactivating"
+    derived = derive(held, unit_running=True, marker=False, boot_id=BOOT, stopping=True)
+    for found in (derived, run.read(world.app_state)):
+        assert (found.status, found.readable, found.run_id) == (status, True, held["run_id"])
+        assert [(row.id, row.started_at, row.finished_at) for row in found.stages] == [
+            (row["id"], row["started_at"], row["finished_at"]) for row in held["stages"]
+        ]
+        assert (found.to_version, found.to_commit, found.to_tag) == (
+            held["to"]["version"], held["to"]["commit"], held["to"]["tag"])
+        assert (found.reason, found.detail) == (held["reason"], held["detail"])
+        assert found.finished_at == held["stages"][-1]["finished_at"]
+
+
+@pytest.mark.parametrize("file", ["running", "reboot"])
+def test_a_unit_that_is_stopping_over_a_run_without_an_end_is_still_running(world, file):
+    held = STATES[file]()
+    (world.folder / "state.json").write_text(json.dumps(held))
+    world.units.active[run.JOB_UNIT] = "deactivating"
+    derived = derive(held, unit_running=True, marker=True, boot_id=BOOT, stopping=True)
+    for found in (derived, run.read(world.app_state)):
+        assert (found.status, found.run_id, found.stage) == ("running", held["run_id"], held["stage"])
+        assert len(found.stages) == len(held["stages"])
+
+
+@pytest.mark.parametrize("state", ["activating", "active", "reloading"])
+def test_a_unit_still_starting_over_a_final_file_shows_nothing_of_it(world, state):
+    (world.folder / "state.json").write_text(json.dumps(fixture("ok")))
+    world.units.active[run.JOB_UNIT] = state
+    assert nothing_of_it(run.read(world.app_state))
+    assert nothing_of_it(derive(fixture("ok"), unit_running=True, marker=False, boot_id=BOOT))
+
+
+@pytest.mark.parametrize(("job", "resume"), [("deactivating", "activating"), ("activating", "deactivating"),
+                                             ("deactivating", "active"), ("reloading", "deactivating")])
+def test_one_unit_stopping_while_the_other_runs_is_not_stopping(world, job, resume):
+    # As when the job's ExecStopPost commands start the resume unit
+    (world.folder / "state.json").write_text(json.dumps(fixture("ok")))
+    world.units.active.update({run.JOB_UNIT: job, run.RESUME_UNIT: resume})
+    assert nothing_of_it(run.read(world.app_state))
+
+
+@pytest.mark.parametrize("which", ["job", "resume"])
+def test_a_unit_that_cannot_be_asked_is_never_stopping(world, which):
+    (world.folder / "state.json").write_text(json.dumps(fixture("failed")))
+    world.units.active.update({run.JOB_UNIT: "deactivating", run.RESUME_UNIT: "deactivating"})
+    world.units.broken.add(UNITS[which])
+    assert nothing_of_it(run.read(world.app_state))
+
+
+@pytest.mark.parametrize("unknown", ["", "maintenance", "refreshing"])
+def test_a_unit_in_a_state_this_version_does_not_know_is_never_stopping(world, unknown):
+    # Like a unit that can't be asked: taken to be running
+    (world.folder / "state.json").write_text(json.dumps(fixture("ok")))
+    world.units.active.update({run.JOB_UNIT: "deactivating", run.RESUME_UNIT: unknown})
+    assert nothing_of_it(run.read(world.app_state))
+
+
 # The settings
 
 def test_the_update_folder_is_a_setting():
@@ -297,51 +367,3 @@ def test_the_update_folder_is_a_setting():
     assert Settings.from_env({**env, "TM_UPDATE_DIR": "/somewhere/update"}).update_dir == Path("/somewhere/update")
     fake = Settings.from_env({**env, "TM_CONTROL_FAKE": "1"})
     assert fake.update_dir == Path.cwd() / ".tm-control-fake" / "update"
-
-
-# The checks before a start
-
-def manifest(**changes):
-    base = json.loads((FIXTURES / "manifest.json").read_text())
-    base = copy.deepcopy(base)
-    for key, value in changes.items():
-        if isinstance(value, dict) and isinstance(base.get(key), dict):
-            base[key].update(value)
-        else:
-            base[key] = value
-    return Manifest.model_validate(base)
-
-
-def the_run(status):
-    found = derive(fixture("running"), unit_running=True, marker=False, boot_id=BOOT)
-    return found.model_copy(update={"status": status})
-
-
-def test_a_clean_unit_with_a_source_has_nothing_to_report():
-    assert checks.before_start(manifest(update={"repo": "glossyio/traffic-monitor"}), None) == []
-
-
-def test_each_check_appears_only_when_it_applies_and_in_order():
-    everything = manifest(
-        update={"repo": ""}, options={"plate_recognizer": True}, git={"commit": "0" * 40, "branch": "x", "modified": True}
-    )
-    found = checks.before_start(everything, the_run("running"))
-    assert [(c.id, c.status) for c in found] == [
-        ("update.source", "error"),
-        ("update.addon", "error"),
-        ("update.running", "error"),
-        ("update.modified", "warn"),
-    ]
-    assert all(c.title and c.detail for c in found)
-    only_source = checks.before_start(manifest(update={"repo": "not a repo"}), the_run("failed"))
-    assert [c.id for c in only_source] == ["update.source"]
-    assert [c.id for c in checks.before_start(manifest(update={"repo": "a/b"}), the_run("ok"))] == []
-    assert [c.id for c in checks.before_start(manifest(options={"plate_recognizer": True}), None)] == ["update.addon"]
-    modified = manifest(git={"commit": "0" * 40, "branch": "x", "modified": True})
-    assert [c.id for c in checks.before_start(modified, None)] == ["update.modified"]
-
-
-def test_an_unusable_update_block_is_an_unknown_source():
-    unusable = manifest(update="nonsense")
-    assert unusable.update == UpdateInfo(repo="", channel="stable")
-    assert [c.id for c in checks.before_start(unusable, None)] == ["update.source"]

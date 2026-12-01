@@ -3,6 +3,9 @@
 // here. A later version may write a stage or a reason this one doesn't know: a stage then shows by its id, and a reason
 // as the generic failure, so the page never breaks on one.
 
+import { agoAt } from '../../components/relative-time'
+import type { Notice, PastRun } from './update'
+
 const STAGE_TITLES: Record<string, string> = {
   fetch: 'Download',
   verify: 'Check',
@@ -101,4 +104,47 @@ export function reasonLink(code: string | null): ReasonLink | null {
   if (code !== null && NEEDS_INSTALLER.has(code)) return DOCS_LINK
   if (code !== null && AFTER_SWITCH.has(code)) return STATUS_LINK
   return null
+}
+
+// One line for a past run in the history, from its status and reason. A start the job turned away has no stages and
+// only `busy` as a reason it names; any other reason is the plain "didn't start".
+export function historyWords(row: PastRun): string {
+  switch (row.status) {
+    case 'ok':
+      return 'Updated'
+    case 'failed':
+      return reasonWords(row.reason)
+    case 'interrupted':
+      return 'Stopped before it finished'
+    case 'cut_off':
+      return 'Cut off while switching'
+    case 'refused':
+      return row.reason === 'busy' ? "Didn't start: another install or update was running" : "Didn't start"
+    default:
+      return GENERIC_FAILURE // a status a later version adds
+  }
+}
+
+// The home page's line about an update (GET /update/notice): what is running, or how the last run ended within a day.
+// The words name the version, else the commit, else nothing. A status a later version adds reads as an update that
+// didn't finish, so the banner never shows nothing for a run it can't name.
+function target(notice: Notice): string {
+  if (notice.version) return notice.version
+  return notice.commit ? `commit ${notice.commit}` : ''
+}
+
+export function noticeLine(notice: Notice, now: number): string {
+  const name = target(notice)
+  switch (notice.status) {
+    case 'running':
+      return `An update${name ? ` to ${name}` : ''} is running. The device stops answering for a few minutes while it switches.`
+    case 'ok':
+      return `Updated${name ? ` to ${name}` : ''} ${agoAt(notice.at, now)}.`
+    case 'interrupted':
+      return 'An update stopped before it finished.'
+    case 'cut_off':
+      return 'An update was cut off while it was switching.'
+    default:
+      return "The last update didn't finish." // failed, or a status a later version adds
+  }
 }
