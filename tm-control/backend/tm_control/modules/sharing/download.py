@@ -16,7 +16,7 @@ import secrets
 import time
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, BeforeValidator
+from pydantic import BaseModel, BeforeValidator, Field, StrictBool, StringConstraints, model_validator
 
 from tm_control.adapters.nodered import NodeRedError
 from tm_control.core.auth import DOWNLOAD_PATH, DOWNLOAD_TOKEN, User
@@ -24,6 +24,8 @@ from tm_control.core.errors import ApiError
 from tm_control.modules.location.places import Places, Survey
 from tm_control.modules.location.router import NODERED_MESSAGES
 from tm_control.modules.location.square import SIZES, across_m, area
+from tm_control.modules.pictures.errors import storage_error
+from tm_control.modules.pictures.handover import SameName
 
 # The tables a copy adds (Node-RED's "write locations into the copy" creates them; a test ties the names together)
 APPROXIMATE_TABLE = "survey_approximate_location"
@@ -54,6 +56,7 @@ def _not_a_boolean_or_a_fraction(value):
 QuerySize = Annotated[Size, BeforeValidator(_one_of_the_sizes)]  # Size, from a query string
 BodySize = Annotated[Size, BeforeValidator(_not_a_boolean_or_a_fraction)]  # Size, from a body
 DEFAULT_SIZE = 8  # the size the database's own rounding names, which the card starts at
+PictureId = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{16}$")]  # a stored picture's id
 
 
 class AreaSize(BaseModel):
@@ -66,13 +69,25 @@ class AreaSize(BaseModel):
 class DownloadFacts(BaseModel):
     database_bytes: int | None  # None when Node-RED didn't answer or gave anything but a whole number from 0
     exact_places: int  # the places in use or used that have both coordinates
-    pictures: int  # the reference pictures kept on the device; not part of any download here
+    pictures: int  # the reference pictures kept on the device, which the card's box counts
     areas: list[AreaSize]  # the sizes' widths; empty when no place has a location
 
 
 class DownloadIn(BaseModel):
     location: Location
     size: BodySize = DEFAULT_SIZE  # matters only for an approximate location
+    # Neither key shows a default in the API description, so the UI's typed client keeps them optional (a client that
+    # never heard of pictures is still a valid one); the defaults are the model's.
+    pictures: list[PictureId] = Field(default_factory=list)  # the reference pictures the archive carries, each once
+    looked: StrictBool = Field(False, json_schema_extra=lambda schema: schema.pop("default", None))  # saw both views
+
+    @model_validator(mode="after")
+    def _each_picture_once_and_looked_at(self):
+        if len(set(self.pictures)) != len(self.pictures):
+            raise ValueError("each picture can be included once")
+        if self.pictures and not self.looked:
+            raise ValueError("pictures are included only after looking at them")
+        return self
 
 
 class PreviewTable(BaseModel):
@@ -196,11 +211,63 @@ def preview(
     return CopyPreview(tables=tables, more_places=len(located) - sum(place.id in ids for place in held))
 
 
+def _gone() -> ApiError:
+    return ApiError(409, "picture_gone",
+                    "A picture you included is no longer on the device. Reload the page and choose again.")
+
+
+def _chosen(app_state, body: DownloadIn):
+    """Each picture the body names as the store holds it now, with its files read: (row, take) pairs, in the body's
+    order. The take holds the place's point only in an exact copy, and only when the place has one. A picture with no
+    row, or with either file gone, is 409 picture_gone; a disk error is storage_error, which names nothing."""
+    places = Places(app_state.state)
+    chosen = []
+    for picture_id in body.pictures:
+        stored = app_state.pictures.get(picture_id)
+        if stored is None:
+            raise _gone()
+        place = places.get(stored.survey_id) if body.location == "exact" else None
+        point = (place.lat, place.lon) if place is not None and place.lat is not None and place.lon is not None \
+            else None
+        try:
+            shot = app_state.pictures.shot(stored, point)
+        except FileNotFoundError:
+            raise _gone() from None
+        except OSError as error:
+            raise storage_error(error) from None
+        if shot is None:
+            raise _gone()
+        chosen.append((stored, shot))
+    return chosen
+
+
+def _folder(app_state, body: DownloadIn, chosen) -> str:
+    """The hand-over folder of the chosen pictures, and its name. Nothing is left of it when it can't be made."""
+    if not app_state.pictures.has_room():
+        raise ApiError(409, "no_space",
+                       "There isn't enough free space on the device to prepare the pictures for this download.")
+    try:
+        return app_state.handover.make(chosen, body.location == "exact")
+    except SameName:
+        raise ApiError(409, "same_name",
+                       "Two of the pictures you included would have the same file name. Leave one of them out."
+                       ) from None
+    except FileNotFoundError:  # a stored file went between the look above and the link
+        raise _gone() from None
+    except OSError as error:
+        raise storage_error(error) from None
+
+
 def link(app_state, admin: User, address: str, body: DownloadIn) -> tuple[str, str]:
     """A one-time /storefiles link to a copy of the database of the kind asked for, and the audit row's detail.
 
     Node-RED is handed the copy's request first, under the ticket the link names, so a stopped or older Node-RED is a
-    message on the card, not nginx's error page after the browser has left. Nothing is made until it has taken it."""
+    message on the card, not nginx's error page after the browser has left. Nothing is made until it has taken it.
+
+    With pictures, each must be a stored picture with both files, there must be room, and a hand-over folder of them
+    is made and its name goes on the request. Node-RED says it took the pictures, or no download starts: flows from
+    before the pictures ignore them and would give an archive without. The folder goes at any failure after it is made.
+    Nothing here names a picture, a folder, or a path."""
     places = Places(app_state.state).located()
     if body.location == "exact" and not places:
         raise ApiError(
@@ -208,18 +275,38 @@ def link(app_state, admin: User, address: str, body: DownloadIn) -> tuple[str, s
             "no_exact_locations",
             "No place this device has been at has a location, so a copy can't hold an exact one.",
         )
-    ticket = secrets.token_hex(16)
+    chosen = _chosen(app_state, body)
+    name = _folder(app_state, body, chosen) if chosen else None
     try:
-        app_state.nodered.keep_copy(ticket, copy_request(places, body.location, body.size))
-    except NodeRedError as error:
-        text = NODERED_MESSAGES.get(error.code, "Node-RED answered an error.")
-        raise ApiError(502, "nodered_error", f"The download wasn't started. {text}") from None
-    files = f"tmdb-copy-{ticket}"
-    # Always with a token: a browser with a session never spends it, and Android's downloader, which has none, needs it.
-    token = app_state.download_grants.issue(admin, address, files, time.monotonic())
+        ticket = secrets.token_hex(16)
+        request = copy_request(places, body.location, body.size)
+        if name is not None:
+            request["pictures"] = name
+        try:
+            took = app_state.nodered.keep_copy(ticket, request)
+        except NodeRedError as error:
+            text = NODERED_MESSAGES.get(error.code, "Node-RED answered an error.")
+            raise ApiError(502, "nodered_error", f"The download wasn't started. {text}") from None
+        if name is not None and took is not True:
+            raise ApiError(
+                502,
+                "nodered_old",
+                "The download wasn't started. Node-RED on this device is older than the control app and can't add "
+                "pictures. Finish the software update, or download without pictures.",
+            )
+        files = f"tmdb-copy-{ticket}"
+        # Always with a token: a browser with a session never spends it, and Android's downloader, which has none,
+        # needs it.
+        token = app_state.download_grants.issue(admin, address, files, time.monotonic())
+    except BaseException:
+        if name is not None:
+            app_state.handover.drop(name)
+        raise
     detail = {
         "none": "none",
         "approximate": f"approximate size={body.size} places={len(places)}",
         "exact": f"exact places={len(places)}",
     }[body.location]
+    if chosen:
+        detail += f" pictures={len(chosen)}"
     return f"{DOWNLOAD_PATH}?files={files}&{DOWNLOAD_TOKEN}={token}", detail

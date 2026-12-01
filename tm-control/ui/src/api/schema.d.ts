@@ -2176,6 +2176,10 @@ export interface components {
              * @enum {integer}
              */
             size: 1 | 2 | 4 | 8 | 32;
+            /** Pictures */
+            pictures?: string[];
+            /** Looked */
+            looked?: boolean;
         };
         /** DownloadLink */
         DownloadLink: {

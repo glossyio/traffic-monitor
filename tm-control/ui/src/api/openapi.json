@@ -4709,6 +4709,18 @@
             ],
             "title": "Size",
             "default": 8
+          },
+          "pictures": {
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{16}$"
+            },
+            "type": "array",
+            "title": "Pictures"
+          },
+          "looked": {
+            "type": "boolean",
+            "title": "Looked"
           }
         },
         "type": "object",

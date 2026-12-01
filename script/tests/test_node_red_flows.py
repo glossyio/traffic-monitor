@@ -9439,15 +9439,16 @@ def test_the_preview_shows_what_the_writer_writes(tmp_path, location, size, held
     assert held_now.more_places == 0
 
 
-@pytest.mark.parametrize("body, detail", [case for case in COPY_CASES if isinstance(case[0], dict)])
+@pytest.mark.parametrize("body, detail", [case for case in COPY_CASES + PICTURE_CASES if isinstance(case[0], dict)])
 def test_the_fake_refuses_what_the_validator_refuses(body, detail):
     """FakeNodeRed.keep_copy takes the ticket and the rest of the body, and answers as the validator does: 400 for
-    every refused body, nothing kept; the accepted ones are kept."""
+    every refused body, nothing kept; the accepted ones are kept, and the answer says whether pictures were taken."""
     fake = FakeNodeRed("/nonexistent/config.yml")
     request = {key: value for key, value in body.items() if key != "ticket"}
     if detail is None:
-        fake.keep_copy(body["ticket"], request)
+        assert fake.keep_copy(body["ticket"], request) is ("pictures" in body)
         assert list(fake.copies) == [body["ticket"]]
+        assert fake.copies[body["ticket"]]["pictures"] == body.get("pictures")
         return
     with pytest.raises(NodeRedError) as raised:
         fake.keep_copy(body.get("ticket"), request)
