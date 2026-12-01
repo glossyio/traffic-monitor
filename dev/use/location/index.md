@@ -207,13 +207,13 @@ Choose **Preview** to see the places the file holds, each with its time zone whe
 
 ## Reference pictures
 
-A reference picture is two still pictures of a camera's view, one plain and one with Frigate's zone outlines drawn on it, with a data file of the zones. A place's pictures are listed in its panel on this page, under **Reference pictures (n)**, which says how many it holds. They are the ones you chose to keep with **Keep on this device** in the dialog described under [Take a reference picture](https://docs.trafficmonitor.ai/dev/use/cameras/#take-a-reference-picture). The device takes no picture by itself: a picture is stored only when an administrator keeps it, and it stays until an administrator deletes it or deletes its place.
+A reference picture is two still pictures of a camera's view, one plain and one with Frigate's zone outlines drawn on it, with a data file of the zones. A place's pictures are listed in its panel on this page, under **Reference pictures (n)**, which says how many it holds. They are the ones you chose to keep with **Keep on this device** in the dialog described under [Take a reference picture](https://docs.trafficmonitor.ai/dev/use/cameras/#take-a-reference-picture), and, at a place where you turned it on, the ones the device [took by itself](#pictures-the-device-takes-on-its-own). The device takes none unless you turned that on for the place in use. A picture stays until an administrator deletes it or deletes its place: the device deletes none.
 
 What is new: pictures kept on the device
 
 A kept picture is an ordinary file on the device's card. Anyone who takes the card can read it, as they can read Frigate's snapshots, and anyone with an administrator's login on the device can see it. Kept pictures are in no backup, and an [update's restore point](https://docs.trafficmonitor.ai/dev/development/software-update/#restoring-by-hand) doesn't hold them, so a reflashed card loses them. Nothing uploads them, and they are in no database or download of the database.
 
-The newest picture is first. Each one shows its time and camera, why it was taken (a picture you kept from the dialog says **Kept by an administrator**), and both views, one above the other, each as wide as the panel so that you can see who is in them. They are never shrunk to thumbnails, because this list is where you decide what to delete.
+The newest picture is first. Each one shows its time and camera, why it was taken, and both views, one above the other, each as wide as the panel so that you can see who is in them. They are never shrunk to thumbnails, because this list is where you decide what to delete.
 
 The mark under the reason tells you what Frigate was tracking when the pictures were taken:
 
@@ -224,6 +224,93 @@ The mark under the reason tells you what Frigate was tracking when the pictures 
 ### Take a reference picture here
 
 The place in use has **Take a reference picture** for each enabled camera, with the camera's name beside it when the unit has more than one. It opens the same dialog as the [Cameras page](https://docs.trafficmonitor.ai/dev/use/cameras/#take-a-reference-picture), and **Keep on this device** in it stores the pictures under this place. The list updates once you keep one. A place that isn't in use has no such button, because the unit can only take a picture of what its cameras see now.
+
+### Pictures the device takes on its own
+
+The device can take a reference picture of each camera's view itself, at the place in use. This is off for every place until an administrator turns it on, and it covers the whole stay. A place nobody turned it on for stores nothing. When it is on, the device takes a picture about 10 minutes after something about the camera changes, once nobody is in view, and takes it again in daylight if the first was taken outside it.
+
+Nothing is uploaded. The pictures are stored the way a picture you keep is, and the [warnings above](#reference-pictures) about the card hold for them too.
+
+#### Turn it on or off
+
+- **When you deploy.** The deploy review has a box, **Keep reference pictures at this place**, under what the place shares. It shows the place's choice as it was left, so it is unticked for a new place, and a place you deploy again keeps its choice unless you change it. Two lines under it say what the device will do and that the pictures show your street and stay on the device until you delete them.
+- **At any time.** The place in use says "The device keeps reference pictures at this place." or "The device doesn't keep reference pictures at this place.", with **Keep pictures here** or **Stop keeping pictures**.
+
+**Stop keeping pictures** asks "Stop keeping reference pictures at this place?" and says "The device takes no more here." and how many pictures stay. The box **Delete this place's pictures too** is unticked every time you are asked, so deleting the stored pictures is always a choice made then. Turning it off drops every picture the device was waiting to take, and keeps the stored ones unless you ticked the box. A picture the device was taking at that moment is not stored.
+
+Only the place in use can be switched. When you deploy another place, the device stops waiting for pictures at the first one. The first place keeps its choice and its pictures, and the deploy review shows the choice when you deploy it again. The audit log records turning it on or off with the place's id and, when pictures were deleted, how many.
+
+#### What starts a picture
+
+At the place in use, with the choice on, the device starts a picture for a camera whose entry is on when:
+
+- **You deploy the place.** Deploying a place other than the one in use, one deployed before included, starts one for every camera. Deploying the place that is already in use starts one for each camera whose heading changed. Ticking the box for the place already in use counts as turning it on.
+- **You turn it on.** Every camera that is on gets one.
+- **You save a camera's mounting** with a different heading, tilt, height, distance, or mount. If you answered "No, it is where it was. I measured it better." to [Did the unit move or turn?](#did-the-unit-move-or-turn), the view is the same and nothing starts.
+- **A camera's setup changes in Frigate.** Each change that opens a new row in the camera's [setup history](https://docs.trafficmonitor.ai/dev/data-and-payloads/setup-history/index.md) starts one, within a few minutes.
+- **You turn a camera's entry on, or add one that is on,** on the [Cameras page](https://docs.trafficmonitor.ai/dev/use/cameras/index.md).
+
+A heading correction on a running deployment, a radar's change, a change to the device's own setup, and a correction of the place's location or time zone start nothing.
+
+One picture waits for each camera at a place. A new start while one waits moves the picture to 10 minutes after that change, keeps its first reason, and starts its counts again. A new start also ends that camera's daylight round, described below, because the round would replace a picture of the old setup with one of the new.
+
+The panel of the place in use has a line for each camera whose picture is waiting:
+
+| Line                                                                                         | What is going on                                                       |
+| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| A picture of *camera* is due about 10 minutes after the last change.                         | It waits for its first try.                                            |
+| Someone was in view of *camera*. The device tries again every 5 minutes.                     | The last try's pictures showed a person, and were thrown away.         |
+| *camera* gave no picture. The device tries again every 5 minutes, for a day.                 | The camera isn't sending, or the device is at its [limit](#the-limit). |
+| *camera*'s picture will be taken again between 10:00 and 14:00.                              | A daylight round is waiting.                                           |
+| The device stopped trying for a picture of *camera*. Change something, or take one yourself. | It gave up. Keeping a picture of that camera yourself clears the line. |
+
+The page doesn't refresh itself. Load it again to see a waiting picture turn into a stored one.
+
+#### When it is taken
+
+1. **10 minutes after the last change.** The device then asks Frigate whether it is tracking a person, takes the two pictures, and asks again, as [the dialog on the Cameras page does](https://docs.trafficmonitor.ai/dev/use/cameras/#the-people-check).
+
+1. **Once nobody is in view.** With a person in view, the device throws the two pictures away and tries again in 5 minutes. After an hour of that, it stores the next pair whatever it shows, with the mark that pair gets.
+
+1. **When the camera sends nothing,** or the device is at its limit, it tries again every 5 minutes. After a day of that it gives up: the picture stays in the list of what waits, tries no more, and the Status page says so. A camera that starts sending again doesn't restart it. Any new change at that camera starts it again. Keeping a picture of that camera yourself, here or on the Cameras page, clears it, and so does turning the camera's entry off or removing it.
+
+1. **Again in daylight.** A picture stored before 10:00 or from 14:00 on is taken again between 10:00 and 14:00 in the [place's time zone](#set-the-places-time-zone), or the unit's clock's when the place has none. With neither readable there is no second round. The device looks every 5 minutes and, in the window:
+
+   - a pair with nobody in view replaces the picture;
+   - a pair that couldn't be checked replaces a picture that was itself marked;
+   - a pair with a person in it is thrown away, except on the window's last try, when it replaces a picture that was itself marked.
+
+   The round ends when the window closes, whatever happened, so a camera that sent nothing in the window gets no second one. The replacement says **Taken again in daylight**, and the old picture is deleted. A picture stored inside the window gets no second round, and neither does a replacement.
+
+The wait and the counts of 5 minutes, an hour, and a day run on the time since the unit started, not on its clock, so a clock that jumps when the unit finds the time doesn't move them. The window is read from the clock each time.
+
+A picture's reason says what started it: **The unit was deployed here**, **Pictures were turned on for this place**, **The camera's mounting changed**, **The camera's setup changed in Frigate**, **Taken again in daylight**, or **Kept by an administrator** for one you kept yourself.
+
+#### The marks
+
+A picture the device took has one of the three [marks](#reference-pictures) above, and what to do depends on it:
+
+- **Frigate was tracking a person.** Someone was in view for an hour of tries, so the device stored the pair anyway. Blur them before you share it or leave it out, or delete the picture and [take another](#take-a-reference-picture-here) when nobody is in view. A daylight try may replace it.
+- **The device couldn't check for people.** Look closely at both views before you share it. This is the mark on every picture of a unit as installed; see [the people check](#the-people-check-needs-frigates-detection).
+- **No mark.** Frigate listed nobody at either question. That is no promise that nobody is in either view, so look at both before you share it.
+
+You look at both views of a picture before any download, whatever its mark; see [Download one picture](#download-one-picture).
+
+#### Restarts
+
+A waiting picture belongs to one power-on of the unit, because what a camera sees can change while the unit is off. When the control app starts, it drops every waiting picture from an earlier power-on. Restarting the control app alone keeps them all.
+
+For the same reason the device never replaces a picture after a shutdown: a daylight round runs only in the power-on that began it. The first picture the device takes of a camera in a power-on in which nobody deployed, turned on, or saved the mounting at this place carries a quiet note under its reason: "The unit restarted before this picture, so it may not show this place." It is plain information, not a warning, and a restart shows nothing on any page by itself. The note is on the first picture of each camera only. A daylight replacement keeps the note of the picture it replaces.
+
+This has a cost. A unit that loses power overnight after an evening deploy keeps its evening picture: the device doesn't take it again in the morning. To get a picture in daylight then, take one yourself from the place's panel, or turn the choice off and on, which starts a new picture for each camera. The evening picture stays until you delete it.
+
+#### The limit
+
+The device takes no more pictures on its own once it stores 200, or when less than 500 MB is free on its card. It deletes nothing to make room, and a replacement in daylight is refused the same way. The take tries again every 5 minutes for a day. The Status page's [**Reference pictures** check](https://docs.trafficmonitor.ai/dev/use/device-health/#the-reference-pictures-check) shows a warning that names the limit, and the Location page lists the pictures so you can delete some. A picture you keep yourself from the Cameras page or here needs only the free space, not a count below 200.
+
+#### The people check needs Frigate's detection
+
+The device asks Frigate whether it is tracking a person, and Frigate answers only while its detection is on for the camera. A unit as installed has detection off, so every picture the device takes is marked **The device couldn't check for people**. The device then keeps the first pair at once, with no hours of waiting for nobody to be in view, and a pair in daylight replaces a picture taken outside it at the first try in the window. Turn on **Frigate detection** in the camera's [settings](https://docs.trafficmonitor.ai/dev/use/cameras/#change-a-cameras-settings) for the check to work. [The people check](https://docs.trafficmonitor.ai/dev/use/cameras/#the-people-check) lists what it can miss.
 
 ### Download one picture
 
@@ -278,7 +365,7 @@ The exact location is never stored in the database. It stays on this device, and
 - A copy of the database holds the place's id and its location at the stored precision: about a neighborhood at about 1 km, or about a city at about 10 km. The exact location isn't in it, unless you made the copy with [**Include each place's exact location**](https://docs.trafficmonitor.ai/dev/use/sharing/#include-each-places-exact-location) ticked under **Download your data** on the Sharing page, which adds each place's exact location in a table of its own.
 - Data you [share](https://docs.trafficmonitor.ai/dev/use/sharing/index.md) carries the location as the database stores it. The exact location goes only if you tick **Share the exact location**, and only for the place in use. The file from [**Export exact locations**](#export-the-exact-locations), and the copy from [**Download your data**](https://docs.trafficmonitor.ai/dev/use/sharing/#include-each-places-exact-location) with the exact locations, go where you send them.
 - A camera's [reference picture](https://docs.trafficmonitor.ai/dev/use/cameras/#take-a-reference-picture) holds the exact location of the place in use unless you clear **Include this place's exact location**, and the pictures show the street. The zip goes where you send it.
-- A [reference picture kept on the device](#reference-pictures) stays on its card. It leaves only in a download you confirmed after looking at both views, and the zip goes where you send it.
+- A [reference picture kept on the device](#reference-pictures), by you or by the device itself, stays on its card. It leaves only in a download you confirmed after looking at both views, and the zip goes where you send it.
 - A correction or a coarser precision changes the device's own records only. Copies of the database already downloaded, and data already uploaded, keep the values they had.
 
 To change these values in `config.yml` by hand, see [Edit the location by hand](https://docs.trafficmonitor.ai/dev/configuration/node-red-config/#edit-the-location-by-hand).

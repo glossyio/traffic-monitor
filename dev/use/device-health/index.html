@@ -1016,6 +1016,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#the-reference-pictures-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The reference pictures check
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-setup-history-checks" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2440,6 +2451,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#the-reference-pictures-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The reference pictures check
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-setup-history-checks" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2701,6 +2723,34 @@
 </table>
 <p>The check names an entry by its name in <code>config.yml</code> and, when that differs, Frigate's name for the camera in brackets. The <strong>Zones</strong> check looks at the same pairs: it warns when a camera that is on in Frigate and enabled in <code>config.yml</code> lacks one of the zones the flows expect, or has one turned off in Frigate (in its configuration or from its live view), because an object never enters a zone that is off. Zones are drawn in Frigate, so when one camera has the problem, its link, <strong>Edit its zones in Frigate</strong>, opens Frigate's masks and zones settings at that camera; with several, it opens the Cameras page, which links each one. The <strong>Zone names</strong> check warns when one of those cameras has a zone that is on and whose name looks like an address or a person's name, because the name is saved with every event that enters the zone. It counts the names and doesn't show them, because the <a href="#download-diagnostics">diagnostics file</a> includes the checks; the Cameras page shows which, and <a href="../cameras/#zone-names-are-saved-with-your-data">Zone names are saved with your data</a> says what it looks for. The <strong>Radar names</strong> check warns when a camera is paired with a radar that is missing from <code>sensors.radars</code> or turned off. The camera is still recorded, but it gets no speed or direction from a radar. A radar named differently from the <code>node-red-tm.env</code> variables is a problem, and has no link, because you fix that name in <code>config.yml</code>.</p>
 <p>The control app can't restart itself. If it stops, see <a href="../control-app/#if-the-control-app-is-down">If the control app is down</a>.</p>
+<h3 id="the-reference-pictures-check">The reference pictures check<a class="headerlink" href="#the-reference-pictures-check" title="Permanent link">&para;</a></h3>
+<p>At a place where you turned on <a href="../location/#pictures-the-device-takes-on-its-own">pictures the device takes on its own</a>, the <strong>Reference pictures</strong> check, in the Apps group, says whether the device can keep taking them. It reads the place in use only, and links to the Location page.</p>
+<table>
+<thead>
+<tr>
+<th>Result</th>
+<th>Meaning and what to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Passed: no place keeps reference pictures</td>
+<td>The place in use doesn't have the choice on.</td>
+</tr>
+<tr>
+<td>Passed: reference pictures are kept at the place in use</td>
+<td>Nothing is wrong. The line says how many pictures the device stores.</td>
+</tr>
+<tr>
+<td>Warning: the device has stopped taking reference pictures</td>
+<td>It stores 200, the most it takes on its own, or less than 500 MB is free on its card, and the line says which. Nothing is deleted. Delete pictures you don't need on the <a href="../location/#the-limit">Location page</a>, or free space on the card.</td>
+</tr>
+<tr>
+<td>Warning: the device stopped trying for a picture of a camera</td>
+<td>The camera gave no picture for a day. The line names the camera as <code>config.yml</code> does. Check the camera on this page, then change something at that camera or take a picture yourself. The warning goes after you keep a picture of that camera on the device, and when you turn the camera's entry off or remove it. A camera that starts sending again doesn't clear it.</td>
+</tr>
+</tbody>
+</table>
 <h3 id="the-setup-history-checks">The setup history checks<a class="headerlink" href="#the-setup-history-checks" title="Permanent link">&para;</a></h3>
 <p>The device records the detection model, its software versions, and each camera's settings, so a count can be tied to the setup that made it; see <a href="../../data-and-payloads/setup-history/">Setup history</a>. Two checks watch it.</p>
 <p>The <strong>Setup history</strong> check, in the Apps group:</p>
