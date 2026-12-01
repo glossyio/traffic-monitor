@@ -14,8 +14,8 @@ LANE = 0.05 + 1e-9  # a lane's angle is asserted within 0.05°
 
 
 def street(toward=1, away=1, turn=False, side="near", distance=2.7, width=3.4) -> aim.Street:
-    return aim.Street(lane_distance_m=distance, lane_width_m=width, lanes_toward=toward, lanes_away=away,
-                      turn_lane=turn, toward_side=side)
+    return aim.Street(lane_distance_m=distance, lane_width_m=width, lanes_inbound=toward, lanes_outbound=away,
+                      turn_lane=turn, inbound_side=side)
 
 
 def lane_at(result: aim.Aim, centre: float) -> aim.Lane:
@@ -241,14 +241,14 @@ NOTHING = (None, None, None, None, None, None)
     ((None, None, 0, 0, False, None), []),  # a count of 0 and an unticked turning lane aren't entered
     ((None, 3.4, None, None, None, None), ["lane_distance_m", "lanes"]),  # a width alone
     ((2.7, None, None, None, None, None), ["lane_width_m", "lanes"]),
-    ((None, None, 1, 1, None, None), ["lane_distance_m", "lane_width_m", "toward_side"]),
+    ((None, None, 1, 1, None, None), ["lane_distance_m", "lane_width_m", "inbound_side"]),
     ((None, None, 1, None, None, None), ["lane_distance_m", "lane_width_m"]),
     ((None, None, None, None, True, None), ["lane_distance_m", "lane_width_m", "lanes"]),
     ((None, None, None, None, None, "near"), ["lane_distance_m", "lane_width_m", "lanes"]),
     ((2.7, 3.4, 0, 0, False, None), ["lanes"]),  # lanes and no distance is the other way about
     ((None, 3.4, 2, 0, False, "near"), ["lane_distance_m"]),
-    ((2.7, 3.4, 1, 1, False, None), ["toward_side"]),  # lanes both ways and no side
-    ((2.7, 3.4, 2, 1, True, None), ["toward_side"]),
+    ((2.7, 3.4, 1, 1, False, None), ["inbound_side"]),  # lanes both ways and no side
+    ((2.7, 3.4, 2, 1, True, None), ["inbound_side"]),
     ((2.7, 3.4, 1, 0, False, None), []),  # a lane one way needs no side
     ((2.7, 3.4, 1, 1, False, "far"), []),  # a whole street
 ])
@@ -266,7 +266,7 @@ def test_street_missing_agrees_with_street_of():
             assert missing == [], given
         else:
             assert missing, given
-            assert all(name in ("lane_distance_m", "lane_width_m", "lanes", "toward_side") for name in missing)
+            assert all(name in ("lane_distance_m", "lane_width_m", "lanes", "inbound_side") for name in missing)
 
 
 def test_the_street_missing_goes_to_the_aim_as_given():

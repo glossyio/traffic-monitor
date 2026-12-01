@@ -308,8 +308,8 @@ def test_editing_a_planned_place_keeps_the_mark_with_the_four(places, state):
 
 RADAR = "TM_RADAR_SERIAL_PORT_00"
 AIM = {
-    "height_m": 2.13, "road_angle_deg": 20.0, "lane_distance_m": 4.5, "lane_width_m": 3.5, "lanes_toward": 2,
-    "lanes_away": 1, "turn_lane": True, "toward_side": "near", "intersection": True,
+    "height_m": 2.13, "road_angle_deg": 20.0, "lane_distance_m": 4.5, "lane_width_m": 3.5, "lanes_inbound": 2,
+    "lanes_outbound": 1, "turn_lane": True, "inbound_side": "near", "intersection": True,
 }
 
 
@@ -320,7 +320,7 @@ def test_set_mounting_stores_the_aim(places, state):
     places.set_mounting("00000001-si", stored)
     assert places.mountings("00000001-si")[1] == stored
     row = state.connect().execute(
-        "SELECT road_angle_deg, lane_distance_m, lane_width_m, lanes_toward, lanes_away, turn_lane, toward_side, "
+        "SELECT road_angle_deg, lane_distance_m, lane_width_m, lanes_inbound, lanes_outbound, turn_lane, inbound_side, "
         "intersection, cosine_typed, cosine_inbound_deg, cosine_outbound_deg, unconfirmed FROM survey_sensors "
         "WHERE sensor_name = ?", (RADAR,)
     ).fetchone()
@@ -378,7 +378,7 @@ def test_a_move_marks_a_row_that_holds_only_an_angle_unconfirmed(places):
     _create(places, "00000002-si", "planned")
     places.set_in_use("00000001-si")
     assert _unconfirmed(places, "00000001-si") == [("cameras", "picam_h265"), ("radars", RADAR)]
-    for values in ({"lane_width_m": 3.0}, {"turn_lane": True}, {"toward_side": "far"},
+    for values in ({"lane_width_m": 3.0}, {"turn_lane": True}, {"inbound_side": "far"},
                    {"cosine_typed": True, "cosine_inbound_deg": 12.0, "cosine_outbound_deg": 0.0}):
         places.set_in_use("00000002-si")
         places.set_mounting("00000001-si", _mounting(RADAR, "radars", heading_deg=90, **values))
@@ -400,7 +400,7 @@ def test_editing_a_planned_place_keeps_the_aim(places):
                                                  cosine_inbound_deg=21.5, cosine_outbound_deg=0.0))
     places.update_planned("00000001-si", "new note", None, None, HEADINGS, None)
     kept = places.mountings("00000001-si")[1]
-    assert (kept.road_angle_deg, kept.lanes_toward, kept.cosine_typed, kept.cosine_inbound_deg) == (
+    assert (kept.road_angle_deg, kept.lanes_inbound, kept.cosine_typed, kept.cosine_inbound_deg) == (
         20.0, 2, True, 21.5)
 
 

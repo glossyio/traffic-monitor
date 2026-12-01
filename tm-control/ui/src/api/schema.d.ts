@@ -1832,7 +1832,7 @@ export interface components {
             /** Cross Percent */
             cross_percent: number;
             /** Street Missing */
-            street_missing: ("lane_distance_m" | "lane_width_m" | "lanes" | "toward_side")[];
+            street_missing: ("lane_distance_m" | "lane_width_m" | "lanes" | "inbound_side")[];
         };
         /** AreaSize */
         AreaSize: {
@@ -2103,14 +2103,14 @@ export interface components {
             lane_distance_m: number | null;
             /** Lane Width M */
             lane_width_m: number | null;
-            /** Lanes Toward */
-            lanes_toward: number | null;
-            /** Lanes Away */
-            lanes_away: number | null;
+            /** Lanes Inbound */
+            lanes_inbound: number | null;
+            /** Lanes Outbound */
+            lanes_outbound: number | null;
             /** Turn Lane */
             turn_lane: boolean | null;
-            /** Toward Side */
-            toward_side: ("near" | "far") | null;
+            /** Inbound Side */
+            inbound_side: ("near" | "far") | null;
             /** Intersection */
             intersection: boolean | null;
             /** Sensor Type */
@@ -2897,14 +2897,14 @@ export interface components {
             lane_distance_m: number | null;
             /** Lane Width M */
             lane_width_m: number | null;
-            /** Lanes Toward */
-            lanes_toward: number | null;
-            /** Lanes Away */
-            lanes_away: number | null;
+            /** Lanes Inbound */
+            lanes_inbound: number | null;
+            /** Lanes Outbound */
+            lanes_outbound: number | null;
             /** Turn Lane */
             turn_lane: boolean | null;
-            /** Toward Side */
-            toward_side: ("near" | "far") | null;
+            /** Inbound Side */
+            inbound_side: ("near" | "far") | null;
             /** Intersection */
             intersection: boolean | null;
             /** Cosine Typed */
@@ -3128,14 +3128,14 @@ export interface components {
             lane_distance_m?: number | null;
             /** Lane Width M */
             lane_width_m?: number | null;
-            /** Lanes Toward */
-            lanes_toward?: number | null;
-            /** Lanes Away */
-            lanes_away?: number | null;
+            /** Lanes Inbound */
+            lanes_inbound?: number | null;
+            /** Lanes Outbound */
+            lanes_outbound?: number | null;
             /** Turn Lane */
             turn_lane?: boolean | null;
-            /** Toward Side */
-            toward_side?: ("near" | "far") | null;
+            /** Inbound Side */
+            inbound_side?: ("near" | "far") | null;
             /** Intersection */
             intersection?: boolean | null;
             /** Cosine Typed */
@@ -3186,14 +3186,14 @@ export interface components {
             lane_distance_m?: number | null;
             /** Lane Width M */
             lane_width_m?: number | null;
-            /** Lanes Toward */
-            lanes_toward?: number | null;
-            /** Lanes Away */
-            lanes_away?: number | null;
+            /** Lanes Inbound */
+            lanes_inbound?: number | null;
+            /** Lanes Outbound */
+            lanes_outbound?: number | null;
             /** Turn Lane */
             turn_lane?: boolean | null;
-            /** Toward Side */
-            toward_side?: ("near" | "far") | null;
+            /** Inbound Side */
+            inbound_side?: ("near" | "far") | null;
             /** Intersection */
             intersection?: boolean | null;
             /** Cosine Typed */

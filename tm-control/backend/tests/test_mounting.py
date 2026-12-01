@@ -125,10 +125,12 @@ AIM_REFUSED = [
     ("road_angle_deg", "20"), ("road_angle_deg", float("nan")),
     ("lane_distance_m", 100.006), ("lane_distance_m", -0.006), ("lane_distance_m", True), ("lane_distance_m", "2.7"),
     ("lane_width_m", 0), ("lane_width_m", 0.004), ("lane_width_m", 10.006), ("lane_width_m", -1), ("lane_width_m", False),
-    ("lanes_toward", 4), ("lanes_toward", -1), ("lanes_toward", 1.5), ("lanes_toward", "2"), ("lanes_toward", True),
-    ("lanes_away", 4), ("lanes_away", -1), ("lanes_away", 1.5), ("lanes_away", "2"), ("lanes_away", False),
+    ("lanes_inbound", 4), ("lanes_inbound", -1), ("lanes_inbound", 1.5), ("lanes_inbound", "2"),
+    ("lanes_inbound", True),
+    ("lanes_outbound", 4), ("lanes_outbound", -1), ("lanes_outbound", 1.5), ("lanes_outbound", "2"),
+    ("lanes_outbound", False),
     ("turn_lane", "yes"), ("turn_lane", 1), ("intersection", "yes please"), ("intersection", 1),
-    ("toward_side", "left"), ("toward_side", ""), ("toward_side", "Near"), ("toward_side", 5),
+    ("inbound_side", "left"), ("inbound_side", ""), ("inbound_side", "Near"), ("inbound_side", 5),
     ("cosine_inbound_deg", 90), ("cosine_inbound_deg", -0.06), ("cosine_inbound_deg", 89.96),
     ("cosine_outbound_deg", 90), ("cosine_outbound_deg", "20"), ("cosine_outbound_deg", True),
 ]
@@ -156,8 +158,8 @@ def test_checked_refuses_what_is_outside_the_aim_limits(field, value):
 
 
 @pytest.mark.parametrize("field, value", [
-    ("road_angle_deg", 20.0), ("lane_distance_m", 2.7), ("lane_width_m", 3.4), ("lanes_toward", 1), ("lanes_away", 1),
-    ("turn_lane", True), ("toward_side", "near"), ("cosine_typed", True), ("cosine_inbound_deg", 18.9),
+    ("road_angle_deg", 20.0), ("lane_distance_m", 2.7), ("lane_width_m", 3.4), ("lanes_inbound", 1),
+    ("lanes_outbound", 1), ("turn_lane", True), ("inbound_side", "near"), ("cosine_typed", True), ("cosine_inbound_deg", 18.9),
     ("cosine_outbound_deg", 18.6),
 ])
 @pytest.mark.parametrize("key", [CAMERA, AIR])
@@ -177,8 +179,9 @@ def test_an_air_quality_monitor_has_no_intersection_and_a_camera_has_its_own():
 
 @pytest.mark.parametrize("field, value", [
     ("road_angle_deg", 0), ("road_angle_deg", 89), ("lane_distance_m", 0),
-    ("lane_distance_m", 100), ("lane_width_m", 0.01), ("lane_width_m", 10), ("lanes_toward", 0), ("lanes_toward", 3),
-    ("lanes_away", 0), ("lanes_away", 3), ("toward_side", "far"), ("cosine_inbound_deg", 0), ("cosine_outbound_deg", 89),
+    ("lane_distance_m", 100), ("lane_width_m", 0.01), ("lane_width_m", 10), ("lanes_inbound", 0), ("lanes_inbound", 3),
+    ("lanes_outbound", 0), ("lanes_outbound", 3), ("inbound_side", "far"), ("cosine_inbound_deg", 0),
+    ("cosine_outbound_deg", 89),
 ])
 def test_the_aim_limits_are_inclusive(field, value):
     assert getattr(m.checked(mounting(RADAR, cosine_typed=True, **{field: value})), field) == value
@@ -197,8 +200,8 @@ def test_the_aim_is_rounded_and_the_limit_is_checked_on_the_rounded_value():
 
 
 def test_a_radar_keeps_its_street_and_the_camera_nothing_of_it():
-    street = dict(lane_distance_m=2.7, lane_width_m=3.4, lanes_toward=1, lanes_away=2, turn_lane=True,
-                  toward_side="near", road_angle_deg=20.0, intersection=True)
+    street = dict(lane_distance_m=2.7, lane_width_m=3.4, lanes_inbound=1, lanes_outbound=2, turn_lane=True,
+                  inbound_side="near", road_angle_deg=20.0, intersection=True)
     given = m.checked(mounting(RADAR, **street))
     assert {key: getattr(given, key) for key in street} == street
     assert (given.cosine_typed, given.cosine_inbound_deg, given.cosine_outbound_deg) == (False, None, None)
@@ -323,13 +326,13 @@ def test_read_takes_the_round_trip_loaders_numbers():
     assert (read.heading_deg, read.pitch_deg, read.height_m) == (40, 14.9, 3.0)
 
 
-AIM_FIELDS_GIVEN = {"road_angle_deg": 20.04, "lane_distance_m": 2.7, "lane_width_m": 3.4, "lanes_toward": 1,
-                    "lanes_away": 2, "turn_lane": True, "toward_side": "near", "intersection": True}
+AIM_FIELDS_GIVEN = {"road_angle_deg": 20.04, "lane_distance_m": 2.7, "lane_width_m": 3.4, "lanes_inbound": 1,
+                    "lanes_outbound": 2, "turn_lane": True, "inbound_side": "near", "intersection": True}
 AIM_FIELDS_KEPT = {**AIM_FIELDS_GIVEN, "road_angle_deg": 20.0}
 AIM_BAD = [("road_angle_deg", 90), ("road_angle_deg", -1), ("road_angle_deg", "20"), ("lane_distance_m", -1),
-           ("lane_distance_m", 101), ("lane_width_m", 0), ("lane_width_m", 10.01), ("lanes_toward", 4),
-           ("lanes_toward", 1.5), ("lanes_toward", "2"), ("lanes_away", True), ("turn_lane", "yes"),
-           ("toward_side", "left"), ("intersection", "yes please"), ("intersection", 1)]
+           ("lane_distance_m", 101), ("lane_width_m", 0), ("lane_width_m", 10.01), ("lanes_inbound", 4),
+           ("lanes_inbound", 1.5), ("lanes_inbound", "2"), ("lanes_outbound", True), ("turn_lane", "yes"),
+           ("inbound_side", "left"), ("intersection", "yes please"), ("intersection", 1)]
 
 
 def aim_values(sensor_type, raw) -> dict:
@@ -350,19 +353,19 @@ def test_read_drops_what_the_flows_drop_in_the_aim(given, expected):
 
 @pytest.mark.parametrize("key, value", [("road_angle_deg", 0), ("road_angle_deg", 89), ("lane_distance_m", 0),
                                         ("lane_distance_m", 100), ("lane_width_m", 0.01), ("lane_width_m", 10),
-                                        ("lanes_toward", 0), ("lanes_toward", 3), ("lanes_away", 3),
-                                        ("toward_side", "far")])
+                                        ("lanes_inbound", 0), ("lanes_inbound", 3), ("lanes_outbound", 3),
+                                        ("inbound_side", "far")])
 def test_read_aim_limits_are_inclusive(key, value):
     assert aim_values("radars", {key: value})[key] == value
 
 
 def test_read_takes_a_whole_number_of_lanes_as_the_flows_do():
     """JavaScript's 2.0 is 2; a count the round-trip loader gives is taken too; a bool is no count."""
-    assert aim_values("radars", {"lanes_toward": 2.0})["lanes_toward"] == 2
-    assert aim_values("radars", {"lanes_away": ScalarInt(3)})["lanes_away"] == 3
-    assert aim_values("radars", {"lanes_away": ScalarFloat(1.0)})["lanes_away"] == 1
+    assert aim_values("radars", {"lanes_inbound": 2.0})["lanes_inbound"] == 2
+    assert aim_values("radars", {"lanes_outbound": ScalarInt(3)})["lanes_outbound"] == 3
+    assert aim_values("radars", {"lanes_outbound": ScalarFloat(1.0)})["lanes_outbound"] == 1
     for bad in (True, 2.5, float("nan"), math.inf, 1e30, "1", [1]):
-        assert aim_values("radars", {"lanes_toward": bad})["lanes_toward"] is None
+        assert aim_values("radars", {"lanes_inbound": bad})["lanes_inbound"] is None
 
 
 def test_read_takes_false_and_blank_ticks_as_empty():
@@ -655,11 +658,11 @@ def test_a_changed_road_angle_starts_a_deployment_when_moved():
 
 
 def test_the_streets_facts_and_the_tick_are_never_listed():
-    old = mounting(RADAR, road_angle_deg=20.0, lane_distance_m=2.7, lane_width_m=3.4, lanes_toward=1, lanes_away=2,
-                   turn_lane=True, toward_side="near", intersection=True, cosine_typed=True, cosine_inbound_deg=18.9,
+    old = mounting(RADAR, road_angle_deg=20.0, lane_distance_m=2.7, lane_width_m=3.4, lanes_inbound=1, lanes_outbound=2,
+                   turn_lane=True, inbound_side="near", intersection=True, cosine_typed=True, cosine_inbound_deg=18.9,
                    cosine_outbound_deg=18.6)
-    new = mounting(RADAR, road_angle_deg=20.0, lane_distance_m=9.0, lane_width_m=3.0, lanes_toward=3, lanes_away=0,
-                   turn_lane=None, toward_side="far", intersection=None, cosine_typed=False)
+    new = mounting(RADAR, road_angle_deg=20.0, lane_distance_m=9.0, lane_width_m=3.0, lanes_inbound=3, lanes_outbound=0,
+                   turn_lane=None, inbound_side="far", intersection=None, cosine_typed=False)
     result = review(old, new, moved=True)
     assert (result.changes, result.ask, result.suggested, result.new_deployments) == ([], False, None, [])
     # nor a camera's own tick
@@ -690,7 +693,7 @@ def test_read_cosine_takes_what_isnt_a_mapping_as_zero(radar):
     assert m.read_cosine(radar) == (0, 0)
 
 
-STREET = dict(lane_distance_m=2.7, lane_width_m=3.4, lanes_toward=1, lanes_away=2, toward_side="near")
+STREET = dict(lane_distance_m=2.7, lane_width_m=3.4, lanes_inbound=1, lanes_outbound=2, inbound_side="near")
 GEOMETRY = dict(height_m=3.66, pitch_deg=15.0, road_angle_deg=20.0)
 RANGE_M = 60.0
 
@@ -736,8 +739,8 @@ def test_cosines_are_inbound_then_outbound():
 
 
 # A street whose stretches end past 60 m: the pair differs between an OPS243-A's 100 m and the shorter range
-WIDE = dict(height_m=3.0, pitch_deg=12.0, road_angle_deg=20.0, lane_distance_m=2.7, lane_width_m=3.4, lanes_toward=3,
-            lanes_away=3, turn_lane=True, toward_side="near")
+WIDE = dict(height_m=3.0, pitch_deg=12.0, road_angle_deg=20.0, lane_distance_m=2.7, lane_width_m=3.4, lanes_inbound=3,
+            lanes_outbound=3, turn_lane=True, inbound_side="near")
 WIDE_AT_100 = (18.7, 19.3)
 WIDE_AT_60 = (18.7, 23.4)
 
@@ -776,14 +779,14 @@ def test_written_pair_ignores_what_cosines_does_not_read():
 
 
 def test_written_pair_reads_a_none_tick_and_count_as_cosines_does():
-    stored = stored_row(WIDE_AT_100, **{**WIDE, "lanes_toward": 0, "turn_lane": None})
-    given = mounting(RADAR, **{**WIDE, "lanes_toward": None, "turn_lane": False})
+    stored = stored_row(WIDE_AT_100, **{**WIDE, "lanes_inbound": 0, "turn_lane": None})
+    given = mounting(RADAR, **{**WIDE, "lanes_inbound": None, "turn_lane": False})
     assert m.written_pair(given, stored, None) == WIDE_AT_100
 
 
 @pytest.mark.parametrize("change", [
     {"height_m": 3.1}, {"pitch_deg": 13.0}, {"road_angle_deg": 21.0}, {"lane_distance_m": 3.0},
-    {"lane_width_m": 3.5}, {"lanes_toward": 2}, {"lanes_away": 2}, {"turn_lane": None}, {"toward_side": "far"},
+    {"lane_width_m": 3.5}, {"lanes_inbound": 2}, {"lanes_outbound": 2}, {"turn_lane": None}, {"inbound_side": "far"},
 ])
 def test_written_pair_uses_the_shorter_range_when_a_value_differs(change):
     given = mounting(RADAR, **{**WIDE, **change})
@@ -825,8 +828,8 @@ def test_the_road_angle_limit_has_one_source():
     assert m.ROAD_ANGLE_MAX_DEG == aim.ANGLE_MAX_DEG == m.COSINE_MAX_DEG == 89.0
     assert (m.LANE_DISTANCE_MAX_M, m.LANE_WIDTH_MAX_M, m.LANES_MAX, m.MOVED_ROAD_ANGLE_DEG) == (100.0, 10.0, 3, 10.0)
     assert m.RADARS == "radars" and m.RADAR_FIELDS == ("road_angle_deg",)
-    assert m.STREET_FIELDS == ("lane_distance_m", "lane_width_m", "lanes_toward", "lanes_away", "turn_lane",
-                               "toward_side")
+    assert m.STREET_FIELDS == ("lane_distance_m", "lane_width_m", "lanes_inbound", "lanes_outbound", "turn_lane",
+                               "inbound_side")
     assert m.AIM_FIELDS == m.RADAR_FIELDS + m.STREET_FIELDS + ("intersection",)
 
 

@@ -184,10 +184,10 @@ class DeploymentOut(BaseModel):
     road_angle_deg: float | None  # the radar's angle into the road, as the row has it
     lane_distance_m: float | None  # the street's facts and the tick, as the row has them
     lane_width_m: float | None
-    lanes_toward: int | None
-    lanes_away: int | None
+    lanes_inbound: int | None
+    lanes_outbound: int | None
     turn_lane: bool | None
-    toward_side: Literal["near", "far"] | None
+    inbound_side: Literal["near", "far"] | None
     intersection: bool | None
     sensor_type: str
     sensor_name: str
@@ -234,10 +234,10 @@ class PreviousMounting(BaseModel):
     road_angle_deg: float | None
     lane_distance_m: float | None
     lane_width_m: float | None
-    lanes_toward: int | None
-    lanes_away: int | None
+    lanes_inbound: int | None
+    lanes_outbound: int | None
     turn_lane: bool | None
-    toward_side: Literal["near", "far"] | None
+    inbound_side: Literal["near", "far"] | None
     intersection: bool | None
     cosine_typed: bool
     cosine_inbound_deg: float | None

@@ -29,7 +29,7 @@ ADVICE_MAX_M = 30.0
 ANGLE_MAX_DEG = 89.0
 
 # What a street's facts can lack (street_missing), in the order they are listed.
-StreetFact = Literal["lane_distance_m", "lane_width_m", "lanes", "toward_side"]
+StreetFact = Literal["lane_distance_m", "lane_width_m", "lanes", "inbound_side"]
 
 
 class Street(BaseModel):
@@ -37,10 +37,10 @@ class Street(BaseModel):
 
     lane_distance_m: float
     lane_width_m: float
-    lanes_toward: int
-    lanes_away: int
+    lanes_inbound: int
+    lanes_outbound: int
     turn_lane: bool
-    toward_side: Literal["near", "far"]
+    inbound_side: Literal["near", "far"]
 
 
 class Lane(BaseModel):
@@ -88,25 +88,27 @@ def range_assumed(part_number: str | None) -> bool:
     return (part_number or "").strip().upper() not in RANGES_M
 
 
-def street_of(lane_distance_m, lane_width_m, lanes_toward, lanes_away, turn_lane, toward_side) -> Street | None:
+def street_of(lane_distance_m, lane_width_m, lanes_inbound, lanes_outbound, turn_lane, inbound_side) -> Street | None:
     """The street, when its facts make one: a distance, a width, and at least one lane. A count that is None is 0.
     With lanes both ways the side must be given; with lanes one way only it is near."""
-    toward, away = lanes_toward or 0, lanes_away or 0
+    toward, away = lanes_inbound or 0, lanes_outbound or 0
     if lane_distance_m is None or lane_width_m is None or toward + away == 0:
         return None
-    if toward and away and toward_side is None:
+    if toward and away and inbound_side is None:
         return None
-    return Street(lane_distance_m=lane_distance_m, lane_width_m=lane_width_m, lanes_toward=toward, lanes_away=away,
-                  turn_lane=bool(turn_lane), toward_side=toward_side if toward and away else "near")
+    return Street(lane_distance_m=lane_distance_m, lane_width_m=lane_width_m, lanes_inbound=toward, lanes_outbound=away,
+                  turn_lane=bool(turn_lane), inbound_side=inbound_side if toward and away else "near")
 
 
-def street_missing(lane_distance_m, lane_width_m, lanes_toward, lanes_away, turn_lane, toward_side) -> list[StreetFact]:
+def street_missing(
+    lane_distance_m, lane_width_m, lanes_inbound, lanes_outbound, turn_lane, inbound_side
+) -> list[StreetFact]:
     """With at least one of the street's six facts entered and no street made of them (street_of), the names of what
-    is missing: lane_distance_m, lane_width_m, lanes (no lane either way), then toward_side (lanes both ways and no
+    is missing: lane_distance_m, lane_width_m, lanes (no lane either way), then inbound_side (lanes both ways and no
     side). Empty otherwise. A count of 0 and an unticked turning lane aren't entered."""
-    toward, away = lanes_toward or 0, lanes_away or 0
+    toward, away = lanes_inbound or 0, lanes_outbound or 0
     entered = (lane_distance_m is not None, lane_width_m is not None, toward > 0, away > 0, bool(turn_lane),
-               toward_side is not None)
+               inbound_side is not None)
     if not any(entered):
         return []
     missing: list[StreetFact] = []
@@ -116,8 +118,8 @@ def street_missing(lane_distance_m, lane_width_m, lanes_toward, lanes_away, turn
         missing.append("lane_width_m")
     if toward + away == 0:
         missing.append("lanes")
-    elif toward and away and toward_side is None:
-        missing.append("toward_side")
+    elif toward and away and inbound_side is None:
+        missing.append("inbound_side")
     return missing
 
 
@@ -165,8 +167,8 @@ def lane_stretch(height_m: float, pitch_deg: float, road_angle_deg: float, centr
 
 def _centres(street: Street) -> list[tuple[str, float]]:
     """The lanes across the road from the unit: the near side's, the turning lane, the far side's."""
-    near, far = ("toward", "away") if street.toward_side == "near" else ("away", "toward")
-    counts = {"toward": street.lanes_toward, "away": street.lanes_away}
+    near, far = ("toward", "away") if street.inbound_side == "near" else ("away", "toward")
+    counts = {"toward": street.lanes_inbound, "away": street.lanes_outbound}
     kinds = [near] * counts[near] + ["turn"] * street.turn_lane + [far] * counts[far]
     first = street.lane_distance_m + street.lane_width_m / 2
     return [(kind, first + index * street.lane_width_m) for index, kind in enumerate(kinds)]

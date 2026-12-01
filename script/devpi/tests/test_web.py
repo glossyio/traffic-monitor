@@ -1620,8 +1620,8 @@ def test_tm_internal_status_has_each_radars_answers(host, expect):
 
 # The eight facts a deployment row records about where a radar points and what the street looks like (migration 0014).
 # Node-RED's list of a place's deployments carries all of them, empty (null) where nothing was recorded.
-DEPLOYMENT_AIM_KEYS = ["road_angle_deg", "lane_distance_m", "lane_width_m", "lanes_toward", "lanes_away", "turn_lane",
-                       "toward_side", "intersection"]
+DEPLOYMENT_AIM_KEYS = ["road_angle_deg", "lane_distance_m", "lane_width_m", "lanes_inbound", "lanes_outbound",
+                       "turn_lane", "inbound_side", "intersection"]
 
 
 def test_the_open_deployments_carry_the_aim_keys(host, expect, node_red_config):
@@ -1972,16 +1972,16 @@ def test_surveys_answer_each_places_zone_and_the_clocks(host, address, admin_ses
 # The keys of one sensor in GET and PUT /surveys/<place>/mounting (SensorMounting in the Location module's router)
 MOUNTING_SENSOR_KEYS = {
     "sensor_type", "sensor_name", "heading_deg", "pitch_deg", "height_m", "view_distance_m", "measured", "mount",
-    "road_angle_deg", "lane_distance_m", "lane_width_m", "lanes_toward", "lanes_away", "turn_lane", "toward_side",
-    "intersection", "cosine_typed", "cosine_inbound_deg", "cosine_outbound_deg",
+    "road_angle_deg", "lane_distance_m", "lane_width_m", "lanes_inbound", "lanes_outbound", "turn_lane",
+    "inbound_side", "intersection", "cosine_typed", "cosine_inbound_deg", "cosine_outbound_deg",
     "camera", "radar", "same_as_camera", "deployment_id", "recorded", "previous", "aim", "correction",
 }
 # What a PUT sends back for each sensor: the five facts and `measured`, the eight (a radar's seven and the tick), the
 # radar's typed angles, and which sensor it is
 MOUNTING_SENT_KEYS = ("sensor_type", "sensor_name", "heading_deg", "pitch_deg", "height_m", "view_distance_m",
-                      "measured", "mount", "road_angle_deg", "lane_distance_m", "lane_width_m", "lanes_toward",
-                      "lanes_away", "turn_lane", "toward_side", "intersection", "cosine_typed", "cosine_inbound_deg",
-                      "cosine_outbound_deg")
+                      "measured", "mount", "road_angle_deg", "lane_distance_m", "lane_width_m", "lanes_inbound",
+                      "lanes_outbound", "turn_lane", "inbound_side", "intersection", "cosine_typed",
+                      "cosine_inbound_deg", "cosine_outbound_deg")
 # The keys of one usual mount in the answer's `mounts`
 MOUNT_KEYS = {"key", "title", "height_m", "pitch_deg", "road_angle_deg", "intersection"}
 

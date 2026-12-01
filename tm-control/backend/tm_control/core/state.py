@@ -235,6 +235,14 @@ MIGRATIONS = [
         recorded_at TEXT NOT NULL
     );
     """,
+    # The street's lanes and side take the radar's words (issue #380): inbound is traffic coming toward the unit (the
+    # radar's ^/+), outbound traffic going away from it (^/-). Each column keeps its values, and the side's CHECK
+    # follows it.
+    """
+    ALTER TABLE survey_sensors RENAME COLUMN lanes_toward TO lanes_inbound;
+    ALTER TABLE survey_sensors RENAME COLUMN lanes_away TO lanes_outbound;
+    ALTER TABLE survey_sensors RENAME COLUMN toward_side TO inbound_side;
+    """,
 ]
 
 

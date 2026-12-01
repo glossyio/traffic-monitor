@@ -46,7 +46,7 @@ FIVE = ("heading_deg", "pitch_deg", "height_m", "view_distance_m", "mount")
 POLE = {"heading_deg": 0, "pitch_deg": 15.0, "height_m": 3.66, "measured": "pitch", "mount": "pole"}
 POLE_DISTANCE = 13.66  # 3.66 m / tan(15 degrees)
 AIR = ("airquality_monitors", "sensorname01")  # in the fixture, but not enabled
-STREET = {"lane_distance_m": 2.7, "lane_width_m": 3.4, "lanes_toward": 1, "lanes_away": 1, "toward_side": "near"}
+STREET = {"lane_distance_m": 2.7, "lane_width_m": 3.4, "lanes_inbound": 1, "lanes_outbound": 1, "inbound_side": "near"}
 # test_aim's case A: 3 m up, tilted 12 degrees, 20 degrees into a street with a lane each way
 CASE_A = {"heading_deg": 0, "height_m": 3.0, "pitch_deg": 12.0, "measured": "pitch", "road_angle_deg": 20.0, **STREET}
 OLD_PAGE = ("sensor_type", "sensor_name", *FIVE, "measured", "same_as_camera")  # what the page sends before PR 4
@@ -428,8 +428,8 @@ def test_a_dry_run_works_out_the_distance(admin):
     # the radar's: the angle, a length, a count, the side, a tick, a typed angle; and a radar's fact on a camera
     (RADAR, {"road_angle_deg": 90.0}, "road_angle_deg"),
     (RADAR, {"lane_width_m": 12.0}, "lane_width_m"),
-    (RADAR, {"lanes_toward": 4}, "lanes_toward"),
-    (RADAR, {"toward_side": "middle"}, "toward_side"),
+    (RADAR, {"lanes_inbound": 4}, "lanes_inbound"),
+    (RADAR, {"inbound_side": "middle"}, "inbound_side"),
     (RADAR, {"turn_lane": "yes"}, "turn_lane"),
     (RADAR, {"cosine_typed": True, "cosine_inbound_deg": 95.0}, "cosine_inbound_deg"),
     (RADAR, {"same_as_camera": True, "road_angle_deg": 90.0}, "road_angle_deg"),
@@ -1011,7 +1011,7 @@ def test_a_reset_gets_back_the_pair_the_save_wrote(admin, not_recorded):
     worked out again: with three lanes each way, 60 m would give the far lanes another angle."""
     in_use = first_place(admin)
     deployed = admin.app.state.config_path.read_text()
-    street = {**CASE_A, "lanes_toward": 3, "lanes_away": 3, "turn_lane": True}
+    street = {**CASE_A, "lanes_inbound": 3, "lanes_outbound": 3, "turn_lane": True}
     answer = saved(admin, in_use, [item(RADAR, **street)])
     written = keys(admin)
     assert written == pair(correction(answer["sensors"])) and of(answer["sensors"], RADAR)["aim"]["range_m"] == 100.0
@@ -1243,7 +1243,7 @@ def test_mounting_without_nodered_still_works_the_aim_out(admin, not_recorded, m
 
 
 # A street whose stretches end past 60 m: an OPS243-A's 100 m and the shorter range give other pairs
-WIDE_STREET = {**CASE_A, "lanes_toward": 3, "lanes_away": 3, "turn_lane": True}
+WIDE_STREET = {**CASE_A, "lanes_inbound": 3, "lanes_outbound": 3, "turn_lane": True}
 WIDE_AT_100 = (18.7, 19.3)
 WIDE_AT_60 = (18.7, 23.4)
 
@@ -1367,6 +1367,28 @@ def test_a_dry_run_says_what_a_save_does_to_speeds(admin):
     assert r.json()["ask"] is False  # a first angle doesn't count
 
 
+def test_a_read_of_a_file_not_yet_converted_changes_nothing(admin, not_recorded):
+    """The new control app beside a config.yml that still spells the street's names as before (tm-control migrate
+    renames them when Node-RED starts): a read answers no street, and neither it nor a reconcile writes the file or the
+    store."""
+    in_use = first_place(admin)
+    saved(admin, in_use, [item(RADAR, **CASE_A)])
+    path = admin.app.state.config_path
+    text = path.read_text()
+    for old, new in (("lanes_toward", "lanes_inbound"), ("lanes_away", "lanes_outbound"),
+                     ("toward_side", "inbound_side")):
+        assert text.count(f" {new}: ") == 1
+        text = text.replace(f" {new}: ", f" {old}: ")
+    path.write_text(text)
+    before, stored = path.read_bytes(), store(admin, in_use)[RADAR]
+    assert (stored.lanes_inbound, stored.lanes_outbound, stored.inbound_side) == (1, 1, "near")
+    radar = of(mounting(admin, in_use)["sensors"], RADAR)
+    assert (radar["lanes_inbound"], radar["lanes_outbound"], radar["inbound_side"]) == (None, None, None)
+    reconcile.ensure(admin.app.state)
+    assert path.read_bytes() == before
+    assert store(admin, in_use)[RADAR] == stored
+
+
 def test_a_half_entered_street_gives_the_road_angle_both_ways(admin):
     in_use = first_place(admin)
     sent = {**CASE_A, "lane_width_m": None}
@@ -1376,7 +1398,7 @@ def test_a_half_entered_street_gives_the_road_angle_both_ways(admin):
     assert (radar["aim"]["toward"]["angle_deg"], radar["aim"]["away"]["angle_deg"]) == (20.0, 20.0)
     assert radar["aim"]["lanes"] == []
     assert pair(radar["correction"]) == (20.0, 20.0)
-    assert (radar["lane_distance_m"], radar["lane_width_m"], radar["lanes_toward"]) == (2.7, None, 1)
+    assert (radar["lane_distance_m"], radar["lane_width_m"], radar["lanes_inbound"]) == (2.7, None, 1)
 
 
 # The radar's aim: what a body leaves out
@@ -1408,7 +1430,7 @@ def test_a_null_clears_a_radar_field(admin, not_recorded):
     answer = saved(admin, in_use, [item(RADAR, heading_deg=0, road_angle_deg=None, lane_width_m=None, turn_lane=None)])
     found = block(admin, RADAR)
     assert not any(key in found for key in ("road_angle_deg", "lane_width_m", "turn_lane"))
-    assert found["lane_distance_m"] == 2.7 and found["lanes_toward"] == 1  # what the body didn't name stays
+    assert found["lane_distance_m"] == 2.7 and found["lanes_inbound"] == 1  # what the body didn't name stays
     assert keys(admin) == (0.0, 0.0)  # no angle: the pair is 0
     stored = store(admin, in_use)[RADAR]
     assert (stored.road_angle_deg, stored.lane_width_m, stored.turn_lane, stored.lane_distance_m) == (

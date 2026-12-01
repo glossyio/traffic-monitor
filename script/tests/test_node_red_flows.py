@@ -904,26 +904,26 @@ def test_init_config_defaults_limits_are_inclusive(key, value):
 # Where a radar points and what the street in its view looks like: the angle into the road, the street's six facts, and
 # the intersection tick, which a camera has too. Each is a value within its limits or None; a config error names the
 # key's path and never the value. A radar's key on another kind of sensor is None with no error.
-STREET_KEYS = ("lane_distance_m", "lane_width_m", "lanes_toward", "lanes_away", "turn_lane", "toward_side",
+STREET_KEYS = ("lane_distance_m", "lane_width_m", "lanes_inbound", "lanes_outbound", "turn_lane", "inbound_side",
                "intersection")
 AIM_KEYS = ("road_angle_deg", *STREET_KEYS)
 AIM_ERRORS = {
     "road_angle_deg": "isn't a number from 0 to 89",
     "lane_distance_m": "isn't a number from 0 to 100",
     "lane_width_m": "isn't a number above 0 and at most 10",
-    "lanes_toward": "isn't a whole number from 0 to 3",
-    "lanes_away": "isn't a whole number from 0 to 3",
+    "lanes_inbound": "isn't a whole number from 0 to 3",
+    "lanes_outbound": "isn't a whole number from 0 to 3",
     "turn_lane": "isn't true or false",
-    "toward_side": "isn't near or far",
+    "inbound_side": "isn't near or far",
     "intersection": "isn't true or false",
 }
 RADAR_DEPLOYMENT_PATH = "sensors.radars.TM_RADAR_SERIAL_PORT_00.deployment"
-GIVEN_AIM = {"road_angle_deg": 20.04, "lane_distance_m": 2.7, "lane_width_m": 3.4, "lanes_toward": 1,
-             "lanes_away": 2, "turn_lane": True, "toward_side": "near", "intersection": True}
+GIVEN_AIM = {"road_angle_deg": 20.04, "lane_distance_m": 2.7, "lane_width_m": 3.4, "lanes_inbound": 1,
+             "lanes_outbound": 2, "turn_lane": True, "inbound_side": "near", "intersection": True}
 KEPT_AIM = {**GIVEN_AIM, "road_angle_deg": 20.0}
 BAD_AIM = [("road_angle_deg", 90), ("road_angle_deg", -1), ("road_angle_deg", "20"), ("lane_distance_m", -1),
-           ("lane_distance_m", 101), ("lane_width_m", 0), ("lane_width_m", 10.01), ("lanes_toward", 4),
-           ("lanes_toward", 1.5), ("lanes_toward", "2"), ("turn_lane", "yes"), ("toward_side", "left"),
+           ("lane_distance_m", 101), ("lane_width_m", 0), ("lane_width_m", 10.01), ("lanes_inbound", 4),
+           ("lanes_inbound", 1.5), ("lanes_inbound", "2"), ("turn_lane", "yes"), ("inbound_side", "left"),
            ("intersection", "yes please"), ("intersection", 1)]
 
 
@@ -964,8 +964,8 @@ def test_init_config_defaults_aim_keys(given, expected, errors):
 @needs_node
 @pytest.mark.parametrize("key, value", [("road_angle_deg", 0), ("road_angle_deg", 89), ("lane_distance_m", 0),
                                         ("lane_distance_m", 100), ("lane_width_m", 0.01), ("lane_width_m", 10),
-                                        ("lanes_toward", 0), ("lanes_toward", 3), ("lanes_away", 0),
-                                        ("lanes_away", 3), ("toward_side", "far")])
+                                        ("lanes_inbound", 0), ("lanes_inbound", 3), ("lanes_outbound", 0),
+                                        ("lanes_outbound", 3), ("inbound_side", "far")])
 def test_init_config_defaults_aim_limits_are_inclusive(key, value):
     payload, logged = init_defaults(aim_config({"heading_deg": 180, key: value}))
     assert radar_aim(payload)[key] == value
@@ -986,13 +986,13 @@ def test_false_and_blank_ticks_are_empty(value):
 def test_a_radars_keys_on_a_camera_are_dropped_without_an_error():
     """The camera's own block, or the top-level block handed down, may set a radar's keys, even wrong ones: on a
     camera each is None, with no error, and the camera keeps its intersection."""
-    payload, logged = init_defaults(aim_config(camera={"heading_deg": 40, **GIVEN_AIM, "lanes_toward": 4}))
+    payload, logged = init_defaults(aim_config(camera={"heading_deg": 40, **GIVEN_AIM, "lanes_inbound": 4}))
     assert camera_aim(payload) == {**dict.fromkeys(STREET_KEYS[:-1]), "road_angle_deg": None, "intersection": True}
     assert logged == []
-    payload, logged = init_defaults(aim_config(top={**GIVEN_AIM, "toward_side": "left"}))
+    payload, logged = init_defaults(aim_config(top={**GIVEN_AIM, "inbound_side": "left"}))
     assert camera_aim(payload) == {**dict.fromkeys(AIM_KEYS), "intersection": True}
-    assert radar_aim(payload) == {**KEPT_AIM, "toward_side": None}
-    assert logged == [(f"{RADAR_DEPLOYMENT_PATH}.toward_side {AIM_ERRORS['toward_side']}", True)]
+    assert radar_aim(payload) == {**KEPT_AIM, "inbound_side": None}
+    assert logged == [(f"{RADAR_DEPLOYMENT_PATH}.inbound_side {AIM_ERRORS['inbound_side']}", True)]
 
 
 @needs_node
@@ -1010,10 +1010,33 @@ def test_a_camera_keeps_its_own_intersection(value, expected, errors):
 def test_an_air_quality_monitor_has_none_of_the_eight():
     config = aim_config()
     config["sensors"]["airquality_monitors"]["sensorname01"]["enabled"] = True
-    config["sensors"]["airquality_monitors"]["sensorname01"]["deployment"] = {**GIVEN_AIM, "lanes_away": 9}
+    config["sensors"]["airquality_monitors"]["sensorname01"]["deployment"] = {**GIVEN_AIM, "lanes_outbound": 9}
     payload, logged = init_defaults(config)
     assert aim_of(payload, "airquality_monitors", "sensorname01") == dict.fromkeys(AIM_KEYS)
     assert logged == []
+
+
+OLD_STREET_KEYS = ("lanes_toward", "lanes_away", "toward_side")  # the names before inbound and outbound
+
+
+def test_the_flows_name_none_of_the_old_street_keys():
+    """No flow and no upload list reads or writes the street's names from before: tm-control migrate renames them in
+    config.yml before Node-RED starts, and 0015 renames tmdb's columns."""
+    for path in (FLOWS, UPLOAD_LISTS):
+        text = path.read_text()
+        assert [key for key in OLD_STREET_KEYS if key in text] == [], path.name
+
+
+@needs_node
+def test_an_old_street_key_is_not_read():
+    """A radar's block that still holds the old names gives no street and no message: nothing falls back to them."""
+    config = aim_config({"heading_deg": 180, "lanes_toward": 2, "lanes_away": 1, "toward_side": "far"})
+    defaults = named(json.loads(FLOWS.read_text()), "init config defaults")
+    [step] = run_functions([(defaults, {"payload": config})])["results"]
+    deployment = step["result"]["payload"]["sensors"]["radars"]["TM_RADAR_SERIAL_PORT_00"]["deployment"]
+    assert {key: deployment[key] for key in ("lanes_inbound", "lanes_outbound", "inbound_side")} == dict.fromkeys(
+        ("lanes_inbound", "lanes_outbound", "inbound_side"))
+    assert step["logged"] == []
 
 
 # The rounding edges are chosen on the doubles' exact values: 90.05, 100.005 and 1000.005 are held a hair below the half
@@ -1064,10 +1087,10 @@ AIM_LIMIT_EDGES = {
     "road_angle_deg": [0, 89, 89.04, 89.05, 89.06, 90, -0.04, -0.05, -0.06, -1, 20.04, 0.04, "20", True, [1]],
     "lane_distance_m": [0, 100, 100.004, 100.005, 100.006, 101, -0.004, -0.005, -0.006, -1, 2.665, "2", True, [1]],
     "lane_width_m": [0.01, 10, 0, 0.004, 0.005, 10.004, 10.005, 10.006, 11, -2, 3.665, "3", False, [1]],
-    "lanes_toward": [0, 3, 2, 4, -1, 1.5, 2.0, 1e30, "2", True, False, [1]],
-    "lanes_away": [0, 3, 2, 4, -1, 1.5, 2.0, 1e30, "2", True, False, [1]],
+    "lanes_inbound": [0, 3, 2, 4, -1, 1.5, 2.0, 1e30, "2", True, False, [1]],
+    "lanes_outbound": [0, 3, 2, 4, -1, 1.5, 2.0, 1e30, "2", True, False, [1]],
     "turn_lane": [True, False, None, "", "yes", "true", 1, 0, [1]],
-    "toward_side": ["near", "far", None, "", "Near", "left", "near ", 5, True, [1]],
+    "inbound_side": ["near", "far", None, "", "Near", "left", "near ", 5, True, [1]],
     "intersection": [True, False, None, "", "yes please", 1, 0, [1]],
 }
 
@@ -1613,21 +1636,22 @@ ENGINE_SQL = {
     "close deployment": "UPDATE deployment SET entryEndDateTime = $ended WHERE id = $id",
     "insert deployment": "INSERT INTO deployment (id, entryStartDateTime, lat, lon, heading_deg, sensorType, "
                          "sensorName, deviceName, survey_id, location_precision, pitch_deg, height_m, view_distance_m, "
-                         "mount, timezone, road_angle_deg, lane_distance_m, lane_width_m, lanes_toward, lanes_away, "
-                         "turn_lane, toward_side, intersection) VALUES ($id, $started, $lat, $lon, $heading_deg, "
-                         "$sensorType, $sensorName, $deviceName, $survey_id, $location_precision, $pitch_deg, "
-                         "$height_m, $view_distance_m, $mount, $timezone, $road_angle_deg, $lane_distance_m, "
-                         "$lane_width_m, $lanes_toward, $lanes_away, $turn_lane, $toward_side, $intersection)",
+                         "mount, timezone, road_angle_deg, lane_distance_m, lane_width_m, lanes_inbound, "
+                         "lanes_outbound, turn_lane, inbound_side, intersection) VALUES ($id, $started, $lat, $lon, "
+                         "$heading_deg, $sensorType, $sensorName, $deviceName, $survey_id, $location_precision, "
+                         "$pitch_deg, $height_m, $view_distance_m, $mount, $timezone, $road_angle_deg, "
+                         "$lane_distance_m, $lane_width_m, $lanes_inbound, $lanes_outbound, $turn_lane, $inbound_side, "
+                         "$intersection)",
     "rewrite deployment": "UPDATE deployment SET survey_id = $survey_id, lat = $lat, lon = $lon, "
                           "location_precision = $location_precision, heading_deg = $heading_deg, "
                           "timezone = $timezone, lane_distance_m = $lane_distance_m, lane_width_m = $lane_width_m, "
-                          "lanes_toward = $lanes_toward, lanes_away = $lanes_away, turn_lane = $turn_lane, "
-                          "toward_side = $toward_side, intersection = $intersection WHERE id = $id",
+                          "lanes_inbound = $lanes_inbound, lanes_outbound = $lanes_outbound, turn_lane = $turn_lane, "
+                          "inbound_side = $inbound_side, intersection = $intersection WHERE id = $id",
 }
 OPEN_ROWS_SQL = ("SELECT id, entryStartDateTime, lat, lon, heading_deg, sensorType, sensorName, deviceName, "
                  "survey_id, location_precision, pitch_deg, height_m, view_distance_m, mount, timezone, "
-                 "road_angle_deg, lane_distance_m, lane_width_m, lanes_toward, lanes_away, turn_lane, toward_side, "
-                 "intersection FROM deployment WHERE entryEndDateTime IS NULL ORDER BY sensorType, sensorName, entryStartDateTime DESC;")
+                 "road_angle_deg, lane_distance_m, lane_width_m, lanes_inbound, lanes_outbound, turn_lane, "
+                 "inbound_side, intersection FROM deployment WHERE entryEndDateTime IS NULL ORDER BY sensorType, sensorName, entryStartDateTime DESC;")
 ROW_KEYS = {"id", "entryStartDateTime", "entryEndDateTime", "lat", "lon", "heading_deg", "sensorType", "sensorName",
             "deviceName", "survey_id", "location_precision", "pitch_deg", "height_m", "view_distance_m", "mount",
             "timezone", *AIM_KEYS}
@@ -1645,8 +1669,8 @@ def engine_sensors(camera_deployment=None, radar_deployment=None):
 
 def open_row(sensor_type, sensor_name, heading, survey_id=ENGINE_SURVEY, lat=45.5, lon=-122.7, precision=1,
              started=10, row_id=None, pitch_deg=None, height_m=None, view_distance_m=None, mount=None,
-             timezone=None, road_angle_deg=None, lane_distance_m=None, lane_width_m=None, lanes_toward=None,
-             lanes_away=None, turn_lane=None, toward_side=None, intersection=None):
+             timezone=None, road_angle_deg=None, lane_distance_m=None, lane_width_m=None, lanes_inbound=None,
+             lanes_outbound=None, turn_lane=None, inbound_side=None, intersection=None):
     """An open deployment row as the open-rows SELECT returns it."""
     return {"id": row_id or f"{started}-{sensor_name}-d",
             "entryStartDateTime": started, "lat": lat, "lon": lon, "heading_deg": heading, "sensorType": sensor_type,
@@ -1654,8 +1678,8 @@ def open_row(sensor_type, sensor_name, heading, survey_id=ENGINE_SURVEY, lat=45.
             "location_precision": precision, "pitch_deg": pitch_deg, "height_m": height_m,
             "view_distance_m": view_distance_m, "mount": mount, "timezone": timezone,
             "road_angle_deg": road_angle_deg, "lane_distance_m": lane_distance_m, "lane_width_m": lane_width_m,
-            "lanes_toward": lanes_toward, "lanes_away": lanes_away, "turn_lane": turn_lane,
-            "toward_side": toward_side, "intersection": intersection}
+            "lanes_inbound": lanes_inbound, "lanes_outbound": lanes_outbound, "turn_lane": turn_lane,
+            "inbound_side": inbound_side, "intersection": intersection}
 
 
 def camera_row(**kwargs):
@@ -1895,8 +1919,8 @@ def test_engine_rows_for_thingsboard_carry_the_mounting():
 # Where the radar points and the street it faces, as config.yml says them (after init config defaults) and as a row
 # stores them (a tick as 1). The angle into the road starts a deployment as the mounting does; the other seven are
 # written into the open row in place.
-AIMED = {"road_angle_deg": 20.0, "lane_distance_m": 2.7, "lane_width_m": 3.4, "lanes_toward": 1, "lanes_away": 2,
-         "turn_lane": True, "toward_side": "near", "intersection": True}
+AIMED = {"road_angle_deg": 20.0, "lane_distance_m": 2.7, "lane_width_m": 3.4, "lanes_inbound": 1, "lanes_outbound": 2,
+         "turn_lane": True, "inbound_side": "near", "intersection": True}
 AIMED_ROW = {**AIMED, "turn_lane": 1, "intersection": 1}
 AIM_PARAMS = tuple(f"${key}" for key in AIM_KEYS)
 
@@ -1952,10 +1976,10 @@ def test_engine_starts_a_deployment_when_the_road_angle_changes(row_value, file_
 STREET_CHANGES = [
     ("lane_distance_m", None, 2.7), ("lane_distance_m", 2.7, 3.0), ("lane_distance_m", 2.7, None),
     ("lane_width_m", None, 3.4), ("lane_width_m", 3.4, 3.0), ("lane_width_m", 3.4, None),
-    ("lanes_toward", None, 1), ("lanes_toward", 1, 0), ("lanes_toward", 1, None),
-    ("lanes_away", None, 2), ("lanes_away", 2, 3), ("lanes_away", 2, None),
+    ("lanes_inbound", None, 1), ("lanes_inbound", 1, 0), ("lanes_inbound", 1, None),
+    ("lanes_outbound", None, 2), ("lanes_outbound", 2, 3), ("lanes_outbound", 2, None),
     ("turn_lane", None, True), ("turn_lane", 1, None),
-    ("toward_side", None, "near"), ("toward_side", "near", "far"), ("toward_side", "near", None),
+    ("inbound_side", None, "near"), ("inbound_side", "near", "far"), ("inbound_side", "near", None),
     ("intersection", None, True), ("intersection", 1, None),
 ]
 
@@ -2006,21 +2030,21 @@ def test_a_rewrite_leaves_the_rows_road_angle():
 @needs_node
 def test_engine_heals_nothing_without_a_survey_id():
     """While the file names no survey a row is left as it is: no fact is healed, and nothing is rewritten."""
-    radar = aimed_radar_row(lanes_toward=3, toward_side="far", turn_lane=None)
+    radar = aimed_radar_row(lanes_inbound=3, inbound_side="far", turn_lane=None)
     place = {**ENGINE_PLACE, "survey_id": None}
     assert engine(aimed_sensors(), [camera_row(), radar], place).written() == []
-    radar = aimed_radar_row(lanes_toward=3, lat=45.52, lon=-122.69, precision=2)
+    radar = aimed_radar_row(lanes_inbound=3, lat=45.52, lon=-122.69, precision=2)
     assert engine(aimed_sensors(), [camera_row(), radar], place).written() == []
 
 
 @needs_node
 def test_engine_adopts_an_aimed_row_and_takes_the_files_street():
     """A row from before any survey is adopted only at the file's angle into the road, and takes the file's seven."""
-    radar = aimed_radar_row(survey_id=None, lanes_away=0)
+    radar = aimed_radar_row(survey_id=None, lanes_outbound=0)
     run = engine(aimed_sensors(), [camera_row(), radar], ENGINE_PLACE)
     assert run.close == [] and run.insert == []
     assert [m["params"] for m in run.rewrite] == [rewritten_params(
-        radar, survey_id=ENGINE_SURVEY, lanes_away=2, lat=45.52, lon=-122.69, location_precision=2)]
+        radar, survey_id=ENGINE_SURVEY, lanes_outbound=2, lat=45.52, lon=-122.69, location_precision=2)]
     radar = aimed_radar_row(survey_id=None, road_angle_deg=25.0)
     run = engine(aimed_sensors(), [camera_row(), radar], ENGINE_PLACE)
     assert [m["params"]["$id"] for m in run.close] == [radar["id"]]
@@ -2413,7 +2437,7 @@ SURVEY_SQL = {
                                  "SELECT id, entryStartDateTime, entryEndDateTime, lat, lon, heading_deg, "
                                  "sensorType, sensorName, survey_id, location_precision, pitch_deg, height_m, "
                                  "view_distance_m, mount, road_angle_deg, lane_distance_m, lane_width_m, "
-                                 "lanes_toward, lanes_away, turn_lane, toward_side, intersection FROM deployment "
+                                 "lanes_inbound, lanes_outbound, turn_lane, inbound_side, intersection FROM deployment "
                                  "WHERE survey_id = $survey_id "
                                  "ORDER BY entryStartDateTime"),
     "/tm-internal/surveys/usage": ("read survey usage",
@@ -5858,9 +5882,9 @@ EVENT_COLUMNS = [
 DEPLOYMENT_COLUMNS = ["id", "entryStartDateTime", "entryEndDateTime", "lat", "lon", "sensorType", "sensorName",
                       "deviceName", "survey_id", "location_precision", "heading_deg", "pitch_deg", "height_m",
                       "view_distance_m", "mount", "timezone", "road_angle_deg", "lane_distance_m", "lane_width_m",
-                      "lanes_toward", "lanes_away", "turn_lane", "toward_side", "intersection"]
-AIM = {"road_angle_deg": 20.0, "lane_distance_m": 2.5, "lane_width_m": 3.5, "lanes_toward": 1, "lanes_away": 1,
-       "turn_lane": 1, "toward_side": "near", "intersection": 1}
+                      "lanes_inbound", "lanes_outbound", "turn_lane", "inbound_side", "intersection"]
+AIM = {"road_angle_deg": 20.0, "lane_distance_m": 2.5, "lane_width_m": 3.5, "lanes_inbound": 1, "lanes_outbound": 1,
+       "turn_lane": 1, "inbound_side": "near", "intersection": 1}
 MOUNTING = {"heading_deg": 40, "pitch_deg": 15.0, "height_m": 3.66, "view_distance_m": 13.66, "mount": "pole"}
 KEPT_ON_THE_UNIT = set()  # event fields that are saved and never uploaded; adding one is a decision
 LISTS_WARNING = "ThingsBoard upload: the lists of what is shared didn't load, so nothing is sent."
