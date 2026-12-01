@@ -236,6 +236,42 @@ def test_the_revproxy_makes_the_update_folder_again_before_each_start(host):
     assert "ignore_errors=yes" in shown, f"the revproxy's mkdir step doesn't ignore a failure: {shown}"
 
 
+def test_the_handover_folder_is_the_code_owners(host, codeowner):
+    """The control app writes a download's pictures under this folder, and Node-RED's container reads it. The installer
+    makes it (the code owner's, mode 700), because Node-RED's unit mounts it. Only reads the folder's status."""
+    folder = role_vars()["tmsetup_tm_control_handover_dir"]
+    with host.sudo():
+        result = host.run(f"stat -c '%F|%U|%a' {shlex.quote(folder)}")
+    assert result.rc == 0, f"{folder} isn't there: {result.stderr.strip()[:200]}"
+    kind, owner, mode = result.stdout.strip().split("|")
+    assert (kind, owner, mode) == ("directory", codeowner, "700"), (
+        f"{folder} (kind, owner, mode): {(kind, owner, mode)}, expected a directory, {codeowner}'s, mode 700")
+
+
+def test_node_red_sees_the_handover_folder_read_only(host):
+    """Node-RED's container has the folder at /handover, read-only: tar reads the chosen pictures there and can't
+    write."""
+    folder = role_vars()["tmsetup_tm_control_handover_dir"]
+    with host.sudo():
+        mounts = json.loads(host.check_output("podman inspect node-red-tm --format '{{json .Mounts}}'"))
+    found = [mount for mount in mounts if mount.get("Source") == folder and mount.get("Destination") == "/handover"]
+    assert len(found) == 1, f"{len(found)} mounts of {folder} to /handover in node-red-tm; its mounts: " + ", ".join(
+        sorted(f"{mount.get('Source')} to {mount.get('Destination')}" for mount in mounts))
+    assert found[0].get("RW") is False, f"node-red-tm's mount of {folder} is writable: {found[0]}"
+
+
+def test_node_red_makes_the_handover_folder_again_before_each_start(host, codeowner):
+    """A removed folder would keep Node-RED from starting, so its unit installs the folder first, and ignores a failure
+    of that step. Only reads the unit's properties."""
+    folder = role_vars()["tmsetup_tm_control_handover_dir"]
+    shown = host.check_output("systemctl show node-red-tm.service -p ExecStartPre")
+    install = f"/usr/bin/install -d -o {codeowner} -g "
+    assert install in shown and f"-m 0700 {folder} ;" in shown, (
+        f"node-red-tm.service has no ExecStartPre installing {folder} for {codeowner}: {shown}")
+    line = next(part for part in shown.split("{") if f"-m 0700 {folder} ;" in part)
+    assert "ignore_errors=yes" in line, f"node-red-tm's step that makes {folder} doesn't ignore a failure: {line}"
+
+
 # tm-control runs as the code owner, and polkit lets that user start, stop, and restart only the units in
 # tmsetup_tm_control_polkit (vars/main.yml; templates/tm-control/50-traffic-monitor.rules.j2). The checks below try
 # two things off that list. Each is harmless if polkit wrongly allows it:
