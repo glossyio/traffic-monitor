@@ -25,8 +25,9 @@ HAND_BLOCK = (
     "\nsharing:\n"
     "    target: maintainer\n"
     "    host: tb.example.invalid\n"
-    "    exact_location: true\n"
-    "    public_map: none\n"
+    "    location: exact\n"
+    "    rounded_rows: true\n"
+    "    public_map: false\n"
     "    notice_version: '2026-11'\n"
 )
 
@@ -105,16 +106,18 @@ def sharing_check(unit):
 def test_wanted_block_is_the_kind_the_host_and_the_granted_choices():
     share = Consent(consent="share_data", granted=True, notice_version=NOTICE, at="x", user_id=1, note=None)
     assert follow.wanted_block(MAINTAINER, "HTTPS://TB.example.invalid/", share, True, True) == SharingBlock(
-        target="maintainer", host=HOST, exact_location=True, public_map="rounded_point", notice_version=NOTICE
+        target="maintainer", host=HOST, location="exact", rounded_rows=True, public_map=True, notice_version=NOTICE
     )
     own = share.model_copy(update={"notice_version": OWN_SERVER})
     assert follow.wanted_block("own:" + OTHER, OTHER, own, False, False) == SharingBlock(
-        target="own", host=OTHER, exact_location=False, public_map="none", notice_version=OWN_SERVER
+        target="own", host=OTHER, location="approximate", rounded_rows=True, public_map=False, notice_version=OWN_SERVER
     )
     withdrawn = share.model_copy(update={"granted": False})
     assert follow.wanted_block(MAINTAINER, HOST, withdrawn, False, False).notice_version is None
     assert follow.wanted_block(MAINTAINER, HOST, None, False, False).notice_version is None
-    assert follow.wanted_block(None, None, None, False, False) == SharingBlock()
+    assert follow.wanted_block(None, None, None, False, False) == SharingBlock(
+        location="approximate", rounded_rows=True
+    )
 
 
 def test_an_upload_already_on_is_recorded_flagged_and_given_a_block(unit):
@@ -123,7 +126,7 @@ def test_an_upload_already_on_is_recorded_flagged_and_given_a_block(unit):
     assert rows(unit) == [(MAINTAINER, "share_data", 1, PRE_CONSENT, None, FOUND_NOTE)]
     assert unit.consents.review_needed()
     assert block(unit) == SharingBlock(
-        target="maintainer", host=HOST, exact_location=False, public_map="none", notice_version=PRE_CONSENT
+        target="maintainer", host=HOST, location="approximate", rounded_rows=True, public_map=False, notice_version=PRE_CONSENT
     )
     assert unit.writes == [True]
 
@@ -161,7 +164,7 @@ def test_a_reset_file_withdraws_everything_and_restores_nothing(unit):
     save(unit, "share_data", "exact_location", "public_map")
     assert follow.run(unit.app_state) is False
     assert block(unit) == SharingBlock(
-        target="maintainer", host=HOST, exact_location=True, public_map="rounded_point", notice_version=NOTICE
+        target="maintainer", host=HOST, location="exact", rounded_rows=True, public_map=True, notice_version=NOTICE
     )
 
     reset(unit)
@@ -179,7 +182,7 @@ def test_a_reset_file_withdraws_everything_and_restores_nothing(unit):
     assert (latest["share_data"].granted, latest["share_data"].notice_version) == (True, PRE_CONSENT)
     assert latest["exact_location"].note == OFF_NOTE and latest["public_map"].note == OFF_NOTE  # no second withdrawal
     assert block(unit) == SharingBlock(
-        target="maintainer", host=HOST, exact_location=False, public_map="none", notice_version=PRE_CONSENT
+        target="maintainer", host=HOST, location="approximate", rounded_rows=True, public_map=False, notice_version=PRE_CONSENT
     )
 
 
@@ -199,7 +202,7 @@ def test_a_reset_file_turned_back_on_unseen_withdraws_the_exact_location_and_the
     assert unit.consents.granted(MAINTAINER, "share_data")
     assert not unit.consents.review_needed()
     assert block(unit) == SharingBlock(
-        target="maintainer", host=HOST, exact_location=False, public_map="none", notice_version=NOTICE
+        target="maintainer", host=HOST, location="approximate", rounded_rows=True, public_map=False, notice_version=NOTICE
     )
     assert unit.writes == [True]
     assert follow.run(unit.app_state) is False
@@ -230,7 +233,7 @@ def test_a_missing_block_without_a_host_is_left_missing(unit):
 def test_a_changed_host_withdraws_the_other_choices(unit):
     turn_on(unit)
     save(unit, "share_data", "exact_location")
-    assert block(unit).exact_location is True
+    assert block(unit).location == "exact"
 
     edit(unit, "host: tb.example.invalid", "host: other.example.invalid")  # thingsboard: comes first
     writes = len(unit.writes)
@@ -241,7 +244,7 @@ def test_a_changed_host_withdraws_the_other_choices(unit):
     new = unit.consents.latest("own:" + OTHER)
     assert (new["share_data"].granted, new["share_data"].notice_version) == (True, PRE_CONSENT)
     assert block(unit) == SharingBlock(
-        target="own", host=OTHER, exact_location=False, public_map="none", notice_version=PRE_CONSENT
+        target="own", host=OTHER, location="approximate", rounded_rows=True, public_map=False, notice_version=PRE_CONSENT
     )
     assert len(unit.writes) == writes + 1
 
@@ -251,7 +254,7 @@ def test_a_changed_host_withdraws_the_other_choices(unit):
 def test_editing_both_hosts_still_withdraws_the_old_server(unit):
     turn_on(unit)
     save(unit, "share_data", "exact_location")
-    assert block(unit).exact_location is True
+    assert block(unit).location == "exact"
 
     text = unit.path.read_text()
     assert text.count("host: tb.example.invalid") == 2  # thingsboard: and sharing:
@@ -261,7 +264,7 @@ def test_editing_both_hosts_still_withdraws_the_old_server(unit):
     assert not old["share_data"].granted and not old["exact_location"].granted
     assert old["exact_location"].note == CHANGED_NOTE
     assert block(unit) == SharingBlock(
-        target="own", host=OTHER, exact_location=False, public_map="none", notice_version=PRE_CONSENT
+        target="own", host=OTHER, location="approximate", rounded_rows=True, public_map=False, notice_version=PRE_CONSENT
     )
 
     text = unit.path.read_text()
@@ -271,7 +274,7 @@ def test_editing_both_hosts_still_withdraws_the_old_server(unit):
     assert (back["share_data"].granted, back["share_data"].notice_version) == (True, PRE_CONSENT)
     assert not back["exact_location"].granted
     assert not unit.consents.granted("own:" + OTHER, "share_data")
-    assert block(unit).exact_location is False
+    assert block(unit).location == "approximate"
 
 
 def test_a_granted_exact_location_for_the_same_host_is_left_alone(unit):
@@ -292,7 +295,7 @@ def test_removing_the_host_withdraws_and_clears_the_block(unit):
     latest = unit.consents.latest(MAINTAINER)
     assert not latest["share_data"].granted and not latest["exact_location"].granted
     assert latest["share_data"].note == CHANGED_NOTE
-    assert block(unit) == SharingBlock()
+    assert block(unit) == SharingBlock(location="approximate", rounded_rows=True)
     assert follow.run(unit.app_state) is False
 
 
@@ -300,11 +303,11 @@ def test_a_hand_set_exact_location_is_written_back(unit):
     turn_on(unit)
     grant(unit, "share_data")
     unit.path.write_text(unit.path.read_text() + HAND_BLOCK)
-    assert block(unit).exact_location is True
+    assert block(unit).location == "exact"
 
     assert follow.run(unit.app_state) is True
     assert block(unit) == SharingBlock(
-        target="maintainer", host=HOST, exact_location=False, public_map="none", notice_version=NOTICE
+        target="maintainer", host=HOST, location="approximate", rounded_rows=True, public_map=False, notice_version=NOTICE
     )
     assert unit.writes == [True]
     assert not unit.consents.granted(MAINTAINER, "exact_location")
@@ -319,7 +322,7 @@ def test_a_reformatted_block_that_means_the_same_is_left_alone(unit):
     unit.path.write_text(
         unit.path.read_text()
         + "\nsharing:\n    notice_version: \"2026-11\"   # moved by hand\n    host: HTTPS://TB.example.invalid/\n"
-        "    target: maintainer\n    exact_location: false\n"
+        "    target: maintainer\n    location: approximate\n    rounded_rows: true\n    public_map: false\n"
     )
     before = unit.path.read_bytes()
     assert follow.run(unit.app_state) is False

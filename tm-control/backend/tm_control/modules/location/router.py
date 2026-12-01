@@ -480,7 +480,8 @@ def _state(request: Request, admin: User) -> PlacesState:
     except ConfigError:
         pass  # reconcile says config_unreadable; the places are listed all the same
     else:
-        sensors, sharing = config.sensors(), config.sharing()
+        # Temporary (map-area PR 2a, until the places carry the new kinds): the new kinds on today's three.
+        sensors, sharing = config.sensors(), {"none": "none", "exact": "exact"}.get(config.sharing(), "data")
     usage, unassigned, answered = _usage(app_state)
     places = Places(app_state.state)
     current = places.in_use()

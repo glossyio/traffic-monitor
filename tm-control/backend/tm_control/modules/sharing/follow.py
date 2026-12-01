@@ -41,11 +41,13 @@ def wanted_block(
     upload's; share_data the latest share_data row for the target (None when there is none), whose notice version the
     block carries while it is granted."""
     kind = None if target is None else ("maintainer" if target == MAINTAINER else "own")
+    # Temporary (map-area PR 2a, until the follow works from the location level): today's two choices on the new keys.
     return SharingBlock(
         target=kind,
         host=normalize_host(host),
-        exact_location=exact_location,
-        public_map="rounded_point" if public_map else "none",
+        location="exact" if exact_location else "approximate",
+        rounded_rows=True,
+        public_map=public_map,
         notice_version=share_data.notice_version if share_data is not None and share_data.granted else None,
     )
 

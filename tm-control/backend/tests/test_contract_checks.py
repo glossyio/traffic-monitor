@@ -836,6 +836,7 @@ NOTICE = "2026-11"
 OWN_HOST = "other.example.invalid"
 NOT_SHARING = "Not sharing."
 SHARING_DATA = "Sharing data, with the location as the database stores it."
+SHARING_NO_LOCATION = "Sharing data, with no location."
 SHARING_EXACT = "Sharing data and the exact location."
 PUBLIC_MAP = " The public map is on."
 REVIEW = (
@@ -859,8 +860,9 @@ def sharing_check(apps, state=None, notice_version=NOTICE):
 
 def share_with(apps, server=HOST, **block):
     """The upload on for `server` over https, and a sharing block with `block`'s keys over the page's own."""
-    values = {"target": "maintainer" if server == HOST else "own", "host": server, "exact_location": False,
-              "public_map": "none", "notice_version": NOTICE}
+    values = {"target": "maintainer" if server == HOST else "own", "host": server, "location": "approximate",
+              "rounded_rows": True, "approximate_location": None, "public_map": False, "public_places": {},
+              "notice_version": NOTICE}
 
     def edit(data):
         data["thingsboard"].update(enabled=True, host=server, protocol="https")
@@ -885,17 +887,18 @@ def test_sharing_check_when_the_upload_is_off_is_ok(apps):
     [
         (None, SHARING_DATA),
         ({}, SHARING_DATA),
-        ({"exact_location": True}, SHARING_EXACT),
-        ({"public_map": "rounded_point"}, SHARING_DATA + PUBLIC_MAP),
-        ({"exact_location": True, "public_map": "rounded_point"}, SHARING_EXACT + PUBLIC_MAP),
+        ({"location": "exact"}, SHARING_EXACT),
+        ({"location": "none", "rounded_rows": False}, SHARING_NO_LOCATION),
+        ({"public_map": True}, SHARING_DATA + PUBLIC_MAP),
+        ({"location": "exact", "public_map": True}, SHARING_EXACT + PUBLIC_MAP),
         # the exact location counts only for the server the upload goes to
-        ({"exact_location": True, "host": "tb.elsewhere.invalid", "target": "own"}, SHARING_DATA),
-        ({"exact_location": True, "host": "HTTPS://TB.EXAMPLE.INVALID/"}, SHARING_EXACT),  # normalised, not ignored
-        # the map is on only where the gate sends the point: the maintainer's server, chosen for that host
-        ({"public_map": "rounded_point", "target": "own"}, SHARING_DATA),
-        ({"public_map": "rounded_point", "host": "tb.elsewhere.invalid"}, SHARING_DATA),
-        ({"exact_location": True, "public_map": "rounded_point", "host": "tb.elsewhere.invalid", "target": "own"},
-         SHARING_DATA),
+        ({"location": "exact", "host": "tb.elsewhere.invalid", "target": "own"}, SHARING_DATA),
+        ({"location": "none", "rounded_rows": False, "host": "tb.elsewhere.invalid", "target": "own"}, SHARING_DATA),
+        ({"location": "exact", "host": "HTTPS://TB.EXAMPLE.INVALID/"}, SHARING_EXACT),  # normalised, not ignored
+        # the map is on wherever the choice was made for the server the upload goes to, whoever runs it
+        ({"public_map": True, "target": "own"}, SHARING_DATA + PUBLIC_MAP),
+        ({"public_map": True, "host": "tb.elsewhere.invalid"}, SHARING_DATA),
+        ({"location": "exact", "public_map": True, "host": "tb.elsewhere.invalid", "target": "own"}, SHARING_DATA),
     ],
 )
 def test_sharing_check_says_what_is_shared(apps, block, text):
@@ -908,7 +911,7 @@ def test_sharing_check_says_what_is_shared(apps, block, text):
 
 @pytest.mark.parametrize("scheme, protocol", [("", "http"), ("http://", "https"), ("HTTP://", "https")])
 def test_sharing_check_does_not_call_the_exact_location_shared_over_http(apps, scheme, protocol):
-    share_with(apps, exact_location=True, public_map="rounded_point")
+    share_with(apps, location="exact", public_map=True)
 
     def edit(data):
         data["thingsboard"].update(host=scheme + HOST, protocol=protocol)
@@ -997,20 +1000,31 @@ def test_sharing_check_with_the_upload_off_ignores_the_notice(apps, state):
 @pytest.mark.parametrize(
     "block",
     [
-        {"exact_location": "true"},
-        {"exact_location": 1},
+        {"location": "Exact"},
+        {"location": True},
+        {"rounded_rows": "true"},
         {"public_map": "block"},
-        {"public_map": True},
+        {"public_map": "rounded_point"},  # the old shape's word
         {"target": "everyone"},
         {"host": 5},
         {"notice_version": 2026},
-        {"exact_location": True, "colour": "red"},  # a key the device doesn't know
+        {"exact_location": True},  # the old shape's key
+        {"location": "exact", "colour": "red"},  # a key the device doesn't know
+        {"approximate_location": {"survey_id": "nope", "lat": 45.0, "lon": -122.0, "radius_m": 340}},
+        {"public_places": {"3f9a1c2e-si": {"mode": "point", "lat": 45.0, "lon": -122.0, "radius_m": 50}}},
     ],
 )
 def test_sharing_check_flags_an_ignored_value(apps, block):
     share_with(apps, **block)
     check = sharing_check(apps)
     assert (check.status, check.detail, check.fix) == ("warn", IGNORED, REVIEW_LINK)
+
+
+def test_sharing_check_does_not_flag_the_new_block(apps):
+    area = {"survey_id": "3f9a1c2e-si", "lat": 45.0, "lon": -122.0, "radius_m": 340}
+    place = {"mode": "block", "lat": 45.0, "lon": -122.0, "radius_m": 50}
+    share_with(apps, approximate_location=area, public_places={"3f9a1c2e-si": place})
+    assert sharing_check(apps).status == "ok"
 
 
 @pytest.mark.parametrize("value", ["a block", ["a", "list"], 7, True])
@@ -1029,7 +1043,7 @@ def test_sharing_check_accepts_an_empty_block(apps, value):
 def test_sharing_check_adds_an_ignored_value_to_a_review(apps, state):
     from tm_control.modules.sharing.consents import Consents
 
-    share_with(apps, OWN_HOST, exact_location="yes")
+    share_with(apps, OWN_HOST, location="yes")
     grant(state, OWN_HOST, "own-server")
     Consents(state).set_review_needed(True)
     assert sharing_check(apps, state).detail == f"{REVIEW} {IGNORED}"
@@ -1049,7 +1063,7 @@ def test_sharing_check_when_config_yml_is_missing_is_unknown(apps):
 
 
 def test_sharing_check_shows_no_host(apps, state):
-    share_with(apps, OWN_HOST, exact_location="maybe")
+    share_with(apps, OWN_HOST, location="maybe")
     grant(state, OWN_HOST, "own-server")
     for notice_version in (None, NOTICE):
         check = sharing_check(apps, state, notice_version)  # asserts that no host and no version is in the text

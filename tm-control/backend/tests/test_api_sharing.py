@@ -229,8 +229,8 @@ def test_turning_on_records_share_data_under_the_notice_version(admin):
     assert data["thingsboard"]["protocol"] == "https"
     assert "port" not in data["thingsboard"]
     assert data["sharing"] == {
-        "target": "maintainer", "host": MAINTAINER_HOST, "exact_location": False, "public_map": "none",
-        "notice_version": notice(admin),
+        "target": "maintainer", "host": MAINTAINER_HOST, "location": "approximate", "rounded_rows": True,
+        "approximate_location": None, "public_map": False, "public_places": {}, "notice_version": notice(admin),
     }
 
 
@@ -249,7 +249,7 @@ def test_turning_off_withdraws_share_data_and_needs_no_notice(admin):
     ]
     data = file_data(admin)
     assert data["thingsboard"]["enabled"] is False
-    assert data["sharing"]["exact_location"] is False
+    assert data["sharing"]["location"] == "approximate"
     assert data["sharing"]["notice_version"] is None
 
 
@@ -271,13 +271,13 @@ def test_exact_location_is_recorded_and_written(admin):
     assert r.status_code == 200, r.text
     assert r.json()["exact_location"]["granted"] is True
     assert (MAINTAINER, "exact_location", 1, notice(admin), admin_id(admin), None) in rows(admin)
-    assert file_data(admin)["sharing"]["exact_location"] is True
+    assert file_data(admin)["sharing"]["location"] == "exact"
 
     r = put(admin, exact_location=False)
     assert r.status_code == 200, r.text
     assert r.json()["exact_location"]["granted"] is False
     assert rows(admin)[-1] == (MAINTAINER, "exact_location", 0, notice(admin), admin_id(admin), None)
-    assert file_data(admin)["sharing"]["exact_location"] is False
+    assert file_data(admin)["sharing"]["location"] == "approximate"
 
 
 def test_the_map_is_refused_until_it_is_live(admin):
@@ -290,7 +290,7 @@ def test_the_map_is_refused_until_it_is_live(admin):
     assert r.json()["public_map"]["granted"] is True
     assert r.json()["public_map_live"] is True
     assert (MAINTAINER, "public_map", 1, notice(admin), admin_id(admin), None) in rows(admin)
-    assert file_data(admin)["sharing"]["public_map"] == "rounded_point"
+    assert file_data(admin)["sharing"]["public_map"] is True
     error(put(admin, target="own", host=OTHER, public_map="rounded_point"), 409, "map_not_live")
 
 
@@ -404,7 +404,8 @@ def test_changing_the_server_withdraws_the_other_choices(admin):
     data = file_data(admin)
     assert data["thingsboard"]["host"] == OTHER
     assert data["sharing"] == {
-        "target": "own", "host": OTHER, "exact_location": False, "public_map": "none", "notice_version": OWN_SERVER,
+        "target": "own", "host": OTHER, "location": "approximate", "rounded_rows": True, "approximate_location": None,
+        "public_map": False, "public_places": {}, "notice_version": OWN_SERVER,
     }
 
 
@@ -471,7 +472,7 @@ def test_a_host_written_with_http_reads_as_http_and_a_save_keeps_it(admin, schem
     data = file_data(admin)["thingsboard"]
     assert (data["host"], data["protocol"], data["port"]) == (OTHER, "http", 8080)
     assert get(admin)["protocol"] == "http"
-    assert file_data(admin)["sharing"]["exact_location"] is False
+    assert file_data(admin)["sharing"]["location"] == "approximate"
 
 
 def edit_file(client, old, new):
@@ -531,7 +532,7 @@ def test_a_grant_whose_record_failed_is_written_back(admin, monkeypatch):
     assert r.status_code == 500
     assert r.json()["error"]["code"] == "internal"
     assert rows(admin)[count:] == []
-    assert file_data(admin)["sharing"]["exact_location"] is False  # written back by the follow step
+    assert file_data(admin)["sharing"]["location"] == "approximate"  # written back by the follow step
     assert file_data(admin)["thingsboard"]["enabled"] is True  # Share data is still recorded
 
 
@@ -566,7 +567,7 @@ def test_a_changed_file_records_no_consent(admin, monkeypatch):
     assert rows(admin)[count:] == []
     assert Consents(admin.app.state.state).review_needed() is True
     assert audit_rows(admin) == []
-    assert file_data(admin)["sharing"]["exact_location"] is False
+    assert file_data(admin)["sharing"]["location"] == "approximate"
 
 
 def test_a_save_leaves_nothing_for_the_follow_step_to_rewrite(admin):

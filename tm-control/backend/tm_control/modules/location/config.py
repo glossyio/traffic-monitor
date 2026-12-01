@@ -6,6 +6,7 @@ Nothing here puts a coordinate, or any of the file's text, in an error: ConfigEr
 YAML the line and column.
 """
 
+import math
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
@@ -20,7 +21,13 @@ from ruamel.yaml.tokens import CommentToken
 
 from tm_control.adapters import nodered
 from tm_control.adapters.yamlfile import ConcurrentEditError, ConfigRead, blank_line_after, put_after
-from tm_control.modules.location.coordinates import exact, normalize_survey_id, read_heading, valid_heading
+from tm_control.modules.location.coordinates import (
+    SURVEY_ID,
+    exact,
+    normalize_survey_id,
+    read_heading,
+    valid_heading,
+)
 from tm_control.modules.location.mounting import (
     AIM_FIELDS,
     COSINE_KEYS,
@@ -123,14 +130,35 @@ class Upload(BaseModel):
     host_has_scheme: bool  # the host starts with http:// or https:// (Node-RED then ignores protocol)
 
 
+class PlaceArea(BaseModel):
+    """The area of the place in use that an approximate location sends: {survey_id, lat, lon, radius_m}."""
+
+    survey_id: str
+    lat: float
+    lon: float
+    radius_m: int
+
+
+class PublicPlace(BaseModel):
+    """One place of the public map: shown as an area or as a block, at lat and lon, radius_m across."""
+
+    mode: Literal["area", "block"]
+    lat: float
+    lon: float
+    radius_m: int
+
+
 class SharingBlock(BaseModel):
     """The sharing: block. Parsed as leniently as Node-RED parses it: a value that is not one of a key's own is that
-    key's off value."""
+    key's coarser value."""
 
     target: Literal["maintainer", "own"] | None = None
     host: str | None = None  # normalised: see consents.normalize_host
-    exact_location: bool = False
-    public_map: Literal["none", "rounded_point"] = "none"
+    location: Literal["none", "approximate", "exact"] = "none"
+    rounded_rows: bool = False  # the deployment rows go out rounded to the database's size (False: emptied)
+    approximate_location: PlaceArea | None = None
+    public_map: bool = False
+    public_places: dict[str, PublicPlace] = {}
     notice_version: str | None = None
 
 
@@ -154,19 +182,74 @@ def _parse_upload(data: Mapping) -> Upload:
     )
 
 
+def _number(value, low: float, high: float) -> bool:
+    """A number (not a bool, not text) from low to high."""
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and low <= value <= high
+
+
+def _whole(value, low: int, high: int) -> bool:
+    """A whole number from low to high. YAML's 340.0 is the number 340 to Node-RED, so it is one here."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        return False
+    return value == int(value) and low <= value <= high
+
+
+def _area_shape(value) -> dict | None:
+    """The lat, lon, and radius_m of an area or a place when they have item 6's shape, else None."""
+    value = _mapping(value)
+    if not (_number(value.get("lat"), -90, 90) and _number(value.get("lon"), -180, 180)):
+        return None
+    if not _whole(value.get("radius_m"), 1, 5000):
+        return None
+    return {"lat": value["lat"], "lon": value["lon"], "radius_m": int(value["radius_m"])}
+
+
+def _survey_id(value) -> bool:
+    return isinstance(value, str) and SURVEY_ID.fullmatch(value) is not None
+
+
+def _parse_area(value) -> PlaceArea | None:
+    shape = _area_shape(value)
+    if shape is None or not _survey_id(value.get("survey_id")):
+        return None
+    return PlaceArea(survey_id=value["survey_id"], **shape)
+
+
+def _parse_place(key, value) -> PublicPlace | None:
+    shape = _area_shape(value)
+    if shape is None or not _survey_id(key) or _mapping(value).get("mode") not in ("area", "block"):
+        return None
+    return PublicPlace(mode=value["mode"], **shape)
+
+
+def _parse_places(value) -> dict[str, PublicPlace]:
+    places = {}
+    for key, place in _mapping(value).items():
+        kept = _parse_place(key, place)
+        if kept is not None:
+            places[key] = kept
+    return places
+
+
 def _parse_sharing(block) -> SharingBlock:
     block = _mapping(block)
-    target, public_map, notice = block.get("target"), block.get("public_map"), block.get("notice_version")
+    target, location, notice = block.get("target"), block.get("location"), block.get("notice_version")
     return SharingBlock(
         target=target if target in ("maintainer", "own") else None,
         host=normalize_host(block.get("host")),
-        exact_location=block.get("exact_location") is True,
-        public_map="rounded_point" if public_map == "rounded_point" else "none",
+        location=location if location in ("none", "approximate", "exact") else "none",
+        rounded_rows=block.get("rounded_rows") is True,
+        approximate_location=_parse_area(block.get("approximate_location")),
+        public_map=block.get("public_map") is True,
+        public_places=_parse_places(block.get("public_places")),
         notice_version=notice if isinstance(notice, str) and notice != "" else None,
     )
 
 
-SHARING_KEYS = ("target", "host", "exact_location", "public_map", "notice_version")
+SHARING_KEYS = (
+    "target", "host", "location", "rounded_rows", "approximate_location", "public_map", "public_places",
+    "notice_version",
+)
 
 
 def _sharing_value_ignored(key: str, value) -> bool:
@@ -176,17 +259,21 @@ def _sharing_value_ignored(key: str, value) -> bool:
         return False
     if key == "target":
         return value not in ("maintainer", "own")
-    if key == "exact_location":
+    if key == "location":
+        return value not in ("none", "approximate", "exact")
+    if key in ("rounded_rows", "public_map"):
         return not isinstance(value, bool)
-    if key == "public_map":
-        return value not in ("none", "rounded_point")
+    if key == "approximate_location":
+        return not isinstance(value, Mapping) or (len(value) > 0 and _parse_area(value) is None)
+    if key == "public_places":
+        return not isinstance(value, Mapping) or len(_parse_places(value)) != len(value)
     return not isinstance(value, str)  # host and notice_version
 
 
 def sharing_ignored(data: Mapping) -> bool:
     """The raw sharing: block of a config.yml already read holds something the device ignores: a block that isn't a
-    mapping, a key it doesn't know, or a value that isn't one of its key's own. No block, and an empty one, hold
-    nothing."""
+    mapping, a key it doesn't know (the old `exact_location` among them), or a value that isn't one of its key's own.
+    No block, and an empty one, hold nothing."""
     block = data.get("sharing")
     if block is None:
         return False
@@ -200,27 +287,28 @@ def _chosen_for_the_upload_host(upload: Upload, block: SharingBlock | None) -> b
     return block is not None and block.host is not None and block.host == normalize_host(upload.host)
 
 
-def sharing_kind(upload: Upload, block: SharingBlock | None) -> Literal["none", "data", "exact"]:
-    """"none" with the upload off; "exact" when the sharing: block asks for the exact location for the very server
-    the upload goes to and the upload is over https (the gate sends it over nothing else); else "data"."""
+def sharing_kind(upload: Upload, block: SharingBlock | None) -> Literal["none", "no_location", "approximate", "exact"]:
+    """What the upload sends of the location, read as the gate reads it. "none" with the upload off. When the sharing:
+    block was made for the server the upload goes to: "exact" for the exact location over https (the gate sends it
+    over nothing else); "approximate" for an approximate one; "no_location" when the rows aren't rounded (they go
+    out emptied, with no area). Anything else, a missing block or one for another server included, is "approximate":
+    the rows as the database stores them."""
     if not upload.enabled:
         return "none"
-    if block is not None and block.exact_location and upload.protocol == "https":
-        if _chosen_for_the_upload_host(upload, block):
+    if _chosen_for_the_upload_host(upload, block):
+        if block.location == "exact" and upload.protocol == "https":
             return "exact"
-    return "data"
+        if block.location == "approximate":
+            return "approximate"
+        if not block.rounded_rows:
+            return "no_location"
+    return "approximate"
 
 
 def sends_public_map(upload: Upload, block: SharingBlock | None) -> bool:
-    """The gate sends the rounded point for the public map: the upload is on, and the block asks for the map for the
-    very server the upload goes to, which is the maintainer's."""
-    return (
-        upload.enabled
-        and block is not None
-        and block.public_map == "rounded_point"
-        and block.target == "maintainer"
-        and _chosen_for_the_upload_host(upload, block)
-    )
+    """The gate sends the public map's places: the upload is on, the block was made for the server the upload goes
+    to, and it asks for the map. The server's owner no longer matters."""
+    return upload.enabled and _chosen_for_the_upload_host(upload, block) and block.public_map
 
 
 def read_sharing(read: ConfigRead) -> tuple[Upload, SharingBlock | None] | None:
@@ -356,6 +444,21 @@ def _remove(entry: CommentedMap, key: str) -> None:
     if key in entry:
         del entry[key]
         entry.ca.items.pop(key, None)
+
+
+def _flow_map(values: Mapping) -> CommentedMap:
+    """A mapping written on one line, `{a: 1, b: 2}`."""
+    mapping = CommentedMap(values)
+    mapping.fa.set_flow_style()
+    return mapping
+
+
+def _places_map(places: Mapping) -> CommentedMap:
+    """The public places: a block mapping of one-line mappings, or {} with none."""
+    mapping = CommentedMap({key: _flow_map(place.model_dump()) for key, place in places.items()})
+    if not mapping:
+        mapping.fa.set_flow_style()
+    return mapping
 
 
 def _write(block: CommentedMap, key: str, value, after: str | None) -> None:
@@ -543,7 +646,7 @@ class NodeRedConfig:
         data = self._file.data
         return _parse_sharing(data["sharing"]) if "sharing" in data else None
 
-    def sharing(self) -> Literal["none", "data", "exact"]:
+    def sharing(self) -> Literal["none", "no_location", "approximate", "exact"]:
         """What the upload sends: see sharing_kind."""
         return sharing_kind(self.upload(), self.sharing_block())
 
@@ -751,16 +854,22 @@ class NodeRedConfig:
             _put_after(data, "thingsboard", created_after)
 
     def set_sharing(self, block: SharingBlock) -> None:
-        """Write the five sharing: keys in order (target, host, exact_location, public_map, notice_version). A block the
-        file has keeps its comments and quoting, a missing key is added and a misplaced one moved, so the five come
-        first in that order; a missing, empty or non-mapping value is replaced by a new block (the block belongs to
-        the Sharing page), created after thingsboard: (at the end of the file without it), with the comment
-        SHARING_COMMENT above its first key. None is written as an empty key, notice_version single-quoted."""
+        """Write the eight sharing: keys in order (SHARING_KEYS). A block the file has keeps its comments and quoting,
+        a missing key is added and a misplaced one moved, so the eight come first in that order, and an old
+        `exact_location` key is removed (any other unknown key stays); a missing, empty or non-mapping value is
+        replaced by a new block (the block belongs to the Sharing page), created after thingsboard: (at the end of
+        the file without it), with the comment SHARING_COMMENT above its first key. None is written as an empty key,
+        notice_version single-quoted, the area and each public place as a one-line mapping, no places as {}."""
         values = {
             "target": block.target,
             "host": block.host,
-            "exact_location": block.exact_location,
+            "location": block.location,
+            "rounded_rows": block.rounded_rows,
+            "approximate_location": None if block.approximate_location is None else _flow_map(
+                block.approximate_location.model_dump()
+            ),
             "public_map": block.public_map,
+            "public_places": _places_map(block.public_places),
             "notice_version": None if block.notice_version is None else SingleQuotedScalarString(block.notice_version),
         }
         data = self._file.data
@@ -768,6 +877,7 @@ class NodeRedConfig:
         if isinstance(current, CommentedMap) and current:
             # The text after the block (a blank line, the comment above the next key) follows whichever key is last.
             after = _take_after(data, "sharing")
+            _remove(current, "exact_location")
             for position, (key, value) in enumerate(values.items()):
                 if key in current:
                     _write(current, key, value, None)
