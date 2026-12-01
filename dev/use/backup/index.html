@@ -2578,7 +2578,7 @@ scp<span class="w"> </span>&lt;username&gt;@&lt;hostname&gt;.local:frigate-confi
 <h2 id="what-these-copies-leave-out">What these copies leave out<a class="headerlink" href="#what-these-copies-leave-out" title="Permanent link">&para;</a></h2>
 <ul>
 <li>The accounts, the places and their exact locations, and the choices you made on the Sharing page are in the control app's own database. It has no download, so a new install sets them up again. An update's restore point holds a copy of that database on the device.</li>
-<li>Kept pictures leave the device one at a time, from their place on the <a href="../location/#download-one-picture">Location page</a>.</li>
+<li>Kept pictures leave the device one at a time, from their place on the <a href="../location/#download-one-picture">Location page</a>, or with a database copy from the Sharing page. That copy holds only the pictures you <a href="../sharing/#include-reference-pictures">included</a>, so it isn't a backup of them.</li>
 <li>The models Frigate runs are downloaded one at a time on the <a href="../detection/#download-a-model">Detection page</a>.</li>
 <li>Frigate's recordings and snapshots are in <code>/opt/traffic-monitor/frigate/storage/</code>. Copy them from there with <code>sudo</code> if you want to keep them; they can be large.</li>
 </ul>

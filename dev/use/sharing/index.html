@@ -1194,6 +1194,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#include-reference-pictures" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Include reference pictures
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#what-the-copy-adds" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2528,6 +2539,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#include-reference-pictures" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Include reference pictures
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#what-the-copy-adds" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2666,8 +2688,9 @@
 <p>A Traffic Monitor shares nothing until an administrator turns it on. The control app's <strong>Sharing</strong> page, in its menu, is where an administrator downloads a copy of the device's data to the computer or phone they are using, and where they set what the device uploads to a server and what goes with it. Everyone who is logged in can see what the device shares and how the server last answered. Only the administrator can download the data or change anything.</p>
 <p><img alt="The Sharing page on a phone: the Download your data card with its Location in this copy choices (no location, an approximate location with five area sizes and a street grid that shows the chosen size, or the exact location), the closed What this copy holds section, and Download; the saved settings, the choice of server, the access token, the three choices about what the device shares, the notice, and Save" src="../../assets/images/sharing-page.png" width="300" /></p>
 <h2 id="download-your-data">Download your data<a class="headerlink" href="#download-your-data" title="Permanent link">&para;</a></h2>
-<p>The <strong>Download your data</strong> card is the first thing on the page, and only an administrator sees it. It saves a copy of the device's database on the computer or phone you're using. Nothing is uploaded, and the page works the same whether or not <strong>Share data</strong> is on. The card shows the <strong>Database size</strong>, a control headed <strong>Location in this copy</strong> that sets which location the copy carries, the closed section <strong>What this copy holds</strong>, and one <strong>Download</strong> button. When the device stores <a href="../location/#reference-pictures">reference pictures</a>, the card also shows how many as <strong>Reference pictures stored</strong>, with the line "They aren't part of this download. Download or delete them under each place on the Location page." The pictures are in no download from this page: the copy of the database holds no pictures, and a picture leaves the device only from its place on the Location page, after you look at it.</p>
-<p>Choose <strong>Download</strong> and read the question. Its title names the choice: <strong>Download the database without locations?</strong>, <strong>Download the database with approximate locations?</strong>, or <strong>Download the database with exact locations?</strong>. It says what the file holds: everything in the device's database, which is the events, radar readings, and air quality readings it recorded, its deployments, its watch log and setup history, and any comments. It says what location the file carries and what it doesn't, and that the file holds no pictures or video, and no passwords or tokens. The part of those words that changes with your choice is in bold. It ends by saying that the device makes a copy first, so the download can take a few minutes to start. Nothing is asked of the device until you choose <strong>Download</strong> in the question; <strong>Cancel</strong> closes it.</p>
+<p>The <strong>Download your data</strong> card is the first thing on the page, and only an administrator sees it. It saves a copy of the device's database on the computer or phone you're using. Nothing is uploaded, and the page works the same whether or not <strong>Share data</strong> is on. The card shows the <strong>Database size</strong>, a control headed <strong>Location in this copy</strong> that sets which location the copy carries, the closed section <strong>What this copy holds</strong>, a box <strong>Include reference pictures</strong> with the number of <a href="../location/#reference-pictures">reference pictures</a> the device stores, such as <strong>Include reference pictures (4 stored)</strong>, and one <strong>Download</strong> button. The box is off whenever the page opens. It is off and greyed, with "No reference picture is stored on this device." under it, when the device stores none. The copy holds pictures only when you tick the box and include them, one at a time, as <a href="#include-reference-pictures">Include reference pictures</a> describes. Otherwise the copy holds no pictures, and a picture leaves the device only from its place on the Location page, after you look at it.</p>
+<p><img alt="The Download your data card on a phone: the choice of location, the closed What this copy holds section, the box Include reference pictures (4 stored), ticked, with the line &quot;You choose the pictures, and look at each one, after you press Download.&quot;, and Download" src="../../assets/images/sharing-download-pictures.png" width="300" /></p>
+<p>Choose <strong>Download</strong> and read the question. Its title names the choice: <strong>Download the database without locations?</strong>, <strong>Download the database with approximate locations?</strong>, or <strong>Download the database with exact locations?</strong>. It says what the file holds: everything in the device's database, which is the events, radar readings, and air quality readings it recorded, its deployments, its watch log and setup history, and any comments. It says what location the file carries and what it doesn't, and that the file holds no pictures or video, and no passwords or tokens. With pictures included, it names how many in the title and says "no video" instead, and a paragraph says what the pictures are. The part of those words that changes with your choice is in bold. It ends by saying that the device makes a copy first, so the download can take a few minutes to start. Nothing is asked of the device until you choose <strong>Download</strong> in the question; <strong>Cancel</strong> closes it.</p>
 <p>The device then makes a consistent copy of the database, so the download starts after a wait, which can take a few minutes for a large database, and the card says so. The copy needs free space about the size of the database, as the <a href="../../ui/database/#download-the-database">Data export</a> page's download does. If the device can't make the copy, the browser has already left the Sharing page and shows a plain text page with the reason instead of a file: go back to the Sharing page, and reload it before you try again. Once a download has started, <strong>Download</strong> and the control stay off until you reload the page, so that a second copy isn't started by mistake while the first is still being made. On a phone joined to the unit's hotspot, see <a href="../wifi-hotspot/#phones">Phones</a> for how downloads save.</p>
 <h3 id="choose-the-location-in-the-copy">Choose the location in the copy<a class="headerlink" href="#choose-the-location-in-the-copy" title="Permanent link">&para;</a></h3>
 <p>The database on the device stores each place's location rounded to about 1 km (0.6 mi), or no location for a place that has none. The control sets what a copy carries, and the device's database is never changed by it. The control starts at <strong>An approximate location</strong>, at the fourth of its five sizes, whenever the page opens, so a copy you take without choosing anything holds the database as it is.</p>
@@ -2730,6 +2753,59 @@
 <p>Under the sizes, a made-up street grid shows what a circle of the chosen size takes in: "A made-up street grid, to show the size. About 280 homes fit in a circle 0.42 mi (680 m) across." The count is of the grid drawn there, not of real homes.</p>
 <h4 id="what-this-copy-holds">What this copy holds<a class="headerlink" href="#what-this-copy-holds" title="Permanent link">&para;</a></h4>
 <p>The closed section <strong>What this copy holds</strong> shows, once you open it, what the file would hold for the choice, so you can look before you download. Its first line says it in a sentence, such as "Each place's location rounded to about 1 km (0.6 mi), as the database stores it." Under it are the rows for up to three places, the one in use first, and "and 4 more places" for the rest: the <code>deployment</code> table's <code>survey_id</code>, <code>lat</code>, <code>lon</code>, and <code>location_precision</code>, and the table the copy adds. The place in use is there even when it has no location: its <code>deployment</code> rows show with their location empty, and the added table has no row for it. The <code>deployment</code> rows are the database's own, so a place that was given its location after it started can show more than one row, each with the location it was stored with. The section asks the device again when you change the choice while it is open, and nothing in it is saved or sent.</p>
+<h3 id="include-reference-pictures">Include reference pictures<a class="headerlink" href="#include-reference-pictures" title="Permanent link">&para;</a></h3>
+<p>A reference picture is two stills of a camera's view, one plain and one with Frigate's zone outlines. Each shows your street and whoever was in view, so a picture leaves the device only after you look at it. Tick <strong>Include reference pictures</strong> under the location control, then choose <strong>Download</strong>. A review opens first, in place of the question.</p>
+<p><img alt="The review on a computer, titled &quot;Choose the pictures that leave the device with this download&quot;: the line about the street, a place's heading, two rows of pictures, the first closed with a warning icon for a person and the second opened, showing both views of a stand-in picture with the box &quot;Include this picture. I have looked at both views.&quot; ticked, and below them &quot;1 of 4 included&quot;, Close, and Continue" src="../../assets/images/sharing-pictures-review.png" /></p>
+<p>The review lists every picture the device stores, one closed row each, grouped by place. A group's heading is the place's description, or its id when the place has none. The groups run in the order of their newest picture, and the newest picture is first inside a group. A row's heading shows the camera, the time, why the picture was taken, a warning icon when Frigate was tracking a person, and <strong>Included</strong> once you tick it.</p>
+<p>To include a picture:</p>
+<ol>
+<li>Open its row. The mark's line, both views at the full width of the dialog, and a note about a restart show.</li>
+<li>Look at both views. They are two separate pictures from the camera, taken a moment apart, so someone can be in one and not the other.</li>
+<li>Tick <strong>Include this picture. I have looked at both views.</strong> The box can't be ticked until both views have loaded. If a view doesn't load, the box stays off: close the review and open it again.</li>
+</ol>
+<p>Each row is opened and ticked by hand because the tick is the only step between a stored picture and its leaving the device. No picture starts ticked, not even one with a person in it, and no control ticks several at once. A closed row loads no picture, so a device with many pictures loads only the ones you open. Closing the review, or opening it again, clears every tick.</p>
+<p>A line says how many are included, such as "1 of 4 included". <strong>Continue</strong> is off while it is 0. Choose it, and the question follows, with its title naming the count of pictures. Nothing leaves the device until you choose <strong>Download</strong> in that question.</p>
+<p>For a copy with an approximate location or none, the review says, above the list:</p>
+<blockquote>
+<p>These pictures show the street. Whoever has them may be able to tell where the unit is, whatever location the copy carries.</p>
+</blockquote>
+<p>A picture's data file holds the place's exact location only in a copy with exact locations. In a copy with an approximate location or none, its <code>location</code> is empty, but the pictures themselves still show the street.</p>
+<p>The archive then holds a folder, <code>reference-pictures</code>, and the database. The folder has four files for each picture you included, named as in <a href="../cameras/#take-a-reference-picture">the zip of one picture</a>: <code>&lt;name&gt;_clean.jpg</code>, <code>&lt;name&gt;_zones.jpg</code>, <code>&lt;name&gt;.json</code>, and <code>&lt;name&gt;_zones.svg</code>. The archive's name ends <code>-with-pictures</code>, and the database inside keeps its name:</p>
+<table>
+<thead>
+<tr>
+<th>Copy</th>
+<th>The file</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No location</td>
+<td><code>&lt;hostname&gt;_&lt;time&gt;_tmdb-no-locations-with-pictures.tar.gz</code></td>
+</tr>
+<tr>
+<td>An approximate location</td>
+<td><code>&lt;hostname&gt;_&lt;time&gt;_tmdb-approximate-locations-with-pictures.tar.gz</code></td>
+</tr>
+<tr>
+<td>The exact location</td>
+<td><code>&lt;hostname&gt;_&lt;time&gt;_tmdb-exact-locations-with-pictures.tar.gz</code></td>
+</tr>
+</tbody>
+</table>
+<p>The audit log records the download with how many pictures it held, and never which. A picture that is in a copy you saved stays on the device too; delete it on the <a href="../location/#delete-a-picture">Location page</a> when you no longer need it there.</p>
+<details class="info">
+<summary>When the device refuses, or the pictures are gone</summary>
+<p>The device prepares the chosen pictures for an hour. Deleting a picture or a place removes every picture waiting for a download at once, so a download that was waiting needs to be started again. The card shows the device's message and starts nothing when:</p>
+<ul>
+<li>A picture you included is gone: "A picture you included is no longer on the device. Reload the page and choose again."</li>
+<li>There is too little free space: "There isn't enough free space on the device to prepare the pictures for this download."</li>
+<li>Two pictures would have the same file name: "Two of the pictures you included would have the same file name. Leave one of them out."</li>
+<li>Node-RED on the device is older than the control app, as during a software update: "The download wasn't started. Node-RED on this device is older than the control app and can't add pictures. Finish the software update, or download without pictures."</li>
+</ul>
+<p>If the hour passes, or the control app restarts, before the browser fetches the file, the browser shows a plain text page: "The reference pictures for this download are no longer waiting on the device. Start the download again from the Sharing page."</p>
+<p>If a picture or place is deleted, or the hour ends, while the device is still making the copy, the browser reports a failed download instead. Start the download again.</p>
+</details>
 <h3 id="what-the-copy-adds">What the copy adds<a class="headerlink" href="#what-the-copy-adds" title="Permanent link">&para;</a></h3>
 <p>A copy with an approximate or an exact location is the database as it is, with two more things in it, one table and one view:</p>
 <table>
@@ -2832,7 +2908,7 @@
 <p>For Traffic Monitor's server, the page requires you to read the notice, and to tick <strong>I've read the notice</strong>, when a save turns <strong>Share data</strong> on, switches to Traffic Monitor's server, or adds a choice under a notice that has changed. A save that only keeps or turns off choices never requires it. When the notice changes, the device keeps sharing as you set it, and, while <strong>Share data</strong> is on, the page offers <strong>I've read the notice</strong> until someone ticks it and saves. Ticking it and choosing <strong>Save</strong> records your choices under the new version, and the Status page stops asking. A choice you add after the change waits for you to read it.</p>
 <div class="admonition info">
 <p class="admonition-title">The exact location is for you to give or keep</p>
-<p>The database stores the location rounded, and the <strong>Download the database</strong> button on the <a href="../../ui/database/#download-the-database">Data export</a> page saves it as it is, so that file carries the rounded location only. The download on this page carries what you choose under <strong>Location in this copy</strong>: no location, an area that holds the device, or the exact location, which is in a copy only when you choose it. The exact location leaves the device only under <strong>Share the exact location</strong>, or in what you save yourself: the copy of the database from <a href="#choose-the-location-in-the-copy"><strong>Download your data</strong></a> with <strong>The exact location</strong> chosen, or the file from <a href="../location/#export-the-exact-locations"><strong>Export exact locations</strong></a> on the Location page. You give those yourself, and nothing is sent.</p>
+<p>The database stores the location rounded, and the <strong>Download the database</strong> button on the <a href="../../ui/database/#download-the-database">Data export</a> page saves it as it is, so that file carries the rounded location only. The download on this page carries what you choose under <strong>Location in this copy</strong>: no location, an area that holds the device, or the exact location, which is in a copy only when you choose it. The exact location leaves the device only under <strong>Share the exact location</strong>, or in what you save yourself: the copy of the database from <a href="#choose-the-location-in-the-copy"><strong>Download your data</strong></a> with <strong>The exact location</strong> chosen, or the file from <a href="../location/#export-the-exact-locations"><strong>Export exact locations</strong></a> on the Location page. You give those yourself, and nothing is sent. The pictures you <a href="#include-reference-pictures">include in a copy</a> show the street whatever location the copy carries.</p>
 </div>
 <h2 id="what-the-server-already-has">What the server already has<a class="headerlink" href="#what-the-server-already-has" title="Permanent link">&para;</a></h2>
 <p>Turning a choice off stops the device sending. What the server already received stays there. To ask for it to be deleted, use the email address in the notice (for Traffic Monitor's server) or ask the operator of your own server.</p>

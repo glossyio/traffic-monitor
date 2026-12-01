@@ -51,7 +51,7 @@ Node-RED's `config.yml` holds the device's exact location. Keep the copy where o
 ## What these copies leave out
 
 - The accounts, the places and their exact locations, and the choices you made on the Sharing page are in the control app's own database. It has no download, so a new install sets them up again. An update's restore point holds a copy of that database on the device.
-- Kept pictures leave the device one at a time, from their place on the [Location page](https://docs.trafficmonitor.ai/dev/use/location/#download-one-picture).
+- Kept pictures leave the device one at a time, from their place on the [Location page](https://docs.trafficmonitor.ai/dev/use/location/#download-one-picture), or with a database copy from the Sharing page. That copy holds only the pictures you [included](https://docs.trafficmonitor.ai/dev/use/sharing/#include-reference-pictures), so it isn't a backup of them.
 - The models Frigate runs are downloaded one at a time on the [Detection page](https://docs.trafficmonitor.ai/dev/use/detection/#download-a-model).
 - Frigate's recordings and snapshots are in `/opt/traffic-monitor/frigate/storage/`. Copy them from there with `sudo` if you want to keep them; they can be large.
 

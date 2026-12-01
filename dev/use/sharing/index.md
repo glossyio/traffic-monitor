@@ -4,9 +4,9 @@ A Traffic Monitor shares nothing until an administrator turns it on. The control
 
 ## Download your data
 
-The **Download your data** card is the first thing on the page, and only an administrator sees it. It saves a copy of the device's database on the computer or phone you're using. Nothing is uploaded, and the page works the same whether or not **Share data** is on. The card shows the **Database size**, a control headed **Location in this copy** that sets which location the copy carries, the closed section **What this copy holds**, and one **Download** button. When the device stores [reference pictures](https://docs.trafficmonitor.ai/dev/use/location/#reference-pictures), the card also shows how many as **Reference pictures stored**, with the line "They aren't part of this download. Download or delete them under each place on the Location page." The pictures are in no download from this page: the copy of the database holds no pictures, and a picture leaves the device only from its place on the Location page, after you look at it.
+The **Download your data** card is the first thing on the page, and only an administrator sees it. It saves a copy of the device's database on the computer or phone you're using. Nothing is uploaded, and the page works the same whether or not **Share data** is on. The card shows the **Database size**, a control headed **Location in this copy** that sets which location the copy carries, the closed section **What this copy holds**, a box **Include reference pictures** with the number of [reference pictures](https://docs.trafficmonitor.ai/dev/use/location/#reference-pictures) the device stores, such as **Include reference pictures (4 stored)**, and one **Download** button. The box is off whenever the page opens. It is off and greyed, with "No reference picture is stored on this device." under it, when the device stores none. The copy holds pictures only when you tick the box and include them, one at a time, as [Include reference pictures](#include-reference-pictures) describes. Otherwise the copy holds no pictures, and a picture leaves the device only from its place on the Location page, after you look at it.
 
-Choose **Download** and read the question. Its title names the choice: **Download the database without locations?**, **Download the database with approximate locations?**, or **Download the database with exact locations?**. It says what the file holds: everything in the device's database, which is the events, radar readings, and air quality readings it recorded, its deployments, its watch log and setup history, and any comments. It says what location the file carries and what it doesn't, and that the file holds no pictures or video, and no passwords or tokens. The part of those words that changes with your choice is in bold. It ends by saying that the device makes a copy first, so the download can take a few minutes to start. Nothing is asked of the device until you choose **Download** in the question; **Cancel** closes it.
+Choose **Download** and read the question. Its title names the choice: **Download the database without locations?**, **Download the database with approximate locations?**, or **Download the database with exact locations?**. It says what the file holds: everything in the device's database, which is the events, radar readings, and air quality readings it recorded, its deployments, its watch log and setup history, and any comments. It says what location the file carries and what it doesn't, and that the file holds no pictures or video, and no passwords or tokens. With pictures included, it names how many in the title and says "no video" instead, and a paragraph says what the pictures are. The part of those words that changes with your choice is in bold. It ends by saying that the device makes a copy first, so the download can take a few minutes to start. Nothing is asked of the device until you choose **Download** in the question; **Cancel** closes it.
 
 The device then makes a consistent copy of the database, so the download starts after a wait, which can take a few minutes for a large database, and the card says so. The copy needs free space about the size of the database, as the [Data export](https://docs.trafficmonitor.ai/dev/ui/database/#download-the-database) page's download does. If the device can't make the copy, the browser has already left the Sharing page and shows a plain text page with the reason instead of a file: go back to the Sharing page, and reload it before you try again. Once a download has started, **Download** and the control stay off until you reload the page, so that a second copy isn't started by mistake while the first is still being made. On a phone joined to the unit's hotspot, see [Phones](https://docs.trafficmonitor.ai/dev/use/wifi-hotspot/#phones) for how downloads save.
 
@@ -43,6 +43,51 @@ Under the sizes, a made-up street grid shows what a circle of the chosen size ta
 #### What this copy holds
 
 The closed section **What this copy holds** shows, once you open it, what the file would hold for the choice, so you can look before you download. Its first line says it in a sentence, such as "Each place's location rounded to about 1 km (0.6 mi), as the database stores it." Under it are the rows for up to three places, the one in use first, and "and 4 more places" for the rest: the `deployment` table's `survey_id`, `lat`, `lon`, and `location_precision`, and the table the copy adds. The place in use is there even when it has no location: its `deployment` rows show with their location empty, and the added table has no row for it. The `deployment` rows are the database's own, so a place that was given its location after it started can show more than one row, each with the location it was stored with. The section asks the device again when you change the choice while it is open, and nothing in it is saved or sent.
+
+### Include reference pictures
+
+A reference picture is two stills of a camera's view, one plain and one with Frigate's zone outlines. Each shows your street and whoever was in view, so a picture leaves the device only after you look at it. Tick **Include reference pictures** under the location control, then choose **Download**. A review opens first, in place of the question.
+
+The review lists every picture the device stores, one closed row each, grouped by place. A group's heading is the place's description, or its id when the place has none. The groups run in the order of their newest picture, and the newest picture is first inside a group. A row's heading shows the camera, the time, why the picture was taken, a warning icon when Frigate was tracking a person, and **Included** once you tick it.
+
+To include a picture:
+
+1. Open its row. The mark's line, both views at the full width of the dialog, and a note about a restart show.
+1. Look at both views. They are two separate pictures from the camera, taken a moment apart, so someone can be in one and not the other.
+1. Tick **Include this picture. I have looked at both views.** The box can't be ticked until both views have loaded. If a view doesn't load, the box stays off: close the review and open it again.
+
+Each row is opened and ticked by hand because the tick is the only step between a stored picture and its leaving the device. No picture starts ticked, not even one with a person in it, and no control ticks several at once. A closed row loads no picture, so a device with many pictures loads only the ones you open. Closing the review, or opening it again, clears every tick.
+
+A line says how many are included, such as "1 of 4 included". **Continue** is off while it is 0. Choose it, and the question follows, with its title naming the count of pictures. Nothing leaves the device until you choose **Download** in that question.
+
+For a copy with an approximate location or none, the review says, above the list:
+
+> These pictures show the street. Whoever has them may be able to tell where the unit is, whatever location the copy carries.
+
+A picture's data file holds the place's exact location only in a copy with exact locations. In a copy with an approximate location or none, its `location` is empty, but the pictures themselves still show the street.
+
+The archive then holds a folder, `reference-pictures`, and the database. The folder has four files for each picture you included, named as in [the zip of one picture](https://docs.trafficmonitor.ai/dev/use/cameras/#take-a-reference-picture): `<name>_clean.jpg`, `<name>_zones.jpg`, `<name>.json`, and `<name>_zones.svg`. The archive's name ends `-with-pictures`, and the database inside keeps its name:
+
+| Copy                    | The file                                                            |
+| ----------------------- | ------------------------------------------------------------------- |
+| No location             | `<hostname>_<time>_tmdb-no-locations-with-pictures.tar.gz`          |
+| An approximate location | `<hostname>_<time>_tmdb-approximate-locations-with-pictures.tar.gz` |
+| The exact location      | `<hostname>_<time>_tmdb-exact-locations-with-pictures.tar.gz`       |
+
+The audit log records the download with how many pictures it held, and never which. A picture that is in a copy you saved stays on the device too; delete it on the [Location page](https://docs.trafficmonitor.ai/dev/use/location/#delete-a-picture) when you no longer need it there.
+
+When the device refuses, or the pictures are gone
+
+The device prepares the chosen pictures for an hour. Deleting a picture or a place removes every picture waiting for a download at once, so a download that was waiting needs to be started again. The card shows the device's message and starts nothing when:
+
+- A picture you included is gone: "A picture you included is no longer on the device. Reload the page and choose again."
+- There is too little free space: "There isn't enough free space on the device to prepare the pictures for this download."
+- Two pictures would have the same file name: "Two of the pictures you included would have the same file name. Leave one of them out."
+- Node-RED on the device is older than the control app, as during a software update: "The download wasn't started. Node-RED on this device is older than the control app and can't add pictures. Finish the software update, or download without pictures."
+
+If the hour passes, or the control app restarts, before the browser fetches the file, the browser shows a plain text page: "The reference pictures for this download are no longer waiting on the device. Start the download again from the Sharing page."
+
+If a picture or place is deleted, or the hour ends, while the device is still making the copy, the browser reports a failed download instead. Start the download again.
 
 ### What the copy adds
 
@@ -116,7 +161,7 @@ For Traffic Monitor's server, the page requires you to read the notice, and to t
 
 The exact location is for you to give or keep
 
-The database stores the location rounded, and the **Download the database** button on the [Data export](https://docs.trafficmonitor.ai/dev/ui/database/#download-the-database) page saves it as it is, so that file carries the rounded location only. The download on this page carries what you choose under **Location in this copy**: no location, an area that holds the device, or the exact location, which is in a copy only when you choose it. The exact location leaves the device only under **Share the exact location**, or in what you save yourself: the copy of the database from [**Download your data**](#choose-the-location-in-the-copy) with **The exact location** chosen, or the file from [**Export exact locations**](https://docs.trafficmonitor.ai/dev/use/location/#export-the-exact-locations) on the Location page. You give those yourself, and nothing is sent.
+The database stores the location rounded, and the **Download the database** button on the [Data export](https://docs.trafficmonitor.ai/dev/ui/database/#download-the-database) page saves it as it is, so that file carries the rounded location only. The download on this page carries what you choose under **Location in this copy**: no location, an area that holds the device, or the exact location, which is in a copy only when you choose it. The exact location leaves the device only under **Share the exact location**, or in what you save yourself: the copy of the database from [**Download your data**](#choose-the-location-in-the-copy) with **The exact location** chosen, or the file from [**Export exact locations**](https://docs.trafficmonitor.ai/dev/use/location/#export-the-exact-locations) on the Location page. You give those yourself, and nothing is sent. The pictures you [include in a copy](#include-reference-pictures) show the street whatever location the copy carries.
 
 ## What the server already has
 
