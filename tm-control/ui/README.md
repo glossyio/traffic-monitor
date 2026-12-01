@@ -96,7 +96,8 @@ from an existing lockfile without trouble, so the image still builds and tests t
   `pictures.ts`. The
   Mounting page (`MountingPage.vue`) is the place in use's mounting, with the
   heading dial (`HeadingDial.vue`), the side view (`MountSideView.vue`), and the lengths in feet or metres
-  (`lengths.ts`). Its `coordinates.ts` shows coordinates,
+  (`lengths.ts`); a radar's section adds its aim (`RadarAim.vue`), with the road from above (`RoadTopView.vue`) and the
+  aim's sentences in `radarAim.ts`. Its `coordinates.ts` shows coordinates,
   checks a pasted pair (`parsePair`) before the form sends it, and measures how far a correction moves a point
   (`distanceKm`). It never rounds: the API sends the stored coordinates already rounded, and its answer wins over the
   form's check. `heading.ts` is the compass rule (`compassPoint`, `pointCentre`, `facing`, `headingChoices`) and
@@ -1927,9 +1928,12 @@ after the line "Takes <camera>'s heading, height, and tilt."
   changed, an `in_force` and `differs` false, the sentence and its button give way to "Saved. The radar has confirmed
   the new angles." (the maintainer's choice, 2026-11-30, rather than "Saved." alone, so the line that said "hasn't
   confirmed" visibly resolves). That reads the answer's `differs`, which the API worked out against the file's pair; the
-  browser compares nothing. A radar whose firmware reports no angles has `differs` null and can't confirm this way, so
-  its result stays until the form changes, and its read-back's note says why. A range sentence and a deployment's
-  sentence stay as they were.
+  browser compares nothing. A radar that gave fewer than both angles has `differs` null, which the API counts as
+  confirmed once it answers, but which can't say the angles are the new ones: when every such radar has an `in_force`
+  and none `differs`, the sentence and its button give way to "Saved." alone, and the read-back says what the radar
+  reported (as built; the review notes had left this result waiting until the form changed, which it never would).
+  Only a **Check again** answer can end the wait: any change to the form clears the whole result, as for every save,
+  and a dry run is sent only after a change. A range sentence and a deployment's sentence stay as they were.
 - What is sent. Every radar's item carries all eleven every time, following or not: the angle, the street's six, the
   tick, `cosine_typed`, and the two typed angles, which are `null` while "Worked out from the angle" is chosen. A field
   nobody touched is sent as loaded, as the lengths are, and the street's lengths go in metres. A camera's item and an
@@ -1980,6 +1984,32 @@ change to one in the API would change the field's meaning, and so the sentence, 
 
 The words are the maintainer's: a choice he has made is marked as his, and every other sentence above is a proposal
 awaiting his read.
+
+As built: the radar's part is its own component, `RadarAim.vue`, because the page would otherwise have reached about
+1,300 lines; the page keeps the form, what is sent, the dry run, Save, and the lines above it, and the part shows the
+form and emits what was typed or chosen, as the dial does. The sentences are functions in `radarAim.ts`, which formats
+the answered numbers (one decimal, a sign read for "raises" or "lowers", a length in both units) and works none out. The
+lines above Save sit inside Save's block, under its one rule, so they read as part of the save. Whether steep shows is
+`aim.steep` alone, so the tests give the answer's word on steep at any angle and assume no threshold. The entry chunk
+is 807.39 kB (263.63 kB gzipped), up from 784.01 kB (256.54 kB) with the road from above built and not yet used.
+
+The radar's part was checked in fake mode at 375 px and 1280 px wide: an angle with no street, the street with the
+drawing (a pole, two lanes inbound and one outbound), a steep angle (the tripod), lanes outside the beam with neither
+advice, typed angles, the line above Save after a change and on first load (an angle written into the fake's
+`config.yml` by hand), a save the radar confirmed, and the read-back with `TM_CONTROL_FAKE_RADAR` `late` (the result
+waits, the read-back differs, and **Check again** leaves both), `silent` (no answer, and the 60 m note, since the radar
+never said its model), and `no_angles` (the note, and a save that ends at "Saved.").
+
+- The lane counts' labels, "Inbound lanes (coming toward the unit)" and "Outbound lanes (going away from it)", were cut
+  short at 375 px, because Vuetify's group label is one line with an ellipsis. They are the group's `label` slot now,
+  with Vuetify's `text-wrap` class, and wrap onto a second line.
+- The lines above Save first had a rule of their own over Save's, two rules where the sketch has one. They are inside
+  Save's block now, under its rule.
+- Looked at and kept: the street's panel spans the column at 1280 px while its fields stay 20 rem, as the Location
+  page's panels do; the neutral notes' **Check again** sits at the top right and the sentence wraps beside it, as
+  **Try again** does; a long result ("Saved. The radar hasn't confirmed ...") wraps under Save, with its **Check again**
+  under it; and with one lane outside, the direction with no stretch drops its last sentence, and while typed its line,
+  so "Outbound (going away from the unit)" stands alone.
 
 Defaults rejected for the radar's aim:
 
