@@ -14,7 +14,7 @@ tmsetup_frigate_mqtt_password: mqtt_pass
 tmsetup_detectors:
   edgetpu_usb:
     dev_path: /dev/bus/usb
-    check_exists: lsusb | grep -i 1a6e:089a
+    check_exists: lsusb | grep -iE '1a6e:089a|18d1:9302'
     frigate_type: edgetpu
     frigate_device: usb
     exists: false
@@ -46,12 +46,9 @@ tmsetup_radar_paths:
   - /dev/ttyACM2
   - /dev/ttyACM3
 
-tmsetup_default_hevc_device: '/dev/media3'
-
 tmsetup_thingsboard_server: 'tb.server.com'
 tmsetup_thingsboard_protocol: 'https'
 tmsetup_thingsboard_port: '443'
-tmsetup_thingsboard_api_key: ''
 
 tmsetup_latitude: ''
 tmsetup_longitude: ''
@@ -64,11 +61,17 @@ tmsetup_tmp_dir: ~/.tmsetup
 tmsetup_reboot_touch_file: "{{ tmsetup_tmpdir }}/reboot-required"
 
 tmsetup_bool_plate_recognizer: false
+# Creates an MQTT broker login in node-red-tm.env if it has none (tmsetup.sh -C mqtt_lan).
+# The login is what opens port 1883 to the network; see tasks/mqtt_broker.yml.
+tmsetup_bool_mqtt_lan: false
 
 tmsetup_homepage_font: 'Helvetica'
 tmsetup_homepage_colors:
   background: '#0C1120'
   header_text: '#3a82ff'
   body_text: '#f8fafc'
-  link_hover_text: '#8895a7S'
+  link_hover_text: '#8895a7'
+
+# Two-letter Wi-Fi country (tmsetup.sh -w). Empty: keep the device's, or set US when it has none.
+tmsetup_wifi_country: ''
 ...

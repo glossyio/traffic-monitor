@@ -1,0 +1,96 @@
+"""The tm-control web app: the FastAPI app behind nginx on 127.0.0.1:8090 (`tm-control serve`)."""
+
+import threading
+
+from fastapi import FastAPI, Request
+
+from tm_control import fake, modules
+from tm_control.adapters import systemd
+from tm_control.adapters.nodered import NodeRed, config_file_path
+from tm_control.core.auth import Backoff, DownloadGrants, NodeRedToken, Sessions
+from tm_control.core.checks import Context, StatusCache
+from tm_control.core.csrf import CsrfMiddleware
+from tm_control.core.drain import DrainMiddleware
+from tm_control.core.errors import install_error_handlers
+from tm_control.core.jobs import FakeJobRunner, JobRunner
+from tm_control.core.manifest import load_manifest
+from tm_control.core.secrets import NAMES, FakeSecrets, Secrets
+from tm_control.core.settings import Settings
+from tm_control.core.state import State
+from tm_control.modules.detection.inventory import MODEL_FILE_MAX
+from tm_control.modules.location import reconcile
+from tm_control.modules.location.reconcile import backup_dir
+from tm_control.modules.setup.eula import load_eula
+
+API_PREFIX = "/api/v1"
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """Build the app. A bad state, secret, manifest, or EULA fails it at startup, not on the first request."""
+    settings = settings or Settings.from_env()
+    settings.state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    state = State(settings.state_dir / "state.sqlite")
+    state.migrate()
+    if settings.fake:
+        secrets = FakeSecrets()
+    else:
+        secrets = Secrets(settings.secrets_dir)
+        for name in NAMES:
+            secrets.read(name)
+    manifest = load_manifest(settings.manifest_path)
+    eula = load_eula(settings.eula_path)
+
+    # The interactive docs only in fake mode; `app.openapi()` works either way.
+    app = FastAPI(
+        title="tm-control",
+        version=manifest.tm_version,
+        openapi_url=f"{API_PREFIX}/openapi.json" if settings.fake else None,
+        docs_url=f"{API_PREFIX}/docs" if settings.fake else None,
+        redoc_url=None,
+    )
+    app.state.settings = settings
+    app.state.state = state
+    app.state.secrets = secrets
+    app.state.manifest = manifest
+    app.state.eula = eula
+    app.state.sessions = Sessions(secrets.session_key)
+    app.state.nr_token = NodeRedToken(secrets.node_red_token_key)
+    app.state.login_backoff = Backoff()
+    app.state.claim_backoff = Backoff()  # wrong setup codes, per IP; kept apart so neither holds up the other
+    app.state.download_grants = DownloadGrants()  # one-time /storefiles links for a browser that drops the cookie
+    app.state.fake_clock = fake.FakeClock() if settings.fake else None
+    app.state.fake_network = fake.FakeNetwork() if settings.fake else None
+    app.state.jobs = FakeJobRunner(settings, state) if settings.fake else JobRunner(settings, state, systemd)
+    # The Location module's: Node-RED's config.yml, its /tm-internal/ endpoints, and the lock reconcile runs under.
+    # The internal token was read above on a device (a missing one fails startup); FakeSecrets always has one.
+    # Fake mode seeds the file and runs a fake Node-RED over it, with no tmdb backups to import.
+    app.state.config_path = config_file_path(settings, manifest)
+    if settings.fake:
+        fake.seed_config(settings)
+        app.state.nodered = fake.FakeNodeRed(app.state.config_path)
+        app.state.backup_dir = fake.backup_dir(settings)
+    else:
+        app.state.nodered = NodeRed(secrets.node_red_internal_token)
+        app.state.backup_dir = backup_dir(manifest)
+    app.state.reconcile_lock = threading.Lock()
+    check_groups = fake.status_groups() if settings.fake else [g for m in modules.MODULES for g in m.check_groups]
+    # Each report reconciles the places first (decision 5), so the Location check reads the result.
+    app.state.status = StatusCache(
+        check_groups,
+        lambda: Context(app.state.settings, app.state.manifest, app.state.secrets, app.state.state),
+        prepare=lambda: reconcile.for_status_report(app.state),
+    )
+    install_error_handlers(app)
+    app.add_middleware(CsrfMiddleware)
+    # Added last, so it is outside the cross-site check and its 403 on an upload is drained as well.
+    app.add_middleware(DrainMiddleware, prefix=f"{API_PREFIX}/models/upload/", bound=MODEL_FILE_MAX + 1024 * 1024)
+
+    @app.get(f"{API_PREFIX}/health")
+    def health(request: Request):
+        return {"status": "ok", "version": request.app.state.manifest.tm_version}
+
+    for module in modules.MODULES:
+        app.include_router(module.router, prefix=API_PREFIX)
+        if module.root_router is not None:
+            app.include_router(module.root_router)
+    return app

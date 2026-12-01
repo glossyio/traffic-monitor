@@ -1,0 +1,5604 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "tm-control",
+    "version": "0.7.1-test"
+  },
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "summary": "Health",
+        "operationId": "health_api_v1_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/download-link": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Download Link",
+        "description": "A link to /storefiles?files=<files> that passes the login check once without the cookie.\n\nFor browsers that hand a download to a helper without the cookie (Android's sign-in window). It works once, for\n600 seconds, from this browser's address, for these files only.",
+        "operationId": "download_link_api_v1_auth_download_link_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DownloadLinkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadLink"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/verify": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Verify",
+        "description": "nginx's auth_request: may this browser have X-Original-URI, which needs X-TM-Required-Role?\n\nOnly nginx's internal /_auth locations call verify, and only they set X-TM-Required-Role (viewer or admin);\nnginx refuses the path from the network and clears the header on /api/. Any other call gets 404 and no identity.\n401 with X-TM-Redirect sends the browser to /setup, /login?next=..., /welcome (an admin, while a new license\nagreement waits), or /waiting (a viewer, meanwhile). 403 is forbidden.\n200 carries X-TM-User, X-TM-Role, X-TM-Frigate-Secret, and for admins X-TM-NR-Token.\nWithout a session, a good download link (POST /download-link) passes once: 200 with X-TM-User and X-TM-Role only,\nno other secret and no cookie. A login redirect's next= leaves the link's token out.",
+        "operationId": "verify_api_v1_auth_verify_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Login",
+        "operationId": "login_api_v1_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Credentials"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Logout",
+        "operationId": "logout_api_v1_auth_logout_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout-everywhere": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Logout Everywhere",
+        "description": "End every session of the current user, in every browser, including this one.",
+        "operationId": "logout_everywhere_api_v1_auth_logout_everywhere_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/session": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Session",
+        "description": "What the UI needs to pick a page. Never 401: without a session, user is null.",
+        "operationId": "session_api_v1_auth_session_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/setup/status": {
+      "get": {
+        "tags": [
+          "setup"
+        ],
+        "summary": "Status",
+        "description": "Also the device's home-page theme, so the setup and login pages use its colors before anyone logs in, and, when\nthe page came over the hotspot (nginx sets X-TM-Hotspot to exactly 1), the name an iPhone can open outside it.",
+        "operationId": "status_api_v1_setup_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/setup/eula": {
+      "get": {
+        "tags": [
+          "setup"
+        ],
+        "summary": "Eula",
+        "operationId": "eula_api_v1_setup_eula_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/setup/claim": {
+      "post": {
+        "tags": [
+          "setup"
+        ],
+        "summary": "Claim",
+        "description": "Create the first admin with the setup code tmsetup printed, accept the EULA for them, and log them in.",
+        "operationId": "claim_api_v1_setup_claim_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Claim"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/setup/eula/accept": {
+      "post": {
+        "tags": [
+          "setup"
+        ],
+        "summary": "Accept Eula",
+        "description": "An admin accepts a new EULA version for the device, which lets everyone back into the apps.",
+        "operationId": "accept_eula_api_v1_setup_eula_accept_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EulaAcceptance"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account": {
+      "get": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Account",
+        "operationId": "account_api_v1_account_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/password": {
+      "post": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Change Password",
+        "description": "Change one's own password. Ends the user's other sessions; this browser gets a new cookie and stays in.",
+        "operationId": "change_password_api_v1_account_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users": {
+      "get": {
+        "tags": [
+          "account"
+        ],
+        "summary": "List Users",
+        "operationId": "list_users_api_v1_users_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Create User",
+        "operationId": "create_user_api_v1_users_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewUser"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/{user_id}": {
+      "delete": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Delete User",
+        "operationId": "delete_user_api_v1_users__user_id__delete",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/{user_id}/password": {
+      "post": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Reset Password",
+        "description": "Set another user's password and end their sessions. Admins change their own on the account page, which asks\nfor the current password, so a session left open can't be used to take the account over.",
+        "operationId": "reset_password_api_v1_users__user_id__password_post",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "User Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPassword"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{job_id}": {
+      "get": {
+        "tags": [
+          "jobs"
+        ],
+        "summary": "Get Job",
+        "operationId": "get_job_api_v1_jobs__job_id__get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/secrets": {
+      "get": {
+        "tags": [
+          "secrets"
+        ],
+        "summary": "Get Secrets",
+        "operationId": "get_secrets_api_v1_secrets_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecretsState"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/secrets/{name}": {
+      "post": {
+        "tags": [
+          "secrets"
+        ],
+        "summary": "Set Secret",
+        "description": "Start the job that writes the secret and restarts what reads it.",
+        "operationId": "set_secret_api_v1_secrets__name__post",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "title": "Name"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecretValue"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "secrets"
+        ],
+        "summary": "Remove Secret",
+        "description": "Start the job that empties the secret's file and restarts what reads it. For one not set, the job still writes\nthe empty value and its env lines and restarts the units.",
+        "operationId": "remove_secret_api_v1_secrets__name__delete",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/models": {
+      "get": {
+        "tags": [
+          "models"
+        ],
+        "summary": "Get Models",
+        "operationId": "get_models_api_v1_models_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelsState"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/models/upload/{filename}": {
+      "put": {
+        "tags": [
+          "models"
+        ],
+        "summary": "Upload File",
+        "description": "Stream the body into model_cache as a model file, a sidecar (<model>.json), or an archive. `:path` lets a name\nwith a slash reach the name check, which refuses it.",
+        "operationId": "upload_file_api_v1_models_upload__filename__put",
+        "parameters": [
+          {
+            "name": "filename",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Filename"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/models/{name}/sidecar": {
+      "post": {
+        "tags": [
+          "models"
+        ],
+        "summary": "Write Sidecar",
+        "description": "Write <name>.json for a model file that has none, for the device's detector.",
+        "operationId": "write_sidecar_api_v1_models__name__sidecar_post",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SidecarForm"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/models/{name}/package": {
+      "get": {
+        "tags": [
+          "models"
+        ],
+        "summary": "Download Package",
+        "description": "The model's file, its sidecar, and SHA256SUMS in a zip, as an attachment named <name>.zip: only for a model\nwith both halves, which a default never has. GET /models/{name}/file sends any model's file alone.",
+        "operationId": "download_package_api_v1_models__name__package_get",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The package",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/models/{name}/file": {
+      "get": {
+        "tags": [
+          "models"
+        ],
+        "summary": "Download File",
+        "description": "The model's file alone, as an attachment under its own name, whether or not it has a sidecar: the download for\na model with none to package, such as a default, or a file whose details were never filled in.",
+        "operationId": "download_file_api_v1_models__name__file_get",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The model file",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/models/{name}": {
+      "delete": {
+        "tags": [
+          "models"
+        ],
+        "summary": "Delete Model",
+        "description": "Remove the model's file and its sidecar, whichever are there, unless Frigate runs it or it's a default.\nWhat runs is Frigate's answer, or config.yml's when Frigate doesn't answer; when neither can say, nothing is\nremoved.",
+        "operationId": "delete_model_api_v1_models__name__delete",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/models/default/use": {
+      "post": {
+        "tags": [
+          "models"
+        ],
+        "summary": "Use Default",
+        "description": "Put back what the installer gives this device: its Coral model for an edgetpu detector, and otherwise no\n`model:` section, so Frigate runs its own default. Declared before /{name}/use, so `default` names no model.",
+        "operationId": "use_default_api_v1_models_default_use_post",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UseQueued"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/models/{name}/use": {
+      "post": {
+        "tags": [
+          "models"
+        ],
+        "summary": "Use Model",
+        "description": "Make Frigate run a model in model_cache that has its file and sidecar and is built for the device's detector.\nA default's file (the installer's, or Frigate's own) is the default, as POST /models/default/use puts it back. The\nrunning model may be used again: Frigate just restarts.",
+        "operationId": "use_model_api_v1_models__name__use_post",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UseQueued"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/surveys": {
+      "get": {
+        "tags": [
+          "location"
+        ],
+        "summary": "List Places",
+        "description": "The places, after the store and config.yml are brought into step. Node-RED not answering isn't an error here:\nthe places are listed with no counts and `nodered` false.",
+        "operationId": "list_places_api_v1_surveys_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlacesState"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "location"
+        ],
+        "summary": "Create Place",
+        "description": "Plan a place.",
+        "operationId": "create_place_api_v1_surveys_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SurveyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/surveys/precision": {
+      "put": {
+        "tags": [
+          "location"
+        ],
+        "summary": "Set Precision",
+        "description": "Write database_precision into config.yml (Node-RED re-rounds the open rows to a coarser one), and with\nround_stored also lower every row already stored.",
+        "operationId": "set_precision_api_v1_surveys_precision_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrecisionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlacesState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/surveys/import": {
+      "post": {
+        "tags": [
+          "location"
+        ],
+        "summary": "Import Places",
+        "description": "Check a CSV of planned places (description,lat,lon, then a column per sensor holding its bearing) and, unless\ndry_run, create them all, or none when any line is refused (422 with the problems in detail).",
+        "operationId": "import_places_api_v1_surveys_import_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/surveys/{survey_id}": {
+      "patch": {
+        "tags": [
+          "location"
+        ],
+        "summary": "Edit Place",
+        "description": "Edit a planned place (409 not_planned for one in use or used: correct those instead).",
+        "operationId": "edit_place_api_v1_surveys__survey_id__patch",
+        "parameters": [
+          {
+            "name": "survey_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Survey Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SurveyIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "location"
+        ],
+        "summary": "Delete Place",
+        "description": "Delete a place and its corrections (409 in_use for the place in use). Node-RED's rows keep its id.",
+        "operationId": "delete_place_api_v1_surveys__survey_id__delete",
+        "parameters": [
+          {
+            "name": "survey_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Survey Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/surveys/{survey_id}/deploy": {
+      "post": {
+        "tags": [
+          "location"
+        ],
+        "summary": "Deploy Place",
+        "description": "Put the place in use: its id, point, and each enabled sensor's bearing into config.yml (a sensor the body leaves\nout takes the place's stored bearing, else the file's), then wait for Node-RED to start the deployments.\n\nNode-RED not answering isn't an error: the file is written, and `reloaded` is false.",
+        "operationId": "deploy_place_api_v1_surveys__survey_id__deploy_post",
+        "parameters": [
+          {
+            "name": "survey_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Survey Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeployIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeployOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/surveys/{survey_id}/deployments": {
+      "get": {
+        "tags": [
+          "location"
+        ],
+        "summary": "Place Deployments",
+        "description": "The place's deployments, oldest first.",
+        "operationId": "place_deployments_api_v1_surveys__survey_id__deployments_get",
+        "parameters": [
+          {
+            "name": "survey_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Survey Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/surveys/{survey_id}/events": {
+      "get": {
+        "tags": [
+          "location"
+        ],
+        "summary": "Place Events",
+        "description": "How many events the place's deployments recorded, and when the first and last began.",
+        "operationId": "place_events_api_v1_surveys__survey_id__events_get",
+        "parameters": [
+          {
+            "name": "survey_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Survey Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/surveys/{survey_id}/location": {
+      "post": {
+        "tags": [
+          "location"
+        ],
+        "summary": "Correct Location",
+        "description": "Correct where a used or in-use place was: the store (with a correction row), config.yml for the place in use,\nand Node-RED's rows, re-rounded to the precision each was stored at. A 502 means the store and the file changed\nand the rows didn't; correcting again with the same pair re-rounds them.",
+        "operationId": "correct_location_api_v1_surveys__survey_id__location_post",
+        "parameters": [
+          {
+            "name": "survey_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Survey Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocationCorrection"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/surveys/{survey_id}/deployments/{deployment_id}/bearing": {
+      "post": {
+        "tags": [
+          "location"
+        ],
+        "summary": "Correct Bearing",
+        "description": "Correct which way one deployment's sensor faced. For an open deployment of the place in use, the place's bearing\nand config.yml's change too, after Node-RED's row, so Node-RED doesn't start a new deployment. Refused (502) while\nNode-RED doesn't answer (decision 12).",
+        "operationId": "correct_bearing_api_v1_surveys__survey_id__deployments__deployment_id__bearing_post",
+        "parameters": [
+          {
+            "name": "survey_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Survey Id"
+            }
+          },
+          {
+            "name": "deployment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Deployment Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BearingCorrection"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cameras": {
+      "get": {
+        "tags": [
+          "cameras"
+        ],
+        "summary": "List Cameras",
+        "operationId": "list_cameras_api_v1_cameras_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CamerasState"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "cameras"
+        ],
+        "summary": "Add Camera",
+        "description": "Add an entry under a new neutral name for a Frigate camera that no entry points at.",
+        "operationId": "add_camera_api_v1_cameras_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CameraAdd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CamerasState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cameras/{name}": {
+      "put": {
+        "tags": [
+          "cameras"
+        ],
+        "summary": "Set Camera",
+        "description": "Set an entry's record, radar, and plates settings. Frigate isn't asked: these don't depend on it.",
+        "operationId": "set_camera_api_v1_cameras__name__put",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CameraSettings"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CamerasState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "cameras"
+        ],
+        "summary": "Remove Camera",
+        "description": "Remove an entry whose Frigate camera is gone, or that duplicates an earlier entry's.",
+        "operationId": "remove_camera_api_v1_cameras__name__delete",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CamerasState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cameras/{name}/frigate-camera": {
+      "post": {
+        "tags": [
+          "cameras"
+        ],
+        "summary": "Point Camera",
+        "description": "Point an entry whose Frigate camera is gone at a Frigate camera no entry points at. Nothing else changes.",
+        "operationId": "point_camera_api_v1_cameras__name__frigate_camera_post",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CameraPoint"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CamerasState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cameras/{name}/neutral-name": {
+      "post": {
+        "tags": [
+          "cameras"
+        ],
+        "summary": "Neutral Name",
+        "description": "Re-key an entry to a new neutral name, and move its bearings in every place to the new name.",
+        "operationId": "neutral_name_api_v1_cameras__name__neutral_name_post",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CamerasState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cameras/{name}/frigate-detection": {
+      "put": {
+        "tags": [
+          "cameras"
+        ],
+        "summary": "Set Detection",
+        "description": "Turn Frigate's object detection on or off for an entry's camera, with Frigate's live switch (no restart; Frigate\nkeeps it). config.yml isn't changed.",
+        "operationId": "set_detection_api_v1_cameras__name__frigate_detection_put",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CameraDetection"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CamerasState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/status": {
+      "get": {
+        "tags": [
+          "status"
+        ],
+        "summary": "Status",
+        "operationId": "status_api_v1_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/status/rescan": {
+      "post": {
+        "tags": [
+          "status"
+        ],
+        "summary": "Rescan",
+        "operationId": "rescan_api_v1_status_rescan_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/services": {
+      "get": {
+        "tags": [
+          "services"
+        ],
+        "summary": "Services",
+        "operationId": "services_api_v1_services_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Service"
+                  },
+                  "type": "array",
+                  "title": "Response Services Api V1 Services Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/services/{unit}/restart": {
+      "post": {
+        "tags": [
+          "services"
+        ],
+        "summary": "Restart",
+        "operationId": "restart_api_v1_services__unit__restart_post",
+        "parameters": [
+          {
+            "name": "unit",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Unit"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestartQueued"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/network": {
+      "get": {
+        "tags": [
+          "network"
+        ],
+        "summary": "Get Network",
+        "operationId": "get_network_api_v1_network_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkState"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/network/hotspot/password": {
+      "get": {
+        "tags": [
+          "network"
+        ],
+        "summary": "Get Hotspot Password",
+        "operationId": "get_hotspot_password_api_v1_network_hotspot_password_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HotspotPassword"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/network/hotspot": {
+      "post": {
+        "tags": [
+          "network"
+        ],
+        "summary": "Change Hotspot",
+        "description": "Start the job that applies the change to the hotspot. A value that breaks its rule is refused before any job.",
+        "operationId": "change_hotspot_api_v1_network_hotspot_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HotspotChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStarted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/network/join": {
+      "get": {
+        "tags": [
+          "network"
+        ],
+        "summary": "Get Join",
+        "description": "The join to show, from the job's state file and its unit; runs no nmcli.",
+        "operationId": "get_join_api_v1_network_join_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/JoinState"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Join Api V1 Network Join Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/network/wifi": {
+      "get": {
+        "tags": [
+          "network"
+        ],
+        "summary": "Get Wifi",
+        "operationId": "get_wifi_api_v1_network_wifi_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WifiNetworks"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/network/wifi/scan": {
+      "post": {
+        "tags": [
+          "network"
+        ],
+        "summary": "Scan Wifi",
+        "description": "Start a scan (Refresh). A radio known to be missing or off is refused before any job; one that can't be read\nis left to the job.",
+        "operationId": "scan_wifi_api_v1_network_wifi_scan_post",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStarted"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/network/wifi/forget": {
+      "post": {
+        "tags": [
+          "network"
+        ],
+        "summary": "Forget Wifi",
+        "operationId": "forget_wifi_api_v1_network_wifi_forget_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStarted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/network/wifi/order": {
+      "post": {
+        "tags": [
+          "network"
+        ],
+        "summary": "Order Wifi",
+        "description": "Set the order the unit tries its saved networks in. It must name exactly the ones that join by themselves.",
+        "operationId": "order_wifi_api_v1_network_wifi_order_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStarted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/network/wifi/join": {
+      "post": {
+        "tags": [
+          "network"
+        ],
+        "summary": "Join Wifi",
+        "description": "Start the join job: test the network, then count down to the switch. Everything that can be known now is\nchecked first, in this order, so a refusal starts no job. The password goes to the job and nowhere else.",
+        "operationId": "join_wifi_api_v1_network_wifi_join_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStarted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/network/wifi/join/switch": {
+      "post": {
+        "tags": [
+          "network"
+        ],
+        "summary": "Switch Join",
+        "description": "End the countdown early: the join switches at once.",
+        "operationId": "switch_join_api_v1_network_wifi_join_switch_post",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStarted"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/network/wifi/join/cancel": {
+      "post": {
+        "tags": [
+          "network"
+        ],
+        "summary": "Cancel Join",
+        "description": "Cancel a test or a countdown, or dismiss what a finished or interrupted join left. Not while it switches.",
+        "operationId": "cancel_join_api_v1_network_wifi_join_cancel_post",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStarted"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/system/device": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Device",
+        "operationId": "device_api_v1_system_device_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/system/info": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Info",
+        "operationId": "info_api_v1_system_info_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/system/diagnostics": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Diagnostics Text",
+        "description": "The diagnostics text as a download, with every secret redacted.",
+        "operationId": "diagnostics_text_api_v1_system_diagnostics_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/system/reboot": {
+      "post": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Reboot",
+        "operationId": "reboot_api_v1_system_reboot_post",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PowerQueued"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/system/power-off": {
+      "post": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Power Off",
+        "operationId": "power_off_api_v1_system_power_off_post",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PowerQueued"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/system/password": {
+      "post": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Set System Password",
+        "description": "Start the job that sets the installing user's Linux password; the UI polls GET /jobs/{id} for the outcome.",
+        "operationId": "set_system_password_api_v1_system_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SystemPassword"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/time": {
+      "get": {
+        "tags": [
+          "time"
+        ],
+        "summary": "Time State",
+        "operationId": "time_state_api_v1_time_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeState"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "time"
+        ],
+        "summary": "Change",
+        "description": "The time (with what NTP needs for it), then an NTP toggle, then the time zone, whose change restarts the\ncontainers.",
+        "operationId": "change_api_v1_time_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimeChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/time/timezones": {
+      "get": {
+        "tags": [
+          "time"
+        ],
+        "summary": "Timezones",
+        "operationId": "timezones_api_v1_time_timezones_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array",
+                  "title": "Response Timezones Api V1 Time Timezones Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Bearing": {
+        "properties": {
+          "sensor_type": {
+            "type": "string",
+            "title": "Sensor Type"
+          },
+          "sensor_name": {
+            "type": "string",
+            "title": "Sensor Name"
+          },
+          "bearing": {
+            "type": "string",
+            "title": "Bearing"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sensor_type",
+          "sensor_name",
+          "bearing"
+        ],
+        "title": "Bearing"
+      },
+      "BearingCorrection": {
+        "properties": {
+          "bearing": {
+            "type": "string",
+            "maxLength": 16,
+            "title": "Bearing"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "bearing"
+        ],
+        "title": "BearingCorrection"
+      },
+      "CameraAdd": {
+        "properties": {
+          "frigate_camera": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Frigate Camera"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "camera_radar": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Camera Radar"
+          },
+          "plate_recognizer": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate Recognizer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "frigate_camera",
+          "enabled"
+        ],
+        "title": "CameraAdd"
+      },
+      "CameraDetection": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "CameraDetection"
+      },
+      "CameraIssue": {
+        "properties": {
+          "level": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warn"
+            ],
+            "title": "Level"
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "not_paired",
+              "duplicate",
+              "gone",
+              "camera_off",
+              "capture_off",
+              "detect_off",
+              "zones",
+              "radar"
+            ],
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "level",
+          "code"
+        ],
+        "title": "CameraIssue",
+        "description": "Something the Status page's camera checks report about this row, as the check rates it. The page words it."
+      },
+      "CameraPoint": {
+        "properties": {
+          "to": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "To"
+          }
+        },
+        "type": "object",
+        "required": [
+          "to"
+        ],
+        "title": "CameraPoint"
+      },
+      "CameraRadar": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "in_config": {
+            "type": "boolean",
+            "title": "In Config"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "port_open": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Port Open"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "in_config",
+          "enabled",
+          "port_open"
+        ],
+        "title": "CameraRadar"
+      },
+      "CameraRow": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "frigate_camera": {
+            "type": "string",
+            "title": "Frigate Camera"
+          },
+          "in_frigate": {
+            "type": "string",
+            "enum": [
+              "on",
+              "off",
+              "absent",
+              "unknown"
+            ],
+            "title": "In Frigate"
+          },
+          "detect": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detect"
+          },
+          "neutral": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Neutral"
+          },
+          "duplicate_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duplicate Of"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "camera_radar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Camera Radar"
+          },
+          "plate_recognizer": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate Recognizer"
+          },
+          "zones_missing": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zones Missing"
+          },
+          "zones_off": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zones Off"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/CameraIssue"
+            },
+            "type": "array",
+            "title": "Issues",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "frigate_camera",
+          "in_frigate",
+          "detect",
+          "neutral",
+          "duplicate_of",
+          "enabled",
+          "camera_radar",
+          "plate_recognizer",
+          "zones_missing",
+          "zones_off"
+        ],
+        "title": "CameraRow"
+      },
+      "CameraSettings": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "camera_radar": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Camera Radar"
+          },
+          "plate_recognizer": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate Recognizer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "CameraSettings"
+      },
+      "CamerasState": {
+        "properties": {
+          "frigate": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "down",
+              "safe_mode"
+            ],
+            "title": "Frigate"
+          },
+          "plates": {
+            "type": "boolean",
+            "title": "Plates"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/CameraRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "radars": {
+            "items": {
+              "$ref": "#/components/schemas/CameraRadar"
+            },
+            "type": "array",
+            "title": "Radars"
+          }
+        },
+        "type": "object",
+        "required": [
+          "frigate",
+          "plates",
+          "rows",
+          "radars"
+        ],
+        "title": "CamerasState"
+      },
+      "Check": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "warn",
+              "error",
+              "unknown"
+            ],
+            "title": "Status"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "fix": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Fix"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "status",
+          "detail"
+        ],
+        "title": "Check"
+      },
+      "Claim": {
+        "properties": {
+          "setup_code": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Setup Code"
+          },
+          "username": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Username"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 1024,
+            "title": "Password"
+          },
+          "eula_version": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Eula Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "setup_code",
+          "username",
+          "password",
+          "eula_version"
+        ],
+        "title": "Claim"
+      },
+      "Credentials": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Username"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 1024,
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "Credentials"
+      },
+      "DeployIn": {
+        "properties": {
+          "bearings": {
+            "items": {
+              "$ref": "#/components/schemas/Bearing"
+            },
+            "type": "array",
+            "maxItems": 32,
+            "title": "Bearings"
+          }
+        },
+        "type": "object",
+        "title": "DeployIn"
+      },
+      "DeployOut": {
+        "properties": {
+          "deployed_at": {
+            "type": "integer",
+            "title": "Deployed At"
+          },
+          "reloaded": {
+            "type": "boolean",
+            "title": "Reloaded"
+          },
+          "deployments": {
+            "items": {
+              "$ref": "#/components/schemas/DeploymentOut"
+            },
+            "type": "array",
+            "title": "Deployments"
+          }
+        },
+        "type": "object",
+        "required": [
+          "deployed_at",
+          "reloaded",
+          "deployments"
+        ],
+        "title": "DeployOut"
+      },
+      "DeploymentOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "started": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started"
+          },
+          "ended": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "bearing": {
+            "type": "string",
+            "title": "Bearing"
+          },
+          "sensor_type": {
+            "type": "string",
+            "title": "Sensor Type"
+          },
+          "sensor_name": {
+            "type": "string",
+            "title": "Sensor Name"
+          },
+          "location_precision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Precision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "started",
+          "ended",
+          "lat",
+          "lon",
+          "bearing",
+          "sensor_type",
+          "sensor_name",
+          "location_precision"
+        ],
+        "title": "DeploymentOut"
+      },
+      "DeploymentsOut": {
+        "properties": {
+          "deployments": {
+            "items": {
+              "$ref": "#/components/schemas/DeploymentOut"
+            },
+            "type": "array",
+            "title": "Deployments"
+          }
+        },
+        "type": "object",
+        "required": [
+          "deployments"
+        ],
+        "title": "DeploymentsOut"
+      },
+      "Disk": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "used": {
+            "type": "integer",
+            "title": "Used"
+          },
+          "free": {
+            "type": "integer",
+            "title": "Free"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "total",
+          "used",
+          "free"
+        ],
+        "title": "Disk"
+      },
+      "DownloadLink": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "DownloadLink"
+      },
+      "DownloadLinkRequest": {
+        "properties": {
+          "files": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Files"
+          }
+        },
+        "type": "object",
+        "required": [
+          "files"
+        ],
+        "title": "DownloadLinkRequest"
+      },
+      "EulaAcceptance": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "title": "EulaAcceptance"
+      },
+      "EventsOut": {
+        "properties": {
+          "event_count": {
+            "type": "integer",
+            "title": "Event Count"
+          },
+          "first_event": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Event"
+          },
+          "last_event": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Event"
+          }
+        },
+        "type": "object",
+        "required": [
+          "event_count",
+          "first_event",
+          "last_event"
+        ],
+        "title": "EventsOut"
+      },
+      "Fix": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "restart",
+              "rescan",
+              "link",
+              "hint"
+            ],
+            "title": "Kind"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "href": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Href"
+          },
+          "external": {
+            "type": "boolean",
+            "title": "External",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "text"
+        ],
+        "title": "Fix",
+        "description": "What the UI offers for a check that isn't ok: restart a unit, check again, open a page, or a hint to read."
+      },
+      "ForgetRequest": {
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Uuid"
+          }
+        },
+        "type": "object",
+        "required": [
+          "uuid"
+        ],
+        "title": "ForgetRequest"
+      },
+      "Group": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/Check"
+            },
+            "type": "array",
+            "title": "Checks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "checks"
+        ],
+        "title": "Group"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HotspotChange": {
+        "properties": {
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
+          },
+          "hidden": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden"
+          }
+        },
+        "type": "object",
+        "title": "HotspotChange"
+      },
+      "HotspotPassword": {
+        "properties": {
+          "password": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "title": "HotspotPassword"
+      },
+      "HotspotState": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "hidden": {
+            "type": "boolean",
+            "title": "Hidden"
+          },
+          "security": {
+            "type": "string",
+            "enum": [
+              "wpa2",
+              "none",
+              "other"
+            ],
+            "title": "Security"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "active",
+          "name",
+          "hidden",
+          "security",
+          "address"
+        ],
+        "title": "HotspotState"
+      },
+      "ImportIn": {
+        "properties": {
+          "csv": {
+            "type": "string",
+            "maxLength": 65536,
+            "title": "Csv"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "csv"
+        ],
+        "title": "ImportIn"
+      },
+      "ImportOut": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ImportRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/ImportProblem"
+            },
+            "type": "array",
+            "title": "Errors"
+          },
+          "created": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Created"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rows",
+          "errors",
+          "created"
+        ],
+        "title": "ImportOut"
+      },
+      "ImportProblem": {
+        "properties": {
+          "line": {
+            "type": "integer",
+            "title": "Line"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "line",
+          "message"
+        ],
+        "title": "ImportProblem"
+      },
+      "ImportRow": {
+        "properties": {
+          "line": {
+            "type": "integer",
+            "title": "Line"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "bearings": {
+            "items": {
+              "$ref": "#/components/schemas/Bearing"
+            },
+            "type": "array",
+            "title": "Bearings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "line",
+          "description",
+          "lat",
+          "lon",
+          "bearings"
+        ],
+        "title": "ImportRow"
+      },
+      "Job": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "requested_at": {
+            "type": "string",
+            "title": "Requested At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "log": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Log"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "status",
+          "requested_at",
+          "finished_at",
+          "log"
+        ],
+        "title": "Job"
+      },
+      "JobStarted": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "JobStarted"
+      },
+      "JoinRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Name"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "JoinRequest"
+      },
+      "JoinState": {
+        "properties": {
+          "stage": {
+            "type": "string",
+            "enum": [
+              "testing",
+              "countdown",
+              "switching",
+              "joined",
+              "failed",
+              "cancelled",
+              "switch_failed",
+              "interrupted"
+            ],
+            "title": "Stage"
+          },
+          "network": {
+            "type": "string",
+            "title": "Network"
+          },
+          "saved": {
+            "type": "boolean",
+            "title": "Saved"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          },
+          "joined": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Joined"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "not_in_range",
+                  "not_joined",
+                  "no_address",
+                  "busy",
+                  "error"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "internet": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "reachable",
+                  "not_reachable",
+                  "sign_in_page"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Internet"
+          },
+          "seconds_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds Left"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stage",
+          "network",
+          "saved",
+          "before",
+          "joined",
+          "reason",
+          "address",
+          "internet",
+          "seconds_left",
+          "finished_at"
+        ],
+        "title": "JoinState"
+      },
+      "LabelsOut": {
+        "properties": {
+          "recognised": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recognised"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "frigate",
+                  "sidecar",
+                  "labels_file"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "tracked": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tracked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recognised",
+          "source",
+          "tracked"
+        ],
+        "title": "LabelsOut"
+      },
+      "Link": {
+        "properties": {
+          "connected": {
+            "type": "boolean",
+            "title": "Connected"
+          },
+          "mac": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mac"
+          },
+          "addresses": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Addresses"
+          },
+          "gateway": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gateway"
+          },
+          "dns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Dns"
+          }
+        },
+        "type": "object",
+        "required": [
+          "connected",
+          "mac",
+          "addresses",
+          "gateway",
+          "dns"
+        ],
+        "title": "Link"
+      },
+      "LocationCorrection": {
+        "properties": {
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lat",
+          "lon"
+        ],
+        "title": "LocationCorrection"
+      },
+      "Memory": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "available": {
+            "type": "integer",
+            "title": "Available"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "available"
+        ],
+        "title": "Memory"
+      },
+      "ModelFileOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sha256"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "size",
+          "sha256"
+        ],
+        "title": "ModelFileOut"
+      },
+      "ModelOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "frigate_plus",
+              "local",
+              "installer_default",
+              "frigate_default"
+            ],
+            "title": "Kind"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "trained_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trained At"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          },
+          "detectors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Detectors"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/ModelFileOut"
+            },
+            "type": "array",
+            "title": "Files"
+          },
+          "complete": {
+            "type": "boolean",
+            "title": "Complete"
+          },
+          "running": {
+            "type": "boolean",
+            "title": "Running"
+          },
+          "usable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usable"
+          },
+          "deletable": {
+            "type": "boolean",
+            "title": "Deletable"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "labels": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Labels"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "kind",
+          "title",
+          "trained_at",
+          "type",
+          "detectors",
+          "width",
+          "height",
+          "files",
+          "complete",
+          "running",
+          "usable",
+          "deletable",
+          "problem",
+          "labels"
+        ],
+        "title": "ModelOut"
+      },
+      "ModelsState": {
+        "properties": {
+          "detector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detector"
+          },
+          "frigate_answers": {
+            "type": "boolean",
+            "title": "Frigate Answers"
+          },
+          "frigate_safe_mode": {
+            "type": "boolean",
+            "title": "Frigate Safe Mode"
+          },
+          "default": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "installer_default",
+                  "frigate_default"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default"
+          },
+          "running": {
+            "$ref": "#/components/schemas/RunningOut"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelOut"
+            },
+            "type": "array",
+            "title": "Models"
+          },
+          "labels": {
+            "$ref": "#/components/schemas/LabelsOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detector",
+          "frigate_answers",
+          "frigate_safe_mode",
+          "default",
+          "running",
+          "models",
+          "labels"
+        ],
+        "title": "ModelsState"
+      },
+      "Nearby": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "signal": {
+            "type": "integer",
+            "title": "Signal"
+          },
+          "security": {
+            "type": "string",
+            "enum": [
+              "password",
+              "wpa3",
+              "enterprise",
+              "open",
+              "other"
+            ],
+            "title": "Security"
+          },
+          "saved": {
+            "type": "boolean",
+            "title": "Saved"
+          },
+          "in_use": {
+            "type": "boolean",
+            "title": "In Use"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "signal",
+          "security",
+          "saved",
+          "in_use"
+        ],
+        "title": "Nearby"
+      },
+      "NetworkState": {
+        "properties": {
+          "hostname": {
+            "type": "string",
+            "title": "Hostname"
+          },
+          "local_name": {
+            "type": "string",
+            "title": "Local Name"
+          },
+          "readable": {
+            "type": "boolean",
+            "title": "Readable"
+          },
+          "ethernet": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Link"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wifi": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Wifi"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "internet": {
+            "type": "string",
+            "enum": [
+              "reachable",
+              "not_reachable",
+              "sign_in_page",
+              "unknown"
+            ],
+            "title": "Internet"
+          },
+          "hotspot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HotspotState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "hostname",
+          "local_name",
+          "readable",
+          "ethernet",
+          "wifi",
+          "internet",
+          "hotspot"
+        ],
+        "title": "NetworkState"
+      },
+      "NewPassword": {
+        "properties": {
+          "new_password": {
+            "type": "string",
+            "maxLength": 1024,
+            "title": "New Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "new_password"
+        ],
+        "title": "NewPassword"
+      },
+      "NewUser": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Username"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 1024,
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "NewUser"
+      },
+      "Ntp": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "synchronized": {
+            "type": "boolean",
+            "title": "Synchronized"
+          },
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "synchronized",
+          "available"
+        ],
+        "title": "Ntp"
+      },
+      "OrderRequest": {
+        "properties": {
+          "uuids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "title": "Uuids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "uuids"
+        ],
+        "title": "OrderRequest"
+      },
+      "PasswordChange": {
+        "properties": {
+          "current_password": {
+            "type": "string",
+            "maxLength": 1024,
+            "title": "Current Password"
+          },
+          "new_password": {
+            "type": "string",
+            "maxLength": 1024,
+            "title": "New Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "title": "PasswordChange"
+      },
+      "PlacesState": {
+        "properties": {
+          "precision": {
+            "type": "string",
+            "enum": [
+              "none",
+              "1",
+              "2"
+            ],
+            "title": "Precision"
+          },
+          "in_use": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "In Use"
+          },
+          "sensors": {
+            "items": {
+              "$ref": "#/components/schemas/Bearing"
+            },
+            "type": "array",
+            "title": "Sensors"
+          },
+          "sharing": {
+            "type": "string",
+            "enum": [
+              "data",
+              "none"
+            ],
+            "title": "Sharing"
+          },
+          "surveys": {
+            "items": {
+              "$ref": "#/components/schemas/SurveyOut"
+            },
+            "type": "array",
+            "title": "Surveys"
+          },
+          "unassigned": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Unassigned"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reconcile": {
+            "type": "string",
+            "enum": [
+              "done",
+              "waiting_nodered",
+              "config_unreadable"
+            ],
+            "title": "Reconcile"
+          },
+          "nodered": {
+            "type": "boolean",
+            "title": "Nodered"
+          }
+        },
+        "type": "object",
+        "required": [
+          "precision",
+          "in_use",
+          "sensors",
+          "sharing",
+          "surveys",
+          "unassigned",
+          "reconcile",
+          "nodered"
+        ],
+        "title": "PlacesState"
+      },
+      "PowerQueued": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "reboot",
+              "power_off"
+            ],
+            "title": "Action"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "title": "PowerQueued"
+      },
+      "PrecisionIn": {
+        "properties": {
+          "precision": {
+            "type": "string",
+            "enum": [
+              "none",
+              "1",
+              "2"
+            ],
+            "title": "Precision"
+          },
+          "round_stored": {
+            "type": "boolean",
+            "title": "Round Stored",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "precision"
+        ],
+        "title": "PrecisionIn"
+      },
+      "Report": {
+        "properties": {
+          "generated_at": {
+            "type": "string",
+            "title": "Generated At"
+          },
+          "summary": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "enum": [
+                "ok",
+                "warn",
+                "error",
+                "unknown"
+              ]
+            },
+            "type": "object",
+            "title": "Summary"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/Group"
+            },
+            "type": "array",
+            "title": "Groups"
+          }
+        },
+        "type": "object",
+        "required": [
+          "generated_at",
+          "summary",
+          "groups"
+        ],
+        "title": "Report"
+      },
+      "RestartQueued": {
+        "properties": {
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "unit"
+        ],
+        "title": "RestartQueued"
+      },
+      "RunningOut": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "frigate_plus",
+                  "local",
+                  "installer_default",
+                  "frigate_default"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "frigate",
+                  "config_file"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "kind",
+          "source"
+        ],
+        "title": "RunningOut"
+      },
+      "Saved": {
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "title": "Uuid"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "in_use": {
+            "type": "boolean",
+            "title": "In Use"
+          },
+          "automatic": {
+            "type": "boolean",
+            "title": "Automatic"
+          },
+          "hidden": {
+            "type": "boolean",
+            "title": "Hidden"
+          },
+          "in_range": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "In Range"
+          },
+          "could_not_join": {
+            "type": "boolean",
+            "title": "Could Not Join"
+          }
+        },
+        "type": "object",
+        "required": [
+          "uuid",
+          "name",
+          "in_use",
+          "automatic",
+          "hidden",
+          "in_range",
+          "could_not_join"
+        ],
+        "title": "Saved"
+      },
+      "SecretState": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "set": {
+            "type": "boolean",
+            "title": "Set"
+          },
+          "ends_with": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends With"
+          },
+          "restarts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Restarts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "title",
+          "set",
+          "ends_with",
+          "restarts"
+        ],
+        "title": "SecretState"
+      },
+      "SecretValue": {
+        "properties": {
+          "value": {
+            "type": "string",
+            "maxLength": 1024,
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value"
+        ],
+        "title": "SecretValue"
+      },
+      "SecretsState": {
+        "properties": {
+          "secrets": {
+            "items": {
+              "$ref": "#/components/schemas/SecretState"
+            },
+            "type": "array",
+            "title": "Secrets"
+          }
+        },
+        "type": "object",
+        "required": [
+          "secrets"
+        ],
+        "title": "SecretsState"
+      },
+      "Service": {
+        "properties": {
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "active_state": {
+            "type": "string",
+            "title": "Active State"
+          },
+          "sub_state": {
+            "type": "string",
+            "title": "Sub State"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "restarts": {
+            "type": "integer",
+            "title": "Restarts"
+          },
+          "restartable": {
+            "type": "boolean",
+            "title": "Restartable"
+          }
+        },
+        "type": "object",
+        "required": [
+          "unit",
+          "title",
+          "active_state",
+          "sub_state",
+          "since",
+          "restarts",
+          "restartable"
+        ],
+        "title": "Service"
+      },
+      "SidecarForm": {
+        "properties": {
+          "model_type": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Model Type"
+          },
+          "width": {
+            "type": "integer",
+            "maximum": 8192.0,
+            "minimum": 1.0,
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "maximum": 8192.0,
+            "minimum": 1.0,
+            "title": "Height"
+          },
+          "input_tensor": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Input Tensor"
+          },
+          "input_pixel_format": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Input Pixel Format"
+          },
+          "input_dtype": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Dtype"
+          },
+          "labels": {
+            "items": {
+              "type": "string",
+              "maxLength": 64,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Labels"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model_type",
+          "width",
+          "height",
+          "input_tensor",
+          "input_pixel_format",
+          "labels"
+        ],
+        "title": "SidecarForm",
+        "description": "What Frigate needs to know about a model file: Frigate checks the values when the model is used."
+      },
+      "SurveyIn": {
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "bearings": {
+            "items": {
+              "$ref": "#/components/schemas/Bearing"
+            },
+            "type": "array",
+            "maxItems": 32,
+            "title": "Bearings"
+          }
+        },
+        "type": "object",
+        "title": "SurveyIn"
+      },
+      "SurveyOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          },
+          "bearings": {
+            "items": {
+              "$ref": "#/components/schemas/Bearing"
+            },
+            "type": "array",
+            "title": "Bearings"
+          },
+          "stored_lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stored Lat"
+          },
+          "stored_lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stored Lon"
+          },
+          "first_used": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Used"
+          },
+          "last_used": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used"
+          },
+          "open_count": {
+            "type": "integer",
+            "title": "Open Count"
+          },
+          "deployment_count": {
+            "type": "integer",
+            "title": "Deployment Count"
+          },
+          "imported": {
+            "type": "boolean",
+            "title": "Imported"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "description",
+          "lat",
+          "lon",
+          "status",
+          "source",
+          "created_at",
+          "updated_at",
+          "bearings",
+          "stored_lat",
+          "stored_lon",
+          "first_used",
+          "last_used",
+          "open_count",
+          "deployment_count",
+          "imported"
+        ],
+        "title": "SurveyOut"
+      },
+      "SystemInfo": {
+        "properties": {
+          "hostname": {
+            "type": "string",
+            "title": "Hostname"
+          },
+          "serial": {
+            "type": "string",
+            "title": "Serial"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "os": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Os"
+          },
+          "kernel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kernel"
+          },
+          "uptime_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uptime Seconds"
+          },
+          "memory": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Memory"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "disks": {
+            "items": {
+              "$ref": "#/components/schemas/Disk"
+            },
+            "type": "array",
+            "title": "Disks"
+          },
+          "tm": {
+            "$ref": "#/components/schemas/TmInstall"
+          },
+          "components": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Components"
+          },
+          "soc_temperature_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Soc Temperature C"
+          },
+          "throttled": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Throttled"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "hostname",
+          "serial",
+          "model",
+          "os",
+          "kernel",
+          "uptime_seconds",
+          "memory",
+          "disks",
+          "tm",
+          "components",
+          "soc_temperature_c",
+          "throttled"
+        ],
+        "title": "SystemInfo"
+      },
+      "SystemPassword": {
+        "properties": {
+          "password": {
+            "type": "string",
+            "maxLength": 1024,
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "title": "SystemPassword"
+      },
+      "Throttled": {
+        "properties": {
+          "raw": {
+            "type": "string",
+            "title": "Raw"
+          },
+          "now": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "under-voltage",
+                "frequency-capped",
+                "throttled",
+                "soft-temperature-limit"
+              ]
+            },
+            "type": "array",
+            "title": "Now"
+          },
+          "since_boot": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "under-voltage",
+                "frequency-capped",
+                "throttled",
+                "soft-temperature-limit"
+              ]
+            },
+            "type": "array",
+            "title": "Since Boot"
+          }
+        },
+        "type": "object",
+        "required": [
+          "raw",
+          "now",
+          "since_boot"
+        ],
+        "title": "Throttled"
+      },
+      "TimeChange": {
+        "properties": {
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          },
+          "ntp": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ntp"
+          },
+          "time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time"
+          }
+        },
+        "type": "object",
+        "title": "TimeChange"
+      },
+      "TimeResult": {
+        "properties": {
+          "device_time": {
+            "type": "string",
+            "title": "Device Time"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
+          "ntp": {
+            "$ref": "#/components/schemas/Ntp"
+          },
+          "rtc_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rtc Time"
+          },
+          "time_kept_from_ntp": {
+            "type": "boolean",
+            "title": "Time Kept From Ntp"
+          },
+          "restarting": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Restarting"
+          },
+          "timezone_unknown": {
+            "type": "boolean",
+            "title": "Timezone Unknown",
+            "default": false
+          },
+          "ntp_left_off": {
+            "type": "boolean",
+            "title": "Ntp Left Off",
+            "default": false
+          },
+          "ntp_took_over": {
+            "type": "boolean",
+            "title": "Ntp Took Over",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "device_time",
+          "timezone",
+          "ntp",
+          "rtc_time",
+          "time_kept_from_ntp",
+          "restarting"
+        ],
+        "title": "TimeResult"
+      },
+      "TimeState": {
+        "properties": {
+          "device_time": {
+            "type": "string",
+            "title": "Device Time"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
+          "ntp": {
+            "$ref": "#/components/schemas/Ntp"
+          },
+          "rtc_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rtc Time"
+          }
+        },
+        "type": "object",
+        "required": [
+          "device_time",
+          "timezone",
+          "ntp",
+          "rtc_time"
+        ],
+        "title": "TimeState"
+      },
+      "TmInstall": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "commit": {
+            "type": "string",
+            "title": "Commit"
+          },
+          "branch": {
+            "type": "string",
+            "title": "Branch"
+          },
+          "installing_user": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installing User"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "commit",
+          "branch",
+          "installing_user"
+        ],
+        "title": "TmInstall"
+      },
+      "Unassigned": {
+        "properties": {
+          "deployment_count": {
+            "type": "integer",
+            "title": "Deployment Count"
+          },
+          "first_start": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Start"
+          },
+          "last_end": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last End"
+          }
+        },
+        "type": "object",
+        "required": [
+          "deployment_count",
+          "first_start",
+          "last_end"
+        ],
+        "title": "Unassigned",
+        "description": "The deployment rows recorded before any place was: counted, not listed."
+      },
+      "UseQueued": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "applied": {
+            "type": "string",
+            "enum": [
+              "frigate",
+              "file"
+            ],
+            "title": "Applied"
+          },
+          "restarts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Restarts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "applied",
+          "restarts"
+        ],
+        "title": "UseQueued"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "Wifi": {
+        "properties": {
+          "connected": {
+            "type": "boolean",
+            "title": "Connected"
+          },
+          "mac": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mac"
+          },
+          "addresses": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Addresses"
+          },
+          "gateway": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gateway"
+          },
+          "dns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Dns"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "network",
+              "hotspot",
+              "joining",
+              "idle",
+              "off"
+            ],
+            "title": "Mode"
+          },
+          "network": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Network"
+          },
+          "signal": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signal"
+          }
+        },
+        "type": "object",
+        "required": [
+          "connected",
+          "mac",
+          "addresses",
+          "gateway",
+          "dns",
+          "mode",
+          "network",
+          "signal"
+        ],
+        "title": "Wifi"
+      },
+      "WifiNetworks": {
+        "properties": {
+          "readable": {
+            "type": "boolean",
+            "title": "Readable"
+          },
+          "radio": {
+            "type": "string",
+            "enum": [
+              "on",
+              "off",
+              "none"
+            ],
+            "title": "Radio"
+          },
+          "saved": {
+            "items": {
+              "$ref": "#/components/schemas/Saved"
+            },
+            "type": "array",
+            "title": "Saved"
+          },
+          "nearby": {
+            "items": {
+              "$ref": "#/components/schemas/Nearby"
+            },
+            "type": "array",
+            "title": "Nearby"
+          },
+          "scanned_seconds_ago": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scanned Seconds Ago"
+          },
+          "join": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JoinState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "readable",
+          "radio",
+          "saved",
+          "nearby",
+          "scanned_seconds_ago",
+          "join"
+        ],
+        "title": "WifiNetworks"
+      }
+    }
+  }
+}

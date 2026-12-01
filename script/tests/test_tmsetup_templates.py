@@ -1,0 +1,1196 @@
+"""Render tmsetup templates and check what the device gets. Off-device; no Ansible run needed."""
+
+import ast
+import configparser
+import re
+
+import pytest
+import yaml
+from tmsetup_render import REPO, load_role_yaml, render
+
+LOCATIONS = load_role_yaml("vars/main.yml")["tmsetup_revproxy_locations"]
+
+
+def location(name):
+    return render(f"container/revproxy/tm/locations/{name}.j2", **load_role_yaml("vars/main.yml"))
+
+
+def test_data_export_downloads_are_proxied_to_node_red():
+    """ui-database's download links are root-relative (/storefiles?files=...), so they need their own location (#211)."""
+    assert "storefiles.conf" in LOCATIONS
+    conf = location("storefiles.conf")
+    assert "location /storefiles {" in conf
+    assert "proxy_pass http://127.0.0.1:1880;" in conf
+    assert "proxy_buffering off;" in conf
+    assert "proxy_read_timeout 30m;" in conf
+
+
+def published_ports(unit_text):
+    return [line.split("=", 1)[1] for line in unit_text.splitlines() if line.startswith("PublishPort=")]
+
+
+def test_pod_publishes_app_ports_on_loopback_only():
+    pod = render("container/traffic-monitor.pod.j2", tmsetup_mqtt_lan_open=False)
+    assert published_ports(pod) == [
+        "127.0.0.1:1880:1880",
+        "127.0.0.1:1883:1883",
+        "127.0.0.1:5000:5000",
+        "127.0.0.1:8971:8971",
+    ]
+
+
+def test_pod_opens_mqtt_to_the_network_only_with_a_broker_login():
+    # Task 10 sets tmsetup_mqtt_lan_open when node-red-tm.env has a broker login
+    pod = render("container/traffic-monitor.pod.j2", tmsetup_mqtt_lan_open=True)
+    assert "1883:1883" in published_ports(pod)
+    assert "127.0.0.1:1883:1883" not in published_ports(pod)
+
+
+def revproxy_unit():
+    return render(
+        "container/revproxy/revproxy.container.j2",
+        tmsetup_codedir="/opt/traffic-monitor",
+        tmsetup_revproxy_config_mounts=load_role_yaml("vars/main.yml")["tmsetup_revproxy_config_mounts"],
+    ).splitlines()
+
+
+def test_revproxy_runs_on_the_host_network_outside_the_pod():
+    unit = revproxy_unit()
+    assert "Network=host" in unit
+    assert not any(line.startswith("Pod=") for line in unit)
+
+
+def test_revproxy_keeps_its_bind_mounted_config():
+    unit = revproxy_unit()
+    assert "Volume=/opt/traffic-monitor/revproxy/nginx.conf:/etc/nginx/nginx.conf:ro" in unit
+    assert "Volume=/opt/traffic-monitor/revproxy/tm:/etc/nginx/tm:ro" in unit
+
+
+def test_revproxy_keeps_retrying_while_port_80_is_still_taken():
+    """Retry for a few minutes while the old pod releases port 80 during an upgrade, then fail visibly."""
+    unit = revproxy_unit()
+    unit_section = unit[:unit.index("[Container]")]
+    assert "StartLimitIntervalSec=300" in unit_section
+    assert "StartLimitBurst=20" in unit_section
+    assert "StartLimitIntervalSec=0" not in unit
+    assert "RestartSec=5" in unit
+
+
+def test_revproxy_starts_after_tm_control_but_not_only_with_it():
+    """At boot nginx waits for tm-control, softly: a failed tm-control or a stopped pod never keeps it down."""
+    unit = revproxy_unit()
+    unit_section = unit[:unit.index("[Container]")]
+    assert "Wants=tm-control.service" in unit_section
+    assert "After=tm-control.service" in unit_section
+    hard = ("Requires=", "Requisite=", "BindsTo=", "PartOf=")
+    assert not [line for line in unit if line.startswith(hard)]
+    assert not [line for line in unit_section if "traffic-monitor" in line or ".pod" in line]  # nothing on the pod
+
+
+@pytest.mark.parametrize("name", LOCATIONS)
+def test_no_location_goes_through_host_containers_internal(name):
+    assert "host.containers.internal" not in location(name)
+
+
+# Which login check each app's location includes. Viewers may open the dashboards and Frigate; the Node-RED editor,
+# the camera feeds, and the database downloads are for administrators.
+APP_LOCATIONS = {
+    "dashboard.conf": "auth-viewer",
+    "frigate.conf": "auth-viewer",
+    "go2rtc.conf": "auth-admin",
+    "legacy-ui.conf": "auth-viewer",
+    "nodered.conf": "auth-admin",
+    "storefiles.conf": "auth-admin",
+}
+TM_CONTROL_LOCATIONS = {"tm-control-ui.conf", "tm-control-api.conf", "tm-control-auth.conf"}
+IDENTITY_VARIABLES = ["tm_user", "tm_role", "tm_nr_token", "tm_frigate_secret", "tm_redirect"]
+
+
+def snippet(name):
+    return render(f"container/revproxy/tm/snippets/{name}.j2")
+
+
+def nginx_main_conf(hostname="tm-ab12"):
+    """nginx.conf as the role renders it: with the role's variables and the host's hostname fact."""
+    variables = {**load_role_yaml("defaults/main.yml"), **load_role_yaml("vars/main.yml")}
+    return render("container/revproxy/nginx.conf.j2", ansible_facts={"hostname": hostname}, **variables)
+
+
+def location_block(conf, header):
+    """One location block's text, from its header to the first closing brace at the start of a line."""
+    start = conf.index(header)
+    return conf[start:conf.index("\n}", start) + 2]
+
+
+def test_every_listed_location_is_an_app_or_tm_control():
+    """A new app location must be added to APP_LOCATIONS, so it can't ship without a login check."""
+    assert set(LOCATIONS) == set(APP_LOCATIONS) | TM_CONTROL_LOCATIONS
+
+
+def top_level_blocks(conf):
+    """(header, body) for each top-level { } block of an nginx file, skipping comments and quoted text."""
+    blocks, depth, header, body, quote, i = [], 0, "", "", None, 0
+    while i < len(conf):
+        char = conf[i]
+        if quote is None and char == "#":
+            i = conf.find("\n", i)
+            i = len(conf) if i < 0 else i
+            continue
+        if quote is None and char in "\"'":
+            quote = char
+        elif char == quote and conf[i - 1] != "\\":
+            quote = None
+        elif quote is None and char == "{":
+            depth += 1
+            if depth == 1:
+                i += 1
+                continue
+        elif quote is None and char == "}":
+            depth -= 1
+            if depth == 0:
+                blocks.append((" ".join(header.split()), body))
+                header, body = "", ""
+                i += 1
+                continue
+        if depth == 0:
+            header = "" if char == ";" else header + char
+        else:
+            body += char
+        i += 1
+    assert depth == 0 and quote is None
+    return blocks
+
+
+def test_top_level_blocks_reads_nested_blocks_and_ignores_braces_in_comments_and_quotes():
+    conf = 'location /a/ {\n    if ($x ~ "{") { return 403; }  # }\n    include x;\n}\nlocation ~ "^/b" { return 403; }\n'
+    assert top_level_blocks(conf) == [
+        ("location /a/", '\n    if ($x ~ "{") { return 403; }  \n    include x;\n'),
+        ('location ~ "^/b"', " return 403; "),
+    ]
+
+
+def only_returns(body):
+    return re.fullmatch(r"\s*return \d{3};\s*", body) is not None
+
+
+@pytest.mark.parametrize("name, auth", APP_LOCATIONS.items())
+def test_every_app_location_block_includes_exactly_one_auth_snippet_or_only_returns(name, auth):
+    """Per location block, so a second block in the same file can't proxy without a login check."""
+    blocks = top_level_blocks(location(name))
+    assert blocks and all(header.startswith("location ") for header, _ in blocks)
+    for header, body in blocks:
+        if only_returns(body):
+            continue
+        assert body.count("/etc/nginx/tm/snippets/auth-") == 1, header
+        assert f"include /etc/nginx/tm/snippets/{auth}.conf;" in body, header
+    assert any(not only_returns(body) for _, body in blocks)
+
+
+def test_feeds_checks_the_login_before_its_rules_and_the_api_denial_stays_as_it_is():
+    conf = location("go2rtc.conf")
+    feeds = location_block(conf, "location /feeds/ {")
+    assert feeds.index("include /etc/nginx/tm/snippets/auth-admin.conf;") < feeds.index("if (")
+    denied = conf[conf.index("location ~ "):]
+    assert "auth-" not in denied and "proxy_pass" not in denied
+
+
+@pytest.mark.parametrize("name", list(APP_LOCATIONS))
+def test_no_app_location_adds_its_own_headers(name):
+    """The snippet's add_header Set-Cookie must be the location's only add_header, or the two would interact."""
+    assert "add_header" not in location(name)
+
+
+def test_tm_control_locations_are_listed_and_the_home_page_is_gone():
+    nginx_conf = nginx_main_conf()
+    assert TM_CONTROL_LOCATIONS <= set(LOCATIONS)
+    assert "location / " not in nginx_conf
+    assert "include /etc/nginx/tm/locations/*.conf;" in nginx_conf
+    assert not (REPO / "container/revproxy/html/index.html.j2").exists()
+
+
+def test_redirects_keep_the_port_the_browser_used():
+    """Relative Location headers, so the login redirect works behind a port-forward or an SSH tunnel."""
+    (server,) = [body for header, body in top_level_blocks(nginx_main_conf()) if header == "http"]
+    assert "absolute_redirect off;" in dict(top_level_blocks(server))["server"]
+
+
+def test_snippets_are_listed():
+    assert load_role_yaml("vars/main.yml")["tmsetup_revproxy_snippets"] == [
+        "proxy-common.conf", "auth-viewer.conf", "auth-admin.conf",
+    ]
+
+
+@pytest.mark.parametrize("name", ["auth-viewer.conf", "auth-admin.conf"])
+def test_auth_snippets_set_every_identity_variable_and_the_error_pages(name):
+    conf = snippet(name)
+    for variable in IDENTITY_VARIABLES:
+        assert f"auth_request_set ${variable} $upstream_http_x_{variable};" in conf
+    assert "error_page 401 = @tm_login;" in conf
+    # Only a failed check (auth_request's 500) gets the rescue page; an app that is down keeps nginx's 502/504
+    assert "error_page 500 =503 /unavailable.html;" in conf.splitlines()
+    assert not [line for line in conf.splitlines() if line.startswith("error_page") and "502" in line]
+
+
+@pytest.mark.parametrize("name", ["auth-viewer.conf", "auth-admin.conf"])
+def test_auth_snippets_pass_the_refreshed_session_cookie_to_the_browser(name):
+    """auth_request drops the subrequest's Set-Cookie, so verify's rolling refresh is copied onto the response.
+    nginx skips an add_header whose value is empty, so a request without a refresh gets no Set-Cookie from it."""
+    conf = snippet(name)
+    assert "auth_request_set $tm_set_cookie $upstream_http_set_cookie;" in conf
+    assert "add_header Set-Cookie $tm_set_cookie;" in conf.splitlines()  # without "always": 2xx and 3xx only
+
+
+def test_viewer_and_admin_snippets_differ_only_in_the_auth_location():
+    viewer = snippet("auth-viewer.conf").splitlines()
+    admin = snippet("auth-admin.conf").splitlines()
+    assert len(viewer) == len(admin)
+    assert [(v, a) for v, a in zip(viewer, admin) if v != a] == [("auth_request /_auth;", "auth_request /_auth_admin;")]
+
+
+@pytest.mark.parametrize("path, role", [("/_auth", "viewer"), ("/_auth_admin", "admin")])
+def test_auth_locations_are_internal_and_name_the_role(path, role):
+    block = location_block(location("tm-control-auth.conf"), f"location = {path} {{")
+    assert "internal;" in block
+    assert "proxy_pass http://127.0.0.1:8090/api/v1/auth/verify;" in block
+    assert f"proxy_set_header X-TM-Required-Role {role};" in block
+    assert "proxy_set_header X-Original-URI $request_uri;" in block
+    assert "proxy_method GET;" in block
+    assert "proxy_pass_request_body off;" in block
+    assert 'proxy_set_header Content-Length "";' in block
+    # The check gets the session cookie, never a credential the client sent as Authorization
+    assert 'proxy_set_header Authorization "";' in block
+    assert "proxy_set_header Cookie" not in block and "proxy_pass_request_headers" not in block
+
+
+@pytest.mark.parametrize("name", ["/_auth", "/_auth_admin"])
+def test_verify_is_told_the_browsers_address_and_nothing_the_client_sent(name):
+    """A download link is checked against the browser's address, so the check must get nginx's own $remote_addr."""
+    block = location_block(location("tm-control-auth.conf"), f"location = {name} {{")
+    assert "proxy_set_header X-Forwarded-For $remote_addr;" in block
+    assert "$proxy_add_x_forwarded_for" not in block and "$http_x_forwarded_for" not in block
+
+
+def test_failed_logins_redirect_and_the_rescue_page_is_internal():
+    conf = location("tm-control-auth.conf")
+    assert "location @tm_login { return 302 $tm_redirect; }" in conf
+    assert "location = /unavailable.html { internal; root /usr/share/nginx/html; }" in conf
+
+
+def test_verify_is_unreachable_from_the_network():
+    """A prefix match, so /api/v1/auth/verify%0A (decoded to a trailing newline) or a trailing slash can't miss it
+    and fall through to /api/. ^~ wins over regex locations too. Nothing through /api/ carries a required role."""
+    blocks = dict(top_level_blocks(location("tm-control-api.conf")))
+    assert blocks["location ^~ /api/v1/auth/verify"].strip() == "return 404;"
+    assert "location = /api/v1/auth/verify" not in blocks
+    assert 'proxy_set_header X-TM-Required-Role "";' in blocks["location /api/"]
+
+
+def test_api_and_logout_are_proxied_to_tm_control_on_loopback():
+    conf = location("tm-control-api.conf")
+    api = location_block(conf, "location /api/ {")
+    assert "proxy_pass http://127.0.0.1:8090/api/;" in api
+    assert "include /etc/nginx/tm/snippets/proxy-common.conf;" in api
+    logout = conf[conf.index("location = /logout {"):]
+    assert "proxy_pass http://127.0.0.1:8090/logout;" in logout
+    assert "include /etc/nginx/tm/snippets/proxy-common.conf;" in logout
+    assert "auth-" not in conf  # tm-control checks its own API calls
+
+
+def test_model_uploads_stream_to_tm_control_with_a_larger_body_limit():
+    """Only the upload location raises nginx's 1 MB body limit, and it streams the body instead of spooling it."""
+    conf = location("tm-control-api.conf")
+    blocks = dict(top_level_blocks(conf))
+    upload = blocks["location ^~ /api/v1/models/upload/"]
+    assert "client_max_body_size 100m;" in upload
+    assert "proxy_request_buffering off;" in upload
+    assert "proxy_buffering off;" in upload
+    assert "proxy_pass http://127.0.0.1:8090/api/v1/models/upload/;" in upload
+    assert "include /etc/nginx/tm/snippets/proxy-common.conf;" in upload
+    assert 'proxy_set_header X-TM-Required-Role "";' in upload
+    assert conf.index("location ^~ /api/v1/models/upload/") < conf.index("location /api/ {")
+    for name in LOCATIONS:
+        text = location(name)
+        assert text.count("client_max_body_size") == (1 if name == "tm-control-api.conf" else 0), name
+
+
+def test_ui_root_serves_the_built_app_with_history_fallback():
+    """The UI is built into the image, outside the bind-mounted html directory, and stays open for login and setup."""
+    conf = location("tm-control-ui.conf")
+    blocks = dict(top_level_blocks(conf))
+    root = blocks["location /"]
+    assert "root /usr/share/nginx/ui;" in root
+    assert "try_files $uri $uri/ /index.html;" in root
+    assert "auth-" not in conf
+
+
+def test_ui_page_is_revalidated_and_missing_assets_are_404():
+    """After an upgrade, a cached index.html would name deleted assets, and the fallback would answer HTML for the
+    missing .js: a blank page. So index.html is always revalidated, and /assets/ never falls back."""
+    blocks = dict(top_level_blocks(location("tm-control-ui.conf")))
+    assert 'add_header Cache-Control "no-cache" always;' in blocks["location /"]
+    assets = blocks["location /assets/"]
+    assert "root /usr/share/nginx/ui;" in assets
+    assert "try_files $uri =404;" in assets
+    assert "index.html" not in assets
+    # Without "always", so only a found asset is cached for good, never a 404
+    assert 'add_header Cache-Control "public, max-age=31536000, immutable";' in assets
+
+
+def test_unavailable_page_names_cockpit_and_the_service():
+    page = render(
+        "container/revproxy/html/unavailable.html.j2",
+        tmsetup_homepage_colors=load_role_yaml("defaults/main.yml")["tmsetup_homepage_colors"],
+        tmsetup_homepage_font="Helvetica",
+        ansible_facts={"hostname": "tm"},
+    )
+    assert '<a href="http://tm.local:9090/">' in page
+    assert "or the device's IP address with port 9090" in page
+    assert "tm-control.service" in page
+    assert "sudo systemctl restart tm-control.service" in page
+    assert "<script" not in page
+
+
+@pytest.mark.parametrize("name", LOCATIONS)
+def test_no_location_carries_a_secret_value(name):
+    assert "tmsetup_secrets" not in (REPO / f"container/revproxy/tm/locations/{name}.j2").read_text()
+
+
+def test_cockpit_serves_its_own_port_at_the_root():
+    """A UrlRoot makes Cockpit answer 404 at :9090/, and a root named for one of Cockpit's own packages (as /system
+    was) breaks that package's links."""
+    conf = configparser.ConfigParser()
+    conf.read(REPO / "script/ansible/roles/tmsetup/files/cockpit.conf")
+    assert dict(conf["WebService"]) == {"allowunencrypted": "true", "loginto": "false"}
+
+
+def test_nginx_does_not_proxy_cockpit():
+    assert "cockpit.conf" not in LOCATIONS
+    assert not (REPO / "container/revproxy/tm/locations/cockpit.conf.j2").exists()
+    assert all("9090" not in location(name) for name in LOCATIONS)
+
+
+def test_go2rtc_is_proxied_on_loopback():
+    assert "proxy_pass http://127.0.0.1:1984/;" in location("go2rtc.conf")
+
+
+def test_feeds_accepts_only_get_and_plain_stream_names():
+    conf = location("go2rtc.conf")
+    assert "limit_except GET { deny all; }" in conf
+    assert 'if ($arg_src !~ "^[A-Za-z0-9_-]*$") { return 403; }' in conf
+    assert 'if ($args !~ "^([a-z0-9_]+(=[^&]*)?(&|$))*$") { return 403; }' in conf
+    assert 'if ($args ~ "(^|&)dst(=|&|$)") { return 403; }' in conf
+
+
+def denied_api_pattern():
+    return re.search(r'location ~ "([^"]+)" \{\s*return 403;', location("go2rtc.conf")).group(1)
+
+
+def src_pattern():
+    return re.search(r'\$arg_src !~ "([^"]+)"', location("go2rtc.conf")).group(1)
+
+
+def args_pattern():
+    return re.search(r'\$args !~ "([^"]+)"', location("go2rtc.conf")).group(1)
+
+
+def dst_pattern():
+    return re.search(r'\$args ~ "([^"]+)"', location("go2rtc.conf")).group(1)
+
+
+@pytest.mark.parametrize(
+    "path, denied",
+    [
+        ("/feeds/", False),
+        ("/feeds/stream.html", False),
+        ("/feeds/video-rtc.js", False),
+        ("/feeds/api/ws", False),
+        ("/feeds/api/streams", False),
+        ("/feeds/api/frame.jpeg", False),
+        ("/feeds/api/stream.mp4", False),
+        ("/feeds/api/stream.m3u8", False),
+        ("/feeds/api/stream.mjpeg", False),
+        ("/feeds/api/hls/playlist.m3u8", False),
+        ("/feeds/api/hls/segment.ts", False),
+        ("/feeds/api/hls/segment.m4s", False),
+        ("/feeds/api/hls/init.mp4", False),
+        ("/feeds/api", True),
+        ("/feeds/api/", True),
+        ("/feeds/api/config", True),
+        ("/feeds/api/log", True),
+        ("/feeds/api/exit", True),
+        ("/feeds/api/restart", True),
+        ("/feeds/api/webrtc", True),
+        ("/feeds/api/streams/extra", True),
+        ("/feeds/api/streamsX", True),
+        ("/feeds/api/hls/", True),
+    ],
+)
+def test_feeds_denies_go2rtc_api_paths_beyond_viewing(path, denied):
+    assert bool(re.search(denied_api_pattern(), path)) is denied
+
+
+@pytest.mark.parametrize(
+    "src, allowed",
+    [
+        ("picam_h265_detect", True),
+        ("", True),
+        ("exec:id", False),
+        ("exec%3Aid", False),
+        ("rtsp://192.168.1.20/live", False),
+        ("ffmpeg:picam_h265_detect#video=h264", False),
+        ("a b", False),
+    ],
+)
+def test_feeds_accepts_only_stream_names_as_src(src, allowed):
+    assert bool(re.search(src_pattern(), src)) is allowed
+
+
+@pytest.mark.parametrize(
+    "args, allowed",
+    [
+        ("", True),
+        ("src=picam_h265_detect", True),
+        ("src=a&src=b&mode=webrtc%2Cmse&width=50%25&background=false", True),
+        ("id=Ab12cd", True),
+        ("%73rc=rtsp://192.0.2.1/x", False),
+        ("SRC=picam_h265_detect&src=rtsp://192.0.2.1/x", False),
+        ("Src=rtsp://192.0.2.1/x", False),
+        ("s+rc=rtsp://192.0.2.1/x", False),
+    ],
+)
+def test_feeds_accepts_only_plain_parameter_names(args, allowed):
+    """nginx matches $arg_src ignoring case and undecoded; go2rtc decodes names and is case-sensitive."""
+    assert bool(re.search(args_pattern(), args)) is allowed
+
+
+@pytest.mark.parametrize(
+    "args, denied",
+    [
+        ("dst=0", True),
+        ("dst=", True),
+        ("dst", True),
+        ("src=a&dst=b", True),
+        ("dst=picam_h265_detect", True),
+        ("src=a", False),
+        ("xdst=1", False),
+        ("dstx=1", False),
+        ("", False),
+    ],
+)
+def test_feeds_refuses_any_dst_parameter(args, denied):
+    """nginx's if ($arg_dst) is false for dst= and dst=0, so the check matches the name in $args."""
+    assert bool(re.search(dst_pattern(), args)) is denied
+
+
+TM_CONTROL_DIR = "/usr/local/lib/traffic-monitor/tm-control"
+
+
+def test_tm_control_wrapper_runs_only_the_root_owned_copy():
+    script = render("script/ansible/roles/tmsetup/templates/tm-control/tm-control.j2", tmsetup_tm_control_dir=TM_CONTROL_DIR)
+    assert script.splitlines()[0] == f"#!{TM_CONTROL_DIR}/venv/bin/python -EP"
+    assert f'sys.path.insert(0, "{TM_CONTROL_DIR}/backend")' in script
+    ast.parse(script)
+
+
+SECRETS = {"go2rtc_rtsp_password": "s3cret", "frigate_proxy_secret": "placeholder-secret", "frigate_plus_api_key": ""}
+# Shaped like a Frigate+ key (Frigate's own pattern); the same value as tm-control's tests, kept here on its own
+PLACEHOLDER_KEY = "tmdev000-0000-0000-0000-000000000001:0123456789abcdef0123456789abcdef01234567"
+CREDENTIALED_INPUT = "rtsp://{FRIGATE_GO2RTC_RTSP_USER}:{FRIGATE_GO2RTC_RTSP_PASSWORD}@host.containers.internal:8554/picam_h265_detect"
+
+
+def go2rtc_config():
+    return yaml.safe_load(render(
+        "script/ansible/roles/tmsetup/templates/go2rtc.yaml.j2",
+        tmsetup_go2rtc_rtsp_user="frigate", tmsetup_secrets=SECRETS,
+    ))
+
+
+def test_go2rtc_api_is_loopback_only_and_rtsp_needs_credentials():
+    config = go2rtc_config()
+    assert config["api"] == {"listen": "127.0.0.1:1984"}
+    assert config["rtsp"] == {"listen": ":8554", "username": "frigate", "password": "s3cret"}
+    assert set(config["streams"]) == {"picam_h265_detect", "picam_h265_detect_hr"}
+
+
+def test_go2rtc_loads_no_webrtc_and_runs_only_allowed_commands():
+    config = go2rtc_config()
+    assert "webrtc" not in config["app"]["modules"]
+    assert "webrtc" not in config
+    for name, source in config["streams"].items():
+        if source.startswith("exec:"):
+            assert source[len("exec:"):].split()[0] in config["exec"]["allow_paths"], name
+
+
+def test_new_frigate_configs_read_go2rtc_with_credentials():
+    config = yaml.safe_load(render("container/frigate/config/config.yml.j2", tmsetup_detectors={}))
+    assert config["cameras"]["picam_h265"]["ffmpeg"]["inputs"][0]["path"] == CREDENTIALED_INPUT
+
+
+def test_new_frigate_configs_keep_object_snapshots_off_mqtt():
+    """Frigate publishes a cropped snapshot of each object on MQTT unless the camera turns it off (#256)."""
+    config = yaml.safe_load(render("container/frigate/config/config.yml.j2", tmsetup_detectors={}))
+    assert config["cameras"]["picam_h265"]["mqtt"] == {"enabled": False}
+
+
+def test_frigate_env_carries_the_go2rtc_credentials():
+    lines = render(
+        "container/frigate/frigate.env.j2",
+        tmsetup_frigate_rtsp_password="password", tmsetup_frigate_mqtt_user="mqtt_user",
+        tmsetup_frigate_mqtt_password="mqtt_pass", tmsetup_codedir="/opt/traffic-monitor",
+        tmsetup_frigate_version="0.18.1",
+        tmsetup_go2rtc_rtsp_user="frigate", tmsetup_secrets=SECRETS, tmsetup_mqtt_broker_login=NO_LOGIN,
+    ).splitlines()
+    assert "FRIGATE_GO2RTC_RTSP_USER=frigate" in lines
+    assert "FRIGATE_GO2RTC_RTSP_PASSWORD=s3cret" in lines
+    assert "FRIGATE_RTSP_PASSWORD=password" in lines  # operators' own variable is untouched
+
+
+def test_new_frigate_configs_use_proxy_auth():
+    """nginx logs people in and passes who they are; Frigate trusts that only with the proxy secret."""
+    config = yaml.safe_load(render("container/frigate/config/config.yml.j2", tmsetup_detectors={}))
+    assert config["auth"] == {"enabled": False}
+    assert config["proxy"] == {
+        "header_map": {"user": "x-forwarded-user", "role": "x-forwarded-groups"},
+        "auth_secret": "{FRIGATE_PROXY_AUTH_SECRET}",
+        "default_role": "viewer",
+        "logout_url": "/logout",
+    }
+    assert config["tls"] == {"enabled": False}
+
+
+CORAL_FILE = load_role_yaml("vars/main.yml")["tmsetup_frigate_coral_model_file"]
+# The vars file's dict, with its path expanded as Ansible's lazy templating does when a template reads it
+CORAL_MODEL = {**load_role_yaml("vars/main.yml")["tmsetup_frigate_coral_model"],
+               "path": f"/config/model_cache/{CORAL_FILE}"}
+CORAL_PCI = {"edgetpu_pci": {"dev_path_available": True, "exists": True, "frigate_type": "edgetpu",
+                             "frigate_device": "pci", "dev_path": "/dev/apex_0"}}
+# A Frigate+ model id is 32 hex characters; this one is made up
+KEPT = {"path": "plus://0123456789abcdef0123456789abcdef", "labelmap": {2: "vehicle"}}
+
+
+def frigate_config(**variables):
+    return yaml.safe_load(render("container/frigate/config/config.yml.j2", **variables))
+
+
+def test_a_kept_model_section_replaces_the_detector_default():
+    config = frigate_config(tmsetup_detectors=CORAL_PCI, tmsetup_frigate_coral_model_file=CORAL_FILE,
+                            tmsetup_frigate_coral_model=CORAL_MODEL, tmsetup_frigate_model_keep=KEPT)
+    assert config["model"] == KEPT  # a plus:// path, a nested labelmap, an int key: all round-trip
+    assert config["detectors"] == {"edgetpu_pci": {"type": "edgetpu", "device": "pci"}}
+
+
+def test_a_kept_model_section_is_written_on_a_device_without_a_coral():
+    assert frigate_config(tmsetup_detectors={}, tmsetup_frigate_model_keep=KEPT)["model"] == KEPT
+
+
+def kept_model_text(keep):
+    """The rendered model section's text, from model: up to the blank line(s) and ffmpeg: that follow it."""
+    text = render("container/frigate/config/config.yml.j2", tmsetup_detectors={}, tmsetup_frigate_model_keep=keep)
+    return text[text.index("\nmodel:\n") + 1:text.index("ffmpeg:\n")]
+
+
+def test_a_kept_model_section_keeps_its_key_order():
+    keep = {"path": "plus://0123456789abcdef0123456789abcdef", "model_type": "yolo-generic", "width": 320,
+            "height": 320}
+    text = kept_model_text(keep)
+    assert text.splitlines()[1:5] == ["  path: plus://0123456789abcdef0123456789abcdef", "  model_type: yolo-generic",
+                                      "  width: 320", "  height: 320"]
+
+
+def test_a_kept_model_section_with_mixed_labelmap_keys_renders():
+    """from_yaml reads `0: car` as an int key and `bike: x` as a str one; sorting them would raise outside the
+    rescue that guards reading the section."""
+    keep = {"path": "/config/model_cache/my_yolo.onnx", "labelmap": {2: "vehicle", "bike": "bicycle", 0: "person"}}
+    assert frigate_config(tmsetup_detectors={}, tmsetup_frigate_model_keep=keep)["model"] == keep
+    assert kept_model_text(keep).splitlines()[2:6] == ["  labelmap:", "    2: vehicle", "    bike: bicycle",
+                                                       "    0: person"]
+
+
+def test_a_kept_model_section_is_followed_by_one_blank_line_as_the_coral_default_is():
+    assert kept_model_text(KEPT).endswith("\n  labelmap:\n    2: vehicle\n\n")  # KEPT's last key, then one blank
+    coral = render("container/frigate/config/config.yml.j2", tmsetup_detectors=CORAL_PCI,
+                   tmsetup_frigate_coral_model_file=CORAL_FILE, tmsetup_frigate_coral_model=CORAL_MODEL)
+    assert "\n  labelmap_path: /config/labels-coco17.txt\n\nffmpeg:\n" in coral
+
+
+def test_without_a_kept_section_the_coral_default_names_the_installers_model():
+    for keep in ({"tmsetup_frigate_model_keep": {}}, {}):
+        config = frigate_config(tmsetup_detectors=CORAL_PCI, tmsetup_frigate_coral_model_file=CORAL_FILE,
+                                tmsetup_frigate_coral_model=CORAL_MODEL, **keep)
+        assert config["model"] == {
+            "model_type": "yolo-generic",
+            "width": 512,
+            "height": 512,
+            "path": f"/config/model_cache/{CORAL_FILE}",
+            "labelmap_path": "/config/labels-coco17.txt",
+        }
+
+
+def test_the_coral_default_section_renders_from_the_vars_dict():
+    raw = load_role_yaml("vars/main.yml")["tmsetup_frigate_coral_model"]
+    assert list(raw) == ["model_type", "width", "height", "path", "labelmap_path"]
+    assert raw["path"] == "/config/model_cache/{{ tmsetup_frigate_coral_model_file }}"
+    config = frigate_config(tmsetup_detectors=CORAL_PCI, tmsetup_frigate_coral_model_file=CORAL_FILE,
+                            tmsetup_frigate_coral_model=CORAL_MODEL)
+    assert config["model"] == CORAL_MODEL
+    assert list(config["model"]) == list(raw)
+
+
+def test_without_a_kept_section_and_without_a_coral_there_is_no_model_section():
+    assert "model" not in frigate_config(tmsetup_detectors={})
+    assert "model" not in frigate_config(tmsetup_detectors={}, tmsetup_frigate_model_keep={})
+
+
+def test_frigate_env_carries_the_proxy_secret():
+    lines = render(
+        "container/frigate/frigate.env.j2",
+        tmsetup_frigate_rtsp_password="password", tmsetup_frigate_mqtt_user="mqtt_user",
+        tmsetup_frigate_mqtt_password="mqtt_pass", tmsetup_codedir="/opt/traffic-monitor",
+        tmsetup_frigate_version="0.18.1", tmsetup_go2rtc_rtsp_user="frigate",
+        tmsetup_secrets={"go2rtc_rtsp_password": "p", "frigate_proxy_secret": "s", "frigate_plus_api_key": ""},
+        tmsetup_mqtt_broker_login=NO_LOGIN,
+    ).splitlines()
+    assert "FRIGATE_PROXY_AUTH_SECRET=s" in lines
+
+
+def frigate_plus_lines(key):
+    # Only the PLUS_API_KEY line and the comment above it, so a failing assert can't print the other values
+    lines = render(
+        "container/frigate/frigate.env.j2",
+        tmsetup_frigate_rtsp_password="password", tmsetup_frigate_mqtt_user="mqtt_user",
+        tmsetup_frigate_mqtt_password="mqtt_pass", tmsetup_codedir="/opt/traffic-monitor",
+        tmsetup_frigate_version="0.18.1", tmsetup_go2rtc_rtsp_user="frigate",
+        tmsetup_secrets={**SECRETS, "frigate_plus_api_key": key}, tmsetup_mqtt_broker_login=NO_LOGIN,
+    ).splitlines()
+    (index,) = [index for index, line in enumerate(lines) if line.startswith("PLUS_API_KEY")]
+    return lines[index - 1 : index + 1]
+
+
+def test_frigate_env_renders_the_frigate_plus_key_from_the_secrets():
+    """The key is set on the Device page and kept in the secrets, so -f writes it back rather than blanking it."""
+    comment, line = frigate_plus_lines(PLACEHOLDER_KEY)
+    assert line == f"PLUS_API_KEY={PLACEHOLDER_KEY}"
+    assert comment.startswith("#") and "Device page" in comment
+    assert frigate_plus_lines("")[1] == "PLUS_API_KEY="
+
+
+def test_frigate_location_uses_the_authenticated_port_and_fixed_identity_headers():
+    """Frigate takes the role from X-Forwarded-Groups and also reads the Remote-* headers, so nginx sets the first
+    two from the login check and blanks the rest: a header the client sent never reaches Frigate."""
+    conf = location("frigate.conf")
+    assert "proxy_pass http://127.0.0.1:8971/;" in conf
+    assert "5000" not in conf
+    for header in [
+        "X-Proxy-Secret $tm_frigate_secret",
+        "X-Forwarded-User $tm_user",
+        "X-Forwarded-Groups $tm_role",
+        'Remote-User ""',
+        'Remote-Groups ""',
+        'Remote-Role ""',
+    ]:
+        assert f"proxy_set_header {header};" in conf
+
+
+def test_pod_starts_even_if_its_network_unit_fails_once():
+    """A .network reference makes Quadlet add Requires=tmnet-network.service, so one failed start of that unit
+    at boot kept the pod down (#232). The pod names the network instead, and orders itself after the unit."""
+    network = render("container/tmnet.network.j2").splitlines()
+    name = next(line.split("=", 1)[1] for line in network if line.startswith("NetworkName="))
+    pod = render("container/traffic-monitor.pod.j2", tmsetup_mqtt_lan_open=False).splitlines()
+    assert f"Network={name}" in pod
+    assert "Network=tmnet.network" not in pod
+    assert "Wants=tmnet-network.service" in pod
+    assert "After=tmnet-network.service" in pod
+
+
+LOGIN = {"username": "tm", "password": "s3cret"}
+ENTERED_SECRETS = {"thingsboard_access_token": "tb-placeholder-0001", "plate_recognizer_token": "pr-placeholder-0002",
+                   "plate_recognizer_license_key": "pr-placeholder-0003"}
+NO_LOGIN = {"username": "", "password": ""}
+
+
+def mqtt_lines(text):
+    # Only the MQTT settings, so a failing assert can't print other values, such as the credential secret
+    return [line for line in text.splitlines() if "MQTT_" in line and not line.startswith("#")]
+
+
+def render_node_red_env(login):
+    return render(
+        "container/node-red-tm/node-red-tm.env.j2",
+        ansible_facts={"hostname": "tm-test"}, tmsetup_raspberry_pi_serial="0000", tmsetup_tm_version="0.0.0",
+        tmsetup_mqtt_broker_login=login,
+        tmsetup_secrets={"node_red_token_key": "placeholder-token-key",
+                         "node_red_internal_token": "placeholder-internal-token", **ENTERED_SECRETS},
+    )
+
+
+def node_red_env(login):
+    return mqtt_lines(render_node_red_env(login))
+
+
+def frigate_env(login):
+    return mqtt_lines(render(
+        "container/frigate/frigate.env.j2",
+        tmsetup_frigate_rtsp_password="password", tmsetup_frigate_mqtt_user="mqtt_user",
+        tmsetup_frigate_mqtt_password="mqtt_pass", tmsetup_codedir="/opt/traffic-monitor",
+        tmsetup_frigate_version="0.18.1", tmsetup_go2rtc_rtsp_user="frigate", tmsetup_secrets=SECRETS,
+        tmsetup_mqtt_broker_login=login,
+    ))
+
+
+def test_env_templates_render_the_broker_login():
+    assert "TM_MQTT_BROKER_USERNAME=tm" in node_red_env(LOGIN)
+    assert "TM_MQTT_BROKER_PASSWORD=s3cret" in node_red_env(LOGIN)
+    assert "FRIGATE_MQTT_USER=tm" in frigate_env(LOGIN)
+    assert "FRIGATE_MQTT_PASSWORD=s3cret" in frigate_env(LOGIN)
+
+
+def test_env_templates_without_a_login():
+    assert "TM_MQTT_BROKER_USERNAME=" in node_red_env(NO_LOGIN)
+    assert "TM_MQTT_BROKER_PASSWORD=" in node_red_env(NO_LOGIN)
+    assert "FRIGATE_MQTT_USER=mqtt_user" in frigate_env(NO_LOGIN)
+
+
+def test_node_red_env_template_carries_the_token_key():
+    """settings.js reads TM_NR_TOKEN_KEY to check the editor login nginx passes on."""
+    lines = render_node_red_env(NO_LOGIN).splitlines()
+    key = lines.index("TM_NR_TOKEN_KEY=placeholder-token-key")
+    assert lines[key - 1].startswith("# ")
+    assert lines[key - 2].startswith("NODE_RED_CREDENTIAL_SECRET=")
+
+
+def test_node_red_env_template_has_the_internal_token():
+    """The flows check GET /tm-internal/status's X-TM-Internal-Token header against TM_INTERNAL_TOKEN."""
+    lines = render_node_red_env(NO_LOGIN).splitlines()
+    token = lines.index("TM_INTERNAL_TOKEN=placeholder-internal-token")
+    assert lines[token - 1].startswith("# ")
+
+
+def test_node_red_env_template_carries_the_entered_tokens():
+    """The flows read both tokens from the environment; their values come from the secrets directory."""
+    lines = render_node_red_env(NO_LOGIN).splitlines()
+    for line in ("TM_THINGSBOARD_ACCESS_TOKEN=tb-placeholder-0001", "TM_PLATE_RECOGNIZER_TOKEN=pr-placeholder-0002"):
+        index = lines.index(line)
+        assert lines[index - 1].startswith("# ") and "Device page" in lines[index - 1]
+
+
+def test_plate_recognizer_env_template_renders_from_the_secrets():
+    text = render("container/plate-recognizer/plate-recognizer.env.j2", tmsetup_secrets=ENTERED_SECRETS)
+    lines = text.splitlines()
+    assert [line for line in lines if line and not line.startswith("#")] == [
+        "TOKEN=pr-placeholder-0002", "LICENSE_KEY=pr-placeholder-0003", "WORKERS=2"]
+    assert any(line.startswith("# ") for line in lines)
+    assert "YYYYY" not in text and "XXXXX" not in text
+
+
+def test_node_red_config_template_has_no_secret_key():
+    """config.yml holds no secret: the ThingsBoard token is an entered secret, set on the Device page."""
+    values = {**load_role_yaml("defaults/main.yml"), "tmsetup_latitude": 0.0, "tmsetup_longitude": 0.0,
+              "tmsetup_bearing": "n"}
+    text = render("container/node-red-tm/config/config.yml.j2", **values)
+    assert "access_token" not in text
+    assert "addons" not in text
+    assert set(yaml.safe_load(text)["thingsboard"]) == {"enabled", "host", "protocol"}
+
+
+def test_node_red_config_template_has_no_time_section():
+    """Nothing reads time:; the time zone is set at install (tmsetup_timezone) and later in the control app."""
+    config = yaml.safe_load(render("container/node-red-tm/config/config.yml.j2", **load_role_yaml("defaults/main.yml")))
+    assert set(config) == {"thingsboard", "deployment", "sensors"}
+
+
+def test_nodered_location_passes_the_proxy_token():
+    """The admin snippet sets $tm_nr_token only for admins; setting the header also replaces one a client sent."""
+    conf = location("nodered.conf")
+    assert "proxy_set_header x-tm-nr-token $tm_nr_token;" in conf
+
+
+TM_CONTROL_TEMPLATES = "script/ansible/roles/tmsetup/templates/tm-control"
+
+
+def tm_control_unit():
+    return render(
+        f"{TM_CONTROL_TEMPLATES}/tm-control.service.j2",
+        tmsetup_codeowner="tmadmin", tmsetup_codegroup="tmadmin", tmsetup_secrets_dir="/etc/traffic-monitor/secrets",
+        tmsetup_etc_dir="/etc/traffic-monitor", tmsetup_tm_control_port=8090, tmsetup_codedir="/opt/traffic-monitor",
+    ).splitlines()
+
+
+def test_tm_control_runs_as_the_code_owner_in_a_sandbox():
+    unit = tm_control_unit()
+    for line in ["User=tmadmin", "Group=tmadmin", "NoNewPrivileges=yes", "ProtectSystem=strict", "ProtectHome=yes",
+                 "PrivateTmp=yes", "StateDirectory=tm-control", "StateDirectoryMode=0700", "RuntimeDirectory=tm-control",
+                 "RuntimeDirectoryMode=0700", "RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK"]:
+        assert line in unit
+
+
+def test_tm_control_service_explains_why_it_may_open_netlink_sockets():
+    """iw reads the Wi-Fi country through generic netlink; without AF_NETLINK it fails and the check is unknown."""
+    header = [line for line in tm_control_unit() if line.startswith("#")]
+    assert any("AF_NETLINK: iw reads the Wi-Fi country for the Network checks" in line for line in header)
+
+
+def test_tm_control_service_has_the_video_group():
+    """systemd-journal: a finished oneshot job unit is unloaded, so tm-control reads PID 1's job-end entries from the
+    journal. video: vcgencmd get_throttled opens /dev/vcio_gencmd, which is root:video, mode 0660."""
+    unit = tm_control_unit()
+    assert "SupplementaryGroups=systemd-journal video" in unit
+
+
+def test_tm_control_reads_the_files_tmsetup_writes():
+    unit = tm_control_unit()
+    assert "ExecStart=/usr/local/bin/tm-control serve" in unit
+    assert "Environment=TM_CONTROL_SECRETS_DIR=/etc/traffic-monitor/secrets" in unit
+    assert "Environment=TM_CONTROL_MANIFEST=/etc/traffic-monitor/manifest.json" in unit
+
+
+def test_tm_control_binds_to_loopback_only():
+    assert "Environment=TM_CONTROL_BIND=127.0.0.1:8090" in tm_control_unit()
+
+
+def test_tm_control_writes_only_its_state_and_the_two_config_directories():
+    """The Detection page manages Frigate's model_cache and config.yml, and the Location page writes Node-RED's
+    config.yml, so these two config directories are the only paths outside the unit's own state and runtime
+    directories that it may write."""
+    unit = tm_control_unit()
+    assert [line for line in unit if line.startswith("ReadWritePaths=")] == [
+        "ReadWritePaths=/opt/traffic-monitor/frigate/config",
+        "ReadWritePaths=/opt/traffic-monitor/node-red-tm/config"]
+    assert unit.index("ReadWritePaths=/opt/traffic-monitor/frigate/config") > unit.index("ProtectSystem=strict")
+
+
+def test_tm_control_runtime_directory_is_removed_when_it_stops():
+    """Job requests live in /run/tm-control/jobs; systemd's default removes the directory when the service stops."""
+    assert not any(line.startswith("RuntimeDirectoryPreserve=") for line in tm_control_unit())
+
+
+JOBS = ["system-password", "set-secret", "network", "network-join"]
+
+
+def tm_job_unit(job):
+    return render(
+        f"{TM_CONTROL_TEMPLATES}/tm-job-{job}.service.j2",
+        tmsetup_tm_control_dir=TM_CONTROL_DIR, tmsetup_libexec_dir="/usr/local/libexec/traffic-monitor",
+        tmsetup_etc_dir="/etc/traffic-monitor", tmsetup_secrets_dir="/etc/traffic-monitor/secrets",
+    )
+
+
+@pytest.mark.parametrize("job", JOBS)
+def test_job_unit_is_a_root_oneshot_without_install(job):
+    unit = tm_job_unit(job)
+    lines = unit.splitlines()
+    assert "Type=oneshot" in lines
+    assert "[Install]" not in unit
+    assert not any(line.startswith(("User=", "DynamicUser=")) for line in lines)
+    assert f"ExecStart={TM_CONTROL_DIR}/venv/bin/python -EP /usr/local/libexec/traffic-monitor/tm-job-{job}" in lines
+    assert "Environment=TM_CONTROL_MANIFEST=/etc/traffic-monitor/manifest.json" in lines
+
+
+@pytest.mark.parametrize("job", JOBS)
+def test_job_unit_never_hits_a_start_limit(job):
+    """A start refused by the start limit would leave the job queued in tm-control."""
+    lines = tm_job_unit(job).splitlines()
+    assert "StartLimitIntervalSec=0" in lines[lines.index("[Unit]"):lines.index("[Service]")]
+
+
+def test_network_unit_names_the_secrets_dir_and_waits_for_networkmanager():
+    lines = tm_job_unit("network").splitlines()
+    assert "Environment=TM_CONTROL_SECRETS_DIR=/etc/traffic-monitor/secrets" in lines
+    assert "After=NetworkManager.service" in lines[lines.index("[Unit]"):lines.index("[Service]")]
+
+
+def test_the_network_jobs_share_the_retry_units_runtime_directory():
+    """The jobs and tm-network-retry take one lock in /run/traffic-monitor and keep their files there; systemd must
+    keep the directory between runs."""
+    retry = retry_unit("tm-network-retry.service.j2")
+    for lines in (tm_job_unit("network").splitlines(), tm_job_unit("network-join").splitlines(), retry):
+        assert "RuntimeDirectory=traffic-monitor" in lines
+        assert "RuntimeDirectoryPreserve=yes" in lines
+
+
+def test_the_join_job_waits_for_networkmanager():
+    lines = tm_job_unit("network-join").splitlines()
+    assert "After=NetworkManager.service" in lines[lines.index("[Unit]"):lines.index("[Service]")]
+
+
+def test_the_join_job_has_a_time_limit_longer_than_its_countdown():
+    """A oneshot has no limit unless it is given one. A run is 10 + 60 + 90 + 45 + 300 + 75 + 45 s at its longest."""
+    lines = tm_job_unit("network-join").splitlines()
+    limit = next(line for line in lines if line.startswith("TimeoutStartSec="))
+    assert int(limit.split("=", 1)[1]) >= 700
+
+
+def test_the_join_job_gets_time_to_roll_back_when_stopped():
+    """A stop sends SIGTERM and the job then rolls back, which takes up to about 45 s more; if systemd still kills it,
+    NetworkManager's checkpoint rolls back by itself."""
+    lines = tm_job_unit("network-join").splitlines()
+    assert "TimeoutStopSec=120" in lines
+
+
+def test_the_join_unit_says_a_killed_run_is_undone_by_the_checkpoint():
+    assert "checkpoint" in tm_job_unit("network-join").split("[Unit]")[0]
+
+
+def test_set_secret_unit_names_the_secrets_dir():
+    lines = tm_job_unit("set-secret").splitlines()
+    assert "Environment=TM_CONTROL_SECRETS_DIR=/etc/traffic-monitor/secrets" in lines
+    assert "Description=Traffic Monitor job: set an entered secret" in lines
+
+
+def polkit_rules():
+    return render(
+        f"{TM_CONTROL_TEMPLATES}/50-traffic-monitor.rules.j2",
+        tmsetup_codeowner="tmadmin",
+        tmsetup_tm_control_polkit=load_role_yaml("vars/main.yml")["tmsetup_tm_control_polkit"],
+    )
+
+
+TIME_AND_POWER_ACTIONS = [
+    "org.freedesktop.timedate1.set-time",
+    "org.freedesktop.timedate1.set-timezone",
+    "org.freedesktop.timedate1.set-ntp",
+    "org.freedesktop.login1.reboot",
+    "org.freedesktop.login1.reboot-multiple-sessions",
+    "org.freedesktop.login1.power-off",
+    "org.freedesktop.login1.power-off-multiple-sessions",
+]
+
+
+def test_polkit_rules_allow_only_named_units_for_the_code_owner():
+    rules = polkit_rules()
+    assert 'subject.user !== "tmadmin"' in rules
+    assert 'action.id === "org.freedesktop.systemd1.manage-units"' in rules
+    assert '"tm-job-system-password.service"' in rules
+    assert '"tm-job-set-secret.service"' in rules
+    assert '"tm-job-network.service"' in rules
+    assert '"tm-job-network-join.service"' in rules
+    assert '["start", "stop", "restart"]' in rules
+    assert rules.count("polkit.Result.YES") == 2
+    # The code-owner test comes first, so neither YES is reached for anyone else
+    assert rules.index('subject.user !== "tmadmin"') < rules.index("polkit.Result.YES")
+
+
+def test_polkit_rules_allow_the_time_and_power_actions():
+    rules = polkit_rules()
+    actions = "[" + ", ".join(f'"{action}"' for action in TIME_AND_POWER_ACTIONS) + "]"
+    assert f"var actions = {actions};" in rules
+    assert "actions.indexOf(action.id) >= 0" in rules
+    # No other action id: the unit rule names manage-units, and the list is the only other place one appears
+    ids = set(re.findall(r'"(org\.freedesktop\.[a-z0-9.-]+)"', rules))
+    assert ids == {"org.freedesktop.systemd1.manage-units", *TIME_AND_POWER_ACTIONS}
+
+
+def test_polkit_allowlist_covers_the_traffic_monitor_units_only():
+    polkit = load_role_yaml("vars/main.yml")["tmsetup_tm_control_polkit"]
+    assert polkit["units"] == [
+        "traffic-monitor.service", "frigate.service", "node-red-tm.service", "plate-recognizer.service",
+        "revproxy.service", "go2rtc_server.service", "tm-job-system-password.service", "tm-job-set-secret.service",
+        "tm-job-network.service", "tm-job-network-join.service", "tm-network-retry.service",
+    ]
+    assert polkit["unit_verbs"] == ["start", "stop", "restart"]
+    assert polkit["actions"] == TIME_AND_POWER_ACTIONS
+
+
+def js_brackets_balance(source):
+    """A cheap syntax check without node: brackets nest and close, and every string literal closes on its line.
+    Whole-line // comments are skipped."""
+    source = "\n".join(line for line in source.splitlines() if not line.lstrip().startswith("//"))
+    pairs, stack, quote, escaped = {")": "(", "]": "[", "}": "{"}, [], None, False
+    for char in source:
+        if quote:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == quote:
+                quote = None
+            elif char == "\n":
+                return False
+        elif char in "\"'":
+            quote = char
+        elif char in "([{":
+            stack.append(char)
+        elif char in pairs:
+            if not stack or stack.pop() != pairs[char]:
+                return False
+    return quote is None and not stack
+
+
+def test_polkit_rules_parse_as_javascript():
+    assert js_brackets_balance(polkit_rules())
+    assert not js_brackets_balance('polkit.addRule(function () { return "x; });')
+    assert not js_brackets_balance("polkit.addRule(function () { return [1, 2); });")
+
+
+def test_homepage_colors_are_css_hex_colors():
+    """The colors go into the install manifest and the UI theme."""
+    for name, value in load_role_yaml("defaults/main.yml")["tmsetup_homepage_colors"].items():
+        assert re.fullmatch(r"#[0-9A-Fa-f]{6}", value), name
+
+
+def revproxy_containerfile():
+    lines = render("container/revproxy/Containerfile.j2", **load_role_yaml("vars/main.yml")).splitlines()
+    return [line for line in lines if line.strip() and not line.startswith("#")]
+
+
+def test_revproxy_image_builds_the_ui_from_a_pinned_node_image():
+    lines = revproxy_containerfile()
+    assert "FROM docker.io/library/node:22.23.4-alpine AS ui" in lines
+    # The package files first, so the npm ci layer is reused while only the sources change
+    copy_packages = lines.index("COPY ui/package.json ui/package-lock.json ./")
+    npm_ci = lines.index("RUN npm ci --no-audit --no-fund")
+    copy_sources = lines.index("COPY ui/ ./")
+    assert copy_packages < npm_ci < copy_sources < lines.index("RUN npm run build")
+    assert [line for line in lines if line.startswith("FROM ")][-1] == "FROM docker.io/nginx:1.31.0"
+    assert lines[-1] == "COPY --from=ui /ui/dist /usr/share/nginx/ui"
+
+
+def test_revproxy_image_puts_the_ui_where_its_location_serves_it():
+    """Outside /usr/share/nginx/html, which revproxy.container bind-mounts over the image's copy."""
+    copy = revproxy_containerfile()[-1]
+    assert f"root {copy.split()[-1]};" in location("tm-control-ui.conf")
+    assert ":/usr/share/nginx/html:ro" in "\n".join(revproxy_unit())
+    assert not copy.split()[-1].startswith("/usr/share/nginx/html")
+
+
+def test_revproxy_build_context_leaves_out_the_mounted_config_and_node_modules():
+    ignored = (REPO / "container/revproxy/.containerignore").read_text().split()
+    assert {"html", "tm", "nginx.conf", "ui/node_modules", "ui/dist"} <= set(ignored)
+
+
+NETWORK = "script/ansible/roles/tmsetup/templates/network/"
+ETC_DIR = "/etc/traffic-monitor"
+
+
+def hotspot_vars():
+    role = load_role_yaml("vars/main.yml")
+    return {name: role[name] for name in ("tmsetup_wifi_device", "tmsetup_hotspot_subnet", "tmsetup_hotspot_address")}
+
+
+def firewall_file():
+    return render(NETWORK + "tm-hotspot-firewall.nft.j2", **hotspot_vars())
+
+
+def test_the_firewall_drops_only_the_hotspot_subnet():
+    lines = [line.strip() for line in firewall_file().splitlines()]
+    rules = [line for line in lines if line.endswith(" drop")]
+    assert rules == [
+        'iifname "wlan0" ip saddr 10.42.0.0/24 drop',
+        'oifname "wlan0" ip daddr 10.42.0.0/24 drop',
+    ]
+    assert not [line for line in lines if line.startswith(("iifname", "oifname")) and " ip s" not in line and " ip d" not in line]
+    assert "policy accept" in firewall_file()
+
+
+def test_the_firewall_file_can_be_loaded_twice():
+    lines = [line.strip() for line in firewall_file().splitlines()]
+    assert lines.index("table inet tm_hotspot") < lines.index("delete table inet tm_hotspot")
+
+
+def test_the_firewall_unit_loads_before_networkmanager():
+    text = render(NETWORK + "tm-hotspot-firewall.service.j2", tmsetup_etc_dir=ETC_DIR)
+    lines = text.splitlines()
+    before = next(line for line in lines if line.startswith("Before="))
+    assert "NetworkManager.service" in before.split("=", 1)[1].split()
+    assert "RemainAfterExit=yes" in lines
+    assert f"ExecStart=/usr/sbin/nft -f {ETC_DIR}/hotspot-firewall.nft" in lines
+    assert f"ExecReload=/usr/sbin/nft -f {ETC_DIR}/hotspot-firewall.nft" in lines
+
+
+def test_every_name_on_the_hotspot_resolves_to_the_unit():
+    text = render(NETWORK + "tm-hotspot-dns.conf.j2", **hotspot_vars())
+    assert "address=/#/10.42.0.1" in text.splitlines()
+
+
+def retry_unit(name, **extra):
+    variables = {**hotspot_vars(), "tmsetup_hotspot_profile": "tm-hotspot", "tmsetup_libexec_dir": "/usr/local/libexec/x"}
+    return render(NETWORK + name, **variables, **extra).splitlines()
+
+
+def test_the_retry_runs_after_boot_and_every_five_minutes():
+    lines = retry_unit("tm-network-retry.timer.j2")
+    assert "OnBootSec=90s" in lines
+    assert "OnUnitActiveSec=5min" in lines
+    assert "AccuracySec=10s" in lines
+    assert "WantedBy=timers.target" in lines
+
+
+def test_the_retry_keeps_its_state_between_runs():
+    lines = retry_unit("tm-network-retry.service.j2")
+    assert "RuntimeDirectory=traffic-monitor" in lines
+    assert "RuntimeDirectoryPreserve=yes" in lines
+    assert "Type=oneshot" in lines
+    assert "StartLimitIntervalSec=0" in lines
+
+
+def test_the_retry_runs_the_root_owned_copy_with_the_system_python():
+    lines = retry_unit("tm-network-retry.service.j2")
+    assert "ExecStart=/usr/bin/python3 -EP /usr/local/libexec/x/tm-network-retry" in lines
+    assert "Environment=TM_WIFI_DEVICE=wlan0 TM_HOTSPOT_PROFILE=tm-hotspot" in lines
+    assert "After=NetworkManager.service" in lines
+
+
+def sign_in(server_addr, host, hostname="tm-ab12"):
+    """Whether the sign-in map flags a request that arrived on server_addr with this Host: the first map's pattern
+    from the rendered file, applied with Python's re to the value nginx builds ("$server_addr $host")."""
+    conf = nginx_main_conf(hostname)
+    match = re.search(r'map "\$server_addr \$host" \$tm_sign_in \{(.*?)\n    \}', conf, re.DOTALL)
+    assert match
+    (pattern,) = re.findall(r'^\s*"~(.*)" 1;$', match.group(1), re.MULTILINE)
+    return re.search(pattern, f"{server_addr} {host}") is not None
+
+
+@pytest.mark.parametrize("host", ["connectivitycheck.gstatic.com", "captive.apple.com", "example.com", "_",
+                                  "10.42.0.10", "tm-ab12.local.example.com", "xtm-ab12", "10.42.0.1.example.com"])
+def test_a_foreign_host_is_redirected_only_on_the_hotspot_address(host):
+    assert sign_in("10.42.0.1", host)
+    assert not sign_in("192.168.1.57", host)
+    assert not sign_in("127.0.0.1", host)
+
+
+@pytest.mark.parametrize("host", ["10.42.0.1", "tm-ab12", "tm-ab12.local"])
+def test_the_units_own_names_are_served_on_the_hotspot(host):
+    assert not sign_in("10.42.0.1", host)
+
+
+def test_the_hotspot_address_in_the_pattern_is_escaped():
+    """The dots are literal: another server address that differs only where a dot is must not match."""
+    assert not sign_in("10X42X0X1", "example.com")
+
+
+def test_the_redirect_goes_to_the_hotspot_address_before_any_location():
+    (http,) = [body for header, body in top_level_blocks(nginx_main_conf()) if header == "http"]
+    server = dict(top_level_blocks(http))["server"]
+    lines = [line.strip() for line in server.splitlines() if line.strip() and not line.strip().startswith("#")]
+    redirect = "if ($tm_sign_in) { return 302 http://10.42.0.1/; }"
+    # First in the server block, ahead of the locations; absolute, so the phone leaves the foreign name
+    assert lines[0] == redirect
+    assert lines.count(redirect) == 1
+    assert lines.index(redirect) < lines.index("include /etc/nginx/tm/locations/*.conf;")
+
+
+def test_a_hostname_with_regex_characters_is_escaped():
+    assert not sign_in("10.42.0.1", "tm.ab12", hostname="tm.ab12")
+    assert sign_in("10.42.0.1", "tmxab12", hostname="tm.ab12")
+
+
+def test_the_hotspot_map_names_the_hotspot_address_only():
+    conf = nginx_main_conf()
+    match = re.search(r"map \$server_addr \$tm_on_hotspot \{(.*?)\}", conf, re.DOTALL)
+    assert match
+    entries = [line.strip() for line in match.group(1).splitlines() if line.strip()]
+    assert entries == ['default "";', "10.42.0.1 1;"]
+
+
+def test_the_api_learns_from_nginx_whether_the_request_came_over_the_hotspot():
+    """location /api/ sets X-TM-Hotspot from $tm_on_hotspot (an empty value sends no header, and a client's own is
+    replaced either way); no other location sets it. The shared snippet is included in the same location, so the
+    location's other proxy_set_header lines are not dropped."""
+    wanted = "proxy_set_header X-TM-Hotspot $tm_on_hotspot;"
+    api = location("tm-control-api.conf")
+    assert wanted in location_block(api, "location /api/ {")
+    assert "include /etc/nginx/tm/snippets/proxy-common.conf;" in location_block(api, "location /api/ {")
+    assert api.count("proxy_set_header X-TM-Hotspot") == 1
+    for name in LOCATIONS:
+        if name != "tm-control-api.conf":
+            assert "X-TM-Hotspot" not in location(name), name

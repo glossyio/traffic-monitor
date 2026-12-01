@@ -8,6 +8,19 @@ mqtt:
   password: "{FRIGATE_MQTT_PASSWORD}"
 {% endraw %}
 
+# The reverse proxy logs users in and passes who they are; Frigate's own login is off (tm-control).
+auth:
+  enabled: false
+proxy:
+  header_map:
+    user: x-forwarded-user
+    role: x-forwarded-groups
+  auth_secret: "{FRIGATE_PROXY_AUTH_SECRET}"
+  default_role: viewer
+  logout_url: /logout
+tls:
+  enabled: false
+
 detectors:
 {% set detector_found = namespace(any=false) %}
 {% for name, detector in tmsetup_detectors.items() %}
@@ -28,13 +41,13 @@ detectors:
 {% set usb_detector = tmsetup_detectors.get('edgetpu_usb', {}) %}
 {% set pci_available = (pci_detector.dev_path_available | default(false) and  pci_detector.exists | default(false)) or pci_detector.fresh_install | default(false) %}
 {% set usb_available = (usb_detector.dev_path_available | default(false) and  usb_detector.exists | default(false)) or usb_detector.fresh_install | default(false) %}
-{% if pci_available or usb_available %}
+{% if tmsetup_frigate_model_keep | default({}) %}
+# The model this device had before tmsetup -f replaced the file (see "What -f replaces" in the installer docs)
 model:
-  model_type: yolo-generic
-  width: 512
-  height: 512
-  path: /config/model_cache/yolov9-s-relu6-tpumax_512_int8_edgetpu.tflite
-  labelmap_path: /config/labels-coco17.txt
+{{ tmsetup_frigate_model_keep | to_nice_yaml(indent=2, sort_keys=False) | indent(2, first=True) -}}
+{% elif pci_available or usb_available %}
+model:
+{{ tmsetup_frigate_coral_model | to_nice_yaml(indent=2, sort_keys=False) | indent(2, first=True) -}}
 {% endif %}
 
 ffmpeg:
@@ -44,10 +57,12 @@ cameras:
   picam_h265:
     enabled: true
     type: generic
+    mqtt:
+      enabled: false
     ffmpeg:
       hwaccel_args: -hwaccel drm
       inputs:
-        - path: rtsp://host.containers.internal:8554/picam_h265_detect
+        - path: rtsp://{FRIGATE_GO2RTC_RTSP_USER}:{FRIGATE_GO2RTC_RTSP_PASSWORD}@host.containers.internal:8554/picam_h265_detect
           roles:
             - detect
             - record

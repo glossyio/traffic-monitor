@@ -1,97 +1,157 @@
 ---
-description: Configure Frigate object detection on the Traffic Monitor
+description: Use Frigate's debug view, object filters, masks, and camera streams to detect more of what you want and less of what you don't, and use a Frigate+ model.
 ---
 
-# Frigate Config
+# Tune object detection
 
-Object detection is powered by [Frigate NVR](https://frigate.video/), which provides powerful capabilities for tuning and reviewing events. The Traffic Monitor is not directly affiliated with the Frigate NVR project.
+[Frigate](https://frigate.video/) does the object detection. How well it works depends on the mounting height and angle, the camera, and the weather, so expect to adjust it for each site. The Traffic Monitor is not affiliated with the Frigate project.
 
-Refer to [Frigate Configuration](https://docs.frigate.video/configuration/) docs for full list of available configuration options and descriptions.
+The Traffic Monitor's [default Frigate config](https://github.com/glossyio/traffic-monitor/blob/main/container/frigate/config/config.yml.j2) is tuned for roadways seen from an oblique angle, with a side view of objects as they pass. Everything in it can be changed in Frigate's own UI, at **Settings > Configuration editor**, when you're logged in to the device as the administrator. Frigate's [configuration reference](https://docs.frigate.video/configuration/) explains every setting.
 
-## Recommended Traffic Monitor Settings
+Frigate's own login is off. The device's [login](../use/control-app.md) passes your username and role on to Frigate: the administrator gets Frigate's admin role, and viewers its viewer role, which can watch and review but not change settings. Frigate's **Logout** logs you out of the device. Keep `auth: enabled: false` and the `proxy:` section as they are; with Frigate's login on, Frigate asks for a second login of its own, separate from the device's accounts.
 
-The recommended Traffic Monitor settings attempts to optimize the Frigate config for **object detection on roadways**. Each deployment presents unique scenarios and challenges with accurate and precise object detection.
+## See what Frigate sees
 
-View our [default frigate config.yml](https://github.com/glossyio/traffic-monitor/blob/main/frigate/config/config.yml.j2) for a sample configuration.
-
-!!! info
-
-    Many settings will need to be uniquely tailored to your specific deployment. 
-
-    See [Deployment and Mounting Guide](../deployment-and-mounting-guide.md) for optimizing your placement.
-
-## Optimizing Object Detection
-
-Go to **Frigate > Settings > Debug** to more easily determine how your object detection is working.
+Go to **Settings > Debug** to watch detections live with their scores, and the motion regions Frigate is checking. **Explore** lists past detections with their snapshots, which is the quickest way to find missed bikes or a tree that's being called a person.
 
 <figure markdown="span">
-  ![](../assets/images/Screenshot_20250307_143756.png)
-  <figcaption>Frigate > Settings > Debug to see how your object detection settings are working</figcaption>
+  ![Frigate debug view showing detection boxes, labels, and scores over a street](../assets/images/Screenshot_20250307_143756.png)
+  <figcaption>The debug view shows how detection is performing</figcaption>
 </figure>
 
-Fine-tuning can help you with the following:
+## Object filters
 
-* detection (are you missing bikes or pedestrians?)
-* reducing cross-classification (is an ebike being called a motorcycle?)
-* minimizing false positives (is a tree being detected as a person?), see also [Defining Masks](#defining-masks)
+Frigate tracks `bicycle`, `person`, `car`, `bus`, `motorcycle`, and `dog` by default. Each object type has two scores in the `objects: filters:` section of the config:
 
-The object detection model accuracy and detection ability may vary depending on a number of factors including mounting conditions such as height and angles to the roadway, camera quality and settings, and environmental conditions such as clouds, rain, snow, etc.
+* `min_score` is the score needed to start tracking an object.
+* `threshold` is the average score an object needs, over the time it's tracked, to count as a real detection.
 
-The generalized model available in the base version works well at a variety of angles, but is particularly suited for an oblique angle that has a good side-view of objects as they pass through the frame. [Frigate object filters](https://docs.frigate.video/configuration/object_filters/#object-scores) have a variety of score and threshold parameters that may be set to be more effective with your deployment.
+The defaults set `bicycle` low, so most kinds of bike are detected, and `motorcycle` high, so a large e-bike isn't called a motorcycle. If you see false positives for a type, raise its `threshold`; if you miss objects, lower it. Frigate's [object filters](https://docs.frigate.video/configuration/object_filters/#object-scores) page describes these and the size and shape filters.
 
-### Sample Object Detection Fine-Tuning
+## Masks
 
-The most relevant section of the Frigate config for fine-tuning object detection is the following. 
+Go to **Settings > Camera configuration > Masks / Zones**.
 
-In this sample, bicycle `min_score` and `threshold` are set low to detect most types of bikes encountered on the roadway while motorcycle `threshold` is set high so even large ebikes don't get misclassified as motorcycles:
-
-```yaml
-objects:
-  track:
-  - bicycle
-  - person
-  - car
-  - motorcycle
-  - dog
-  # Optional: filters to reduce false positives for specific object types
-  filters:
-    bicycle:
-      # Optional: minimum width*height of the bounding box for the detected object (default: 0)
-      min_area: 0
-      # Optional: maximum width*height of the bounding box for the detected object (default: 24000000)
-      max_area: 24000000
-      # Optional: minimum width/height of the bounding box for the detected object (default: 0)
-      min_ratio: 0.2
-      # Optional: maximum width/height of the bounding box for the detected object (default: 24000000)
-      max_ratio: 10.0
-      # Optional: minimum score for the object to initiate tracking (default: shown below)
-      min_score: 0.25
-      # Optional: minimum decimal percentage for tracked object's computed score to be considered a true positive (default: shown below)
-      threshold: 0.42
-    motorcycle:
-      min_area: 0
-      max_area: 24000000
-      min_ratio: 0.2
-      max_ratio: 10.0
-      min_score: 0.5
-      threshold: 0.8
-```
-
-## Defining Masks
-
-Optional step for reducing false-positives, creating private areas, and refining your configuration.  To access this capability, log into your Frigate interface and go to [Frigate > Settings > Motion Masks](https://docs.frigate.video/guides/getting_started/#step-5-setup-motion-masks).
+* A **motion mask** stops motion in an area, such as swaying branches or a timestamp overlay, from triggering detection.
+* An **object mask** ignores detections of one object type in an area, such as a parked car that's detected every time the light changes.
 
 !!! warning
 
-    Use masks sparingly. _Over-masking will make it more difficult for objects to be tracked._ Motion masks should not be used to mark out areas where you do not want objects to be detected or to reduce false positives.
+    Use masks sparingly. Over-masking makes objects harder to track. A motion mask isn't the tool for cutting false positives; adjust the object filters first.
 
-    If you are getting many false positives, e.g. a tree that gets detected as a person, we recommend first modifying [object filters](https://docs.frigate.video/configuration/object_filters/) such as `threshold` and `min_score`.
+Frigate's [masks](https://docs.frigate.video/configuration/masks) page has the details.
 
-1. **Motion Masks**:  may be designated to prevent unwanted types of motion from triggering detection.
-2. **Object filter masks**: filter out false positives for a given object type based on location.
+## Higher-resolution stream
 
-For detailed information visit [Frigate > Masks](https://docs.frigate.video/configuration/masks).
+The Pi camera is set up to produce two streams. Frigate uses `picam_h265_detect` at 1536×864 by default, which gives the best balance of detail and load. A second stream, `picam_h265_detect_hr`, runs at 2304×1296 for cases where objects are small in the frame.
 
-## Improved Models
+To switch, change two things in the configuration editor under `cameras: picam_h265:`: the input `path` to `rtsp://{FRIGATE_GO2RTC_RTSP_USER}:{FRIGATE_GO2RTC_RTSP_PASSWORD}@host.containers.internal:8554/picam_h265_detect_hr`, and `detect: width: 2304` with `height: 1296`. Frigate fills in the `{…}` values from `frigate.env`. Then redraw the [zones](../setup-guide.md#3-adjust-the-zones) for the new frame size. The higher resolution costs CPU and may lower the frame rate on a busy road.
 
-Check out the premium [Frigate+](https://docs.frigate.video/plus/) for fine-tuned models that may increase accuracy and efficiency.
+## Recordings and snapshots
+
+By default, Frigate keeps a cropped snapshot of each detection and a recording of each alert and detection for about an hour, so you can check what was detected. The `record:` and `snapshots:` sections control this: set `enabled: false` to keep nothing, or raise `retain: days` to keep more. [Data and privacy](../data-and-payloads/data-overview.md) describes what the device stores.
+
+Frigate can also publish a cropped snapshot of each detected object on the device's [MQTT broker](../data-and-payloads/integrations.md#mqtt). The Traffic Monitor doesn't use these snapshots, so new installs turn them off with `mqtt: enabled: false` under `cameras: picam_h265:`. On an older install, add those lines in the configuration editor. Frigate keeps publishing the events the Traffic Monitor counts.
+
+```yaml
+cameras:
+  picam_h265:
+    mqtt:
+      enabled: false
+```
+
+## Better models
+
+[Frigate+](https://docs.frigate.video/plus/) is a paid service from the Frigate project, separate from the Traffic Monitor. You submit snapshots from your device, label them on the Frigate+ website, and Frigate+ trains a model on them, which can raise accuracy for a difficult site. Its documentation covers the account, labeling, and training.
+
+### Enter the key
+
+Frigate+ gives your account an API key. Enter it on the control app's Detection page, under [Frigate+](../use/detection.md#frigate-plus). The page checks the key's format, so a mis-pasted key is caught there. Saving or removing the key restarts Frigate, which takes about a minute. Traffic isn't counted until it's back.
+
+### Submit snapshots
+
+The key is all Frigate needs to submit snapshots. Open **Explore** in Frigate, select a detection, and submit its snapshot to Frigate+. The default config keeps snapshots on, but only for about an hour (see [Recordings and snapshots](#recordings-and-snapshots)), so submit them soon or keep them longer.
+
+A snapshot you submit leaves the device: Frigate sends it to Frigate+, and it can show people.
+
+### Use a model
+
+A model trained by Frigate+ has to be built for the device's detector:
+
+| Device | Detector type to choose in Frigate+ |
+|---|---|
+| Coral accelerator | `edgetpu` |
+| Hailo accelerator | `hailo8l` |
+| No accelerator | `cpu` |
+
+Choose the `yolov9` model type; `mobiledet` is the older one. The [Status page](../use/device-health.md#the-status-page) tells you which detector the device has, in its Hardware group.
+
+To use a model on a device that's online, either:
+
+* pick it in Frigate's **Settings > System > Detectors and model**, or
+* in **Settings > Configuration editor**, replace the whole `model:` section with only the model's path, then choose **Save & Restart**:
+
+    ```yaml
+    model:
+      path: plus://<model id>
+    ```
+
+    Remove every other key under `model:`; Frigate+ supplies them.
+
+Frigate checks a model before it saves the change: if the model isn't on the device yet, it fetches it with your key, and if the key is missing or wrong, the model id is wrong, or the device is offline, it refuses the change, shows why, and changes nothing. A model it accepts is on the device as two files in `/opt/traffic-monitor/frigate/config/model_cache/`, named after the model id: `<model id>` and `<model id>.json`. Frigate loads it when it restarts.
+
+### A device without internet
+
+Frigate downloads a model only when one of its two files is missing, so a device that's offline can use a Frigate+ model too:
+
+1. On another computer, download the model from Frigate+. You get two files: `<model id>` and `<model id>.json`.
+2. On the control app's [Detection page](../use/detection.md#upload-a-model), choose **Upload a model** and pick both files. You can also upload a package from whoever trained the model, or the two files from another device, which you can [download](../use/detection.md#download-a-model) from its Detection page.
+3. Choose **Use** on the model. Frigate reads the two files when it checks the config, without contacting Frigate+, and the device restarts Frigate. If either file is missing, Frigate refuses the change, because it would have to download the model.
+
+The key is then needed only to submit snapshots, which takes internet as well.
+
+### A model of your own
+
+You can also run a model that doesn't come from Frigate+. On the [Detection page](../use/detection.md#upload-a-model), upload the model's file with its `.json`, or upload the file alone and fill in what Frigate needs to know about it; the page writes the `.json`. Choose **Use**, and the page writes the model's `model:` section for you: its path, input size, input layout, model type, and label map.
+
+To do it by hand instead, copy the model's file into `/opt/traffic-monitor/frigate/config/model_cache/` over SSH, and set `path: /config/model_cache/<file>` in the `model:` section. Unlike a `plus://` model, it also needs the keys that describe it: `width`, `height`, `input_tensor`, `input_pixel_format`, `input_dtype`, `model_type`, and `labelmap_path`. Frigate's [reference config](https://docs.frigate.video/configuration/advanced/reference) lists their values. The model must suit the device's detector, as a Frigate+ model must.
+
+### What the installer keeps
+
+Running the installer with `-f` replaces Frigate's config with a fresh copy, but keeps the `model:` section you chose, however you set it, as long as it isn't the installer's own model. Comments inside the section are lost. After you change the accelerator, a kept model may not suit the new one, and the Status page says so. [What `-f` replaces](../reference/tmsetup.md#what-f-replaces) and [Add an accelerator later](../reference/tmsetup.md#add-an-accelerator-later) have the details.
+
+### The Frigate+ check
+
+The Status page's Configuration group has a **Frigate+** check. It compares the key with the `model:` section of Frigate's config and says whether Frigate could use the model:
+
+| Status | Meaning |
+|---|---|
+| Passed | Frigate+ isn't in use: no key and no Frigate+ model. Or Frigate runs the Frigate+ model the config names. Without a key, it runs from the files on the device, and you can't submit snapshots. |
+| Warning | A key is set, but Frigate runs the installer's model, its own default model (on a device with no `model:` section), or one of your own. Snapshots can be submitted. Once Frigate+ has trained a model, set it as in [Use a model](#use-a-model). |
+| Problem | Frigate can't use the Frigate+ model the config names. Either no key is set and the model's files aren't on the device, so Frigate can't download it (**Set the key** opens the Frigate+ API key section of the Detection page), or the model isn't built for the device's detector; where Frigate's log says why, the check quotes it. Also a problem: the model id has characters an id can't have, or Frigate isn't answering and its log has an error, which the check quotes. When Frigate+ gave Frigate no token for the key, as with a wrong key, the check says so, and **Set the key** opens the Frigate+ API key section of the Detection page. See [If Frigate stops over a model](#if-frigate-stops-over-a-model). |
+| Couldn't run | Frigate's config is missing or isn't valid YAML, or Frigate isn't answering and its log has no error to quote. Or Frigate is in safe mode for a reason other than the model, so whether it can use the model is unknown; the Apps group's **Frigate** check says why. |
+
+When Frigate can't use its config, for example because of a model built for another detector, it starts in safe mode: it answers and looks healthy, but has no cameras and counts nothing. The Apps group's **Frigate** check reports that as a problem, whatever the cause, and quotes Frigate's messages. Fix the config in Frigate's configuration editor, then choose **Save & Restart**.
+
+### If Frigate stops over a model
+
+Frigate refuses a model it can't fetch when you save, so it ends up with one only in ways that skip that check:
+
+* you edit Frigate's `config.yml` over SSH,
+* the installer keeps the `model:` section with `-f` after the key was removed, or
+* the key is removed or changed while the model's files aren't on the device yet.
+
+Frigate then fails each time it starts, restarts every few seconds, and counts nothing. On the Status page, Frigate's row in the Services group says it restarted after failures, and the **Frigate** and **Frigate+** checks quote the last error in Frigate's log.
+
+To get Frigate running again, do one of these:
+
+1. On the Detection page, under **Other models on this device**, choose [**Use**](../use/detection.md#use-a-model) on **The installer's model** (on a device without a Coral, on **Frigate's built-in model**). While Frigate isn't answering, the device edits Frigate's config itself and restarts Frigate.
+2. Enter the right key on the Detection page, under [Frigate+](../use/detection.md#frigate-plus). Saving it restarts Frigate, which then fetches the model.
+3. Upload the model's two files on the Detection page, as in [A device without internet](#a-device-without-internet), and choose **Use**.
+4. As a last resort, over SSH, open Frigate's config as root with `sudo nano /opt/traffic-monitor/frigate/config/config.yml` and replace its `model:` section with the installer's. Copy it from the [default Frigate config](https://github.com/glossyio/traffic-monitor/blob/main/container/frigate/config/config.yml.j2), where its `path` names the `.tflite` file in `model_cache`, or from a backup beside the file, if an earlier run of the installer with `-f` left one. Only a device with a Coral has that section; on another device, delete the `model:` section. Then restart Frigate with `sudo systemctl restart frigate.service`.
+
+Running the installer with `-f` doesn't help, because it keeps the `model:` section.
+
+!!! info
+
+    A wrong key on its own never stops Frigate. When it starts, Frigate contacts Frigate+ only to download a model whose files are missing, so a model whose files are on the device keeps running whatever the key.

@@ -1,168 +1,105 @@
 ---
-description: Traffic Monitor Node-RED configuration logic
+description: Every setting in the Traffic Monitor's config.yml, with its type, default, and effect.
 ---
 
-# Node-RED Config
+# config.yml settings
 
-!!! info
+The Traffic Monitor's own settings live in `/opt/traffic-monitor/node-red-tm/config/config.yml` on the device. The installer writes it from [this template](https://github.com/glossyio/traffic-monitor/blob/main/container/node-red-tm/config/config.yml.j2) on the first install and leaves it alone afterwards, unless you run the installer with `-f`.
 
-    This page is for the Traffic Monitor -specific configuration of the Node-RED flows. This controls much of the logic and flow for the traffic monitor but does not control other applications such as Frigate or the operating system.
+The Traffic Monitor reads the file again whenever you save it, so changes take effect without a restart. If the file has a YAML error, it keeps the previous settings until the service restarts, and after a restart it has no settings at all until you fix the file.
 
-    See [Frigate Config](frigate-config.md) for controlling object detection parameters.
+Keep the three top-level sections (`thingsboard`, `deployment`, `sensors`) in the file. The file has no time settings: the installer's `-z` option sets the device's time zone, and you change it later on the [Date and time](../use/device-health.md#the-date-and-time-page) page. A `time` section left from an older install is ignored. The Default column below shows the values the template writes. A setting that's missing from the file behaves differently in a few cases:
 
-## Config File
+* A camera or radar without `enabled` is off.
+* A camera without `frigate_camera` is the Frigate camera with the same name as its entry.
+* A radar without `opt_api_commands_array` gets no extra commands.
+* ThingsBoard without `host` stays off.
+* A camera whose `camera_radar` names a radar that isn't in the file records its events without a radar, and Node-RED logs a warning. On a device without a radar, remove `camera_radar` or keep the radar's entry with `enabled: false`.
 
-The Traffic Monitor Node-RED config file changes definitions to various services and functionality.
+## thingsboard
 
-* Installed path: `/opt/traffic-monitor/node-red-tm/config/config.yml`
-* [Repo path](https://github.com/glossyio/traffic-monitor/blob/main/container/node-red-tm/config/config.yml.j2): `container/node-red-tm/config/config.yml.j2`
+Uploads events, readings, and device telemetry to a [ThingsBoard](https://thingsboard.io/) server. See [MQTT and ThingsBoard](../data-and-payloads/integrations.md).
 
-The config file is loaded whenever the TM flows restart.
+| Setting | Type | Default | Meaning |
+|---|---|---|---|
+| `enabled` | `true` or `false` | `false` | Turn the upload on. |
+| `host` | text | `tb.server.com` (a placeholder) | The server's hostname. If it starts with `http://` or `https://`, that is used and `protocol` is ignored. Required when enabled. |
+| `protocol` | `http` or `https` | `https` | How to reach the server. |
+| `port` | number | none | Set it only if the server isn't on the standard port for the protocol. |
 
-!!! info
+The device's access token isn't in this file. Set it on the control app's [Device page](../use/device-health.md#tokens-and-keys); it's kept with the device's other secrets.
 
-    It is _not necessary_ to copy this full configuration file. Default values are specified below.
+## deployment
 
-```yml
-########
-# This file contains configuration settings executed by node-red
-# Note: Comments will be removed by updates from node-red
-########
+Where the device is. Every event and reading is stored with a deployment id that points at these values. The control app's [Location page](../use/location.md) writes them when you claim the device, deploy it to a place, change the precision, or correct a value, so you rarely edit them here. All of them are optional.
 
-# Optional: IoT hub backend integration
-thingsboard:
-    # Optional: enable connection to backend thingsboard server (default: shown below)
-    enabled: false
-    # Required: host name, without protocol or port number
-    host: tb.example.com
-    # Required: thingsboard telemetry protocol (default: shown below), 
-    # NOTE: only http(s) currently supported, mqtt coming soon
-    #  see https://thingsboard.io/docs/reference/protocols/
-    protocol: http
-    # Optional: port, common settings: https=443, http=80, mqtt=1883
-    # Check with your ThingsBoard admin for settings
-    port:
-    # Optional: API key for device 
-    # Note: (Future) if already provisioned, will be assigned based on provisionDeviceKey and secret
-    access_token:
-    # Optional: future use for auto-provisioning (RPiSN)
-    # provisionDeviceKey: 
-    # Optional: future use for auto-provisioning (manual)
-    # provisionDeviceSecret: 
+| Setting | Type | Default | Meaning |
+|---|---|---|---|
+| `survey_id` | `<8 lower-case hex digits>-si`, such as `3f9a1c2e-si` | empty | The place in use, with no coordinates in it. The Location page writes it. Each device makes its own ids, and two devices never need to share one. Upper case is folded to lower case; an id in any other form is ignored and logged as an error. |
+| `database_precision` | `none`, `1`, or `2` | `'2'` | How many decimal places of `lat` and `lon` the database keeps: `none` stores no coordinates, `1` about 10 km, `2` about 1 km. A number without quotes works too. |
+| `lat` | decimal degrees, such as `45.52252` | empty | Latitude of the place in use, optional, with five decimal places at most. The database stores it rounded to `database_precision`; this file and the control app keep the exact value. |
+| `lon` | decimal degrees, such as `-122.69120` | empty | Longitude, optional, with the same rules as `lat`. Set both or neither: a row with only one gets neither. |
+| `bearing` | `n`, `s`, `e`, `w`, `ne`, `nw`, `se`, or `sw` | empty | The compass direction the camera and radar face. Optional; a value that isn't one of these, including one with spaces around it, is logged as an error. |
 
-# Optional: deployment location details
-# Note: May be used to determine device placement on maps
-# NOTE: Can be overridden at the sensors level, top-level values will cascade down
-deployment:
-    # NOTE: for address-level accuracy, recommend at least 4 digits after the decimal
-    # Optional: Latitude in decimal degrees format; e.g. 45.5225
-    lat:
-    # Optional: Longitude in decimal degrees format; e.g. -122.6919
-    lon:
-    # Optional: cardinal (N, S, E, W) or ordinal (NE, NW, SE, etc.) direction the camera/radar is facing 
-    # Note: For bearing, match the roadway traffic direction
-    bearing:
+A change of `survey_id`, or of a sensor's `bearing`, closes that sensor's current deployment and starts a new one. A change of `lat` or `lon` doesn't. While `survey_id` is empty, current deployments stay as they are, and a bearing change waits until you set one. When you first set `survey_id`, a current deployment with no survey id and the same bearing takes it over and keeps its deployment id.
 
-sensors:
-    # Optional: if used, must match the Frigate camera name(s)
-    # if not set, no cameras will be used
-    cameras:
-        # camera name must match Frigate configuration camera names
-        picam_h265:
-            # Optional Enable/disable the camera (default: shown below).
-            # if disabled, any Frigate events for specified camera will be ignored
-            # Note: this will not impact Frigate's system
-            enabled: false
-            # Optional: define the radar co-located with camera to associate speeds
-            # camera and radar direction and field of view (FOV) should match
-            # Note: name needs to match one defined in `radars` section
-            # Note: A single radar may be attached to multiple cameras
-            camera_radar: TM_RADAR_SERIAL_PORT_00
-            # Optional, related to addons
-            plate_recognizer: false
+Lowering `database_precision` rewrites the current deployments in place. Raising it takes effect from the next new deployment, because coordinates already rounded can't be made finer. The Location page can also round the rows already stored; see [Choose the precision](../use/location.md#choose-the-precision).
 
-    # Optional: used to specify what radars are enabled for speed/direction and detection
-    radars:
-        # Note: Names must match those defined in the node-red environment file
-        # Names are used to associate readings with cameras and other sensors
-        TM_RADAR_SERIAL_PORT_00:
-            # Optional: Enable/disable the radar (default: shown below).
-            enabled: false
-            # Optional: additional Radar API commands to execute on startup (default: shown below)
-            # must be defined as a string in JSON array format
-            # these commands will override any that come before it
-            # e.g. '["^/+0.00\n", "^/-0.00\n"]' will set cosine correction
-            opt_api_commands_array: '["^/+0.00\n", "^/-0.00\n"]'
+A `deployment:` block under a camera or radar can hold `bearing`, for a device whose cameras face different ways. A `lat` or `lon` there isn't read, because the location belongs to the whole device. The installer removes it, and the Status page's Location check warns about it until then.
 
-    # Optional: used to specify air quality monitor sensor name(s)
-    # Note: air quality configuration file is separate from the node-red config, based on the aq device
-    airquality_monitors:
-        # Required: aq sensor name must match AQ configuration -defined MQTT topic middle element (second element)
-        sensorname01:
-            # Optional: Enable/disable the AQ sensor payloads (default: shown below).
-            enabled: false
-            # Required: mqtt topic to subscribe for incoming full-payload telemetry from AQ sensor
-            #  must be last element in mqtt topic defined in AQ configuration
-            mqtt_topic_incoming: readings
+### Edit the location by hand
 
-time:
-    # Optional: Set a timezone to use in the UI (default: use browser local time)
-    # NOTE: shall be in unix tz format: https://en.wikipedia.org/wiki/List_of_tz_database_time_zones
-    #  this will also set the timezone for the entire system
-    timezone: America/Los_Angeles
-    # Optional: For internet-connected deployments, sync using `timedatectl set-npt` (default: shown below)
-    # Note: for offline deployments, time will stop whenever power is disconnected
-    npt_set: true
+Use the [Location page](../use/location.md) to move the device or fix a value. If you edit this section by hand instead, Node-RED applies the change as soon as you save the file, and the control app records it the next time it's opened, on its home page, Status page, or Location page:
 
-addons:
-    #Optional: For additional apps / micro-services available via tmsetup
-    # See https://platerecognizer.com capabilities
-    plate_recognizer:
-        token: 
-        # base url e.g. http://plate-recognizer:8080 and api calls added via app
-        url: 
+* **`survey_id` set to a place the page lists** is a move there. The file takes that place's location, replacing any `lat` or `lon` you changed in the same edit. Node-RED starts the new deployments as soon as you save, at the location the file held then, and the control app gives them the place's location when it records the move. If the place has no location, those deployments keep the one the file held.
+* **`survey_id` set to an id the page doesn't list** becomes a new place, in use, at this file's `lat` and `lon`.
+* **Only `lat` or `lon` changed** is a correction of the place in use, as **Correct location** would be: the place's stored rows take the new location.
+* **`survey_id` emptied**, as `tmsetup.sh -f` leaves it, is put back: the control app writes the place in use's id into the file again, and gives each sensor with an empty bearing the way it faces at that place. A bearing you set stays. `database_precision` goes back to the last value the control app saw while the file named a place, because after a reset the file holds the template's `'2'`. A coarser value you typed into the reset file stays. To choose a finer one, use the Location page, or edit the file once `survey_id` is back. If the place has a location, `lat` and `lon` get it back, whatever the file holds, because after a reset they come from the installer, not from you; correct a place's location on the Location page. If the place has none, a location in the file is a correction, as above. A typo stays as you typed it.
+* **`lat` and `lon` both emptied**, when the place in use has a location, are put back too, because a place's location can be corrected but not removed. To keep the location out of the database, choose **No location stored** as the [precision](../use/location.md#choose-the-precision).
+* **A `lat` or `lon` that isn't a number in range**, such as one with a typo, stays in the file as you typed it. New deployments store no location until you fix it, and the Status page's Location check names the key.
 
+On a device upgraded from a release that recorded coordinates, the update leaves `survey_id` empty, and the control app fills it in the first time it's opened after Node-RED has started; see [Places after an update](../build-your-own-device-diy/update.md#places-after-an-update).
 
-```
+## sensors.cameras
 
-## Environment File
+One entry per camera. The control app's [Cameras page](../use/cameras.md) edits them. The entry's name is the camera's name in the database and in everything the device shares. `frigate_camera` says which Frigate camera the entry is; without it, the entry's name is also the camera's name in Frigate. The default camera is `picam_h265`. Events from a Frigate camera that no entry points at, or from a disabled camera, aren't recorded. If two entries point at the same Frigate camera, the first one in the file is used and the other is logged as an error.
 
-The environment file defines variables are accessible by the node-red-tm podman container.
+To rename a camera in Frigate, rename it in Frigate's config and choose **Save & Restart**. Frigate uses a new camera name only after it restarts, so **Save** alone changes nothing yet. Then open the control app's [Cameras page](../use/cameras.md#after-renaming-a-camera-in-frigate) and point the camera's entry at the new name. The entry keeps its name, so the camera's data carries on under the same name. Until the entry points at the new name, that camera's events aren't recorded, and the Status page's **Cameras in config.yml** check shows an error.
 
-```sh
-########
-# This file contains node-red environment variables loaded by node-red.service
-#   Read more at https://nodered.org/docs/user-guide/environment-variables
-#     and https://fedoraproject.org/wiki/Packaging:Systemd
-# Uses:
-#   - variables can be used in settings.js by calling `process.env.ENV_VAR`
-#   - node property can be set by calling `${ENV_VAR}
-#
-########
+| Setting | Type | Default | Meaning |
+|---|---|---|---|
+| `frigate_camera` | a camera name from Frigate's config | none | Frigate's name for this camera, when it differs from the entry's name. It stays on the device. |
+| `enabled` | `true` or `false` | `true` for `picam_h265` | Record this camera's events. Frigate keeps running either way. |
+| `camera_radar` | a radar name from `sensors.radars` | `TM_RADAR_SERIAL_PORT_00` | The radar that supplies speeds for this camera. One radar can serve several cameras. Leave it out on a device without a radar. |
+| `plate_recognizer` | `true` or `false` | `false` | Send this camera's events to the [Plate Recognizer](../add-ons/plate-recognizer.md) add-on. |
+| `deployment` | block | inherited | Per-camera `bearing`. |
 
-# traffic monitor open source software release version
-TM_VERSION='0.5.0'
+## sensors.radars
 
-# used in settings.js for credentialSecret 
-NODE_RED_CREDENTIAL_SECRET='myNodeRED1234'
+One entry per radar. A radar's name is the name of the variable that holds its serial port in [node-red-tm.env](environment.md), `TM_RADAR_SERIAL_PORT_00` through `TM_RADAR_SERIAL_PORT_03`.
 
-# database locations, relative to user directory defined in settings.js
-#  will be relative path to store SQLite databases
-TM_DATABASE_PATH_TMDB='/db/tmdb.sqlite'
+| Setting | Type | Default | Meaning |
+|---|---|---|---|
+| `enabled` | `true` or `false` | `true` for `TM_RADAR_SERIAL_PORT_00` | Read this radar. Set it to `false` on a device without a radar. |
+| `opt_api_commands_array` | a JSON array in a string | `'["^/+0.00\n", "^/-0.00\n"]'` | Extra [OPS243 API](https://omnipresense.com/wp-content/uploads/2023/06/AN-010-Y_API_Interface.pdf) commands sent to the radar when the service starts and whenever you save this file, after the Traffic Monitor's own setup commands. The default sets the cosine correction to 0 degrees in both directions. |
+| `deployment` | block | inherited | Per-radar `bearing`. |
 
-# mqtt broker for incoming Frigate events 
-#  Settings below set up the aedes broker node
-TM_MQTT_BROKER_HOST='localhost'
-TM_MQTT_BROKER_PORT='1883'
-# mqtt user, leave blank for no authentication
-TM_MQTT_BROKER_USERNAME=''
-# mqtt password, leave blank for no authentication
-TM_MQTT_BROKER_PASSWORD=''
+## sensors.airquality_monitors
 
-# defines system USB serial port for radar
-# run `ls -lat /sys/class/tty/ttyACM*` to list devices
-TM_RADAR_SERIAL_PORT_00='/dev/ttyACM0'
-TM_RADAR_SERIAL_PORT_01='/dev/ttyACM1'
-TM_RADAR_SERIAL_PORT_02='/dev/ttyACM2'
-TM_RADAR_SERIAL_PORT_03='/dev/ttyACM3'
-```
+One entry per [air quality sensor](../add-ons/air-quality.md), named as the middle part of the topic the sensor publishes to: `aq/<name>/readings`.
+
+| Setting | Type | Default | Meaning |
+|---|---|---|---|
+| `enabled` | `true` or `false` | `false` | Record this sensor's readings. Readings from a sensor that isn't enabled are dropped. |
+| `mqtt_topic_incoming` | text | `readings` | Present in the template but not used. The device subscribes to every topic under `aq/`. |
+
+## addons.plate_recognizer
+
+Only needed with the [Plate Recognizer](../add-ons/plate-recognizer.md) add-on. The section isn't in the template; add it.
+
+| Setting | Type | Default | Meaning |
+|---|---|---|---|
+| `url` | URL | none | The add-on's address inside the device, `http://plate-recognizer:8080`. |
+| `regions` | list of text | `us`, `us-or`, `us-wa` | The region codes Plate Recognizer may match plates to, for example `[gb]`. A value that isn't a list of text, or an empty list, means the default. |
+
+The API token and license key aren't in this file. Set them on the control app's [Device page](../use/device-health.md#tokens-and-keys); plates aren't read until they're set.

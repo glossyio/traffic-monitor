@@ -21,6 +21,8 @@
     - '{{ tmsetup_codedir }}/node-red-tm/config'
     - '{{ tmsetup_codedir }}/node-red-tm/data'
     - '{{ tmsetup_codedir }}/node-red-tm/db'
+    - '{{ tmsetup_codedir }}/node-red-tm/schema'
+    - '{{ tmsetup_codedir }}/node-red-tm/schema/migrations'
   ansible.builtin.file:
     group: '{{ tmsetup_codegroup }}'
     mode: '0750'
@@ -44,6 +46,49 @@
     owner: '{{ tmsetup_codeowner }}'
     src: 'container/{{ item }}'
 
+- name: TMSetup - Node-RED-TM Setup - Copy tmdb schema runner and migrations
+  become: true
+  loop:
+    - node-red-tm/schema/tmdb_migrate.py
+    - node-red-tm/schema/migrations/
+  ansible.builtin.copy:
+    dest: '{{ tmsetup_codedir }}/{{ item }}'
+    group: '{{ tmsetup_codegroup }}'
+    mode: '0644'
+    owner: '{{ tmsetup_codeowner }}'
+    src: 'container/{{ item }}'
+  notify: Restart node-red-tm.service
+
+- name: TMSetup - Node-RED-TM Setup - Find deployed tmdb migrations
+  become: true
+  ansible.builtin.find:
+    paths: '{{ tmsetup_codedir }}/node-red-tm/schema/migrations'
+  register: tmsetup_node_red_tm_migrations_find_register
+
+# A migration left behind from another branch or a test would be applied, or block the runner
+# with a duplicate number.
+- name: TMSetup - Node-RED-TM Setup - Remove tmdb migrations that aren't in the repo
+  become: true
+  loop: "{{ tmsetup_node_red_tm_migrations_find_register['files'] | map(attribute='path') | map('basename')
+    | difference(query('ansible.builtin.fileglob', 'container/node-red-tm/schema/migrations/*') | map('basename')) }}"
+  ansible.builtin.file:
+    path: '{{ tmsetup_codedir }}/node-red-tm/schema/migrations/{{ item }}'
+    state: absent
+  notify: Restart node-red-tm.service
+
+# Reference copies only; the device never runs them, so they don't restart Node-RED.
+- name: TMSetup - Node-RED-TM Setup - Copy tmdb schema docs
+  become: true
+  loop:
+    - node-red-tm/schema/schema.sql
+    - node-red-tm/schema/README.md
+  ansible.builtin.copy:
+    dest: '{{ tmsetup_codedir }}/{{ item }}'
+    group: '{{ tmsetup_codegroup }}'
+    mode: '0644'
+    owner: '{{ tmsetup_codeowner }}'
+    src: 'container/{{ item }}'
+
 - name: TMSetup - Node-RED-TM Setup - Create Node-RED-TM Container files
   become: true
   ansible.builtin.template:
@@ -58,6 +103,7 @@
 
 - name: TMSetup - Node-RED-TM Setup - Create Node-RED-TM Configs
   become: true
+  diff: false
   loop:
     - config/config.yml
     - node-red-tm.env
@@ -69,6 +115,58 @@
     mode: '0640'
     owner: '{{ tmsetup_codeowner }}'
     src: 'container/node-red-tm/{{ item }}.j2'
+  notify: Restart node-red-tm.service
+
+# The template above doesn't rewrite an existing node-red-tm.env without -f, and settings.js refuses every
+# editor login without TM_NR_TOKEN_KEY, so the key goes in on every run.
+- name: TMSetup - Node-RED-TM Setup - Check for node-red-tm.env
+  become: true
+  ansible.builtin.stat:
+    path: '{{ tmsetup_codedir }}/node-red-tm/node-red-tm.env'
+    get_checksum: false
+  register: tmsetup_node_red_env_stat_register
+
+- name: TMSetup - Node-RED-TM Setup - Add the editor login key to node-red-tm.env
+  become: true
+  no_log: true
+  when: tmsetup_node_red_env_stat_register.stat.exists
+  ansible.builtin.lineinfile:
+    path: '{{ tmsetup_codedir }}/node-red-tm/node-red-tm.env'
+    regexp: '^TM_NR_TOKEN_KEY='
+    line: "TM_NR_TOKEN_KEY={{ tmsetup_secrets['node_red_token_key'] }}"
+  notify: Restart node-red-tm.service
+
+# The same for the token tm-control sends to Node-RED's /tm-internal/ endpoints, which refuse every request without it.
+- name: TMSetup - Node-RED-TM Setup - Add the internal status token to node-red-tm.env
+  become: true
+  no_log: true
+  when: tmsetup_node_red_env_stat_register.stat.exists
+  ansible.builtin.lineinfile:
+    path: '{{ tmsetup_codedir }}/node-red-tm/node-red-tm.env'
+    regexp: '^TM_INTERNAL_TOKEN='
+    line: "TM_INTERNAL_TOKEN={{ tmsetup_secrets['node_red_internal_token'] }}"
+  notify: Restart node-red-tm.service
+
+# And for the entered secrets the flows read, so a value set on the Device page reaches an older env file.
+# An empty secret file writes an empty value.
+- name: TMSetup - Node-RED-TM Setup - Add the ThingsBoard access token to node-red-tm.env
+  become: true
+  no_log: true
+  when: tmsetup_node_red_env_stat_register.stat.exists
+  ansible.builtin.lineinfile:
+    path: '{{ tmsetup_codedir }}/node-red-tm/node-red-tm.env'
+    regexp: '^TM_THINGSBOARD_ACCESS_TOKEN='
+    line: "TM_THINGSBOARD_ACCESS_TOKEN={{ tmsetup_secrets['thingsboard_access_token'] }}"
+  notify: Restart node-red-tm.service
+
+- name: TMSetup - Node-RED-TM Setup - Add the Plate Recognizer token to node-red-tm.env
+  become: true
+  no_log: true
+  when: tmsetup_node_red_env_stat_register.stat.exists
+  ansible.builtin.lineinfile:
+    path: '{{ tmsetup_codedir }}/node-red-tm/node-red-tm.env'
+    regexp: '^TM_PLATE_RECOGNIZER_TOKEN='
+    line: "TM_PLATE_RECOGNIZER_TOKEN={{ tmsetup_secrets['plate_recognizer_token'] }}"
   notify: Restart node-red-tm.service
 
 - name: TMSetup - Node-RED-TM Setup - Create Podman container and build Quadlets for tm-node-red

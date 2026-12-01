@@ -88,6 +88,13 @@
         "env": []
     },
     {
+        "id": "aqi_tab",
+        "type": "tab",
+        "label": "Dashboard-2 AQI",
+        "disabled": false,
+        "info": ""
+    },
+    {
         "id": "0a6e123f5e53c029",
         "type": "group",
         "z": "28627559bebdc324",
@@ -246,10 +253,8 @@
         },
         "nodes": [
             "510b389597efaf1b",
-            "b77bb1c374a198e4",
             "e256d5e89eb39332",
             "d8786159d48401b9",
-            "6b08c9332096b857",
             "3731dfc3716b1167"
         ],
         "x": 54,
@@ -365,14 +370,12 @@
         "nodes": [
             "f04e243ae46cc4c3",
             "50dcead7cf35b74f",
-            "c44b652eda2b8a8c",
             "a198505b2b0fd7c1",
             "866e0c814ea2b4da",
             "cbe24d38e9f03394",
             "22234193104332f6",
             "4094c101f6b59d95",
             "de7bc8103f7ca3c6",
-            "f9a458c786e4bb84",
             "8ccadc734d8ab769"
         ],
         "x": 354,
@@ -391,14 +394,12 @@
         "nodes": [
             "7139490bca7e56ca",
             "ca182659939320ce",
-            "7c9292601a625445",
             "1867db9744bd3c1f",
             "5514c5ab4bed552c",
             "c6fcbfb9341f189b",
             "1acba66197b7b0fa",
             "01307f2f13f465f2",
             "3faf0dcbc24ef11c",
-            "1ef2418fe536aad5",
             "1db11b98d771c791"
         ],
         "x": 354,
@@ -417,14 +418,12 @@
         "nodes": [
             "16572734c7e02e30",
             "a3dddf65b65ca371",
-            "9ba47db34d626ef9",
             "74df2509f68a2d6e",
             "9de4885ad8ef8485",
             "81522ee190374834",
             "7e4a607265a272c2",
             "080fd00489701aa1",
             "a489601d43802b82",
-            "8d4953609399d75e",
             "2aac5b4f344a86e8"
         ],
         "x": 354,
@@ -442,16 +441,13 @@
         },
         "nodes": [
             "a3924864154eaefb",
-            "a8dff32b84fbd72a",
             "8773b251c9ee9539",
             "cdc947bb9cd47c63",
             "252e2f5b95aeb8da",
             "83065a55697cc160",
             "95186b0fee06a3f5",
             "07cdbeafa34a565e",
-            "303ea9d25d718231",
-            "a18940845d6c5a2e",
-            "80fef27582607521"
+            "303ea9d25d718231"
         ],
         "x": 414,
         "y": 1499,
@@ -490,13 +486,9 @@
         },
         "nodes": [
             "35d0362b1f8a5e1a",
-            "ad3b1bd4bcdd6731",
             "e063e562cca50f31",
             "9ec2c67401c5aebc",
-            "d61da5053d3a100e",
             "e13414feb4f512b8",
-            "f1530cb4468b517b",
-            "f11bc2c9463f8c85",
             "3ac16ca7857d43a0",
             "88e51d22037ef437"
         ],
@@ -555,7 +547,6 @@
         },
         "nodes": [
             "ca4ed8761a4ded27",
-            "fbde266909bc0ca7",
             "09369d5e4816364f",
             "4ffa919935494b14",
             "45801cdcc5094abc",
@@ -563,7 +554,6 @@
             "edcc237df962c31a",
             "59a9c9a7ba535641",
             "07d558da50af5ae4",
-            "1bdec3d0b912f792",
             "14ec91d93285b0fb",
             "9b57af73505cbb61",
             "8e8edd5176fc9a71",
@@ -620,7 +610,8 @@
             "af02df2daa211e5b",
             "1feaed96b954867a",
             "946c6bc353743bc4",
-            "04c77d4233fbffd3"
+            "04c77d4233fbffd3",
+            "221dbfa7ced638a7"
         ],
         "x": 14,
         "y": 79,
@@ -689,7 +680,8 @@
             "a38a90c36a0abfc3",
             "0372cefb5e2ec968",
             "cad1724850f8df3d",
-            "fb62ca91f138ab87"
+            "fb62ca91f138ab87",
+            "2a5881f8fd7df9ff"
         ],
         "x": 114,
         "y": 1599,
@@ -869,7 +861,8 @@
             "eb7053718706968b",
             "3132d36d148e80d2",
             "95215b45c821d24a",
-            "fe681b9c50c9c5e2"
+            "fe681b9c50c9c5e2",
+            "2897b873aa552231"
         ],
         "x": 134,
         "y": 199,
@@ -897,7 +890,6 @@
             "ea5db0d7189c3af9",
             "fdab61cae3614bfa",
             "068a155ef59743c4",
-            "4dc5e5c66569e020",
             "5a13261128484d6f",
             "3de791c3380ea762",
             "f8cf1e58e0b17872"
@@ -918,7 +910,6 @@
         "nodes": [
             "185db28c3b65f6fc",
             "e175c8bb6f24e4ba",
-            "49f8992b46fbe1b7",
             "686d46c2bf6797a4",
             "5fb1a87c22d5683b",
             "e638af4d80889930",
@@ -1054,11 +1045,18 @@
             "3948096e595acf1d",
             "41deab2c99a209b8",
             "8a12d83e700bcaa6",
-            "513356e9f9a779df",
             "9297900926075b54",
             "b5bcea3d8a40c33b",
             "5f1603d1e44fcab7",
-            "c5bbedde83cba5a7"
+            "c5bbedde83cba5a7",
+            "3a226e9922929100",
+            "6b71ab080a582bd2",
+            "a7ea83d9c70f2981",
+            "d4485dfc776d50fc",
+            "5ce2b1e89783a67e",
+            "45620e4ed4a0c575",
+            "b4446864cff62fd7",
+            "19275be7a9ef0fe2"
         ],
         "x": 4,
         "y": 1859,
@@ -1102,6 +1100,75 @@
         "y": 2499,
         "w": 972,
         "h": 122
+    },
+    {
+        "id": "d9d94c0d493873b9",
+        "type": "group",
+        "z": "3dae026ab340962a",
+        "name": "tm-control status: GET /tm-internal/status",
+        "style": {
+            "label": true
+        },
+        "nodes": [
+            "5cafb80984a9d01b",
+            "cbc268130cc14c58",
+            "a88895e60521585e",
+            "0f73112a20b2e8e5",
+            "ac4c55fdbd3e51dc",
+            "99132403b74d7a50",
+            "accff8a668ecbc04",
+            "b586e0ff85dbff1b",
+            "11d84b6cc7755d49",
+            "e813005490ef2e46",
+            "2b50b0bfb900ff09",
+            "3da2c0e89c06736d"
+        ],
+        "x": 54,
+        "y": 1099,
+        "w": 1848,
+        "h": 1088
+    },
+    {
+        "id": "484071aff09e5ec2",
+        "type": "group",
+        "z": "1c71c8f26f5b7b19",
+        "name": "tm-control status: radar ports",
+        "style": {
+            "label": true
+        },
+        "nodes": [
+            "dd3ea6f72d3ed5bd",
+            "257037800851e32b",
+            "bbe03ccd2a4b3f19",
+            "64831844845c92cd",
+            "dbf7f079d1a7ce46",
+            "eec2d8808f36d055",
+            "6900ae224c9b9d85",
+            "1951ec836a6ded5c"
+        ],
+        "x": 1494,
+        "y": 59,
+        "w": 532,
+        "h": 262
+    },
+    {
+        "id": "7ec8ad110314eed8",
+        "type": "group",
+        "z": "aqi_tab",
+        "name": "Environmental Sensor Selection",
+        "style": {
+            "label": true
+        },
+        "nodes": [
+            "649707b9243e84e4",
+            "9120fd53541025f1",
+            "2dd543160b29b54e",
+            "4362a91571d3d96c"
+        ],
+        "x": 94,
+        "y": 139,
+        "w": 1172,
+        "h": 82
     },
     {
         "id": "9b9e4fc50b744fc3",
@@ -1284,7 +1351,8 @@
             "b0252bd49dc8e61d",
             "94136e5a6f092bb6",
             "5ffb7c9c38b8c5b0",
-            "2fa46892748adc43"
+            "2fa46892748adc43",
+            "d77e24f671590710"
         ],
         "x": 74,
         "y": 259,
@@ -1303,15 +1371,16 @@
         "nodes": [
             "f6ecdd18d8e03f91",
             "689b64c16a889e0a",
-            "bc398ad5de3bd112",
             "6d2f607b324415b4",
-            "24efdc7f1231f7f0",
             "1ba33a74f2d3a680",
             "05c37560dd57ea90",
             "ac8b2de05ec27001",
             "696c3a7b0b83f7b5",
             "a2b2e69319628779",
-            "17455485af2d8cfc"
+            "17455485af2d8cfc",
+            "3c63afe206e5d65e",
+            "f5e4484aeb11facf",
+            "94dad283c8f696f4"
         ],
         "x": 88,
         "y": 439,
@@ -1486,6 +1555,74 @@
         "h": 202
     },
     {
+        "id": "3da2c0e89c06736d",
+        "type": "group",
+        "z": "3dae026ab340962a",
+        "g": "d9d94c0d493873b9",
+        "name": "tm-control surveys: /tm-internal/deployments and /tm-internal/surveys",
+        "style": {
+            "label": true
+        },
+        "nodes": [
+            "13e034c27f12073e",
+            "d6d77916aa623b3e",
+            "46ec4a96876a6180",
+            "801ef0c11661b4d5",
+            "706879bceaee998e",
+            "5d5d7f4aabe982c2",
+            "d58198f387c8ad77",
+            "00d0fe52e5a436b8",
+            "722ff1870a9592d7",
+            "194d46afe06965b1",
+            "df0216c0cd929103",
+            "c335adbde4d2e983",
+            "dce8e3e7d11d02ac",
+            "dbaded55d9fab95d",
+            "bb1d4e25561c8185",
+            "989c5c3f902cca14",
+            "df33e934c03ead41",
+            "aeb616f924b157ef",
+            "eee4243f7e032aa3",
+            "557fa351bb022d12",
+            "cf34fb121154e23f",
+            "99214c31b9ada13d",
+            "ab3b5270b8e3f915",
+            "4f6a97b580e88ab5",
+            "90ea3834beb653d7",
+            "0e87d3a648825460",
+            "09eeb422484c0b40",
+            "0949284d931b774b",
+            "68e62b15570b6394",
+            "db7c70a85f045770",
+            "e1ed1757d394e260",
+            "d64eec52af1bd3c4",
+            "da8284b87f912452",
+            "e27f61c06fec6515",
+            "88360cc173468725",
+            "628da87e6b4869dc",
+            "787e6f820c6aa230",
+            "98b4e6c9623acbff",
+            "c1cd5d9120fe0d76",
+            "5815e04433eba419",
+            "88c79d72935f5ab9",
+            "8fc4f98d19a14b33",
+            "695b9a20817303a6",
+            "51e35f746594a905",
+            "869932985ebcad5c",
+            "1fd1353fd3394217",
+            "0f1b996794be419a",
+            "ac9c1f431f070f3a",
+            "0aae1d3d3e4c7d3e",
+            "beadba835546c0ae",
+            "0acc95218c0c0a0c",
+            "477aff9a19ae76ba"
+        ],
+        "x": 104,
+        "y": 1419,
+        "w": 1772,
+        "h": 742
+    },
+    {
         "id": "f5d2d92d50d18ce2",
         "type": "group",
         "z": "28627559bebdc324",
@@ -1516,11 +1653,9 @@
         },
         "nodes": [
             "8a6d4593a661c3df",
-            "ff28acdecfc4ebb1",
             "751ff2049a663e9c",
             "3cdbccf5dbcb1c4e",
             "f9a2f4f97e3ba1cf",
-            "ba3b41519066f03a",
             "f111096594207360",
             "c25adb99d55eb890"
         ],
@@ -2136,7 +2271,7 @@
                 "cols": "12"
             }
         ],
-        "order": 2,
+        "order": 3,
         "className": "",
         "visible": true,
         "disabled": false
@@ -2214,7 +2349,7 @@
                 "cols": "12"
             }
         ],
-        "order": 3,
+        "order": 4,
         "className": "",
         "visible": "true",
         "disabled": "false"
@@ -2335,6 +2470,98 @@
         "order": 3,
         "showTitle": true,
         "className": "section-title, section-body",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default"
+    },
+    {
+        "id": "aqi_page",
+        "type": "ui-page",
+        "name": "Air Quality",
+        "ui": "2a8899583532edb4",
+        "path": "/air-quality",
+        "icon": "air-filter",
+        "layout": "grid",
+        "theme": "14550b211f0fccc6",
+        "breakpoints": [
+            {
+                "name": "Default",
+                "px": "0",
+                "cols": "3"
+            },
+            {
+                "name": "Tablet",
+                "px": "576",
+                "cols": "6"
+            },
+            {
+                "name": "Small Desktop",
+                "px": "768",
+                "cols": "9"
+            },
+            {
+                "name": "Desktop",
+                "px": "1024",
+                "cols": "12"
+            }
+        ],
+        "order": 2,
+        "className": "",
+        "visible": "true",
+        "disabled": "false"
+    },
+    {
+        "id": "aqi_grp1",
+        "type": "ui-group",
+        "name": "Air Quality Index",
+        "page": "aqi_page",
+        "width": "6",
+        "height": "10",
+        "order": 1,
+        "showTitle": true,
+        "className": "section-border",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default"
+    },
+    {
+        "id": "9b04c2783c08a52d",
+        "type": "ui-group",
+        "name": "Temperature, Humidity, Barometric Pressure, Dew Point, Light",
+        "page": "aqi_page",
+        "width": 6,
+        "height": "10",
+        "order": 2,
+        "showTitle": true,
+        "className": "section-border",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default"
+    },
+    {
+        "id": "7631b67ce09e7d7f",
+        "type": "ui-group",
+        "name": "Particulates ",
+        "page": "aqi_page",
+        "width": 6,
+        "height": "10",
+        "order": 3,
+        "showTitle": true,
+        "className": "section-border",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default"
+    },
+    {
+        "id": "136c9b14349854c8",
+        "type": "ui-group",
+        "name": "Gases ",
+        "page": "aqi_page",
+        "width": 6,
+        "height": "10",
+        "order": 4,
+        "showTitle": true,
+        "className": "section-border",
         "visible": "true",
         "disabled": "false",
         "groupType": "default"
@@ -2487,7 +2714,7 @@
         "y": 300,
         "wires": [
             [
-                "7e988d24a7912d71"
+                "b586e0ff85dbff1b"
             ]
         ]
     },
@@ -2515,7 +2742,9 @@
         "y": 380,
         "wires": [
             [
-                "ac8b2de05ec27001"
+                "ac8b2de05ec27001",
+                "2b50b0bfb900ff09",
+                "d77e24f671590710"
             ]
         ]
     },
@@ -2525,7 +2754,7 @@
         "z": "3dae026ab340962a",
         "g": "4bbb9e24b5507a00",
         "name": "init config defaults",
-        "func": "const opt_api_commands_array_default = [\"^/+0.00\\n\", \"^/-0.00\\n\"]\n\n//thingsboard\n// default to enabled: false\nif (typeof msg.payload.thingsboard.enabled !== \"undefined\") {\n  msg.payload.thingsboard.enabled = msg.payload.thingsboard.enabled === true ? true : false;\n} else { msg.payload.thingsboard.enabled = false; }\n\nif (msg.payload.thingsboard.enabled === true) {\n  if (typeof msg.payload.thingsboard.host === \"undefined\") {\n    node.error(`Node-RED config.yml key thingsboard.host needs to be populated when thingsboard is enabled. Disabling ThingsBoard.`);\n    // and disable thingsboard\n    msg.payload.thingsboard.enabled = false;\n  }\n  else {\n    //assign TB url (domain, front part)\n    msg.payload.thingsboard.url = `${msg.payload.thingsboard.host}${msg.payload.thingsboard.port ? ':' + msg.payload.thingsboard.port : ''}`\n  }  \n  //check protocol http can be http or https\n  if (typeof msg.payload.thingsboard.protocol !== \"undefined\") {\n    msg.payload.thingsboard.protocol = msg.payload.thingsboard.protocol.includes('https') ? 'http' : msg.payload.thingsboard.protocol;\n    msg.payload.thingsboard.protocol = msg.payload.thingsboard.protocol.includes('mqtts') ? 'mqtt' : msg.payload.thingsboard.protocol;\n  }\n  //warn if no access_token\n  if (typeof msg.payload.thingsboard.access_token === \"undefined\") {\n    node.warn(`Node-RED config.yml key thingsboard.access_token is not populated when thingsboard is enabled. access_token may be required for authentication.`);\n  }\n}\n\n\n//deployment\n//check deployment entries for valid values\nmsg.payload.deployment.lat = typeof msg.payload.deployment.lat === \"undefined\" ? '' : msg.payload.deployment.lat;\nmsg.payload.deployment.lon = typeof msg.payload.deployment.lon === \"undefined\" ? '' : msg.payload.deployment.lon;\nmsg.payload.deployment.bearing = typeof msg.payload.deployment.bearing === \"undefined\" ? '' : msg.payload.deployment.bearing;\n\n//check for numeric (decimal) lon and lat\nif (msg.payload.deployment.lat !== null) {\n  if (typeof msg.payload.deployment.lat !== \"number\") {\n    node.error(`Node-RED config.yml top-level deployment.lat is not a valid type; needs to be numeric`);\n  }\n}\nif (msg.payload.deployment.lon !== null) {\n  if (typeof msg.payload.deployment.lon !== \"number\") {\n    node.error(`Node-RED config.yml top-level deployment.lon is not a valid type; needs to be numeric`);\n  }\n}\nconst bearing_values = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];\n//allow empty/null/undefined values\nif (msg.payload.deployment.bearing !== null) {\n  if (bearing_values.indexOf(msg.payload.deployment.bearing.toLowerCase()) !== -1) {\n    msg.payload.deployment.bearing = msg.payload.deployment.bearing.toLowerCase();\n  }\n  else {\n    node.error(`Node-RED config.yml top-level deployment.bearing is not a valid value; needs to be one of ${bearing_values}`);\n  }\n}\n\n// go through each of the sensors that have no deployment object and copy the top-level deployment object into them\n// do not overwrite any existing sensor deployment properties\nfor (const [sensorType, sensors] of Object.entries(msg.payload.sensors)) {\n  for (const [sensorName, sensor] of Object.entries(sensors)) {\n    if (sensor.hasOwnProperty('enabled') && sensor.enabled === true) {\n      if (sensor.hasOwnProperty('deployment')) {\n        const sensorDeployment = sensor.deployment;\n        const topLevelDeployment = msg.payload.deployment;\n        for (const [prop, value] of Object.entries(topLevelDeployment)) {\n          if (!sensorDeployment.hasOwnProperty(prop)) {\n            sensorDeployment[prop] = value;\n          }\n        }\n        if (sensorDeployment.hasOwnProperty('bearing')) {\n          const bearing = sensorDeployment.bearing.toLowerCase();\n          if (!bearing_values.includes(bearing)) {\n            node.error(`Invalid bearing value '${sensorDeployment.bearing}' for sensor '${sensorType}.${sensorName}'. Using default value ''.`, msg);\n            sensorDeployment.bearing = '';\n          }\n        }\n      } else {\n        msg.payload.sensors[sensorType][sensorName].deployment = { ...msg.payload.deployment };\n      }\n    }\n    // set sensors.radars -specific defaults\n    if (sensorType == 'radars') {\n\n      // Parse opt_api_commands_array if it's a string representation of an array\n      let parsedCommands = [];\n\n      if (typeof sensor.opt_api_commands_array === 'string') {\n        try {\n          parsedCommands = JSON.parse(sensor.opt_api_commands_array);\n          \n          if (!Array.isArray(parsedCommands)) {\n            parsedCommands = opt_api_commands_array_default;\n          }\n\n        } catch (e) {\n          console.error(`Failed to parse opt_api_commands_array for ${sensorType}.${sensorName}:`, e);\n          // Fallback: use empty array if parsing fails\n          \n          parsedCommands = opt_api_commands_array_default;\n        }\n      } \n\n      // create radar initial setup commands array\n      //  hardcoded values are common among all radars, may be overridden by config entry\n      //  datetime (C=) and timezone (CZ) will be automatically calculated \n      sensor.api_commands = [\n        \"OJ\", \"US\", \"F2\", \"S2\", \"K+\", \"IG\", \"ON\",\"OU\", \"OT\", \"Oh\", \"Oc\",\n        \"@O\", \"@|300\\n\",\n        \"OM\", \"M>20\\n\", \n        \"OS\", \"R>5\\n\", \n        \"O3\",\n        ...parsedCommands,\n      ]\n\n    }\n  }\n}\n\n//time\nmsg.payload.time.npt_set === false ? false : true;\n\nreturn msg;",
+        "func": "const opt_api_commands_array_default = [\"^/+0.00\\n\", \"^/-0.00\\n\"]\n\n//thingsboard\n// default to enabled: false\nif (typeof msg.payload.thingsboard.enabled !== \"undefined\") {\n  msg.payload.thingsboard.enabled = msg.payload.thingsboard.enabled === true ? true : false;\n} else { msg.payload.thingsboard.enabled = false; }\n\nif (msg.payload.thingsboard.enabled === true) {\n  const host = msg.payload.thingsboard.host;\n  if (typeof host === \"undefined\" || host === null || String(host).trim() === '') {\n    node.error(`Node-RED config.yml key thingsboard.host needs to be populated when thingsboard is enabled. Disabling ThingsBoard.`, msg);\n    // and disable thingsboard\n    msg.payload.thingsboard.enabled = false;\n  }\n  else {\n    //assign TB url (scheme, domain, port): a host that already has a scheme keeps it, else protocol's, https by default\n    const protocol = msg.payload.thingsboard.protocol || 'https';\n    const base = /^https?:\\/\\//i.test(host) ? host : `${protocol}://${host}`;\n    msg.payload.thingsboard.url = `${base}${msg.payload.thingsboard.port ? ':' + msg.payload.thingsboard.port : ''}`\n  }  \n  //check protocol http can be http or https\n  if (typeof msg.payload.thingsboard.protocol !== \"undefined\") {\n    msg.payload.thingsboard.protocol = msg.payload.thingsboard.protocol.includes('https') ? 'http' : msg.payload.thingsboard.protocol;\n    msg.payload.thingsboard.protocol = msg.payload.thingsboard.protocol.includes('mqtts') ? 'mqtt' : msg.payload.thingsboard.protocol;\n  }\n  //the access token is an entered secret, set on the control app's Device page and passed in node-red-tm.env\n  const token = env.get(\"TM_THINGSBOARD_ACCESS_TOKEN\") || \"\";\n  if (msg.payload.thingsboard.enabled === true && token === \"\") {\n    node.warn(\"Node-RED config.yml enables ThingsBoard, but TM_THINGSBOARD_ACCESS_TOKEN is not set in node-red-tm.env. Set the token on the control app's Device page. Disabling ThingsBoard.\");\n    msg.payload.thingsboard.enabled = false;\n  }\n}\n\n\n//deployment\n//check deployment entries for valid values\n//blank (missing, null, or '') lat and lon mean no location yet\nfor (const key of ['lat', 'lon']) {\n  const value = msg.payload.deployment[key];\n  msg.payload.deployment[key] = (typeof value === \"undefined\" || value === null) ? '' : value;\n}\n//a blank (missing, null, or '') bearing means none yet\nif (typeof msg.payload.deployment.bearing === \"undefined\" || msg.payload.deployment.bearing === null) {\n  msg.payload.deployment.bearing = '';\n}\n\n//check for numeric (decimal) lon and lat; a number quoted in YAML is allowed and rounded later\nfor (const key of ['lat', 'lon']) {\n  const value = msg.payload.deployment[key];\n  const numeric = typeof value === \"number\" || (typeof value === \"string\" && value.trim() !== '');\n  if (value !== '' && !(numeric && Number.isFinite(Number(value)))) {\n    node.error(`Node-RED config.yml top-level deployment.${key} is not a valid type; needs to be numeric`);\n  }\n}\n\n//survey_id: names the place, written by the Location page; missing or empty means no survey\nconst survey_id = msg.payload.deployment.survey_id;\nif (typeof survey_id === \"undefined\" || survey_id === null || survey_id === '') {\n  msg.payload.deployment.survey_id = null;\n} else if (/^[0-9a-f]{8}-si$/.test(String(survey_id).toLowerCase())) {\n  msg.payload.deployment.survey_id = String(survey_id).toLowerCase();\n} else {\n  node.error(`Node-RED config.yml key deployment.survey_id is not a survey id (8 hex characters and -si); ignoring it`);\n  msg.payload.deployment.survey_id = null;\n}\n\n//database_precision: decimal places of lat and lon stored in the database; missing or invalid: '2' (about 1 km)\nconst precision_values = ['none', '1', '2'];\nconst precision_given = msg.payload.deployment.database_precision;\nconst database_precision = (typeof precision_given === \"undefined\" || precision_given === null || precision_given === '') ? '2' : String(precision_given);\nif (precision_values.includes(database_precision)) {\n  msg.payload.deployment.database_precision = database_precision;\n} else {\n  node.error(`Node-RED config.yml key deployment.database_precision is not a valid value; needs to be one of ${precision_values}; using '2'`);\n  msg.payload.deployment.database_precision = '2';\n}\n\nconst bearing_values = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];\n//allow a blank bearing (made '' above); lower-case a valid one\nif (msg.payload.deployment.bearing !== '') {\n  const bearing = msg.payload.deployment.bearing;\n  if (typeof bearing === \"string\" && bearing_values.includes(bearing.toLowerCase())) {\n    msg.payload.deployment.bearing = bearing.toLowerCase();\n  }\n  else {\n    node.error(`Node-RED config.yml top-level deployment.bearing is not a valid value; needs to be one of ${bearing_values}`);\n  }\n}\n\n// go through each of the sensors that have no deployment object and copy the top-level deployment object into them\n// do not overwrite any existing sensor deployment properties\nfor (const [sensorType, sensors] of Object.entries(msg.payload.sensors)) {\n  for (const [sensorName, sensor] of Object.entries(sensors || {})) {\n    //an entry with nothing under it is a sensor that is off\n    if (sensor === null || typeof sensor !== \"object\") {\n      continue;\n    }\n    if (sensor.hasOwnProperty('enabled') && sensor.enabled === true) {\n      if (sensor.hasOwnProperty('deployment')) {\n        const sensorDeployment = sensor.deployment;\n        const topLevelDeployment = msg.payload.deployment;\n        for (const [prop, value] of Object.entries(topLevelDeployment)) {\n          if (!sensorDeployment.hasOwnProperty(prop)) {\n            sensorDeployment[prop] = value;\n          }\n        }\n        const sensorBearing = sensorDeployment.bearing;\n        if (typeof sensorBearing === \"undefined\" || sensorBearing === null || sensorBearing === '') {\n          sensorDeployment.bearing = '';\n        } else if (typeof sensorBearing !== \"string\" || !bearing_values.includes(sensorBearing.toLowerCase())) {\n          node.error(`Invalid bearing value '${sensorDeployment.bearing}' for sensor '${sensorType}.${sensorName}'. Using default value ''.`, msg);\n          sensorDeployment.bearing = '';\n        }\n      } else {\n        msg.payload.sensors[sensorType][sensorName].deployment = { ...msg.payload.deployment };\n      }\n    }\n    // set sensors.radars -specific defaults\n    if (sensorType == 'radars') {\n\n      // Parse opt_api_commands_array if it's a string representation of an array\n      let parsedCommands = [];\n\n      if (typeof sensor.opt_api_commands_array === 'string') {\n        try {\n          parsedCommands = JSON.parse(sensor.opt_api_commands_array);\n          \n          if (!Array.isArray(parsedCommands)) {\n            parsedCommands = opt_api_commands_array_default;\n          }\n\n        } catch (e) {\n          console.error(`Failed to parse opt_api_commands_array for ${sensorType}.${sensorName}:`, e);\n          // Fallback: use empty array if parsing fails\n          \n          parsedCommands = opt_api_commands_array_default;\n        }\n      } \n\n      // create radar initial setup commands array\n      //  hardcoded values are common among all radars, may be overridden by config entry\n      //  datetime (C=) and timezone (CZ) will be automatically calculated \n      sensor.api_commands = [\n        \"OJ\", \"US\", \"F2\", \"S2\", \"K+\", \"IG\", \"ON\",\"OU\", \"OT\", \"Oh\", \"Oc\",\n        \"@O\", \"@|300\\n\",\n        \"OM\", \"M>20\\n\", \n        \"OS\", \"R>5\\n\", \n        \"O3\",\n        ...parsedCommands,\n      ]\n\n    }\n  }\n}\n\n//cameras: the sensors.cameras key is what is recorded and shared; frigate_camera, when it is a non-empty string, is\n//Frigate's name for the camera and stays on the device. capture-events maps Frigate's name to the key with\n//frigate_cameras, and the camera pickers label each key with camera_labels. Both are globals of their own, and\n//frigate_camera is taken out of config below, because config is uploaded. Frigate's name never goes in a log line.\nconst frigate_cameras = {};\nconst camera_labels = {};\nfor (const [cameraName, entry] of Object.entries(msg.payload.sensors.cameras || {})) {\n  const camera = (entry !== null && typeof entry === \"object\") ? entry : {};\n  const frigateName = (typeof camera.frigate_camera === \"string\" && camera.frigate_camera !== '') ? camera.frigate_camera : cameraName;\n  if (Object.prototype.hasOwnProperty.call(frigate_cameras, frigateName)) {\n    node.error(`Node-RED config.yml: sensors.cameras.${cameraName} names the same Frigate camera as sensors.cameras.${frigate_cameras[frigateName]}; ignoring ${cameraName}.`, msg);\n    continue;\n  }\n  frigate_cameras[frigateName] = cameraName;\n  camera_labels[cameraName] = frigateName === cameraName ? cameraName : `${cameraName} (${frigateName})`;\n}\n\n//Frigate's names live only in the two maps: config (this payload) doesn't keep them\nfor (const entry of Object.values(msg.payload.sensors.cameras || {})) {\n  if (entry !== null && typeof entry === \"object\") {\n    delete entry.frigate_camera;\n  }\n}\n\n//set last, so that a load that fails above keeps the previous ones; tm_warned holds the warnings given since this load\nglobal.set(\"frigate_cameras\", frigate_cameras);\nglobal.set(\"camera_labels\", camera_labels);\nglobal.set(\"tm_warned\", {});\n\nreturn msg;",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -2553,7 +2782,7 @@
         "y": 340,
         "wires": [
             [
-                "7e988d24a7912d71"
+                "b586e0ff85dbff1b"
             ]
         ]
     },
@@ -2571,26 +2800,6 @@
         "wires": [
             [
                 "3cdbccf5dbcb1c4e"
-            ]
-        ]
-    },
-    {
-        "id": "ff28acdecfc4ebb1",
-        "type": "inject",
-        "z": "3dae026ab340962a",
-        "g": "a2b2e69319628779",
-        "name": "inject after 0.1 sec",
-        "props": [],
-        "repeat": "",
-        "crontab": "",
-        "once": true,
-        "onceDelay": 0.1,
-        "topic": "",
-        "x": 250,
-        "y": 900,
-        "wires": [
-            [
-                "ba3b41519066f03a"
             ]
         ]
     },
@@ -2674,9 +2883,9 @@
         "type": "function",
         "z": "3dae026ab340962a",
         "g": "8004ba7ad5a9bd83",
-        "name": "capture deployment info, send diff sql queries",
-        "func": "// msg.sqlActiveDeployments (sql query results, array of objects)\n// msg.sensors (sensorType.sensorName.properties)\n\nlet newArr = {};\nnewArr.updatedDeployment = [];\nnewArr.currentDeployment = [];\n\nconst sqlresults = msg.sqlActiveDeployments;\n\n//go through each sensor, see if new deployment configs (lat, lon, bearing) are different from previous deployment\nfor (const [sensorType, sensors] of Object.entries(msg.sensors)) {\n    for (const [sensorName, sensor] of Object.entries(sensors)) {\n        if (sensor.hasOwnProperty('enabled') && sensor.enabled === true) {\n            if (sensor.hasOwnProperty('deployment')) {\n                const sensorDeployment = sensor.deployment;\n\n                let newMsg = {};\n                newMsg.payload = {};\n                let updateMsg = {};\n                updateMsg.payload = {};\n                let mergedMsg = {};\n\n                let hasDifference = false;\n                newMsg.sqlSend = false;\n\n                //find matching sqlresult(s)\n                const sqlMatchObj = sqlresults.find(o => o.sensorName === sensorName);\n\n                if (sqlMatchObj) {\n                    //fields to check for differences\n                    [\"lat\", \"lon\", \"bearing\"].forEach(property => {\n                        if (sqlMatchObj[property] !== sensorDeployment[property]) {\n                            hasDifference = true;\n                        }\n                    });\n                }\n\n                //if new deployment, UPDATE old record's entryEndDateTime \n                if (hasDifference) {\n                    updateMsg.payload.id = sqlMatchObj.id;\n                    updateMsg.payload.entryEndDateTime = (new Date()).getTime();\n\n                    //send update query, updateMsg\n                    updateMsg.topic = `UPDATE deployment SET entryEndDateTime = ${updateMsg.payload.entryEndDateTime} WHERE id = '${updateMsg.payload.id}'`;\n                    updateMsg.sqlSend = true;\n                    node.send(updateMsg);\n                    mergedMsg = {...updateMsg.payload, ...sqlMatchObj};\n                    newArr.updatedDeployment.push(mergedMsg);\n                }\n\n                //if new deployment from difference or non-existing, and add new record\n                if (hasDifference || !sqlMatchObj) {\n                    const newDateTime = new Date();\n                    newMsg.payload.id = newDateTime.getTime() + '-' + Math.floor(Math.random() * 0xFFFFFFFF).toString(16).padStart(8, '0') + '-d';\n                    newMsg.payload.entryStartDateTime = newDateTime.getTime();\n                    newMsg.payload.entryEndDateTime = '';\n                    newMsg.payload.lat = sensorDeployment[\"lat\"];\n                    newMsg.payload.lon = sensorDeployment[\"lon\"];\n                    newMsg.payload.bearing = sensorDeployment[\"bearing\"];\n                    newMsg.payload.sensorType = sensorType;\n                    newMsg.payload.sensorName = sensorName;\n                    newMsg.payload.deviceName = global.get(\"deviceAttributes.deviceName\");\n                    //send add record query, newPayload\n                    newMsg.topic = `INSERT INTO deployment (id, entryStartDateTime, lat, lon, bearing, sensorType, sensorName, deviceName) VALUES ('${newMsg.payload.id}', ${newMsg.payload.entryStartDateTime}, ${newMsg.payload.lat}, ${newMsg.payload.lon}, '${newMsg.payload.bearing}', '${newMsg.payload.sensorType}', '${newMsg.payload.sensorName}', '${newMsg.payload.deviceName}')`;\n                    newMsg.sqlSend = true;\n                    node.send(newMsg);\n\n                    //update config with id\n                    global.set(`config.sensors.${sensorType}.${sensorName}.deployment.id`, newMsg.payload.id);\n                }\n                //deployment already exists, no change\n                else {\n                    newMsg.payload = sqlMatchObj;\n                    global.set(`config.sensors.${sensorType}.${sensorName}.deployment.id`, sqlMatchObj.id);\n                }\n                //collect all sensor info for output\n                newArr.currentDeployment.push(newMsg.payload);\n            }\n        }\n    }\n}\n\nmsg = {};\nmsg.payload = newArr;\n\nnode.done();\nreturn msg;",
-        "outputs": 1,
+        "name": "deployment engine",
+        "func": "// msg.sensors: config.yml's sensors (sensorType.sensorName.properties)\n// msg.sqlActiveDeployments: every open deployment row, newest first per sensor\n// A deployment is one sensor at one survey facing one way. It starts when the survey id or the bearing changes,\n// never when the coordinates do, and ends when the sensor leaves config.yml. The place (survey_id, lat, lon,\n// database_precision) is per unit: the engine reads it from the top-level deployment block and takes only the\n// bearing from each sensor.\n// Outputs: 1 close deployment, 2 insert deployment, 3 rewrite deployment, 4 the deployment rows for ThingsBoard\n\nconst place = global.get(\"config.deployment\") || {};\nconst precisionPlaces = { \"none\": null, \"1\": 1, \"2\": 2 };\nconst precision = place.database_precision in precisionPlaces ? precisionPlaces[place.database_precision] : 2;  // the default, as init config defaults\nconst deviceName = env.get(\"TM_RPI_SN\") || null;\nconst now = Date.now();\n\n// half away from zero, as SQLite's ROUND (toFixed rounds the magnitude; Math.round would round -0.5 up)\nfunction round(value, places) {\n    return Number(value.toFixed(places));\n}\n\nfunction coordinate(value, key) {\n    if (typeof value === \"number\" && Number.isFinite(value)) {\n        return value;\n    }\n    if (typeof value === \"string\" && value.trim() !== '' && Number.isFinite(Number(value))) {\n        return Number(value);\n    }\n    if (value !== undefined && value !== null && value !== '') {\n        node.error(`Node-RED config.yml top-level deployment.${key} is not a number; storing no location`);\n    }\n    return null;\n}\n\n// lat, lon and location_precision as tmdb stores them: all three, or all NULL when either coordinate is missing\nfunction location(lat, lon, places) {\n    if (lat === null || lon === null || places === null) {\n        return { lat: null, lon: null, location_precision: null };\n    }\n    return { lat: round(lat, places), lon: round(lon, places), location_precision: places };\n}\n\n// a blank bearing ('', null, missing, or the strings 'null' and 'undefined' that releases\n// 0.6.0 to 0.7.1 stored for a blank one) is '', and bearings compare trimmed and without case\nfunction bearingOf(value) {\n    const bearing = (typeof value === \"string\") ? value.trim().toLowerCase() : '';\n    return (bearing === 'null' || bearing === 'undefined') ? '' : bearing;\n}\n\n// a bearing stored as the string 'null' or 'undefined', which a rewrite stores as ''\nfunction legacyBearing(value) {\n    return typeof value === \"string\" && value.trim() !== '' && bearingOf(value) === '';\n}\n\n// rank of a precision: NULL (nothing stored) is the coarsest\nfunction fineness(places) {\n    return places === null || places === undefined ? 0 : places;\n}\n\nconst stored = location(coordinate(place.lat, \"lat\"), coordinate(place.lon, \"lon\"), precision);\n\nconst openRows = {};\nfor (const row of msg.sqlActiveDeployments || []) {\n    const key = `${row.sensorType}.${row.sensorName}`;\n    (openRows[key] = openRows[key] || []).push({ ...row, entryEndDateTime: null });\n}\n\nconst close = [];\nconst insert = [];\nconst rewrite = [];\nconst updatedDeployment = [];\nconst currentDeployment = [];\n\nfunction closeRow(row) {\n    close.push({ params: { $ended: now, $id: row.id } });\n    updatedDeployment.push({ ...row, entryEndDateTime: now });\n}\n\nfunction insertRow(sensorType, sensorName, want) {\n    const id = now + '-' + Math.floor(Math.random() * 0xFFFFFFFF).toString(16).padStart(8, '0') + '-d';\n    const row = {\n        id, entryStartDateTime: now, entryEndDateTime: null, ...stored, bearing: want.bearing,\n        sensorType, sensorName, deviceName, survey_id: want.survey_id,\n    };\n    insert.push({\n        params: {\n            $id: row.id, $started: row.entryStartDateTime, $lat: row.lat, $lon: row.lon, $bearing: row.bearing,\n            $sensorType: sensorType, $sensorName: sensorName, $deviceName: deviceName, $survey_id: row.survey_id,\n            $location_precision: row.location_precision,\n        }\n    });\n    return row;\n}\n\nfunction rewriteRow(row, survey_id, rowLocation) {\n    const bearing = legacyBearing(row.bearing) ? '' : row.bearing;\n    const rewritten = { ...row, survey_id, ...rowLocation, bearing };\n    rewrite.push({\n        params: {\n            $id: row.id, $survey_id: survey_id, $lat: rewritten.lat, $lon: rewritten.lon,\n            $location_precision: rewritten.location_precision, $bearing: bearing,\n        }\n    });\n    return rewritten;\n}\n\n// an open row that stays open: a precision coarser than the row's re-rounds the row's own coordinates (a finer one\n// waits for the next deployment), and a legacy bearing is stored as ''\nfunction keepRow(row) {\n    const lower = fineness(row.location_precision) > fineness(precision);\n    if (!lower && !legacyBearing(row.bearing)) {\n        return row;\n    }\n    const rowLocation = lower ? location(row.lat, row.lon, precision)\n        : { lat: row.lat, lon: row.lon, location_precision: row.location_precision };\n    return rewriteRow(row, row.survey_id, rowLocation);\n}\n\nfunction decide(sensorType, sensorName, want, open) {\n    const [row, ...older] = open;\n    // 1. one open row per sensor: close every row after the newest\n    older.forEach(closeRow);\n    // 2. no open row: start a deployment\n    if (!row) {\n        return insertRow(sensorType, sensorName, want);\n    }\n    const sameBearing = bearingOf(row.bearing) === want.bearing;\n    // 3. no survey in config.yml: keep the open row\n    if (want.survey_id === null) {\n        return keepRow(row);\n    }\n    // 4. a row from before any survey, facing the same way, belongs to this survey\n    if (row.survey_id === null && sameBearing) {\n        return rewriteRow(row, want.survey_id, stored);\n    }\n    // 5. a new survey or a new bearing: end the deployment and start another\n    if (row.survey_id !== want.survey_id || !sameBearing) {\n        closeRow(row);\n        return insertRow(sensorType, sensorName, want);\n    }\n    // 6. the same deployment\n    return keepRow(row);\n}\n\nfor (const [sensorType, sensors] of Object.entries(msg.sensors || {})) {\n    for (const [sensorName, sensor] of Object.entries(sensors || {})) {\n        if (!sensor || sensor.enabled !== true) {\n            continue;\n        }\n        const want = {\n            survey_id: place.survey_id || null,\n            bearing: bearingOf((sensor.deployment || {}).bearing),\n        };\n        const open = (openRows[`${sensorType}.${sensorName}`] || [])\n            .sort((a, b) => b.entryStartDateTime - a.entryStartDateTime);\n        const current = decide(sensorType, sensorName, want, open);\n        currentDeployment.push(current);\n        global.set(`config.sensors.${sensorType}.${sensorName}.deployment.id`, current.id);\n    }\n}\n\n// 7. a sensor no longer listed under its type (an entry with nothing under it, or one that is off, is still listed):\n// end its deployment. Without a sensors object nothing is closed.\nconst isMapping = (value) => value !== null && typeof value === \"object\" && !Array.isArray(value);\nif (isMapping(msg.sensors)) {\n    for (const rows of Object.values(openRows)) {\n        const listed = msg.sensors[rows[0].sensorType];\n        if (!isMapping(listed) || !Object.prototype.hasOwnProperty.call(listed, rows[0].sensorName)) {\n            rows.forEach(closeRow);\n        }\n    }\n}\n\nglobal.set(\"tm_status.deployments\", currentDeployment);\n\nreturn [close, insert, rewrite, [{ payload: { updatedDeployment, currentDeployment } }]];\n",
+        "outputs": 4,
         "timeout": 0,
         "noerr": 0,
         "initialize": "",
@@ -2686,19 +2895,58 @@
         "y": 640,
         "wires": [
             [
-                "24efdc7f1231f7f0"
+                "3c63afe206e5d65e"
+            ],
+            [
+                "f5e4484aeb11facf"
+            ],
+            [
+                "94dad283c8f696f4"
+            ],
+            [
+                "05c37560dd57ea90"
             ]
         ]
     },
     {
-        "id": "bc398ad5de3bd112",
+        "id": "3c63afe206e5d65e",
         "type": "sqlite",
         "z": "3dae026ab340962a",
         "g": "8004ba7ad5a9bd83",
         "mydb": "2f60c1ab30a6fc8f",
-        "sqlquery": "msg.topic",
-        "sql": "",
-        "name": "",
+        "sqlquery": "prepared",
+        "sql": "UPDATE deployment SET entryEndDateTime = $ended WHERE id = $id;\n",
+        "name": "close deployment",
+        "x": 880,
+        "y": 600,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "f5e4484aeb11facf",
+        "type": "sqlite",
+        "z": "3dae026ab340962a",
+        "g": "8004ba7ad5a9bd83",
+        "mydb": "2f60c1ab30a6fc8f",
+        "sqlquery": "prepared",
+        "sql": "INSERT INTO deployment (id, entryStartDateTime, lat, lon, bearing, sensorType, sensorName, deviceName, survey_id, location_precision)\nVALUES ($id, $started, $lat, $lon, $bearing, $sensorType, $sensorName, $deviceName, $survey_id, $location_precision);\n",
+        "name": "insert deployment",
+        "x": 880,
+        "y": 640,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "94dad283c8f696f4",
+        "type": "sqlite",
+        "z": "3dae026ab340962a",
+        "g": "8004ba7ad5a9bd83",
+        "mydb": "2f60c1ab30a6fc8f",
+        "sqlquery": "prepared",
+        "sql": "UPDATE deployment SET survey_id = $survey_id, lat = $lat, lon = $lon, location_precision = $location_precision, bearing = $bearing\nWHERE id = $id;\n",
+        "name": "rewrite deployment",
         "x": 880,
         "y": 680,
         "wires": [
@@ -2730,36 +2978,6 @@
         "wires": [
             [
                 "689b64c16a889e0a"
-            ]
-        ]
-    },
-    {
-        "id": "24efdc7f1231f7f0",
-        "type": "switch",
-        "z": "3dae026ab340962a",
-        "g": "8004ba7ad5a9bd83",
-        "name": "submit sql or final payload?",
-        "property": "sqlSend",
-        "propertyType": "msg",
-        "rules": [
-            {
-                "t": "true"
-            },
-            {
-                "t": "else"
-            }
-        ],
-        "checkall": "true",
-        "repair": false,
-        "outputs": 2,
-        "x": 580,
-        "y": 680,
-        "wires": [
-            [
-                "bc398ad5de3bd112"
-            ],
-            [
-                "05c37560dd57ea90"
             ]
         ]
     },
@@ -2811,38 +3029,18 @@
         "type": "template",
         "z": "3dae026ab340962a",
         "g": "8004ba7ad5a9bd83",
-        "name": "query latest active deployments",
+        "name": "query open deployments",
         "field": "topic",
         "fieldType": "msg",
         "format": "sql",
         "syntax": "mustache",
-        "template": "SELECT id, entryStartDateTime, lat, lon, bearing, sensorType, sensorName, deviceName\nFROM deployment\nWHERE entryStartDateTime IN(\n  SELECT MAX(entryStartDateTime)\n  FROM deployment\n  WHERE entryEndDateTime IS NULL\n  GROUP BY sensorName, deviceName\n)\nORDER BY sensorName, deviceName;\n",
+        "template": "SELECT id, entryStartDateTime, lat, lon, bearing, sensorType, sensorName, deviceName, survey_id, location_precision\nFROM deployment\nWHERE entryEndDateTime IS NULL\nORDER BY sensorType, sensorName, entryStartDateTime DESC;\n",
         "output": "str",
         "x": 290,
         "y": 520,
         "wires": [
             [
                 "f6ecdd18d8e03f91"
-            ]
-        ]
-    },
-    {
-        "id": "ba3b41519066f03a",
-        "type": "template",
-        "z": "3dae026ab340962a",
-        "g": "a2b2e69319628779",
-        "name": "create table deployment",
-        "field": "topic",
-        "fieldType": "msg",
-        "format": "sql",
-        "syntax": "mustache",
-        "template": "CREATE TABLE IF NOT EXISTS deployment (\n    id TEXT PRIMARY KEY, \n    entryStartDateTime REAL, \n    entryEndDateTime REAL, \n    lat REAL, \n    lon REAL, \n    bearing TEXT, \n    sensorType TEXT, \n    sensorName TEXT, \n    deviceName TEXT\n    );",
-        "output": "str",
-        "x": 530,
-        "y": 900,
-        "wires": [
-            [
-                "8a6d4593a661c3df"
             ]
         ]
     },
@@ -2902,6 +3100,21 @@
         "wires": []
     },
     {
+        "id": "d77e24f671590710",
+        "type": "link out",
+        "z": "3dae026ab340962a",
+        "g": "4bbb9e24b5507a00",
+        "name": "init-config camera pickers link out",
+        "mode": "link",
+        "links": [
+            "221dbfa7ced638a7",
+            "2897b873aa552231"
+        ],
+        "x": 865,
+        "y": 380,
+        "wires": []
+    },
+    {
         "id": "17455485af2d8cfc",
         "type": "debug",
         "z": "3dae026ab340962a",
@@ -2917,6 +3130,1138 @@
         "statusType": "auto",
         "x": 880,
         "y": 780,
+        "wires": []
+    },
+    {
+        "id": "5cafb80984a9d01b",
+        "type": "http in",
+        "z": "3dae026ab340962a",
+        "g": "d9d94c0d493873b9",
+        "name": "",
+        "url": "/tm-internal/status",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 190,
+        "y": 1140,
+        "wires": [
+            [
+                "cbc268130cc14c58"
+            ]
+        ]
+    },
+    {
+        "id": "cbc268130cc14c58",
+        "type": "function",
+        "z": "3dae026ab340962a",
+        "g": "d9d94c0d493873b9",
+        "name": "tm-internal: check token",
+        "func": "// tm-control reads this endpoint on loopback: the pod publishes port 1880 on 127.0.0.1 only, and nginx answers 404\n// for /nr/tm-internal/. The token is a 32-character device secret, so a plain compare is enough. Without a token in\n// node-red-tm.env, every request is refused.\nconst expected = env.get(\"TM_INTERNAL_TOKEN\");\nconst given = msg.req.headers[\"x-tm-internal-token\"];\nif (typeof expected === \"string\" && expected !== \"\" && given === expected) {\n    return [msg, null];\n}\nmsg.payload = { error: \"unauthorized\" };\nreturn [null, msg];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 440,
+        "y": 1140,
+        "wires": [
+            [
+                "a88895e60521585e"
+            ],
+            [
+                "ac4c55fdbd3e51dc"
+            ]
+        ]
+    },
+    {
+        "id": "a88895e60521585e",
+        "type": "function",
+        "z": "3dae026ab340962a",
+        "g": "d9d94c0d493873b9",
+        "name": "tm-internal: build status",
+        "func": "// What tm-control's status page shows about Node-RED. global.tm_status is kept by the config load nodes in this\n// group and the radar nodes on capture-radar; what they haven't set yet is null.\nconst status = global.get(\"tm_status\") || {};\nconst config = status.config || {};\nconst known = status.radars || {};\nconst names = [\"TM_RADAR_SERIAL_PORT_00\", \"TM_RADAR_SERIAL_PORT_01\", \"TM_RADAR_SERIAL_PORT_02\", \"TM_RADAR_SERIAL_PORT_03\"];\nconst radars = {};\nfor (const name of new Set([...names, ...Object.keys(known)])) {\n    const radar = known[name] || {};\n    radars[name] = {\n        enabled: radar.enabled === true,\n        // A port that hasn't reported \"connected\" since Node-RED started isn't open\n        port_open: radar.port_open === true,\n        last_reading_at: radar.last_reading_at || null,\n    };\n}\nmsg.payload = {\n    status: \"ok\",\n    tm_version: env.get(\"TM_VERSION\") || null,\n    uptime_seconds: Math.max(0, Math.floor((Date.now() - (status.started_at || Date.now())) / 1000)),\n    config: {\n        loaded_at: config.loaded_at || null,\n        errors: Array.isArray(config.errors) ? config.errors : [],\n    },\n    schema_version: Number.isInteger(status.schema_version) ? status.schema_version : null,\n    radars: radars,\n    deployment: status.deployment || null,\n};\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "// When Node-RED started, for uptime_seconds. Global context lasts until Node-RED restarts, so a deploy keeps it.\nif (typeof global.get(\"tm_status.started_at\") !== \"number\") {\n    global.set(\"tm_status.started_at\", Date.now());\n}",
+        "finalize": "",
+        "libs": [],
+        "x": 690,
+        "y": 1140,
+        "wires": [
+            [
+                "0f73112a20b2e8e5"
+            ]
+        ]
+    },
+    {
+        "id": "0f73112a20b2e8e5",
+        "type": "http response",
+        "z": "3dae026ab340962a",
+        "g": "d9d94c0d493873b9",
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "x": 910,
+        "y": 1140,
+        "wires": []
+    },
+    {
+        "id": "ac4c55fdbd3e51dc",
+        "type": "http response",
+        "z": "3dae026ab340962a",
+        "g": "d9d94c0d493873b9",
+        "name": "",
+        "statusCode": "401",
+        "headers": {},
+        "x": 680,
+        "y": 1180,
+        "wires": []
+    },
+    {
+        "id": "99132403b74d7a50",
+        "type": "catch",
+        "z": "3dae026ab340962a",
+        "g": "d9d94c0d493873b9",
+        "name": "catch: config.yml load errors",
+        "scope": [
+            "7e988d24a7912d71",
+            "a328d3aa7640102a",
+            "94136e5a6f092bb6"
+        ],
+        "uncaught": false,
+        "x": 200,
+        "y": 1240,
+        "wires": [
+            [
+                "accff8a668ecbc04"
+            ]
+        ]
+    },
+    {
+        "id": "accff8a668ecbc04",
+        "type": "function",
+        "z": "3dae026ab340962a",
+        "g": "d9d94c0d493873b9",
+        "name": "tm-internal: record config error",
+        "func": "// Only the first line: a YAML error goes on to quote the lines of config.yml around the mistake, which can hold\n// a token someone typed in by hand. The watch can read one save twice, so an error already listed isn't added again.\nconst message = String((msg.error && msg.error.message) || \"\").split(\"\\n\")[0].trim() || \"unknown error\";\nconst errors = global.get(\"tm_status.config.errors\") || [];\nif (!errors.includes(message)) {\n    errors.push(message);\n}\nglobal.set(\"tm_status.config.errors\", errors);\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 480,
+        "y": 1240,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "b586e0ff85dbff1b",
+        "type": "function",
+        "z": "3dae026ab340962a",
+        "g": "d9d94c0d493873b9",
+        "name": "tm-internal: config load started",
+        "func": "// A new read of config.yml: its errors replace the last read's\nglobal.set(\"tm_status.config\", { loaded_at: new Date().toISOString(), errors: [] });\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 210,
+        "y": 1300,
+        "wires": [
+            [
+                "7e988d24a7912d71",
+                "11d84b6cc7755d49"
+            ]
+        ]
+    },
+    {
+        "id": "11d84b6cc7755d49",
+        "type": "sqlite",
+        "z": "3dae026ab340962a",
+        "g": "d9d94c0d493873b9",
+        "mydb": "2f60c1ab30a6fc8f",
+        "sqlquery": "fixed",
+        "sql": "PRAGMA user_version",
+        "name": "read schema version",
+        "x": 470,
+        "y": 1300,
+        "wires": [
+            [
+                "e813005490ef2e46"
+            ]
+        ]
+    },
+    {
+        "id": "e813005490ef2e46",
+        "type": "function",
+        "z": "3dae026ab340962a",
+        "g": "d9d94c0d493873b9",
+        "name": "tm-internal: record schema version",
+        "func": "// tmdb's user_version: the last schema migration applied (container/node-red-tm/schema/README.md)\nconst row = Array.isArray(msg.payload) ? msg.payload[0] : undefined;\nconst version = row ? row.user_version : undefined;\nglobal.set(\"tm_status.schema_version\", Number.isInteger(version) ? version : null);\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 740,
+        "y": 1300,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "2b50b0bfb900ff09",
+        "type": "function",
+        "z": "3dae026ab340962a",
+        "g": "d9d94c0d493873b9",
+        "name": "tm-internal: config loaded",
+        "func": "// After each load of config.yml that set global.config: which radars it enables, and which survey the device\n// records and how finely. Never the coordinates: the status page shows the survey, not where the device is.\nconst config = global.get(\"config\") || {};\nconst deployment = config.deployment || {};\nconst value = (v) => (v === undefined || v === \"\" ? null : v);\nglobal.set(\"tm_status.deployment\", {\n    survey_id: value(deployment.survey_id),\n    database_precision: value(deployment.database_precision),\n});\nconst radars = global.get(\"tm_status.radars\") || {};\nconst configured = (config.sensors && config.sensors.radars) || {};\nfor (const name of Object.keys(radars)) {\n    radars[name].enabled = false;\n}\nfor (const [name, radar] of Object.entries(configured)) {\n    radars[name] = Object.assign({}, radars[name], { enabled: Boolean(radar) && radar.enabled === true });\n}\nglobal.set(\"tm_status.radars\", radars);\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 200,
+        "y": 1360,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "13e034c27f12073e",
+        "type": "http in",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "",
+        "url": "/tm-internal/deployments",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 290,
+        "y": 1460,
+        "wires": [
+            [
+                "d6d77916aa623b3e"
+            ]
+        ]
+    },
+    {
+        "id": "d6d77916aa623b3e",
+        "type": "function",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "tm-internal: check token",
+        "func": "// tm-control reads this endpoint on loopback: the pod publishes port 1880 on 127.0.0.1 only, and nginx answers 404\n// for /nr/tm-internal/. The token is a 32-character device secret, so a plain compare is enough. Without a token in\n// node-red-tm.env, every request is refused.\nconst expected = env.get(\"TM_INTERNAL_TOKEN\");\nconst given = msg.req.headers[\"x-tm-internal-token\"];\nif (typeof expected === \"string\" && expected !== \"\" && given === expected) {\n    return [msg, null];\n}\nmsg.payload = { error: \"unauthorized\" };\nreturn [null, msg];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 560,
+        "y": 1460,
+        "wires": [
+            [
+                "801ef0c11661b4d5"
+            ],
+            [
+                "46ec4a96876a6180"
+            ]
+        ]
+    },
+    {
+        "id": "46ec4a96876a6180",
+        "type": "http response",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "",
+        "statusCode": "401",
+        "headers": {},
+        "x": 820,
+        "y": 1500,
+        "wires": []
+    },
+    {
+        "id": "801ef0c11661b4d5",
+        "type": "function",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "tm-internal: validate survey query",
+        "func": "// Only a survey id reaches the query, so a malformed survey_id answers 400 without touching tmdb.\nconst surveyId = (msg.req.query || {}).survey_id;\nif (typeof surveyId === \"string\" && /^[0-9a-f]{8}-si$/.test(surveyId)) {\n    msg.params = { $survey_id: surveyId };\n    return [msg, null];\n}\nmsg.statusCode = 400;\nmsg.payload = { error: \"bad_request\", detail: \"survey_id\" };\nreturn [null, msg];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 820,
+        "y": 1460,
+        "wires": [
+            [
+                "5d5d7f4aabe982c2"
+            ],
+            [
+                "706879bceaee998e"
+            ]
+        ]
+    },
+    {
+        "id": "706879bceaee998e",
+        "type": "http response",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "",
+        "statusCode": "400",
+        "headers": {},
+        "x": 1080,
+        "y": 1500,
+        "wires": []
+    },
+    {
+        "id": "5d5d7f4aabe982c2",
+        "type": "sqlite",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "mydb": "2f60c1ab30a6fc8f",
+        "sqlquery": "prepared",
+        "sql": "SELECT id, entryStartDateTime, entryEndDateTime, lat, lon, bearing, sensorType, sensorName, survey_id,\n    location_precision\nFROM deployment\nWHERE survey_id = $survey_id\nORDER BY entryStartDateTime;\n",
+        "name": "read survey deployments",
+        "x": 1080,
+        "y": 1460,
+        "wires": [
+            [
+                "d58198f387c8ad77"
+            ]
+        ]
+    },
+    {
+        "id": "d58198f387c8ad77",
+        "type": "function",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "tm-internal: answer deployments",
+        "func": "// One survey's deployment rows, oldest first\nmsg.payload = { deployments: msg.payload };\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1340,
+        "y": 1460,
+        "wires": [
+            [
+                "00d0fe52e5a436b8"
+            ]
+        ]
+    },
+    {
+        "id": "00d0fe52e5a436b8",
+        "type": "http response",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "x": 1580,
+        "y": 1460,
+        "wires": []
+    },
+    {
+        "id": "722ff1870a9592d7",
+        "type": "http in",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "",
+        "url": "/tm-internal/surveys/usage",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 290,
+        "y": 1560,
+        "wires": [
+            [
+                "194d46afe06965b1"
+            ]
+        ]
+    },
+    {
+        "id": "194d46afe06965b1",
+        "type": "function",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "tm-internal: check token",
+        "func": "// tm-control reads this endpoint on loopback: the pod publishes port 1880 on 127.0.0.1 only, and nginx answers 404\n// for /nr/tm-internal/. The token is a 32-character device secret, so a plain compare is enough. Without a token in\n// node-red-tm.env, every request is refused.\nconst expected = env.get(\"TM_INTERNAL_TOKEN\");\nconst given = msg.req.headers[\"x-tm-internal-token\"];\nif (typeof expected === \"string\" && expected !== \"\" && given === expected) {\n    return [msg, null];\n}\nmsg.payload = { error: \"unauthorized\" };\nreturn [null, msg];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 560,
+        "y": 1560,
+        "wires": [
+            [
+                "c335adbde4d2e983"
+            ],
+            [
+                "df0216c0cd929103"
+            ]
+        ]
+    },
+    {
+        "id": "df0216c0cd929103",
+        "type": "http response",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "",
+        "statusCode": "401",
+        "headers": {},
+        "x": 820,
+        "y": 1600,
+        "wires": []
+    },
+    {
+        "id": "c335adbde4d2e983",
+        "type": "function",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "tm-internal: usage params",
+        "func": "// The usage query has nothing to bind, but a prepared sqlite node refuses a message without msg.params\nmsg.params = {};\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 820,
+        "y": 1560,
+        "wires": [
+            [
+                "dce8e3e7d11d02ac"
+            ]
+        ]
+    },
+    {
+        "id": "dce8e3e7d11d02ac",
+        "type": "sqlite",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "mydb": "2f60c1ab30a6fc8f",
+        "sqlquery": "prepared",
+        "sql": "SELECT survey_id, MIN(entryStartDateTime) AS first_start, MAX(entryEndDateTime) AS last_end,\n    SUM(entryEndDateTime IS NULL) AS open_count, COUNT(*) AS deployment_count\nFROM deployment\nGROUP BY survey_id;\n",
+        "name": "read survey usage",
+        "x": 1080,
+        "y": 1560,
+        "wires": [
+            [
+                "dbaded55d9fab95d"
+            ]
+        ]
+    },
+    {
+        "id": "dbaded55d9fab95d",
+        "type": "function",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "tm-internal: answer survey usage",
+        "func": "// One row per survey id in tmdb: its first start, its latest end, how many of its deployments are still open, and\n// how many it has in all. last_end skips open deployments, so it is null only when none has ended. The rows with\n// no survey id come back as one more group with survey_id null.\nmsg.payload = { surveys: msg.payload };\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1340,
+        "y": 1560,
+        "wires": [
+            [
+                "bb1d4e25561c8185"
+            ]
+        ]
+    },
+    {
+        "id": "bb1d4e25561c8185",
+        "type": "http response",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "x": 1580,
+        "y": 1560,
+        "wires": []
+    },
+    {
+        "id": "989c5c3f902cca14",
+        "type": "http in",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "",
+        "url": "/tm-internal/surveys/:id/events",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 290,
+        "y": 1660,
+        "wires": [
+            [
+                "df33e934c03ead41"
+            ]
+        ]
+    },
+    {
+        "id": "df33e934c03ead41",
+        "type": "function",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "tm-internal: check token",
+        "func": "// tm-control reads this endpoint on loopback: the pod publishes port 1880 on 127.0.0.1 only, and nginx answers 404\n// for /nr/tm-internal/. The token is a 32-character device secret, so a plain compare is enough. Without a token in\n// node-red-tm.env, every request is refused.\nconst expected = env.get(\"TM_INTERNAL_TOKEN\");\nconst given = msg.req.headers[\"x-tm-internal-token\"];\nif (typeof expected === \"string\" && expected !== \"\" && given === expected) {\n    return [msg, null];\n}\nmsg.payload = { error: \"unauthorized\" };\nreturn [null, msg];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 560,
+        "y": 1660,
+        "wires": [
+            [
+                "eee4243f7e032aa3"
+            ],
+            [
+                "aeb616f924b157ef"
+            ]
+        ]
+    },
+    {
+        "id": "aeb616f924b157ef",
+        "type": "http response",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "",
+        "statusCode": "401",
+        "headers": {},
+        "x": 820,
+        "y": 1700,
+        "wires": []
+    },
+    {
+        "id": "eee4243f7e032aa3",
+        "type": "function",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "tm-internal: validate survey path",
+        "func": "// Only a survey id reaches the query, so a malformed path answers 400 without touching tmdb.\nconst surveyId = (msg.req.params || {}).id;\nif (typeof surveyId === \"string\" && /^[0-9a-f]{8}-si$/.test(surveyId)) {\n    msg.params = { $survey_id: surveyId };\n    return [msg, null];\n}\nmsg.statusCode = 400;\nmsg.payload = { error: \"bad_request\", detail: \"survey_id\" };\nreturn [null, msg];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 820,
+        "y": 1660,
+        "wires": [
+            [
+                "cf34fb121154e23f"
+            ],
+            [
+                "557fa351bb022d12"
+            ]
+        ]
+    },
+    {
+        "id": "557fa351bb022d12",
+        "type": "http response",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "",
+        "statusCode": "400",
+        "headers": {},
+        "x": 1080,
+        "y": 1700,
+        "wires": []
+    },
+    {
+        "id": "cf34fb121154e23f",
+        "type": "sqlite",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "mydb": "2f60c1ab30a6fc8f",
+        "sqlquery": "prepared",
+        "sql": "SELECT COUNT(*) AS event_count, MIN(start_time) AS first_event, MAX(start_time) AS last_event\nFROM events\nWHERE deployment_id IN (SELECT id FROM deployment WHERE survey_id = $survey_id);\n",
+        "name": "read survey events",
+        "x": 1080,
+        "y": 1660,
+        "wires": [
+            [
+                "99214c31b9ada13d"
+            ]
+        ]
+    },
+    {
+        "id": "99214c31b9ada13d",
+        "type": "function",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "tm-internal: answer survey events",
+        "func": "// How many events the survey's deployments recorded, and the first and last event start (Unix seconds, null\n// with no events)\nconst row = (Array.isArray(msg.payload) && msg.payload[0]) || {};\nmsg.payload = {\n    survey_id: msg.params.$survey_id,\n    event_count: row.event_count || 0,\n    first_event: row.first_event == null ? null : row.first_event,\n    last_event: row.last_event == null ? null : row.last_event,\n};\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1340,
+        "y": 1660,
+        "wires": [
+            [
+                "ab3b5270b8e3f915"
+            ]
+        ]
+    },
+    {
+        "id": "ab3b5270b8e3f915",
+        "type": "http response",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "x": 1580,
+        "y": 1660,
+        "wires": []
+    },
+    {
+        "id": "4f6a97b580e88ab5",
+        "type": "http in",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "",
+        "url": "/tm-internal/deployments/precision",
+        "method": "post",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 290,
+        "y": 1760,
+        "wires": [
+            [
+                "90ea3834beb653d7"
+            ]
+        ]
+    },
+    {
+        "id": "90ea3834beb653d7",
+        "type": "function",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "tm-internal: check token",
+        "func": "// tm-control reads this endpoint on loopback: the pod publishes port 1880 on 127.0.0.1 only, and nginx answers 404\n// for /nr/tm-internal/. The token is a 32-character device secret, so a plain compare is enough. Without a token in\n// node-red-tm.env, every request is refused.\nconst expected = env.get(\"TM_INTERNAL_TOKEN\");\nconst given = msg.req.headers[\"x-tm-internal-token\"];\nif (typeof expected === \"string\" && expected !== \"\" && given === expected) {\n    return [msg, null];\n}\nmsg.payload = { error: \"unauthorized\" };\nreturn [null, msg];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 560,
+        "y": 1760,
+        "wires": [
+            [
+                "09eeb422484c0b40"
+            ],
+            [
+                "0e87d3a648825460"
+            ]
+        ]
+    },
+    {
+        "id": "0e87d3a648825460",
+        "type": "http response",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "",
+        "statusCode": "401",
+        "headers": {},
+        "x": 820,
+        "y": 1840,
+        "wires": []
+    },
+    {
+        "id": "09eeb422484c0b40",
+        "type": "function",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "tm-internal: validate precision",
+        "func": "// tm-control lowers the precision of every stored deployment coordinate: \"2\" or \"1\" decimal places, or \"none\"\n// to remove them. Only those three strings reach the database. A row already at that precision or coarser\n// doesn't match the UPDATE, so a finer precision changes nothing.\nconst body = msg.payload;\nconst precision = body !== null && typeof body === \"object\" ? body.precision : undefined;\nif (precision === \"none\") {\n    msg.params = {};\n    msg.precision_none = true;\n    return [msg, null];\n}\nif (precision === \"1\" || precision === \"2\") {\n    msg.params = { $p: Number(precision) };\n    msg.precision_none = false;\n    return [msg, null];\n}\nmsg.statusCode = 400;\nmsg.payload = { error: \"bad_request\", detail: \"precision\" };\nreturn [null, msg];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 820,
+        "y": 1760,
+        "wires": [
+            [
+                "68e62b15570b6394"
+            ],
+            [
+                "0949284d931b774b"
+            ]
+        ]
+    },
+    {
+        "id": "0949284d931b774b",
+        "type": "http response",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "",
+        "statusCode": "400",
+        "headers": {},
+        "x": 1080,
+        "y": 1840,
+        "wires": []
+    },
+    {
+        "id": "68e62b15570b6394",
+        "type": "switch",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "remove coordinates?",
+        "property": "precision_none",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "t": "false"
+            },
+            {
+                "t": "true"
+            }
+        ],
+        "checkall": "true",
+        "repair": false,
+        "outputs": 2,
+        "x": 1060,
+        "y": 1760,
+        "wires": [
+            [
+                "db7c70a85f045770"
+            ],
+            [
+                "e1ed1757d394e260"
+            ]
+        ]
+    },
+    {
+        "id": "db7c70a85f045770",
+        "type": "sqlite",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "mydb": "2f60c1ab30a6fc8f",
+        "sqlquery": "prepared",
+        "sql": "UPDATE deployment\nSET lat = ROUND(lat, $p), lon = ROUND(lon, $p), location_precision = $p\nWHERE location_precision > $p;\n",
+        "name": "rewrite precision",
+        "x": 1340,
+        "y": 1740,
+        "wires": [
+            [
+                "d64eec52af1bd3c4"
+            ]
+        ]
+    },
+    {
+        "id": "e1ed1757d394e260",
+        "type": "sqlite",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "mydb": "2f60c1ab30a6fc8f",
+        "sqlquery": "prepared",
+        "sql": "UPDATE deployment\nSET lat = NULL, lon = NULL, location_precision = NULL\nWHERE lat IS NOT NULL OR lon IS NOT NULL;\n",
+        "name": "rewrite precision to none",
+        "x": 1340,
+        "y": 1780,
+        "wires": [
+            [
+                "d64eec52af1bd3c4"
+            ]
+        ]
+    },
+    {
+        "id": "d64eec52af1bd3c4",
+        "type": "function",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "tm-internal: answer precision rewrite",
+        "func": "// The rewrite answers with no body\nmsg.statusCode = 204;\nmsg.payload = \"\";\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1580,
+        "y": 1760,
+        "wires": [
+            [
+                "da8284b87f912452"
+            ]
+        ]
+    },
+    {
+        "id": "da8284b87f912452",
+        "type": "http response",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "x": 1800,
+        "y": 1760,
+        "wires": []
+    },
+    {
+        "id": "e27f61c06fec6515",
+        "type": "catch",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "catch: tm-internal query errors",
+        "scope": [
+            "5d5d7f4aabe982c2",
+            "dce8e3e7d11d02ac",
+            "cf34fb121154e23f",
+            "db7c70a85f045770",
+            "e1ed1757d394e260",
+            "5815e04433eba419",
+            "ac9c1f431f070f3a"
+        ],
+        "uncaught": false,
+        "x": 310,
+        "y": 1880,
+        "wires": [
+            [
+                "88360cc173468725"
+            ]
+        ]
+    },
+    {
+        "id": "88360cc173468725",
+        "type": "function",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "tm-internal: database error",
+        "func": "// The sqlite node has logged the error; tm-control gets a 500 rather than waiting for a reply that\n// never comes\nmsg.statusCode = 500;\nmsg.payload = { error: \"database_error\" };\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 590,
+        "y": 1880,
+        "wires": [
+            [
+                "628da87e6b4869dc"
+            ]
+        ]
+    },
+    {
+        "id": "628da87e6b4869dc",
+        "type": "http response",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "",
+        "statusCode": "500",
+        "headers": {},
+        "x": 820,
+        "y": 1880,
+        "wires": []
+    },
+    {
+        "id": "787e6f820c6aa230",
+        "type": "http in",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "",
+        "url": "/tm-internal/surveys/:id/location",
+        "method": "post",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 290,
+        "y": 1980,
+        "wires": [
+            [
+                "98b4e6c9623acbff"
+            ]
+        ]
+    },
+    {
+        "id": "98b4e6c9623acbff",
+        "type": "function",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "tm-internal: check token",
+        "func": "// tm-control reads this endpoint on loopback: the pod publishes port 1880 on 127.0.0.1 only, and nginx answers 404\n// for /nr/tm-internal/. The token is a 32-character device secret, so a plain compare is enough. Without a token in\n// node-red-tm.env, every request is refused.\nconst expected = env.get(\"TM_INTERNAL_TOKEN\");\nconst given = msg.req.headers[\"x-tm-internal-token\"];\nif (typeof expected === \"string\" && expected !== \"\" && given === expected) {\n    return [msg, null];\n}\nmsg.payload = { error: \"unauthorized\" };\nreturn [null, msg];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 560,
+        "y": 1980,
+        "wires": [
+            [
+                "c1cd5d9120fe0d76"
+            ],
+            [
+                "695b9a20817303a6"
+            ]
+        ]
+    },
+    {
+        "id": "c1cd5d9120fe0d76",
+        "type": "function",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "tm-internal: validate location correction",
+        "func": "// tm-control corrects the location of one place: every deployment row of the survey takes the new pair, rounded to\n// the precision that row was stored at. The pair is two finite JSON numbers in range; a string, null, or NaN is refused.\n// Nothing is logged or echoed back, so no coordinate leaves the request.\nconst id = msg.req.params.id;\nif (typeof id !== \"string\" || !/^[0-9a-f]{8}-si$/.test(id)) {\n    msg.statusCode = 400;\n    msg.payload = { error: \"bad_request\", detail: \"survey_id\" };\n    return [null, msg];\n}\nconst body = msg.payload !== null && typeof msg.payload === \"object\" ? msg.payload : {};\nconst number = (v, limit) => typeof v === \"number\" && Number.isFinite(v) && v >= -limit && v <= limit;\nif (!number(body.lat, 90)) {\n    msg.statusCode = 400;\n    msg.payload = { error: \"bad_request\", detail: \"lat\" };\n    return [null, msg];\n}\nif (!number(body.lon, 180)) {\n    msg.statusCode = 400;\n    msg.payload = { error: \"bad_request\", detail: \"lon\" };\n    return [null, msg];\n}\nmsg.params = { $survey_id: id, $lat: body.lat, $lon: body.lon };\nreturn [msg, null];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 820,
+        "y": 1980,
+        "wires": [
+            [
+                "5815e04433eba419"
+            ],
+            [
+                "51e35f746594a905"
+            ]
+        ]
+    },
+    {
+        "id": "5815e04433eba419",
+        "type": "sqlite",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "mydb": "2f60c1ab30a6fc8f",
+        "sqlquery": "prepared",
+        "sql": "UPDATE deployment\nSET lat = ROUND($lat, location_precision), lon = ROUND($lon, location_precision)\nWHERE survey_id = $survey_id AND location_precision IS NOT NULL;\n",
+        "name": "re-round survey coordinates",
+        "x": 1080,
+        "y": 1980,
+        "wires": [
+            [
+                "88c79d72935f5ab9"
+            ]
+        ]
+    },
+    {
+        "id": "88c79d72935f5ab9",
+        "type": "function",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "tm-internal: answer location correction",
+        "func": "// The correction answers with no body\nmsg.statusCode = 204;\nmsg.payload = \"\";\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1340,
+        "y": 1980,
+        "wires": [
+            [
+                "8fc4f98d19a14b33"
+            ]
+        ]
+    },
+    {
+        "id": "8fc4f98d19a14b33",
+        "type": "http response",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "x": 1580,
+        "y": 1980,
+        "wires": []
+    },
+    {
+        "id": "695b9a20817303a6",
+        "type": "http response",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "",
+        "statusCode": "401",
+        "headers": {},
+        "x": 820,
+        "y": 2020,
+        "wires": []
+    },
+    {
+        "id": "51e35f746594a905",
+        "type": "http response",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "",
+        "statusCode": "400",
+        "headers": {},
+        "x": 1080,
+        "y": 2020,
+        "wires": []
+    },
+    {
+        "id": "869932985ebcad5c",
+        "type": "http in",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "",
+        "url": "/tm-internal/deployments/:id/bearing",
+        "method": "post",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 290,
+        "y": 2080,
+        "wires": [
+            [
+                "1fd1353fd3394217"
+            ]
+        ]
+    },
+    {
+        "id": "1fd1353fd3394217",
+        "type": "function",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "tm-internal: check token",
+        "func": "// tm-control reads this endpoint on loopback: the pod publishes port 1880 on 127.0.0.1 only, and nginx answers 404\n// for /nr/tm-internal/. The token is a 32-character device secret, so a plain compare is enough. Without a token in\n// node-red-tm.env, every request is refused.\nconst expected = env.get(\"TM_INTERNAL_TOKEN\");\nconst given = msg.req.headers[\"x-tm-internal-token\"];\nif (typeof expected === \"string\" && expected !== \"\" && given === expected) {\n    return [msg, null];\n}\nmsg.payload = { error: \"unauthorized\" };\nreturn [null, msg];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 560,
+        "y": 2080,
+        "wires": [
+            [
+                "0f1b996794be419a"
+            ],
+            [
+                "0acc95218c0c0a0c"
+            ]
+        ]
+    },
+    {
+        "id": "0f1b996794be419a",
+        "type": "function",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "tm-internal: validate bearing correction",
+        "func": "// tm-control corrects the bearing of one deployment row. The bearing is one of the eight compass points, or empty\n// for none, and is stored lower case.\nconst id = msg.req.params.id;\nif (typeof id !== \"string\" || !/^\\d+-[0-9a-f]{8}-d$/.test(id)) {\n    msg.statusCode = 400;\n    msg.payload = { error: \"bad_request\", detail: \"deployment_id\" };\n    return [null, msg];\n}\nconst body = msg.payload !== null && typeof msg.payload === \"object\" ? msg.payload : {};\nconst bearing = typeof body.bearing === \"string\" ? body.bearing.toLowerCase() : undefined;\nif (bearing === undefined || ![\"\", \"n\", \"s\", \"e\", \"w\", \"ne\", \"nw\", \"se\", \"sw\"].includes(bearing)) {\n    msg.statusCode = 400;\n    msg.payload = { error: \"bad_request\", detail: \"bearing\" };\n    return [null, msg];\n}\nmsg.params = { $id: id, $bearing: bearing };\nreturn [msg, null];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 820,
+        "y": 2080,
+        "wires": [
+            [
+                "ac9c1f431f070f3a"
+            ],
+            [
+                "477aff9a19ae76ba"
+            ]
+        ]
+    },
+    {
+        "id": "ac9c1f431f070f3a",
+        "type": "sqlite",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "mydb": "2f60c1ab30a6fc8f",
+        "sqlquery": "prepared",
+        "sql": "UPDATE deployment SET bearing = $bearing WHERE id = $id;\n",
+        "name": "rewrite deployment bearing",
+        "x": 1080,
+        "y": 2080,
+        "wires": [
+            [
+                "0aae1d3d3e4c7d3e"
+            ]
+        ]
+    },
+    {
+        "id": "0aae1d3d3e4c7d3e",
+        "type": "function",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "tm-internal: answer bearing correction",
+        "func": "// The correction answers with no body\nmsg.statusCode = 204;\nmsg.payload = \"\";\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1340,
+        "y": 2080,
+        "wires": [
+            [
+                "beadba835546c0ae"
+            ]
+        ]
+    },
+    {
+        "id": "beadba835546c0ae",
+        "type": "http response",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "x": 1580,
+        "y": 2080,
+        "wires": []
+    },
+    {
+        "id": "0acc95218c0c0a0c",
+        "type": "http response",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "",
+        "statusCode": "401",
+        "headers": {},
+        "x": 820,
+        "y": 2120,
+        "wires": []
+    },
+    {
+        "id": "477aff9a19ae76ba",
+        "type": "http response",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "",
+        "statusCode": "400",
+        "headers": {},
+        "x": 1080,
+        "y": 2120,
         "wires": []
     },
     {
@@ -2990,7 +4335,8 @@
         "y": 120,
         "wires": [
             [
-                "c744236bdcd86cf3"
+                "c744236bdcd86cf3",
+                "bbe03ccd2a4b3f19"
             ]
         ]
     },
@@ -3224,26 +4570,6 @@
         ]
     },
     {
-        "id": "7c9292601a625445",
-        "type": "inject",
-        "z": "1c71c8f26f5b7b19",
-        "g": "1eebfe6a2eca8ad4",
-        "name": "inject after 0.1 sec",
-        "props": [],
-        "repeat": "",
-        "crontab": "",
-        "once": true,
-        "onceDelay": 0.1,
-        "topic": "",
-        "x": 550,
-        "y": 860,
-        "wires": [
-            [
-                "1ef2418fe536aad5"
-            ]
-        ]
-    },
-    {
         "id": "1867db9744bd3c1f",
         "type": "inject",
         "z": "1c71c8f26f5b7b19",
@@ -3331,26 +4657,6 @@
         "wires": [
             [
                 "866e0c814ea2b4da"
-            ]
-        ]
-    },
-    {
-        "id": "c44b652eda2b8a8c",
-        "type": "inject",
-        "z": "1c71c8f26f5b7b19",
-        "g": "dea1b8828f8e501f",
-        "name": "inject after 0.1 sec",
-        "props": [],
-        "repeat": "",
-        "crontab": "",
-        "once": true,
-        "onceDelay": 0.1,
-        "topic": "",
-        "x": 550,
-        "y": 1120,
-        "wires": [
-            [
-                "f9a458c786e4bb84"
             ]
         ]
     },
@@ -3446,26 +4752,6 @@
         ]
     },
     {
-        "id": "9ba47db34d626ef9",
-        "type": "inject",
-        "z": "1c71c8f26f5b7b19",
-        "g": "047f05d7650ba3cc",
-        "name": "inject after 0.1 sec",
-        "props": [],
-        "repeat": "",
-        "crontab": "",
-        "once": true,
-        "onceDelay": 0.1,
-        "topic": "",
-        "x": 550,
-        "y": 1380,
-        "wires": [
-            [
-                "8d4953609399d75e"
-            ]
-        ]
-    },
-    {
         "id": "74df2509f68a2d6e",
         "type": "inject",
         "z": "1c71c8f26f5b7b19",
@@ -3553,26 +4839,6 @@
         "wires": [
             [
                 "cdc947bb9cd47c63"
-            ]
-        ]
-    },
-    {
-        "id": "a8dff32b84fbd72a",
-        "type": "inject",
-        "z": "1c71c8f26f5b7b19",
-        "g": "fcbf8999ca05a371",
-        "name": "inject after 0.1 sec",
-        "props": [],
-        "repeat": "",
-        "crontab": "",
-        "once": true,
-        "onceDelay": 0.1,
-        "topic": "",
-        "x": 550,
-        "y": 1680,
-        "wires": [
-            [
-                "a18940845d6c5a2e"
             ]
         ]
     },
@@ -3802,7 +5068,8 @@
         "y": 200,
         "wires": [
             [
-                "b9d0ad874b671281"
+                "b9d0ad874b671281",
+                "64831844845c92cd"
             ]
         ]
     },
@@ -3866,7 +5133,8 @@
         "y": 280,
         "wires": [
             [
-                "c733b3b6871f335b"
+                "c733b3b6871f335b",
+                "dbf7f079d1a7ce46"
             ]
         ]
     },
@@ -3930,7 +5198,8 @@
         "y": 360,
         "wires": [
             [
-                "be612a06e6fce8b1"
+                "be612a06e6fce8b1",
+                "eec2d8808f36d055"
             ]
         ]
     },
@@ -4301,26 +5570,6 @@
         ]
     },
     {
-        "id": "1ef2418fe536aad5",
-        "type": "template",
-        "z": "1c71c8f26f5b7b19",
-        "g": "1eebfe6a2eca8ad4",
-        "name": "create radar_dov table",
-        "field": "topic",
-        "fieldType": "msg",
-        "format": "sql",
-        "syntax": "mustache",
-        "template": "CREATE TABLE IF NOT EXISTS radar_dov (\n    time REAL, \n    unit TEXT, \n    direction TEXT, \n    velocity REAL, \n    radarName TEXT, \n    deployment_id TEXT\n    );",
-        "output": "str",
-        "x": 940,
-        "y": 860,
-        "wires": [
-            [
-                "ca182659939320ce"
-            ]
-        ]
-    },
-    {
         "id": "1db11b98d771c791",
         "type": "template",
         "z": "1c71c8f26f5b7b19",
@@ -4341,26 +5590,6 @@
         ]
     },
     {
-        "id": "f9a458c786e4bb84",
-        "type": "template",
-        "z": "1c71c8f26f5b7b19",
-        "g": "dea1b8828f8e501f",
-        "name": "create radar_timedspeedcounts table",
-        "field": "topic",
-        "fieldType": "msg",
-        "format": "sql",
-        "syntax": "mustache",
-        "template": "CREATE TABLE IF NOT EXISTS radar_timed_speed_counts (\n    time REAL, \n    direction TEXT, \n    units TEXT, \n    count INTEGER, \n    average REAL, \n    radarName TEXT, \n    deployment_id TEXT\n);",
-        "output": "str",
-        "x": 890,
-        "y": 1120,
-        "wires": [
-            [
-                "50dcead7cf35b74f"
-            ]
-        ]
-    },
-    {
         "id": "8ccadc734d8ab769",
         "type": "template",
         "z": "1c71c8f26f5b7b19",
@@ -4377,26 +5606,6 @@
         "wires": [
             [
                 "50dcead7cf35b74f"
-            ]
-        ]
-    },
-    {
-        "id": "8d4953609399d75e",
-        "type": "template",
-        "z": "1c71c8f26f5b7b19",
-        "g": "047f05d7650ba3cc",
-        "name": "create radar_raw_speed_magnitude table",
-        "field": "topic",
-        "fieldType": "msg",
-        "format": "sql",
-        "syntax": "mustache",
-        "template": "CREATE TABLE IF NOT EXISTS radar_raw_speed_magnitude (\n    time REAL, \n    unit TEXT, \n    magnitude TEXT, \n    speed TEXT, \n    radarName TEXT, \n    deployment_id TEXT\n    );",
-        "output": "str",
-        "x": 880,
-        "y": 1380,
-        "wires": [
-            [
-                "a3dddf65b65ca371"
             ]
         ]
     },
@@ -4441,26 +5650,6 @@
         ]
     },
     {
-        "id": "a18940845d6c5a2e",
-        "type": "template",
-        "z": "1c71c8f26f5b7b19",
-        "g": "fcbf8999ca05a371",
-        "name": "create radar_raw_speed_magnitude_single table",
-        "field": "topic",
-        "fieldType": "msg",
-        "format": "sql",
-        "syntax": "mustache",
-        "template": "CREATE TABLE IF NOT EXISTS radar_raw_speed_magnitude_single (\n    time REAL, \n    unit TEXT, \n    magnitude REAL, \n    speed REAL, \n    radarName TEXT, \n    deployment_id TEXT\n    );",
-        "output": "str",
-        "x": 840,
-        "y": 1680,
-        "wires": [
-            [
-                "80fef27582607521"
-            ]
-        ]
-    },
-    {
         "id": "ca4ed8761a4ded27",
         "type": "debug",
         "z": "1c71c8f26f5b7b19",
@@ -4477,26 +5666,6 @@
         "x": 810,
         "y": 1860,
         "wires": []
-    },
-    {
-        "id": "fbde266909bc0ca7",
-        "type": "inject",
-        "z": "1c71c8f26f5b7b19",
-        "g": "da1c8c74261a93a4",
-        "name": "inject after 0.1 sec",
-        "props": [],
-        "repeat": "",
-        "crontab": "",
-        "once": true,
-        "onceDelay": 0.1,
-        "topic": "",
-        "x": 550,
-        "y": 1980,
-        "wires": [
-            [
-                "1bdec3d0b912f792"
-            ]
-        ]
     },
     {
         "id": "09369d5e4816364f",
@@ -4617,26 +5786,6 @@
         "output": "str",
         "x": 870,
         "y": 2020,
-        "wires": [
-            [
-                "09369d5e4816364f"
-            ]
-        ]
-    },
-    {
-        "id": "1bdec3d0b912f792",
-        "type": "template",
-        "z": "1c71c8f26f5b7b19",
-        "g": "da1c8c74261a93a4",
-        "name": "create radar_oc_payload table",
-        "field": "topic",
-        "fieldType": "msg",
-        "format": "sql",
-        "syntax": "mustache",
-        "template": "CREATE TABLE IF NOT EXISTS radar_oc_payload (\n    start_time REAL,\n    end_time REAL,\n    delta_time_msec REAL,\n    direction TEXT,\n    frames_count REAL,\n    velocity_max REAL,\n    velocity_min REAL,\n    magnitude_max REAL,\n    magnitude_mean REAL,\n    velocity_change REAL,\n    frames_per_velocity REAL,\n    object_length REAL,\n    units TEXT,\n    object_label TEXT,\n    radarName TEXT,\n    deployment_id TEXT\n);",
-        "output": "str",
-        "x": 910,
-        "y": 1980,
         "wires": [
             [
                 "09369d5e4816364f"
@@ -5129,20 +6278,174 @@
         ]
     },
     {
-        "id": "80fef27582607521",
-        "type": "sqlite",
+        "id": "dd3ea6f72d3ed5bd",
+        "type": "status",
         "z": "1c71c8f26f5b7b19",
-        "g": "fcbf8999ca05a371",
-        "mydb": "2f60c1ab30a6fc8f",
-        "sqlquery": "fixed",
-        "sql": "CREATE INDEX IF NOT EXISTS index_radar_singleton_time ON radar_raw_speed_magnitude_single(time);",
-        "name": "create index on table",
-        "x": 1140,
-        "y": 1680,
+        "g": "484071aff09e5ec2",
+        "name": "status: radar serial ports",
+        "scope": [
+            "926ac6db07adc540",
+            "917b8f4b46895cee",
+            "9353b933e36e8b9e",
+            "e221212a505a78ac"
+        ],
+        "x": 1610,
+        "y": 100,
         "wires": [
             [
-                "a3924864154eaefb"
+                "257037800851e32b"
             ]
+        ]
+    },
+    {
+        "id": "257037800851e32b",
+        "type": "function",
+        "z": "1c71c8f26f5b7b19",
+        "g": "484071aff09e5ec2",
+        "name": "tm-internal: radar port status",
+        "func": "// The serial nodes report \"node-red:common.status.connected\" when their port opens, and not-connected or stopped\n// when it closes. Their first \"not connected\" comes before this node starts, so a port that never opened isn't\n// listed here, and /tm-internal/status reports it as not open.\nconst radars = {\n    \"926ac6db07adc540\": \"TM_RADAR_SERIAL_PORT_00\",\n    \"917b8f4b46895cee\": \"TM_RADAR_SERIAL_PORT_01\",\n    \"9353b933e36e8b9e\": \"TM_RADAR_SERIAL_PORT_02\",\n    \"e221212a505a78ac\": \"TM_RADAR_SERIAL_PORT_03\",\n};\nconst name = radars[msg.status.source.id];\nif (!name) {\n    return null;\n}\nconst open = /(^|[.:])connected$/.test(String(msg.status.text || \"\"));\nglobal.set(`tm_status.radars.${name}.port_open`, open);\n// A radar that lost power, for example unplugged and plugged back in, restarts its clock at zero, and its readings\n// carry that clock's time. So when its port opens, send it the time, as the hourly sync does: the nodes after this\n// one wait 5 seconds, then set the time. While the port opens, Linux echoes the start of the radar's greeting back to\n// it, and the radar drops a command that follows that echo within a moment. Only to an enabled radar: the radar\n// director's \"enabled?\" switch turns a message for any other radar, or one sent before config.yml's first load, into\n// PI (idle mode). Startup has its own sync, 30 seconds after the flows start.\nif (open && global.get(`config.sensors.radars.${name}.enabled`) === true) {\n    return { topic: name };\n}\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1880,
+        "y": 100,
+        "wires": [
+            [
+                "6900ae224c9b9d85"
+            ]
+        ]
+    },
+    {
+        "id": "6900ae224c9b9d85",
+        "type": "delay",
+        "z": "1c71c8f26f5b7b19",
+        "g": "484071aff09e5ec2",
+        "name": "after the port's echo",
+        "pauseType": "delay",
+        "timeout": "5",
+        "timeoutUnits": "seconds",
+        "rate": "1",
+        "nbRateUnits": "1",
+        "rateUnits": "second",
+        "randomFirst": "1",
+        "randomLast": "5",
+        "randomUnits": "seconds",
+        "drop": false,
+        "allowrate": false,
+        "outputs": 1,
+        "x": 1880,
+        "y": 160,
+        "wires": [
+            [
+                "1951ec836a6ded5c"
+            ]
+        ]
+    },
+    {
+        "id": "1951ec836a6ded5c",
+        "type": "change",
+        "z": "1c71c8f26f5b7b19",
+        "g": "484071aff09e5ec2",
+        "name": "the time now",
+        "rules": [
+            {
+                "t": "set",
+                "p": "payload",
+                "pt": "msg",
+                "to": "\"C=\" & $ceil($millis()/1000) & \"\\n\"",
+                "tot": "jsonata"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 1880,
+        "y": 220,
+        "wires": [
+            [
+                "05a58d9ee463c696"
+            ]
+        ]
+    },
+    {
+        "id": "bbe03ccd2a4b3f19",
+        "type": "function",
+        "z": "1c71c8f26f5b7b19",
+        "g": "484071aff09e5ec2",
+        "name": "tm-internal: RADAR_00 last reading",
+        "func": "// Any line from the radar, enabled or not: /tm-internal/status reports when the last one came\nglobal.set(\"tm_status.radars.TM_RADAR_SERIAL_PORT_00.last_reading_at\", new Date().toISOString());\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1640,
+        "y": 160,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "64831844845c92cd",
+        "type": "function",
+        "z": "1c71c8f26f5b7b19",
+        "g": "484071aff09e5ec2",
+        "name": "tm-internal: RADAR_01 last reading",
+        "func": "// Any line from the radar, enabled or not: /tm-internal/status reports when the last one came\nglobal.set(\"tm_status.radars.TM_RADAR_SERIAL_PORT_01.last_reading_at\", new Date().toISOString());\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1640,
+        "y": 200,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "dbf7f079d1a7ce46",
+        "type": "function",
+        "z": "1c71c8f26f5b7b19",
+        "g": "484071aff09e5ec2",
+        "name": "tm-internal: RADAR_02 last reading",
+        "func": "// Any line from the radar, enabled or not: /tm-internal/status reports when the last one came\nglobal.set(\"tm_status.radars.TM_RADAR_SERIAL_PORT_02.last_reading_at\", new Date().toISOString());\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1640,
+        "y": 240,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "eec2d8808f36d055",
+        "type": "function",
+        "z": "1c71c8f26f5b7b19",
+        "g": "484071aff09e5ec2",
+        "name": "tm-internal: RADAR_03 last reading",
+        "func": "// Any line from the radar, enabled or not: /tm-internal/status reports when the last one came\nglobal.set(\"tm_status.radars.TM_RADAR_SERIAL_PORT_03.last_reading_at\", new Date().toISOString());\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1640,
+        "y": 280,
+        "wires": [
+            []
         ]
     },
     {
@@ -5406,26 +6709,6 @@
         ]
     },
     {
-        "id": "b77bb1c374a198e4",
-        "type": "inject",
-        "z": "9269520ddb532b00",
-        "g": "53e4faf6d3ece28c",
-        "name": "inject after 0.1 sec",
-        "props": [],
-        "repeat": "",
-        "crontab": "",
-        "once": true,
-        "onceDelay": 0.1,
-        "topic": "",
-        "x": 190,
-        "y": 1080,
-        "wires": [
-            [
-                "6b08c9332096b857"
-            ]
-        ]
-    },
-    {
         "id": "61d6a19c99c60e0b",
         "type": "sqlite",
         "z": "9269520ddb532b00",
@@ -5603,7 +6886,7 @@
         "z": "9269520ddb532b00",
         "g": "0a5faeac9fbd6d55",
         "name": "append config, deployment properties",
-        "func": "// attach radarName, deployment_id, if applicable\n\nconst camera = global.get(`config.sensors.cameras.${msg.frigate_event.camera}`);\n\nmsg.radarEnabled = false;\n\nif (camera.hasOwnProperty('camera_radar')) {\n    //get radar settings\n    const radar = global.get(`config.sensors.radars.${camera.camera_radar}`);\n    if (radar.hasOwnProperty('enabled')) {\n        if (radar.enabled === true) {\n            msg.frigate_event.radarName = camera.camera_radar;\n            msg.radarEnabled = true;\n        }\n    }\n}\n\nif (camera.hasOwnProperty('deployment')) {\n    msg.frigate_event.deployment_id = camera.deployment.id;\n}\n//indicate if camera is enabled in TM for capture (may still be on in Frigate)\nif (camera.hasOwnProperty('enabled')) {\n    msg.enabled = camera.enabled;\n}\n\nreturn msg;",
+        "func": "// map Frigate's camera name to the camera's key in config.yml (sensors.cameras), then attach radarName, deployment_id,\n// if applicable. From here on the whole message carries the key (msg.frigate_event.camera and the camera in\n// msg.payload.before and .after): Frigate's name stays on the device.\n\n// warn once per config load: \"init config defaults\" empties tm_warned\nfunction warnOnce(id, text) {\n    const warned = global.get(\"tm_warned\") || {};\n    if (warned[id] !== true) {\n        warned[id] = true;\n        global.set(\"tm_warned\", warned);\n        node.warn(text);\n    }\n}\n\n// an entry with nothing under it (or anything that isn't a mapping) counts as an empty one\nfunction mapping(value) {\n    return (value !== null && typeof value === \"object\") ? value : {};\n}\n\nconst frigateCameras = mapping(global.get(\"frigate_cameras\"));\nif (!Object.prototype.hasOwnProperty.call(frigateCameras, msg.frigate_event.camera)) {\n    warnOnce(\"unlisted\", \"An event from a Frigate camera that config.yml doesn't list was dropped. Open the control app's Cameras page.\");\n    return null;\n}\nconst key = frigateCameras[msg.frigate_event.camera];\nmsg.frigate_event.camera = key;\n// in the live flow msg.frigate_event is the same object as msg.payload.after; before is Frigate's own copy\nfor (const state of [msg.payload && msg.payload.before, msg.payload && msg.payload.after]) {\n    if (state !== null && typeof state === \"object\" && Object.prototype.hasOwnProperty.call(state, \"camera\")) {\n        state.camera = key;\n    }\n}\n\nconst sensors = mapping(global.get(\"config.sensors\"));\nconst camera = mapping(mapping(sensors.cameras)[key]);\n\nmsg.radarEnabled = false;\n\n// a radar that isn't in config.yml is treated like a disabled one: the event is recorded without a radar\nconst radarName = camera.camera_radar;\nif (radarName !== undefined && radarName !== null && radarName !== '') {\n    const radar = mapping(sensors.radars)[radarName];\n    if (radar === null || typeof radar !== \"object\") {\n        warnOnce(`radar:${radarName}`, `Camera ${key} is paired with radar ${radarName}, which isn't in config.yml; recording its events without a radar.`);\n    } else if (radar.enabled === true) {\n        msg.frigate_event.radarName = radarName;\n        msg.radarEnabled = true;\n    }\n}\n\nif (camera.deployment !== null && typeof camera.deployment === \"object\") {\n    msg.frigate_event.deployment_id = camera.deployment.id;\n}\n//indicate if camera is enabled in TM for capture (may still be on in Frigate)\nif (camera.hasOwnProperty('enabled')) {\n    msg.enabled = camera.enabled;\n}\n\nreturn msg;",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -5669,26 +6952,6 @@
             ],
             [
                 "673e45159a2dfccf"
-            ]
-        ]
-    },
-    {
-        "id": "6b08c9332096b857",
-        "type": "template",
-        "z": "9269520ddb532b00",
-        "g": "53e4faf6d3ece28c",
-        "name": "create table events",
-        "field": "topic",
-        "fieldType": "msg",
-        "format": "sql",
-        "syntax": "mustache",
-        "template": "CREATE TABLE IF NOT EXISTS events (\n    id TEXT PRIMARY KEY,\n    camera TEXT,\n    label TEXT,\n    sub_label TEXT,\n    top_score REAL,\n    frame_time REAL,\n    start_time REAL,\n    end_time REAL,\n    entered_zones TEXT,\n    score REAL,\n    area REAL,\n    ratio REAL,\n    motionless_count REAL,\n    position_changes REAL,\n    attributes TEXT,\n    direction_calc TEXT,\n    speed_calc REAL,\n    provenance TEXT, \n    deployment_id TEXT DEFAULT NULL,\n    radarName TEXT DEFAULT NULL\n    );",
-        "output": "str",
-        "x": 510,
-        "y": 1080,
-        "wires": [
-            [
-                "510b389597efaf1b"
             ]
         ]
     },
@@ -5869,26 +7132,6 @@
         ]
     },
     {
-        "id": "ad3b1bd4bcdd6731",
-        "type": "inject",
-        "z": "b1fde507a4b80c79",
-        "g": "672f3b07194c5dd5",
-        "name": "inject after 0.1 sec",
-        "props": [],
-        "repeat": "",
-        "crontab": "",
-        "once": true,
-        "onceDelay": 0.1,
-        "topic": "",
-        "x": 210,
-        "y": 580,
-        "wires": [
-            [
-                "d61da5053d3a100e"
-            ]
-        ]
-    },
-    {
         "id": "e063e562cca50f31",
         "type": "inject",
         "z": "b1fde507a4b80c79",
@@ -5959,26 +7202,6 @@
         "wires": [
             [
                 "8cae4cba37aecc0d"
-            ]
-        ]
-    },
-    {
-        "id": "d61da5053d3a100e",
-        "type": "template",
-        "z": "b1fde507a4b80c79",
-        "g": "672f3b07194c5dd5",
-        "name": "create airquality table",
-        "field": "topic",
-        "fieldType": "msg",
-        "format": "sql",
-        "syntax": "mustache",
-        "template": "CREATE TABLE IF NOT EXISTS airquality (\n    entryDateTime REAL,\n    gas_calibrated INTEGER,\n    temp REAL,\n    bar REAL,\n    hum REAL,\n    dew REAL,\n    temp_raw REAL,\n    bar_raw REAL,\n    hum_raw REAL,\n    pm01 REAL,\n    pm025 REAL,\n    pm10 REAL,\n    gas_red REAL,\n    gas_oxi REAL,\n    gas_nh3 REAL,\n    gas_red_raw REAL,\n    gas_oxi_raw REAL,\n    gas_nh3_raw REAL,\n    lux REAL,\n    lux_raw REAL,\n    proximity REAL,\n    sensorName TEXT,\n    deployment_id TEXT\n);",
-        "output": "str",
-        "x": 600,
-        "y": 580,
-        "wires": [
-            [
-                "35d0362b1f8a5e1a"
             ]
         ]
     },
@@ -6125,48 +7348,6 @@
         "wires": [
             [
                 "014464d29b72fa53"
-            ]
-        ]
-    },
-    {
-        "id": "f1530cb4468b517b",
-        "type": "inject",
-        "z": "b1fde507a4b80c79",
-        "d": true,
-        "g": "672f3b07194c5dd5",
-        "name": "inject manually",
-        "props": [],
-        "repeat": "",
-        "crontab": "",
-        "once": false,
-        "onceDelay": 0.1,
-        "topic": "",
-        "x": 200,
-        "y": 660,
-        "wires": [
-            [
-                "f11bc2c9463f8c85"
-            ]
-        ]
-    },
-    {
-        "id": "f11bc2c9463f8c85",
-        "type": "template",
-        "z": "b1fde507a4b80c79",
-        "d": true,
-        "g": "672f3b07194c5dd5",
-        "name": "drop",
-        "field": "topic",
-        "fieldType": "msg",
-        "format": "sql",
-        "syntax": "mustache",
-        "template": "DROP TABLE airquality;",
-        "output": "str",
-        "x": 470,
-        "y": 660,
-        "wires": [
-            [
-                "35d0362b1f8a5e1a"
             ]
         ]
     },
@@ -6752,7 +7933,7 @@
         "fieldType": "msg",
         "format": "handlebars",
         "syntax": "mustache",
-        "template": "{{{global.config.thingsboard.url}}}/api/v1/{{{global.config.thingsboard.access_token}}}/telemetry",
+        "template": "{{{global.config.thingsboard.url}}}/api/v1/{{{env.TM_THINGSBOARD_ACCESS_TOKEN}}}/telemetry",
         "output": "str",
         "x": 2010,
         "y": 160,
@@ -6862,7 +8043,7 @@
         "fieldType": "msg",
         "format": "handlebars",
         "syntax": "mustache",
-        "template": "{{{global.config.thingsboard.url}}}/api/v1/{{{global.config.thingsboard.access_token}}}/attributes",
+        "template": "{{{global.config.thingsboard.url}}}/api/v1/{{{env.TM_THINGSBOARD_ACCESS_TOKEN}}}/attributes",
         "output": "str",
         "x": 2010,
         "y": 200,
@@ -6903,7 +8084,7 @@
         "fieldType": "msg",
         "format": "handlebars",
         "syntax": "mustache",
-        "template": "{\n    \"deployments\": {\n        {{#payload.currentDeployment}}\n        \"{{sensorName}}\": {\n            \"sensorType\": \"{{sensorType}}\",\n            \"lat\": \"{{lat}}\",\n            \"lon\": \"{{lon}}\",\n            \"bearing\": \"{{bearing}}\",\n            \"id\": \"{{id}}\"\n        },\n        {{/payload.currentDeployment}}\n        \"deploymentTopLevel\": {\n            \"lat\": \"{{global.config.deployment.lat}}\",\n            \"lon\": \"{{global.config.deployment.lon}}\",\n            \"bearing\": \"{{global.config.deployment.bearing}}\"\n        }\n    }\n}",
+        "template": "{\n    \"deployments\": {\n        {{#payload.currentDeployment}}\n        \"{{sensorName}}\": {\n            \"sensorType\": \"{{sensorType}}\",\n            \"lat\": \"{{lat}}\",\n            \"lon\": \"{{lon}}\",\n            \"bearing\": \"{{bearing}}\",\n            \"id\": \"{{id}}\"\n        },\n        {{/payload.currentDeployment}}\n        \"deploymentTopLevel\": {\n            \"survey_id\": \"{{global.config.deployment.survey_id}}\",\n            \"database_precision\": \"{{global.config.deployment.database_precision}}\"\n        }\n    }\n}",
         "output": "json",
         "x": 430,
         "y": 1400,
@@ -7107,7 +8288,7 @@
         "z": "f7932be9acc7391c",
         "g": "f034ca2ecdf9a2f6",
         "name": "format init-config client-side attributes",
-        "func": "const newPayload = {\n    config_tm: msg.payload\n}\n\nmsg.payload = newPayload;\nreturn msg;",
+        "func": "// A copy goes to ThingsBoard: Frigate's camera names stay on the device. \"init config defaults\" already takes\n// frigate_camera out of the config; this strips it again, so a name can't reach ThingsBoard if that changes\nconst copy = JSON.parse(JSON.stringify(msg.payload));\nfor (const camera of Object.values(copy?.sensors?.cameras ?? {})) {\n    if (camera && typeof camera === \"object\") {\n        delete camera.frigate_camera;\n    }\n}\n\nconst newPayload = {\n    config_tm: copy\n}\n\nmsg.payload = newPayload;\nreturn msg;",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -7212,7 +8393,7 @@
         "method": "GET",
         "ret": "txt",
         "paytoqs": "ignore",
-        "url": "{{global.config.thingsboard.url}}/api/v1/{{global.config.access_token}}/attributes?clientKeys=backup",
+        "url": "",
         "tls": "",
         "persist": false,
         "proxy": "",
@@ -7366,6 +8547,26 @@
         "topic": "topic",
         "topicType": "msg",
         "x": 250,
+        "y": 1720,
+        "wires": [
+            [
+                "2a5881f8fd7df9ff"
+            ]
+        ]
+    },
+    {
+        "id": "2a5881f8fd7df9ff",
+        "type": "template",
+        "z": "f7932be9acc7391c",
+        "g": "23636f4163fa6e3b",
+        "name": "backup read msg.url",
+        "field": "url",
+        "fieldType": "msg",
+        "format": "handlebars",
+        "syntax": "mustache",
+        "template": "{{{global.config.thingsboard.url}}}/api/v1/{{{env.TM_THINGSBOARD_ACCESS_TOKEN}}}/attributes?clientKeys=backup",
+        "output": "str",
+        "x": 470,
         "y": 1720,
         "wires": [
             [
@@ -8563,7 +9764,7 @@
         "z": "28627559bebdc324",
         "g": "5aac1262472b0205",
         "name": "structure frigate api/summary",
-        "func": "var newMsg = [{}];\nnewMsg[0].series = [];\nnewMsg[0].data = [];\nnewMsg[0].label = [];\n\nmsg.payload.forEach((myItem) => {\n\n    //only do this for the radar camera and 10 days or less ago\n    if (myItem.camera == flow.get(\"camera_selection\") && new Date(myItem.day).getTime() >= Math.floor((Date.now() - 86400000 * 10))) {\n        //if label doesn't exist, push it\n        if (newMsg[0].series.indexOf(myItem.label) < 0) {\n            newMsg[0].series.push(myItem.label);\n            //create new data array element that matches the series index\n            newMsg[0].data[newMsg[0].series.indexOf(myItem.label)] = [];\n        }\n\n        //Check if it's a new date or existing in data[0][0].x\n        //datapoint for date \n        let xIndex = newMsg[0].data[newMsg[0].series.indexOf(myItem.label)].findIndex((element) => element.x == String(new Date(myItem.day)));\n        if (xIndex < 0) {\n            //new date\n            let thisDataPoint = {};\n            thisDataPoint.x = new Date(myItem.day);\n            thisDataPoint.y = myItem.count;\n            newMsg[0].data[newMsg[0].series.indexOf(myItem.label)].push(thisDataPoint);\n        }\n        else {\n            //date exists, sum counts\n            newMsg[0].data[newMsg[0].series.indexOf(myItem.label)][xIndex].y += myItem.count;\n        }\n\n    };\n    \n});\n\nmsg.payload = newMsg;\n\nreturn msg;",
+        "func": "var newMsg = [{}];\nnewMsg[0].series = [];\nnewMsg[0].data = [];\nnewMsg[0].label = [];\n\n// Frigate names its cameras its own way; the selection is a key in config.yml. With no selection, chart nothing.\nconst frigateCameras = global.get(\"frigate_cameras\") || {};\nconst selection = flow.get(\"camera_selection\");\nconst selected = (frigateCamera) => typeof selection === \"string\" && selection !== ''\n    && Object.prototype.hasOwnProperty.call(frigateCameras, frigateCamera) && frigateCameras[frigateCamera] === selection;\n\nmsg.payload.forEach((myItem) => {\n\n    //only do this for the radar camera and 10 days or less ago\n    if (selected(myItem.camera) && new Date(myItem.day).getTime() >= Math.floor((Date.now() - 86400000 * 10))) {\n        //if label doesn't exist, push it\n        if (newMsg[0].series.indexOf(myItem.label) < 0) {\n            newMsg[0].series.push(myItem.label);\n            //create new data array element that matches the series index\n            newMsg[0].data[newMsg[0].series.indexOf(myItem.label)] = [];\n        }\n\n        //Check if it's a new date or existing in data[0][0].x\n        //datapoint for date \n        let xIndex = newMsg[0].data[newMsg[0].series.indexOf(myItem.label)].findIndex((element) => element.x == String(new Date(myItem.day)));\n        if (xIndex < 0) {\n            //new date\n            let thisDataPoint = {};\n            thisDataPoint.x = new Date(myItem.day);\n            thisDataPoint.y = myItem.count;\n            newMsg[0].data[newMsg[0].series.indexOf(myItem.label)].push(thisDataPoint);\n        }\n        else {\n            //date exists, sum counts\n            newMsg[0].data[newMsg[0].series.indexOf(myItem.label)][xIndex].y += myItem.count;\n        }\n\n    };\n    \n});\n\nmsg.payload = newMsg;\n\nreturn msg;",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -9934,13 +11135,13 @@
         "type": "change",
         "z": "28627559bebdc324",
         "g": "2df66c6bc991dbf4",
-        "name": "set radars, default to camera_radar",
+        "name": "set radars, keep the selection or take camera_radar",
         "rules": [
             {
                 "t": "set",
                 "p": "payload",
                 "pt": "msg",
-                "to": "$globalContext(\"config.sensors.cameras.\" & payload & \".camera_radar\")",
+                "to": "(\n    $selected := $flowContext(\"radar_selection\");\n    $selected in $keys($globalContext(\"config.sensors.radars\")) ? $selected : $globalContext(\"config.sensors.cameras.\" & payload & \".camera_radar\")\n)",
                 "tot": "jsonata"
             },
             {
@@ -9969,20 +11170,20 @@
         "type": "change",
         "z": "28627559bebdc324",
         "g": "2df66c6bc991dbf4",
-        "name": "set cameras, default to index 0",
+        "name": "set cameras, keep the selection or take the first",
         "rules": [
             {
                 "t": "set",
                 "p": "payload",
                 "pt": "msg",
-                "to": "$keys($globalContext(\"config.sensors.cameras\"))[0]",
+                "to": "(\n    $selected := $flowContext(\"camera_selection\");\n    $selected in $keys($globalContext(\"camera_labels\")) ? $selected : $keys($globalContext(\"config.sensors.cameras\"))[0]\n)",
                 "tot": "jsonata"
             },
             {
                 "t": "set",
                 "p": "options",
                 "pt": "msg",
-                "to": "$keys($globalContext(\"config.sensors.cameras\"))",
+                "to": "[$each($globalContext(\"camera_labels\"), function($label, $key) { { $label: $key } })]",
                 "tot": "jsonata"
             }
         ],
@@ -9997,6 +11198,23 @@
             [
                 "bb08a223f0aaef0f",
                 "59d0c8b142295eee"
+            ]
+        ]
+    },
+    {
+        "id": "221dbfa7ced638a7",
+        "type": "link in",
+        "z": "28627559bebdc324",
+        "g": "2df66c6bc991dbf4",
+        "name": "init-config camera pickers link in",
+        "links": [
+            "d77e24f671590710"
+        ],
+        "x": 425,
+        "y": 160,
+        "wires": [
+            [
+                "f50a7968e032532a"
             ]
         ]
     },
@@ -11281,20 +12499,20 @@
         "type": "change",
         "z": "0fa19dea799cc41d",
         "g": "89279ffabac66b61",
-        "name": "set cameras, default to index 0",
+        "name": "set cameras, keep the selection or take the first",
         "rules": [
             {
                 "t": "set",
                 "p": "payload",
                 "pt": "msg",
-                "to": "$keys($globalContext(\"config.sensors.cameras\"))[0]",
+                "to": "(\n    $selected := $flowContext(\"camera_selection\");\n    $selected in $keys($globalContext(\"camera_labels\")) ? $selected : $keys($globalContext(\"config.sensors.cameras\"))[0]\n)",
                 "tot": "jsonata"
             },
             {
                 "t": "set",
                 "p": "ui_update.options",
                 "pt": "msg",
-                "to": "[\t   $keys(\t       $globalContext(\"config.sensors.cameras\")\t)\t]",
+                "to": "[$each($globalContext(\"camera_labels\"), function($label, $key) { { \"label\": $label, \"value\": $key } })]",
                 "tot": "jsonata"
             }
         ],
@@ -11313,17 +12531,34 @@
         ]
     },
     {
+        "id": "2897b873aa552231",
+        "type": "link in",
+        "z": "0fa19dea799cc41d",
+        "g": "89279ffabac66b61",
+        "name": "init-config camera pickers link in",
+        "links": [
+            "d77e24f671590710"
+        ],
+        "x": 485,
+        "y": 280,
+        "wires": [
+            [
+                "2e49ae46131b1b63"
+            ]
+        ]
+    },
+    {
         "id": "f3ebd7067c32beb0",
         "type": "change",
         "z": "0fa19dea799cc41d",
         "g": "89279ffabac66b61",
-        "name": "set radars, default to camera_radar",
+        "name": "set radars, keep the selection or take camera_radar",
         "rules": [
             {
                 "t": "set",
                 "p": "payload",
                 "pt": "msg",
-                "to": "$globalContext(\"config.sensors.cameras.\" & payload & \".camera_radar\")",
+                "to": "(\n    $selected := $flowContext(\"radar_selection\");\n    $selected in $keys($globalContext(\"config.sensors.radars\")) ? $selected : $globalContext(\"config.sensors.cameras.\" & payload & \".camera_radar\")\n)",
                 "tot": "jsonata"
             },
             {
@@ -11780,7 +13015,7 @@
         "z": "6a802553f327d4d1",
         "g": "5f2ceb5475d42c10",
         "name": "format http request",
-        "func": "let timestamp = new Date(msg.frigate_event.frame_time * 1000).toISOString();\n\nconst token = global.get(`config.addons.plate_recognizer.token`);\nconst url = global.get(`config.addons.plate_recognizer.url`);\n\nmsg.headers = {\n    \"Authorization\": \"Token \" + token,\n    \"content-type\": \"multipart/form-data\"\n}\n\nmsg.url = url + '/v1/plate-reader/'\n\nmsg.payload = {\n\n    \"upload\": {\n        \"value\": msg.frigate_event_api_thumbnail\n    },\n    \"regions\": {\n        \"value\": JSON.stringify([\"us\", \"us-or\", \"us-wa\"])\n    },\n    \"camera_id\": {\n        \"value\": \"picam_h264\"\n    },\n    \"timestamp\": {\n        \"value\": timestamp\n    },\n    \"mmc\": {\n        \"value\": 'true'\n    },\n    \"config\": {\n        \"value\": JSON.stringify({ \"detection_mode\":\"vehicle\", \"mode\":\"fast\" })\n    }\n    \n};\n\nreturn msg;",
+        "func": "let timestamp = new Date(msg.frigate_event.frame_time * 1000).toISOString();\n\nconst token = env.get(\"TM_PLATE_RECOGNIZER_TOKEN\") || \"\";\nconst url = global.get(`config.addons.plate_recognizer.url`);\n\nmsg.headers = {\n    \"Authorization\": \"Token \" + token,\n    \"content-type\": \"multipart/form-data\"\n}\n\nconst configured = global.get(\"config.addons.plate_recognizer.regions\");\nconst regions = Array.isArray(configured) && configured.length > 0 && configured.every((region) => typeof region === \"string\")\n    ? configured\n    : [\"us\", \"us-or\", \"us-wa\"];\n\nmsg.url = url + '/v1/plate-reader/'\n\nmsg.payload = {\n\n    \"upload\": {\n        \"value\": msg.frigate_event_api_thumbnail\n    },\n    \"regions\": {\n        \"value\": JSON.stringify(regions)\n    },\n    \"camera_id\": {\n        \"value\": msg.frigate_event.camera\n    },\n    \"timestamp\": {\n        \"value\": timestamp\n    },\n    \"mmc\": {\n        \"value\": 'true'\n    },\n    \"config\": {\n        \"value\": JSON.stringify({ \"detection_mode\":\"vehicle\", \"mode\":\"fast\" })\n    }\n    \n};\n\nreturn msg;",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -11858,7 +13093,7 @@
         "z": "6a802553f327d4d1",
         "g": "5f2ceb5475d42c10",
         "name": "write params for plate_recognizer insert",
-        "func": "const newMsg = {};\nnewMsg.payload = {}; // contain everything going into a DB record, single record\n\nnewMsg.payload.event_id = msg.frigate_event.id;\nnewMsg.payload.filename = msg.payload?.filename ?? null;\nnewMsg.payload.timestamp = msg.payload?.timestamp ?? null;\nnewMsg.payload.camera_id = msg.payload?.camera_id ?? null;\nnewMsg.payload.processing_time = msg.payload?.processing_time ?? null;\nnewMsg.payload.plate_type = msg.payload?.results?.[0]?.plate?.type ?? null;\nnewMsg.payload.plate_score = msg.payload?.results?.[0]?.plate?.score ?? null;\nnewMsg.payload.plate_xmin = msg.payload?.results?.[0]?.plate?.box?.xmin ?? null;\nnewMsg.payload.plate_ymin = msg.payload?.results?.[0]?.plate?.box?.ymin ?? null;\nnewMsg.payload.plate_xmax = msg.payload?.results?.[0]?.plate?.box?.xmax ?? null;\nnewMsg.payload.plate_ymax = msg.payload?.results?.[0]?.plate?.box?.ymax ?? null;\nnewMsg.payload.plate_value = msg.payload?.results?.[0]?.plate?.props?.plate?.[0]?.value ?? null;\nnewMsg.payload.plate_value_score = msg.payload?.results?.[0]?.plate?.props?.plate?.[0]?.score ?? null;\nnewMsg.payload.plate_region_value = msg.payload?.results?.[0]?.plate?.props?.region?.[0]?.value ?? null;\nnewMsg.payload.plate_region_score = msg.payload?.results?.[0]?.plate?.props?.region?.[0]?.score ?? null;\nnewMsg.payload.vehicle_type = msg.payload?.results?.[0]?.vehicle?.type ?? null;\nnewMsg.payload.vehicle_score = msg.payload?.results?.[0]?.vehicle?.score ?? null;\nnewMsg.payload.vehicle_xmin = msg.payload?.results?.[0]?.vehicle?.box?.xmin ?? null;\nnewMsg.payload.vehicle_ymin = msg.payload?.results?.[0]?.vehicle?.box?.ymin ?? null;\nnewMsg.payload.vehicle_xmax = msg.payload?.results?.[0]?.vehicle?.box?.xmax ?? null;\nnewMsg.payload.vehicle_ymax = msg.payload?.results?.[0]?.vehicle?.box?.ymax ?? null;\nnewMsg.payload.vehicle_make = msg.payload?.results?.[0]?.vehicle?.props?.make_model?.[0]?.make ?? null;\nnewMsg.payload.vehicle_model = msg.payload?.results?.[0]?.vehicle?.props?.make_model?.[0]?.model ?? null;\nnewMsg.payload.vehicle_make_model_score = msg.payload?.results?.[0]?.vehicle?.props?.make_model?.[0]?.score ?? null;\nnewMsg.payload.vehicle_orientation = msg.payload?.results?.[0]?.vehicle?.props?.orientation?.[0]?.value ?? null;\nnewMsg.payload.vehicle_orientation_score = msg.payload?.results?.[0]?.vehicle?.props?.orientation?.[0]?.score ?? null;\nnewMsg.payload.vehicle_color = msg.payload?.results?.[0]?.vehicle?.props?.color?.[0]?.value ?? null;\nnewMsg.payload.vehicle_color_score = msg.payload?.results?.[0]?.vehicle?.props?.color?.[0]?.score ?? null;\nnewMsg.payload.json_payload = `${JSON.stringify(msg.payload)}`;\n\nconst obj = newMsg.payload;\n\nmsg.payload = newMsg.payload;\n\nconst keyedObj = Object.keys(obj).reduce((acc, key) => {\n    acc[`$${key}`] = obj[key];\n    return acc;\n}, {});\n\nmsg.params = keyedObj;\n\nreturn msg;",
+        "func": "const newMsg = {};\nnewMsg.payload = {}; // contain everything going into a DB record, single record\n\nnewMsg.payload.event_id = msg.frigate_event.id;\nnewMsg.payload.filename = msg.payload?.filename ?? null;\nnewMsg.payload.timestamp = msg.payload?.timestamp ?? null;\nnewMsg.payload.camera_id = msg.frigate_event.camera;\nnewMsg.payload.processing_time = msg.payload?.processing_time ?? null;\nnewMsg.payload.plate_type = msg.payload?.results?.[0]?.plate?.type ?? null;\nnewMsg.payload.plate_score = msg.payload?.results?.[0]?.plate?.score ?? null;\nnewMsg.payload.plate_xmin = msg.payload?.results?.[0]?.plate?.box?.xmin ?? null;\nnewMsg.payload.plate_ymin = msg.payload?.results?.[0]?.plate?.box?.ymin ?? null;\nnewMsg.payload.plate_xmax = msg.payload?.results?.[0]?.plate?.box?.xmax ?? null;\nnewMsg.payload.plate_ymax = msg.payload?.results?.[0]?.plate?.box?.ymax ?? null;\nnewMsg.payload.plate_value = msg.payload?.results?.[0]?.plate?.props?.plate?.[0]?.value ?? null;\nnewMsg.payload.plate_value_score = msg.payload?.results?.[0]?.plate?.props?.plate?.[0]?.score ?? null;\nnewMsg.payload.plate_region_value = msg.payload?.results?.[0]?.plate?.props?.region?.[0]?.value ?? null;\nnewMsg.payload.plate_region_score = msg.payload?.results?.[0]?.plate?.props?.region?.[0]?.score ?? null;\nnewMsg.payload.vehicle_type = msg.payload?.results?.[0]?.vehicle?.type ?? null;\nnewMsg.payload.vehicle_score = msg.payload?.results?.[0]?.vehicle?.score ?? null;\nnewMsg.payload.vehicle_xmin = msg.payload?.results?.[0]?.vehicle?.box?.xmin ?? null;\nnewMsg.payload.vehicle_ymin = msg.payload?.results?.[0]?.vehicle?.box?.ymin ?? null;\nnewMsg.payload.vehicle_xmax = msg.payload?.results?.[0]?.vehicle?.box?.xmax ?? null;\nnewMsg.payload.vehicle_ymax = msg.payload?.results?.[0]?.vehicle?.box?.ymax ?? null;\nnewMsg.payload.vehicle_make = msg.payload?.results?.[0]?.vehicle?.props?.make_model?.[0]?.make ?? null;\nnewMsg.payload.vehicle_model = msg.payload?.results?.[0]?.vehicle?.props?.make_model?.[0]?.model ?? null;\nnewMsg.payload.vehicle_make_model_score = msg.payload?.results?.[0]?.vehicle?.props?.make_model?.[0]?.score ?? null;\nnewMsg.payload.vehicle_orientation = msg.payload?.results?.[0]?.vehicle?.props?.orientation?.[0]?.value ?? null;\nnewMsg.payload.vehicle_orientation_score = msg.payload?.results?.[0]?.vehicle?.props?.orientation?.[0]?.score ?? null;\nnewMsg.payload.vehicle_color = msg.payload?.results?.[0]?.vehicle?.props?.color?.[0]?.value ?? null;\nnewMsg.payload.vehicle_color_score = msg.payload?.results?.[0]?.vehicle?.props?.color?.[0]?.score ?? null;\nnewMsg.payload.json_payload = `${JSON.stringify(msg.payload)}`;\n\nconst obj = newMsg.payload;\n\nmsg.payload = newMsg.payload;\n\nconst keyedObj = Object.keys(obj).reduce((acc, key) => {\n    acc[`$${key}`] = obj[key];\n    return acc;\n}, {});\n\nmsg.params = keyedObj;\n\nreturn msg;",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -11886,31 +13121,6 @@
         "y": 640,
         "wires": [
             []
-        ]
-    },
-    {
-        "id": "4dc5e5c66569e020",
-        "type": "inject",
-        "z": "6a802553f327d4d1",
-        "g": "5f2ceb5475d42c10",
-        "name": "create table alpr",
-        "props": [
-            {
-                "p": "topic",
-                "vt": "str"
-            }
-        ],
-        "repeat": "",
-        "crontab": "",
-        "once": true,
-        "onceDelay": 0.1,
-        "topic": "CREATE TABLE IF NOT EXISTS plate_recognizer (event_id TEXT PRIMARY KEY, filename TEXT NOT NULL, timestamp TEXT NOT NULL, camera_id TEXT NOT NULL, processing_time REAL, plate_type TEXT, plate_score REAL, plate_xmin INTEGER, plate_ymin INTEGER, plate_xmax INTEGER, plate_ymax INTEGER, plate_value TEXT, plate_value_score REAL, plate_region_value TEXT, plate_region_score REAL, vehicle_type TEXT, vehicle_score REAL, vehicle_xmin INTEGER, vehicle_ymin INTEGER, vehicle_xmax INTEGER, vehicle_ymax INTEGER, vehicle_make TEXT, vehicle_model TEXT, vehicle_make_model_score REAL, vehicle_orientation TEXT, vehicle_orientation_score REAL, vehicle_color TEXT, vehicle_color_score REAL, json_payload TEXT NOT NULL);",
-        "x": 220,
-        "y": 880,
-        "wires": [
-            [
-                "3de791c3380ea762"
-            ]
         ]
     },
     {
@@ -12075,11 +13285,11 @@
         "type": "switch",
         "z": "6a802553f327d4d1",
         "name": "is there a plate_recognizer token?",
-        "property": "config.addons.plate_recognizer.token",
-        "propertyType": "global",
+        "property": "TM_PLATE_RECOGNIZER_TOKEN",
+        "propertyType": "env",
         "rules": [
             {
-                "t": "nnull"
+                "t": "nempty"
             }
         ],
         "checkall": "true",
@@ -12430,7 +13640,7 @@
         "width": 0,
         "height": 0,
         "head": "",
-        "format": "<template>\n  <a :href=\"`/storefiles?files=${msg.payload.filename}`\" style=\"text-decoration:none\">\n    <v-btn class=\"v-btn--block\">Download Database</v-btn>\n  </a>\n</template>",
+        "format": "<template>\n  <v-btn class=\"v-btn--block\" @click=\"download\">Download Database</v-btn>\n</template>\n\n<script>\nexport default {\n    methods: {\n        async downloadUrl(files) {\n            // Android's sign-in window hands a download to a helper that sends no login cookie, so ask the control app\n            // for a link that works once without one. With no link (not an admin, or the control app doesn't answer),\n            // the plain address still works wherever the browser downloads the file itself.\n            const plain = `/storefiles?files=${files}`;\n            try {\n                const response = await fetch('/api/v1/auth/download-link', {\n                    method: 'POST',\n                    headers: { 'Content-Type': 'application/json' },\n                    body: JSON.stringify({ files }),\n                    signal: AbortSignal.timeout(5000),\n                });\n                return response.ok ? (await response.json()).url : plain;\n            } catch (err) {\n                return plain;\n            }\n        },\n        async download() {\n            window.location.href = await this.downloadUrl(this.msg.payload.filename);\n        },\n    },\n};\n</script>",
         "storeOutMessages": true,
         "passthru": true,
         "resendOnRefresh": true,
@@ -12527,7 +13737,7 @@
         "width": "0",
         "height": "0",
         "head": "",
-        "format": "<template>\n    <text>\n        <p>Click the button below to download the entire Traffic Monitor SQLite database(s) to your computer. \n            Database will include data for all connected sensors including events, radar, air quality, and more \n            while the Traffic Monitor was deployed and capturing, only from this device.</p>\n    </text>\n</template>\n",
+        "format": "<template>\n    <text>\n        <p>Click the button below to download the entire Traffic Monitor SQLite database(s) to your computer. \n            Database will include data for all connected sensors including events, radar, air quality, and more \n            while the Traffic Monitor was deployed and capturing, only from this device.</p>\n        <p>The device first makes a consistent copy of the database, so a large database can take\n            a minute or two before the download starts.</p>\n    </text>\n</template>\n",
         "storeOutMessages": true,
         "passthru": true,
         "resendOnRefresh": true,
@@ -13408,7 +14618,7 @@
         "width": 0,
         "height": 0,
         "head": "",
-        "format": "    <script>\n    this.$socket.on('msg-input:' + this.id, (msg) => {\n        // Omit any empty filenames. This happens when the users select just events or just radar.  The flow sets the unselected events/radar filename(s) to blank to allow the wait node to proceed.\n        // Now we have to filter out the blank filenames.\n        const filenames = msg.payload.split(',').filter(element => element).join(',');\n        window.location.href = `/storefiles?files=${filenames}`;\n    })\n    </script>",
+        "format": "    <script>\n    async function downloadUrl(files) {\n        // Android's sign-in window hands a download to a helper that sends no login cookie, so ask the control app\n        // for a link that works once without one. With no link (not an admin, or the control app doesn't answer),\n        // the plain address still works wherever the browser downloads the file itself.\n        const plain = `/storefiles?files=${files}`;\n        try {\n            const response = await fetch('/api/v1/auth/download-link', {\n                method: 'POST',\n                headers: { 'Content-Type': 'application/json' },\n                body: JSON.stringify({ files }),\n                signal: AbortSignal.timeout(5000),\n            });\n            return response.ok ? (await response.json()).url : plain;\n        } catch (err) {\n            return plain;\n        }\n    }\n\n    this.$socket.on('msg-input:' + this.id, async (msg) => {\n        // Omit any empty filenames. This happens when the users select just events or just radar.  The flow sets the unselected events/radar filename(s) to blank to allow the wait node to proceed.\n        // Now we have to filter out the blank filenames.\n        const filenames = msg.payload.split(',').filter(element => element).join(',');\n        window.location.href = await downloadUrl(filenames);\n    })\n    </script>",
         "storeOutMessages": true,
         "passthru": true,
         "resendOnRefresh": true,
@@ -13485,31 +14695,6 @@
         "wires": [
             [
                 "e638af4d80889930"
-            ]
-        ]
-    },
-    {
-        "id": "49f8992b46fbe1b7",
-        "type": "inject",
-        "z": "7c7dba965ad4a266",
-        "g": "2fedf545ef1a2008",
-        "name": "create table for comments",
-        "props": [
-            {
-                "p": "topic",
-                "vt": "str"
-            }
-        ],
-        "repeat": "",
-        "crontab": "",
-        "once": true,
-        "onceDelay": 0.1,
-        "topic": "CREATE TABLE IF NOT EXISTS comments (id TEXT PRIMARY KEY, effectiveDateTime TIMESTAMP, expirationDateTime TIMESTAMP, entryDateTime TIMESTAMP, comment TEXT, commenter_name TEXT);",
-        "x": 210,
-        "y": 320,
-        "wires": [
-            [
-                "686d46c2bf6797a4"
             ]
         ]
     },
@@ -14097,7 +15282,8 @@
         "wires": [
             [
                 "635a1a57798cb598",
-                "40e153d5160cefdd"
+                "40e153d5160cefdd",
+                "45620e4ed4a0c575"
             ]
         ]
     },
@@ -14162,7 +15348,7 @@
         "z": "7c7dba965ad4a266",
         "g": "92451286ca48378d",
         "name": "setup test",
-        "func": "// setup test source & downloaded filenames\nmsg.res._res.append('Content-Type', 'application/octet-stream');\nmsg.payload.filepath = ' -C /db tmdb-db-salal-2025-12-28a.sqlite';\nconst filename = \"test.tar.gz\";\nmsg.res._res.append('Content-Disposition', 'attachment; filename=\"' + filename + '\"');\nmsg.res.statusCode = 0;\nreturn msg;",
+        "func": "// setup test source & downloaded filenames\nmsg.tarArgs = ' -C /db tmdb-db-salal-2025-12-28a.sqlite';\nmsg.downloadName = \"test.tar.gz\";\nreturn msg;",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -14315,13 +15501,11 @@
         "z": "7c7dba965ad4a266",
         "g": "c3e71a6b79637b6f",
         "name": "Test for error",
-        "property": "res.statusCode",
+        "property": "statusCode",
         "propertyType": "msg",
         "rules": [
             {
-                "t": "eq",
-                "v": "0",
-                "vt": "str"
+                "t": "null"
             },
             {
                 "t": "else"
@@ -14334,11 +15518,12 @@
         "y": 1980,
         "wires": [
             [
-                "30d1dd9d6d580fa4"
+                "a7ea83d9c70f2981"
             ],
             [
                 "8a12d83e700bcaa6",
-                "9297900926075b54"
+                "9297900926075b54",
+                "8f8958d08aa3a85d"
             ]
         ]
     },
@@ -14348,7 +15533,7 @@
         "z": "7c7dba965ad4a266",
         "g": "c3e71a6b79637b6f",
         "command": "tar czvf  - --checkpoint=1000",
-        "addpay": "payload.filepath",
+        "addpay": "tarArgs",
         "append": "",
         "useSpawn": "true",
         "timer": "0",
@@ -14376,7 +15561,7 @@
         "z": "7c7dba965ad4a266",
         "g": "c3e71a6b79637b6f",
         "name": "Validate filenames, setup tar",
-        "func": "  // Compress and stream one or more files from a safe folder using a query param: ?files=file1,file2,file3, ...\n\nconst fs = global.get(\"fs\");\nconst path = global.get(\"path\");\n\n// Get the requested filenames from the query parameters\nif (!msg.payload.files) {\n  node.error(\"No files specified\");\n  msg.res.statusCode = 400;\n  msg.payload = \"No files specified\";\n  return msg;\n}\nlet files = msg.payload.files.split(\",\");\n\n// Define the base directory where downloadable files are stored\nlet baseDir = '/db/temp';\n// When downloading the entire database, the base directory is \"/db\"\nif (files == \"/db/tmdb.sqlite\") {\n  baseDir = \"/db\";\n}\n\n// function to validate each file - sets \"msg\" with a status code and error message & returns it, else returns null\nfunction validateFile(fileName) {\n // Resolve the full path to prevent path traversal attacks\n  const filePath = path.resolve(baseDir, fileName);\n\n  // Ensure the resolved path is still inside the allowed directory\n  if (!filePath.startsWith(baseDir)) {\n    node.error(\"Access denied to \" + filePath);\n    node.error(\"baseDir is \" + baseDir);\n    msg.res.statusCode = 403;\n    msg.payload = 'Access denied.';\n    return msg;\n  }\n\n  // Check if the file exists\n  if (!fs.existsSync(filePath)) {\n    node.error('File \"' + filePath + '\" not found.');\n    msg.res.statusCode = 404;\n    msg.payload = 'File \"' + filePath + '\" not found.';\n    return msg;\n  }\n\n  return null;\n}\n\n// validate each file exists and is in the expected folder\nlet filepath = \"\";\nfor (const file of files) {\n  if (validateFile(file)) {\n    return msg;\n  }\n  filepath += ' ' + file;\n}\n\n// Prepare filename prefix for download tar file and included files.\n// The purpose is to help distinguish files that are downloaded from multiple TM's and/or on multiple occasions\nconst now = new Date();\nconst timezoneOffset = now.getTimezoneOffset() * 60 * 1000; // UTC offset in milliseconds\nconst localNow = now.valueOf() - timezoneOffset;\nconst ISONow = new Date(localNow).toISOString().substring(0, 19);\nconst prefix = env.get(\"TM_HOSTNAME\") + '_' + ISONow + '_';\n\n// Prefix for 'tar cvf download.tar.gz ' command that is executed in the next node.\n// '-C <folder>' means execute the tar file in the specified folder. This ensures that\n// the file(s) will untar directly in the target filesystem.\nmsg.payload.filepath = ' -C ' + baseDir + ' ' + (files == '/db/tmdb.sqlite' ? 'tmdb.sqlite' : filepath);\n\n// Tar file name contains 'tmdb'if downloading the database. Otherwise, it contains 'json'\nconst name = files == \"/db/tmdb.sqlite\" ? \"tmdb\" : \"json\";\n\n// set browser download headers\nmsg.res._res.append('Content-Type', 'application/octet-stream');\nconst filename = prefix + name + \".tar.gz\";\nmsg.res._res.append('Content-Disposition', 'attachment; filename=\"' + filename + '\"');\nmsg.res.statusCode = 0;\nreturn msg;",
+        "func": "  // Compress and stream one or more files from a safe folder using a query param: ?files=file1,file2,file3, ...\n\nconst fs = global.get(\"fs\");\nconst path = global.get(\"path\");\n\n// Get the requested filenames from the query parameters\nif (!msg.payload.files) {\n  node.error(\"No files specified\");\n  msg.statusCode = 400;\n  msg.payload = \"No files specified\";\n  return msg;\n}\n// A repeated parameter (?files=a&files=b) arrives as an array; check every name it holds\nconst requested = Array.isArray(msg.payload.files) ? msg.payload.files.join(\",\") : String(msg.payload.files);\nlet files = requested.split(\",\");\n\n// Define the base directory where downloadable files are stored\nlet baseDir = '/db/temp';\n// When downloading the entire database, the base directory is \"/db\"\nif (files == \"/db/tmdb.sqlite\") {\n  baseDir = \"/db\";\n}\n\n// function to validate each file - sets \"msg\" with a status code and error message & returns it, else returns null\nfunction validateFile(fileName) {\n  // Only plain file names: tar gets each name as an argument, so spaces or a leading \"-\" would become tar options\n  if (baseDir != \"/db\" && !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(fileName)) {\n    node.error(\"Invalid file name: \" + fileName);\n    msg.statusCode = 400;\n    msg.payload = \"Invalid file name.\";\n    return msg;\n  }\n\n // Resolve the full path to prevent path traversal attacks\n  const filePath = path.resolve(baseDir, fileName);\n\n  // Ensure the resolved path is still inside the allowed directory\n  if (!filePath.startsWith(baseDir + path.sep)) {\n    node.error(\"Access denied to \" + filePath);\n    node.error(\"baseDir is \" + baseDir);\n    msg.statusCode = 403;\n    msg.payload = 'Access denied.';\n    return msg;\n  }\n\n  // Check if the file exists\n  if (!fs.existsSync(filePath)) {\n    node.error('File \"' + filePath + '\" not found.');\n    msg.statusCode = 404;\n    msg.payload = 'File \"' + filePath + '\" not found.';\n    return msg;\n  }\n\n  return null;\n}\n\n// validate each file exists and is in the expected folder\nlet filepath = \"\";\nfor (const file of files) {\n  if (validateFile(file)) {\n    return msg;\n  }\n  filepath += ' ' + file;\n}\n\n// Prepare filename prefix for download tar file and included files.\n// The purpose is to help distinguish files that are downloaded from multiple TM's and/or on multiple occasions\nconst now = new Date();\nconst timezoneOffset = now.getTimezoneOffset() * 60 * 1000; // UTC offset in milliseconds\nconst localNow = now.valueOf() - timezoneOffset;\nconst ISONow = new Date(localNow).toISOString().substring(0, 19);\nconst prefix = env.get(\"TM_HOSTNAME\") + '_' + ISONow + '_';\n\n// Prefix for 'tar cvf download.tar.gz ' command that is executed in the next node.\n// '-C <folder>' means execute the tar file in the specified folder. This ensures that\n// the file(s) will untar directly in the target filesystem.\nif (files == '/db/tmdb.sqlite') {\n  // Node-RED keeps writing tmdb.sqlite, so tar a copy made by \"copy database for download\"\n  msg.snapshot = '/db/snapshot/' + ISONow.replace(/:/g, '') + '-' + Math.random().toString(36).slice(2, 8);\n  msg.tarArgs = ' -C ' + msg.snapshot + ' -- tmdb.sqlite';\n} else {\n  msg.tarArgs = ' -C ' + baseDir + ' --' + filepath;\n}\n\n// Tar file name contains 'tmdb'if downloading the database. Otherwise, it contains 'json'\nconst name = files == \"/db/tmdb.sqlite\" ? \"tmdb\" : \"json\";\n\n// \"download chunks\" sets the download headers with the first chunk, so an error before then is a plain HTTP error\nmsg.downloadName = prefix + name + \".tar.gz\";\nreturn msg;",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -14442,7 +15627,7 @@
         "z": "7c7dba965ad4a266",
         "g": "c3e71a6b79637b6f",
         "name": "download chunks",
-        "func": "msg.res._res.write(msg.payload);\nreturn msg;",
+        "func": "// Set the download headers with the first chunk, so a failure before any data is a plain HTTP error.\nconst res = msg.res._res;\nif (!res.headersSent) {\n    res.setHeader('Content-Type', 'application/gzip');\n    res.setHeader('Content-Disposition', 'attachment; filename=\"' + msg.downloadName + '\"');\n}\nres.write(msg.payload);\nreturn null;",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -14461,8 +15646,8 @@
         "z": "7c7dba965ad4a266",
         "g": "c3e71a6b79637b6f",
         "name": "handle end of file or error",
-        "func": "if (Object.hasOwn(msg.payload, \"code\")) {\n    if (msg.payload.code == 0) {\n        msg.res._res.end(); // send end-of-file\n        msg.payload = null; // to indicate success to next switch node\n    } else {\n        node.error(\"unexpected tar error: \" + msg.payload.message + \", return code: \" + msg.payload.code);\n        if (Object.hasOwn(msg.payload, \"message\")) {        \n            msg.payload = msg.payload.message;\n        } else {\n            msg.payload = \"unknown error\";\n        }\n    }\n} else {\n    msg.payload = null;\n}\nreturn msg;",
-        "outputs": 1,
+        "func": "// Remove the database copy, if this download made one\nif (msg.snapshot) {\n    try {\n        global.get(\"fs\").rmSync(msg.snapshot, { recursive: true, force: true });\n    } catch (err) {\n        node.warn(\"Couldn't remove \" + msg.snapshot + \": \" + err.message);\n    }\n}\n// The copy no longer counts against free space in \"copy database first?\"\nif (msg.countsAsCopy) {\n    flow.set(\"databaseCopiesInProgress\", Math.max((flow.get(\"databaseCopiesInProgress\") || 0) - 1, 0));\n    delete msg.countsAsCopy;\n}\n\n// tar has finished. The exec node gives its exit code as msg.payload.code (0 means the archive\n// is complete), and msg.payload.signal when it was stopped, as the Cancel button does.\nif (msg.payload.code === 0) {\n    msg.res._res.end(); // send end-of-file\n    return null;\n}\n\nif (msg.payload.signal) {\n    msg.payload = \"Download stopped\";\n} else {\n    msg.payload = \"Download failed: tar exited with code \" + msg.payload.code;\n    node.error(msg.payload);\n}\n\n// Output 1 sends an HTTP error, output 2 shows the message on the Dashboard.\nif (msg.res._res.headersSent) {\n    // Part of the archive already went out with status 200. Closing the connection makes\n    // the browser mark the download as failed instead of saving a cut-off file.\n    msg.res._res.destroy();\n    return [null, msg];\n}\nmsg.statusCode = 500;\nreturn [msg, msg];",
+        "outputs": 2,
         "timeout": 0,
         "noerr": 0,
         "initialize": "",
@@ -14472,7 +15657,10 @@
         "y": 2100,
         "wires": [
             [
-                "513356e9f9a779df"
+                "8a12d83e700bcaa6"
+            ],
+            [
+                "9297900926075b54"
             ]
         ]
     },
@@ -14487,35 +15675,6 @@
         "x": 1080,
         "y": 2120,
         "wires": []
-    },
-    {
-        "id": "513356e9f9a779df",
-        "type": "switch",
-        "z": "7c7dba965ad4a266",
-        "g": "c3e71a6b79637b6f",
-        "name": "check result",
-        "property": "payload.code",
-        "propertyType": "msg",
-        "rules": [
-            {
-                "t": "null"
-            },
-            {
-                "t": "else"
-            }
-        ],
-        "checkall": "true",
-        "repair": false,
-        "outputs": 2,
-        "x": 490,
-        "y": 2100,
-        "wires": [
-            [],
-            [
-                "8a12d83e700bcaa6",
-                "9297900926075b54"
-            ]
-        ]
     },
     {
         "id": "9297900926075b54",
@@ -14620,6 +15779,906 @@
             [
                 "30d1dd9d6d580fa4"
             ]
+        ]
+    },
+    {
+        "id": "3a226e9922929100",
+        "type": "function",
+        "z": "7c7dba965ad4a266",
+        "g": "c3e71a6b79637b6f",
+        "name": "database copy failed",
+        "func": "// The database copy for a download failed: remove what was copied and answer with an error.\ntry {\n    global.get(\"fs\").rmSync(msg.snapshot, { recursive: true, force: true });\n} catch (err) {\n    node.warn(\"Couldn't remove \" + msg.snapshot + \": \" + err.message);\n}\n// Set when \"copy database first?\" counted this copy, not when it refused for lack of space\nif (msg.countsAsCopy) {\n    flow.set(\"databaseCopiesInProgress\", Math.max((flow.get(\"databaseCopiesInProgress\") || 0) - 1, 0));\n    delete msg.countsAsCopy;\n}\nconst reason = String((msg.error && msg.error.message) || \"unknown error\");\nmsg.payload = /SQLITE_FULL|disk is full/.test(reason)\n    ? \"Download failed: not enough free space to copy the database\"\n    : \"Download failed: couldn't copy the database: \" + reason;\nnode.error(msg.payload);\nmsg.statusCode = 500;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1090,
+        "y": 2060,
+        "wires": [
+            [
+                "8a12d83e700bcaa6",
+                "9297900926075b54",
+                "8f8958d08aa3a85d"
+            ]
+        ]
+    },
+    {
+        "id": "6b71ab080a582bd2",
+        "type": "sqlite",
+        "z": "7c7dba965ad4a266",
+        "g": "c3e71a6b79637b6f",
+        "mydb": "2f60c1ab30a6fc8f",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "copy database for download",
+        "x": 860,
+        "y": 2060,
+        "wires": [
+            [
+                "5ce2b1e89783a67e"
+            ]
+        ]
+    },
+    {
+        "id": "a7ea83d9c70f2981",
+        "type": "function",
+        "z": "7c7dba965ad4a266",
+        "g": "c3e71a6b79637b6f",
+        "name": "copy database first?",
+        "func": "// A database download tars a copy (msg.snapshot, set by \"Validate filenames, setup tar\"),\n// because Node-RED keeps writing tmdb.sqlite. Other downloads go straight to tar.\nif (!msg.snapshot) {\n    return [msg, null];\n}\nconst fs = global.get(\"fs\");\nconst path = global.get(\"path\");\nconst root = path.dirname(msg.snapshot);\n// \"stop if cancelled\" compares this with the Cancel count when the copy finishes\nmsg.cancelCountAtCopy = flow.get(\"downloadCancelCount\") || 0;\n// Remove copies left by a download that never finished, e.g. when Node-RED restarted mid-download\nconst stale = Date.now() - 60 * 60 * 1000;\nfor (const entry of fs.existsSync(root) ? fs.readdirSync(root) : []) {\n    const dir = path.join(root, entry);\n    try {\n        if (fs.statSync(dir).mtimeMs < stale) {\n            fs.rmSync(dir, { recursive: true, force: true });\n        }\n    } catch (err) {\n        // Another download removed it first\n    }\n}\n// VACUUM INTO writes a full copy. Leave room for every other flow's writes, or the copy could fill the disk.\n// Copies run one after another, so earlier downloads' copies may not be written yet: leave room for\n// them too, less what they've written so far (measured first, so the free space already reflects it).\nconst size = fs.statSync(\"/db/tmdb.sqlite\").size;\nconst copies = flow.get(\"databaseCopiesInProgress\") || 0;\nlet written = 0;\ntry {\n    for (const entry of fs.existsSync(root) ? fs.readdirSync(root) : []) {\n        try {\n            written += fs.statSync(path.join(root, entry, \"tmdb.sqlite\")).size;\n        } catch (err) {\n            // Not written yet, or another download removed it\n        }\n    }\n} catch (err) {\n    // Couldn't read the folder: count every earlier copy in full\n}\nconst { bavail, bsize } = fs.statfsSync(\"/db\");\nconst needed = Math.max(copies * size - written, 0) + size + 256 * 1024 * 1024;\nif (bavail * bsize < needed) {\n    // \"database copy failed\" answers with the \"not enough free space\" message\n    throw new Error(\"disk is full: not enough free space to copy the database\");\n}\n// Each way this copy ends releases the count: \"handle end of file or error\", \"database copy failed\",\n// or \"stop if cancelled\"\nflow.set(\"databaseCopiesInProgress\", copies + 1);\nmsg.countsAsCopy = true;\nfs.mkdirSync(msg.snapshot, { recursive: true });\n// The same sqlitedb config as every other flow, so their writes wait for the copy instead of failing\nmsg.topic = \"VACUUM INTO '\" + msg.snapshot + \"/tmdb.sqlite'\";\nreturn [null, msg];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 860,
+        "y": 1920,
+        "wires": [
+            [
+                "30d1dd9d6d580fa4"
+            ],
+            [
+                "6b71ab080a582bd2"
+            ]
+        ]
+    },
+    {
+        "id": "d4485dfc776d50fc",
+        "type": "catch",
+        "z": "7c7dba965ad4a266",
+        "g": "c3e71a6b79637b6f",
+        "name": "catch database copy",
+        "scope": [
+            "a7ea83d9c70f2981",
+            "6b71ab080a582bd2"
+        ],
+        "uncaught": false,
+        "x": 870,
+        "y": 2100,
+        "wires": [
+            [
+                "3a226e9922929100"
+            ]
+        ]
+    },
+    {
+        "id": "5ce2b1e89783a67e",
+        "type": "function",
+        "z": "7c7dba965ad4a266",
+        "g": "c3e71a6b79637b6f",
+        "name": "stop if cancelled",
+        "func": "// Cancel only signals tar, which hasn't started while the database is being copied.\n// So stop here if Cancel was pressed after this download's copy started.\nif ((flow.get(\"downloadCancelCount\") || 0) !== msg.cancelCountAtCopy) {\n    try {\n        global.get(\"fs\").rmSync(msg.snapshot, { recursive: true, force: true });\n    } catch (err) {\n        node.warn(\"Couldn't remove \" + msg.snapshot + \": \" + err.message);\n    }\n    if (msg.countsAsCopy) {\n        flow.set(\"databaseCopiesInProgress\", Math.max((flow.get(\"databaseCopiesInProgress\") || 0) - 1, 0));\n        delete msg.countsAsCopy;\n    }\n    msg.payload = \"Download stopped\";\n    msg.statusCode = 500;\n    // Output 2 sends the HTTP error and shows the message on the Dashboard\n    return [null, msg];\n}\nreturn [msg, null];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 640,
+        "y": 2060,
+        "wires": [
+            [
+                "30d1dd9d6d580fa4"
+            ],
+            [
+                "8a12d83e700bcaa6",
+                "9297900926075b54"
+            ]
+        ]
+    },
+    {
+        "id": "45620e4ed4a0c575",
+        "type": "function",
+        "z": "7c7dba965ad4a266",
+        "g": "c3e71a6b79637b6f",
+        "name": "remember Cancel",
+        "func": "// \"stop if cancelled\" checks this when a database copy finishes\nflow.set(\"downloadCancelCount\", (flow.get(\"downloadCancelCount\") || 0) + 1);\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 520,
+        "y": 2360,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "b4446864cff62fd7",
+        "type": "inject",
+        "z": "7c7dba965ad4a266",
+        "g": "c3e71a6b79637b6f",
+        "name": "on start",
+        "props": [],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 150,
+        "y": 2180,
+        "wires": [
+            [
+                "19275be7a9ef0fe2"
+            ]
+        ]
+    },
+    {
+        "id": "19275be7a9ef0fe2",
+        "type": "function",
+        "z": "7c7dba965ad4a266",
+        "g": "c3e71a6b79637b6f",
+        "name": "remove database copies left by a restart",
+        "func": "// No download can be in progress when the flows start, so anything under /db/snapshot\n// was left by a download that a restart cut short.\nconst fs = global.get(\"fs\");\nconst root = \"/db/snapshot\";\nflow.set(\"databaseCopiesInProgress\", 0);\ntry {\n    const leftovers = fs.existsSync(root) ? fs.readdirSync(root) : [];\n    fs.rmSync(root, { recursive: true, force: true });\n    if (leftovers.length > 0) {\n        node.warn(\"Removed database copies left by a restart: \" + leftovers.join(\", \"));\n    }\n} catch (err) {\n    node.warn(\"Couldn't remove \" + root + \": \" + err.message);\n}\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 420,
+        "y": 2180,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "60a2e0251bfdc833",
+        "type": "catch",
+        "z": "aqi_tab",
+        "name": "",
+        "scope": null,
+        "uncaught": false,
+        "x": 160,
+        "y": 40,
+        "wires": [
+            [
+                "da8326c04aeab855"
+            ]
+        ]
+    },
+    {
+        "id": "da8326c04aeab855",
+        "type": "debug",
+        "z": "aqi_tab",
+        "name": "catch: all - Dashboard-2 AQI",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 370,
+        "y": 40,
+        "wires": []
+    },
+    {
+        "id": "649707b9243e84e4",
+        "type": "inject",
+        "z": "aqi_tab",
+        "g": "7ec8ad110314eed8",
+        "name": "trigger: sensor selections, after 5-secs",
+        "props": [],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "5",
+        "topic": "",
+        "x": 290,
+        "y": 180,
+        "wires": [
+            [
+                "9120fd53541025f1"
+            ]
+        ]
+    },
+    {
+        "id": "9120fd53541025f1",
+        "type": "change",
+        "z": "aqi_tab",
+        "g": "7ec8ad110314eed8",
+        "name": "set airquality_monitors, default to index 0",
+        "rules": [
+            {
+                "t": "set",
+                "p": "payload",
+                "pt": "msg",
+                "to": "$keys($globalContext(\"config.sensors.airquality_monitors\"))[0]",
+                "tot": "jsonata"
+            },
+            {
+                "t": "set",
+                "p": "options",
+                "pt": "msg",
+                "to": "[$keys($globalContext(\"config.sensors.airquality_monitors\"))]",
+                "tot": "jsonata"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 620,
+        "y": 180,
+        "wires": [
+            [
+                "4362a91571d3d96c"
+            ]
+        ]
+    },
+    {
+        "id": "2dd543160b29b54e",
+        "type": "change",
+        "z": "aqi_tab",
+        "g": "7ec8ad110314eed8",
+        "name": "",
+        "rules": [
+            {
+                "t": "set",
+                "p": "aq_selection",
+                "pt": "flow",
+                "to": "payload",
+                "tot": "msg"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 1140,
+        "y": 180,
+        "wires": [
+            [
+                "f8ef7ad8397a859c"
+            ]
+        ]
+    },
+    {
+        "id": "c1cb5c86b8d96d91",
+        "type": "sqlite",
+        "z": "aqi_tab",
+        "mydb": "2f60c1ab30a6fc8f",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "",
+        "x": 910,
+        "y": 340,
+        "wires": [
+            [
+                "6cc07083089915f1",
+                "3a8ecccee07b0c07",
+                "8cc468595bae4545"
+            ]
+        ]
+    },
+    {
+        "id": "f8ef7ad8397a859c",
+        "type": "function",
+        "z": "aqi_tab",
+        "name": "query airquality, for every entry",
+        "func": "//entryDateTime is already in seconds\n\nconst query = `\nSELECT\n    entryDateTime,\n    gas_red, \n    gas_oxi, \n    gas_nh3,\n    pm01, \n    pm025, \n    pm10,\n    temp,\n    bar,\n    hum,\n    dew,\n    lux_raw as light\nFROM\n    airquality\nWHERE\n    entryDateTime > (unixepoch('now') - (86400 * 1))\n    AND sensorName = '${flow.get(\"aq_selection\")}'\nORDER BY\n    entryDateTime DESC;\n`;\n\nmsg.topic = query;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 610,
+        "y": 340,
+        "wires": [
+            [
+                "c1cb5c86b8d96d91"
+            ]
+        ]
+    },
+    {
+        "id": "aqi_banner",
+        "type": "ui-template",
+        "z": "aqi_tab",
+        "group": "aqi_grp1",
+        "page": "",
+        "ui": "",
+        "name": "AQI banner",
+        "order": 3,
+        "width": "3",
+        "height": "2",
+        "head": "",
+        "format": "<template>\n  <div v-if=\"msg && msg.payload\" class=\"aqi-banner\" :style=\"{ background: msg.payload.color, color: msg.payload.text }\">\n    <div class=\"aqi-num\">AQI {{ msg.payload.AQI}} - {{msg.payload.category}}</div>\n    <div>at {{new Date(msg.payload.entryDateTime * 1000).toLocaleString()}}</div>\n    <div class=\"small\">(updated every 5 minutes)</div>\n  </div>\n  <div v-else class=\"aqi-banner\" style=\"background:#999;color:#fff\">Waiting for data…</div>\n</template>\n\n<style>\n.aqi-banner { border-radius: 8px; padding: 16px; transition: background .5s; display: flex; align-items: center; flex-direction: column; justify-content: center;}\n.aqi-num { font-size: 1.4rem; font-weight: 700; line-height: 1; }\n.smaller { font-size: 1rem; font-weight: 400; line-height: 1; }\n</style>",
+        "storeOutMessages": true,
+        "passthru": true,
+        "resendOnRefresh": true,
+        "templateScope": "local",
+        "className": "",
+        "x": 870,
+        "y": 420,
+        "wires": [
+            [
+                "620abecebd2b04c1"
+            ]
+        ]
+    },
+    {
+        "id": "aqi_gauge",
+        "type": "ui-gauge",
+        "z": "aqi_tab",
+        "name": "AQI gauge",
+        "group": "aqi_grp1",
+        "order": 2,
+        "value": "payload",
+        "valueType": "msg",
+        "width": "3",
+        "height": "3",
+        "gtype": "gauge-half",
+        "gstyle": "needle",
+        "title": "AQI",
+        "alwaysShowTitle": false,
+        "units": "",
+        "icon": "",
+        "prefix": "",
+        "suffix": "",
+        "segments": [
+            {
+                "from": "0",
+                "color": "#00e400",
+                "text": "",
+                "textType": "label"
+            },
+            {
+                "from": "51",
+                "color": "#ffff00",
+                "text": "",
+                "textType": "label"
+            },
+            {
+                "from": "101",
+                "color": "#ff7e00",
+                "text": "",
+                "textType": "label"
+            },
+            {
+                "from": "151",
+                "color": "#ff0000",
+                "text": "",
+                "textType": "label"
+            },
+            {
+                "from": "201",
+                "color": "#8f3f97",
+                "text": "",
+                "textType": "label"
+            },
+            {
+                "from": "301",
+                "color": "#7e0023",
+                "text": "",
+                "textType": "label"
+            }
+        ],
+        "min": 0,
+        "max": "500",
+        "sizeThickness": 16,
+        "sizeGap": 4,
+        "sizeKeyThickness": 8,
+        "styleRounded": true,
+        "styleGlow": false,
+        "className": "",
+        "x": 870,
+        "y": 460,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "124187c87da361b7",
+        "type": "inject",
+        "z": "aqi_tab",
+        "name": "Manual trigger",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 210,
+        "y": 280,
+        "wires": [
+            [
+                "f8ef7ad8397a859c"
+            ]
+        ]
+    },
+    {
+        "id": "6cc07083089915f1",
+        "type": "function",
+        "z": "aqi_tab",
+        "name": "Compute latest US EPA AQI",
+        "func": "// compute current AQI\n\nif (msg.payload.length <= 0) {\n    return [\n        {payload: null},\n        {payload: null},\n        {payload: {entryDateTime: null, aqi: null}}];\n}\n\nconst firstReading = msg.payload[0];\nconst AQI = aqiFromPM(firstReading.pm025);\n\nconst aqis = [];\nfor (let index = 0; index < msg.payload.length; index++) {\n    const reading = msg.payload[index];\n    aqis.push({ entryDateTime: 1000 * reading.entryDateTime, \n                aqi: aqiFromPM(reading.pm025)\n              });\n} \n\nconst CATS = [\n    { max: 50, name: \"Good\", color: \"#00e400\", text: \"#000000\", advice: \"Air quality is satisfactory. Enjoy normal activities.\" },\n    { max: 100, name: \"Moderate\", color: \"#ffff00\", text: \"#000000\", advice: \"Acceptable. Unusually sensitive people should consider limiting prolonged outdoor exertion.\" },\n    { max: 150, name: \"Unhealthy for Sensitive Groups\", color: \"#ff7e00\", text: \"#000000\", advice: \"Sensitive groups should reduce prolonged or heavy exertion.\" },\n    { max: 200, name: \"Unhealthy\", color: \"#ff0000\", text: \"#ffffff\", advice: \"Everyone may begin to feel effects. Limit prolonged exertion.\" },\n    { max: 300, name: \"Very Unhealthy\", color: \"#8f3f97\", text: \"#ffffff\", advice: \"Health alert. Avoid prolonged exertion; consider an air purifier / closing windows.\" },\n    { max: 500, name: \"Hazardous\", color: \"#7e0023\", text: \"#ffffff\", advice: \"Emergency conditions. Stay indoors and keep activity levels low.\" }\n];\nconst cat = CATS.find(c => AQI <= c.max) || CATS[CATS.length - 1];\n\nreturn [\n    {\n        payload: {\n            AQI, category: cat.name, color: cat.color, text: cat.text, advice: cat.advice,\n        pm01: firstReading.pm01, pm25: firstReading.pm025,  pm10: firstReading.pm10, entryDateTime: firstReading.entryDateTime}},\n    {payload: AQI},\n    {payload: aqis}\n    ];\n\nreturn newmsg;\n\n/* PurpleAir code for computing the US EPA PM 2.5 AQI via linear interpolation\n   code taken from https://community.purpleair.com/t/how-to-calculate-the-us-epa-pm2-5-aqi/877/14\n*/\nfunction aqiFromPM(pm) {\n    if (isNaN(pm)) return \"-\";\n    if (pm == undefined) return \"-\";\n    if (pm < 0) return pm;\n    if (pm > 1000) return \"-\";\n    /*                                  AQI         RAW PM2.5\n    Good                               0 - 50   |   0.0 – 12.0\n    Moderate                          51 - 100  |  12.1 – 35.4\n    Unhealthy for Sensitive Groups   101 – 150  |  35.5 – 55.4\n    Unhealthy                        151 – 200  |  55.5 – 150.4\n    Very Unhealthy                   201 – 300  |  150.5 – 250.4\n    Hazardous                        301 – 400  |  250.5 – 350.4\n    Hazardous                        401 – 500  |  350.5 – 500.4\n    */\n    if (pm > 350.5) {\n        return calcAQI(pm, 500, 401, 500.4, 350.5); //Hazardous\n    } else if (pm > 250.5) {\n        return calcAQI(pm, 400, 301, 350.4, 250.5); //Hazardous\n    } else if (pm > 150.5) {\n        return calcAQI(pm, 300, 201, 250.4, 150.5); //Very Unhealthy\n    } else if (pm > 55.5) {\n        return calcAQI(pm, 200, 151, 150.4, 55.5); //Unhealthy\n    } else if (pm > 35.5) {\n        return calcAQI(pm, 150, 101, 55.4, 35.5); //Unhealthy for Sensitive Groups\n    } else if (pm > 12.1) {\n        return calcAQI(pm, 100, 51, 35.4, 12.1); //Moderate\n    } else if (pm >= 0) {\n        return calcAQI(pm, 50, 0, 12, 0); //Good\n    } else {\n        return undefined;\n    }\n}\n\n// Cp - PM 2.5 concentration (ug/m**3)\n// Ih, Il - AQI breakpoints for BPh, BPl\n// BPH, BPl - concentration breakbounts bracketing Cp\nfunction calcAQI(Cp, Ih, Il, BPh, BPl) {\n    var a = (Ih - Il);\n    var b = (BPh - BPl);\n    var c = (Cp - BPl);\n    return Math.round((a / b) * c + Il);\n}\n",
+        "outputs": 3,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 500,
+        "y": 440,
+        "wires": [
+            [
+                "aqi_banner"
+            ],
+            [
+                "aqi_gauge"
+            ],
+            [
+                "aqi_chart"
+            ]
+        ]
+    },
+    {
+        "id": "b16092a266eea7ef",
+        "type": "inject",
+        "z": "aqi_tab",
+        "name": "trigger Event query every min",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "60",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "5",
+        "topic": "query",
+        "payload": "",
+        "payloadType": "date",
+        "x": 270,
+        "y": 340,
+        "wires": [
+            [
+                "f8ef7ad8397a859c"
+            ]
+        ]
+    },
+    {
+        "id": "4362a91571d3d96c",
+        "type": "ui-dropdown",
+        "z": "aqi_tab",
+        "g": "7ec8ad110314eed8",
+        "group": "aqi_grp1",
+        "name": "Select AQ Sensor",
+        "label": "Select AQ Sensor:",
+        "tooltip": "",
+        "order": 1,
+        "width": "3",
+        "height": "1",
+        "passthru": false,
+        "multiple": false,
+        "chips": false,
+        "clearable": false,
+        "options": [
+            {
+                "label": "",
+                "value": "",
+                "type": "str"
+            }
+        ],
+        "payload": "",
+        "topic": "topic",
+        "topicType": "msg",
+        "className": "",
+        "typeIsComboBox": false,
+        "msgTrigger": "onChange",
+        "x": 910,
+        "y": 180,
+        "wires": [
+            [
+                "2dd543160b29b54e"
+            ]
+        ]
+    },
+    {
+        "id": "aqi_chart",
+        "type": "ui-chart",
+        "z": "aqi_tab",
+        "group": "aqi_grp1",
+        "name": "AQI – last 24 hours",
+        "label": "AQI – last 24 hours",
+        "order": 4,
+        "chartType": "line",
+        "category": "",
+        "categoryType": "none",
+        "xAxisLabel": "Time of Day",
+        "xAxisProperty": "entryDateTime",
+        "xAxisPropertyType": "property",
+        "xAxisType": "time",
+        "xAxisFormat": "",
+        "xAxisFormatType": "{HH}:{mm}",
+        "xmin": "",
+        "xmax": "",
+        "yAxisLabel": "Air Quality Index",
+        "yAxisProperty": "aqi",
+        "yAxisPropertyType": "property",
+        "ymin": "",
+        "ymax": "",
+        "bins": "",
+        "action": "replace",
+        "stackSeries": false,
+        "pointShape": "false",
+        "pointRadius": 4,
+        "showLegend": false,
+        "removeOlder": "24",
+        "removeOlderUnit": "3600",
+        "removeOlderPoints": "300",
+        "colors": [
+            "#0095ff",
+            "#ff7f0e",
+            "#2ca02c",
+            "#d62728",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000"
+        ],
+        "textColor": [
+            "#666666"
+        ],
+        "textColorDefault": true,
+        "gridColor": [
+            "#e5e5e5"
+        ],
+        "gridColorDefault": true,
+        "width": "6",
+        "height": "6",
+        "className": "section-title",
+        "interpolation": "smooth",
+        "x": 890,
+        "y": 500,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "7f10fd34de52fe76",
+        "type": "ui-chart",
+        "z": "aqi_tab",
+        "group": "9b04c2783c08a52d",
+        "name": "Temp, Humidity, Pressure, Dew Point, Light",
+        "label": "",
+        "order": 2,
+        "chartType": "line",
+        "category": "[\"temp\", \"hum\", \"bar\", \"dew\", \"light\"]",
+        "categoryType": "json",
+        "xAxisLabel": "Time of Day",
+        "xAxisProperty": "entryDateTime",
+        "xAxisPropertyType": "property",
+        "xAxisType": "time",
+        "xAxisFormat": "",
+        "xAxisFormatType": "{HH}:{mm}",
+        "xmin": "",
+        "xmax": "",
+        "yAxisLabel": "Temp (F), Humidity (%), Pressure (inHg), Dew Point (F), Light (Lux)",
+        "yAxisProperty": "aqi",
+        "yAxisPropertyType": "property",
+        "ymin": "",
+        "ymax": "",
+        "bins": "",
+        "action": "replace",
+        "stackSeries": false,
+        "pointShape": "false",
+        "pointRadius": 4,
+        "showLegend": true,
+        "removeOlder": "24",
+        "removeOlderUnit": "3600",
+        "removeOlderPoints": "300",
+        "colors": [
+            "#0095ff",
+            "#ff7f0e",
+            "#2ca02c",
+            "#d62728",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000"
+        ],
+        "textColor": [
+            "#666666"
+        ],
+        "textColorDefault": true,
+        "gridColor": [
+            "#e5e5e5"
+        ],
+        "gridColorDefault": true,
+        "width": "6",
+        "height": "7",
+        "className": "section-title",
+        "interpolation": "smooth",
+        "x": 970,
+        "y": 640,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "8cc468595bae4545",
+        "type": "function",
+        "z": "aqi_tab",
+        "name": "Format temp, etc.",
+        "func": "// Reformat date-time, temperature, barometric pressure, dew point, light\n// Rename gases to be more user-friendly\n// Extract latest readings for header area\n for (let index = 0; index < msg.payload.length; index++) {\n    const reading = msg.payload[index];\n    reading.entryDateTime *= 1000; // convert to milliseconds\n    // convert temperature from Celsius to Fahrenheit and round\n    reading.temp = Math.round(((reading.temp * 1.8) + 32.0) * 100)/100;\n    // convert barometric pressure from hPa to inHg and round\n    reading.bar = Math.round(reading.bar * .02953 * 100) / 100;\n    // round light reading to 2 decimal places\n    reading.light = Math.round(reading.light * 100) / 100;\n    // convert dew point from Celsius to Fahrenheit and round\n    reading.dew = Math.round(((reading.dew * 1.8) + 32.0) * 100) / 100;\n\n    // rename gases\n    reading.reducing = reading.gas_red;\n    reading.oxidizing = reading.gas_oxi;\n    reading.ammonia = reading.gas_nh3;\n    delete reading.gas_red;\n    delete reading.gas_oxi;\n    delete reading.gas_nh3;\n }\n\n// Extract latest readings\nconst firstReading = msg.payload[0];\nconst current = {\n    entryDateTime: firstReading.entryDateTime,\n    temp: firstReading.temp,\n    hum: firstReading.hum,\n    bar: firstReading.bar,\n    dew: firstReading.dew,\n    light: firstReading.light,\n    reducing: firstReading.reducing,\n    oxidizing: firstReading.oxidizing,\n    ammonia: firstReading.ammonia\n}\n\nreturn [{payload: current}, {payload: msg.payload}];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 470,
+        "y": 560,
+        "wires": [
+            [
+                "7441c0832e204458",
+                "64beb70ff399bd16"
+            ],
+            [
+                "7f10fd34de52fe76",
+                "41438b8c4db6f181",
+                "736bfa41fb673d5b"
+            ]
+        ]
+    },
+    {
+        "id": "41438b8c4db6f181",
+        "type": "ui-chart",
+        "z": "aqi_tab",
+        "group": "7631b67ce09e7d7f",
+        "name": " Particulate Matter - PM.01, PM2.5, PM1.0 in ug/m3",
+        "label": "Particulates",
+        "order": 2,
+        "chartType": "line",
+        "category": "[\"pm01\", \"pm025\", \"pm10\"]",
+        "categoryType": "json",
+        "xAxisLabel": "Time of Day",
+        "xAxisProperty": "entryDateTime",
+        "xAxisPropertyType": "property",
+        "xAxisType": "time",
+        "xAxisFormat": "",
+        "xAxisFormatType": "{HH}:{mm}",
+        "xmin": "",
+        "xmax": "",
+        "yAxisLabel": "Particulate Matter (ug/m3)",
+        "yAxisProperty": "aqi",
+        "yAxisPropertyType": "property",
+        "ymin": "",
+        "ymax": "",
+        "bins": "",
+        "action": "replace",
+        "stackSeries": false,
+        "pointShape": "false",
+        "pointRadius": 4,
+        "showLegend": true,
+        "removeOlder": "24",
+        "removeOlderUnit": "3600",
+        "removeOlderPoints": "300",
+        "colors": [
+            "#0095ff",
+            "#ff7f0e",
+            "#2ca02c",
+            "#d62728",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000"
+        ],
+        "textColor": [
+            "#666666"
+        ],
+        "textColorDefault": true,
+        "gridColor": [
+            "#e5e5e5"
+        ],
+        "gridColorDefault": true,
+        "width": "6",
+        "height": "8",
+        "className": "section-title",
+        "interpolation": "smooth",
+        "x": 990,
+        "y": 700,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "736bfa41fb673d5b",
+        "type": "ui-chart",
+        "z": "aqi_tab",
+        "group": "136c9b14349854c8",
+        "name": "Gases (Updated Every 5 Minutes)",
+        "label": "Reducing gases (e.g. H2, CO), Oxidizing gases (e.g. CL2, N2O), Ammonia\\",
+        "order": 2,
+        "chartType": "line",
+        "category": "[\"reducing\", \"oxidizing\", \"ammonia\"]",
+        "categoryType": "json",
+        "xAxisLabel": "Time of Day",
+        "xAxisProperty": "entryDateTime",
+        "xAxisPropertyType": "property",
+        "xAxisType": "time",
+        "xAxisFormat": "",
+        "xAxisFormatType": "{HH}:{mm}",
+        "xmin": "",
+        "xmax": "",
+        "yAxisLabel": "Gases (ppm)",
+        "yAxisProperty": "aqi",
+        "yAxisPropertyType": "property",
+        "ymin": "",
+        "ymax": "",
+        "bins": "",
+        "action": "replace",
+        "stackSeries": false,
+        "pointShape": "false",
+        "pointRadius": 4,
+        "showLegend": true,
+        "removeOlder": "24",
+        "removeOlderUnit": "3600",
+        "removeOlderPoints": "300",
+        "colors": [
+            "#0095ff",
+            "#ff7f0e",
+            "#2ca02c",
+            "#d62728",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000"
+        ],
+        "textColor": [
+            "#666666"
+        ],
+        "textColorDefault": true,
+        "gridColor": [
+            "#e5e5e5"
+        ],
+        "gridColorDefault": true,
+        "width": "6",
+        "height": "8",
+        "className": "section-title",
+        "interpolation": "smooth",
+        "x": 940,
+        "y": 760,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "3a8ecccee07b0c07",
+        "type": "debug",
+        "z": "aqi_tab",
+        "name": "AQ entries",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1190,
+        "y": 340,
+        "wires": []
+    },
+    {
+        "id": "620abecebd2b04c1",
+        "type": "ui-template",
+        "z": "aqi_tab",
+        "group": "7631b67ce09e7d7f",
+        "page": "",
+        "ui": "",
+        "name": "Current PM Readings",
+        "order": 1,
+        "width": "6",
+        "height": "2",
+        "head": "",
+        "format": "<template>\n  <div v-if=\"msg && msg.payload\" class=\"pm-info\">\n    <div>PM01: <b>{{ msg.payload.pm01 }}</b> µg/m³, PM2.5: <b>{{ msg.payload.pm25 }}</b> µg/m³, PM10: <b>{{ msg.payload.pm10 }}</b> µg/m³</div>\n    <div>at {{new Date(msg.payload.entryDateTime * 1000).toLocaleString()}} - updated every 5 minutes</div>\n  </div>\n  <div v-else class=\"pm-info\">Waiting for data…</div>\n</template>\n\n<style>\n.pm-info {\n  font-size: clamp(0.6rem, 0.6rem + .7vw, 1.2rem) !important;\n  background-color: lightgrey;\n  display: flex;\n  flex-direction: column; \n  align-items: center;      /* Centers vertically */\n  justify-content: center;  /* Centers horizontally */\n  height: auto;\n  }\n</style>",
+        "storeOutMessages": true,
+        "passthru": true,
+        "resendOnRefresh": true,
+        "templateScope": "local",
+        "className": "",
+        "x": 1160,
+        "y": 420,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "7441c0832e204458",
+        "type": "ui-template",
+        "z": "aqi_tab",
+        "group": "9b04c2783c08a52d",
+        "page": "",
+        "ui": "",
+        "name": "Current Temp (etc.) Readings",
+        "order": 1,
+        "width": "6",
+        "height": "2",
+        "head": "",
+        "format": "<template>\n  <div v-if=\"msg && msg.payload\" class=\"temp-info\">\n    <div>current temperature: <b>{{ msg.payload.temp }}</b>°F, humidity: <b>{{ msg.payload.hum }}</b>%</div>\n    <div>pressure: <b>{{ msg.payload.bar }}</b> inHg, dew point: <b>{{ msg.payload.dew }}</b>°F, light: <b>{{ msg.payload.light }}</b> lux</div>\n    <div>at {{new Date(msg.payload.entryDateTime).toLocaleString()}} - updated every 5 minutes</div>\n  </div>\n  <div v-else class=\"temp-info\">Waiting for data…</div>\n</template>\n\n<style>\n.temp-info {\n  font-size: clamp(0.6rem, 0.6rem + .7vw, 1.2rem) !important;\n  background-color: lightgrey;\n  display: flex;\n  flex-direction: column;\n  justify-content: safe center; /* Centers vertically */\n  align-items: center;          /* Centers horizontally */\n  height: auto;\n  flex-shrink: 0;               /* Prevents parent flexboxes from squishing it */\n}\n</style>",
+        "storeOutMessages": true,
+        "passthru": true,
+        "resendOnRefresh": true,
+        "templateScope": "local",
+        "className": "",
+        "x": 920,
+        "y": 560,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "64beb70ff399bd16",
+        "type": "ui-template",
+        "z": "aqi_tab",
+        "group": "136c9b14349854c8",
+        "page": "",
+        "ui": "",
+        "name": "Current Gas Readings",
+        "order": 1,
+        "width": "6",
+        "height": "2",
+        "head": "",
+        "format": "<template>\n  <div v-if=\"msg && msg.payload\" class=\"temp-info\">\n    <div>current reducing gases: <b>{{ msg.payload.reducing }}</b> ppm</div>\n    <div>oxidizing gases: <b>{{ msg.payload.oxidizing }}</b> pp, ammonia:<b>{{ msg.payload.ammonia }}</b> ppm</div>\n    <div>at {{new Date(msg.payload.entryDateTime).toLocaleString()}} - updated every 5 minutes</div>\n  </div>\n  <div v-else class=\"temp-info\">Waiting for data…</div>\n</template>\n\n<style>\n.temp-info {\n  font-size: clamp(0.6rem, 0.6rem + .7vw, 1.2rem) !important;\n  background-color: lightgrey;\n  display: flex;\n  flex-direction: column;\n  align-items: center;      /* Centers vertically */\n  justify-content: center;  /* Centers horizontally */\n  height: auto;\n  }\n</style>",
+        "storeOutMessages": true,
+        "passthru": true,
+        "resendOnRefresh": true,
+        "templateScope": "local",
+        "className": "",
+        "x": 900,
+        "y": 600,
+        "wires": [
+            []
         ]
     }
 ]

@@ -3,6 +3,9 @@
 
 set -e
 
+# NAMING: _lowercase for functions, UPPERCASE for user-editable variables,
+# _UPPERCASE for internal-only variables, and plain lowercase for local variables inside functions
+
 # TUNEABLE VARIABLES
 TM_TMP_DIR=~/.tmsetup
 VENV_DIR="${TM_TMP_DIR}/tm_venv"
@@ -11,8 +14,10 @@ TMP_INVENTORY_PATH="${TM_TMP_DIR}/inventory"
 
 # INTERNAL VARIABLES
 _THIS_SCRIPT=$0
+_ARGS=("$@")
 _SCRIPT_DIR=$(dirname "$_THIS_SCRIPT")
 _START_DIR=$(pwd)
+_ANSIBLE_CMD=""
 _APT_UPGRADE=false
 _BIN_PATH=${VENV_DIR}/bin
 _EXIT_STATUS=0
@@ -22,8 +27,10 @@ _CONFIRM=false
 _LOGFILE=~/tmsetup-$(date +%Y%m%d-%H%M).log
 _MIN_ANSIBLE_VERSION=10.7.0
 _REMOTE_HOSTS=''
-declare _VALID_TAGS=("base" "full_upgrade" "wifi" "go2rtc" "detectors" "podman" "frigate" "node-red-tm" "plate-recognizer" "revproxy")
-declare -a _VALID_CUSTOM_VARS=("plate_recognizer")
+_WIFI_COUNTRY=''
+declare _VALID_TAGS=("base" "full_upgrade" "wifi" "go2rtc" "detectors" "podman" "frigate" "node-red-tm" "plate-recognizer" "revproxy" "tm-control")
+declare -a _VALID_CUSTOM_VARS=("plate_recognizer" "mqtt_lan")
+declare -a _CUSTOM_VARS=()
 
 ## FUNCTIONS
 _pline() { # Print line function
@@ -49,6 +56,7 @@ printf "  %-20s%s\n" \
   "-T" "Get a list of available tags and exit" \
   "-u" "Perform system UPGRADE (apt full-upgrade) as part of installation" \
   "-v" "Verbose ansible-playbook output. Call multiple times for increased verbosity" \
+  "-w CODE" "Set the Wi-Fi COUNTRY, a two-letter code (asked for when the device has none; default US)" \
   "-y" "Assume YES to all prompts including reboot" \
   "-z TIMEZONE" "Set TIMEZONE (default America/Los_Angeles)" \
   "-C BOOL1[,BOOL2]" "Set custom boolean variables (comma‑separated) prefixed with tmsetup_bool_"
@@ -75,27 +83,27 @@ _apt_upgrade(){ # perform full upgrade on local installs
 }
 
 _install_ansible_local() { # check and install python3-venv and setup venv
-  local _venvd=$1
-  local _script_dir=$2
+  local venvd=$1
+  local script_dir=$2
   dpkg -s python3-venv >/dev/null 2>&1 || {
       sudo apt update && sudo apt install -y python3-venv
   }  
-  if [[ ! -f "${_venvd}/bin/activate" ]]; then
+  if [[ ! -f "${venvd}/bin/activate" ]]; then
       echo "Virtual Environment does not exist and will be created at the following location:"
-      echo "    ${_venvd}"
-      python3 -m venv "${_venvd}" || return 1
+      echo "    ${venvd}"
+      python3 -m venv "${venvd}" || return 1
   fi
-  . "${_venvd}/bin/activate" || return 1
-  pip3 install -r "${_script_dir}/requirements" || return 1
+  . "${venvd}/bin/activate" || return 1
+  pip3 install -r "${script_dir}/requirements" || return 1
   return 0
 }
 
 _install_ansible_remote() { # check and install python3-venv and setup venv
-  local _venvd=$1
-  local _script_dir=$2
-  if python3 -m venv ${_venvd} ; then
-    . "${_venvd}/bin/activate" || return 1
-    pip3 install -r "${_script_dir}/requirements" || return 1
+  local venvd=$1
+  local script_dir=$2
+  if python3 -m venv ${venvd} ; then
+    . "${venvd}/bin/activate" || return 1
+    pip3 install -r "${script_dir}/requirements" || return 1
   else
     cat << EOF
 ERROR: Unable to create python3 venv to install ansible. Possbly python3 or venv module are not installed.
@@ -113,50 +121,51 @@ EOF
 }
 
 _log_check() { # Check if Log Path exists and create if not or exit
-local _logfil=$1
-[[ -d "$(dirname "${_logfil}")" ]] || mkdir -p "$(dirname "${_logfil}")" || return 1
+local logfil=$1
+[[ -d "$(dirname "${logfil}")" ]] || mkdir -p "$(dirname "${logfil}")" || return 1
 
 # Create log file or exit
-touch "${_logfil}" || ( printf "Unable to write to log file: %s\n" "${_logfil}" && return 1 )
+touch "${logfil}" || ( printf "Unable to write to log file: %s\n" "${logfil}" && return 1 )
 }
 
 _confirm_cont() { # Request to confirm continuation
-local _cnftxt=$1
-local _contin=''
+local cnftxt=$1
+local contin=''
 if [[ "${_CONFIRM}" == false ]]
 then
-  while ! [[ "${_contin}" =~ ^[YyNn]$ ]] ;do
-    read -p "${_cnftxt}" -n 1 -r _contin
+  while ! [[ "${contin}" =~ ^[YyNn]$ ]] ;do
+    read -p "${cnftxt}" -n 1 -r contin
     printf '\n'
-    [[ "${_contin}" =~ ^[Nn]$ ]] && return 2
+    [[ "${contin}" =~ ^[Nn]$ ]] && return 2
   done
 fi
 return 0
 }
 
 _init_reboot_touchfile() { # Initialize the reboot touchfile 
-  local _tchfil=$1
-  if [[ -n ${_tchfil} ]] ;then
-    _add_var tmsetup_reboot_touch_file "${_tchfil}"
-    printf '0' > ${_tchfil} || return 1
+  local tchfil=$1
+  if [[ -n ${tchfil} ]] ;then
+    _add_var tmsetup_reboot_touch_file "${tchfil}"
+    printf '0' > ${tchfil} || return 1
   fi
   return 0
 }
 
 _set_tmp_ansible_inv() { # Setup ansible inventory for remote hosts
-  local _rhosts=$1
-  local _tmpinv=$2
-  if [[ -n "${_rhosts}" ]];then
-    IFS=',' read -r -a _hosts_array <<< ${_rhosts}
-    printf "[all]\n" > "${_tmpinv}"
-    printf "%s\n" ${_hosts_array[@]} >> "${_tmpinv}"
+  local rhosts=$1
+  local tmpinv=$2
+  local -a hosts_array
+  if [[ -n "${rhosts}" ]];then
+    IFS=',' read -r -a hosts_array <<< ${rhosts}
+    printf "[all]\n" > "${tmpinv}"
+    printf "%s\n" ${hosts_array[@]} >> "${tmpinv}"
   fi
 }
 
 _print_result(){
-  local _exitst=$1
+  local exitst=$1
   _pline
-  if [[ "${_exitst}" -eq 0 ]]
+  if [[ "${exitst}" -eq 0 ]]
   then
     printf "Setup completed SUCCESFULLY!\n"
   else
@@ -166,9 +175,80 @@ _print_result(){
   _pline
 }
 
+_run_ansible() { # Run _ANSIBLE_CMD; if sudo wanted a password Ansible didn't have, suggest -K
+  local output status
+  output=$(mktemp "${TM_TMP_DIR}/ansible-output.XXXXXX")
+  # Copy the output to check for the sudo error; PIPESTATUS keeps the playbook's exit status
+  ${_ANSIBLE_CMD} 2>&1 | tee -i "${output}"
+  status=${PIPESTATUS[0]}
+  if [[ ${status} -ne 0 ]] && grep -q -E 'a password is required|Missing sudo password' "${output}"; then
+    printf "\n"
+    _pline
+    printf "Ansible stopped because sudo asked for a password.\n"
+    printf "Run tmsetup.sh again with -K, and enter your sudo password when Ansible asks for it:\n\n"
+    printf "    bash %q -K" "${_THIS_SCRIPT}"
+    if [[ ${#_ARGS[@]} -gt 0 ]]; then
+      printf " %q" "${_ARGS[@]}"
+    fi
+    printf "\n"
+    _pline
+  fi
+  rm -f "${output}"
+  return "${status}"
+}
+
+_refuse_root() { # Stop if run as root: the install records who ran it, and the control app sets that user's password
+  if [[ "${EUID}" -eq 0 ]]; then
+    printf "Run tmsetup.sh as your normal user (the one you log in with), not as root or with sudo. It asks for sudo itself.\n"
+    exit 1
+  fi
+}
+
+_ask_wifi_country() { # Ask for the Wi-Fi country when this device has none and the run touches Wi-Fi
+  local answer
+  [[ -n "${_WIFI_COUNTRY}" || "${_CONFIRM}" == true ]] && return 0
+  [[ " ${_EXTRA_ARGS} " == *" --tags "* && " ${_EXTRA_ARGS} " != *" --tags wifi "* ]] && return 0
+  iw reg get 2>/dev/null | grep -Eq '^country [A-Z]{2}:' && return 0
+  printf "A Wi-Fi hotspot needs to know which country it is in.\n"
+  while true; do
+    read -r -p "Wi-Fi country code [US]: " answer
+    if [[ -z "${answer}" ]]; then
+      return 0
+    elif [[ "${answer}" =~ ^[A-Za-z]{2}$ ]]; then
+      _WIFI_COUNTRY="${answer^^}"
+      _add_var tmsetup_wifi_country "${_WIFI_COUNTRY}"
+      return 0
+    fi
+    printf "Enter a two-letter code such as US or GB, or press Enter for US.\n"
+  done
+}
+
+_show_card() { # Show the device's card on the terminal only: it has the hotspot password and the setup code
+  [[ -x /usr/local/bin/tm-control ]] || return 0
+  # Everything this script prints is copied to the log (exec > >(tee ...) above). The card goes straight to the
+  # terminal and is never held in a variable or a file, so it can't get into the log. The redirect is made inside
+  # sudo: sudo runs the command in its own pty and puts the user's terminal in raw mode, so a write that goes
+  # straight to the terminal from out here loses the \n to \r\n translation and prints as a staircase, while
+  # /dev/tty inside sudo is sudo's pty, which it relays to the terminal.
+  if ( : > /dev/tty ) 2>/dev/null; then
+    if sudo sh -c 'exec /usr/local/bin/tm-control card --unclaimed-only > /dev/tty'; then
+      printf "The device's card (hotspot password and setup code) was shown on the terminal and is not in this log.\n"
+    fi
+  fi
+  printf "Show the card any time with: sudo tm-control card\n"
+  return 0
+}
+
 _tmsetup_local(){ # Installation on localhost only
   printf "This will install the traffic monitor software on this device: %s\n" "$(hostname)"
   _confirm_cont "Are you sure you wish to continue? [y|N] " || exit 2
+  _ask_wifi_country
+  # Check before anything uses sudo; once it caches a password, sudo -n would pass.
+  # Without a terminal Ansible can't ask, so skip the check and let a failed run print the -K hint.
+  if [[ -t 0 && " ${_EXTRA_ARGS} " != *" -K "* ]] && ! sudo -n true 2>/dev/null; then
+    printf "sudo needs a password here, so Ansible will ask for it (BECOME password).\n"
+    _add_arg "-K"
+  fi
   [[ -n "${TM_TMP_DIR}" ]] && _add_var tmsetup_tmp_dir "${TM_TMP_DIR}"
   _install_ansible_local "${VENV_DIR}" "${_SCRIPT_DIR}"
   _init_reboot_touchfile "${REBOOT_TOUCH_FILE}" || return 1
@@ -179,13 +259,17 @@ _tmsetup_local(){ # Installation on localhost only
   _pline
   printf "Running Ansible playbook to setup Traffic Monitor\n"
   _pline
-  ANSIBLE_CMD="ansible-playbook -i localhost setup.yml ${_EXTRA_ARGS}"
-  printf "\n\n%s\n\n" "${ANSIBLE_CMD}"
-  ${ANSIBLE_CMD}
-  _EXIT_STATUS="$?"
+  _ANSIBLE_CMD="ansible-playbook -i localhost setup.yml ${_EXTRA_ARGS}"
+  printf "\n\n%s\n\n" "${_ANSIBLE_CMD}"
+  # || keeps set -e from exiting before the result and reboot prompt are printed
+  _run_ansible || _EXIT_STATUS="$?"
   cd "${_START_DIR}"
   printf "\n\n"
   _print_result "${_EXIT_STATUS}"
+  # Before the reboot question, so answering yes doesn't skip it
+  if [[ "${_EXIT_STATUS}" -eq 0 ]]; then
+    _show_card
+  fi
   if [[ "$(<"${REBOOT_TOUCH_FILE}")" -ne 0 ]] ;then
     _pline
     printf "Reboot is required to complete the installation.\n"
@@ -201,34 +285,39 @@ _tmsetup_local(){ # Installation on localhost only
 }
 
 _tmsetup_remote(){ # Installation on Remote hosts
-  local _rhosts=$1
-  printf "This will install the traffic monitor software on these devices:\n\t%s\n" "${_rhosts}"
+  local rhosts=$1
+  printf "This will install the traffic monitor software on these devices:\n\t%s\n" "${rhosts}"
   _confirm_cont "Are you sure you wish to continue? [y|N] " || exit 2
   [[ -n "${TM_TMP_DIR}" ]] && _add_var tmsetup_tmp_dir "${TM_TMP_DIR}"
   _install_ansible_remote "${VENV_DIR}" "${_SCRIPT_DIR}"
   . "${VENV_DIR}/bin/activate"
   cd "${_SCRIPT_DIR}/ansible"
-  _set_tmp_ansible_inv "${_rhosts}" "${TMP_INVENTORY_PATH}"
+  _set_tmp_ansible_inv "${rhosts}" "${TMP_INVENTORY_PATH}"
   [[ "${_APT_UPGRADE}" == "true" ]] && _add_var tmsetup_perform_apt_upgrade true
   printf "\n\n"
   _pline
   printf "Running Ansible playbook to setup Traffic Monitor on the following remote hosts:\n"
-  printf "\t%s\n" "${_rhosts}"
+  printf "\t%s\n" "${rhosts}"
   _pline
-  ANSIBLE_CMD="ansible-playbook -i ${TMP_INVENTORY_PATH} setup_remote_hosts.yml ${_EXTRA_ARGS}"
-  printf "\n\n%s\n\n" "${ANSIBLE_CMD}"
-  ${ANSIBLE_CMD}
-  _EXIT_STATUS="$?"
+  _ANSIBLE_CMD="ansible-playbook -i ${TMP_INVENTORY_PATH} setup_remote_hosts.yml ${_EXTRA_ARGS}"
+  printf "\n\n%s\n\n" "${_ANSIBLE_CMD}"
+  _run_ansible || _EXIT_STATUS="$?"
   cd "${_START_DIR}"
   printf "\n\n"
   _print_result "${_EXIT_STATUS}"
+  # Only a pointer: a remote run never reads the card, so no secret passes through this log
+  if [[ "${_EXIT_STATUS}" -eq 0 ]]; then
+    printf "Show the card any time with: sudo tm-control card on the device.\n"
+  fi
   return ${_EXIT_STATUS}
 }
 
 ### Start of MAIN
 
+_refuse_root
+
 # Collect command-line options
-while getopts ":fhkKTuvya:d:g:H:l:L:o:t:z:C:" opt;
+while getopts ":fhkKTuvya:d:g:H:l:L:o:t:w:z:C:" opt;
 do
   case ${opt} in
     a) # Add customer argumnet to ansible-playbook
@@ -287,6 +376,14 @@ do
     y) # Ignore confirmation requests
       _CONFIRM=true
       ;;
+    w) # Set the Wi-Fi COUNTRY
+      if [[ ! "${OPTARG}" =~ ^[A-Za-z]{2}$ ]]; then
+        printf "Invalid Wi-Fi country: %s. Use a two-letter code such as US or GB.\n" "${OPTARG}"
+        exit 1
+      fi
+      _WIFI_COUNTRY="${OPTARG^^}"
+      _add_var tmsetup_wifi_country "${_WIFI_COUNTRY}"
+      ;;
     z) # Set Time Zone
       _add_var tmsetup_timezone "${OPTARG}"
       ;;
@@ -295,8 +392,8 @@ do
       exit 2
       ;;
     C) # Custom boolean variables (comma‑separated)
-      IFS=',' read -r -a _custom_vars <<< "${OPTARG}"
-      for v in "${_custom_vars[@]}"; do
+      IFS=',' read -r -a _CUSTOM_VARS <<< "${OPTARG}"
+      for v in "${_CUSTOM_VARS[@]}"; do
         # Trim any surrounding whitespace just to be safe
         v="${v#"${v%%[![:space:]]*}"}"   # ltrim
         v="${v%"${v##*[![:space:]]}"}"   # rtrim
@@ -304,7 +401,8 @@ do
         # Validate the variable name against the allowed list.
         if [[ ! " ${_VALID_CUSTOM_VARS[*]} " =~ " ${v} " ]]; then
           printf "Error: Custom variable '%s' is not permitted.\n" "$v"
-          printf "Valid values are:\n  %s\n" "${_VALID_CUSTOM_VARS}"
+          printf "Valid values are:\n"
+          printf "  %s\n" "${_VALID_CUSTOM_VARS[@]}"
           _usage
           exit 1
         fi
@@ -332,7 +430,16 @@ printf "This directory %s is just a tmp directory for traffic-monitor tmsetup.sh
 _log_check "${_LOGFILE}"
 # Log all further output to logfile
 exec > >(tee -i "${_LOGFILE}")
+_LOG_TEE_PID=$!
 exec 2>&1
+
+_finish_log() { # Let the log's tee write the last lines before the script ends, or a hung-up terminal kills it first
+  local status=$?
+  exec >&- 2>&-
+  wait "${_LOG_TEE_PID}" 2>/dev/null || true
+  exit "${status}"
+}
+trap _finish_log EXIT
 
 if [ "${_FORCE}" = true ]
 then

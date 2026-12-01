@@ -2,7 +2,7 @@
 # tmsetup handlers
 - name: Reload udev rules and trigger
   become: true
-  ansible.builtin.shell: udevadm control --reload && udevadm trigger
+  ansible.builtin.shell: udevadm control --reload && udevadm trigger && udevadm settle
 
 - name: Restart journald service
   become: true
@@ -19,11 +19,25 @@
     state: restarted
   notify: Pause for 10 seconds
 
+- name: Reload the hotspot firewall
+  become: true
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+    name: tm-hotspot-firewall.service
+    state: reloaded
+
 - name: Restart sysstat service
   become: true
   ansible.builtin.systemd_service:
     daemon_reload: true
     name: sysstat.service
+    state: restarted
+
+- name: Restart cockpit service
+  become: true
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+    name: cockpit.service
     state: restarted
 
 - name: Restart go2rtc_server service
@@ -58,18 +72,25 @@
     name: plate-recognizer.service
     state: "{{ 'stopped' if tmsetup_restart_required else 'restarted' }}"
 
-- name: Restart revproxy.service
-  become: true
-  ansible.builtin.systemd_service:
-    daemon_reload: true
-    name: revproxy.service
-    state: "{{ 'stopped' if tmsetup_restart_required else 'restarted' }}"
-
 - name: Restart traffic-monitor.service
   become: true
   ansible.builtin.systemd_service:
     daemon_reload: true
     name: traffic-monitor.service
+    state: "{{ 'stopped' if tmsetup_restart_required else 'restarted' }}"
+
+- name: Restart tm-control.service
+  become: true
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+    name: tm-control.service
+    state: "{{ 'stopped' if tmsetup_restart_required else 'restarted' }}"
+
+- name: Restart revproxy.service
+  become: true
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+    name: revproxy.service
     state: "{{ 'stopped' if tmsetup_restart_required else 'restarted' }}"
 
 - name: TMSetup - Flag for reboot
