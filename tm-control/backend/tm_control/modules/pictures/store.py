@@ -8,6 +8,7 @@ between the two steps, the sweep at start removes. A path under `pictures` is bu
 Nothing here logs.
 """
 
+import dataclasses
 import json
 import os
 import re
@@ -147,14 +148,18 @@ class Pictures:
         reason: Reason,
         boot_id: str,
         *,
-        after_restart: bool = False,
+        after_restart: bool | Callable[[sqlite3.Connection], bool] = False,
         kept_by: int | None = None,
         guard: Callable[[sqlite3.Connection], bool] | None = None,
         replaces: str | None = None,
+        after: Callable[[sqlite3.Connection, Stored], None] | None = None,
     ) -> Stored | None:
         """Store a take at its place: both files, synced, then in one transaction `guard` (False stores nothing),
-        the row, and the deletion of the row `replaces` names, whose directory goes after. None when the guard
-        refused or `replaces` isn't an id. On any error, the directory made here is removed and the error raised."""
+        the row, the deletion of the row `replaces` names, and `after` (given the connection and the row as inserted);
+        the replaced picture's directory goes after the transaction. `after_restart` may be a function of the
+        transaction's connection, run after the guard and before the row goes in, which works the mark out there. The
+        row as inserted, or None when the guard refused or `replaces` isn't an id. On any error, the directory made
+        here is removed and the error raised."""
         if shot.survey_id is None:
             raise ValueError("a picture is stored only at a place")
         if replaces is not None and not ID.fullmatch(replaces):
@@ -165,7 +170,7 @@ class Pictures:
             camera=shot.camera,
             reason=reason,
             mark=mark_of(shot.objects),
-            after_restart=after_restart,
+            after_restart=False if callable(after_restart) else after_restart,
             boot_id=boot_id,
             clean_at=shot.clean_at,
             zones_at=shot.zones_at,
@@ -197,7 +202,7 @@ class Pictures:
             _sync(self.root)
             if root_made:
                 _sync(self.state_dir)
-            replaced = self._insert(stored, guard, replaces)
+            stored, replaced = self._insert(stored, guard, replaces, after_restart, after)
         except _Refused:
             self._discard(directory)
             return None
@@ -219,11 +224,14 @@ class Pictures:
         os.chmod(self.root, 0o700)
         return made
 
-    def _insert(self, stored: Stored, guard, replaces: str | None) -> bool:
-        """The row, in one transaction with the guard and the replaced row's deletion; whether a row was replaced."""
+    def _insert(self, stored: Stored, guard, replaces: str | None, after_restart, after) -> tuple[Stored, bool]:
+        """The row, in one transaction with the guard, the mark worked out, the replaced row's deletion, and `after`;
+        the row as inserted, and whether a row was replaced."""
         with _writing(self.state) as con:
             if guard is not None and not guard(con):
                 raise _Refused
+            if callable(after_restart):
+                stored = dataclasses.replace(stored, after_restart=bool(after_restart(con)))
             con.execute(
                 f"INSERT INTO pictures ({_COLUMNS}) VALUES ({', '.join('?' * 13)})",
                 (
@@ -232,9 +240,10 @@ class Pictures:
                     json.dumps(stored.facts, ensure_ascii=False), stored.kept_by,
                 ),
             )
-            if replaces is None:
-                return False
-            return self._delete_rows(con, [replaces]) > 0
+            replaced = replaces is not None and self._delete_rows(con, [replaces]) > 0
+            if after is not None:
+                after(con, stored)
+            return stored, replaced
 
     @staticmethod
     def _discard(directory: Path) -> None:

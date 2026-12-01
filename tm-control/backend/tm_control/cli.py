@@ -31,6 +31,9 @@ def serve():
         log.info("pictures sweep: %d entries removed, %d rows deleted", removed, deleted)
     if not settings.fake:
         app.state.setup_poster.start()  # a daemon thread, so it ends with the process
+        app.state.picture_taker.start()  # the same: it drops the takes of another power-on first
+    elif os.environ.get("TM_CONTROL_FAKE_PICTURES") == "1":  # screenshots: the takes run, every wait divided by 60
+        app.state.picture_taker.start()
     uvicorn.run(
         app,
         host=settings.host,

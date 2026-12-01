@@ -73,6 +73,17 @@ The check names an entry by its name in `config.yml` and, when that differs, Fri
 
 The control app can't restart itself. If it stops, see [If the control app is down](control-app.md#if-the-control-app-is-down).
 
+### The reference pictures check
+
+At a place where you turned on [pictures the device takes on its own](location.md#pictures-the-device-takes-on-its-own), the **Reference pictures** check, in the Apps group, says whether the device can keep taking them. It reads the place in use only, and links to the Location page.
+
+| Result | Meaning and what to do |
+|---|---|
+| Passed: no place keeps reference pictures | The place in use doesn't have the choice on. |
+| Passed: reference pictures are kept at the place in use | Nothing is wrong. The line says how many pictures the device stores. |
+| Warning: the device has stopped taking reference pictures | It stores 200, the most it takes on its own, or less than 500 MB is free on its card, and the line says which. Nothing is deleted. Delete pictures you don't need on the [Location page](location.md#the-limit), or free space on the card. |
+| Warning: the device stopped trying for a picture of a camera | The camera gave no picture for a day. The line names the camera as `config.yml` does. Check the camera on this page, then change something at that camera or take a picture yourself. The warning goes after you keep a picture of that camera on the device, and when you turn the camera's entry off or remove it. A camera that starts sending again doesn't clear it. |
+
 ### The setup history checks
 
 The device records the detection model, its software versions, and each camera's settings, so a count can be tied to the setup that made it; see [Setup history](../data-and-payloads/setup-history.md). Two checks watch it.

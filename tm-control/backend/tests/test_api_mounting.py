@@ -22,6 +22,7 @@ from tm_control.modules.location import reconcile
 from tm_control.modules.location.aim import UNKNOWN_RANGE_M
 from tm_control.modules.location.mounting import AIM_FIELDS, Mounting, cosines
 from tm_control.modules.location.places import Places
+from tm_control.modules.pictures.takes import Takes
 
 from test_api_surveys import (  # noqa: F401  (no_waiting and admin are fixtures)
     CAMERA,
@@ -1067,6 +1068,78 @@ def test_saving_the_same_values_writes_nothing(admin, recorded):
     answer = saved(admin, in_use, sent)
     assert answer["changes"] == [] and answer["ask"] is False and answer["reloaded"] is None
     assert snapshot(admin, in_use) == before
+
+
+# Reference pictures the device takes on its own (data-pack PR 3b)
+
+
+def keep_pictures(client, survey_id) -> None:
+    r = client.put(f"/api/v1/surveys/{survey_id}/pictures", json={"keep": True}, headers=ORIGIN)
+    assert r.status_code == 200, r.text
+    Takes(client.app.state.state).keep_only(None)  # what the opt-in started is not what is tested
+    Places(client.app.state.state).affirm(survey_id, "an-older-boot")
+
+
+def waiting_takes(client) -> list[tuple[str, str]]:
+    return sorted((t.camera, t.reason) for t in Takes(client.app.state.state).waiting())
+
+
+def affirmed(client, survey_id) -> str | None:
+    return Places(client.app.state.state).affirmed(survey_id)
+
+
+@pytest.mark.parametrize("asked", [True, False])
+def test_a_save_starts_a_take_for_a_camera_whose_values_changed(admin, monkeypatch, asked):
+    # With traffic recorded the question is asked, and the answer is "moved"; with none it isn't asked.
+    monkeypatch.setattr(FakeNodeRed, "RECORDS_AFTER", 0 if asked else math.inf)
+    in_use = first_place(admin)
+    fill_camera(admin, in_use)
+    keep_pictures(admin, in_use)
+    sent = [item(CAMERA, **{**POLE, "heading_deg": 90, "height_m": 4.88}), item(RADAR, heading_deg=90)]
+    answer = saved(admin, in_use, sent, moved=True if asked else None)
+    assert answer["ask"] is asked
+    assert waiting_takes(admin) == [("picam_h265", "mounting")]  # the radar's change starts none
+    assert affirmed(admin, in_use) == admin.app.state.clock.boot_id()
+
+
+def test_a_save_answered_measured_better_starts_none_and_still_affirms(admin, recorded):
+    in_use = first_place(admin)
+    fill_camera(admin, in_use)
+    keep_pictures(admin, in_use)
+    answer = saved(admin, in_use, [item(CAMERA, **{**POLE, "heading_deg": 10, "height_m": 3.7})], moved=False)
+    assert answer["new_deployments"] == []
+    assert waiting_takes(admin) == []
+    assert affirmed(admin, in_use) == admin.app.state.clock.boot_id()
+
+
+def test_a_save_that_changes_only_measured_or_a_radar_starts_none(admin, not_recorded):
+    in_use = first_place(admin)
+    fill_camera(admin, in_use)
+    keep_pictures(admin, in_use)
+    other = {**POLE, "measured": "distance", "view_distance_m": POLE_DISTANCE}
+    only_measured = saved(admin, in_use, [item(CAMERA, **other)])
+    assert five(of(only_measured["sensors"], CAMERA)) == [0, 15.0, 3.66, POLE_DISTANCE, "pole"]
+    assert [c["field"] for c in only_measured["changes"] if c["sensor_type"] == "cameras"] in ([], ["measured"])
+    saved(admin, in_use, [item(RADAR, heading_deg=0, height_m=2.13, pitch_deg=15.0, measured="pitch", mount="tripod")])
+    assert waiting_takes(admin) == []
+    assert affirmed(admin, in_use) == admin.app.state.clock.boot_id()  # each save wrote something
+
+
+def test_a_dry_run_starts_none(admin, recorded):
+    in_use = first_place(admin)
+    fill_camera(admin, in_use)
+    keep_pictures(admin, in_use)
+    r = put(admin, in_use, [item(CAMERA, **{**POLE, "heading_deg": 90})], moved=True, dry_run=True)
+    assert r.status_code == 200 and r.json()["saved"] is False
+    assert waiting_takes(admin) == []
+    assert affirmed(admin, in_use) == "an-older-boot"
+
+
+def test_a_save_at_a_place_that_keeps_none_starts_none(admin, recorded):
+    in_use = first_place(admin)
+    fill_camera(admin, in_use)
+    saved(admin, in_use, [item(CAMERA, **{**POLE, "heading_deg": 90})], moved=True)
+    assert waiting_takes(admin) == []
 
 
 # The radar's aim: reading

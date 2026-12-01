@@ -1156,6 +1156,42 @@ def test_pictures_need_an_admin_on_the_pi(address, viewer_session):
             f"{method} {path.replace(nobody, '<id>')} with a viewer session (status, message) {refusal}")
 
 
+WAITING_KEYS = {"survey_id", "camera", "reason", "state", "due_in"}
+
+
+def test_pictures_say_what_waits_and_the_limit(address, admin_session, expect):
+    """The list of pictures answers `limit`, the most the device takes on its own, and `waiting`, a list of the takes it
+    will try, each with the five keys the page's lines are made from. Nothing starts or changes a take: a unit as
+    installed has none, so the list is usually empty, and the test reads the shape only.
+
+    pii_free units only, because the list names a place and a camera. It reads types and key names, never a value of
+    a take, and a failure names none."""
+    require_pii_free(expect)
+    answer = request_from_this_machine(address, f"{API}/pictures", cookie=admin_session)
+    found = answer.json() if answer.status == 200 else None
+    assert isinstance(found, dict), f"GET {API}/pictures with the admin session answered HTTP {answer.status}"
+    limit, waiting = found.get("limit"), found.get("waiting")
+    assert isinstance(limit, int) and not isinstance(limit, bool) and limit > 0, (
+        f"the list's limit is {type(limit).__name__}, not a positive whole number")
+    assert isinstance(waiting, list), f"the list's waiting is {type(waiting).__name__}, not a list"
+    shapes = sorted({tuple(sorted(take)) if isinstance(take, dict) else None for take in waiting}, key=str)
+    assert all(shape == tuple(sorted(WAITING_KEYS)) for shape in shapes), (
+        f"the keys of the {len(waiting)} waiting takes, as distinct sets: {shapes}; expected {sorted(WAITING_KEYS)}")
+
+
+def test_the_boot_id_is_readable_by_the_control_app(host, expect, codeowner):
+    """A waiting take belongs to one power-on, which the control app reads from the kernel's boot id. As the service
+    user the file reads as 36 characters (a UUID in text). Only the length is checked and printed: the id is not a
+    secret, but nothing needs it.
+
+    pii_free units only, like the rest of the pictures' tests."""
+    require_pii_free(expect)
+    found = host.run(f"sudo -n runuser -u {shlex.quote(codeowner)} -- cat /proc/sys/kernel/random/boot_id")
+    assert found.rc == 0, f"reading the boot id as the service user: exit {found.rc}"
+    assert len(found.stdout.strip()) == 36, (
+        f"the boot id read as the service user is {len(found.stdout.strip())} characters, not 36")
+
+
 NETWORK_CHECKS = ["network.hotspot", "network.wifi", "network.internet", "network.wifi_country"]
 
 

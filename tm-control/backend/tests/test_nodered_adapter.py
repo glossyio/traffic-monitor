@@ -261,7 +261,7 @@ def test_open_config_is_a_round_trip_file_indented_by_four(tmp_path):
 def test_post_setup_posts_the_body_with_the_token(wire):
     wire.answer = (204, b"")
     body = {"complete": False}
-    assert NodeRed(TOKEN).post_setup(body) is None
+    assert NodeRed(TOKEN).post_setup(body) == []
     method, url, headers, sent, content_type = wire.calls[0]
     assert (method, url, content_type) == ("POST", f"{BASE}/setup", "application/json")
     assert headers == {"X-TM-Internal-Token": TOKEN}
@@ -273,6 +273,21 @@ def test_post_setup_raises_on_a_503(wire):
     with pytest.raises(NodeRedError) as raised:
         NodeRed(TOKEN).post_setup({"complete": False})
     assert (raised.value.code, raised.value.status) == ("unexpected", 503)
+
+
+def test_post_setup_answers_the_cameras(wire):
+    wire.answer = (200, b'{"changed": 2, "cameras": ["cam_a", "cam_b"]}')
+    assert NodeRed(TOKEN).post_setup({"complete": True}) == ["cam_a", "cam_b"]
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [b'{"changed": 1}', b'{"changed": 1, "cameras": "cam_a"}', b'{"changed": 1, "cameras": [1]}',
+     b'{"changed": 1, "cameras": ["cam_a", null]}', b"{}", b"[]", b'["cam_a"]'],
+)
+def test_post_setup_without_cameras_is_an_empty_list(wire, answer):
+    wire.answer = (200, answer)
+    assert NodeRed(TOKEN).post_setup({"complete": True}) == []
 
 
 # What Frigate is tracking on a camera

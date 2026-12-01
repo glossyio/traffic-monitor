@@ -15,8 +15,9 @@
   which the "Exact locations" and Precision paragraphs link to.
   A place's panel also lists its stored reference pictures (GET /pictures?survey_id=, asked for when the panel opens,
   like the events), and the line above the places says how many the device stores: the sum of the places' own counts,
-  which the page reads again after a delete or a keep. The place in use offers Take a reference picture for each of its
-  enabled cameras, which PlacePictures opens.
+  which the page reads again after a delete, a keep, or a change of the switch for keeping pictures. The same answer
+  carries the takes the device will try (`waiting`), which the panel shows a line for. The place in use offers Take a
+  reference picture for each of its enabled cameras, which PlacePictures opens.
 -->
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
@@ -40,7 +41,7 @@ import { facing } from './heading'
 import ImportPlaces from './ImportPlaces.vue'
 import PlaceDetails, { type Details } from './PlaceDetails.vue'
 import PlaceForm from './PlaceForm.vue'
-import type { PictureOut } from './pictures'
+import type { PictureOut, WaitingOut } from './pictures'
 import TimeZoneDialog from './TimeZoneDialog.vue'
 import { loadTimeZones } from './timezones'
 
@@ -222,15 +223,16 @@ async function loadDetails(id: string) {
 }
 
 // A place's stored reference pictures, loaded with its other details. The list stays on show while it is read again.
-const pictures = reactive<Record<string, { list?: PictureOut[]; error: string }>>({})
+const pictures = reactive<Record<string, { list?: PictureOut[]; waiting: WaitingOut[]; error: string }>>({})
 
 async function loadPictures(id: string) {
-  pictures[id] = { list: pictures[id]?.list, error: '' }
+  pictures[id] = { list: pictures[id]?.list, waiting: pictures[id]?.waiting ?? [], error: '' }
   try {
     const { data } = await api.GET('/api/v1/pictures', { params: { query: { survey_id: id } } })
-    pictures[id] = { list: (data as PicturesState).pictures, error: '' }
+    const state = data as PicturesState
+    pictures[id] = { list: state.pictures, waiting: state.waiting, error: '' }
   } catch (error) {
-    pictures[id] = { list: undefined, error: messageOf(error) }
+    pictures[id] = { list: undefined, waiting: [], error: messageOf(error) }
   }
 }
 
@@ -483,6 +485,7 @@ onMounted(() => {
                 :pictures="pictures[place.id]?.list"
                 :pictures-error="pictures[place.id]?.error"
                 :cameras="place.status === 'in_use' ? cameras : []"
+                :waiting="pictures[place.id]?.waiting ?? []"
                 @retry="loadDetails(place.id)"
                 @retry-pictures="loadPictures(place.id)"
                 @pictures-changed="picturesChanged(place.id)"

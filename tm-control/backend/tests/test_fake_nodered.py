@@ -528,3 +528,18 @@ def test_fake_set_timezone_refuses_what_the_flows_refuse(fake, survey_id, zone):
         fake.set_timezone(survey_id, zone)
     assert (raised.value.code, raised.value.status) == ("bad_request", 400)
     assert [row["timezone"] for row in fake.rows] == before
+
+
+def _body(**cameras):
+    return {"complete": True, "device": {}, "cameras": cameras}
+
+
+def test_the_fake_answers_the_cameras_that_changed(fake):
+    assert fake.post_setup(_body(cam_a={"detect_width": 640}, cam_b={"detect_width": 640})) == []  # the first post
+    assert fake.post_setup(_body(cam_a={"detect_width": 640}, cam_b={"detect_width": 640})) == []
+    assert fake.post_setup(_body(cam_a={"detect_width": 1280}, cam_b={"detect_width": 640})) == ["cam_a"]
+    assert fake.post_setup(_body(cam_a={"detect_width": 1280}, cam_b={"detect_width": 320}, cam_c={})) == [
+        "cam_b", "cam_c",
+    ]
+    assert fake.setup["cameras"]["cam_c"] == {}
+    assert fake.post_setup({"complete": False}) == []  # an incomplete snapshot opens nothing
