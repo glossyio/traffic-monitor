@@ -73,6 +73,7 @@ function sensor(changes: Partial<SensorMounting> = {}): SensorMounting {
     measured: 'pitch',
     mount: 'pole',
     camera: null,
+    radar: null,
     same_as_camera: false,
     deployment_id: '1790000000000-0a1b2c3d-d',
     recorded: true,

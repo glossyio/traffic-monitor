@@ -242,6 +242,78 @@ def test_the_fake_radar_answers_at_the_start(path):
     assert (info["cosine_inbound_deg"], info["cosine_outbound_deg"]) == (5, 0)
 
 
+@pytest.mark.parametrize("unset", [None, ""])
+def test_the_fake_radar_unset_answers_as_before(path, unset):
+    fake = FakeNodeRed(path) if unset is None else FakeNodeRed(path, radar=unset)
+    clock = [1000.0]
+    fake._clock = lambda: clock[0]
+    write_keys(path, fake, "rad", 20.0, 10.5)
+    clock[0] += 2.9
+    assert fake.report()["radars"]["rad"]["info"]["cosine_inbound_deg"] == 0
+    clock[0] += 0.2
+    info = fake.report()["radars"]["rad"]["info"]
+    assert (info["cosine_inbound_deg"], info["cosine_outbound_deg"]) == (20.0, 10.5)
+
+
+def test_a_late_fake_radar_keeps_its_first_answer_and_never_answers_a_change(path):
+    fake = FakeNodeRed(path, radar="late")
+    clock = [1000.0]
+    fake._clock = lambda: clock[0]
+    first = fake.report()["radars"]["rad"]["info"]
+    assert first["part_number"] == "OPS243-A"  # the unit was already running
+    write_keys(path, fake, "rad", 20.0, 10.5)
+    for seconds in (3.0, 60.0, 3600.0):
+        clock[0] += seconds
+        assert fake.report()["radars"]["rad"]["info"] == first
+    assert (first["cosine_inbound_deg"], first["cosine_outbound_deg"]) == (0, 0)
+
+
+def test_a_silent_fake_radar_gives_no_answer_at_all(path):
+    fake = FakeNodeRed(path, radar="silent")
+    clock = [1000.0]
+    fake._clock = lambda: clock[0]
+    report = fake.report()["radars"]["rad"]
+    assert report["info"] is None and report["enabled"] is True and report["port_open"] is True
+    write_keys(path, fake, "rad", 20.0, 10.5)
+    clock[0] += 60.0
+    assert fake.report()["radars"]["rad"]["info"] is None
+
+
+def test_a_fake_radar_without_angles_answers_without_the_two_angles(path):
+    fake = FakeNodeRed(path, radar="no_angles")
+    clock = [1000.0]
+    fake._clock = lambda: clock[0]
+    write_keys(path, fake, "rad", 20.0, 10.5)
+    clock[0] += 2.9
+    assert "cosine_inbound_deg" not in fake.report()["radars"]["rad"]["info"]
+    clock[0] += 0.2
+    info = fake.report()["radars"]["rad"]["info"]
+    assert list(info) == ["part_number", "firmware_version", "speed_unit", "sampling_rate", "speed_min",
+                          "magnitude_min", "answered_at"]
+    assert info["part_number"] == "OPS243-A" and "serial" not in str(info).lower()
+
+
+@pytest.mark.parametrize("value", ["slow", "Late", "none", "1"])
+def test_an_unknown_fake_radar_value_is_refused_naming_the_three(path, value):
+    with pytest.raises(ValueError) as refused:
+        FakeNodeRed(path, radar=value)
+    assert str(refused.value) == "TM_CONTROL_FAKE_RADAR must be late, silent, or no_angles."
+
+
+def test_the_app_reads_the_fake_radar_switch_and_refuses_an_unknown_value(settings, monkeypatch):
+    from tm_control.app import create_app
+
+    monkeypatch.setenv("TM_CONTROL_FAKE_RADAR", "silent")
+    assert create_app(settings).state.nodered.radar == "silent"
+    monkeypatch.setenv("TM_CONTROL_FAKE_RADAR", "")
+    assert create_app(settings).state.nodered.radar == ""
+    monkeypatch.delenv("TM_CONTROL_FAKE_RADAR")
+    assert create_app(settings).state.nodered.radar == ""
+    monkeypatch.setenv("TM_CONTROL_FAKE_RADAR", "slow")
+    with pytest.raises(ValueError, match="late, silent, or no_angles"):
+        create_app(settings)
+
+
 def test_the_report_lists_every_radar_the_file_lists(path):
     path.write_text(CONFIG.replace("    airquality_monitors:", "        rad2:\n            enabled: false\n"
                                    "    airquality_monitors:"))
