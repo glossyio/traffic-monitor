@@ -56,34 +56,50 @@ describe('the Sharing page', () => {
     field(admin.wrapper, 'Share data')
   })
 
-  it('shows what is shared in the summary', async () => {
-    signedIn(VIEWER, { [SHARING]: FOR_VIEWER })
-    const data = (await mountApp('/sharing')).wrapper
-    expect(fact(data, 'Sharing')).toBe('Data')
-    expect(fact(data, 'Server')).toBe("Traffic Monitor's server")
-    expect(fact(data, 'Location sent')).toBe('As the database stores it')
-    data.unmount()
-
-    const exact = {
-      location: 'exact' as const,
-      size: 8 as const,
-      recorded: true,
-      at: '2026-11-02T12:00:00+00:00',
-      notice_version: '1',
+  describe('shows what is shared in the summary', () => {
+    const LOCATION = { recorded: true, at: '2026-11-02T12:00:00+00:00', notice_version: '1' }
+    const summary = async (changes: Partial<SharingState>, as = VIEWER) => {
+      signedIn(as, { [SHARING]: { ...FOR_VIEWER, ...changes } })
+      const { wrapper } = await mountApp('/sharing')
+      const facts = {
+        sharing: fact(wrapper, 'Sharing'),
+        sent: changes.enabled === false ? undefined : fact(wrapper, 'Location sent'),
+      }
+      wrapper.unmount()
+      return facts
     }
-    signedIn(VIEWER, { [SHARING]: { ...FOR_VIEWER, location: exact } })
-    const both = (await mountApp('/sharing')).wrapper
-    expect(fact(both, 'Sharing')).toBe('Data and the exact location')
-    expect(fact(both, 'Location sent')).toBe('Exact')
-    both.unmount()
 
-    // a server reached over http gets no exact location, whatever was chosen, so the summary doesn't say so
-    signedIn(VIEWER, { [SHARING]: { ...FOR_VIEWER, location: exact, protocol: 'http' } })
-    const plain = (await mountApp('/sharing')).wrapper
-    expect(fact(plain, 'Sharing')).toBe('Data')
-    expect(fact(plain, 'Location sent')).toBe('As the database stores it')
-    plain.unmount()
+    it('says Off, with no location line, when the upload is off', async () => {
+      expect(await summary({ enabled: false })).toEqual({ sharing: 'Off', sent: undefined })
+    })
 
+    it('says None for no location', async () => {
+      expect(await summary({ location: { ...LOCATION, location: 'none', size: 8 } })).toEqual({
+        sharing: 'Data',
+        sent: 'None',
+      })
+    })
+
+    it('says Approximate with the width for an admin, who has the widths', async () => {
+      const facts = await summary(
+        { location: { ...LOCATION, location: 'approximate', size: 4 }, download: DOWNLOAD_FACTS },
+        ADMIN,
+      )
+      expect(facts).toEqual({ sharing: 'Data', sent: 'Approximate, 0.42 mi (680 m)' })
+    })
+
+    it('says Approximate alone when there is no width to show', async () => {
+      expect((await summary({ location: { ...LOCATION, location: 'approximate', size: 4 } })).sent).toBe('Approximate')
+    })
+
+    it('says Exact, over https or http alike', async () => {
+      const exact = { ...LOCATION, location: 'exact' as const, size: 8 as const }
+      expect(await summary({ location: exact })).toEqual({ sharing: 'Data', sent: 'Exact' })
+      expect((await summary({ location: exact, protocol: 'http' })).sent).toBe('Exact')
+    })
+  })
+
+  it('names the server in the summary', async () => {
     signedIn(VIEWER, { [SHARING]: { ...FOR_VIEWER, target: 'own', host: null } })
     expect(fact((await mountApp('/sharing')).wrapper, 'Server')).toBe('Your own server')
   })

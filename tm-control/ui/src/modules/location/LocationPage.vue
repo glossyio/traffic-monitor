@@ -56,9 +56,9 @@ const RECONCILE: Record<string, string> = {
 
 const SHARING_WORDS = {
   none: 'Not sharing',
-  no_location: 'Sharing: data',
-  approximate: 'Sharing: data',
-  exact: 'Sharing: data and the exact location',
+  no_location: 'Data, with no location',
+  approximate: 'Data, with an approximate location',
+  exact: 'Data and the exact location',
 }
 
 const state = ref<PlacesState | null>(null)

@@ -942,7 +942,13 @@ importing places open dialogs from this page, so they move nothing on it.
   locations", outlined, primary, and large. It asks first, in a `ConfirmDialog` whose confirm button is the primary
   colour, not the error colour, because nothing is destroyed, only handed out. The export comes from `GET
   /surveys/export` and is saved with `saveBlob`, as the Detection page's downloads are. The place in use's "Sharing"
-  line and the deploy review's line say "Sharing: data and the exact location" when the exact location is on.
+  line says "Not sharing", "Data, with no location", "Data, with an approximate location", or "Data and the exact
+  location". The deploy review's line says what the server receives, from `state.sharing`: "Traffic Monitor's server
+  receives: no location" (or "Your server receives: …" for an own server), "an approximate location, 0.42 mi (680 m)
+  across", or "the exact location", and "Not sharing" with the upload off. The width is the place being deployed's own
+  (`place.areas`, said by `areaWords` in the unit the Mounting page remembers); a place with no location says "an
+  approximate location" alone. The line has space above and below it (`my-4`), because it sits between the stored
+  coordinates and the box for reference pictures.
 - The download of the database used to have a button here. It moved to the Sharing page's Download your data card, which
   now asks which location the copy carries (`POST /sharing/download`, one route for all three kinds), and the Location
   page no longer starts a database download. The card's design notes, in the Sharing section below, describe the
@@ -2170,8 +2176,11 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   ticking it is how the choices are recorded under the new version and the Status warning clears. The page sends a
   notice version only with the box shown and ticked.
 - **The summary card** is the saved state, not the form: it says what is shared, with which server, how the server
-  last answered (in the Status check's words, shorter), and, while sharing is on, which location is sent. Viewers see
-  the card and one sentence. After a save that leaves the upload on, the page reads the state again every 5 seconds
+  last answered (in the Status check's words, shorter), and, while sharing is on, which location is sent: "Sharing"
+  reads Off or Data, and "Location sent" reads None, Approximate with the width ("Approximate, 0.42 mi (680 m)"), or
+  Exact. The width comes from `download.areas`, which only an admin's answer holds, so a viewer's card says
+  "Approximate" alone. Exact has no case of its own for a server reached over http: the form refuses that choice, and
+  the card says the choice that was saved. Viewers see the card and one sentence. After a save that leaves the upload on, the page reads the state again every 5 seconds
   for up to a minute while the server's answer is `waiting` or `unknown`.
 - **Two Save buttons.** The token has its own (`EnteredSecret`'s `saveText`, "Save token"; it saves the token through
   the secrets API and restarts Node-RED), and the form has "Save" for the server and the choices. The token's form

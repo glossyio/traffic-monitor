@@ -29,10 +29,12 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { ApiError, api, messageOf } from '../../api/client'
 import type { components } from '../../api/schema'
+import { areaWords } from '../../components/areas'
 import { copyText } from '../../components/clipboard'
 import { deployWords, formatStored, startingHeadings } from './coordinates'
 import { facing } from './heading'
 import HeadingPick from './HeadingPick.vue'
+import { savedUnit } from './lengths'
 import TimeZonePick from './TimeZonePick.vue'
 import { startingTimeZone } from './timezones'
 
@@ -79,13 +81,24 @@ const stored = computed(() => {
   return formatStored(lat, lon)
 })
 
-const SHARING_LINES = {
-  none: 'Not sharing',
-  no_location: 'Sharing: data',
-  approximate: 'Sharing: data, rounded location',
-  exact: 'Sharing: data and the exact location',
+// What the server receives for the place being deployed, in words: the width is this place's own, at its latitude, so a
+// place with no location says "an approximate location" alone
+const RECEIVES = {
+  no_location: 'no location',
+  approximate: 'an approximate location',
+  exact: 'the exact location',
 }
-const sharingLine = SHARING_LINES[sharing.kind]
+function sharingWords(): string {
+  if (sharing.kind === 'none') return 'Not sharing'
+  const who = sharing.target === 'maintainer' ? "Traffic Monitor's server" : 'Your server'
+  let what: string = RECEIVES[sharing.kind]
+  if (sharing.kind === 'approximate') {
+    const area = props.place.areas.find((a) => a.size === sharing.size)
+    if (area) what += `, ${areaWords(area.across_m, savedUnit())} across`
+  }
+  return `${who} receives: ${what}`
+}
+const sharingLine = sharingWords()
 
 // Whether the device keeps reference pictures at this place from now on: starts as the place's last choice, so a place
 // deployed again keeps none, or keeps them, knowingly
@@ -204,7 +217,7 @@ async function copy(id: string) {
           Stored in the database: <span class="text-no-wrap">{{ stored }}</span>
         </p>
         <p v-else class="text-body-1">Nothing stored in the database</p>
-        <p class="text-body-1">{{ sharingLine }}</p>
+        <p class="text-body-1 my-4">{{ sharingLine }}</p>
         <v-checkbox
           v-model="keepPictures"
           label="Keep reference pictures at this place"

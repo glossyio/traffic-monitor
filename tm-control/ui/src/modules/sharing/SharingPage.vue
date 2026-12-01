@@ -12,9 +12,11 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { api, messageOf } from '../../api/client'
 import type { components } from '../../api/schema'
+import { areaWords } from '../../components/areas'
 import { agoAt } from '../../components/relative-time'
 import StatusCard from '../../components/StatusCard.vue'
 import { useSession } from '../../stores/session'
+import { savedUnit } from '../location/lengths'
 import DownloadCard from './DownloadCard.vue'
 import SharingForm from './SharingForm.vue'
 
@@ -120,17 +122,25 @@ function serverStatus(server: SharingState['server']) {
   return words[server.state]
 }
 
+// What the server receives, from the saved choice. The width is the download card's, which only an admin's answer
+// holds; without one it says "Approximate" alone.
+function locationSent(current: SharingState) {
+  const { location, size } = current.location
+  if (location === 'none') return 'None'
+  if (location === 'exact') return 'Exact'
+  const area = current.download?.areas.find((a) => a.size === size)
+  return area ? `Approximate, ${areaWords(area.across_m, savedUnit())}` : 'Approximate'
+}
+
 const facts = computed(() => {
   const current = state.value
   if (!current) return []
-  // the exact location goes only over https, so a server reached over http gets the stored location
-  const exact = current.enabled && current.location.location === 'exact' && current.protocol === 'https'
   const items = [
-    { label: 'Sharing', value: !current.enabled ? 'Off' : exact ? 'Data and the exact location' : 'Data' },
+    { label: 'Sharing', value: current.enabled ? 'Data' : 'Off' },
     { label: 'Server', value: current.target ? SERVER_NAMES[current.target] : 'Not chosen' },
     { label: 'Server status', value: serverStatus(current.server) },
   ]
-  if (current.enabled) items.push({ label: 'Location sent', value: exact ? 'Exact' : 'As the database stores it' })
+  if (current.enabled) items.push({ label: 'Location sent', value: locationSent(current) })
   return items
 })
 </script>

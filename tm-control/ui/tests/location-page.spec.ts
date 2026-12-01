@@ -158,19 +158,17 @@ describe('the Location page', () => {
     expect(text).not.toMatch(/bearing/i)
   })
 
-  it('says what is shared on the place in use: nothing, data, or data and the exact location', async () => {
-    const sharing = async (kind: PlacesState['sharing']['kind']) => {
-      signedIn(ADMIN, { [SURVEYS]: { ...PLACES, sharing: { kind, target: 'maintainer', size: null } } })
-      const { wrapper } = await mountApp('/location')
-      const line = wrapper.find('.v-card').findAll('.text-body-2').find((d) => d.text() === 'Sharing')
-      const value = line?.element.nextElementSibling?.textContent?.trim()
-      wrapper.unmount()
-      return value
-    }
-    expect(await sharing('none')).toBe('Not sharing')
-    expect(await sharing('approximate')).toBe('Sharing: data')
-    expect(await sharing('no_location')).toBe('Sharing: data')
-    expect(await sharing('exact')).toBe('Sharing: data and the exact location')
+  it.each([
+    ['none', 'Not sharing'],
+    ['no_location', 'Data, with no location'],
+    ['approximate', 'Data, with an approximate location'],
+    ['exact', 'Data and the exact location'],
+  ] as [PlacesState['sharing']['kind'], string][])('says what is shared in the summary: %s', async (kind, words) => {
+    signedIn(ADMIN, { [SURVEYS]: { ...PLACES, sharing: { kind, target: 'maintainer', size: kind === 'approximate' ? 8 : null } } })
+    const { wrapper } = await mountApp('/location')
+    const line = wrapper.find('.v-card').findAll('.text-body-2').find((d) => d.text() === 'Sharing')
+    expect(line?.element.nextElementSibling?.textContent?.trim()).toBe(words)
+    wrapper.unmount()
   })
 
   describe('Exact locations', () => {

@@ -174,21 +174,58 @@ describe('the deploy review', () => {
     expect(wrapper.text()).toContain('Counts from now on attach to the new deployment.')
   })
 
-  it('says what is shared: not sharing, data with or without a location, or data and the exact location', () => {
-    const lines = (kind: PlacesState['sharing']['kind']) =>
+  describe('what the server receives', () => {
+    const AREAS = [
+      { size: 1 as const, across_m: 172 },
+      { size: 2 as const, across_m: 342 },
+      { size: 4 as const, across_m: 682 },
+      { size: 8 as const, across_m: 1364 },
+      { size: 32 as const, across_m: 5454 },
+    ]
+    const line = (sharing: PlacesState['sharing'], changes: Partial<SurveyOut> = {}) =>
       mountAlone(DeployReview, {
-        place: USED,
-        state: { ...STATE, sharing: { kind, target: 'maintainer', size: kind === 'approximate' ? 8 : null } },
+        place: place({ ...USED, areas: AREAS, ...changes }),
+        state: { ...STATE, sharing },
         timeZones: LIST,
         timeZonesError: '',
-      }).text()
-    expect(lines('none')).toContain('Not sharing')
-    expect(lines('approximate')).toContain('Sharing: data, rounded location')
-    expect(lines('no_location')).toContain('Sharing: data')
-    expect(lines('no_location')).not.toContain('rounded location')
-    const exact = lines('exact')
-    expect(exact).toContain('Sharing: data and the exact location')
-    expect(exact).not.toContain('rounded location')
+      })
+
+    beforeEach(() => localStorage.clear())
+
+    it.each([
+      ['not sharing', { kind: 'none', target: null, size: null }, 'Not sharing'],
+      ['no location', { kind: 'no_location', target: 'maintainer', size: null }, "Traffic Monitor's server receives: no location"],
+      [
+        'an approximate location with its width',
+        { kind: 'approximate', target: 'maintainer', size: 4 },
+        "Traffic Monitor's server receives: an approximate location, 0.42 mi (680 m) across",
+      ],
+      ['the exact location', { kind: 'exact', target: 'maintainer', size: null }, "Traffic Monitor's server receives: the exact location"],
+      ['an own server', { kind: 'exact', target: 'own', size: null }, 'Your server receives: the exact location'],
+    ] as [string, PlacesState['sharing'], string][])('says what the server receives: %s', (_name, sharing, words) => {
+      const wrapper = line(sharing)
+      expect(wrapper.text()).toContain(words)
+      expect(wrapper.text()).not.toContain('Sharing: data')
+    })
+
+    it('says the width in metres first for a browser that remembers metres', () => {
+      localStorage.setItem('tm.mounting.unit', 'm')
+      const wrapper = line({ kind: 'approximate', target: 'own', size: 4 })
+      expect(wrapper.text()).toContain('Your server receives: an approximate location, 680 m (0.42 mi) across')
+    })
+
+    it('says an approximate location alone for a place with no location', () => {
+      const wrapper = line({ kind: 'approximate', target: 'maintainer', size: 4 }, { lat: null, lon: null, areas: [] })
+      const text = wrapper.text()
+      expect(text).toContain("Traffic Monitor's server receives: an approximate location")
+      expect(text).not.toContain('across')
+    })
+
+    it('has space above and below the line', () => {
+      const wrapper = line({ kind: 'no_location', target: 'maintainer', size: null })
+      const words = wrapper.findAll('p').find((p) => p.text().includes('server receives'))!
+      expect(words.classes()).toEqual(expect.arrayContaining(['my-4']))
+    })
   })
 
   it('starts every sensor anew, whichever heading is chosen', async () => {
