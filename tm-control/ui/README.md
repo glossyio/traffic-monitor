@@ -1719,9 +1719,12 @@ after the line "Takes <camera>'s heading, height, and tilt."
 | Takes picam_h265's heading,      |
 | height, and tilt.                |
 | [Angle into the road       20 °] |  road_angle_deg
-|  How far the radar points across |  help, secondary text
-|  the road. 0 is straight along   |
-|  the road, 90 is straight ...    |
+|  How far the radar points across |  help, secondary text; its last
+|  the road. 0 is straight along   |  sentence says what inbound and
+|  the road, ... The radar calls   |  outbound mean
+|  traffic coming toward the unit  |
+|  inbound, and traffic going away |
+|  outbound.                       |
 |  If the aim is 5° off, speeds    |  with an aim: error_percent
 |  are about 3% off.               |
 | +------------------------------+ |
@@ -1772,7 +1775,7 @@ after the line "Takes <camera>'s heading, height, and tilt."
 | (o) Worked out from the angle    |
 | ( ) I'll type the angles         |
 | [Inbound angle           18.9 °] |  only while typed
-|  Coming toward the unit          |  its hint (proposed)
+|  Coming toward the unit          |  its hint
 | [Outbound angle          18.6 °] |
 |  Going away from the unit        |
 | In force on the radar: 18.9°     |  correction.in_force
@@ -1810,23 +1813,27 @@ after the line "Takes <camera>'s heading, height, and tilt."
   choice, 2026-11-30): what the radar answers (`InboundSensorAngleDegrees`), the `cosine_inbound_deg` and
   `cosine_outbound_deg` keys, `direction_calc` in the flows, and the docs, which already say inbound for toward the
   device and outbound for away from it. In traffic work "inbound" can also mean toward a city centre, so the page says
-  what the two words mean in its own terms, "coming toward the unit" and "going away from it", once in each group where
-  a person first meets them: the street's lane counts ("Inbound lanes (coming toward the unit)", "Outbound lanes (going
-  away from it)") and the lines for each direction ("Inbound (coming toward the unit): 18.9°. ..."). With typed angles
-  and no street, no line for a direction shows, and the typed fields are where a person meets the words, so each field's
-  hint says it ("Coming toward the unit", "Going away from the unit"; proposed).
-- Where the words appear without what they mean: the drawing, which has lanes only once the street has them, and whose
-  arrows show the way each lane goes; the notes, the read-back, and the lines above Save, which come after the
-  definitions in the page's order; a "From last time" notice with typed angles, at the top of the section, which names
-  angles the person typed before, and whose **Use these values** opens the typed fields with their hints; and, with no
-  angle into the road and the angles worked out, the read-back ("0.0° inbound, 0.0° outbound"), which is then where a
-  person first meets the words. At 0.0° both ways they carry nothing, and an angle brings the lines.
+  what the two words mean in its own terms, "coming toward the unit" and "going away from it". It says so first in the
+  angle into the road's help, which every radar's part shows before anything in it uses the words: the help's last
+  sentence is "The radar calls traffic coming toward the unit inbound, and traffic going away outbound." (the
+  maintainer's choice, 2026-11-30). It says so again once in each group where a person meets them: the street's lane
+  counts ("Inbound lanes (coming toward the unit)", "Outbound lanes (going away from it)"), the lines for each direction
+  ("Inbound (coming toward the unit): 18.9°. ..."), and the typed fields' hints ("Coming toward the unit", "Going away
+  from the unit"; the maintainer's choice, 2026-11-30), because with typed angles and no street no line for a direction
+  shows.
+- Where the words appear without saying again what they mean: the drawing, which has lanes only once the street has
+  them, and whose arrows show the way each lane goes; the notes; the read-back and its differing note; the lines above
+  Save, also after a hand edit of the keys with no angle into the road; and a "From last time" notice with typed angles.
+  These can show real angles, not only 0.0°, and in every radar's part the angle's help has said what the words mean.
+  The notice is the one that sits above the help, at the top of the section: it names angles the person typed, the help
+  follows in the same section, and its **Use these values** opens the typed fields with their hints.
 - The fields. The angle (`road_angle_deg`) is a `v-text-field` like the tilt (20 rem, `inputmode="decimal"`, the "°"
-  suffix), read in degrees the same way, with its help under it and, with an aim, "If the aim is 5° off, speeds are
-  about 3% off." (`aim.error_percent`) under that. The two lengths of the street (`lane_distance_m`, `lane_width_m`) are
-  the page's length fields, in its unit, each showing the other unit under it (`both`), with the distance's help under
-  it; the width has none. The lane counts (`lanes_inbound`, `lanes_outbound`) are inline radio groups, 0 to 3, so the
-  four choices are seen without a tap and nothing else can be entered; a count nobody chose stays unset and is sent as
+  suffix), read in degrees the same way, with its help under it, whose last sentence says what inbound and outbound mean
+  (see the two directions above), and, with an aim, "If the aim is 5° off, speeds are about 3% off."
+  (`aim.error_percent`) under that. The two lengths of the street (`lane_distance_m`, `lane_width_m`) are the page's
+  length fields, in its unit, each showing the other unit under it (`both`), with the distance's help under it; the
+  width has none. The lane counts (`lanes_inbound`, `lanes_outbound`) are inline radio groups, 0 to 3, so the four
+  choices are seen without a tap and nothing else can be entered; a count nobody chose stays unset and is sent as
   loaded. The turning lane (`turn_lane`) is a checkbox. The side (`inbound_side`, `near` or `far`) is a radio group
   whose label reads into its choices ("Inbound traffic is on", "the near side", "the far side"). It is shown with any
   lane counts, because whether it matters is the API's rule (`street_missing` names `inbound_side` when it is needed).
@@ -1846,10 +1853,10 @@ after the line "Takes <camera>'s heading, height, and tilt."
   angle into the road have no `aim`, so there is no drawing, no line for a direction, and no "Worked out from the angle"
   line: only the two typed fields, and what saving does above Save.
 - The speed correction is a radio group: "Worked out from the angle" (the default) or "I'll type the angles", which
-  shows two degree fields under it, "Inbound angle" and "Outbound angle", each with its direction as its hint (proposed;
-  see the two directions above). Choosing to type starts them from `correction.cosine_inbound_deg` and
-  `.cosine_outbound_deg`, the pair a save would write, so the switch alone changes no number; going back sends the two
-  as `null`.
+  shows two degree fields under it, "Inbound angle" and "Outbound angle", each with its direction as its hint (the
+  maintainer's choice, 2026-11-30; see the two directions above). Choosing to type starts them from
+  `correction.cosine_inbound_deg` and `.cosine_outbound_deg`, the pair a save would write, so the switch alone changes
+  no number; going back sends the two as `null`.
 - What the radar reports is `correction.in_force`, in plain text, in two parts. The angles: "In force on the radar:
   18.9° inbound, 18.6° outbound." while they agree with the file; with `differs`, a neutral note in their place (a tonal
   `v-alert` with no `type`, as the Cameras page's zone note), "The radar reports 0.0° inbound and 0.0° outbound, not the
