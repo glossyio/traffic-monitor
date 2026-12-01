@@ -6,17 +6,17 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Update the Traffic Monitor software on a device that is already installed, and what an update keeps and replaces.">
+        <meta name="description" content="Update the Traffic Monitor software from the control app's Software update page, what each check before an update means, and what to do when an update stops.">
       
       
       
         <link rel="canonical" href="https://docs.trafficmonitor.ai/latest/build-your-own-device-diy/update/">
       
       
-        <link rel="prev" href="../../software-installation/">
+        <link rel="prev" href="../../use/device-health/">
       
       
-        <link rel="next" href="../../deployment-and-mounting-guide/">
+        <link rel="next" href="../../use/backup/">
       
       
         
@@ -431,8 +431,6 @@
       
   
   
-    
-  
   
   
     
@@ -459,11 +457,11 @@
       
     
     
-    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -491,7 +489,7 @@
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
           <label class="md-nav__title" for="__nav_3">
             <span class="md-nav__icon md-icon"></span>
             
@@ -592,44 +590,17 @@
                 
   
   
-    
   
   
-  
-    <li class="md-nav__item md-nav__item--active">
-      
-      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
-      
-      
-        
-      
-      
-        <label class="md-nav__link md-nav__link--active" for="__toc">
-          
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Update the software
-  
-
-    
-  </span>
-  
-  
-
-          <span class="md-nav__icon md-icon"></span>
-        </label>
-      
-      <a href="./" class="md-nav__link md-nav__link--active">
+    <li class="md-nav__item">
+      <a href="../update-with-the-installer/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Update the software
+    Update with the installer
   
 
     
@@ -638,103 +609,6 @@
   
 
       </a>
-      
-        
-
-<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
-  
-  
-  
-    
-  
-  
-    <label class="md-nav__title" for="__toc">
-      <span class="md-nav__icon md-icon"></span>
-      Table of contents
-    </label>
-    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
-      
-        <li class="md-nav__item">
-  <a href="#before-you-update" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Before you update
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#update" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Update
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#places-after-an-update" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Places after an update
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#headings-after-an-update" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Headings after an update
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#sharing-after-an-update" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Sharing after an update
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#what-an-update-changes" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        What an update changes
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#update-one-component" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Update one component
-      
-    </span>
-  </a>
-  
-</li>
-      
-    </ul>
-  
-</nav>
-      
     </li>
   
 
@@ -872,8 +746,10 @@
       
   
   
+    
   
   
+  
     
     
       
@@ -899,6 +775,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -908,11 +788,11 @@
       
     
     
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
         
           
           <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
@@ -933,7 +813,7 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
           <label class="md-nav__title" for="__nav_5">
             <span class="md-nav__icon md-icon"></span>
             
@@ -1043,6 +923,214 @@
     
   
     Check and fix the device
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Update the software
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Update the software
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#before-you-update" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Before you update
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#choose-a-channel" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Choose a channel
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#check-for-updates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check for updates
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-checks-before-a-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The checks before a start
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#start-the-update" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Start the update
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#if-an-update-stops" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        If an update stops
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="If an update stops">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-page-says-the-device-is-updating-for-more-than-an-hour" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The page says the device is updating for more than an hour
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#history" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        History
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-you-ask-for-help" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When you ask for help
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Back up the device
   
 
     
@@ -1193,10 +1281,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_11" >
         
           
-          <label class="md-nav__link" for="__nav_5_9" id="__nav_5_9_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5_11" id="__nav_5_11_label" tabindex="0">
             
   
   
@@ -1214,8 +1302,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_9">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_11">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2350,10 +2438,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#update" class="md-nav__link">
+  <a href="#choose-a-channel" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Update
+        Choose a channel
       
     </span>
   </a>
@@ -2361,10 +2449,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#places-after-an-update" class="md-nav__link">
+  <a href="#check-for-updates" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Places after an update
+        Check for updates
       
     </span>
   </a>
@@ -2372,10 +2460,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#headings-after-an-update" class="md-nav__link">
+  <a href="#the-checks-before-a-start" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Headings after an update
+        The checks before a start
       
     </span>
   </a>
@@ -2383,10 +2471,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#sharing-after-an-update" class="md-nav__link">
+  <a href="#start-the-update" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Sharing after an update
+        Start the update
       
     </span>
   </a>
@@ -2394,10 +2482,38 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#what-an-update-changes" class="md-nav__link">
+  <a href="#if-an-update-stops" class="md-nav__link">
     <span class="md-ellipsis">
       
-        What an update changes
+        If an update stops
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="If an update stops">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-page-says-the-device-is-updating-for-more-than-an-hour" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The page says the device is updating for more than an hour
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#history" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        History
       
     </span>
   </a>
@@ -2405,10 +2521,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#update-one-component" class="md-nav__link">
+  <a href="#when-you-ask-for-help" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Update one component
+        When you ask for help
       
     </span>
   </a>
@@ -2446,87 +2562,259 @@
   
   
   <h1 id="update-the-software">Update the software<a class="headerlink" href="#update-the-software" title="Permanent link">&para;</a></h1>
-<p class="tm-description">Update the Traffic Monitor software on a device that is already installed, and what an update keeps and replaces.</p>
-<p>An update reruns the installer from a newer copy of the repository. Your data and your settings stay; the containers are rebuilt.</p>
-<div class="admonition tip">
-<p class="admonition-title">Update from the control app</p>
-<p>An administrator can also update from the control app's <strong>Software update</strong> page: <strong>Check for updates</strong> asks GitHub for the newest version of the device's channel, and shows what it brings: a release's notes, or, on the Development channel, the pull requests merged since the installed version. The page also lists what could stop an update, such as too little free storage or a restart that is waiting, and keeps a history of the updates it ran. The update button, <strong>Update to</strong> that version, downloads, builds, and installs it, with the device keeping the old version running until the switch. The update saves the settings as a restore point, but not the counted data, so <a href="../../use/sharing/#download-your-data">download a copy of the database</a> first. It can't install a version that needs the installer, and it can't update a device with the Plate Recognizer add-on or one with a detector that needs a driver; for those it says so and points here. The steps below always work, except while such an update is running: the installer then stops and asks you to wait.</p>
+<p class="tm-description">Update the Traffic Monitor software from the control app&#39;s Software update page, what each check before an update means, and what to do when an update stops.</p>
+<p>An administrator updates the Traffic Monitor software from the control app's <strong>Software update</strong> page. Viewers don't have the page; <a href="../../use/control-app/#while-an-update-runs">While an update runs</a> says what they see. The device downloads and builds the new version while the old one keeps counting, and switches to the new version at the end.</p>
+<div class="admonition info">
+<p class="admonition-title">A device on a version before 0.8.0</p>
+<p>A device on a version before 0.8.0 has no Software update page, so an administrator finds no <strong>Software update</strong> in the menu. Update such a device once with the installer, as <a href="../update-with-the-installer/">Update with the installer</a> describes; later updates can use the page. That page also covers the other cases the Software update page sends you to the installer for, such as a device with the Plate Recognizer add-on.</p>
 </div>
 <h2 id="before-you-update">Before you update<a class="headerlink" href="#before-you-update" title="Permanent link">&para;</a></h2>
 <ul>
-<li>Read the <a href="https://github.com/glossyio/traffic-monitor/releases">release notes</a>. A release that needs a fresh image says so.</li>
-<li>Download a copy of the database from the <a href="../../ui/database/#download-the-database">Data export</a> page.</li>
-<li>Make sure the device has an internet connection. The update downloads packages and rebuilds the container images. Rebuilding Frigate's image compiles ffmpeg on the device, which can take about 20 minutes.</li>
+<li>Read the release's notes. Once a check finds a release, the page shows them under <strong>Release notes</strong>, with a link to the whole release on GitHub.</li>
+<li>Save a copy of the database, as <a href="../../use/backup/">Back up the device</a> describes. The update saves the settings as a restore point, but not the counted data.</li>
+<li>Keep the device connected to the internet until the switch. It downloads the new version and everything the version needs before it changes anything.</li>
+<li>Allow the time. In the page's words, downloading and building the new version can take half an hour. Then the device stops counting, and the page stops answering, for about 3 minutes while it switches, and longer if it restarts.</li>
 </ul>
-<h2 id="update">Update<a class="headerlink" href="#update" title="Permanent link">&para;</a></h2>
-<p>Connect to the device over SSH, then update the clone you installed from and rerun the whole installer:</p>
-<div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>traffic-monitor
-git<span class="w"> </span>pull
-bash<span class="w"> </span>script/tmsetup.sh
-</code></pre></div>
-<p>Run the whole installer rather than a single tag, because one version's changes can span several components.</p>
-<p>Restart when the installer asks. When the services come back, the Node-RED service applies any database schema changes before it opens the database. <a href="../../data-and-payloads/data-overview/#schema-versions">Schema versions</a> describes the copy it saves first.</p>
-<p>Every app asks for the device's login, and the Node-RED editor has no login of its own: it opens for the device's administrator. If the device has no administrator account yet, every page opens the setup page instead. Claim the device with the setup code from the end of the installer's output; until the device is claimed, <code>sudo cat /etc/traffic-monitor/setup-code</code> also shows it. <a href="../../use/control-app/">Control app and login</a> walks through setup and adding accounts.</p>
-<details class="warning">
-<summary>The installer printed <code>tm-control migrate: WARNING</code> or <code>ERROR</code></summary>
-<p>The installer brings Frigate's configuration up to date, moves the ThingsBoard and Plate Recognizer tokens out of <code>config.yml</code> and the add-on's env file and a Frigate+ key out of <code>frigate.env</code>, and warns about what it can't change safely. An <code>ERROR</code> line means the installer stopped; the last item below covers the two causes. Each warning names the camera, stream, setting, or file. To find the warnings later:</p>
-<div class="highlight"><pre><span></span><code>grep<span class="w"> </span>-E<span class="w"> </span><span class="s1">'tm-control migrate: (WARNING|ERROR)'</span><span class="w"> </span>~/tmsetup-*.log
-</code></pre></div>
-<p><strong>A camera input or stream without a login.</strong> A camera's input <code>path</code> in Frigate's configuration reads a stream on port 8554 without a login. If that path points at this device, for example by its IP address, add <code>{FRIGATE_GO2RTC_RTSP_USER}:{FRIGATE_GO2RTC_RTSP_PASSWORD}@</code> before the host in Frigate's configuration editor. The <a href="../../configuration/frigate-config/#higher-resolution-stream">higher-resolution stream</a> section shows a complete path. If it points at another device, leave it as it is.</p>
-<p><strong>An <code>auth</code>, <code>proxy</code>, or <code>tls</code> setting.</strong> The installer adds the settings that turn off Frigate's own login and let Frigate trust the user and role that the device's login passes on. It leaves a section that's already there as it is, and warns when a setting in it would get in the way:</p>
-<ul>
-<li><code>auth.enabled</code> or <code>tls.enabled</code> is true or missing: Frigate asks for its own login as well as the device's, or serves its port over TLS, which the device doesn't use.</li>
-<li>A <code>proxy</code> setting doesn't match, followed by <code>auth was not added</code> when the file had no <code>auth</code> section: Frigate could trust user and role headers the device doesn't set, so the installer leaves Frigate's own login on.</li>
-</ul>
-<p>Change each named setting to match the <a href="https://github.com/glossyio/traffic-monitor/blob/main/container/frigate/config/config.yml.j2">default Frigate config</a>, in <code>/opt/traffic-monitor/frigate/config/config.yml</code> over SSH. Then run <code>bash script/tmsetup.sh -t frigate</code>, which adds what's still missing, and restart Frigate with <code>sudo systemctl restart frigate.service</code>.</p>
-<p><strong>A token or key that wasn't moved.</strong> The installer moves a ThingsBoard token, a Plate Recognizer token, and a license key that it finds in <code>config.yml</code> or in <code>plate-recognizer.env</code>, and a Frigate+ key typed into <code>frigate.env</code>, to the device's secrets, and deletes the keys from <code>config.yml</code>. It leaves a value that isn't text, or that has a character a token can't have, such as a space, and warns about it. A Frigate+ key moves only in the format Frigate+ shows it in, on its own or between double quotes; for a key it leaves, the installer writes the device's own key, or none, into <code>frigate.env</code>. It also warns when a value differs from the one the device already holds. The device keeps the value it holds, and <code>config.yml</code> and the env files are backed up with a timestamp, so the other value stays in the backup. That backup's name ends in <code>.migrate.bak</code>, and it stays until you delete it. Enter the ThingsBoard token on the control app's <a href="../../use/sharing/#set-the-access-token">Sharing page</a>, the Plate Recognizer values on its <a href="../../use/device-health/#tokens-and-keys">Device page</a>, or the Frigate+ key on its <a href="../../use/detection/#frigate-plus">Detection page</a>, and delete a key the installer left in <code>config.yml</code>.</p>
-<p><strong>A file that is a symbolic link, or a YAML error (<code>ERROR</code>).</strong> The installer refuses to change a <code>config.yml</code> or env file that is a symbolic link, and stops. Replace the link with the file itself, then run the installer again. A YAML error in Node-RED's <code>config.yml</code> also stops the installer, as one in Frigate's does. Fix the error in <code>/opt/traffic-monitor/node-red-tm/config/config.yml</code>, then run the installer again.</p>
-</details>
-<p>A Frigate configuration from a backup may lack the camera stream login and the proxy settings. After you restore one, run <code>bash script/tmsetup.sh -t frigate</code> to add them.</p>
-<p>Port 1883 accepts MQTT connections only from the device itself unless the broker has a login. If a display board, Home Assistant, or another device on your network reads MQTT from this device, give the broker a login and give it to that device; see <a href="../../data-and-payloads/integrations/#connect-from-other-devices">Connect from other devices</a>.</p>
-<p>Open <code>http://&lt;device&gt;/</code>, log in, and check the <a href="../../ui/monitoring/">Monitoring dashboard</a> for new counts. After an update from a version without the Location page, that first visit to the control app also sets up the device's places; see <a href="#places-after-an-update">Places after an update</a>.</p>
-<p>To update several devices from your computer, use the remote form of the installer described in <a href="../../software-installation/#install-from-another-computer">Install the software</a>.</p>
-<h2 id="places-after-an-update">Places after an update<a class="headerlink" href="#places-after-an-update" title="Permanent link">&para;</a></h2>
-<p>An update from a version without the control app's Location page brings the location settings up to date:</p>
-<ul>
-<li>The installer adds <code>database_precision: '2'</code> to <code>config.yml</code>, so the database stores the location rounded to about 1 km. It removes any <code>lat</code> and <code>lon</code> under a camera or radar, because the location belongs to the whole device, and its output names each sensor.</li>
-<li>When Node-RED first starts, it saves a copy of the database, gives each location in the stored rows a place id, and rounds the stored coordinates to two decimal places, once. The copy keeps the exact rows until the next update that changes the database replaces it; see <a href="../../data-and-payloads/data-overview/#schema-versions">Schema versions</a>.</li>
-</ul>
-<p>Then open the control app and log in, as any user. The first time its home page, Status page, or <a href="../../use/location/">Location page</a> opens after Node-RED has started, the control app sets up the device's places:</p>
-<ul>
-<li>Each location in the saved copy becomes a used place, marked <strong>Imported from your previous settings</strong>.</li>
-<li>The place at the location in <code>config.yml</code> becomes the place in use, and the control app writes its id into <code>config.yml</code>, so the deployments running now carry on. If no imported place is at that location, for example because it changed while the device was off, the control app makes a new place from <code>config.yml</code>, and new deployments start.</li>
-<li>A device with no location in <code>config.yml</code> gets a new place in use with no location. Its past places are imported all the same.</li>
-</ul>
-<div class="admonition warning">
-<p class="admonition-title">Open the control app before the next update</p>
-<p>The control app reads the past places from the saved copy, and the next update that changes the database replaces it. Open the control app before then, and keep the copy until the Location page lists the places. If Node-RED hasn't answered yet, the Status page's Location check says the places haven't been set up, and the control app tries again each time a page that shows the checks opens.</p>
-</div>
-<p>If there's no copy, or the control app can't read it, the control app skips the import and makes only the place in use, from <code>config.yml</code>. The past places' records stay in the database, grouped by place id, but the Location page doesn't list those places.</p>
-<details class="note">
-<summary>A device whose sensors had their own coordinates</summary>
-<p>The update gives each sensor's own location a place of its own. Once the control app writes the place in use into <code>config.yml</code>, each sensor whose location differed from the device's starts a new deployment there. Its earlier records stay with their own place, which the Location page lists as used.</p>
-</details>
-<h2 id="headings-after-an-update">Headings after an update<a class="headerlink" href="#headings-after-an-update" title="Permanent link">&para;</a></h2>
-<p>A release that records which way each sensor faces in whole degrees replaces the compass point called <code>bearing</code>. The update converts what the device holds, and starts no new deployment:</p>
-<ul>
-<li>When Node-RED next starts, before it records anything, it rewrites each <code>bearing</code> in <code>config.yml</code> as <code>heading_deg</code>, the centre of its compass point. A value that isn't one of the eight points stays as it is, with a warning in Node-RED's log. <a href="../../configuration/node-red-config/#if-your-file-still-says-bearing">If your file still says <code>bearing</code></a> has the table of centres and what to do about such a value.</li>
-<li>At the same start, the database migration fills each deployment row's <code>heading_deg</code> the same way and removes the <code>bearing</code> column. It first saves a copy of the database, when there is room for one, and that copy keeps the old values.</li>
-<li>The control app's places keep their sensors' headings in the same way.</li>
-</ul>
-<p>A dashboard or script that read <code>bearing</code>, from the database or from ThingsBoard, has to read <code>heading_deg</code> now; see <a href="../../data-and-payloads/integrations/#thingsboard">Integrations</a>.</p>
-<h2 id="sharing-after-an-update">Sharing after an update<a class="headerlink" href="#sharing-after-an-update" title="Permanent link">&para;</a></h2>
-<p>A device that was already uploading to ThingsBoard keeps uploading after an update, with the location as the database stores it: about 1 km unless you changed the precision. The exact location stops until an administrator turns it on. Open the control app's <a href="../../use/sharing/">Sharing page</a>, check the choices, and choose <strong>I've reviewed this</strong> or <strong>Save</strong>; until then the Status page shows <strong>Review sharing</strong>. A device that doesn't upload isn't affected. An old placeholder server address in <code>config.yml</code> (<code>tb.server.com</code>) changes to Traffic Monitor's server, and only while the upload is off.</p>
-<p>The upload of the device's settings to ThingsBoard, and the Backup &amp; Restore section of the legacy dashboard, are removed while they are reworked.</p>
-<h2 id="what-an-update-changes">What an update changes<a class="headerlink" href="#what-an-update-changes" title="Permanent link">&para;</a></h2>
-<p>An update replaces the container images, service units, Node-RED flows, and the reverse proxy configuration. It keeps your settings files, the database, Frigate's recordings, and the device's accounts. With <code>-f</code>, it also replaces the settings files with fresh copies from the templates and keeps each old file beside the new one with a timestamp. The fresh <code>config.yml</code> has the upload off, which turns off every <a href="../../use/sharing/#what-the-installers-f-does-to-sharing">sharing</a> choice. <a href="../../reference/tmsetup/#what-f-replaces">What <code>-f</code> replaces</a> lists the files.</p>
-<p>Use <code>-f</code> when a release changes the settings files and you want the new template. Afterwards, turn Frigate's detection back on and redo your settings from the timestamped copies: the <code>sensors</code> section of <code>config.yml</code>, and zones in Frigate. <a href="../../setup-guide/">First-time setup</a> walks through each. You don't need to copy back <code>survey_id</code>, <code>lat</code>, <code>lon</code>, <code>database_precision</code>, or the headings: the next time the control app is opened, it puts back the place in use, its location, the precision you chose, and the way each sensor faces there; see <a href="../../configuration/node-red-config/#edit-the-location-by-hand">Edit the location by hand</a>.</p>
-<p>Node-RED flow changes made in the editor on the device are replaced on every update. Commit them to the repository instead; see <a href="../../development/dev-environment/">Dev environment</a>.</p>
-<h2 id="update-one-component">Update one component<a class="headerlink" href="#update-one-component" title="Permanent link">&para;</a></h2>
-<p>Each installer tag reruns one component, plus anything that has to change with it; see <a href="../../reference/tmsetup/#tags">Tags</a>. For example, after plugging in a radar:</p>
-<div class="highlight"><pre><span></span><code>bash<span class="w"> </span>script/tmsetup.sh<span class="w"> </span>-t<span class="w"> </span>node-red-tm
-</code></pre></div>
-<p><a href="../../reference/tmsetup/">Installer options</a> lists the tags and flags.</p>
+<h2 id="choose-a-channel">Choose a channel<a class="headerlink" href="#choose-a-channel" title="Permanent link">&para;</a></h2>
+<p>Open <strong>Software update</strong> from the menu. Under <strong>Channel</strong>, the channel the device is on is already chosen.</p>
+<table>
+<thead>
+<tr>
+<th>Channel</th>
+<th>What it offers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Stable releases</strong></td>
+<td>The latest release. Most devices should run this. The page shows the release's notes.</td>
+</tr>
+<tr>
+<td><strong>Development (newest, can break)</strong></td>
+<td>The newest work merged into the project, before it is released. Instead of notes, the page lists the pull requests merged since the installed version, under <strong>Changes since this version</strong>.</td>
+</tr>
+</tbody>
+</table>
+<p>A device on Development goes back to Stable only when the next release comes out, because an update never installs an older version.</p>
+<h2 id="check-for-updates">Check for updates<a class="headerlink" href="#check-for-updates" title="Permanent link">&para;</a></h2>
+<p>Choose <strong>Check for updates</strong>. The device asks GitHub nothing until you press it, and no more than once a minute. It sends the repository's name and the installed version's commit id, and no device name, serial number, or location; <a href="../../development/software-update/#what-check-sends-to-github">What Check sends to GitHub</a> lists all of it. If GitHub can't be reached, the page says so under the button. If you check again within a minute, or GitHub is limiting requests from your network, it says how long to wait.</p>
+<table>
+<thead>
+<tr>
+<th>The page says</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"Version 0.8.1 is available", or on Development, "12 changes since this version are available"</td>
+<td>An update is available. The notes or the changes follow, then the checks below and the <strong>Update to</strong> button.</td>
+</tr>
+<tr>
+<td>"This device is up to date."</td>
+<td>There is nothing to install.</td>
+</tr>
+<tr>
+<td>"This device is newer than the latest release."</td>
+<td>The device runs a newer version than the channel offers, such as a Development version checked against Stable. There is nothing to install.</td>
+</tr>
+<tr>
+<td>"This device can't be updated from here. Update it with the installer."</td>
+<td>Use <a href="../update-with-the-installer/">Update with the installer</a>.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-checks-before-a-start">The checks before a start<a class="headerlink" href="#the-checks-before-a-start" title="Permanent link">&para;</a></h2>
+<p>Under <strong>Before you start</strong>, above the button that starts an update, the page lists what could stop it. A row shown as a problem stops a start, and the button stays disabled until it is fixed. A warning doesn't stop anything.</p>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Stops a start</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Update source</strong></td>
+<td>Yes</td>
+<td>The device doesn't record where its updates come from, and <strong>Check for updates</strong> is disabled. Use <a href="../update-with-the-installer/">Update with the installer</a>.</td>
+</tr>
+<tr>
+<td><strong>Plate Recognizer add-on</strong></td>
+<td>Yes</td>
+<td>An update doesn't rebuild the add-on. Use <a href="../update-with-the-installer/">Update with the installer</a>.</td>
+</tr>
+<tr>
+<td><strong>Update running</strong></td>
+<td>Yes</td>
+<td>Wait for it to end. While an update runs, the page shows its stages instead of the checks.</td>
+</tr>
+<tr>
+<td><strong>Update cut off</strong></td>
+<td>Yes, but not <strong>Finish the update</strong></td>
+<td>An update was cut off while it switched. Finish it first; see <a href="#if-an-update-stops">If an update stops</a>.</td>
+</tr>
+<tr>
+<td><strong>Internet</strong></td>
+<td>No, a warning</td>
+<td>Connect the device to the internet. The update downloads the new version first.</td>
+</tr>
+<tr>
+<td><strong>Free storage</strong></td>
+<td>Yes</td>
+<td>Free some space, for example by keeping Frigate's recordings for fewer days. The update needs 8 GB plus 1.2 times the size of the database, and the row gives both numbers.</td>
+</tr>
+<tr>
+<td><strong>Power</strong></td>
+<td>No, a warning</td>
+<td>Do what the row says, such as checking the power supply and its cable, before a long build.</td>
+</tr>
+<tr>
+<td><strong>Clock</strong></td>
+<td>Yes, when the date is before 2026</td>
+<td>Set the date and time on the <a href="../../use/device-health/#the-date-and-time-page">Date and time page</a>. A clock with no time source is only a warning.</td>
+</tr>
+<tr>
+<td><strong>Restart waiting</strong></td>
+<td>Yes</td>
+<td>Restart the device with <strong>Reboot the device</strong> on the <a href="../../use/device-health/#reboot-or-shut-down">Device page</a>, then come back.</td>
+</tr>
+<tr>
+<td><strong>Installed files changed</strong></td>
+<td>No, a warning</td>
+<td>Files of the installed version were changed by hand. An update replaces them.</td>
+</tr>
+</tbody>
+</table>
+<p>The first four rows and <strong>Installed files changed</strong> show only when they apply. When there is an update to start, the other five always show; otherwise only the ones that need a look do. A check the device can't make says so and stops nothing. A clear list isn't a promise: the update checks again by itself when it starts, and if it stops, the page says why.</p>
+<h2 id="start-the-update">Start the update<a class="headerlink" href="#start-the-update" title="Permanent link">&para;</a></h2>
+<p><img alt="The Software update page in the control app on a computer, with an update on offer on the Development channel: the Channel choice, Check for updates, the changes since this version, the Before you start checks, the sentence about the restore point and backing up, and the Update to button" src="../../assets/images/software-update-page.png" /></p>
+<p>Choose the button that names the update: the version, such as <strong>Update to 0.8.1</strong>, or on Development the commit, such as <strong>Update to commit 2da617a</strong>. The page asks first and says how long it takes; choose <strong>Start the update</strong>. The page then lists the update's stages as it goes through them:</p>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>What the device does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Download</strong></td>
+<td>Downloads the new version from GitHub.</td>
+</tr>
+<tr>
+<td><strong>Check</strong></td>
+<td>Checks that it is the version the check found, and that it can be installed on this device.</td>
+</tr>
+<tr>
+<td><strong>Prepare</strong></td>
+<td>Downloads what the new version needs, and tries its changes to the settings.</td>
+</tr>
+<tr>
+<td><strong>Build</strong></td>
+<td>Builds the new version's apps.</td>
+</tr>
+<tr>
+<td><strong>Restore point</strong></td>
+<td>Saves the settings.</td>
+</tr>
+<tr>
+<td><strong>Switch</strong></td>
+<td>Stops the apps, installs the new version, and starts it. The device stops counting and stops answering for about 3 minutes.</td>
+</tr>
+<tr>
+<td><strong>Restart</strong></td>
+<td>Restarts the device, only when the new version needs it.</td>
+</tr>
+<tr>
+<td><strong>Verify</strong></td>
+<td>Waits for the new version to answer.</td>
+</tr>
+<tr>
+<td><strong>Clean up</strong></td>
+<td>Removes what the update no longer needs.</td>
+</tr>
+</tbody>
+</table>
+<p>You can close this page. The update carries on. Nothing in use changes before <strong>Switch</strong>: until then the device runs and counts with the old version.</p>
+<p>Everyone signed in sees a line about the update on the home page, and the pages that can't reach the device during the switch say that it is updating and try again by themselves; see <a href="../../use/control-app/#while-an-update-runs">While an update runs</a>, and the <strong>Software update</strong> row on the <a href="../../use/device-health/#the-status-page">Status page</a>.</p>
+<p>When the update is done, the page says "Updated to 0.8.1" and that the settings from before are saved on the device as a restore point. If you had the page open during the update, choose <strong>Reload</strong> to get the new version's page.</p>
+<h2 id="if-an-update-stops">If an update stops<a class="headerlink" href="#if-an-update-stops" title="Permanent link">&para;</a></h2>
+<p>Under <strong>Last update</strong>, the page says how the last update ended and, when it stopped, shows its stages. A start that the device refused shows above it, under <strong>The update didn't start</strong>. <strong>Try again</strong> starts the same version again, after asking. When a check stops it, the button is disabled and the check shows above it. Find the words on your screen in the first column:</p>
+<table>
+<thead>
+<tr>
+<th>The page shows</th>
+<th>What it means</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A reason that says "nothing was changed", or that ends "then try again", and <strong>Try again</strong></td>
+<td>The update stopped before the switch. The device still runs the old version.</td>
+<td>Do what the reason says, such as connecting the device, freeing space, or restarting it. Where it says "The log below has the details", open <strong>Log</strong> at the end of the page. Then choose <strong>Try again</strong>.</td>
+</tr>
+<tr>
+<td>"The update stopped before it finished (a restart or a power cut)."</td>
+<td>A restart or a power cut stopped the update. With "Nothing was changed.", it stopped before the switch and the device runs the old version. Without it, the switch had begun, and the device may be on the new version.</td>
+<td>With "Nothing was changed.", choose <strong>Try again</strong>. Without it, look at the <a href="../../use/device-health/#the-status-page">Status page</a> first, and choose <strong>Try again</strong> if the device isn't working: it installs the same version again.</td>
+</tr>
+<tr>
+<td>"The update was cut off while it was switching." and <strong>Finish the update</strong></td>
+<td>The switch began and didn't end.</td>
+<td>Choose <strong>Finish the update</strong>, or restart the device: the update finishes when it starts. No other update can start before this one is finished.</td>
+</tr>
+<tr>
+<td>"The update failed while it switched to the new version" or "The new version didn't answer in time after the switch", then "The device may be on the new version, so look at the Status page."</td>
+<td>The apps were started again. The device may be on the new version.</td>
+<td>Look at the <a href="../../use/device-health/#the-status-page">Status page</a>. If the device isn't working, connect it to the internet and choose <strong>Try again</strong> once: it installs the same version again. A try that fails at <strong>Download</strong> can't be tried again, and each try saves the settings as they are then as a new restore point. The device keeps the two newest, so a second try loses the one from before the update. If it fails again, <a href="../../help-and-faq/where-can-i-get-support/">ask for help</a> and send the <a href="#when-you-ask-for-help">diagnostics</a>. Contributors: <a href="../../development/software-update/#restoring-by-hand">Restoring by hand</a>.</td>
+</tr>
+<tr>
+<td>A reason that ends "Update it with the installer.", and <strong>How to update with the installer</strong></td>
+<td>This device, or this version, can't be updated from the page.</td>
+<td>Use <a href="../update-with-the-installer/">Update with the installer</a>.</td>
+</tr>
+<tr>
+<td>"Another install or update is running on this device. Wait for it to end."</td>
+<td>Someone is running the installer, or an update is still ending.</td>
+<td>Wait, then try again.</td>
+</tr>
+<tr>
+<td>"The version the last check found isn't offered any more", "That version isn't newer than the one installed", or "That isn't the version the last check found"</td>
+<td>The last check is out of date.</td>
+<td>Choose <strong>Check for updates</strong> again.</td>
+</tr>
+<tr>
+<td>"The update failed. The log below has the details."</td>
+<td>The update failed in a way the page has no words for.</td>
+<td>Open <strong>Log</strong> at the end of the page, then try again. If it fails again, <a href="../../help-and-faq/where-can-i-get-support/">ask for help</a> with the diagnostics.</td>
+</tr>
+<tr>
+<td>"The device's data comes from a newer version than that one, so it wasn't installed."</td>
+<td>The version on offer is older than the one that last changed the device's data.</td>
+<td>Wait for a newer version and choose <strong>Check for updates</strong> again, or use <a href="../update-with-the-installer/">Update with the installer</a>.</td>
+</tr>
+<tr>
+<td>No <strong>Try again</strong> under a failed update</td>
+<td>Trying the same version again would fail the same way.</td>
+<td>Do what the reason says.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="the-page-says-the-device-is-updating-for-more-than-an-hour">The page says the device is updating for more than an hour<a class="headerlink" href="#the-page-says-the-device-is-updating-for-more-than-an-hour" title="Permanent link">&para;</a></h3>
+<p>While the device switches, a page that can't reach it says that the Traffic Monitor is updating and tries again every 30 seconds. If you still see that page after an hour, restart the device from Cockpit:</p>
+<ol>
+<li>Open <a href="../../use/system-admin/#cockpit">Cockpit</a> at <code>http://&lt;device&gt;:9090/</code>, with the name or address you use for the home page.</li>
+<li>Log in with your Raspberry Pi user account.</li>
+<li>Restart the device: on the <strong>Overview</strong> page, choose <strong>Reboot</strong>.</li>
+</ol>
+<p>The update finishes when the device starts.</p>
+<h2 id="history">History<a class="headerlink" href="#history" title="Permanent link">&para;</a></h2>
+<p><strong>History</strong>, near the end of the page, lists the updates the page has run, newest first. Each row shows the versions it went between, such as 0.8.0 → 0.8.1, how it ended (such as "Updated" or "Stopped before it finished"), and when. The page lists the newest 20, and the device keeps 50. The history starts with the version that brought the Software update page; updates from before it, and updates with the installer, aren't in it.</p>
+<h2 id="when-you-ask-for-help">When you ask for help<a class="headerlink" href="#when-you-ask-for-help" title="Permanent link">&para;</a></h2>
+<p>Send the diagnostics with your question: <strong>Download diagnostics</strong> on the Device page saves them, and they hold the update's state, its history, and the end of its newest log; see <a href="../../use/device-health/#download-diagnostics">Download diagnostics</a>. The <strong>Log</strong> panel at the end of the Software update page shows the end of the update's log, with <strong>Refresh</strong> and a button that copies it.</p>
   
 
 

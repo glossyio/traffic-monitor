@@ -593,14 +593,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../build-your-own-device-diy/update/" class="md-nav__link">
+      <a href="../../build-your-own-device-diy/update-with-the-installer/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Update the software
+    Update with the installer
   
 
     
@@ -750,6 +750,10 @@
   
     
     
+      
+        
+      
+        
       
         
       
@@ -937,6 +941,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../build-your-own-device-diy/update/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Update the software
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Back up the device
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../use/detection/" class="md-nav__link">
         
   
@@ -1067,10 +1127,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_11" >
         
           
-          <label class="md-nav__link" for="__nav_5_9" id="__nav_5_9_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5_11" id="__nav_5_11_label" tabindex="0">
             
   
   
@@ -1088,8 +1148,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_9">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_11">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2316,6 +2376,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#who-decides-what-a-device-installs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Who decides what a device installs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-checks-before-a-start" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2755,6 +2826,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#who-decides-what-a-device-installs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Who decides what a device installs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-checks-before-a-start" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3028,6 +3110,7 @@
 <h2 id="description-how-a-device-installs-a-new-version-without-anyone-at-a-keyboard-the-update-job-that-fetches-and-checks-a-version-tm-updates-two-phases-the-stages-and-reason-codes-the-files-and-units-involved-the-contract-a-later-version-must-honor-restoring-by-hand-and-running-an-update-on-a-bench-device">description: How a device installs a new version without anyone at a keyboard: the update job that fetches and checks a version, tm-update's two phases, the stages and reason codes, the files and units involved, the contract a later version must honor, restoring by hand, and running an update on a bench device.<a class="headerlink" href="#description-how-a-device-installs-a-new-version-without-anyone-at-a-keyboard-the-update-job-that-fetches-and-checks-a-version-tm-updates-two-phases-the-stages-and-reason-codes-the-files-and-units-involved-the-contract-a-later-version-must-honor-restoring-by-hand-and-running-an-update-on-a-bench-device" title="Permanent link">&para;</a></h2>
 <h1 id="software-update">Software update<a class="headerlink" href="#software-update" title="Permanent link">&para;</a></h1>
 <p><code>tm-update</code> installs the version it ships with onto the device it runs on. It runs as root with no terminal, and it keeps the old version running while it downloads and builds everything the new one needs. An administrator starts an update from the <strong>Software update</strong> page of the control app. The page asks GitHub what a channel offers, and when the administrator confirms, the control app starts the update job, a small root program that fetches that version, checks it, and hands over to the version's own <code>tm-update</code>. This page covers the whole chain: the job, what <code>tm-update</code> does, what both leave on a device, and the files a later version must keep reading. The page and the API behind it are described in <a href="../tm-control/#the-update-module">tm-control</a>.</p>
+<p>The person running a device reads <a href="../../build-your-own-device-diy/update/">Update the software</a> instead.</p>
 <p>The command is <a href="https://github.com/glossyio/traffic-monitor/blob/main/script/tm-update"><code>script/tm-update</code></a>, and its code is the <a href="https://github.com/glossyio/traffic-monitor/tree/main/script/tm_update"><code>tm_update</code> package</a> beside it. The package imports only Python's standard library, because the device runs it with <code>/usr/bin/python3 -EP</code> before anything of the new version is installed. It never opens <code>tmdb.sqlite</code>, and it opens the control app's database only read-only, to copy it into the restore point.</p>
 <p><code>tm-update</code> doesn't go through <code>tmsetup.sh</code>. It runs the same Ansible role itself, from the new version's own tree, with a variables file it writes. The <code>tmsetup_update_mode</code> variable switches the role into update mode. The two share one lock, so an install and an update never run at once.</p>
 <h2 id="the-update-job">The update job<a class="headerlink" href="#the-update-job" title="Permanent link">&para;</a></h2>
@@ -3202,6 +3285,32 @@
 </ul>
 <p>These requests go to the same host, with the same headers, timeout, and size cap as the others. A page of 100 commits is about 400 KB, which fits under the cap. A 429, or a 403 that carries <code>retry-after</code> or says no requests remain, is a rate limit, and the page tells the administrator how long to wait.</p>
 <p>The page's check and the job's checks use the same rules, but they look at different copies of the history. GitHub compares the installed commit with any commit it holds, and the job's mirror holds only <code>main</code>, <code>dev</code>, and the release tags. A device whose installed commit is on none of them, such as one built from a feature branch, can be offered an update that the job then refuses as <code>not_forward</code>, or on <code>stable</code> judges by version.</p>
+<h2 id="who-decides-what-a-device-installs">Who decides what a device installs<a class="headerlink" href="#who-decides-what-a-device-installs" title="Permanent link">&para;</a></h2>
+<p>On <strong>Stable</strong>, a device installs the commit that the tag of the repository's latest release names. The job refuses it unless that tag is in the job's own fetch, names that commit, and the commit is on <code>main</code>. On <strong>Development</strong>, a device installs the head of <code>dev</code> as Check saw it, and the job refuses a commit that isn't on <code>dev</code>. Nothing is signed. The rules of the repository on GitHub are what stand between a contributor's account and the code a device runs as root.</p>
+<p>Whoever can merge to <code>dev</code> decides what a device on Development runs, and whoever can publish a release on a tag on <code>main</code> decides it for Stable. The rules that GitHub enforces:</p>
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>The rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>main</code></td>
+<td>Changes come by pull request with an approval, and its history can't be rewritten. A maintainer moves it forward at a release.</td>
+</tr>
+<tr>
+<td><code>dev</code></td>
+<td>Changes come by pull request, the three required checks must pass, and the branch can't be rewritten or deleted.</td>
+</tr>
+<tr>
+<td>Release tags</td>
+<td>Only maintainers can create, move, or delete a tag.</td>
+</tr>
+</tbody>
+</table>
+<p>The repository's <a href="https://github.com/glossyio/traffic-monitor/rules">rules page</a> shows what is in force, and the release steps in <a href="https://github.com/glossyio/traffic-monitor/blob/dev/CONTRIBUTING.md#releasing">Releasing</a> include a look at it before every release.</p>
 <h2 id="the-checks-before-a-start">The checks before a start<a class="headerlink" href="#the-checks-before-a-start" title="Permanent link">&para;</a></h2>
 <p>The page lists what stands in the way of an update, beside the button that would start it. <code>GET /update</code> returns the list as <code>checks</code>, and <strong>Update</strong>, <strong>Try again</strong>, and <strong>Finish the update</strong> are disabled while a row that stops a start is there (<code>can_start</code>, and <code>can_retry</code> for the other two). The rows come from <code>modules/update/checks.py</code>, in this order. Only the rows that apply are listed:</p>
 <table>

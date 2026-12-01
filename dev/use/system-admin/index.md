@@ -63,7 +63,7 @@ sudo podman ps                                  # running containers
 
 ## Where things are
 
-The settings and data live under `/opt/traffic-monitor/`.
+The settings and data live under `/opt/traffic-monitor/`. [Back up the device](https://docs.trafficmonitor.ai/dev/use/backup/index.md) says which of them to copy and how to put them back.
 
 | Path                                    | Contents                                                                                                                                                                                                                                                                             |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

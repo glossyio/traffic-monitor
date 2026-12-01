@@ -6,6 +6,8 @@ ______________________________________________________________________
 
 `tm-update` installs the version it ships with onto the device it runs on. It runs as root with no terminal, and it keeps the old version running while it downloads and builds everything the new one needs. An administrator starts an update from the **Software update** page of the control app. The page asks GitHub what a channel offers, and when the administrator confirms, the control app starts the update job, a small root program that fetches that version, checks it, and hands over to the version's own `tm-update`. This page covers the whole chain: the job, what `tm-update` does, what both leave on a device, and the files a later version must keep reading. The page and the API behind it are described in [tm-control](https://docs.trafficmonitor.ai/dev/development/tm-control/#the-update-module).
 
+The person running a device reads [Update the software](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/update/index.md) instead.
+
 The command is [`script/tm-update`](https://github.com/glossyio/traffic-monitor/blob/main/script/tm-update), and its code is the [`tm_update` package](https://github.com/glossyio/traffic-monitor/tree/main/script/tm_update) beside it. The package imports only Python's standard library, because the device runs it with `/usr/bin/python3 -EP` before anything of the new version is installed. It never opens `tmdb.sqlite`, and it opens the control app's database only read-only, to copy it into the restore point.
 
 `tm-update` doesn't go through `tmsetup.sh`. It runs the same Ansible role itself, from the new version's own tree, with a variables file it writes. The `tmsetup_update_mode` variable switches the role into update mode. The two share one lock, so an install and an update never run at once.
@@ -125,6 +127,20 @@ When the offer is ahead of the installed version, Check also gathers what the up
 These requests go to the same host, with the same headers, timeout, and size cap as the others. A page of 100 commits is about 400 KB, which fits under the cap. A 429, or a 403 that carries `retry-after` or says no requests remain, is a rate limit, and the page tells the administrator how long to wait.
 
 The page's check and the job's checks use the same rules, but they look at different copies of the history. GitHub compares the installed commit with any commit it holds, and the job's mirror holds only `main`, `dev`, and the release tags. A device whose installed commit is on none of them, such as one built from a feature branch, can be offered an update that the job then refuses as `not_forward`, or on `stable` judges by version.
+
+## Who decides what a device installs
+
+On **Stable**, a device installs the commit that the tag of the repository's latest release names. The job refuses it unless that tag is in the job's own fetch, names that commit, and the commit is on `main`. On **Development**, a device installs the head of `dev` as Check saw it, and the job refuses a commit that isn't on `dev`. Nothing is signed. The rules of the repository on GitHub are what stand between a contributor's account and the code a device runs as root.
+
+Whoever can merge to `dev` decides what a device on Development runs, and whoever can publish a release on a tag on `main` decides it for Stable. The rules that GitHub enforces:
+
+| What         | The rule                                                                                                                       |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `main`       | Changes come by pull request with an approval, and its history can't be rewritten. A maintainer moves it forward at a release. |
+| `dev`        | Changes come by pull request, the three required checks must pass, and the branch can't be rewritten or deleted.               |
+| Release tags | Only maintainers can create, move, or delete a tag.                                                                            |
+
+The repository's [rules page](https://github.com/glossyio/traffic-monitor/rules) shows what is in force, and the release steps in [Releasing](https://github.com/glossyio/traffic-monitor/blob/dev/CONTRIBUTING.md#releasing) include a look at it before every release.
 
 ## The checks before a start
 

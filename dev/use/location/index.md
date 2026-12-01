@@ -18,7 +18,7 @@ The exact location is kept in the control app and in Node-RED's settings file, [
 
 Each place in the list shows its description, or **No description**, its mark (**In use**, **Planned**, or **Used**), its id, and its location as the database stores it. Select a place to open it. An open place shows:
 
-- **Imported from your previous settings** for a place that came from an older version's data; see [Update the software](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/update/#places-after-an-update).
+- **Imported from your previous settings** for a place that came from an older version's data; see [Update with the installer](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/update-with-the-installer/#places-after-an-update).
 - When the place was first and last used, or **Not used yet**. A used place and the place in use also show their **Time zone**, or **Not set**; see [Set the place's time zone](#set-the-places-time-zone).
 - How many events were recorded there, and between which dates.
 - Its [reference pictures](#reference-pictures), with how many there are, or **No reference picture is stored for this place.**
@@ -76,7 +76,7 @@ The page lets you pick one of the eight points, which sets the heading to the po
 
 Use true north, not magnetic north, because the two differ by several degrees in many places, and a phone's compass app can show either. A heading is optional. **Not set** records that you haven't said.
 
-A device updated from an older release has its earlier headings converted; see [Headings after an update](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/update/#headings-after-an-update).
+A device updated from an older release has its earlier headings converted; see [Headings after an update](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/update-with-the-installer/#headings-after-an-update).
 
 ## Move or turn the device
 
@@ -211,7 +211,7 @@ A reference picture is two still pictures of a camera's view, one plain and one 
 
 What is new: pictures kept on the device
 
-A kept picture is an ordinary file on the device's card. Anyone who takes the card can read it, as they can read Frigate's snapshots, and anyone with an administrator's login on the device can see it. Kept pictures are in no backup, and an [update's restore point](https://docs.trafficmonitor.ai/dev/development/software-update/#restoring-by-hand) doesn't hold them, so a reflashed card loses them. Nothing uploads them, and they are in no database or download of the database.
+A kept picture is an ordinary file on the device's card. Anyone who takes the card can read it, as they can read Frigate's snapshots, and anyone with an administrator's login on the device can see it. Kept pictures are in no [backup](https://docs.trafficmonitor.ai/dev/use/backup/index.md), and an [update's restore point](https://docs.trafficmonitor.ai/dev/development/software-update/#restoring-by-hand) doesn't hold them, so a reflashed card loses them. Nothing uploads them, and they are in no database or download of the database.
 
 The newest picture is first. Each one shows its time and camera, why it was taken, and both views, one above the other, each as wide as the panel so that you can see who is in them. They are never shrunk to thumbnails, because this list is where you decide what to delete.
 

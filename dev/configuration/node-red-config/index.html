@@ -593,14 +593,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../build-your-own-device-diy/update/" class="md-nav__link">
+      <a href="../../build-your-own-device-diy/update-with-the-installer/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Update the software
+    Update with the installer
   
 
     
@@ -750,6 +750,10 @@
   
     
     
+      
+        
+      
+        
       
         
       
@@ -937,6 +941,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../build-your-own-device-diy/update/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Update the software
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Back up the device
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../use/detection/" class="md-nav__link">
         
   
@@ -1067,10 +1127,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_11" >
         
           
-          <label class="md-nav__link" for="__nav_5_9" id="__nav_5_9_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5_11" id="__nav_5_11_label" tabindex="0">
             
   
   
@@ -1088,8 +1148,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_9">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_11">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2846,7 +2906,7 @@
 <li><strong><code>lat</code> and <code>lon</code> both emptied</strong>, when the place in use has a location, are put back too, because a place's location can be corrected but not removed. To keep the location out of the database, choose <strong>No location stored</strong> as the <a href="../../use/location/#choose-the-precision">precision</a>.</li>
 <li><strong>A <code>lat</code> or <code>lon</code> that isn't a number in range</strong>, such as one with a typo, stays in the file as you typed it. New deployments store no location until you fix it, and the Status page's Location check names the key.</li>
 </ul>
-<p>On a device upgraded from a release that recorded coordinates, the update leaves <code>survey_id</code> empty, and the control app fills it in the first time it's opened after Node-RED has started; see <a href="../../build-your-own-device-diy/update/#places-after-an-update">Places after an update</a>.</p>
+<p>On a device upgraded from a release that recorded coordinates, the update leaves <code>survey_id</code> empty, and the control app fills it in the first time it's opened after Node-RED has started; see <a href="../../build-your-own-device-diy/update-with-the-installer/#places-after-an-update">Places after an update</a>.</p>
 <h2 id="sensorscameras">sensors.cameras<a class="headerlink" href="#sensorscameras" title="Permanent link">&para;</a></h2>
 <p>One entry per camera. The control app's <a href="../../use/cameras/">Cameras page</a> edits them. The entry's name is the camera's name in the database and in everything the device shares. <code>frigate_camera</code> says which Frigate camera the entry is; without it, the entry's name is also the camera's name in Frigate. The default camera is <code>picam_h265</code>. Events from a Frigate camera that no entry points at, or from a disabled camera, aren't recorded. If two entries point at the same Frigate camera, the first one in the file is used and the other is logged as an error.</p>
 <p>To rename a camera in Frigate, rename it in Frigate's config and choose <strong>Save &amp; Restart</strong>. Frigate uses a new camera name only after it restarts, so <strong>Save</strong> alone changes nothing yet. Then open the control app's <a href="../../use/cameras/#after-renaming-a-camera-in-frigate">Cameras page</a> and point the camera's entry at the new name. The entry keeps its name, so the camera's data carries on under the same name. Until the entry points at the new name, that camera's events aren't recorded, and the Status page's <strong>Cameras in config.yml</strong> check shows an error.</p>

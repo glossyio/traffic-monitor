@@ -593,14 +593,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../build-your-own-device-diy/update/" class="md-nav__link">
+      <a href="../../build-your-own-device-diy/update-with-the-installer/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Update the software
+    Update with the installer
   
 
     
@@ -750,6 +750,10 @@
   
     
     
+      
+        
+      
+        
       
         
       
@@ -937,6 +941,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../build-your-own-device-diy/update/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Update the software
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Back up the device
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../use/detection/" class="md-nav__link">
         
   
@@ -1067,10 +1127,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_11" >
         
           
-          <label class="md-nav__link" for="__nav_5_9" id="__nav_5_9_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5_11" id="__nav_5_11_label" tabindex="0">
             
   
   
@@ -1088,8 +1148,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_9">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_11">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2761,7 +2821,7 @@
 <p class="admonition-title">Older exports have <code>bearing</code></p>
 <p>Before this release the table had a <code>bearing</code> column instead of <code>heading_deg</code>. It held one of eight compass points, and older closed rows can hold <code>null</code> or <code>undefined</code> there. The upgrade writes each row's <code>heading_deg</code> as the centre of its point, from the <a href="../../configuration/node-red-config/#if-your-file-still-says-bearing">table of centres</a>, and leaves it empty when the row had no point. It then removes <code>bearing</code> from the database. A copy made before the upgrade, or an export from an older device, keeps <code>bearing</code>, so a query that reads an older copy has to convert the point. A converted heading is only as exact as the point it came from: a sensor that was recorded as facing <code>n</code> reads 0, even if it really faced a little to one side.</p>
 </div>
-<p>The database holds shareable data only, so the exact location is never written to it. A database upgraded from a release that stored exact coordinates holds rounded ones. When Node-RED first starts after the upgrade, the database migration copies the database to <code>db/backup/tmdb-v&lt;N&gt;-&lt;time&gt;.sqlite</code> in the <code>node-red-tm</code> directory, where N is the schema version the device was on before, and that copy holds the exact rows. A device upgrading from a release (0.7.1 or earlier) has <code>tmdb-v0-…</code>, and a device that already ran a development build with the first schema version has <code>tmdb-v1-…</code>. The copy is kept until the next schema change succeeds. You can delete it sooner, once the control app has read the past places from it; see <a href="../../build-your-own-device-diy/update/#places-after-an-update">Places after an update</a>. The first upgrade from a release copies the whole database, so it needs free space of about 1.2 times the database's size. If the disk was too full for the copy, it was skipped and the exact coordinates are gone.</p>
+<p>The database holds shareable data only, so the exact location is never written to it. A database upgraded from a release that stored exact coordinates holds rounded ones. When Node-RED first starts after the upgrade, the database migration copies the database to <code>db/backup/tmdb-v&lt;N&gt;-&lt;time&gt;.sqlite</code> in the <code>node-red-tm</code> directory, where N is the schema version the device was on before, and that copy holds the exact rows. A device upgrading from a release (0.7.1 or earlier) has <code>tmdb-v0-…</code>, and a device that already ran a development build with the first schema version has <code>tmdb-v1-…</code>. The copy is kept until the next schema change succeeds. You can delete it sooner, once the control app has read the past places from it; see <a href="../../build-your-own-device-diy/update-with-the-installer/#places-after-an-update">Places after an update</a>. The first upgrade from a release copies the whole database, so it needs free space of about 1.2 times the database's size. If the disk was too full for the copy, it was skipped and the exact coordinates are gone.</p>
 <h3 id="comments">comments<a class="headerlink" href="#comments" title="Permanent link">&para;</a></h3>
 <p>Free-text notes an operator adds on the <a href="../../ui/database/">Data export</a> page, for example "threshold lowered to 0.4" or "road work on the north side", so that whoever analyzes the data later knows what changed and when.</p>
 <table>

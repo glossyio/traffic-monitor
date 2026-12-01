@@ -593,14 +593,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../build-your-own-device-diy/update/" class="md-nav__link">
+      <a href="../../build-your-own-device-diy/update-with-the-installer/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Update the software
+    Update with the installer
   
 
     
@@ -750,6 +750,10 @@
   
     
     
+      
+        
+      
+        
       
         
       
@@ -937,6 +941,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../build-your-own-device-diy/update/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Update the software
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Back up the device
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../use/detection/" class="md-nav__link">
         
   
@@ -1067,10 +1127,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_11" >
         
           
-          <label class="md-nav__link" for="__nav_5_9" id="__nav_5_9_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5_11" id="__nav_5_11_label" tabindex="0">
             
   
   
@@ -1088,8 +1148,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_9">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_11">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2447,7 +2507,7 @@
   
   <h1 id="installer-options">Installer options<a class="headerlink" href="#installer-options" title="Permanent link">&para;</a></h1>
 <p class="tm-description">Flags and tags for tmsetup.sh, the Traffic Monitor installer, including what -f overwrites and how to rerun one component.</p>
-<p><code>script/tmsetup.sh</code> in the repository installs and updates the Traffic Monitor. Run it from the device, or from another computer with <code>-H</code>. <a href="../../software-installation/">Install the software</a> and <a href="../../build-your-own-device-diy/update/">Update the software</a> show the usual runs.</p>
+<p><code>script/tmsetup.sh</code> in the repository installs and updates the Traffic Monitor. Run it from the device, or from another computer with <code>-H</code>. <a href="../../software-installation/">Install the software</a> and <a href="../../build-your-own-device-diy/update-with-the-installer/">Update with the installer</a> show the usual runs.</p>
 <div class="highlight"><pre><span></span><code>bash<span class="w"> </span>traffic-monitor/script/tmsetup.sh<span class="w"> </span><span class="o">[</span>flags<span class="o">]</span>
 </code></pre></div>
 <h2 id="flags">Flags<a class="headerlink" href="#flags" title="Permanent link">&para;</a></h2>
@@ -2550,6 +2610,7 @@
 </table>
 <h2 id="tags">Tags<a class="headerlink" href="#tags" title="Permanent link">&para;</a></h2>
 <p>Each tag reruns one part of the install. Without <code>-t</code>, everything runs. The pod, the reverse proxy, and the control app that checks every login have to change together, so the <code>podman</code>, <code>frigate</code>, <code>node-red-tm</code>, <code>go2rtc</code>, <code>revproxy</code>, and <code>tm-control</code> tags each update all three.</p>
+<p>On a device that was updated from the control app's Software update page, read <a href="../../build-your-own-device-diy/update-with-the-installer/#update-one-component">Update one component</a> before you run a tag.</p>
 <table>
 <thead>
 <tr>

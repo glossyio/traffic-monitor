@@ -1,6 +1,6 @@
 # Installer options
 
-`script/tmsetup.sh` in the repository installs and updates the Traffic Monitor. Run it from the device, or from another computer with `-H`. [Install the software](https://docs.trafficmonitor.ai/dev/software-installation/index.md) and [Update the software](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/update/index.md) show the usual runs.
+`script/tmsetup.sh` in the repository installs and updates the Traffic Monitor. Run it from the device, or from another computer with `-H`. [Install the software](https://docs.trafficmonitor.ai/dev/software-installation/index.md) and [Update with the installer](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/update-with-the-installer/index.md) show the usual runs.
 
 ```
 bash traffic-monitor/script/tmsetup.sh [flags]
@@ -38,6 +38,8 @@ Remote runs:
 ## Tags
 
 Each tag reruns one part of the install. Without `-t`, everything runs. The pod, the reverse proxy, and the control app that checks every login have to change together, so the `podman`, `frigate`, `node-red-tm`, `go2rtc`, `revproxy`, and `tm-control` tags each update all three.
+
+On a device that was updated from the control app's Software update page, read [Update one component](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/update-with-the-installer/#update-one-component) before you run a tag.
 
 | Tag                | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

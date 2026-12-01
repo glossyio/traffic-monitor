@@ -137,87 +137,6 @@ A Traffic Monitor is a Raspberry Pi 5, a camera, an optional radar and AI accele
 
 Then continue with [Choose a site and mount](https://docs.trafficmonitor.ai/dev/deployment-and-mounting-guide/index.md) and [First-time setup](https://docs.trafficmonitor.ai/dev/setup-guide/index.md).
 
-# Assembly
-
-These steps assume the [parts list](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/recommended-hardware/index.md) and the 3D-printed enclosure. Each numbered step matches a numbered photo.
-
-Full set of Traffic Monitor parts ready for assembly
-
-Steps 1 to 34 assemble the Raspberry Pi 5, Camera Module 3, AI accelerator (Coral TPU HAT or AI HAT+), and radar. Steps 35 to 51 add the optional air quality sensor.
-
-## Core parts
-
-1. Lay out all your parts and screws
-1. Lay out all your parts and screws (double-check)
-1. M3×12 mm screws for the camera, M3×6 mm for the radar, M3×10 mm for the carrier board
-1. Lay out all your parts and screws
-1. (Coral TPU M.2 module and HAT pictured) Unbox the AI accelerator and the M.2 board, if separate
-1. (Coral TPU M.2 module and HAT pictured) Attach the M.2 module to the board and attach the ribbon cable
-1. Attach the active cooler to the Raspberry Pi
-1. Lay out the HAT stand-offs
-1. Attach the stand-offs to the board (bottom-HAT version shown)
-1. Plug in the PCIe ribbon cable. *Match the triangle marks on the ribbon cable, the Raspberry Pi, and the HAT.*
-1. Attach the HAT to the Raspberry Pi (bottom HAT shown, for the Coral TPU)
-1. Locate the Raspberry Pi carrier plate
-1. Turn the carrier plate so the built-in stand-offs point down
-1. Mount the Raspberry Pi and HAT to the carrier plate
-1. Bottom of the carrier plate
-1. Locate the radar and its mounting board
-1. Attach the radar to the mounting board with M3×6 mm screws, with the antenna (the white and gold areas) at the bottom and the micro-USB plug near the camera cut-out
-1. Locate the camera, camera mounts, and camera ribbon cable
-1. If the camera came with a white ribbon cable, remove it. It doesn't fit the Raspberry Pi 5.
-1. Attach the Raspberry Pi 5 camera ribbon cable to the camera
-1. Slide the camera into the first camera mounting plate
-1. Snap on the other camera mounting plate so all the holes and pins align
-1. The camera mount stand-offs are on the back, and the first plate sits flush with the end of the stand-offs
-1. Locate the main mounting board and the assembled camera mount
-1. Locate four M3×12 mm screws for the camera
-1. (Pictures continue below) Mount the camera in either of the camera mount holes
-1. Radar and camera mounted, from the front
-1. Pass the camera ribbon cable through the camera mounting hole to the back
-1. Front view with the camera ribbon cable through the back
-1. Locate the main mounting board, the carrier plate, and the M3×10 mm screws
-1. Attach the carrier board to the main board
-1. Front view with the carrier board attached
-1. Plug the camera ribbon cable into either of the Raspberry Pi 5 camera connectors
-1. Place the main mounting board into the enclosure, with the radar and camera at the top facing forward, and secure it with M3×10 mm screws in the four corners
-
-## Air quality sensor
-
-35. Locate the Enviro+ board and the particulate matter (PM) sensor
-01. Unpack both
-01. Attach the Enviro+ board to the PM sensor
-01. Back of the Enviro+ board
-01. Locate the GPIO ribbon cable
-01. Attach the ribbon cable to the Enviro+ board with the wires going down and the notch on top
-01. Place the PM sensor in its slot, pushed fully onto the pins in the bottom of the enclosure
-01. The PM sensor from below
-01. Slip the Enviro+ board into the air quality carrier board
-01. Line up the pins on the bottom of the carrier board with the Enviro+ board. It may be snug.
-01. Gently place the carrier board into the alignment slots in the enclosure
-01. There should be almost no gap between the carrier board and the enclosure
-01. Fold the ribbon cable up and tuck the PM sensor cable on top of the PM sensor
-01. Slide the air quality shroud into its slots so you can see the screw inserts, and secure it with M3×8 mm screws
-01. Front of the assembled sensor
-01. Top of the assembled sensor
-01. The assembled sensor from outside the enclosure
-
-### Attach the GPIO ribbon cable
-
-Attach the ribbon cable to the Raspberry Pi's GPIO pins with the notch on top.
-
-Attach the ribbon cable with the notch toward the outside of the Raspberry Pi
-
-- Pre-fold the cable so it lies flat when the case is closed.
-- The connector is tight on the pins and close to the cooler's heatsink. Work it down a few millimeters at a time, side to side, until it's fully seated.
-- To remove it, unplug the Raspberry Pi first. Slide a flat-head screwdriver between the connector and the plastic header and work the connector off a few millimeters at a time, taking care not to short the pins.
-
-## Ready to deploy
-
-Close the case. Next, [install the software](https://docs.trafficmonitor.ai/dev/software-installation/index.md).
-
-Traffic Monitors ready to count
-
 ______________________________________________________________________
 
 ## description: The parts for a Traffic Monitor: Raspberry Pi 5, camera, AI accelerator, radar, enclosure, power, and the optional air quality sensor.
@@ -310,18 +229,105 @@ The [Enviro+](https://www.pishop.us/product/enviro-for-raspberry-pi/) board with
 - **Print it.** The 3D-printable enclosure is open source at [greendormer/tm-enclosure-3d](https://github.com/greendormer/tm-enclosure-3d), with a parts list.
 - **Adapt a junction box.** A waterproof electrical box of about 9 × 7 × 4 inches, such as the [TICONN IP67 ABS enclosure](https://www.amazon.com/gp/product/B0B87X944Z), holds the parts, the camera, and the radar with some modification.
 
-# Update the software
+# Assembly
+
+These steps assume the [parts list](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/recommended-hardware/index.md) and the 3D-printed enclosure. Each numbered step matches a numbered photo.
+
+Full set of Traffic Monitor parts ready for assembly
+
+Steps 1 to 34 assemble the Raspberry Pi 5, Camera Module 3, AI accelerator (Coral TPU HAT or AI HAT+), and radar. Steps 35 to 51 add the optional air quality sensor.
+
+## Core parts
+
+1. Lay out all your parts and screws
+1. Lay out all your parts and screws (double-check)
+1. M3×12 mm screws for the camera, M3×6 mm for the radar, M3×10 mm for the carrier board
+1. Lay out all your parts and screws
+1. (Coral TPU M.2 module and HAT pictured) Unbox the AI accelerator and the M.2 board, if separate
+1. (Coral TPU M.2 module and HAT pictured) Attach the M.2 module to the board and attach the ribbon cable
+1. Attach the active cooler to the Raspberry Pi
+1. Lay out the HAT stand-offs
+1. Attach the stand-offs to the board (bottom-HAT version shown)
+1. Plug in the PCIe ribbon cable. *Match the triangle marks on the ribbon cable, the Raspberry Pi, and the HAT.*
+1. Attach the HAT to the Raspberry Pi (bottom HAT shown, for the Coral TPU)
+1. Locate the Raspberry Pi carrier plate
+1. Turn the carrier plate so the built-in stand-offs point down
+1. Mount the Raspberry Pi and HAT to the carrier plate
+1. Bottom of the carrier plate
+1. Locate the radar and its mounting board
+1. Attach the radar to the mounting board with M3×6 mm screws, with the antenna (the white and gold areas) at the bottom and the micro-USB plug near the camera cut-out
+1. Locate the camera, camera mounts, and camera ribbon cable
+1. If the camera came with a white ribbon cable, remove it. It doesn't fit the Raspberry Pi 5.
+1. Attach the Raspberry Pi 5 camera ribbon cable to the camera
+1. Slide the camera into the first camera mounting plate
+1. Snap on the other camera mounting plate so all the holes and pins align
+1. The camera mount stand-offs are on the back, and the first plate sits flush with the end of the stand-offs
+1. Locate the main mounting board and the assembled camera mount
+1. Locate four M3×12 mm screws for the camera
+1. (Pictures continue below) Mount the camera in either of the camera mount holes
+1. Radar and camera mounted, from the front
+1. Pass the camera ribbon cable through the camera mounting hole to the back
+1. Front view with the camera ribbon cable through the back
+1. Locate the main mounting board, the carrier plate, and the M3×10 mm screws
+1. Attach the carrier board to the main board
+1. Front view with the carrier board attached
+1. Plug the camera ribbon cable into either of the Raspberry Pi 5 camera connectors
+1. Place the main mounting board into the enclosure, with the radar and camera at the top facing forward, and secure it with M3×10 mm screws in the four corners
+
+## Air quality sensor
+
+35. Locate the Enviro+ board and the particulate matter (PM) sensor
+01. Unpack both
+01. Attach the Enviro+ board to the PM sensor
+01. Back of the Enviro+ board
+01. Locate the GPIO ribbon cable
+01. Attach the ribbon cable to the Enviro+ board with the wires going down and the notch on top
+01. Place the PM sensor in its slot, pushed fully onto the pins in the bottom of the enclosure
+01. The PM sensor from below
+01. Slip the Enviro+ board into the air quality carrier board
+01. Line up the pins on the bottom of the carrier board with the Enviro+ board. It may be snug.
+01. Gently place the carrier board into the alignment slots in the enclosure
+01. There should be almost no gap between the carrier board and the enclosure
+01. Fold the ribbon cable up and tuck the PM sensor cable on top of the PM sensor
+01. Slide the air quality shroud into its slots so you can see the screw inserts, and secure it with M3×8 mm screws
+01. Front of the assembled sensor
+01. Top of the assembled sensor
+01. The assembled sensor from outside the enclosure
+
+### Attach the GPIO ribbon cable
+
+Attach the ribbon cable to the Raspberry Pi's GPIO pins with the notch on top.
+
+Attach the ribbon cable with the notch toward the outside of the Raspberry Pi
+
+- Pre-fold the cable so it lies flat when the case is closed.
+- The connector is tight on the pins and close to the cooler's heatsink. Work it down a few millimeters at a time, side to side, until it's fully seated.
+- To remove it, unplug the Raspberry Pi first. Slide a flat-head screwdriver between the connector and the plastic header and work the connector off a few millimeters at a time, taking care not to short the pins.
+
+## Ready to deploy
+
+Close the case. Next, [install the software](https://docs.trafficmonitor.ai/dev/software-installation/index.md).
+
+Traffic Monitors ready to count
+
+# Update with the installer
 
 An update reruns the installer from a newer copy of the repository. Your data and your settings stay; the containers are rebuilt.
 
-Update from the control app
+Most devices update from the control app's **Software update** page; see [Update the software](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/update/index.md). Use the installer's steps below for:
 
-An administrator can also update from the control app's **Software update** page: **Check for updates** asks GitHub for the newest version of the device's channel, and shows what it brings: a release's notes, or, on the Development channel, the pull requests merged since the installed version. The page also lists what could stop an update, such as too little free storage or a restart that is waiting, and keeps a history of the updates it ran. The update button, **Update to** that version, downloads, builds, and installs it, with the device keeping the old version running until the switch. The update saves the settings as a restore point, but not the counted data, so [download a copy of the database](https://docs.trafficmonitor.ai/dev/use/sharing/#download-your-data) first. It can't install a version that needs the installer, and it can't update a device with the Plate Recognizer add-on or one with a detector that needs a driver; for those it says so and points here. The steps below always work, except while such an update is running: the installer then stops and asks you to wait.
+- a device on a version before 0.8.0, which has no Software update page (after this one update, later ones can use the page)
+- a device with the Plate Recognizer add-on
+- a device whose detector needs a driver
+- a release whose notes say it needs the installer
+- a device installed from a branch or a changed copy of the repository
+- several devices at once, from a computer
+- a device whose control app doesn't start
 
 ## Before you update
 
 - Read the [release notes](https://github.com/glossyio/traffic-monitor/releases). A release that needs a fresh image says so.
-- Download a copy of the database from the [Data export](https://docs.trafficmonitor.ai/dev/ui/database/#download-the-database) page.
+- Download a copy of the database. On a version before 0.8.0, use the [Data export](https://docs.trafficmonitor.ai/dev/ui/database/#download-the-database) page; on 0.8.0 or later, [Back up the device](https://docs.trafficmonitor.ai/dev/use/backup/index.md) describes the ways.
 - Make sure the device has an internet connection. The update downloads packages and rebuilds the container images. Rebuilding Frigate's image compiles ffmpeg on the device, which can take about 20 minutes.
 
 ## Update
@@ -335,6 +341,8 @@ bash script/tmsetup.sh
 ```
 
 Run the whole installer rather than a single tag, because one version's changes can span several components.
+
+While an update from the Software update page is running, the installer stops at once and asks you to wait.
 
 Restart when the installer asks. When the services come back, the Node-RED service applies any database schema changes before it opens the database. [Schema versions](https://docs.trafficmonitor.ai/dev/data-and-payloads/data-overview/#schema-versions) describes the copy it saves first.
 
@@ -361,7 +369,7 @@ Change each named setting to match the [default Frigate config](https://github.c
 
 **A file that is a symbolic link, or a YAML error (`ERROR`).** The installer refuses to change a `config.yml` or env file that is a symbolic link, and stops. Replace the link with the file itself, then run the installer again. A YAML error in Node-RED's `config.yml` also stops the installer, as one in Frigate's does. Fix the error in `/opt/traffic-monitor/node-red-tm/config/config.yml`, then run the installer again.
 
-A Frigate configuration from a backup may lack the camera stream login and the proxy settings. After you restore one, run `bash script/tmsetup.sh -t frigate` to add them.
+A Frigate `config.yml` that you saved and put back may lack the camera stream login and the proxy settings. [Put a copy back](https://docs.trafficmonitor.ai/dev/use/backup/#put-a-copy-back) has the command that adds them.
 
 Port 1883 accepts MQTT connections only from the device itself unless the broker has a login. If a display board, Home Assistant, or another device on your network reads MQTT from this device, give the broker a login and give it to that device; see [Connect from other devices](https://docs.trafficmonitor.ai/dev/data-and-payloads/integrations/#connect-from-other-devices).
 
@@ -406,7 +414,7 @@ A dashboard or script that read `bearing`, from the database or from ThingsBoard
 
 A device that was already uploading to ThingsBoard keeps uploading after an update, with the location as the database stores it: about 1 km unless you changed the precision. The exact location stops until an administrator turns it on. Open the control app's [Sharing page](https://docs.trafficmonitor.ai/dev/use/sharing/index.md), check the choices, and choose **I've reviewed this** or **Save**; until then the Status page shows **Review sharing**. A device that doesn't upload isn't affected. An old placeholder server address in `config.yml` (`tb.server.com`) changes to Traffic Monitor's server, and only while the upload is off.
 
-The upload of the device's settings to ThingsBoard, and the Backup & Restore section of the legacy dashboard, are removed while they are reworked.
+The device doesn't upload its settings files, and the legacy dashboard has no Backup & Restore section. To keep a copy of your settings, see [Back up the device](https://docs.trafficmonitor.ai/dev/use/backup/index.md).
 
 ## What an update changes
 
@@ -423,6 +431,10 @@ Each installer tag reruns one component, plus anything that has to change with i
 ```
 bash script/tmsetup.sh -t node-red-tm
 ```
+
+After an update from the Software update page
+
+A tag installs its component from the folder you run it from, and the tags that [Tags](https://docs.trafficmonitor.ai/dev/reference/tmsetup/#tags) says change together install the control app from there too. An update from the Software update page doesn't change that folder, so afterwards the folder holds an older version than the device runs, and a tag run from it puts the older version's files back. Compare the two first: the line under the Software update page's title gives the installed commit, and `git rev-parse --short=7 HEAD` in the folder gives the folder's. If they differ, update the folder and rerun the whole installer, as under [Update](#update), before you run a tag.
 
 [Installer options](https://docs.trafficmonitor.ai/dev/reference/tmsetup/index.md) lists the tags and flags.
 
@@ -702,6 +714,223 @@ Work down the list:
 1. **Counts but no speeds.** The radar must be `enabled: true` and named in the camera's `camera_radar`, `zone_radar` must cover the road, and the radar must have been plugged in when the software was installed. If you added it later, rerun `bash traffic-monitor/script/tmsetup.sh -t node-red-tm`.
 1. **Still nothing.** Look at the logs in [System administration](https://docs.trafficmonitor.ai/dev/use/system-admin/index.md), then ask in the [chat](https://docs.trafficmonitor.ai/dev/help-and-faq/where-can-i-get-support/index.md).
 # Use the device
+
+# Update the software
+
+An administrator updates the Traffic Monitor software from the control app's **Software update** page. Viewers don't have the page; [While an update runs](https://docs.trafficmonitor.ai/dev/use/control-app/#while-an-update-runs) says what they see. The device downloads and builds the new version while the old one keeps counting, and switches to the new version at the end.
+
+A device on a version before 0.8.0
+
+A device on a version before 0.8.0 has no Software update page, so an administrator finds no **Software update** in the menu. Update such a device once with the installer, as [Update with the installer](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/update-with-the-installer/index.md) describes; later updates can use the page. That page also covers the other cases the Software update page sends you to the installer for, such as a device with the Plate Recognizer add-on.
+
+## Before you update
+
+- Read the release's notes. Once a check finds a release, the page shows them under **Release notes**, with a link to the whole release on GitHub.
+- Save a copy of the database, as [Back up the device](https://docs.trafficmonitor.ai/dev/use/backup/index.md) describes. The update saves the settings as a restore point, but not the counted data.
+- Keep the device connected to the internet until the switch. It downloads the new version and everything the version needs before it changes anything.
+- Allow the time. In the page's words, downloading and building the new version can take half an hour. Then the device stops counting, and the page stops answering, for about 3 minutes while it switches, and longer if it restarts.
+
+## Choose a channel
+
+Open **Software update** from the menu. Under **Channel**, the channel the device is on is already chosen.
+
+| Channel                             | What it offers                                                                                                                                                                               |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Stable releases**                 | The latest release. Most devices should run this. The page shows the release's notes.                                                                                                        |
+| **Development (newest, can break)** | The newest work merged into the project, before it is released. Instead of notes, the page lists the pull requests merged since the installed version, under **Changes since this version**. |
+
+A device on Development goes back to Stable only when the next release comes out, because an update never installs an older version.
+
+## Check for updates
+
+Choose **Check for updates**. The device asks GitHub nothing until you press it, and no more than once a minute. It sends the repository's name and the installed version's commit id, and no device name, serial number, or location; [What Check sends to GitHub](https://docs.trafficmonitor.ai/dev/development/software-update/#what-check-sends-to-github) lists all of it. If GitHub can't be reached, the page says so under the button. If you check again within a minute, or GitHub is limiting requests from your network, it says how long to wait.
+
+| The page says                                                                                  | What it means                                                                                                                               |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| "Version 0.8.1 is available", or on Development, "12 changes since this version are available" | An update is available. The notes or the changes follow, then the checks below and the **Update to** button.                                |
+| "This device is up to date."                                                                   | There is nothing to install.                                                                                                                |
+| "This device is newer than the latest release."                                                | The device runs a newer version than the channel offers, such as a Development version checked against Stable. There is nothing to install. |
+| "This device can't be updated from here. Update it with the installer."                        | Use [Update with the installer](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/update-with-the-installer/index.md).           |
+
+## The checks before a start
+
+Under **Before you start**, above the button that starts an update, the page lists what could stop it. A row shown as a problem stops a start, and the button stays disabled until it is fixed. A warning doesn't stop anything.
+
+| Check                       | Stops a start                      | What to do                                                                                                                                                                                                                      |
+| --------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Update source**           | Yes                                | The device doesn't record where its updates come from, and **Check for updates** is disabled. Use [Update with the installer](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/update-with-the-installer/index.md). |
+| **Plate Recognizer add-on** | Yes                                | An update doesn't rebuild the add-on. Use [Update with the installer](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/update-with-the-installer/index.md).                                                         |
+| **Update running**          | Yes                                | Wait for it to end. While an update runs, the page shows its stages instead of the checks.                                                                                                                                      |
+| **Update cut off**          | Yes, but not **Finish the update** | An update was cut off while it switched. Finish it first; see [If an update stops](#if-an-update-stops).                                                                                                                        |
+| **Internet**                | No, a warning                      | Connect the device to the internet. The update downloads the new version first.                                                                                                                                                 |
+| **Free storage**            | Yes                                | Free some space, for example by keeping Frigate's recordings for fewer days. The update needs 8 GB plus 1.2 times the size of the database, and the row gives both numbers.                                                     |
+| **Power**                   | No, a warning                      | Do what the row says, such as checking the power supply and its cable, before a long build.                                                                                                                                     |
+| **Clock**                   | Yes, when the date is before 2026  | Set the date and time on the [Date and time page](https://docs.trafficmonitor.ai/dev/use/device-health/#the-date-and-time-page). A clock with no time source is only a warning.                                                 |
+| **Restart waiting**         | Yes                                | Restart the device with **Reboot the device** on the [Device page](https://docs.trafficmonitor.ai/dev/use/device-health/#reboot-or-shut-down), then come back.                                                                  |
+| **Installed files changed** | No, a warning                      | Files of the installed version were changed by hand. An update replaces them.                                                                                                                                                   |
+
+The first four rows and **Installed files changed** show only when they apply. When there is an update to start, the other five always show; otherwise only the ones that need a look do. A check the device can't make says so and stops nothing. A clear list isn't a promise: the update checks again by itself when it starts, and if it stops, the page says why.
+
+## Start the update
+
+Choose the button that names the update: the version, such as **Update to 0.8.1**, or on Development the commit, such as **Update to commit 2da617a**. The page asks first and says how long it takes; choose **Start the update**. The page then lists the update's stages as it goes through them:
+
+| Stage             | What the device does                                                                                                        |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| **Download**      | Downloads the new version from GitHub.                                                                                      |
+| **Check**         | Checks that it is the version the check found, and that it can be installed on this device.                                 |
+| **Prepare**       | Downloads what the new version needs, and tries its changes to the settings.                                                |
+| **Build**         | Builds the new version's apps.                                                                                              |
+| **Restore point** | Saves the settings.                                                                                                         |
+| **Switch**        | Stops the apps, installs the new version, and starts it. The device stops counting and stops answering for about 3 minutes. |
+| **Restart**       | Restarts the device, only when the new version needs it.                                                                    |
+| **Verify**        | Waits for the new version to answer.                                                                                        |
+| **Clean up**      | Removes what the update no longer needs.                                                                                    |
+
+You can close this page. The update carries on. Nothing in use changes before **Switch**: until then the device runs and counts with the old version.
+
+Everyone signed in sees a line about the update on the home page, and the pages that can't reach the device during the switch say that it is updating and try again by themselves; see [While an update runs](https://docs.trafficmonitor.ai/dev/use/control-app/#while-an-update-runs), and the **Software update** row on the [Status page](https://docs.trafficmonitor.ai/dev/use/device-health/#the-status-page).
+
+When the update is done, the page says "Updated to 0.8.1" and that the settings from before are saved on the device as a restore point. If you had the page open during the update, choose **Reload** to get the new version's page.
+
+## If an update stops
+
+Under **Last update**, the page says how the last update ended and, when it stopped, shows its stages. A start that the device refused shows above it, under **The update didn't start**. **Try again** starts the same version again, after asking. When a check stops it, the button is disabled and the check shows above it. Find the words on your screen in the first column:
+
+| The page shows                                                                                                                                                                                 | What it means                                                                                                                                                                                                           | What to do                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A reason that says "nothing was changed", or that ends "then try again", and **Try again**                                                                                                     | The update stopped before the switch. The device still runs the old version.                                                                                                                                            | Do what the reason says, such as connecting the device, freeing space, or restarting it. Where it says "The log below has the details", open **Log** at the end of the page. Then choose **Try again**.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| "The update stopped before it finished (a restart or a power cut)."                                                                                                                            | A restart or a power cut stopped the update. With "Nothing was changed.", it stopped before the switch and the device runs the old version. Without it, the switch had begun, and the device may be on the new version. | With "Nothing was changed.", choose **Try again**. Without it, look at the [Status page](https://docs.trafficmonitor.ai/dev/use/device-health/#the-status-page) first, and choose **Try again** if the device isn't working: it installs the same version again.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| "The update was cut off while it was switching." and **Finish the update**                                                                                                                     | The switch began and didn't end.                                                                                                                                                                                        | Choose **Finish the update**, or restart the device: the update finishes when it starts. No other update can start before this one is finished.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| "The update failed while it switched to the new version" or "The new version didn't answer in time after the switch", then "The device may be on the new version, so look at the Status page." | The apps were started again. The device may be on the new version.                                                                                                                                                      | Look at the [Status page](https://docs.trafficmonitor.ai/dev/use/device-health/#the-status-page). If the device isn't working, connect it to the internet and choose **Try again** once: it installs the same version again. A try that fails at **Download** can't be tried again, and each try saves the settings as they are then as a new restore point. The device keeps the two newest, so a second try loses the one from before the update. If it fails again, [ask for help](https://docs.trafficmonitor.ai/dev/help-and-faq/where-can-i-get-support/index.md) and send the [diagnostics](#when-you-ask-for-help). Contributors: [Restoring by hand](https://docs.trafficmonitor.ai/dev/development/software-update/#restoring-by-hand). |
+| A reason that ends "Update it with the installer.", and **How to update with the installer**                                                                                                   | This device, or this version, can't be updated from the page.                                                                                                                                                           | Use [Update with the installer](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/update-with-the-installer/index.md).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| "Another install or update is running on this device. Wait for it to end."                                                                                                                     | Someone is running the installer, or an update is still ending.                                                                                                                                                         | Wait, then try again.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| "The version the last check found isn't offered any more", "That version isn't newer than the one installed", or "That isn't the version the last check found"                                 | The last check is out of date.                                                                                                                                                                                          | Choose **Check for updates** again.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| "The update failed. The log below has the details."                                                                                                                                            | The update failed in a way the page has no words for.                                                                                                                                                                   | Open **Log** at the end of the page, then try again. If it fails again, [ask for help](https://docs.trafficmonitor.ai/dev/help-and-faq/where-can-i-get-support/index.md) with the diagnostics.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| "The device's data comes from a newer version than that one, so it wasn't installed."                                                                                                          | The version on offer is older than the one that last changed the device's data.                                                                                                                                         | Wait for a newer version and choose **Check for updates** again, or use [Update with the installer](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/update-with-the-installer/index.md).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| No **Try again** under a failed update                                                                                                                                                         | Trying the same version again would fail the same way.                                                                                                                                                                  | Do what the reason says.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+
+### The page says the device is updating for more than an hour
+
+While the device switches, a page that can't reach it says that the Traffic Monitor is updating and tries again every 30 seconds. If you still see that page after an hour, restart the device from Cockpit:
+
+1. Open [Cockpit](https://docs.trafficmonitor.ai/dev/use/system-admin/#cockpit) at `http://<device>:9090/`, with the name or address you use for the home page.
+1. Log in with your Raspberry Pi user account.
+1. Restart the device: on the **Overview** page, choose **Reboot**.
+
+The update finishes when the device starts.
+
+## History
+
+**History**, near the end of the page, lists the updates the page has run, newest first. Each row shows the versions it went between, such as 0.8.0 → 0.8.1, how it ended (such as "Updated" or "Stopped before it finished"), and when. The page lists the newest 20, and the device keeps 50. The history starts with the version that brought the Software update page; updates from before it, and updates with the installer, aren't in it.
+
+## When you ask for help
+
+Send the diagnostics with your question: **Download diagnostics** on the Device page saves them, and they hold the update's state, its history, and the end of its newest log; see [Download diagnostics](https://docs.trafficmonitor.ai/dev/use/device-health/#download-diagnostics). The **Log** panel at the end of the Software update page shows the end of the update's log, with **Refresh** and a button that copies it.
+
+# Back up the device
+
+An update doesn't delete your data. The copies on this page are for a card that fails, or an update that goes wrong. An administrator saves the database from the control app, and the settings files with Cockpit or over SSH.
+
+## What an update saves, and what it doesn't
+
+| What                                                                                                                                                                 | Saved by an update?                                                                                                                                                                                                                                                                         |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The device's settings: the two `config.yml` files, go2rtc's settings, the env files, the accounts and places in the control app's database, and the device's secrets | Yes, as a restore point on the device. The two newest are kept. See [the restore point](https://docs.trafficmonitor.ai/dev/development/software-update/#the-restore-point) for what it holds.                                                                                               |
+| The database of counts, speeds, and readings                                                                                                                         | No. When an update changes the database's layout, the device first saves one copy of it on the device, when there is room for one, and the next such change replaces that copy. See [Schema versions](https://docs.trafficmonitor.ai/dev/data-and-payloads/data-overview/#schema-versions). |
+| Frigate's recordings and snapshots                                                                                                                                   | No                                                                                                                                                                                                                                                                                          |
+| Kept reference pictures                                                                                                                                              | No                                                                                                                                                                                                                                                                                          |
+| Frigate's detection models                                                                                                                                           | No                                                                                                                                                                                                                                                                                          |
+
+The restore point and the database's one copy are on the same card as the data, so neither helps when the card fails. Save a copy somewhere else before an update, and now and then between updates.
+
+## Save the database
+
+Use the **Download your data** card on the [Sharing page](https://docs.trafficmonitor.ai/dev/use/sharing/#download-your-data), or the **Download the database** button on the [Data export page](https://docs.trafficmonitor.ai/dev/ui/database/#download-the-database). Either saves the database to the computer or phone you're using.
+
+## Save the settings
+
+Two files hold the settings a person edits:
+
+- `/opt/traffic-monitor/node-red-tm/config/config.yml`: the device's settings, including its places and sensors.
+- `/opt/traffic-monitor/frigate/config/config.yml`: Frigate's settings, including cameras, zones, and masks.
+
+With Cockpit, open `http://<device>:9090/` and log in with the Raspberry Pi user account, as [System administration](https://docs.trafficmonitor.ai/dev/use/system-admin/#cockpit) describes. Turn on **Administrative access**, which the settings files need, open **Tools → File Browser**, go to each file's folder, and download the file.
+
+Over SSH, the files belong to the device's own account, so first copy each one to your home folder, readable by you alone. On the device:
+
+```
+sudo cat /opt/traffic-monitor/node-red-tm/config/config.yml > ~/node-red-config.yml
+sudo cat /opt/traffic-monitor/frigate/config/config.yml > ~/frigate-config.yml
+chmod 600 ~/node-red-config.yml ~/frigate-config.yml
+```
+
+Then fetch the two copies. Run this on your computer, not on the device:
+
+```
+scp <username>@<hostname>.local:node-red-config.yml .
+scp <username>@<hostname>.local:frigate-config.yml .
+```
+
+When you have them, remove the copies from the device's home folder: `rm ~/node-red-config.yml ~/frigate-config.yml`.
+
+Keep these copies private
+
+Node-RED's `config.yml` holds the device's exact location. Keep the copy where only people who should know where the device is can read it, and don't post it or attach it to a question. Frigate's `config.yml` holds a camera's login if you typed one into a stream's address. The device's own tokens and keys are not in these two files, because the device keeps them apart. After a fresh install, enter them again on their pages: the ThingsBoard token on the [Sharing page](https://docs.trafficmonitor.ai/dev/use/sharing/#set-the-access-token), the Plate Recognizer token and license key on the [Device page](https://docs.trafficmonitor.ai/dev/use/device-health/#tokens-and-keys), and the Frigate+ key on the [Detection page](https://docs.trafficmonitor.ai/dev/use/detection/#frigate-plus).
+
+## What these copies leave out
+
+- The accounts, the places and their exact locations, and the choices you made on the Sharing page are in the control app's own database. It has no download, so a new install sets them up again. An update's restore point holds a copy of that database on the device.
+- Kept pictures leave the device one at a time, from their place on the [Location page](https://docs.trafficmonitor.ai/dev/use/location/#download-one-picture).
+- The models Frigate runs are downloaded one at a time on the [Detection page](https://docs.trafficmonitor.ai/dev/use/detection/#download-a-model).
+- Frigate's recordings and snapshots are in `/opt/traffic-monitor/frigate/storage/`. Copy them from there with `sudo` if you want to keep them; they can be large.
+
+## Put a copy back
+
+Do this over SSH, on the device, with a copy you saved earlier. The command that updates Frigate's settings runs as the code owner, which the steps assume is `tmadmin`, the installer's default; use the owner you chose with `-o` if you chose another.
+
+### The database
+
+The download is a `.tar.gz` file. Unpack it on your computer, and copy the `tmdb.sqlite` inside it to the device, for example to your home folder.
+
+Put back only the plain download, the one whose file is named `tmdb.sqlite`. A copy that holds each place's exact location (`tmdb-exact-locations.sqlite`) is not for putting back: it would leave the exact locations in the device's database, and every later download of the database would carry them.
+
+Then, on the device:
+
+```
+sudo systemctl stop node-red-tm.service
+sudo rm -f /opt/traffic-monitor/node-red-tm/db/tmdb.sqlite-journal /opt/traffic-monitor/node-red-tm/db/tmdb.sqlite-wal /opt/traffic-monitor/node-red-tm/db/tmdb.sqlite-shm
+sudo cp ~/tmdb.sqlite /opt/traffic-monitor/node-red-tm/db/tmdb.sqlite
+sudo systemctl start node-red-tm.service
+```
+
+Copying over the device's file keeps its owner and permissions. The removal clears a journal that a crash may have left, which SQLite would otherwise apply to the copy.
+
+When Node-RED starts, it brings a copy from an older version up to date, as [Schema versions](https://docs.trafficmonitor.ai/dev/data-and-payloads/data-overview/#schema-versions) describes. It can't use a copy from a newer version than the device runs: it leaves that copy as it is and logs a warning. Put back a copy from this version or an older one.
+
+### The settings files
+
+Copy each file back over the device's file, then restart the service that reads it. Read the warning below the steps before you put back Node-RED's `config.yml`.
+
+```
+sudo cp ~/node-red-config.yml /opt/traffic-monitor/node-red-tm/config/config.yml
+sudo cp ~/frigate-config.yml /opt/traffic-monitor/frigate/config/config.yml
+sudo systemctl restart node-red-tm.service
+sudo systemctl restart frigate.service
+```
+
+A Frigate `config.yml` saved before the device had its stream login and proxy settings lacks them. Run this to add what is missing, then restart Frigate again:
+
+```
+sudo -u tmadmin tm-control migrate --frigate-config /opt/traffic-monitor/frigate/config/config.yml
+sudo systemctl restart frigate.service
+```
+
+The command prints `up to date` when nothing is missing.
+
+Put back Node-RED's `config.yml` only where the copy was taken
+
+The control app reads a put-back `config.yml` as a hand edit of the location. A `survey_id` that a place on the device has is a move to that place, and an id it doesn't have becomes a new place in use. A changed `lat` or `lon` is a correction of the place in use, which changes the location stored with its records already in the database. Node-RED starts new deployments as soon as the file is saved. [Edit the location by hand](https://docs.trafficmonitor.ai/dev/configuration/node-red-config/#edit-the-location-by-hand) lists each case. Put the file back when the device is at the place the copy was taken. If the device has moved or its location has been corrected since, make those changes again on the [Location page](https://docs.trafficmonitor.ai/dev/use/location/index.md) instead of putting the old file back, or copy back only the parts you need.
 
 # Cameras
 
@@ -1064,7 +1293,7 @@ It removes every account, the administrator and all viewers, and prints a new se
 
 ## While an update runs
 
-When an administrator starts an update from the **Software update** page, everyone who is signed in sees a line about it at the top of the home page: **An update to 0.8.1 is running** while it goes. Afterwards the line stays for a day after an update finishes or fails, for a day after the last step of one that stopped before it finished, and, for one that was cut off while it switched, until it is finished. An administrator's line has a **See it** button that opens the Software update page. A viewer sees the line alone. The line follows the update by itself while it runs.
+When an administrator starts an update from the **Software update** page (see [Update the software](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/update/index.md)), everyone who is signed in sees a line about it at the top of the home page: **An update to 0.8.1 is running** while it goes. Afterwards the line stays for a day after an update finishes or fails, for a day after the last step of one that stopped before it finished, and, for one that was cut off while it switched, until it is finished. An administrator's line has a **See it** button that opens the Software update page. A viewer sees the line alone. The line follows the update by itself while it runs.
 
 Near the end the device stops answering for a few minutes while it switches to the new version. The Software update page says so and keeps trying. A page that can't reach the control app at that time says **The device is updating** instead of the control app isn't answering, and opens the app again by itself when the device answers. An app that you open meanwhile shows a page that says the Traffic Monitor is updating and tries again every 30 seconds. You don't need to do anything. The page also says that if it is still there after an hour, you should open Cockpit and restart the device, which finishes the update. The device's address `/update-switching` is what tells these pages that an update is under way. It answers anyone on your network with only a yes or a no.
 
@@ -1247,7 +1476,7 @@ The checks come in groups:
 | Network         | The device's [Wi-Fi](https://docs.trafficmonitor.ai/dev/use/wifi-hotspot/index.md), in four checks. An offline device is normal, so none of them is a problem for lack of internet. See [The Network group](#the-network-group).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | Device          | Free storage (a warning under 2 GB, a problem under 512 MB), free memory (a warning under 200 MB), the processor's temperature (a warning from 80 °C, a problem from 85 °C), and the power supply: whether the Pi ran short of power or slowed itself down since it started.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | Date and time   | Whether the clock was ever set, and whether it keeps time from the internet.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| Software update | Whether an update is running or was cut off while it switched. **No update is running** passes. While one runs, the row passes and says that apps can be slow and that the device stops answering for a few minutes when it switches. A cut-off update is a problem, with a link to the **Software update** page, where **Finish the update** carries it on.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Software update | Whether an update is running or was cut off while it switched. **No update is running** passes. While one runs, the row passes and says that apps can be slow and that the device stops answering for a few minutes when it switches. A cut-off update is a problem, with a link to the **Software update** page, where **Finish the update** carries it on; see [If an update stops](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/update/#if-an-update-stops).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 ### The Network group
 
@@ -1444,7 +1673,7 @@ The exact location is kept in the control app and in Node-RED's settings file, [
 
 Each place in the list shows its description, or **No description**, its mark (**In use**, **Planned**, or **Used**), its id, and its location as the database stores it. Select a place to open it. An open place shows:
 
-- **Imported from your previous settings** for a place that came from an older version's data; see [Update the software](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/update/#places-after-an-update).
+- **Imported from your previous settings** for a place that came from an older version's data; see [Update with the installer](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/update-with-the-installer/#places-after-an-update).
 - When the place was first and last used, or **Not used yet**. A used place and the place in use also show their **Time zone**, or **Not set**; see [Set the place's time zone](#set-the-places-time-zone).
 - How many events were recorded there, and between which dates.
 - Its [reference pictures](#reference-pictures), with how many there are, or **No reference picture is stored for this place.**
@@ -1502,7 +1731,7 @@ The page lets you pick one of the eight points, which sets the heading to the po
 
 Use true north, not magnetic north, because the two differ by several degrees in many places, and a phone's compass app can show either. A heading is optional. **Not set** records that you haven't said.
 
-A device updated from an older release has its earlier headings converted; see [Headings after an update](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/update/#headings-after-an-update).
+A device updated from an older release has its earlier headings converted; see [Headings after an update](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/update-with-the-installer/#headings-after-an-update).
 
 ## Move or turn the device
 
@@ -1637,7 +1866,7 @@ A reference picture is two still pictures of a camera's view, one plain and one 
 
 What is new: pictures kept on the device
 
-A kept picture is an ordinary file on the device's card. Anyone who takes the card can read it, as they can read Frigate's snapshots, and anyone with an administrator's login on the device can see it. Kept pictures are in no backup, and an [update's restore point](https://docs.trafficmonitor.ai/dev/development/software-update/#restoring-by-hand) doesn't hold them, so a reflashed card loses them. Nothing uploads them, and they are in no database or download of the database.
+A kept picture is an ordinary file on the device's card. Anyone who takes the card can read it, as they can read Frigate's snapshots, and anyone with an administrator's login on the device can see it. Kept pictures are in no [backup](https://docs.trafficmonitor.ai/dev/use/backup/index.md), and an [update's restore point](https://docs.trafficmonitor.ai/dev/development/software-update/#restoring-by-hand) doesn't hold them, so a reflashed card loses them. Nothing uploads them, and they are in no database or download of the database.
 
 The newest picture is first. Each one shows its time and camera, why it was taken, and both views, one above the other, each as wide as the panel so that you can see who is in them. They are never shrunk to thumbnails, because this list is where you decide what to delete.
 
@@ -1905,7 +2134,7 @@ The **Sharing** check, in the Configuration group, says what is shared: **Not sh
 
 A device that already uploaded before it had these choices keeps uploading, with the location as the database stores it. The exact location stops until an administrator turns it on. The first time someone opens the Status, Location, or Sharing page, the control app adds a `sharing` block to `config.yml` that records this, with the exact location and the public map both off. Node-RED reloads its settings once when that happens. The Status page shows **Review sharing** until an administrator chooses **I've reviewed this** on the Sharing page or saves the page. Until an administrator ticks **I've read the notice** and saves the page, the Sharing check also says so.
 
-The upload of the device's settings, and the Backup & Restore section of the legacy dashboard, are removed while they are reworked.
+The device doesn't upload its settings files, and the legacy dashboard has no Backup & Restore section. To keep a copy of your settings, see [Back up the device](https://docs.trafficmonitor.ai/dev/use/backup/index.md).
 
 An old `config.yml` that still has the placeholder server `tb.server.com`, with the upload off, gets Traffic Monitor's server when the installer runs.
 
@@ -1982,7 +2211,7 @@ sudo podman ps                                  # running containers
 
 ## Where things are
 
-The settings and data live under `/opt/traffic-monitor/`.
+The settings and data live under `/opt/traffic-monitor/`. [Back up the device](https://docs.trafficmonitor.ai/dev/use/backup/index.md) says which of them to copy and how to put them back.
 
 | Path                                    | Contents                                                                                                                                                                                                                                                                             |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -2631,7 +2860,7 @@ Use the [Location page](https://docs.trafficmonitor.ai/dev/use/location/index.md
 - **`lat` and `lon` both emptied**, when the place in use has a location, are put back too, because a place's location can be corrected but not removed. To keep the location out of the database, choose **No location stored** as the [precision](https://docs.trafficmonitor.ai/dev/use/location/#choose-the-precision).
 - **A `lat` or `lon` that isn't a number in range**, such as one with a typo, stays in the file as you typed it. New deployments store no location until you fix it, and the Status page's Location check names the key.
 
-On a device upgraded from a release that recorded coordinates, the update leaves `survey_id` empty, and the control app fills it in the first time it's opened after Node-RED has started; see [Places after an update](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/update/#places-after-an-update).
+On a device upgraded from a release that recorded coordinates, the update leaves `survey_id` empty, and the control app fills it in the first time it's opened after Node-RED has started; see [Places after an update](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/update-with-the-installer/#places-after-an-update).
 
 ## sensors.cameras
 
@@ -2793,7 +3022,7 @@ Then open `rtsp://frigate:<password>@<device>:8554/picam_h265_detect`.
 
 # Installer options
 
-`script/tmsetup.sh` in the repository installs and updates the Traffic Monitor. Run it from the device, or from another computer with `-H`. [Install the software](https://docs.trafficmonitor.ai/dev/software-installation/index.md) and [Update the software](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/update/index.md) show the usual runs.
+`script/tmsetup.sh` in the repository installs and updates the Traffic Monitor. Run it from the device, or from another computer with `-H`. [Install the software](https://docs.trafficmonitor.ai/dev/software-installation/index.md) and [Update with the installer](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/update-with-the-installer/index.md) show the usual runs.
 
 ```
 bash traffic-monitor/script/tmsetup.sh [flags]
@@ -2831,6 +3060,8 @@ Remote runs:
 ## Tags
 
 Each tag reruns one part of the install. Without `-t`, everything runs. The pod, the reverse proxy, and the control app that checks every login have to change together, so the `podman`, `frigate`, `node-red-tm`, `go2rtc`, `revproxy`, and `tm-control` tags each update all three.
+
+On a device that was updated from the control app's Software update page, read [Update one component](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/update-with-the-installer/#update-one-component) before you run a tag.
 
 | Tag                | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -3064,7 +3295,7 @@ Older exports have `bearing`
 
 Before this release the table had a `bearing` column instead of `heading_deg`. It held one of eight compass points, and older closed rows can hold `null` or `undefined` there. The upgrade writes each row's `heading_deg` as the centre of its point, from the [table of centres](https://docs.trafficmonitor.ai/dev/configuration/node-red-config/#if-your-file-still-says-bearing), and leaves it empty when the row had no point. It then removes `bearing` from the database. A copy made before the upgrade, or an export from an older device, keeps `bearing`, so a query that reads an older copy has to convert the point. A converted heading is only as exact as the point it came from: a sensor that was recorded as facing `n` reads 0, even if it really faced a little to one side.
 
-The database holds shareable data only, so the exact location is never written to it. A database upgraded from a release that stored exact coordinates holds rounded ones. When Node-RED first starts after the upgrade, the database migration copies the database to `db/backup/tmdb-v<N>-<time>.sqlite` in the `node-red-tm` directory, where N is the schema version the device was on before, and that copy holds the exact rows. A device upgrading from a release (0.7.1 or earlier) has `tmdb-v0-…`, and a device that already ran a development build with the first schema version has `tmdb-v1-…`. The copy is kept until the next schema change succeeds. You can delete it sooner, once the control app has read the past places from it; see [Places after an update](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/update/#places-after-an-update). The first upgrade from a release copies the whole database, so it needs free space of about 1.2 times the database's size. If the disk was too full for the copy, it was skipped and the exact coordinates are gone.
+The database holds shareable data only, so the exact location is never written to it. A database upgraded from a release that stored exact coordinates holds rounded ones. When Node-RED first starts after the upgrade, the database migration copies the database to `db/backup/tmdb-v<N>-<time>.sqlite` in the `node-red-tm` directory, where N is the schema version the device was on before, and that copy holds the exact rows. A device upgrading from a release (0.7.1 or earlier) has `tmdb-v0-…`, and a device that already ran a development build with the first schema version has `tmdb-v1-…`. The copy is kept until the next schema change succeeds. You can delete it sooner, once the control app has read the past places from it; see [Places after an update](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/update-with-the-installer/#places-after-an-update). The first upgrade from a release copies the whole database, so it needs free space of about 1.2 times the database's size. If the disk was too full for the copy, it was skipped and the exact coordinates are gone.
 
 ### comments
 
@@ -4352,6 +4583,8 @@ ______________________________________________________________________
 
 `tm-update` installs the version it ships with onto the device it runs on. It runs as root with no terminal, and it keeps the old version running while it downloads and builds everything the new one needs. An administrator starts an update from the **Software update** page of the control app. The page asks GitHub what a channel offers, and when the administrator confirms, the control app starts the update job, a small root program that fetches that version, checks it, and hands over to the version's own `tm-update`. This page covers the whole chain: the job, what `tm-update` does, what both leave on a device, and the files a later version must keep reading. The page and the API behind it are described in [tm-control](https://docs.trafficmonitor.ai/dev/development/tm-control/#the-update-module).
 
+The person running a device reads [Update the software](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/update/index.md) instead.
+
 The command is [`script/tm-update`](https://github.com/glossyio/traffic-monitor/blob/main/script/tm-update), and its code is the [`tm_update` package](https://github.com/glossyio/traffic-monitor/tree/main/script/tm_update) beside it. The package imports only Python's standard library, because the device runs it with `/usr/bin/python3 -EP` before anything of the new version is installed. It never opens `tmdb.sqlite`, and it opens the control app's database only read-only, to copy it into the restore point.
 
 `tm-update` doesn't go through `tmsetup.sh`. It runs the same Ansible role itself, from the new version's own tree, with a variables file it writes. The `tmsetup_update_mode` variable switches the role into update mode. The two share one lock, so an install and an update never run at once.
@@ -4471,6 +4704,20 @@ When the offer is ahead of the installed version, Check also gathers what the up
 These requests go to the same host, with the same headers, timeout, and size cap as the others. A page of 100 commits is about 400 KB, which fits under the cap. A 429, or a 403 that carries `retry-after` or says no requests remain, is a rate limit, and the page tells the administrator how long to wait.
 
 The page's check and the job's checks use the same rules, but they look at different copies of the history. GitHub compares the installed commit with any commit it holds, and the job's mirror holds only `main`, `dev`, and the release tags. A device whose installed commit is on none of them, such as one built from a feature branch, can be offered an update that the job then refuses as `not_forward`, or on `stable` judges by version.
+
+## Who decides what a device installs
+
+On **Stable**, a device installs the commit that the tag of the repository's latest release names. The job refuses it unless that tag is in the job's own fetch, names that commit, and the commit is on `main`. On **Development**, a device installs the head of `dev` as Check saw it, and the job refuses a commit that isn't on `dev`. Nothing is signed. The rules of the repository on GitHub are what stand between a contributor's account and the code a device runs as root.
+
+Whoever can merge to `dev` decides what a device on Development runs, and whoever can publish a release on a tag on `main` decides it for Stable. The rules that GitHub enforces:
+
+| What         | The rule                                                                                                                       |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `main`       | Changes come by pull request with an approval, and its history can't be rewritten. A maintainer moves it forward at a release. |
+| `dev`        | Changes come by pull request, the three required checks must pass, and the branch can't be rewritten or deleted.               |
+| Release tags | Only maintainers can create, move, or delete a tag.                                                                            |
+
+The repository's [rules page](https://github.com/glossyio/traffic-monitor/rules) shows what is in force, and the release steps in [Releasing](https://github.com/glossyio/traffic-monitor/blob/dev/CONTRIBUTING.md#releasing) include a look at it before every release.
 
 ## The checks before a start
 

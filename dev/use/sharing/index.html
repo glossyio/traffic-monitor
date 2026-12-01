@@ -593,14 +593,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../build-your-own-device-diy/update/" class="md-nav__link">
+      <a href="../../build-your-own-device-diy/update-with-the-installer/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Update the software
+    Update with the installer
   
 
     
@@ -775,6 +775,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -919,6 +923,62 @@
     
   
     Check and fix the device
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../build-your-own-device-diy/update/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Update the software
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Back up the device
   
 
     
@@ -1243,10 +1303,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_11" >
         
           
-          <label class="md-nav__link" for="__nav_5_9" id="__nav_5_9_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5_11" id="__nav_5_11_label" tabindex="0">
             
   
   
@@ -1264,8 +1324,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_9">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_11">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2690,7 +2750,7 @@
 <p>The <strong>Sharing</strong> check, in the Configuration group, says what is shared: <strong>Not sharing</strong>, <strong>Sharing data</strong>, or <strong>Sharing data and the exact location</strong>, and whether the public map is on. It's a warning, with a <strong>Review sharing</strong> link, when the page needs a look: after an <a href="#after-an-update">update</a>, when no one has read the notice yet or it has changed, or when the <a href="../../configuration/node-red-config/#sharing"><code>sharing</code> block</a> in <code>config.yml</code> has a value the device ignores. Opening the Sharing page and choosing <strong>Save</strong> rewrites that block.</p>
 <h2 id="after-an-update">After an update<a class="headerlink" href="#after-an-update" title="Permanent link">&para;</a></h2>
 <p>A device that already uploaded before it had these choices keeps uploading, with the location as the database stores it. The exact location stops until an administrator turns it on. The first time someone opens the Status, Location, or Sharing page, the control app adds a <code>sharing</code> block to <code>config.yml</code> that records this, with the exact location and the public map both off. Node-RED reloads its settings once when that happens. The Status page shows <strong>Review sharing</strong> until an administrator chooses <strong>I've reviewed this</strong> on the Sharing page or saves the page. Until an administrator ticks <strong>I've read the notice</strong> and saves the page, the Sharing check also says so.</p>
-<p>The upload of the device's settings, and the Backup &amp; Restore section of the legacy dashboard, are removed while they are reworked.</p>
+<p>The device doesn't upload its settings files, and the legacy dashboard has no Backup &amp; Restore section. To keep a copy of your settings, see <a href="../backup/">Back up the device</a>.</p>
 <p>An old <code>config.yml</code> that still has the placeholder server <code>tb.server.com</code>, with the upload off, gets Traffic Monitor's server when the installer runs.</p>
 <h2 id="what-the-installers-f-does-to-sharing">What the installer's <code>-f</code> does to sharing<a class="headerlink" href="#what-the-installers-f-does-to-sharing" title="Permanent link">&para;</a></h2>
 <p>Running the installer with <code>-f</code> writes a fresh <code>config.yml</code> with the upload off and no <code>sharing</code> block, so every choice is turned off, and none is restored afterwards. The access token stays, because the device keeps it with its other secrets. Turning the upload back on by editing the file shares the rounded data only, whether or not anyone opened a page in between: the exact location and the public map are never turned on from the file. The control app then writes the <code>sharing</code> block back with both turned off. Choose them again on this page.</p>

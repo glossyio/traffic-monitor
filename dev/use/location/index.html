@@ -593,14 +593,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../build-your-own-device-diy/update/" class="md-nav__link">
+      <a href="../../build-your-own-device-diy/update-with-the-installer/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Update the software
+    Update with the installer
   
 
     
@@ -775,6 +775,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -919,6 +923,62 @@
     
   
     Check and fix the device
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../build-your-own-device-diy/update/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Update the software
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Back up the device
   
 
     
@@ -1525,10 +1585,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_11" >
         
           
-          <label class="md-nav__link" for="__nav_5_9" id="__nav_5_9_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5_11" id="__nav_5_11_label" tabindex="0">
             
   
   
@@ -1546,8 +1606,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_9">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_11">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -3122,7 +3182,7 @@
 <p><img alt="The Location page on a phone: the place in use with its stored and exact location, the list of places, the Exact locations section with its Export button and a link to the Sharing page, and the Precision section at the end, with its choices closed" src="../../assets/images/location-page.png" width="300" /></p>
 <p>Each place in the list shows its description, or <strong>No description</strong>, its mark (<strong>In use</strong>, <strong>Planned</strong>, or <strong>Used</strong>), its id, and its location as the database stores it. Select a place to open it. An open place shows:</p>
 <ul>
-<li><strong>Imported from your previous settings</strong> for a place that came from an older version's data; see <a href="../../build-your-own-device-diy/update/#places-after-an-update">Update the software</a>.</li>
+<li><strong>Imported from your previous settings</strong> for a place that came from an older version's data; see <a href="../../build-your-own-device-diy/update-with-the-installer/#places-after-an-update">Update with the installer</a>.</li>
 <li>When the place was first and last used, or <strong>Not used yet</strong>. A used place and the place in use also show their <strong>Time zone</strong>, or <strong>Not set</strong>; see <a href="#set-the-places-time-zone">Set the place's time zone</a>.</li>
 <li>How many events were recorded there, and between which dates.</li>
 <li>Its <a href="#reference-pictures">reference pictures</a>, with how many there are, or <strong>No reference picture is stored for this place.</strong></li>
@@ -3162,7 +3222,7 @@
 <p>A sensor's <em>heading</em> is the way it faces, in whole degrees clockwise from true north, from 0 to 359: 0 is north, 90 is east, 180 is south, and 270 is west. The page shows it with the nearest compass point, such as <strong>NE (40°)</strong>. A point covers the 45 degrees around its centre, so 23 to 67 degrees is <code>NE</code>, and 338 to 359 and 0 to 22 is <code>N</code>.</p>
 <p>The page lets you pick one of the eight points, which sets the heading to the point's centre, as the <a href="../../configuration/node-red-config/#if-your-file-still-says-bearing">table of centres</a> lists. Nothing stores the point itself, only the number. A heading you measured more closely, such as 40 from a compass app, or typed into <a href="../../configuration/node-red-config/#deployment"><code>config.yml</code></a> or an <a href="#import-places-from-a-file">imported file</a>, is kept as it is and listed first in the choices as <strong>NE (40°)</strong>, so opening the choice and closing it changes nothing. Pick a point only to replace it. Until you save or close the form, the measured heading stays in the list, so you can choose it again if you picked a point by mistake.</p>
 <p>Use true north, not magnetic north, because the two differ by several degrees in many places, and a phone's compass app can show either. A heading is optional. <strong>Not set</strong> records that you haven't said.</p>
-<p>A device updated from an older release has its earlier headings converted; see <a href="../../build-your-own-device-diy/update/#headings-after-an-update">Headings after an update</a>.</p>
+<p>A device updated from an older release has its earlier headings converted; see <a href="../../build-your-own-device-diy/update-with-the-installer/#headings-after-an-update">Headings after an update</a>.</p>
 <h2 id="move-or-turn-the-device">Move or turn the device<a class="headerlink" href="#move-or-turn-the-device" title="Permanent link">&para;</a></h2>
 <p>When the device moves to another place, record it from that place: <strong>Deploy here</strong> if the place is planned, or <strong>Re-deploy here</strong> if the device has been there before. When a sensor is moved or turned at the place in use, record it on the <a href="#record-how-the-unit-is-mounted">Mounting page</a>.</p>
 <ol>
@@ -3281,7 +3341,7 @@ Corner by the park,,,,e,e
 <p>A reference picture is two still pictures of a camera's view, one plain and one with Frigate's zone outlines drawn on it, with a data file of the zones. A place's pictures are listed in its panel on this page, under <strong>Reference pictures (n)</strong>, which says how many it holds. They are the ones you chose to keep with <strong>Keep on this device</strong> in the dialog described under <a href="../cameras/#take-a-reference-picture">Take a reference picture</a>, and, at a place where you turned it on, the ones the device <a href="#pictures-the-device-takes-on-its-own">took by itself</a>. The device takes none unless you turned that on for the place in use. A picture stays until an administrator deletes it or deletes its place: the device deletes none.</p>
 <div class="admonition info">
 <p class="admonition-title">What is new: pictures kept on the device</p>
-<p>A kept picture is an ordinary file on the device's card. Anyone who takes the card can read it, as they can read Frigate's snapshots, and anyone with an administrator's login on the device can see it. Kept pictures are in no backup, and an <a href="../../development/software-update/#restoring-by-hand">update's restore point</a> doesn't hold them, so a reflashed card loses them. Nothing uploads them, and they are in no database or download of the database.</p>
+<p>A kept picture is an ordinary file on the device's card. Anyone who takes the card can read it, as they can read Frigate's snapshots, and anyone with an administrator's login on the device can see it. Kept pictures are in no <a href="../backup/">backup</a>, and an <a href="../../development/software-update/#restoring-by-hand">update's restore point</a> doesn't hold them, so a reflashed card loses them. Nothing uploads them, and they are in no database or download of the database.</p>
 </div>
 <p><img alt="A place's Reference pictures section on a phone: the line saying the device keeps reference pictures at this place, with its Stop keeping pictures button, the Take a reference picture button, and a stored picture with its time, its camera, and why it was taken, with both views one above the other" src="../../assets/images/location-pictures.png" width="300" /></p>
 <p>The newest picture is first. Each one shows its time and camera, why it was taken, and both views, one above the other, each as wide as the panel so that you can see who is in them. They are never shrunk to thumbnails, because this list is where you decide what to delete.</p>

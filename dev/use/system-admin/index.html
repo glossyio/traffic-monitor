@@ -593,14 +593,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../build-your-own-device-diy/update/" class="md-nav__link">
+      <a href="../../build-your-own-device-diy/update-with-the-installer/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Update the software
+    Update with the installer
   
 
     
@@ -752,6 +752,10 @@
   
     
     
+      
+        
+      
+        
       
         
       
@@ -939,6 +943,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../build-your-own-device-diy/update/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Update the software
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Back up the device
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../detection/" class="md-nav__link">
         
   
@@ -1069,10 +1129,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_11" >
         
           
-          <label class="md-nav__link" for="__nav_5_9" id="__nav_5_9_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5_11" id="__nav_5_11_label" tabindex="0">
             
   
   
@@ -1090,8 +1150,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_9">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_11">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2518,7 +2578,7 @@ sudo<span class="w"> </span>podman<span class="w"> </span>ps<span class="w">    
 <h2 id="the-devices-card">The device's card<a class="headerlink" href="#the-devices-card" title="Permanent link">&para;</a></h2>
 <p><code>sudo tm-control card</code> prints the device's address, the name and password of its <a href="../wifi-hotspot/">hotspot</a>, and its setup code while it's unclaimed. It needs <code>sudo</code> because the code is in a file only root can read, and the password in a file only root and the installing user's group can. <code>sudo tm-control card --json</code> prints the same values as JSON. If you lose the administrator's password, <code>sudo tm-control reset-admin</code> starts the accounts over; see <a href="../control-app/#if-the-administrators-password-is-lost">If the administrator's password is lost</a>.</p>
 <h2 id="where-things-are">Where things are<a class="headerlink" href="#where-things-are" title="Permanent link">&para;</a></h2>
-<p>The settings and data live under <code>/opt/traffic-monitor/</code>.</p>
+<p>The settings and data live under <code>/opt/traffic-monitor/</code>. <a href="../backup/">Back up the device</a> says which of them to copy and how to put them back.</p>
 <table>
 <thead>
 <tr>
