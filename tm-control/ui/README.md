@@ -1689,6 +1689,29 @@ it shows is a field of the answer, and every shape is placed from one.
 The words are the maintainer's: a choice he has made is marked as his, and every other sentence is a proposal awaiting
 his read, as the Mounting page's are.
 
+The drawing was checked in a scratch mount at 375 px and 1280 px wide: one lane each way, seven lanes with a 60 m range
+(one of them turning), seven lanes with a 100 m range in metres, a lane outside the beam, no lanes, no angle, lanes with
+no height or tilt, an angle of 89, and an angle of 0 with both lanes outside (the longest key rows).
+
+- The first build cut the wedge's far side with a straight line between the two ray ends clipped to the drawing's top,
+  which made the beam look narrower than it is where it met the edge. The wedge is now the unit and the two far ends,
+  cut to the road's part (the left, right, top, and bottom edges), so a beam that runs off the drawing is cut square
+  to it, and one that stops at its range stops at its range.
+- With one lane each way the road's part was 90 px tall, and the wedge was cut by the top soon after it left the unit.
+  The road's part is now at least 130 px tall, which costs about 40 px of empty road above two lanes and shows the
+  wedge's shape.
+- The longest key row, "Outbound: outside the beam's strongest part", ends about 280 px across in the sans font
+  of the screenshot machine, 20 px short of the edge, at both widths: it fits there. A font a few percent wider would
+  still fit, and a much wider one would clip the row's last word, because the SVG's text doesn't wrap. That is left as
+  the notes had it; nothing on this page was made to depend on it (the key's words are also in the text alternative).
+- Seven lanes with a 60 m range gave bands about 17 px tall and a drawing 288 px tall; with a 100 m range the bands are
+  about 10 px tall, and the arrows and heavier lines are still clear. Both are close to the figures above.
+- Looked at and kept: a turning lane's dashed edges lie over its neighbours' solid ones, so the pair reads as a dashed
+  line on a solid one; the turning row's short dashed mark matches it. At 1280 px the drawing stays at 300 px on the
+  left, like the side view.
+- With the answer's `aim` null and an angle typed, the drawing shows the same one line as with no angle, as the notes
+  say for street facts without an angle; Task 23 should say so if the page can ever pass that pair.
+
 Defaults rejected for the road from above:
 
 - A map underneath: the phone has no internet on the hotspot, a map would show the place's exact location in every
