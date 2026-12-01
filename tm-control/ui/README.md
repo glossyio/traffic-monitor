@@ -1543,18 +1543,19 @@ is admin-only, like the Location page, and has no menu entry of its own: the Loc
   counts (`changes` with `counts`). It isn't a dialog: the answer is part of the form and belongs beside what changed,
   a dialog would hide the numbers it asks about, and a change to a field while the question shows asks the API again.
   A 409 `answer_needed` from a save sends a dry run at once, so the question appears.
-- The result stays beside Save until the form changes again: "Saved.", "Saved. A new deployment started for ...",
-  "Saved. Node-RED hasn't loaded the settings yet; the new deployment appears once it does. Don't save again.", or the
-  API's sentence. After a save the page loads the mounting again, so a sensor whose last values were confirmed loses its
-  notice and Save is off until the next change. While a save is on its way every control that changes the form is off
-  (the units, the usual mounts, "Same as", Use these values, the dial, and the fields), because the reload after it
+- The result stays beside Save until the form changes again (a radar's "hasn't confirmed" sentence can also give way to
+  a **Check again** answer; see "The radar's aim on the Mounting page"): "Saved.", "Saved. A new deployment started for
+  ...", "Saved. Node-RED hasn't loaded the settings yet; the new deployment appears once it does. Don't save again.", or
+  the API's sentence. After a save the page loads the mounting again, so a sensor whose last values were confirmed loses
+  its notice and Save is off until the next change. While a save is on its way every control that changes the form is
+  off (the units, the usual mounts, "Same as", Use these values, the dial, and the fields), because the reload after it
   would replace an edit made meanwhile; so are a radar's aim fields and **Check again**. A save that changed a radar's
   angles adds the radar's own sentences to the result (see "The radar's aim on the Mounting page").
 - The notice of last time's values is a tonal info alert in its section: "From last time: 12.0 ft up, tilted 15°, pole
   or sign post" (a distance, "44.8 ft to the centre of the view", where there is no tilt, so a distance measured
   without a height still has something to offer) and **Use these values**, which fills the section's fields, the
-  measured choice, and the mount, and on a radar its aim; the notice then names the aim's values too (see "The radar's
-  aim on the Mounting page"). Nothing is recorded until Save, and the dry run then lists them as filled-in values,
+  measured choice, and the mount, and on a radar its aim; the notice then names the aim too (see "The radar's aim on
+  the Mounting page"). Nothing is recorded until Save, and the dry run then lists them as filled-in values,
   which don't count, so nothing is asked.
   The Location page's card and the deploy review's result say the same in one sentence with a **Mounting** button
   (the words await the maintainer's read).
@@ -1636,11 +1637,15 @@ it shows is a field of the answer, and every shape is placed from one.
 - What it leaves out: the kerb, the gap between the unit and the first lane (it is simply empty road), the cross
   street, the lane's angle, the percentages, and the advice. Those are the lines beside the drawing, in words, where
   they can be read out and wrapped on a phone.
-- The labels are a key under the road, not on the bands. Each row is the lane's arrow, its word (Toward, Away,
-  Turning), and its stretch in the page's unit ("Toward: 47.2 ft", `shown` of `stretch_m`), or, for a lane outside,
-  "Toward: outside the beam's strongest part". A turning lane's row is its word alone. The rows are 12 px text, like
-  the side view's labels, 18 px apart, in the bands' order from the top, so the farthest lane is the first row and the
-  nearest the last, as they are seen.
+- The labels are a key under the road, not on the bands. Each row starts with the mark its band carries, then its
+  word (Toward, Away, Turning) and its stretch in the page's unit ("Toward: 47.2 ft", `shown` of `stretch_m`), or, for
+  a lane outside, "Toward: outside the beam's strongest part". A traffic lane's mark is its arrow; a turning lane's
+  band has no arrow, so its row starts with a short dashed line, like the band's dashed edges, and the word alone. The
+  rows are 12 px text, like the side view's labels, 18 px apart, in the bands' order from the top, so the farthest lane
+  is the first row and the nearest the last, as they are seen. The mark and the order together match a row to its
+  band; nothing has to be counted, since at most one lane is turning and the arrows tell the two directions apart. The
+  text alternative lists the lanes nearest first instead, on purpose: read aloud, a list goes outward from the unit, as
+  `aim.lanes` does, while the eye reads the key top down, as the bands are stacked.
 - How seven lanes fit at 300 px. The drawing is 300 px wide at every width, like the side view, and has one scale for
   both directions, so the wedge's angle is the real one. The scale is the smaller of what fits the longest stretch's
   end (`to_m`) across the width, less the margins, and what fits the farthest lane's far edge into the road's part of
@@ -1657,9 +1662,9 @@ it shows is a field of the answer, and every shape is placed from one.
   lines `text-primary` (the wedge filled at a low `fill-opacity` with solid edges), the key the text color. All of it
   is `currentColor`, with `width`, `height`, and `viewBox` attributes and no CSS.
 - Sine and cosine of the angle and of the beam's two edges place the wedge, and the lane bands' edges are a centre
-  plus and minus half a width at the scale. That is the scaling a drawing needs, and the only trigonometry in the
-  browser. No angle, stretch, length, or percentage is worked out, and no length shown is a subtraction: a stretch's
-  label is the answer's `stretch_m`.
+  plus and minus half a width at the scale. That is the scaling a drawing needs: this drawing uses trigonometry only to
+  place its shapes at the scale, and no number it shows comes from it. No angle, stretch, length, or percentage is
+  worked out, and no length shown is a subtraction: a stretch's label is the answer's `stretch_m`.
 - With no angle (`roadAngleDeg` null) there is no drawing, only the line "Enter the angle into the road to see the road
   from above.", as the side view has one for the height. Street facts entered with no angle show that line too,
   because the API gives no aim, and so nothing about the street, without an angle; the note of what the street lacks
@@ -1784,8 +1789,11 @@ after the line "Takes <camera>'s heading, height, and tilt."
 - Never hidden: the angle, the effect of saving (above Save), and what the radar reports. Hidden until asked for: the
   street, in one `v-expansion-panel` titled "The street (optional)", closed until it is opened, and open when the page
   loads with any of the six set (any of them not null) or when **Use these values** fills one. The person can close it
-  again; the facts stay and are sent, and the drawing still shows the lanes. A panel and not a button that reveals the
-  fields, because its title is the label of what is inside and Vuetify tells a screen reader whether it is open.
+  again; the facts stay and are sent, and the drawing still shows the lanes. The panel is a design call against the
+  page's rule of no card around a section: it is one `v-expansion-panels` with `flat` (no shadow), so it reads as a
+  part of the radar's section that folds, not as a card, as the Location page's precision panel and the Cameras page's
+  rows already do. A panel and not a button that reveals the fields, because its title is the label of what is inside
+  and Vuetify tells a screen reader whether it is open.
 - The fields. The angle is a `v-text-field` like the tilt (20 rem, `inputmode="decimal"`, the "°" suffix), read in
   degrees the same way, with its help under it and, with an aim, "If the aim is 5° off, speeds are about 3% off."
   (`aim.error_percent`) under that. The two lengths of the street are the page's length fields, in its unit, each
@@ -1804,7 +1812,9 @@ after the line "Takes <camera>'s heading, height, and tilt."
   lane-by-lane lines go (they measure the worked-out correction, not the typed one), and one line reads "Worked out from
   the angle, they would be 18.9° toward the unit and 18.6° away." The `aim` still describes the worked-out geometry, so
   its percentages aren't the typed correction's, and showing them would describe a correction that isn't being saved.
-  The drawing and the notes don't change.
+  "Every lane in a direction gets the same correction." stays, since it is as true of a typed pair. The drawing and
+  the notes don't change. Typed angles with no angle into the road have no `aim`, so there is no drawing, no line for
+  a direction, and no "Worked out from the angle" line: only the two typed fields, and what saving does above Save.
 - The speed correction is a radio group: "Worked out from the angle" (the default) or "I'll type the angles", which
   shows two degree fields under it, "Angle toward the unit" and "Angle away from the unit". Choosing to type starts
   them from `correction.cosine_inbound_deg` and `.cosine_outbound_deg`, the pair a save would write, so the switch
@@ -1813,31 +1823,46 @@ after the line "Takes <camera>'s heading, height, and tilt."
   18.9° toward, 18.6° away." while they agree with the file; with `differs`, a neutral note in their place (a tonal
   `v-alert` with no `type`, as the Cameras page's zone note), "The radar reports 0.0° toward and 0.0° away, not the
   angles saved. ...", because a difference is ordinary for some seconds after a save; with an answer that holds no
-  angles, "The radar didn't report its angles. Its firmware may be older than the speed correction."; with no answer
-  at all, "The radar hasn't answered yet.", also a neutral note. Then the radar's facts, after the angles: "OPS243-A,
-  firmware 1.2.1. Slowest speed reported: 5 mph. Signal threshold: 20." (`part_number`, `firmware_version`,
-  `speed_min` with `speed_unit`, `magnitude_min`); a fact the radar didn't give is left out of the sentence.
-- **Check again** sits in the append slot of the differing note and of the no-answer note, top right, as **Try again**
-  does on the page's errors. It sends the form as it stands as a dry run, at once (a dry run already waiting goes now
-  instead of after its 400 ms), and the answer's `correction` replaces the one shown. It never loads the page again,
-  so nothing typed is lost. Any dry run brings the newest report too, so the read-back also follows each change.
+  angles, "The radar didn't report its angles. Its firmware may be older than the speed correction."; with no answer at
+  all, "The radar hasn't answered yet.", also a neutral note. A radar that reports one angle only (`differs` is then
+  null while that one agrees) shows it and says the other is missing: "In force on the radar: 18.9° toward. It didn't
+  report the angle away."; when that one doesn't agree, the differing note names the missing one as "no angle away".
+  Then the radar's facts, after the angles: "OPS243-A, firmware 1.2.1. Slowest speed reported: 5 mph. Signal threshold:
+  20." (`part_number`, `firmware_version`, `speed_min` with `speed_unit`, `magnitude_min`); a fact the radar didn't give
+  is left out of the sentence.
+- **Check again** is a text button 44 px tall (`min-height`), in the append slot of the differing note and of the
+  no-answer note, top right, as **Try again** does on the page's errors, and after the result's "hasn't confirmed"
+  sentence (below). It sends the form as it stands as a dry run, at once (a dry run already waiting goes now instead
+  of after its 400 ms), and its whole answer replaces the form's answer, as any dry run's does, so the drawing, the
+  lines, and the read-back all come from it. It never loads the page again, so nothing typed is lost. Any dry run
+  brings the newest report too, so the read-back also follows each change.
 - Above Save, after the question, one line for each radar whose newest `correction` says `would_change`, named as the
   question names a sensor: "TM_RADAR_SERIAL_PORT_00: Saving raises the speeds of traffic toward the unit by 5.7% and
   away from it by 5.5%, from now on." The verb is "raises" or "lowers" by the sign of `toward_change_percent` and
   `away_change_percent`, the number shown without its sign; a direction whose change is 0.0 reads "Speeds away from it
   don't change.", and with both 0.0, "Saving changes the radar's angles a little. Speeds change by less than 0.1%."
-  While the form is as it was loaded, "The radar isn't set to the correction these values give." comes first, so
-  the line is there from the first load and Save is on: an angle written by hand, a hand edit of the keys, or a pair
-  saved while the radar hadn't said its model all leave the radar on a correction the values don't give, and the page
-  says so before anything is changed. The lines are plain text: they say what a save does, as the question's
-  consequence does, and nothing is wrong.
+  While the form is as it was loaded, "The radar isn't set to the correction these values give." comes first, in each
+  such radar's line, after its name, so the line is there from the first load and Save is on: an angle written by hand,
+  a hand edit of the keys, or a pair saved while the radar hadn't said its model all leave the radar on a correction the
+  values don't give, and the page says so before anything is changed. The lines are plain text: they say what a save
+  does, as the question's consequence does, and nothing is wrong.
 - After a save that changed a radar's angles, the result beside Save says it: with `radar_answered` false, "Saved. The
   radar hasn't confirmed the new angles yet. That takes about 10 seconds, and longer with more than one radar. Press
-  Check again in a few seconds.", which reads as a wait, never as a fault; and when a radar whose pair changed (its
-  line was above Save) had `range_assumed`, it gains "The angles were worked out for the shorter range (60 m). If they
-  change once the radar reports its model, this page shows a change to save." With a new deployment as well, the
-  radar's sentences follow the deployment's, after a single "Saved.". The page then loads the mounting again, as after
-  every save, and the reloaded read-back shows the note with **Check again** while the radar catches up.
+  Check again in a few seconds.", which reads as a wait, never as a fault, followed by its own **Check again**, so the
+  button the sentence names is always beside it, even for a radar whose read-back shows no note. When a radar whose
+  pair changed (its line was above Save) had `range_assumed` and "Worked out from the angle", with an `aim` in the
+  save's answer, the result gains "The angles were worked out for the shorter range (60 m). If they change once the
+  radar reports its model, this page shows a change to save.", with the 60 filled from that `aim.range_m` (typed
+  angles weren't worked out, so they get no such sentence). With a new deployment as well, the radar's sentences
+  follow the deployment's, after a single "Saved.". The page then loads the mounting again, as after every save, and
+  the reloaded read-back shows the note with **Check again** while the radar catches up.
+- The "hasn't confirmed" sentence doesn't wait for a change to the form, as other results do: **Check again** changes
+  no field. When a **Check again** answer (from the result or from a note) has, for every radar whose pair the save
+  changed, an `in_force` and `differs` false, the sentence and its button give way to "Saved. The radar has confirmed
+  the new angles." That reads the answer's `differs`, which the API worked out against the file's pair; the browser
+  compares nothing. A radar whose firmware reports no angles has `differs` null and can't confirm this way, so its
+  result stays until the form changes, and its read-back's note says why. A range sentence and a deployment's
+  sentence stay as they were.
 - What is sent. Every radar's item carries all eleven every time, following or not: the angle, the street's six, the
   tick, `cosine_typed`, and the two typed angles, which are `null` while "Worked out from the angle" is chosen. A field
   nobody touched is sent as loaded, as the lengths are, and the street's lengths go in metres. A camera's item and an
@@ -1868,12 +1893,20 @@ Where each number comes from (the page works none of them out):
 | "aim the unit 55°", "set it 9.7 ft (2.95 m)"      | `aim.advice_angle_deg`, `aim.advice_distance_m`              |
 | "reads as 36% of its speed"                       | `aim.cross_percent`                                          |
 | What the street lacks                             | `aim.street_missing`                                         |
-| The range note, and its line after a save         | `correction.range_assumed` (60 m is the API's shorter range) |
+| Whether the range note and its line after a save show | `correction.range_assumed`                               |
+| "the shorter range (60 m)"                        | `aim.range_m` (it is 60 whenever the note shows)             |
 | The typed fields' starting values                 | `correction.cosine_inbound_deg`, `.cosine_outbound_deg`      |
 | "Saving raises ... by 5.7%"                       | `correction.toward_change_percent`, `.away_change_percent`   |
 | Whether a line shows above Save                   | `correction.would_change`                                    |
 | "In force on the radar: 18.9° toward ..."         | `correction.in_force`, and `correction.differs`              |
-| "hasn't confirmed the new angles yet"             | `radar_answered`                                             |
+| "hasn't confirmed the new angles yet"             | `radar_answered`; replaced after `differs` false             |
+| 5°, 30 m, 10 seconds, a minute, 30 mph, 0.1%       | none: fixed words in the sentences (below)                   |
+
+The fixed numbers are not answers but part of what a sentence means. `error_percent` is by definition the error for an
+aim 5° off, and `seconds_at_30_mph` the time at 30 mph, so the 5° and the 30 mph name what the answered number is; 30 m
+is how far the API's search for a distance goes; the 10 seconds and the minute describe how often the radar is set up;
+and 0.1% is the rounding of a change the API gives to one decimal. They are written into the sentences, not read, and a
+change to one in the API would change the field's meaning, and so the sentence, in the same pull request.
 
 Every sentence above is a proposal awaiting the maintainer's read.
 
@@ -1897,6 +1930,8 @@ intersection", sent as the radar's `intersection`. It sits with the radar becaus
 radar's speeds: at an intersection a radar speed goes only to an event that entered `zone_radar` and moved the way the
 radar saw. The API copies a radar's tick to each camera that names it, so one box covers the radar and its cameras.
 The box starts as the API reads the radar, which is ticked when its own block or any enabled camera that names it is.
+So a radar ticked only through its camera starts ticked, and unticking it sends the radar's `intersection` as false;
+the save then writes that to the radar and to its cameras.
 
 - The note sits under the box in the secondary color, always, as the box's help, because a person deciding whether to
   tick needs it: "Point the unit along one street, the one your zones count, and enter that street's angle and lanes.
@@ -1939,14 +1974,15 @@ wrong, and quieter than an issue box. It leads with one line and lists three:
 +--------------------------------------+
 ```
 
-- **Show the example** is a text button at the end of the note; it opens the picture in place, under the button and
-  inside the note, at the note's width (at most its own 600 px), and becomes **Hide the example**. In place, because
-  the picture illustrates the lines just above it; a dialog would cover them. `hasBody(row)` counts the advice, so a
-  row with only the advice below its header still opens.
+- **Show the example** is a text button 44 px tall (`min-height`) at the end of the note; it opens the picture in place,
+  under the button and inside the note, at the note's width, and becomes **Hide the example**. The picture is a `v-img`
+  with its `max-width` prop at 600, its own width, so on a wide screen it isn't enlarged past it; no CSS. In place,
+  because the picture illustrates the lines just above it; a dialog would cover them. `hasBody(row)` counts the advice,
+  so a row with only the advice below its header still opens.
 - The picture is an image file, `intersection-zones.svg` beside the page, a byte-for-byte copy of the docs' picture
-  (a test compares the two), shown with `<img>` from the address Vite gives for an import of the file. Not a
+  (a test compares the two), shown with `v-img` from the address Vite gives for an import of the file. Not a
   component: a second copy of its markup would drift from the docs', and the test can only hold two files the same.
-  The `<img>` is in the page only while the example is shown, so the 10 kB picture loads only when asked for. Its
+  The `v-img` is in the page only while the example is shown, so the 10 kB picture loads only when asked for. Its
   `alt` is the setup guide's text for the same picture. It has its own light background, so it reads on the dark page
   as a card would.
 - The advice shows whenever the row is recorded as an intersection, with or without a radar, as the setup guide shows
