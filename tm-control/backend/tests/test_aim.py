@@ -13,9 +13,9 @@ from tm_control.modules.location.coordinates import round_half_away
 LANE = 0.05 + 1e-9  # a lane's angle is asserted within 0.05°
 
 
-def street(toward=1, away=1, turn=False, side="near", distance=2.7, width=3.4) -> aim.Street:
-    return aim.Street(lane_distance_m=distance, lane_width_m=width, lanes_toward=toward, lanes_away=away,
-                      turn_lane=turn, toward_side=side)
+def street(inbound=1, outbound=1, turn=False, side="near", distance=2.7, width=3.4) -> aim.Street:
+    return aim.Street(lane_distance_m=distance, lane_width_m=width, lanes_inbound=inbound, lanes_outbound=outbound,
+                      turn_lane=turn, inbound_side=side)
 
 
 def lane_at(result: aim.Aim, centre: float) -> aim.Lane:
@@ -33,26 +33,26 @@ def test_a_lane_straight_under_the_beam():
 def test_a_flat_lane():
     # 5 / tan 30° is 8.66 and 5 / tan 10° is 28.36; the angle at the middle of the stretch is 15.1°.
     assert aim.lane_stretch(0.6, 0.0, 20.0, 5.0, 100.0) == (8.70, 28.35)
-    result = aim.work_out(0.6, 0.0, 20.0, street(toward=1, away=0, distance=3.3, width=3.4), 100.0)
+    result = aim.work_out(0.6, 0.0, 20.0, street(inbound=1, outbound=0, distance=3.3, width=3.4), 100.0)
     assert lane_at(result, 5.0).angle_deg == pytest.approx(15.1, abs=LANE)
 
 
 # --- the cases ---------------------------------------------------------------------------------------------------
 
 CASES = {
-    "A": dict(angle=20.0, street=street(), range_m=100.0, toward=(18.6, 18.7), away=(18.6, 18.7),
+    "A": dict(angle=20.0, street=street(), range_m=100.0, inbound=(18.6, 18.7), outbound=(18.6, 18.7),
               lanes={4.4: (7.65, 22.05, 18.65), 7.8: (13.70, 34.65, 18.65)}),
-    "B": dict(angle=20.0, street=street(toward=2, away=2, turn=True), range_m=100.0, toward=(18.6, 18.7),
-              away=(19.1,), lanes={14.6: (27.85, 57.80, 19.06), 18.0: (35.40, 68.90, 19.20)}),
-    "C": dict(angle=45.0, height=2.13, tilt=15.0, street=street(), range_m=100.0, toward=(45.2,), away=(45.1,),
+    "B": dict(angle=20.0, street=street(inbound=2, outbound=2, turn=True), range_m=100.0, inbound=(18.6, 18.7),
+              outbound=(19.1,), lanes={14.6: (27.85, 57.80, 19.06), 18.0: (35.40, 68.90, 19.20)}),
+    "C": dict(angle=45.0, height=2.13, tilt=15.0, street=street(), range_m=100.0, inbound=(45.2,), outbound=(45.1,),
               lanes={4.4: (3.05, 6.20, None), 7.8: (5.75, 10.10, None)}),
-    "D": dict(angle=20.0, street=street(toward=3, away=3, turn=True), range_m=60.0, toward=(18.7,), away=(23.4,),
+    "D": dict(angle=20.0, street=street(inbound=3, outbound=3, turn=True), range_m=60.0, inbound=(18.7,), outbound=(23.4,),
               lanes={24.8: (50.95, 54.55, 25.28)}),
-    "E": dict(angle=58.0, street=street(), range_m=100.0, toward=(59.1,), away=(57.9,),
+    "E": dict(angle=58.0, street=street(), range_m=100.0, inbound=(59.1,), outbound=(57.9,),
               lanes={4.4: (None, None, 59.10), 7.8: (3.20, 7.05, None)}),
-    "F": dict(angle=20.0, street=street(side="far"), range_m=100.0, toward=(18.6, 18.7), away=(18.6, 18.7),
+    "F": dict(angle=20.0, street=street(side="far"), range_m=100.0, inbound=(18.6, 18.7), outbound=(18.6, 18.7),
               lanes={}),
-    "H": dict(angle=30.0, street=street(toward=2, away=0), range_m=100.0, toward=(29.3,), away=(30.0,),
+    "H": dict(angle=30.0, street=street(inbound=2, outbound=0), range_m=100.0, inbound=(29.3,), outbound=(30.0,),
               lanes={4.4: (5.55, 12.15, None), 7.8: (9.25, 20.15, None)}),
 }
 
@@ -66,8 +66,8 @@ def worked(name: str) -> aim.Aim:
 @pytest.mark.parametrize("name", CASES)
 def test_work_out(name):
     case, result = CASES[name], worked(name)
-    assert result.toward.angle_deg in case["toward"]
-    assert result.away.angle_deg in case["away"]
+    assert result.inbound.angle_deg in case["inbound"]
+    assert result.outbound.angle_deg in case["outbound"]
     for centre, (start, end, angle) in case["lanes"].items():
         lane = lane_at(result, centre)
         assert (lane.from_m, lane.to_m) == (start, end)
@@ -78,17 +78,30 @@ def test_work_out(name):
 def test_the_lanes_run_across_the_road_from_the_unit():
     lanes = worked("B").lanes
     assert [(lane.kind, lane.centre_m) for lane in lanes] == [
-        ("toward", 4.4), ("toward", 7.8), ("turn", 11.2), ("away", 14.6), ("away", 18.0)]
+        ("inbound", 4.4), ("inbound", 7.8), ("turn", 11.2), ("outbound", 14.6), ("outbound", 18.0)]
     turn = lanes[2]
     assert (turn.from_m, turn.to_m, turn.angle_deg, turn.left_over_percent, turn.outside) == (
         None, None, None, None, False)
-    assert lane_at(worked("F"), 4.4).kind == "away"
-    assert lane_at(worked("F"), 7.8).kind == "toward"
+    assert lane_at(worked("F"), 4.4).kind == "outbound"
+    assert lane_at(worked("F"), 7.8).kind == "inbound"
+
+
+def test_inbound_lanes_give_the_inbound_angle():
+    # one lane each way, a road angle where the near and far lanes read differently (59.1° and 57.9°)
+    near = aim.work_out(3.0, 12.0, 58.0, street(side="near"), 100.0)
+    assert [lane.kind for lane in near.lanes] == ["inbound", "outbound"]
+    assert near.inbound.angle_deg == near.lanes[0].angle_deg == 59.1
+    assert near.outbound.angle_deg == near.lanes[1].angle_deg == 57.9
+    far = aim.work_out(3.0, 12.0, 58.0, street(side="far"), 100.0)
+    assert [lane.kind for lane in far.lanes] == ["outbound", "inbound"]
+    assert far.inbound.angle_deg == far.lanes[1].angle_deg == 57.9
+    assert far.outbound.angle_deg == far.lanes[0].angle_deg == 59.1
+    assert (near.inbound.angle_deg, near.outbound.angle_deg) == (far.outbound.angle_deg, far.inbound.angle_deg)
 
 
 def test_the_shortest_stretch_and_its_seconds():
-    assert (worked("A").toward.stretch_m, worked("A").toward.seconds_at_30_mph) == (14.40, 1.1)
-    assert (worked("C").toward.stretch_m, worked("C").toward.seconds_at_30_mph) == (3.15, 0.2)
+    assert (worked("A").inbound.stretch_m, worked("A").inbound.seconds_at_30_mph) == (14.40, 1.1)
+    assert (worked("C").inbound.stretch_m, worked("C").inbound.seconds_at_30_mph) == (3.15, 0.2)
 
 
 def test_a_lane_outside_the_beam():
@@ -97,7 +110,7 @@ def test_a_lane_outside_the_beam():
     assert lane.outside and (lane.from_m, lane.to_m) == (None, None)
     assert result.outside
     assert (result.advice_angle_deg, result.advice_distance_m) == (55, 2.95)
-    assert (result.toward.stretch_m, result.toward.seconds_at_30_mph) == (None, None)
+    assert (result.inbound.stretch_m, result.inbound.seconds_at_30_mph) == (None, None)
     for name in "ABCD":
         each = worked(name)
         assert not each.outside
@@ -115,13 +128,13 @@ def test_what_is_left_over_in_each_lane():
 @pytest.mark.parametrize("height, tilt, given", [(3.0, 12.0, None), (None, 12.0, street()), (3.0, None, street())])
 def test_without_a_street_both_directions_get_the_angle(height, tilt, given):
     result = aim.work_out(height, tilt, 20.0, given, 100.0)
-    assert (result.toward.angle_deg, result.away.angle_deg) == (20.0, 20.0)
-    assert (result.toward.stretch_m, result.toward.seconds_at_30_mph) == (None, None)
+    assert (result.inbound.angle_deg, result.outbound.angle_deg) == (20.0, 20.0)
+    assert (result.inbound.stretch_m, result.inbound.seconds_at_30_mph) == (None, None)
     assert not result.outside and (result.advice_angle_deg, result.advice_distance_m) == (None, None)
     if given is None:
         assert result.lanes == []
     else:
-        assert [(lane.kind, lane.centre_m) for lane in result.lanes] == [("toward", 4.4), ("away", 7.8)]
+        assert [(lane.kind, lane.centre_m) for lane in result.lanes] == [("inbound", 4.4), ("outbound", 7.8)]
         for lane in result.lanes:
             assert (lane.from_m, lane.to_m, lane.angle_deg, lane.left_over_percent, lane.outside) == (
                 None, None, None, None, False)
@@ -133,9 +146,9 @@ def test_without_a_street_both_directions_get_the_angle(height, tilt, given):
     ((2.7, 3.4, 0, 0, True, "near"), None),
     ((2.7, 3.4, None, None, None, "near"), None),
     ((2.7, 3.4, 1, 1, False, None), None),
-    ((2.7, 3.4, 1, None, None, None), street(toward=1, away=0)),
-    ((2.7, 3.4, None, 2, True, "far"), street(toward=0, away=2, turn=True)),
-    ((2.7, 3.4, 2, 1, True, "far"), street(toward=2, away=1, turn=True, side="far")),
+    ((2.7, 3.4, 1, None, None, None), street(inbound=1, outbound=0)),
+    ((2.7, 3.4, None, 2, True, "far"), street(inbound=0, outbound=2, turn=True)),
+    ((2.7, 3.4, 2, 1, True, "far"), street(inbound=2, outbound=1, turn=True, side="far")),
 ])
 def test_street_of(given, expected):
     assert aim.street_of(*given) == expected
@@ -143,7 +156,7 @@ def test_street_of(given, expected):
 
 def test_the_percentages():
     rows = [aim.work_out(None, None, angle, None, 100.0) for angle in (18.6, 45.0)]
-    assert [(row.toward.raises_percent, row.toward.reads_low_percent) for row in rows] == [(5.5, 5.2), (41.4, 29.3)]
+    assert [(row.inbound.raises_percent, row.inbound.reads_low_percent) for row in rows] == [(5.5, 5.2), (41.4, 29.3)]
     rows = [aim.work_out(None, None, angle, None, 100.0) for angle in (20.0, 30.0, 45.0)]
     assert [row.error_percent for row in rows] == [3, 5, 9]
     assert [row.spread_percent for row in rows] == [14, 23, 43]
@@ -155,10 +168,10 @@ def test_the_percentages():
 
 
 @pytest.mark.parametrize("angle", [0.0, 89.0])
-@pytest.mark.parametrize("given", [None, street(), street(toward=3, away=3, turn=True)])
+@pytest.mark.parametrize("given", [None, street(), street(inbound=3, outbound=3, turn=True)])
 def test_the_edges_of_the_angle(angle, given):
     result = aim.work_out(3.0, 12.0, angle, given, 100.0)
-    for direction in (result.toward, result.away):
+    for direction in (result.inbound, result.outbound):
         assert 0.0 <= direction.angle_deg <= 89.0
     for now, new in ((angle, 89.0), (89.0, angle)):
         found = aim.change_percent(now, new)
@@ -175,7 +188,7 @@ def test_a_street_too_far_is_told_the_working_distance_nearest_the_one_given(dis
     result = aim.work_out(3.0, 12.0, 20.0, street(distance=distance), range_m)
     assert result.outside and all(lane.outside for lane in result.lanes)
     assert (result.advice_angle_deg, result.advice_distance_m) == (None, advice)
-    assert 0.0 <= result.toward.angle_deg <= 89.0
+    assert 0.0 <= result.inbound.angle_deg <= 89.0
 
 
 @pytest.mark.parametrize("distance, advice", [(12.0, 7.0), (0.0, 1.0)])
@@ -190,7 +203,7 @@ def test_a_lane_beyond_the_range_and_a_tilt_straight_down():
     # Looking straight down, no angle and no distance from 0 to 30 m brings both lanes in.
     result = aim.work_out(3.0, 90.0, 20.0, street(distance=99.0), 60.0)
     assert result.outside and (result.advice_angle_deg, result.advice_distance_m) == (None, None)
-    assert 0.0 <= result.toward.angle_deg <= 89.0
+    assert 0.0 <= result.inbound.angle_deg <= 89.0
     assert aim.lane_stretch(3.0, 90.0, 20.0, 0.0, 100.0) is not None
     assert aim.lane_stretch(0.6, 0.0, 0.0, 0.0, 100.0) == (0.05, 100.0)  # the spot at the unit itself is skipped
 
@@ -202,7 +215,7 @@ def test_range_for(part, expected):
 
 
 def test_the_range_cuts_a_far_lane_short():
-    given = street(toward=3, away=3, turn=True)
+    given = street(inbound=3, outbound=3, turn=True)
     assert lane_at(aim.work_out(3.0, 12.0, 20.0, given, 60.0), 24.8).to_m == 54.55
     assert lane_at(aim.work_out(3.0, 12.0, 20.0, given, 100.0), 24.8).to_m == 90.70
 
@@ -220,19 +233,19 @@ def test_a_lanes_stretch_is_its_length():
                 assert lane.stretch_m is None
             else:
                 assert lane.stretch_m == round_half_away(lane.to_m - lane.from_m, 2)
-        for kind in ("toward", "away"):
+        for kind in ("inbound", "outbound"):
             stretches = [lane.stretch_m for lane in each.lanes if lane.kind == kind and lane.stretch_m is not None]
             assert getattr(each, kind).stretch_m == (min(stretches) if stretches else None)
     assert lane_at(worked("E"), 4.4).stretch_m is None  # outside the beam
     assert lane_at(worked("B"), 14.6).stretch_m == 29.95 and lane_at(worked("B"), 18.0).stretch_m == 33.50
-    assert worked("B").away.stretch_m == 29.95  # the shortest of its lanes'
+    assert worked("B").outbound.stretch_m == 29.95  # the shortest of its lanes'
     turn = worked("B").lanes[2]
     assert turn.kind == "turn" and turn.stretch_m is None
     without = aim.work_out(3.0, None, 20.0, street(), 100.0)
     assert [lane.stretch_m for lane in without.lanes] == [None, None]
 
 
-# the six facts in street_of's order: distance, width, lanes toward, lanes away, turning lane, toward side
+# the six facts in street_of's order: distance, width, lanes inbound, lanes outbound, turning lane, inbound side
 NOTHING = (None, None, None, None, None, None)
 
 
@@ -241,14 +254,14 @@ NOTHING = (None, None, None, None, None, None)
     ((None, None, 0, 0, False, None), []),  # a count of 0 and an unticked turning lane aren't entered
     ((None, 3.4, None, None, None, None), ["lane_distance_m", "lanes"]),  # a width alone
     ((2.7, None, None, None, None, None), ["lane_width_m", "lanes"]),
-    ((None, None, 1, 1, None, None), ["lane_distance_m", "lane_width_m", "toward_side"]),
+    ((None, None, 1, 1, None, None), ["lane_distance_m", "lane_width_m", "inbound_side"]),
     ((None, None, 1, None, None, None), ["lane_distance_m", "lane_width_m"]),
     ((None, None, None, None, True, None), ["lane_distance_m", "lane_width_m", "lanes"]),
     ((None, None, None, None, None, "near"), ["lane_distance_m", "lane_width_m", "lanes"]),
     ((2.7, 3.4, 0, 0, False, None), ["lanes"]),  # lanes and no distance is the other way about
     ((None, 3.4, 2, 0, False, "near"), ["lane_distance_m"]),
-    ((2.7, 3.4, 1, 1, False, None), ["toward_side"]),  # lanes both ways and no side
-    ((2.7, 3.4, 2, 1, True, None), ["toward_side"]),
+    ((2.7, 3.4, 1, 1, False, None), ["inbound_side"]),  # lanes both ways and no side
+    ((2.7, 3.4, 2, 1, True, None), ["inbound_side"]),
     ((2.7, 3.4, 1, 0, False, None), []),  # a lane one way needs no side
     ((2.7, 3.4, 1, 1, False, "far"), []),  # a whole street
 ])
@@ -266,7 +279,7 @@ def test_street_missing_agrees_with_street_of():
             assert missing == [], given
         else:
             assert missing, given
-            assert all(name in ("lane_distance_m", "lane_width_m", "lanes", "toward_side") for name in missing)
+            assert all(name in ("lane_distance_m", "lane_width_m", "lanes", "inbound_side") for name in missing)
 
 
 def test_the_street_missing_goes_to_the_aim_as_given():
@@ -339,7 +352,7 @@ def test_another_range_is_worked_out_again(scans):
 def test_a_kept_result_cannot_be_changed(scans):
     first = aim.work_out(3.0, 12.0, 20.0, street(), 100.0)
     expected = first.model_dump()
-    first.toward.angle_deg = 55.0
+    first.inbound.angle_deg = 55.0
     first.lanes[0].angle_deg = 55.0
     first.lanes.append(first.lanes[0])
     first.street_missing.append("lanes")

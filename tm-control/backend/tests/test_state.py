@@ -24,7 +24,7 @@ def _add_user(con, username, role="admin"):
 def test_fresh_database_gets_every_migration(tmp_path):
     state = State(tmp_path / "state.sqlite")
     assert state.version() == 0
-    assert state.migrate() == len(MIGRATIONS) == state.version() == 13
+    assert state.migrate() == len(MIGRATIONS) == state.version() == 14
 
 
 def test_migrate_twice_changes_nothing(tmp_path):
@@ -485,15 +485,44 @@ def test_migration_12_adds_the_update_history_and_keeps_every_place(tmp_path, mo
         con.execute("INSERT INTO update_runs (run_id, status, recorded_at) VALUES ('a', 'ok', ?)", (NOW,))
 
 
-def _at_migration_12(tmp_path, monkeypatch):
+def test_migration_13_renames_the_streets_columns_and_keeps_the_values(tmp_path, monkeypatch):
+    """The street's three columns take the names inbound and outbound; a radar's row keeps its values, and the side is
+    still only near or far."""
     monkeypatch.setattr("tm_control.core.state.MIGRATIONS", MIGRATIONS[:12])
+    state = _migrated(tmp_path)
+    con = state.connect()
+    with con:
+        con.execute(
+            "INSERT INTO surveys (id, status, source, created_at, updated_at) "
+            "VALUES ('0123abcd-si', 'used', 'ui', ?, ?)",
+            (NOW, NOW),
+        )
+        con.execute(
+            "INSERT INTO survey_sensors (survey_id, sensor_type, sensor_name, heading_deg, lanes_toward, lanes_away, "
+            "toward_side) VALUES ('0123abcd-si', 'radars', 'TM_RADAR_SERIAL_PORT_00', 40, 2, 1, 'far')"
+        )
+    con.close()
+
+    monkeypatch.setattr("tm_control.core.state.MIGRATIONS", MIGRATIONS[:13])
+    assert state.migrate() == 13
+    con = state.connect()
+    row = con.execute("SELECT lanes_inbound, lanes_outbound, inbound_side FROM survey_sensors").fetchone()
+    assert tuple(row) == (2, 1, "far")
+    with pytest.raises(sqlite3.IntegrityError), con:
+        con.execute("UPDATE survey_sensors SET inbound_side = 'left'")
+    with pytest.raises(sqlite3.OperationalError):
+        con.execute("SELECT toward_side FROM survey_sensors")
+
+
+def _at_migration_13(tmp_path, monkeypatch):
+    monkeypatch.setattr("tm_control.core.state.MIGRATIONS", MIGRATIONS[:13])
     state = _migrated(tmp_path)
     monkeypatch.setattr("tm_control.core.state.MIGRATIONS", MIGRATIONS)
     return state
 
 
 def test_the_location_migration_keeps_every_consent_row(tmp_path, monkeypatch):
-    state = _at_migration_12(tmp_path, monkeypatch)
+    state = _at_migration_13(tmp_path, monkeypatch)
     con = state.connect()
     _add_user(con, "gone")
     user_id = con.execute("SELECT id FROM users WHERE username = 'gone'").fetchone()[0]
@@ -519,7 +548,7 @@ def test_the_location_migration_keeps_every_consent_row(tmp_path, monkeypatch):
     con.close()
     assert len(before) == 3 and before[1][6] is None
 
-    assert state.migrate() == 13
+    assert state.migrate() == 14
     con = state.connect()
     after = [tuple(row) for row in con.execute(f"SELECT {columns}, level, size FROM sharing_consents ORDER BY id")]
     assert [row[:8] for row in after] == before
@@ -527,13 +556,13 @@ def test_the_location_migration_keeps_every_consent_row(tmp_path, monkeypatch):
 
 
 def test_the_location_migration_removes_the_unread_precision_row(tmp_path, monkeypatch):
-    state = _at_migration_12(tmp_path, monkeypatch)
+    state = _at_migration_13(tmp_path, monkeypatch)
     con = state.connect()
     with con:
         con.execute("INSERT INTO device (key, value) VALUES ('database_precision', '1')")
         con.execute("INSERT INTO device (key, value) VALUES ('sharing_review_needed', '1')")
     con.close()
-    assert state.migrate() == 13
+    assert state.migrate() == 14
     rows = dict(tuple(row) for row in state.connect().execute("SELECT key, value FROM device"))
     assert "database_precision" not in rows
     assert rows["sharing_review_needed"] == "1"

@@ -79,6 +79,11 @@ tmsetup_reboot_touch_file: "{{ tmsetup_tmp_dir }}/reboot-required"
 # publishes its own releases sets its own. Only a GitHub repository is meant.
 tmsetup_update_repo: 'glossyio/traffic-monitor'
 
+# True lets the installer run from a folder that holds another version than the device runs: a -t from any other
+# commit, or a whole run from an older commit or another branch (tasks/source_check.yml stops both otherwise).
+# tmsetup.sh -x and tmdev.py deploy set it.
+tmsetup_allow_other_version: false
+
 tmsetup_bool_plate_recognizer: false
 # Creates an MQTT broker login in node-red-tm.env if it has none (tmsetup.sh -C mqtt_lan).
 # The login is what opens port 1883 to the network; see tasks/mqtt_broker.yml.

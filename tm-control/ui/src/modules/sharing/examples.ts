@@ -5,9 +5,9 @@
 // each zone (stationary_time, stops, zone_times), a deployment row whose location goes as chosen under it and which
 // says how the sensor is mounted (heading_deg, pitch_deg, height_m, view_distance_m, mount), the place's time zone
 // (timezone), and, for a radar, where it points across the road and the lanes entered (road_angle_deg,
-// lane_distance_m, lane_width_m, lanes_toward, lanes_away, turn_lane, toward_side), and for a radar or camera whether
-// the view takes in an intersection (intersection; a camera's row sends null for the seven radar ones), the watch
-// log, which every five minutes says whether each camera and radar was working, and the setup history: a row for the
+// lane_distance_m, lane_width_m, lanes_inbound, lanes_outbound, turn_lane, inbound_side), and for a radar or camera
+// whether the view takes in an intersection (intersection; a camera's row sends null for the seven radar ones), the
+// watch log, which every five minutes says whether each camera and radar was working, and the setup history: a row for the
 // device, a row for each camera, and a row for each radar, sent when one opens or closes, with the model's
 // fingerprint, the versions, each camera's detection settings, the zones that are on, and masks (never a model's
 // title or file name, or a profile's key), and each radar's model, firmware, and settings (never its serial number)
@@ -47,10 +47,10 @@ export const SHARE_DATA_EXAMPLE = JSON.stringify(
       road_angle_deg: 20,
       lane_distance_m: 2.5,
       lane_width_m: 3.5,
-      lanes_toward: 1,
-      lanes_away: 1,
+      lanes_inbound: 1,
+      lanes_outbound: 1,
       turn_lane: null,
-      toward_side: 'near',
+      inbound_side: 'near',
       intersection: null,
     },
     watch: {

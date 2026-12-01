@@ -540,7 +540,7 @@ What differs from the plan above, as built:
 2. **The audit names `location` more often.** A `sharing.update` row names `location` whenever the save records or withdraws a `location` consent row (the first save of the default is one), as well as when the effective level changes. It never names a level or a size.
 3. **The preview follows the form's server, and only the sensors that are on.** `GET /sharing/preview` takes an optional `protocol` (`http` or `https`): the form sends the protocol of the server it shows, `https` for Traffic Monitor's server and the field's own value for an own server, and without it the file's protocol is used. `exact_location` is in the payload only for `https`, as the gate sends it. It lists only the open rows of the sensors enabled in `config.yml`, because the deployment engine sends no row for a sensor that is off.
 4. **The size types moved.** `Size` and `AreaSize`, the API's size types, live in `modules/location/areas.py`, and `download.py` re-exports them, because the Location router and the download module would otherwise import each other.
-5. **The state migration is number 13.** `script/update.json`'s `state_schema` counts it.
+5. **The state migration is number 14,** after radar-aim PR 3b's 13, which merged first. `script/update.json`'s `state_schema` counts it.
 
 ## Later
 

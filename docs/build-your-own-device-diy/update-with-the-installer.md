@@ -126,6 +126,6 @@ bash script/tmsetup.sh -t node-red-tm
 
 !!! warning "After an update from the Software update page"
 
-    A tag installs its component from the folder you run it from, and the tags that [Tags](../reference/tmsetup.md#tags) says change together install the control app from there too. An update from the Software update page doesn't change that folder, so afterwards the folder holds an older version than the device runs, and a tag run from it puts the older version's files back. Compare the two first: the line under the Software update page's title gives the installed commit, and `git rev-parse --short=7 HEAD` in the folder gives the folder's. If they differ, update the folder and rerun the whole installer, as under [Update](#update), before you run a tag.
+    An update from the Software update page doesn't change the folder you installed from, so afterwards that folder holds an older version than the device runs. A tag installs its component from the folder, and the tags that [Tags](../reference/tmsetup.md#tags) says change together install the control app from there too. So the installer compares the two versions first and stops when they differ. It prints the two commands that bring the folder to the device's version; run them, then run the tag again. [A folder at another version](../reference/tmsetup.md#a-folder-at-another-version) has the rule.
 
 [Installer options](../reference/tmsetup.md) lists the tags and flags.

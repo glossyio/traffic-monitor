@@ -88,3 +88,16 @@ def test_a_branch_with_other_characters_is_left_out(repo, branch):
 
 def test_a_folder_that_is_no_checkout_gives_nothing(tmp_path):
     assert tmdev.source_args(tmp_path) == []
+
+
+def test_a_deploy_passes_the_permission_as_a_variable(monkeypatch, repo, tmp_path):
+    calls = []
+    monkeypatch.setattr(tmdev, "stream", lambda argv, *args, **kwargs: calls.append(argv) or 0)
+    monkeypatch.setattr(tmdev, "ssh_command", lambda name, hostvars: (["ssh"], "pi@host"))
+    caller = ["-t", "wifi", "-a", "e tmsetup_allow_other_version=false"]
+    tmdev.deploy_remote("unit", {}, repo, caller, tmp_path / "a.log")
+    tmdev.deploy_on_pi("unit", {}, repo, caller, tmp_path / "b.log")
+    remote, on_pi = calls[0], calls[-1][-1]
+    assert remote[-6:] == ["-a", "e tmsetup_allow_other_version=true", *caller]  # the caller's value comes last and wins
+    assert on_pi.index("tmsetup_allow_other_version=true") < on_pi.index("tmsetup_allow_other_version=false")
+    assert " -x" not in " ".join(remote) and " -x" not in on_pi
