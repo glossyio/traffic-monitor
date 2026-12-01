@@ -95,14 +95,6 @@
         "info": ""
     },
     {
-        "id": "c4f8a57bce0b8ee7",
-        "type": "tab",
-        "label": "Flow 1",
-        "disabled": false,
-        "info": "",
-        "env": []
-    },
-    {
         "id": "0a6e123f5e53c029",
         "type": "group",
         "z": "28627559bebdc324",
@@ -2521,7 +2513,7 @@
     {
         "id": "aqi_grp1",
         "type": "ui-group",
-        "name": "Air Quality Index (updated every 5 minutes)",
+        "name": "Air Quality Index",
         "page": "aqi_page",
         "width": "6",
         "height": "10",
@@ -2549,7 +2541,7 @@
     {
         "id": "7631b67ce09e7d7f",
         "type": "ui-group",
-        "name": "Particulates  (updated every 5 minutes)",
+        "name": "Particulates ",
         "page": "aqi_page",
         "width": 6,
         "height": "10",
@@ -2563,7 +2555,7 @@
     {
         "id": "136c9b14349854c8",
         "type": "ui-group",
-        "name": "Gases  (updated every 5 minutes)",
+        "name": "Gases ",
         "page": "aqi_page",
         "width": 6,
         "height": "10",
@@ -16083,8 +16075,8 @@
         "wires": [
             [
                 "6cc07083089915f1",
-                "8cc468595bae4545",
-                "3a8ecccee07b0c07"
+                "3a8ecccee07b0c07",
+                "8cc468595bae4545"
             ]
         ]
     },
@@ -16120,7 +16112,7 @@
         "width": "3",
         "height": "2",
         "head": "",
-        "format": "<template>\n  <div v-if=\"msg && msg.payload\" class=\"aqi-banner\" :style=\"{ background: msg.payload.color, color: msg.payload.text }\">\n    <div class=\"aqi-num\">{{ msg.payload.aqi }}</div>\n    <div class=\"aqi-cat\">{{ msg.payload.category }}</div>\n    <div class=\"aqi-pm\">PM01: <b>{{ msg.payload.pm01 }}</b>, PM2.5: <b>{{ msg.payload.pm25 }}</b>, PM10: <b>{{ msg.payload.pm10 }}</b> µg/m³</div>\n    <div class=\"aqi-pm\">at {{new Date(msg.payload.entryDateTime * 1000).toLocaleString()}}</div>\n  </div>\n  <div v-else class=\"aqi-banner\" style=\"background:#999;color:#fff\">Waiting for data…</div>\n</template>\n\n<style>\n.aqi-banner { border-radius: 8px; padding: 16px; text-align: center; transition: background .5s; }\n.aqi-num { font-size: 4rem; font-weight: 700; line-height: 1; }\n.aqi-cat { font-size: 1.4rem; font-weight: 600; margin-top: 4px; }\n.aqi-pm { font-size: .9rem; margin-top: 8px; opacity: .8; line-height: 70%;}\n</style>",
+        "format": "<template>\n  <div v-if=\"msg && msg.payload\" class=\"aqi-banner\" :style=\"{ background: msg.payload.color, color: msg.payload.text }\">\n    <div class=\"aqi-num\">AQI {{ msg.payload.AQI}} - {{msg.payload.category}}</div>\n    <div>at {{new Date(msg.payload.entryDateTime * 1000).toLocaleString()}}</div>\n    <div class=\"small\">(updated every 5 minutes)</div>\n  </div>\n  <div v-else class=\"aqi-banner\" style=\"background:#999;color:#fff\">Waiting for data…</div>\n</template>\n\n<style>\n.aqi-banner { border-radius: 8px; padding: 16px; transition: background .5s; display: flex; align-items: center; flex-direction: column; justify-content: center;}\n.aqi-num { font-size: 8 rem; font-weight: 700; line-height: 1; }\n.smaller { font-size: 4 rem; font-weight: 400; line-height: 1; }\n</style>",
         "storeOutMessages": true,
         "passthru": true,
         "resendOnRefresh": true,
@@ -16129,7 +16121,9 @@
         "x": 870,
         "y": 420,
         "wires": [
-            []
+            [
+                "620abecebd2b04c1"
+            ]
         ]
     },
     {
@@ -16392,8 +16386,8 @@
         "z": "aqi_tab",
         "group": "9b04c2783c08a52d",
         "name": "Temp, Humidity, Pressure, Dew Point",
-        "label": "(updated every 5 minutes)",
-        "order": 1,
+        "label": "",
+        "order": 2,
         "chartType": "line",
         "category": "[\"temp\", \"hum\", \"bar\", \"dew\"]",
         "categoryType": "json",
@@ -16439,11 +16433,11 @@
         ],
         "gridColorDefault": true,
         "width": "6",
-        "height": "10",
+        "height": "9",
         "className": "section-title",
         "interpolation": "smooth",
         "x": 950,
-        "y": 580,
+        "y": 640,
         "wires": [
             []
         ]
@@ -16453,8 +16447,8 @@
         "type": "function",
         "z": "aqi_tab",
         "name": "Format temp, etc.",
-        "func": "// Reformat date-time, temperature, barometric pressure, dew point\n// Rename gases to be more user-friendly\n for (let index = 0; index < msg.payload.length; index++) {\n    const reading = msg.payload[index];\n    reading.entryDateTime *= 1000; // convert to milliseconds\n    // convert temperature from Celsius to Fahrenheit and truncate\n    reading.temp = Math.trunc(((reading.temp * 1.8) + 32.0) * 100)/100;\n    // convert barometric pressure from hPa to inHg and truncate\n    reading.bar = Math.trunc(reading.bar * .02953 * 100) / 100;\n    // convert dew point from Celsius to Fahrenheit and truncate\n    reading.dew = Math.trunc(((reading.dew * 1.8) + 32.0) * 100) / 100;\n\n    // rename gases\n    reading.reducing = reading.gas_red;\n    reading.oxidizing = reading.gas_oxi;\n    reading.ammonia = reading.gas_nh3;\n    delete reading.gas_red;\n    delete reading.gas_oxi;\n    delete reading.gas_nh3;\n}\nreturn msg;",
-        "outputs": 1,
+        "func": "// Reformat date-time, temperature, barometric pressure, dew point\n// Rename gases to be more user-friendly\n// Extract latest readings for header area\n for (let index = 0; index < msg.payload.length; index++) {\n    const reading = msg.payload[index];\n    reading.entryDateTime *= 1000; // convert to milliseconds\n    // convert temperature from Celsius to Fahrenheit and truncate\n    reading.temp = Math.trunc(((reading.temp * 1.8) + 32.0) * 100)/100;\n    // convert barometric pressure from hPa to inHg and truncate\n    reading.bar = Math.trunc(reading.bar * .02953 * 100) / 100;\n    // convert dew point from Celsius to Fahrenheit and truncate\n    reading.dew = Math.trunc(((reading.dew * 1.8) + 32.0) * 100) / 100;\n\n    // rename gases\n    reading.reducing = reading.gas_red;\n    reading.oxidizing = reading.gas_oxi;\n    reading.ammonia = reading.gas_nh3;\n    delete reading.gas_red;\n    delete reading.gas_oxi;\n    delete reading.gas_nh3;\n }\n\n// Extract latest readings\nconst firstReading = msg.payload[0];\nconst current = {\n    entryDateTime: firstReading.entryDateTime,\n    temp: firstReading.temp,\n    hum: firstReading.hum,\n    bar: firstReading.bar,\n    dew: firstReading.dew,\n    reducing: firstReading.reducing,\n    oxidizing: firstReading.oxidizing,\n    ammonia: firstReading.ammonia\n}\n\nreturn [{payload: current}, {payload: msg.payload}];",
+        "outputs": 2,
         "timeout": 0,
         "noerr": 0,
         "initialize": "",
@@ -16463,6 +16457,10 @@
         "x": 470,
         "y": 560,
         "wires": [
+            [
+                "7441c0832e204458",
+                "64beb70ff399bd16"
+            ],
             [
                 "7f10fd34de52fe76",
                 "41438b8c4db6f181",
@@ -16476,8 +16474,8 @@
         "z": "aqi_tab",
         "group": "7631b67ce09e7d7f",
         "name": " Particulate Matter - PM.01, PM2.5, PM1.0 in ug/m3",
-        "label": "",
-        "order": 1,
+        "label": "Particulates",
+        "order": 2,
         "chartType": "line",
         "category": "[\"pm01\", \"pm025\", \"pm10\"]",
         "categoryType": "json",
@@ -16523,11 +16521,11 @@
         ],
         "gridColorDefault": true,
         "width": "6",
-        "height": "10",
+        "height": "9",
         "className": "section-title",
         "interpolation": "smooth",
         "x": 990,
-        "y": 640,
+        "y": 700,
         "wires": [
             []
         ]
@@ -16537,9 +16535,9 @@
         "type": "ui-chart",
         "z": "aqi_tab",
         "group": "136c9b14349854c8",
-        "name": "Gases",
-        "label": "Reducing gases (e.g. H2, CO), Oxidizing gases (e.g. CL2, N2O), Ammonia",
-        "order": 1,
+        "name": "Gases (Updated Every 5 Minutes)",
+        "label": "Reducing gases (e.g. H2, CO), Oxidizing gases (e.g. CL2, N2O), Ammonia\\",
+        "order": 2,
         "chartType": "line",
         "category": "[\"reducing\", \"oxidizing\", \"ammonia\"]",
         "categoryType": "json",
@@ -16588,8 +16586,8 @@
         "height": "10",
         "className": "section-title",
         "interpolation": "smooth",
-        "x": 850,
-        "y": 700,
+        "x": 940,
+        "y": 780,
         "wires": [
             []
         ]
@@ -16612,153 +16610,75 @@
         "wires": []
     },
     {
-        "id": "aqi_pmchart",
-        "type": "ui-chart",
-        "z": "c4f8a57bce0b8ee7",
-        "group": "aqi_grp2",
-        "name": "PM2.5 / PM10 (µg/m³)",
-        "label": "PM2.5 / PM10 (µg/m³)",
-        "order": 5,
-        "chartType": "line",
-        "category": "topic",
-        "categoryType": "msg",
-        "xAxisLabel": "",
-        "xAxisProperty": "",
-        "xAxisPropertyType": "msg",
-        "xAxisType": "time",
-        "xAxisFormat": "",
-        "xAxisFormatType": "auto",
-        "yAxisLabel": "",
-        "yAxisProperty": "payload",
-        "yAxisPropertyType": "msg",
-        "ymin": "0",
-        "ymax": "",
-        "action": "append",
-        "stackSeries": false,
-        "pointShape": "false",
-        "pointRadius": 4,
-        "showLegend": true,
-        "removeOlder": "6",
-        "removeOlderUnit": "3600",
-        "removeOlderPoints": "",
-        "colors": [
-            "#0095ff",
-            "#ff7f0e",
-            "#2ca02c",
-            "#d62728"
-        ],
-        "textColor": [
-            "#666666"
-        ],
-        "textColorDefault": true,
-        "gridColor": [
-            "#e5e5e5"
-        ],
-        "gridColorDefault": true,
+        "id": "620abecebd2b04c1",
+        "type": "ui-template",
+        "z": "aqi_tab",
+        "group": "7631b67ce09e7d7f",
+        "page": "",
+        "ui": "",
+        "name": "Current PM Readings",
+        "order": 1,
         "width": "6",
-        "height": 5,
+        "height": "1",
+        "head": "",
+        "format": "<template>\n  <div v-if=\"msg && msg.payload\" class=\"pm-info\">\n    <div>PM01: <b>{{ msg.payload.pm01 }}</b> µg/m³, PM2.5: <b>{{ msg.payload.pm25 }}</b> µg/m³, PM10: <b>{{ msg.payload.pm10 }}</b> µg/m³</div>\n    <div>at {{new Date(msg.payload.entryDateTime * 1000).toLocaleString()}} - updated every 5 minutes</div>\n  </div>\n  <div v-else class=\"pm-info\">Waiting for data…</div>\n</template>\n\n<style>\n.pm-info {\n  font-size: 2 rem;\n  background-color: lightgrey;\n  display: flex;\n  flex-direction: column; \n  align-items: center;      /* Centers vertically */\n  justify-content: center;  /* Centers horizontally */\n  height: auto;\n  }\n</style>",
+        "storeOutMessages": true,
+        "passthru": true,
+        "resendOnRefresh": true,
+        "templateScope": "local",
         "className": "",
-        "interpolation": "linear",
-        "x": 340,
-        "y": 250,
+        "x": 1160,
+        "y": 420,
         "wires": [
             []
         ]
     },
     {
-        "id": "aqi_t_pm25",
-        "type": "ui-text",
-        "z": "c4f8a57bce0b8ee7",
-        "group": "aqi_grp2",
+        "id": "7441c0832e204458",
+        "type": "ui-template",
+        "z": "aqi_tab",
+        "group": "9b04c2783c08a52d",
+        "page": "",
+        "ui": "",
+        "name": "Current Temp (etc.) Readings",
         "order": 1,
         "width": "6",
         "height": "1",
-        "name": "PM2.5 (µg/m³)",
-        "label": "PM2.5 (µg/m³)",
-        "format": "{{msg.payload}}",
-        "layout": "row-spread",
-        "style": false,
-        "font": "",
-        "fontSize": 16,
-        "color": "#717171",
-        "wrapText": false,
+        "head": "",
+        "format": "<template>\n  <div v-if=\"msg && msg.payload\" class=\"temp-info\">\n    <div>current temperature: <b>{{ msg.payload.temp }}</b>°F, humidity: <b>{{ msg.payload.hum }}</b>%, pressure: <b>{{ msg.payload.bar }}</b>inHg, dew point: <b>{{ msg.payload.dew }}</b>°F</div>\n    <div>at {{new Date(msg.payload.entryDateTime).toLocaleString()}} - updated every 5 minutes</div>\n  </div>\n  <div v-else class=\"temp-info\">Waiting for data…</div>\n</template>\n\n<style>\n.temp-info {\n  font-size: 2 rem;\n  background-color: lightgrey;\n  display: flex;\n  flex-direction: column;\n  align-items: center;      /* Centers vertically */\n  justify-content: center;  /* Centers horizontally */\n  height: auto;\n  }\n</style>",
+        "storeOutMessages": true,
+        "passthru": true,
+        "resendOnRefresh": true,
+        "templateScope": "local",
         "className": "",
-        "value": "payload",
-        "valueType": "msg",
-        "x": 340,
-        "y": 150,
-        "wires": []
+        "x": 920,
+        "y": 560,
+        "wires": [
+            []
+        ]
     },
     {
-        "id": "aqi_t_pm10",
-        "type": "ui-text",
-        "z": "c4f8a57bce0b8ee7",
-        "group": "aqi_grp2",
-        "order": 2,
+        "id": "64beb70ff399bd16",
+        "type": "ui-template",
+        "z": "aqi_tab",
+        "group": "136c9b14349854c8",
+        "page": "",
+        "ui": "",
+        "name": "Current Ras Readings",
+        "order": 1,
         "width": "6",
         "height": "1",
-        "name": "PM10 (µg/m³)",
-        "label": "PM10 (µg/m³)",
-        "format": "{{msg.payload}}",
-        "layout": "row-spread",
-        "style": false,
-        "font": "",
-        "fontSize": 16,
-        "color": "#717171",
-        "wrapText": false,
+        "head": "",
+        "format": "<template>\n  <div v-if=\"msg && msg.payload\" class=\"temp-info\">\n    <div>current reducing gases: <b>{{ msg.payload.reducing }}</b> ppm, oxidizing gases: <b>{{ msg.payload.oxidizing }}</b> ppm, ammonia: <b>{{ msg.payload.ammonia }}</b> ppm</div>\n    <div>at {{new Date(msg.payload.entryDateTime).toLocaleString()}} - updated every 5 minutes</div>\n  </div>\n  <div v-else class=\"temp-info\">Waiting for data…</div>\n</template>\n\n<style>\n.temp-info {\n  font-size: 2 rem;\n  background-color: lightgrey;\n  display: flex;\n  flex-direction: column;\n  align-items: center;      /* Centers vertically */\n  justify-content: center;  /* Centers horizontally */\n  height: auto;\n  }\n</style>",
+        "storeOutMessages": true,
+        "passthru": true,
+        "resendOnRefresh": true,
+        "templateScope": "local",
         "className": "",
-        "value": "payload",
-        "valueType": "msg",
-        "x": 340,
-        "y": 190,
-        "wires": []
-    },
-    {
-        "id": "aqi_t_temp",
-        "type": "ui-text",
-        "z": "c4f8a57bce0b8ee7",
-        "group": "aqi_grp2",
-        "order": 3,
-        "width": "6",
-        "height": "1",
-        "name": "Temperature (°C)",
-        "label": "Temperature (°C)",
-        "format": "{{msg.payload}}",
-        "layout": "row-spread",
-        "style": false,
-        "font": "",
-        "fontSize": 16,
-        "color": "#717171",
-        "wrapText": false,
-        "className": "",
-        "value": "payload",
-        "valueType": "msg",
-        "x": 340,
-        "y": 310,
-        "wires": []
-    },
-    {
-        "id": "aqi_t_hum",
-        "type": "ui-text",
-        "z": "c4f8a57bce0b8ee7",
-        "group": "aqi_grp2",
-        "order": 4,
-        "width": "6",
-        "height": "1",
-        "name": "Humidity (%)",
-        "label": "Humidity (%)",
-        "format": "{{msg.payload}}",
-        "layout": "row-spread",
-        "style": false,
-        "font": "",
-        "fontSize": 16,
-        "color": "#717171",
-        "wrapText": false,
-        "className": "",
-        "value": "payload",
-        "valueType": "msg",
-        "x": 340,
-        "y": 350,
-        "wires": []
+        "x": 900,
+        "y": 600,
+        "wires": [
+            []
+        ]
     }
 ]
