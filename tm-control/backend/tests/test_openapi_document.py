@@ -26,6 +26,7 @@ def test_sharing_paths_are_declared_with_their_answers(settings):
         ("/api/v1/sharing/download", "post"): "200",
         ("/api/v1/sharing/download/preview", "get"): "200",
         ("/api/v1/sharing/notice", "get"): "200",
+        ("/api/v1/sharing/preview", "get"): "200",
         ("/api/v1/sharing/reviewed", "post"): "204",
     }
     for (path, method), status in expected.items():

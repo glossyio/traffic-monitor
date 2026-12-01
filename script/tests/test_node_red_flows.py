@@ -24,7 +24,11 @@ from tm_control.modules.location.coordinates import read_heading  # noqa: E402
 from tm_control.modules.location.zones import read_zone  # noqa: E402
 from tm_control.adapters.nodered import NodeRedError  # noqa: E402
 from tm_control.fake import FakeNodeRed  # noqa: E402
+from tm_control.modules.location.config import Deployment  # noqa: E402
 from tm_control.modules.location.places import Survey  # noqa: E402
+from tm_control.modules.sharing import sent as what_is_sent  # noqa: E402
+from tm_control.modules.sharing.consents import Consent, Level  # noqa: E402
+from tm_control.modules.sharing.follow import wanted_block  # noqa: E402
 from tm_control.modules.sharing.download import (  # noqa: E402
     APPROXIMATE_TABLE,
     EXACT_TABLE,
@@ -1557,11 +1561,12 @@ def test_the_deployments_attribute_has_no_precision():
     assert "precision" not in top
 
 
-def render_deployments_template(rows):
+def render_deployments_template(rows, survey_id="s"):
     """What the template renders for these rows: Mustache's two forms the template uses, a section over a list and
-    a variable (a missing or null value is empty text, a number its digits)."""
+    a variable (a missing or null value is empty text, a number its digits). `survey_id` is the file's, None for
+    none."""
     template = {node["id"]: node for node in json.loads(FLOWS.read_text())}["9b0f7197fe82bbfa"]["template"]
-    template = template.replace("{{global.config.deployment.survey_id}}", "s")
+    template = template.replace("{{global.config.deployment.survey_id}}", survey_id or "")
 
     def section(match):
         return "".join(variables(match.group(1), row) for row in rows)
@@ -6237,6 +6242,72 @@ def test_gate_adds_the_attributes_to_the_deployments_attribute():
     for key in GATE_ATTRIBUTES:
         if key.startswith("sysinfo_"):
             assert set(attributes({key: GATE_ATTRIBUTES[key]})) == {key}
+
+
+# What the Sharing page shows as sent is what the gate sends: the same block, through "init config defaults", and the
+# same rows, as the template renders them, through the gate, against sent.preview (the control app's answer).
+SENT_CHOICES = [Level("none", None), *(Level("approximate", size) for size in (1, 2, 4, 8, 32)),
+                Level("exact", None)]
+SENT_DATABASES = {  # the open rows of the place in use: (sensorName, lat, lon, location_precision)
+    "stored": [("picam", 45.52, -122.69, 2)],
+    "no-location": [("picam", None, None, None)],
+    "one-place": [("picam", 45.5, -122.7, 1)],
+    "no-sensor": [],
+}
+SENT_PLACES = {
+    "docs-point": Deployment(survey_id="3f9a1c2e-si", lat=45.52252, lon=-122.6912, survey_id_invalid=False,
+                             coordinates_invalid=False, timezone=None),
+    "no-location": Deployment(survey_id="3f9a1c2e-si", lat=None, lon=None, survey_id_invalid=False,
+                              coordinates_invalid=False, timezone=None),
+}
+SENT_SHARE = Consent(consent="share_data", granted=True, notice_version="2026-12", at="", user_id=None, note=None)
+
+
+def sent_by_the_gate(place, level, rows):
+    """The gate's deployments attribute for the block `level` asks for, kept to what the preview answers: each sensor's
+    lat and lon (text to a number, '' to None), deploymentTopLevel, and the area and the exact point when they aren't {}."""
+    block = wanted_block("maintainer", "tb.example.invalid", SENT_SHARE, level, place, False)
+    config = new_device_config()
+    config["sharing"] = block.model_dump()
+    config["thingsboard"] = {"enabled": True, "host": "tb.example.invalid", "protocol": "https"}
+    config["deployment"] = {"survey_id": place.survey_id, "lat": place.lat, "lon": place.lon}
+    [step] = run_functions([(node_by_id(INIT_DEFAULTS), {"payload": config})],
+                           env={"TM_THINGSBOARD_ACCESS_TOKEN": "tb-placeholder-0001"})["results"]
+    loaded = step["result"]["payload"]
+    assert loaded["thingsboard"]["enabled"] is True
+    assert loaded["thingsboard"]["url"] == "https://tb.example.invalid"
+    # the rows as the deployment engine hands them to the template: the precision is not among them
+    current = [{"sensorName": name, "sensorType": "cameras", "lat": lat, "lon": lon, "heading_deg": 0, "id": f"{name}-d"}
+               for name, lat, lon, _ in rows]
+    rendered = render_deployments_template(current, place.survey_id)
+    sent = attributes({"deployments": rendered}, sharing=loaded["sharing"], thingsboard=loaded["thingsboard"],
+                      deployment=loaded["deployment"])
+
+    def number(text):
+        return None if text in ("", None) else float(text)
+
+    kept = {name: {"lat": number(row["lat"]), "lon": number(row["lon"])}
+            for name, row in sent["deployments"].items() if name != "deploymentTopLevel"}
+    kept["deploymentTopLevel"] = sent["deployments"]["deploymentTopLevel"]
+    answer = {"deployments": kept}
+    for key in ("approximate_location", "exact_location"):
+        if sent[key] != {}:
+            answer[key] = sent[key]
+    return answer
+
+
+@needs_node
+@pytest.mark.parametrize("level", SENT_CHOICES, ids=lambda level: f"{level.location}-{level.size}")
+@pytest.mark.parametrize("database", SENT_DATABASES)
+@pytest.mark.parametrize("place", SENT_PLACES)
+def test_what_is_sent_is_what_the_gate_sends(place, database, level):
+    rows = SENT_DATABASES[database]
+    shown = what_is_sent.preview(
+        SENT_PLACES[place], level,
+        [{"sensorName": name, "lat": lat, "lon": lon, "location_precision": precision, "entryEndDateTime": None}
+         for name, lat, lon, precision in rows],
+    )
+    assert shown.payload == sent_by_the_gate(SENT_PLACES[place], level, rows)
 
 
 SHARING_NONE = {**SHARING_ON, "location": "none", "rounded_rows": False, "public_map": False, "public_places": {}}

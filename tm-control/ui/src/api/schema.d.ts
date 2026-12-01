@@ -968,6 +968,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sharing/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview Sent
+         * @description What the server would be sent for this location, not yet saved: the location parts of the deployments
+         *     attribute for the place the file names, from the rows the database holds (read from Node-RED) and the block a save
+         *     would write (sent.py). Nothing is kept, audited, or logged: the answer holds coordinates.
+         */
+        get: operations["preview_sent_api_v1_sharing_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sharing/reviewed": {
         parameters: {
             query?: never;
@@ -3227,6 +3249,15 @@ export interface components {
              */
             same_as_camera: boolean;
         };
+        /** SentPreview */
+        SentPreview: {
+            /** Has Location */
+            has_location: boolean;
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+        };
         /** ServerStatus */
         ServerStatus: {
             /**
@@ -5155,6 +5186,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CopyPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_sent_api_v1_sharing_preview_get: {
+        parameters: {
+            query: {
+                location: "none" | "approximate" | "exact";
+                size?: 1 | 2 | 4 | 8 | 32;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SentPreview"];
                 };
             };
             /** @description Validation Error */

@@ -15,6 +15,8 @@ an admin, GET and PUT also carry `download` (the download card's facts). POST /d
 copy of the database carries (none, an approximate area of one of five sizes, or the exact one), hands Node-RED the
 copy's request under a ticket, and answers a one-time link to it; GET /download/preview answers the rows such a copy
 would hold for a few places. Both read the places after the reconcile that GET /surveys runs (download.py).
+GET /preview (admins) answers what the server would be sent for a location not yet saved, as the upload gate sends it
+(sent.py); like the download preview it is never kept, audited, or logged.
 
 No host, token, or notice version is logged, audited, or put in an error message: audit rows name the fields that
 changed, never a value.
@@ -40,7 +42,7 @@ from tm_control.modules.location.config import ConfigError, Upload
 from tm_control.modules.location.places import Places
 from tm_control.modules.location.router import NODERED_MESSAGES
 from tm_control.modules.secrets.router import SecretState, secret_state
-from tm_control.modules.sharing import download, follow
+from tm_control.modules.sharing import download, follow, sent
 from tm_control.modules.sharing.consents import (
     DATABASE_LEVEL,
     LEGACY_EXACT,
@@ -63,6 +65,7 @@ from tm_control.modules.sharing.download import (
     QuerySize,
     Size,
 )
+from tm_control.modules.sharing.sent import SentPreview
 from tm_control.modules.sharing.server import ServerStatus, server_status
 
 router = APIRouter(prefix="/sharing", tags=["sharing"])
@@ -518,6 +521,31 @@ def preview_download(
         raise ApiError(502, "nodered_error", NODERED_MESSAGES.get(error.code, "Node-RED answered an error.")) from None
     response.headers["Cache-Control"] = "no-store"
     return download.preview(located, in_use, location, size, rows)
+
+
+@router.get("/preview", response_model=SentPreview)
+def preview_sent(
+    request: Request,
+    response: Response,
+    location: Location,
+    size: QuerySize = DEFAULT_SIZE,
+    admin: User = Depends(require_admin),
+):
+    """What the server would be sent for this location, not yet saved: the location parts of the deployments
+    attribute for the place the file names, from the rows the database holds (read from Node-RED) and the block a save
+    would write (sent.py). Nothing is kept, audited, or logged: the answer holds coordinates."""
+    app_state = request.app.state
+    try:
+        reconcile.ensure(app_state, admin.id)
+    except ConfigError as error:
+        raise config_error(error) from None
+    place = load_config(app_state).deployment()
+    try:
+        rows = sent.open_rows(app_state.nodered, place.survey_id)
+    except NodeRedError as error:
+        raise ApiError(502, "nodered_error", NODERED_MESSAGES.get(error.code, "Node-RED answered an error.")) from None
+    response.headers["Cache-Control"] = "no-store"
+    return sent.preview(place, Level(location, size if location == "approximate" else None), rows)
 
 
 @router.post("/reviewed", status_code=204, response_class=Response)
