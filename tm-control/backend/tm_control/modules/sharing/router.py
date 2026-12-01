@@ -329,13 +329,13 @@ def _record(
     kept_version: str | None,
     user_id: int,
     regrant: bool = True,
-) -> None:
+) -> bool:
     """Withdraw every choice for any other server, record each choice for this one that changed, and clear the
     review. A grant records `version`, and with `regrant` a grant under an older notice is recorded again under it;
     without, a grant that is already on keeps its row. A level that changes without `regrant` is recorded under the
     notice the choices before it were read under (`kept_version`). A withdrawal keeps the version of the grant it
     withdraws, as withdraw_all. The level is one `location` row, with its level and size; nothing writes an old
-    `exact_location` row."""
+    `exact_location` row. True when a `location` row was recorded (granted or withdrawn), for the audit row."""
     for other in consents.targets():
         if other != target:
             consents.withdraw_all(other, user_id, CHANGED_NOTE)
@@ -347,17 +347,20 @@ def _record(
         consents.record(target, "share_data", False, found.notice_version, user_id)
 
     row = _level_row(latest)
+    wrote_location = False
     if level is not None:
         # An old exact_location row is no `location` row: a save that keeps it writes the first one.
         kept = in_force == level and "location" in latest
         if not kept or (regrant and row.notice_version != version):
             recorded = version if regrant else (row.notice_version if _granted(row) else kept_version)
             consents.record(target, "location", True, recorded, user_id, level=level)
+            wrote_location = True
     elif in_force is not None:
         consents.record(
             target, "location", False, row.notice_version, user_id,
             level=Level(row.level or in_force.location, row.size),
         )
+        wrote_location = True
 
     found = latest.get("public_map")
     if wanted["public_map"]:
@@ -366,6 +369,7 @@ def _record(
     elif _granted(found):
         consents.record(target, "public_map", False, found.notice_version, user_id)
     consents.set_review_needed(False)
+    return wrote_location
 
 
 # Routes
@@ -442,7 +446,7 @@ def save_sharing(body: SharingIn, request: Request, admin: User = Depends(requir
         # The rows. Should recording them fail, the follow step writes the file back to what the store holds, so a
         # choice in the file without its row is undone at once, not at the next GET.
         try:
-            _record(
+            wrote_location = _record(
                 consents, target, latest, wanted, level, in_force, version,
                 share.notice_version if share is not None else None, admin.id, regrant,
             )
@@ -455,7 +459,11 @@ def save_sharing(body: SharingIn, request: Request, admin: User = Depends(requir
             "target": _kind(target), "host": normalize_host(host), "protocol": protocol, "port": port,
             "enabled": body.enabled, "location": _effective(level), "public_map": wanted["public_map"],
         }
-        changed = [name for name in FIELDS if before[name] != after[name]]
+        # `location` is named when the level the server receives changes and when a `location` row is recorded or
+        # withdrawn (the first save of the default, a legacy exact row written as the first `location` row)
+        changed = [
+            name for name in FIELDS if before[name] != after[name] or (name == "location" and wrote_location)
+        ]
         old_share = old_latest.get("share_data")
         if regrant and old_target == target and before["enabled"] and body.enabled and _granted(old_share) and (
             old_share.notice_version != version

@@ -952,12 +952,51 @@ def test_the_audit_row_names_fields_only(admin):
     assert put(admin, target="own", host=OTHER, notice_version=None).status_code == 200
     found = audit_rows(admin)
     assert found == [
-        ("sharing.update", "protocol,enabled"),  # the fixture's upload was http
+        # the fixture's upload was http; the first save also records the default level as a `location` row
+        ("sharing.update", "protocol,enabled,location"),
         ("sharing.update", "location"),
         ("sharing.update", "target,host,location"),
     ]
     for _, detail in found:
         assert OTHER not in detail and MAINTAINER_HOST not in detail and notice(admin) not in detail
+
+
+def test_the_audit_row_names_location_when_a_row_is_recorded_though_the_level_is_the_same(admin):
+    """The first save of the default with no level in force, a kept legacy exact row written as the first `location`
+    row, and sharing turned off while the level in force is the default: each records or withdraws a `location` row,
+    so each names `location`, though the level the server receives didn't change."""
+    set_token(admin)
+    assert put(admin).status_code == 200  # no level in force, the default saved
+    assert audit_rows(admin)[-1] == ("sharing.update", "protocol,enabled,location")
+    assert levels(admin) == [("approximate", 8, 1)]
+
+    assert put(admin, enabled=False, notice_version=None).status_code == 200  # the default level withdrawn
+    assert levels(admin)[-1] == ("approximate", 8, 0)
+    assert audit_rows(admin)[-1] == ("sharing.update", "enabled,location")
+
+    # A legacy exact row, kept by a save: written as the first `location` row, the level exact before and after
+    con = admin.app.state.state.connect()
+    try:
+        con.execute("DELETE FROM sharing_consents WHERE consent = 'location'")
+        con.commit()
+    finally:
+        con.close()
+    assert put(admin).status_code == 200
+    con = admin.app.state.state.connect()
+    try:
+        con.execute("DELETE FROM sharing_consents WHERE consent = 'location'")
+        con.commit()
+    finally:
+        con.close()
+    Consents(admin.app.state.state).record(MAINTAINER, "exact_location", True, notice(admin), admin_id(admin))
+    assert get(admin)["location"]["location"] == "exact"
+    before = len(audit_rows(admin))
+    assert put(admin, location="exact", notice_version=None).status_code == 200
+    assert audit_rows(admin)[before:] == [("sharing.update", "location")]
+    assert levels(admin) == [("exact", None, 1)]
+    # Saved again unchanged: no row is recorded, so nothing is named
+    assert put(admin, location="exact", notice_version=None).status_code == 200
+    assert audit_rows(admin)[-1] == ("sharing.update", None)
 
 
 def test_the_audit_row_names_location_and_never_a_level(admin):
@@ -967,7 +1006,7 @@ def test_the_audit_row_names_location_and_never_a_level(admin):
                    {"location": "exact"}, {"location": "none"}):
         assert put(admin, notice_version=None, **choice).status_code == 200
     found = [detail for action, detail in audit_rows(admin) if action == "sharing.update"]
-    assert found == ["protocol,enabled", "location", "location", "location", "location"]
+    assert found == ["protocol,enabled,location", "location", "location", "location", "location"]
     for detail in found:
         assert not any(word in detail for word in ("exact", "approximate", "none", "size", "1", "4"))
     # A save of a size alone changes what the server receives, and is named the same
