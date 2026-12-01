@@ -1614,38 +1614,42 @@ it shows is a field of the answer, and every shape is placed from one.
 +------------------------------------+
 |                         /     .'   |  the beam: a plain wedge from the
 |  ----------------------/----.'---  |  unit, 20° wide (beam_across_deg)
-|  >           ==========  .'        |  away lane: its arrow, and its
+|  >           ==========  .'        |  outbound lane: its arrow, and its
 |  ------------------/----.'-------  |  stretch as a heavier line
-|  <       ========= .'              |  toward lane
+|  <       ========= .'              |  inbound lane
 |  ---------------/--'-------------  |  the near edge of the first lane
 |            /  .'                   |
 |       / .'                         |
 |  [#]'                              |  the unit, lower left
 |                                    |
-|  > Away: 61.4 ft                   |  the key, one row per lane, in
-|  < Toward: 47.2 ft                 |  the bands' order, top down
+|  > Outbound: 61.4 ft               |  the key, one row per lane, in
+|  < Inbound: 47.2 ft                |  the bands' order, top down
 +------------------------------------+
 ```
 
 - What it shows. The road runs left to right, the way the radar is aimed; across the road is up, so the unit sits at the
   lower left and the lanes are stacked above it, the nearest lowest, in `aim.lanes`' order. Each lane is a band
   `laneWidthM` wide around its `centre_m`, edged with thin lines, and a turning lane's edges are dashed. Each traffic
-  lane carries a small arrow at its left end, pointing the way its traffic goes (left for toward the unit, right for
-  away). Its stretch, from `from_m` to `to_m`, is a heavier line along the band's centre; a lane that is `outside` has
-  none. The beam is a wedge from the unit at `roadAngleDeg`, `aim.beam_across_deg` wide, out to `aim.range_m` or the
-  drawing's edge, whichever comes first.
+  lane carries a small arrow at its left end, pointing the way its traffic goes: left for an inbound lane, coming toward
+  the unit, and right for an outbound one. Its stretch, from `from_m` to `to_m`, is a heavier line along the band's
+  centre; a lane that is `outside` has none. The beam is a wedge from the unit at `roadAngleDeg`, `aim.beam_across_deg`
+  wide, out to `aim.range_m` or the drawing's edge, whichever comes first.
 - What it leaves out: the kerb, the gap between the unit and the first lane (it is simply empty road), the cross
   street, the lane's angle, the percentages, and the advice. Those are the lines beside the drawing, in words, where
   they can be read out and wrapped on a phone.
-- The labels are a key under the road, not on the bands. Each row starts with the mark its band carries, then its
-  word (Toward, Away, Turning) and its stretch in the page's unit ("Toward: 47.2 ft", `shown` of `stretch_m`), or, for
-  a lane outside, "Toward: outside the beam's strongest part". A traffic lane's mark is its arrow; a turning lane's
-  band has no arrow, so its row starts with a short dashed line, like the band's dashed edges, and the word alone. The
-  rows are 12 px text, like the side view's labels, 18 px apart, in the bands' order from the top, so the farthest lane
-  is the first row and the nearest the last, as they are seen. The mark and the order together match a row to its
-  band; nothing has to be counted, since at most one lane is turning and the arrows tell the two directions apart. The
-  text alternative lists the lanes nearest first instead, on purpose: read aloud, a list goes outward from the unit, as
-  `aim.lanes` does, while the eye reads the key top down, as the bands are stacked.
+- The labels are a key under the road, not on the bands (the maintainer's choice, 2026-11-30). Each row starts with the
+  mark its band carries, then its word by `kind` (`inbound` Inbound, `outbound` Outbound, `turn` Turning) and its
+  stretch in the page's unit ("Inbound: 47.2 ft", `shown` of `stretch_m`), or, for a lane outside, "Inbound: outside the
+  beam's strongest part". Inbound and outbound are the page's words for the two directions (see "The radar's aim on the
+  Mounting page"): the drawing has lanes only once the street has them, and the street's fields say what the two words
+  mean. A traffic lane's mark is its arrow; a turning lane's band has no arrow, so its row starts with a short dashed
+  line, like the band's dashed edges, and the word alone. The rows are 12 px text, like the side view's labels, 18 px
+  apart, in the bands' order from the top, so the farthest lane is the first row and the nearest the last, as they are
+  seen. The longest row, "Outbound: outside the beam's strongest part" with its mark, is about 280 px of the 300, which
+  the screenshot review checks. The mark and the order together match a row to its band; nothing has to be counted,
+  since at most one lane is turning and the arrows tell the two directions apart. The text alternative lists the lanes
+  nearest first instead, on purpose: read aloud, a list goes outward from the unit, as `aim.lanes` does, while the eye
+  reads the key top down, as the bands are stacked.
 - How seven lanes fit at 300 px. The drawing is 300 px wide at every width, like the side view, and has one scale for
   both directions, so the wedge's angle is the real one. The scale is the smaller of what fits the longest stretch's
   end (`to_m`) across the width, less the margins, and what fits the farthest lane's far edge into the road's part of
@@ -1671,18 +1675,19 @@ it shows is a field of the answer, and every shape is placed from one.
   appears once an angle is entered.
 - With an angle and no lanes it draws the unit and the beam, and the key's place holds "Add the street's lanes to see
   them here." When the answer says the street lacks a fact (`aim.street_missing` isn't empty), the drawing leaves that
-  line out, because the radar's section names exactly what is missing (proposed; a person who entered the lanes and
-  not the width would otherwise be told to add the lanes).
+  line out (the maintainer's choice, 2026-11-30), because the radar's section names exactly what is missing: a person
+  who entered the lanes and not the width would otherwise be told to add the lanes.
 - With lanes that have no stretch and aren't outside or turning (the radar has no height or tilt), it draws the bands,
   the arrows, and the beam, the key's rows have no lengths, and under them is the line "Enter the radar's height and
   tilt to see where the beam meets each lane."
 - The text alternative is the SVG's `aria-label` (`role="img"`), as in the side view, and names each direction's angle
-  and each lane's stretch: "The road from above. The unit points 20° into the road. Worked out from the angle, traffic
-  toward the unit is seen at 18.9° and traffic away at 18.6°. Lanes, nearest first: toward the unit, 47.2 ft in the
-  beam; turning; away, outside the beam's strongest part." With no lanes, its last sentence is "No lanes are
-  entered."; with lanes and no stretch, the lanes are named without a length, and the visible line follows.
+  and each lane's stretch: "The road from above. The unit points 20° into the road. Worked out from the angle, inbound
+  traffic is seen at 18.9° and outbound at 18.6°. Lanes, nearest first: inbound, 47.2 ft in the beam; turning; outbound,
+  outside the beam's strongest part." With no lanes, its last sentence is "No lanes are entered."; with lanes and no
+  stretch, the lanes are named without a length, and the visible line follows.
 
-The words are proposals awaiting the maintainer's read, as the Mounting page's are.
+The words are the maintainer's: a choice he has made is marked as his, and every other sentence is a proposal awaiting
+his read, as the Mounting page's are.
 
 Defaults rejected for the road from above:
 
@@ -1713,7 +1718,7 @@ after the line "Takes <camera>'s heading, height, and tilt."
 | [x] Same as picam_h265           |
 | Takes picam_h265's heading,      |
 | height, and tilt.                |
-| [Angle into the road       20 °] |
+| [Angle into the road       20 °] |  road_angle_deg
 |  How far the radar points across |  help, secondary text
 |  the road. 0 is straight along   |
 |  the road, 90 is straight ...    |
@@ -1723,19 +1728,20 @@ after the line "Takes <camera>'s heading, height, and tilt."
 | | The street (optional)      v | |  closed until opened, or open
 | +------------------------------+ |  when a fact is set
 |   You can leave these out. ...   |  inside, when open
-|   [Distance to the nearest ...]  |
+|   [Distance to the nearest ...]  |  lane_distance_m
 |    3.0 ft (0.91 m)               |
 |    Straight across, from the ... |
-|   [Width of one lane    11.5 ft] |
+|   [Width of one lane    11.5 ft] |  lane_width_m
 |    11.5 ft (3.51 m)              |
-|   Lanes coming toward the unit   |
+|   Inbound lanes (coming toward   |  lanes_inbound
+|   the unit)                      |
 |   ( ) 0  (o) 1  ( ) 2  ( ) 3     |
-|   Lanes going away               |
+|   Outbound lanes (going away     |  lanes_outbound
+|   from it)                       |
 |   ( ) 0  (o) 1  ( ) 2  ( ) 3     |
-|   [ ] A turning lane in the      |
+|   [ ] A turning lane in the      |  turn_lane
 |       middle                     |
-|   Traffic coming toward the unit |
-|   is on                          |
+|   Inbound traffic is on          |  inbound_side
 |   (o) the near side              |
 |   ( ) the far side               |
 | [ ] This view takes in an        |
@@ -1744,18 +1750,20 @@ after the line "Takes <camera>'s heading, height, and tilt."
 |  street, the one your zones ...  |
 |  At this angle a vehicle ...     |  with an aim: cross_percent
 |   (the road from above)          |
-| Toward the unit: 18.9°. The      |  aim.toward
-| radar reads 5.4% low without the |
-| correction, which raises its ... |
-| Away from the unit: 18.6°. ...   |  aim.away
-| In the lanes toward the unit,    |  a direction with more than one
-| nearest first, ...               |  lane: left_over_percent
+| Inbound (coming toward the       |  aim.inbound
+| unit): 18.9°. The radar reads    |
+| 5.4% low without the correction, |
+| which raises its speeds by ...   |
+| Outbound (going away from it):   |  aim.outbound
+| 18.6°. ...                       |
+| In the inbound lanes, nearest    |  a direction with more than one
+| first, ...                       |  lane: left_over_percent
 | Every lane in a direction gets   |  always, with an aim
 | the same correction.             |
 | (!) At this angle the radar's    |  aim.steep
 |     readings of one vehicle ...  |
 | (!) A lane passes outside the    |  aim.outside
-|     strongest part of the beam...|
+|     strongest part of the ...    |
 | (i) The radar hasn't reported    |  correction.range_assumed
 |     its model, so ...            |
 | The street isn't drawn yet: it   |  aim.street_missing
@@ -1763,18 +1771,22 @@ after the line "Takes <camera>'s heading, height, and tilt."
 | Speed correction                 |
 | (o) Worked out from the angle    |
 | ( ) I'll type the angles         |
-| [Angle toward the unit   18.9 °] |  only while typed
-| [Angle away from the unit 18.6°] |
+| [Inbound angle           18.9 °] |  only while typed
+|  Coming toward the unit          |  its hint (proposed)
+| [Outbound angle          18.6 °] |
+|  Going away from the unit        |
 | In force on the radar: 18.9°     |  correction.in_force
-| toward, 18.6° away. OPS243-A,    |
-| firmware 1.2.1. Slowest speed    |
-| reported: 5 mph. Signal          |
-| threshold: 20.                   |
+| inbound, 18.6° outbound.         |
+| OPS243-A, firmware 1.2.1.        |
+| Slowest speed reported: 5 mph.   |
+| Signal threshold: 20.            |
 +----------------------------------+
 | ...                              |
 | -------------------------------- |
 | TM_RADAR_SERIAL_PORT_00: Saving  |  above Save, for each radar whose
-| raises the speeds of traffic ... |  correction says would_change
+| raises inbound speeds by 5.7%    |  correction says would_change
+| and outbound speeds by 5.5%,     |
+| from now on.                     |
 | [Save] [Cancel]                  |
 +----------------------------------+
 ```
@@ -1789,63 +1801,86 @@ after the line "Takes <camera>'s heading, height, and tilt."
 - Never hidden: the angle, the effect of saving (above Save), and what the radar reports. Hidden until asked for: the
   street, in one `v-expansion-panel` titled "The street (optional)", closed until it is opened, and open when the page
   loads with any of the six set (any of them not null) or when **Use these values** fills one. The person can close it
-  again; the facts stay and are sent, and the drawing still shows the lanes. The panel is a design call against the
-  page's rule of no card around a section: it is one `v-expansion-panels` with `flat` (no shadow), so it reads as a
-  part of the radar's section that folds, not as a card, as the Location page's precision panel and the Cameras page's
-  rows already do. A panel and not a button that reveals the fields, because its title is the label of what is inside
-  and Vuetify tells a screen reader whether it is open.
-- The fields. The angle is a `v-text-field` like the tilt (20 rem, `inputmode="decimal"`, the "°" suffix), read in
-  degrees the same way, with its help under it and, with an aim, "If the aim is 5° off, speeds are about 3% off."
-  (`aim.error_percent`) under that. The two lengths of the street are the page's length fields, in its unit, each
-  showing the other unit under it (`both`), with the distance's help under it; the width has none. The lane counts are
-  inline radio groups, 0 to 3, so the four choices are seen without a tap and nothing else can be entered; a count
-  nobody chose stays unset and is sent as loaded. The turning lane is a checkbox. The side is a radio group whose label
-  reads into its choices ("Traffic coming toward the unit is on", "the near side", "the far side"). It is shown with
-  any lane counts, because whether it matters is the API's rule (`street_missing` names it when it is needed).
+  again; the facts stay and are sent, and the drawing still shows the lanes. The panel goes against the page's rule of
+  no card around a section, by the maintainer's choice (2026-11-30): it is one `v-expansion-panels` with `flat` (no
+  shadow), so it reads as a part of the radar's section that folds, not as a card, as the Location page's precision
+  panel and the Cameras page's rows already do. A panel and not a button that reveals the fields, because its title is
+  the label of what is inside and Vuetify tells a screen reader whether it is open.
+- The two directions are inbound and outbound, the radar's own words, in place of toward and away (the maintainer's
+  choice, 2026-11-30): what the radar answers (`InboundSensorAngleDegrees`), the `cosine_inbound_deg` and
+  `cosine_outbound_deg` keys, `direction_calc` in the flows, and the docs, which already say inbound for toward the
+  device and outbound for away from it. In traffic work "inbound" can also mean toward a city centre, so the page says
+  what the two words mean in its own terms, "coming toward the unit" and "going away from it", once in each group where
+  a person first meets them: the street's lane counts ("Inbound lanes (coming toward the unit)", "Outbound lanes (going
+  away from it)") and the lines for each direction ("Inbound (coming toward the unit): 18.9°. ..."). With typed angles
+  and no street, no line for a direction shows, and the typed fields are where a person meets the words, so each field's
+  hint says it ("Coming toward the unit", "Going away from the unit"; proposed).
+- Where the words appear without what they mean: the drawing, which has lanes only once the street has them, and whose
+  arrows show the way each lane goes; the notes, the read-back, and the lines above Save, which come after the
+  definitions in the page's order; a "From last time" notice with typed angles, at the top of the section, which names
+  angles the person typed before, and whose **Use these values** opens the typed fields with their hints; and, with no
+  angle into the road and the angles worked out, the read-back ("0.0° inbound, 0.0° outbound"), which is then where a
+  person first meets the words. At 0.0° both ways they carry nothing, and an angle brings the lines.
+- The fields. The angle (`road_angle_deg`) is a `v-text-field` like the tilt (20 rem, `inputmode="decimal"`, the "°"
+  suffix), read in degrees the same way, with its help under it and, with an aim, "If the aim is 5° off, speeds are
+  about 3% off." (`aim.error_percent`) under that. The two lengths of the street (`lane_distance_m`, `lane_width_m`) are
+  the page's length fields, in its unit, each showing the other unit under it (`both`), with the distance's help under
+  it; the width has none. The lane counts (`lanes_inbound`, `lanes_outbound`) are inline radio groups, 0 to 3, so the
+  four choices are seen without a tap and nothing else can be entered; a count nobody chose stays unset and is sent as
+  loaded. The turning lane (`turn_lane`) is a checkbox. The side (`inbound_side`, `near` or `far`) is a radio group
+  whose label reads into its choices ("Inbound traffic is on", "the near side", "the far side"). It is shown with any
+  lane counts, because whether it matters is the API's rule (`street_missing` names `inbound_side` when it is needed).
 - The lines at 375 px. Each direction's line is its own `text-body-1` paragraph, about five lines on a phone; the
   lane-by-lane line and "Every lane in a direction gets the same correction." are `text-body-2` in the secondary color
   under them, since they qualify the line above. The steep and outside notes are tonal warnings, and the range note a
   tonal info alert, each a block of its own; the street note is plain text, because nothing is wrong with leaving the
   street out. Lengths in the lines and notes are `both` ("47.2 ft (14.40 m)"), the page's one format for a length.
-- While the angles are typed, each direction's line keeps its stretch sentence and drops the angle and the
-  percentages ("Toward the unit: a vehicle is in the beam for 47.2 ft (14.40 m), about 1.1 seconds at 30 mph."), the
-  lane-by-lane lines go (they measure the worked-out correction, not the typed one), and one line reads "Worked out from
-  the angle, they would be 18.9° toward the unit and 18.6° away." The `aim` still describes the worked-out geometry, so
-  its percentages aren't the typed correction's, and showing them would describe a correction that isn't being saved.
-  "Every lane in a direction gets the same correction." stays, since it is as true of a typed pair. The drawing and
-  the notes don't change. Typed angles with no angle into the road have no `aim`, so there is no drawing, no line for
-  a direction, and no "Worked out from the angle" line: only the two typed fields, and what saving does above Save.
+- While the angles are typed, each direction's line keeps its stretch sentence and drops the angle and the percentages
+  ("Inbound (coming toward the unit): a vehicle is in the beam for 47.2 ft (14.40 m), about 1.1 seconds at 30 mph."),
+  the lane-by-lane lines go (they measure the worked-out correction, not the typed one), and one line reads "Worked out
+  from the angle, they would be 18.9° inbound and 18.6° outbound." The `aim` still describes the worked-out geometry, so
+  its percentages aren't the typed correction's, and showing them would describe a correction that isn't being saved. A
+  direction with no stretch then has no line; when the outbound line stands alone, it reads "Outbound (going away from
+  the unit): ...", so "it" never comes without "the unit" before it. "Every lane in a direction gets the same
+  correction." stays, since it is as true of a typed pair. The drawing and the notes don't change. Typed angles with no
+  angle into the road have no `aim`, so there is no drawing, no line for a direction, and no "Worked out from the angle"
+  line: only the two typed fields, and what saving does above Save.
 - The speed correction is a radio group: "Worked out from the angle" (the default) or "I'll type the angles", which
-  shows two degree fields under it, "Angle toward the unit" and "Angle away from the unit". Choosing to type starts
-  them from `correction.cosine_inbound_deg` and `.cosine_outbound_deg`, the pair a save would write, so the switch
-  alone changes no number; going back sends the two as `null`.
+  shows two degree fields under it, "Inbound angle" and "Outbound angle", each with its direction as its hint (proposed;
+  see the two directions above). Choosing to type starts them from `correction.cosine_inbound_deg` and
+  `.cosine_outbound_deg`, the pair a save would write, so the switch alone changes no number; going back sends the two
+  as `null`.
 - What the radar reports is `correction.in_force`, in plain text, in two parts. The angles: "In force on the radar:
-  18.9° toward, 18.6° away." while they agree with the file; with `differs`, a neutral note in their place (a tonal
-  `v-alert` with no `type`, as the Cameras page's zone note), "The radar reports 0.0° toward and 0.0° away, not the
+  18.9° inbound, 18.6° outbound." while they agree with the file; with `differs`, a neutral note in their place (a tonal
+  `v-alert` with no `type`, as the Cameras page's zone note), "The radar reports 0.0° inbound and 0.0° outbound, not the
   angles saved. ...", because a difference is ordinary for some seconds after a save; with an answer that holds no
   angles, "The radar didn't report its angles. Its firmware may be older than the speed correction."; with no answer at
   all, "The radar hasn't answered yet.", also a neutral note. A radar that reports one angle only (`differs` is then
-  null while that one agrees) shows it and says the other is missing: "In force on the radar: 18.9° toward. It didn't
-  report the angle away."; when that one doesn't agree, the differing note names the missing one as "no angle away".
-  Then the radar's facts, after the angles: "OPS243-A, firmware 1.2.1. Slowest speed reported: 5 mph. Signal threshold:
-  20." (`part_number`, `firmware_version`, `speed_min` with `speed_unit`, `magnitude_min`); a fact the radar didn't give
-  is left out of the sentence.
+  null while that one agrees) shows it and says the other is missing: "In force on the radar: 18.9° inbound. It didn't
+  report the outbound angle."; when that one doesn't agree, the differing note names the missing one as "no outbound
+  angle" ("The radar reports 0.0° inbound and no outbound angle, not the angles saved. ..."). Then the radar's facts,
+  after the angles: "OPS243-A, firmware 1.2.1. Slowest speed reported: 5 mph. Signal threshold: 20." (`part_number`,
+  `firmware_version`, `speed_min` with `speed_unit`, `magnitude_min`); a fact the radar didn't give is left out of the
+  sentence.
 - **Check again** is a text button 44 px tall (`min-height`), in the append slot of the differing note and of the
   no-answer note, top right, as **Try again** does on the page's errors, and after the result's "hasn't confirmed"
   sentence (below). It sends the form as it stands as a dry run, at once (a dry run already waiting goes now instead
   of after its 400 ms), and its whole answer replaces the form's answer, as any dry run's does, so the drawing, the
   lines, and the read-back all come from it. It never loads the page again, so nothing typed is lost. Any dry run
   brings the newest report too, so the read-back also follows each change.
-- Above Save, after the question, one line for each radar whose newest `correction` says `would_change`, named as the
-  question names a sensor: "TM_RADAR_SERIAL_PORT_00: Saving raises the speeds of traffic toward the unit by 5.7% and
-  away from it by 5.5%, from now on." The verb is "raises" or "lowers" by the sign of `toward_change_percent` and
-  `away_change_percent`, the number shown without its sign; a direction whose change is 0.0 reads "Speeds away from it
-  don't change.", and with both 0.0, "Saving changes the radar's angles a little. Speeds change by less than 0.1%."
-  While the form is as it was loaded, "The radar isn't set to the correction these values give." comes first, in each
-  such radar's line, after its name, so the line is there from the first load and Save is on: an angle written by hand,
-  a hand edit of the keys, or a pair saved while the radar hadn't said its model all leave the radar on a correction the
-  values don't give, and the page says so before anything is changed. The lines are plain text: they say what a save
-  does, as the question's consequence does, and nothing is wrong.
+- Above Save, after the question, one line for each radar whose newest `correction` says `would_change`. Each starts
+  with the radar's name, as the question names a sensor, even when there is one radar, so the line reads the same with
+  one radar and with four (the maintainer's choice, 2026-11-30): "TM_RADAR_SERIAL_PORT_00: Saving raises inbound speeds
+  by 5.7% and outbound speeds by 5.5%, from now on." The verb is "raises" or "lowers" by the sign of
+  `inbound_change_percent` and `outbound_change_percent`, the number shown without its sign; with opposite signs the
+  line says both ("Saving raises inbound speeds by 5.7% and lowers outbound speeds by 2.0%, from now on."); a direction
+  whose change is 0.0 reads "Outbound speeds don't change." (or "Inbound speeds don't change."), and with both 0.0,
+  "Saving changes the radar's angles a little. Speeds change by less than 0.1%." While the form is as it was loaded,
+  "The radar isn't set to the correction these values give." comes first, once in each such radar's line, after its name
+  (the maintainer's choice), so the line is there from the first load and Save is on: an angle written by hand, a hand
+  edit of the keys, or a pair saved while the radar hadn't said its model all leave the radar on a correction the values
+  don't give, and the page says so before anything is changed. The lines are plain text: they say what a save does, as
+  the question's consequence does, and nothing is wrong.
 - After a save that changed a radar's angles, the result beside Save says it: with `radar_answered` false, "Saved. The
   radar hasn't confirmed the new angles yet. That takes about 10 seconds, and longer with more than one radar. Press
   Check again in a few seconds.", which reads as a wait, never as a fault, followed by its own **Check again**, so the
@@ -1856,26 +1891,30 @@ after the line "Takes <camera>'s heading, height, and tilt."
   angles weren't worked out, so they get no such sentence). With a new deployment as well, the radar's sentences
   follow the deployment's, after a single "Saved.". The page then loads the mounting again, as after every save, and
   the reloaded read-back shows the note with **Check again** while the radar catches up.
-- The "hasn't confirmed" sentence doesn't wait for a change to the form, as other results do: **Check again** changes
-  no field. When a **Check again** answer (from the result or from a note) has, for every radar whose pair the save
+- The "hasn't confirmed" sentence doesn't wait for a change to the form, as other results do: **Check again** changes no
+  field. When a **Check again** answer (from the result or from a note) has, for every radar whose pair the save
   changed, an `in_force` and `differs` false, the sentence and its button give way to "Saved. The radar has confirmed
-  the new angles." That reads the answer's `differs`, which the API worked out against the file's pair; the browser
-  compares nothing. A radar whose firmware reports no angles has `differs` null and can't confirm this way, so its
-  result stays until the form changes, and its read-back's note says why. A range sentence and a deployment's
+  the new angles." (the maintainer's choice, 2026-11-30, rather than "Saved." alone, so the line that said "hasn't
+  confirmed" visibly resolves). That reads the answer's `differs`, which the API worked out against the file's pair; the
+  browser compares nothing. A radar whose firmware reports no angles has `differs` null and can't confirm this way, so
+  its result stays until the form changes, and its read-back's note says why. A range sentence and a deployment's
   sentence stay as they were.
 - What is sent. Every radar's item carries all eleven every time, following or not: the angle, the street's six, the
   tick, `cosine_typed`, and the two typed angles, which are `null` while "Worked out from the angle" is chosen. A field
   nobody touched is sent as loaded, as the lengths are, and the street's lengths go in metres. A camera's item and an
   air-quality monitor's carry none of them, except a camera's own tick (see the next section).
-- **Use these values** fills the angle, the street, and the tick; with `previous.cosine_typed` it chooses "I'll type
-  the angles" and fills the two, otherwise it chooses "Worked out from the angle" and sends no pair, so the API works
-  the pair out again for the range the radar reports now. The notice names what it fills: "From last time: 12.0 ft up,
-  tilted 15°, 30° into the road, pole or sign post, the street's facts, at an intersection". On a camera it also fills
-  the aim of each radar that follows it and has values waiting, and the camera's notice names that radar too. A
-  following radar is saved whenever its camera's values change, so filling the camera alone would confirm the radar
-  with an empty aim and lose its own last values; filling both keeps one press for one unit.
-- Picking a usual mount also fills every radar's angle into the road, following or not, when the mount has one
-  (tripod 45°, pole 30°); the window mount has none and leaves each angle as it is.
+- **Use these values** fills the angle, the street, and the tick; with `previous.cosine_typed` it chooses "I'll type the
+  angles" and fills the two, otherwise it chooses "Worked out from the angle" and sends no pair, so the API works the
+  pair out again for the range the radar reports now. The notice names what it fills: "From last time: 12.0 ft up,
+  tilted 15°, 30° into the road, pole or sign post, the street's facts, at an intersection", and with typed angles it
+  ends "its typed angles (18.9° inbound, 18.6° outbound)". On a camera it also fills the aim of each radar that follows
+  it and has values waiting, and the camera's notice names that radar too. A following radar is saved whenever its
+  camera's values change, so filling the camera alone would confirm the radar with an empty aim and lose its own last
+  values; filling both keeps one press for one unit.
+- Picking a usual mount also fills every radar's angle into the road, following or not, when the mount has one (tripod
+  45°, pole 30°); the window mount has none and leaves each angle as it is. The tripod's 45° is steep by the API's
+  measure (`aim.steep`), so picking it shows the steep note at once, and that stays (the maintainer's choice,
+  2026-11-30): the note is as true of a tripod, and the pole's 30° doesn't show it.
 - The question lists a changed angle into the road as it lists a heading ("TM_RADAR_SERIAL_PORT_00: angle into the
   road 20° to 35°"); the street's facts, the tick, and typed angles never count and are never listed.
 - A refused radar field shows the API's sentence under it, as the five do; a refused count, side, or tick under its
@@ -1886,9 +1925,9 @@ Where each number comes from (the page works none of them out):
 | Shown                                             | From the answer                                              |
 |---------------------------------------------------|--------------------------------------------------------------|
 | "If the aim is 5° off, speeds are about 3% off."  | `aim.error_percent`                                          |
-| A direction's angle, "reads 5.4% low", "by 5.7%"  | `angle_deg`, `reads_low_percent`, `raises_percent` of `aim.toward` or `.away` |
+| A direction's angle, "reads 5.4% low", "by 5.7%"  | `angle_deg`, `reads_low_percent`, `raises_percent` of `aim.inbound` or `.outbound` |
 | "in the beam for 47.2 ft", "about 1.1 seconds"    | the direction's `stretch_m`, `seconds_at_30_mph`             |
-| Each lane's left-over                             | `aim.lanes[].left_over_percent`                              |
+| Each lane's left-over                             | `aim.lanes[].left_over_percent`, by the lane's `kind`        |
 | "differ by up to 43%"                             | `aim.spread_percent`                                         |
 | "aim the unit 55°", "set it 9.7 ft (2.95 m)"      | `aim.advice_angle_deg`, `aim.advice_distance_m`              |
 | "reads as 36% of its speed"                       | `aim.cross_percent`                                          |
@@ -1896,9 +1935,9 @@ Where each number comes from (the page works none of them out):
 | Whether the range note and its line after a save show | `correction.range_assumed`                               |
 | "the shorter range (60 m)"                        | `aim.range_m` (it is 60 whenever the note shows)             |
 | The typed fields' starting values                 | `correction.cosine_inbound_deg`, `.cosine_outbound_deg`      |
-| "Saving raises ... by 5.7%"                       | `correction.toward_change_percent`, `.away_change_percent`   |
+| "Saving raises ... by 5.7%"                       | `correction.inbound_change_percent`, `.outbound_change_percent` |
 | Whether a line shows above Save                   | `correction.would_change`                                    |
-| "In force on the radar: 18.9° toward ..."         | `correction.in_force`, and `correction.differs`              |
+| "In force on the radar: 18.9° inbound ..."        | `correction.in_force`, and `correction.differs`              |
 | "hasn't confirmed the new angles yet"             | `radar_answered`; replaced after `differs` false             |
 | 5°, 30 m, 10 seconds, a minute, 30 mph, 0.1%       | none: fixed words in the sentences (below)                   |
 
@@ -1908,7 +1947,8 @@ is how far the API's search for a distance goes; the 10 seconds and the minute d
 and 0.1% is the rounding of a change the API gives to one decimal. They are written into the sentences, not read, and a
 change to one in the API would change the field's meaning, and so the sentence, in the same pull request.
 
-Every sentence above is a proposal awaiting the maintainer's read.
+The words are the maintainer's: a choice he has made is marked as his, and every other sentence above is a proposal
+awaiting his read.
 
 Defaults rejected for the radar's aim:
 
@@ -1934,10 +1974,11 @@ So a radar ticked only through its camera starts ticked, and unticking it sends 
 the save then writes that to the radar and to its cameras.
 
 - The note sits under the box in the secondary color, always, as the box's help, because a person deciding whether to
-  tick needs it: "Point the unit along one street, the one your zones count, and enter that street's angle and lanes.
-  Traffic on the cross street and turning vehicles are still picked up, at the wrong speed, and a reading can land on
-  the wrong vehicle. Ticking this records it, so anyone using the data knows." With an aim, one more line: "At this
-  angle a vehicle crossing at a right angle reads as 36% of its speed." (`aim.cross_percent`).
+  tick needs it (the maintainer's choice, 2026-11-30): "Point the unit along one street, the one your zones count, and
+  enter that street's angle and lanes. Traffic on the cross street and turning vehicles are still picked up, at the
+  wrong speed, and a reading can land on the wrong vehicle. Ticking this records it, so anyone using the data knows."
+  With an aim, one more line: "At this angle a vehicle crossing at a right angle reads as 36% of its speed."
+  (`aim.cross_percent`).
 - A camera whose `radar` is `null` has a box of its own at the end of its section, after the side view, with the
   note's last sentence as its help, sent as the camera's `intersection`.
 - A camera whose `radar` is set (an enabled radar serves it, whichever camera that radar's `camera` names) has no box,
@@ -1988,7 +2029,8 @@ wrong, and quieter than an issue box. It leads with one line and lists three:
 - The advice shows whenever the row is recorded as an intersection, with or without a radar, as the setup guide shows
   it always; its first line speaks of the radar's speeds because that is what the tick changes.
 
-Every sentence here, on both pages, is a proposal awaiting the maintainer's read.
+The words on both pages are the maintainer's: a choice he has made is marked as his, and every other sentence is a
+proposal awaiting his read.
 
 Defaults rejected for the tick and the advice:
 
