@@ -701,7 +701,7 @@ RANGE_M = 60.0
 def worked_out(**values):
     street = aim.street_of(*(values.get(key) for key in m.STREET_FIELDS))
     result = aim.work_out(values.get("height_m"), values.get("pitch_deg"), values["road_angle_deg"], street, RANGE_M)
-    return result.toward.angle_deg, result.away.angle_deg
+    return result.inbound.angle_deg, result.outbound.angle_deg
 
 
 @pytest.mark.parametrize("values, expected", [
@@ -729,13 +729,21 @@ def test_cosines(values, expected):
 
 
 def test_cosines_are_inbound_then_outbound():
-    """Inbound is the radar's toward (^/+) and outbound its away (^/-): the street's lanes give them differently."""
+    """Inbound is the radar's ^/+ and outbound its ^/-: the street's lanes give them differently."""
     values = dict(**GEOMETRY, **STREET)
     inbound, outbound = m.cosines(mounting(RADAR, **values), RANGE_M)
-    toward, away = worked_out(**values)
-    assert (inbound, outbound) == (toward, away)
+    worked_inbound, worked_outbound = worked_out(**values)
+    assert (inbound, outbound) == (worked_inbound, worked_outbound)
     assert inbound != outbound
     assert all(0 <= angle <= m.COSINE_MAX_DEG for angle in (inbound, outbound))
+
+
+def test_the_pair_is_inbound_then_outbound():
+    values = dict(**GEOMETRY, **STREET)
+    street = aim.street_of(*(values.get(key) for key in m.STREET_FIELDS))
+    result = aim.work_out(values["height_m"], values["pitch_deg"], values["road_angle_deg"], street, RANGE_M)
+    assert m.cosines(mounting(RADAR, **values), RANGE_M) == (result.inbound.angle_deg, result.outbound.angle_deg)
+    assert result.inbound.angle_deg != result.outbound.angle_deg
 
 
 # A street whose stretches end past 60 m: the pair differs between an OPS243-A's 100 m and the shorter range

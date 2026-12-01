@@ -1,7 +1,8 @@
 """How a sensor is mounted: the five facts, the limits on them, tilt and distance worked out from each other, the usual
 mounts, which changes count, whether to ask "Did the unit move or turn?", and the answer chosen in advance. A radar has
 three more kinds of fact: the angle into the road, which counts like the height; the street's facts and the tick, which
-never do; and the two cosine angles it is sent, typed or worked out by aim.py.
+never do; and the two cosine angles it is sent, typed or worked out by aim.py: inbound (traffic coming toward the unit,
+the radar's `^/+`) then outbound (going away from it, `^/-`).
 
 This module holds every one of those rules and does no I/O. The flows check the same limits on what they read from
 config.yml ("init config defaults" and the validator of a mounting correction), pinned against this table by a test in
@@ -437,14 +438,14 @@ def read_cosine(radar: Mapping) -> tuple[float, float]:
 def cosines(mounting: Mounting, range_m: float) -> tuple[float, float]:
     """The pair (inbound, outbound) a save writes for a radar: the typed pair when `cosine_typed` (a None is 0), else
     the pair aim.work_out gives for the angle into the road, the street, the height, and the tilt, else 0 and 0 with
-    no angle into the road. Inbound is the radar's toward the unit (^/+) and outbound its away (^/-)."""
+    no angle into the road."""
     if mounting.cosine_typed:
         return (mounting.cosine_inbound_deg or 0.0, mounting.cosine_outbound_deg or 0.0)
     if mounting.road_angle_deg is None:
         return (0.0, 0.0)
     street = aim.street_of(*(getattr(mounting, key) for key in STREET_FIELDS))
     worked = aim.work_out(mounting.height_m, mounting.pitch_deg, mounting.road_angle_deg, street, range_m)
-    return (worked.toward.angle_deg, worked.away.angle_deg)
+    return (worked.inbound.angle_deg, worked.outbound.angle_deg)
 
 
 def _worked_from(mounting: Mounting) -> tuple:

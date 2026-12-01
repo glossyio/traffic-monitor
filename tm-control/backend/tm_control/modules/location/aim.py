@@ -1,11 +1,13 @@
 """The road geometry behind a radar's speed correction: where each lane crosses the beam, the angle the radar sees it
 at, each direction's angle, and the percentages the form is told beside them.
 
-The unit is at the origin, x runs along the road the way the radar is aimed, y across the road toward the lanes, and z
+The unit is at the origin, x runs along the road the way the radar is aimed, y across the road to the lanes, and z
 up. A lane's centre line is tested at the height a car reflects from, in steps along the road; a spot is in the beam
 when it is ahead of the radar, within its range, and inside the ellipse of the beam's half-power widths. This module
 does no I/O. Every rounding is half away from zero (coordinates.round_half_away), and nothing here divides by zero or
 takes acos of more than 1: with no height or tilt, or no street, both directions get the angle into the road.
+
+A lane is inbound (traffic coming toward the unit, the radar's `^/+`) or outbound (going away from it, `^/-`).
 """
 
 import math
@@ -44,7 +46,7 @@ class Street(BaseModel):
 
 
 class Lane(BaseModel):
-    kind: Literal["toward", "away", "turn"]
+    kind: Literal["inbound", "outbound", "turn"]
     centre_m: float
     from_m: float | None  # its stretch in the beam; None for a turning lane, a lane outside, or no height or tilt
     to_m: float | None
@@ -63,8 +65,8 @@ class Direction(BaseModel):
 
 
 class Aim(BaseModel):
-    toward: Direction
-    away: Direction
+    inbound: Direction
+    outbound: Direction
     lanes: list[Lane]  # across the road from the unit; empty without a street
     range_m: float
     beam_across_deg: float
@@ -91,13 +93,14 @@ def range_assumed(part_number: str | None) -> bool:
 def street_of(lane_distance_m, lane_width_m, lanes_inbound, lanes_outbound, turn_lane, inbound_side) -> Street | None:
     """The street, when its facts make one: a distance, a width, and at least one lane. A count that is None is 0.
     With lanes both ways the side must be given; with lanes one way only it is near."""
-    toward, away = lanes_inbound or 0, lanes_outbound or 0
-    if lane_distance_m is None or lane_width_m is None or toward + away == 0:
+    inbound, outbound = lanes_inbound or 0, lanes_outbound or 0
+    if lane_distance_m is None or lane_width_m is None or inbound + outbound == 0:
         return None
-    if toward and away and inbound_side is None:
+    if inbound and outbound and inbound_side is None:
         return None
-    return Street(lane_distance_m=lane_distance_m, lane_width_m=lane_width_m, lanes_inbound=toward, lanes_outbound=away,
-                  turn_lane=bool(turn_lane), inbound_side=inbound_side if toward and away else "near")
+    return Street(lane_distance_m=lane_distance_m, lane_width_m=lane_width_m, lanes_inbound=inbound,
+                  lanes_outbound=outbound, turn_lane=bool(turn_lane),
+                  inbound_side=inbound_side if inbound and outbound else "near")
 
 
 def street_missing(
@@ -106,8 +109,8 @@ def street_missing(
     """With at least one of the street's six facts entered and no street made of them (street_of), the names of what
     is missing: lane_distance_m, lane_width_m, lanes (no lane either way), then inbound_side (lanes both ways and no
     side). Empty otherwise. A count of 0 and an unticked turning lane aren't entered."""
-    toward, away = lanes_inbound or 0, lanes_outbound or 0
-    entered = (lane_distance_m is not None, lane_width_m is not None, toward > 0, away > 0, bool(turn_lane),
+    inbound, outbound = lanes_inbound or 0, lanes_outbound or 0
+    entered = (lane_distance_m is not None, lane_width_m is not None, inbound > 0, outbound > 0, bool(turn_lane),
                inbound_side is not None)
     if not any(entered):
         return []
@@ -116,9 +119,9 @@ def street_missing(
         missing.append("lane_distance_m")
     if lane_width_m is None:
         missing.append("lane_width_m")
-    if toward + away == 0:
+    if inbound + outbound == 0:
         missing.append("lanes")
-    elif toward and away and inbound_side is None:
+    elif inbound and outbound and inbound_side is None:
         missing.append("inbound_side")
     return missing
 
@@ -167,8 +170,8 @@ def lane_stretch(height_m: float, pitch_deg: float, road_angle_deg: float, centr
 
 def _centres(street: Street) -> list[tuple[str, float]]:
     """The lanes across the road from the unit: the near side's, the turning lane, the far side's."""
-    near, far = ("toward", "away") if street.inbound_side == "near" else ("away", "toward")
-    counts = {"toward": street.lanes_inbound, "away": street.lanes_outbound}
+    near, far = ("inbound", "outbound") if street.inbound_side == "near" else ("outbound", "inbound")
+    counts = {"inbound": street.lanes_inbound, "outbound": street.lanes_outbound}
     kinds = [near] * counts[near] + ["turn"] * street.turn_lane + [far] * counts[far]
     first = street.lane_distance_m + street.lane_width_m / 2
     return [(kind, first + index * street.lane_width_m) for index, kind in enumerate(kinds)]
@@ -223,7 +226,7 @@ def _worked(height_m: float | None, pitch_deg: float | None, road_angle_deg: flo
                     length = round_half_away(ends[1] - ends[0], 2)
                     found[centre] = (ends, _angle_at((first + last) / 2, centre, height_m), length)
     directions = {}
-    for which in ("toward", "away"):
+    for which in ("inbound", "outbound"):
         mine = [found[centre] for kind, centre in centres if kind == which and centre in found]
         inside = [each for each in mine if each[0] is not None]
         counted = inside or mine
@@ -247,7 +250,7 @@ def _worked(height_m: float | None, pitch_deg: float | None, road_angle_deg: flo
         advice_angle = next((whole for whole in range(math.floor(road), -1, -1)
                              if _all_in(height_m, pitch_deg, whole, centres, range_m)), None)
         # Steps of 0.25 m either way from the distance given, kept to 0 through 30 m (at most 121):
-        # the fewest steps away first, the smaller distance on a tie.
+        # the fewest steps first, the smaller distance on a tie.
         given = street.lane_distance_m
         lowest = math.ceil(-given / ADVICE_STEP_M - 1e-9)
         highest = math.floor((ADVICE_MAX_M - given) / ADVICE_STEP_M + 1e-9)
@@ -260,7 +263,7 @@ def _worked(height_m: float | None, pitch_deg: float | None, road_angle_deg: flo
     tangent = math.tan(math.radians(road))
     half = BEAM_ACROSS_DEG / 2  # the beam's far edge is held at 89°, so cos never reaches 0 from 80° on
     spread = (math.cos(math.radians(road - half)) / math.cos(math.radians(min(road + half, ANGLE_MAX_DEG))) - 1) * 100
-    return Aim(toward=directions["toward"], away=directions["away"], lanes=lanes, range_m=range_m,
+    return Aim(inbound=directions["inbound"], outbound=directions["outbound"], lanes=lanes, range_m=range_m,
                beam_across_deg=BEAM_ACROSS_DEG, outside=outside, advice_angle_deg=advice_angle,
                advice_distance_m=advice_distance, steep=road > STEEP_DEG,
                spread_percent=int(round_half_away(spread, 0)),

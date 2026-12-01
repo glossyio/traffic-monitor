@@ -3453,10 +3453,10 @@
     "schemas": {
       "Aim": {
         "properties": {
-          "toward": {
+          "inbound": {
             "$ref": "#/components/schemas/Direction"
           },
-          "away": {
+          "outbound": {
             "$ref": "#/components/schemas/Direction"
           },
           "lanes": {
@@ -3532,8 +3532,8 @@
         },
         "type": "object",
         "required": [
-          "toward",
-          "away",
+          "inbound",
+          "outbound",
           "lanes",
           "range_m",
           "beam_across_deg",
@@ -4182,13 +4182,13 @@
             "type": "number",
             "title": "File Outbound Deg"
           },
-          "toward_change_percent": {
+          "inbound_change_percent": {
             "type": "number",
-            "title": "Toward Change Percent"
+            "title": "Inbound Change Percent"
           },
-          "away_change_percent": {
+          "outbound_change_percent": {
             "type": "number",
-            "title": "Away Change Percent"
+            "title": "Outbound Change Percent"
           },
           "would_change": {
             "type": "boolean",
@@ -4226,8 +4226,8 @@
           "cosine_outbound_deg",
           "file_inbound_deg",
           "file_outbound_deg",
-          "toward_change_percent",
-          "away_change_percent",
+          "inbound_change_percent",
+          "outbound_change_percent",
           "would_change",
           "in_force",
           "differs",
@@ -5543,8 +5543,8 @@
           "kind": {
             "type": "string",
             "enum": [
-              "toward",
-              "away",
+              "inbound",
+              "outbound",
               "turn"
             ],
             "title": "Kind"

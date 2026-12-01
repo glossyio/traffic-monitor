@@ -1156,7 +1156,7 @@ def test_a_radar_lists_its_correction_and_no_aim_without_an_angle(admin):
     found = radar["correction"]
     assert {key: value for key, value in found.items() if key != "in_force"} == {
         "cosine_inbound_deg": 0.0, "cosine_outbound_deg": 0.0, "file_inbound_deg": 0.0, "file_outbound_deg": 0.0,
-        "toward_change_percent": 0.0, "away_change_percent": 0.0, "would_change": False, "differs": False,
+        "inbound_change_percent": 0.0, "outbound_change_percent": 0.0, "would_change": False, "differs": False,
         "range_assumed": False,
     }
     in_force = found["in_force"]
@@ -1319,16 +1319,30 @@ def test_a_dry_run_works_the_angles_out(admin):
     radar = of(r.json()["sensors"], RADAR)
     found = radar["aim"]
     assert found["range_m"] == 100.0  # the fake reports an OPS243-A
-    assert found["toward"]["angle_deg"] in (18.6, 18.7) and found["away"]["angle_deg"] in (18.6, 18.7)
+    assert found["inbound"]["angle_deg"] in (18.6, 18.7) and found["outbound"]["angle_deg"] in (18.6, 18.7)
     assert [(lane["kind"], lane["centre_m"], lane["from_m"], lane["to_m"]) for lane in found["lanes"]] == [
-        ("toward", 4.4, 7.65, 22.05), ("away", 7.8, 13.70, 34.65),
+        ("inbound", 4.4, 7.65, 22.05), ("outbound", 7.8, 13.70, 34.65),
     ]
-    assert (found["toward"]["stretch_m"], found["toward"]["seconds_at_30_mph"]) == (14.40, 1.1)
+    assert (found["inbound"]["stretch_m"], found["inbound"]["seconds_at_30_mph"]) == (14.40, 1.1)
     assert (found["error_percent"], found["cross_percent"], found["steep"]) == (3, 36, False)
-    assert pair(radar["correction"]) == (found["toward"]["angle_deg"], found["away"]["angle_deg"])
+    assert pair(radar["correction"]) == (found["inbound"]["angle_deg"], found["outbound"]["angle_deg"])
     assert pair(radar) == pair(radar["correction"])  # the keys as the save would leave them
     assert radar["cosine_typed"] is False
     assert snapshot(admin, in_use) == before
+
+
+def test_the_answer_names_inbound_and_outbound(admin):
+    in_use = first_place(admin)
+    r = put(admin, in_use, [item(RADAR, **CASE_A)], dry_run=True)
+    assert r.status_code == 200, r.text
+    radar = of(r.json()["sensors"], RADAR)
+    assert {"inbound", "outbound"} <= set(radar["aim"])
+    assert not {"toward", "away"} & set(radar["aim"])
+    assert {lane["kind"] for lane in radar["aim"]["lanes"]} <= {"inbound", "outbound", "turn"}
+    assert radar["aim"]["lanes"]
+    found = radar["correction"]
+    assert {"inbound_change_percent", "outbound_change_percent"} <= set(found)
+    assert not {"toward_change_percent", "away_change_percent"} & set(found)
 
 
 def test_a_dry_run_works_a_radars_geometry_out_once(admin, monkeypatch):
@@ -1361,7 +1375,7 @@ def test_a_dry_run_says_what_a_save_does_to_speeds(admin):
     found = correction(r.json()["sensors"])
     assert pair(found) == (20.0, 20.0)  # no height or tilt: both directions get the angle
     assert (found["file_inbound_deg"], found["file_outbound_deg"]) == (0.0, 0.0)
-    assert (found["toward_change_percent"], found["away_change_percent"]) == (6.4, 6.4)  # 1 / cos 20° - 1
+    assert (found["inbound_change_percent"], found["outbound_change_percent"]) == (6.4, 6.4)  # 1 / cos 20° - 1
     assert found["would_change"] is True
     assert found["differs"] is False  # the radar is in step with the file, which hasn't changed
     assert r.json()["ask"] is False  # a first angle doesn't count
@@ -1395,7 +1409,7 @@ def test_a_half_entered_street_gives_the_road_angle_both_ways(admin):
     r = put(admin, in_use, [item(RADAR, **sent)], dry_run=True)
     assert r.status_code == 200, r.text
     radar = of(r.json()["sensors"], RADAR)
-    assert (radar["aim"]["toward"]["angle_deg"], radar["aim"]["away"]["angle_deg"]) == (20.0, 20.0)
+    assert (radar["aim"]["inbound"]["angle_deg"], radar["aim"]["outbound"]["angle_deg"]) == (20.0, 20.0)
     assert radar["aim"]["lanes"] == []
     assert pair(radar["correction"]) == (20.0, 20.0)
     assert (radar["lane_distance_m"], radar["lane_width_m"], radar["lanes_inbound"]) == (2.7, None, 1)
@@ -1542,7 +1556,7 @@ def test_typed_angles_are_written_as_typed_and_stored(admin, not_recorded):
     assert radar["cosine_typed"] is True and pair(radar) == (25.0, 24.5) and pair(radar["correction"]) == (25.0, 24.5)
     loaded = of(mounting(admin, in_use)["sensors"], RADAR)
     assert loaded["cosine_typed"] is True and pair(loaded) == (25.0, 24.5)
-    assert loaded["aim"]["toward"]["angle_deg"] == 20.0  # the aim is still worked out beside them
+    assert loaded["aim"]["inbound"]["angle_deg"] == 20.0  # the aim is still worked out beside them
 
 
 def test_going_back_to_worked_out_writes_the_worked_out_pair(admin, not_recorded):

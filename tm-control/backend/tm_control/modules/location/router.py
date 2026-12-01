@@ -4,9 +4,10 @@ GET lists the places (after reconcile.ensure has brought the store and config.ym
 place (POST), edit or delete one, deploy one (write it and its sensors' headings into Node-RED's config.yml, then wait
 for Node-RED to start the deployments), correct a used place's location or one deployment's heading, set or clear a
 place's time zone, read and save how each sensor is mounted at the place in use (asking "Did the unit move or turn?"
-when it matters, and for a radar its aim, the two cosine angles it is sent, and waiting for it to confirm them), export
-the places with their exact coordinates and zones, and import planned places from CSV. (The database copy that holds
-them is the Sharing page's.)
+when it matters, and for a radar its aim, the two cosine angles it is sent (inbound: traffic coming toward the unit,
+the radar's `^/+`; outbound: going away from it, `^/-`), and waiting for it to confirm them), export the places with
+their exact coordinates and zones, and import planned places from CSV. (The database copy that holds them is the
+Sharing page's.)
 
 Every write to config.yml or the places store holds app.state.reconcile_lock, so a GET's reconcile never sees half of
 one. config.yml is written before the store, so a refused or failed save leaves both as they were. No coordinate,
@@ -265,8 +266,8 @@ class Correction(BaseModel):
     cosine_outbound_deg: float
     file_inbound_deg: float  # config.yml's now
     file_outbound_deg: float
-    toward_change_percent: float  # what a save does to speeds, against config.yml's now
-    away_change_percent: float
+    inbound_change_percent: float  # what a save does to speeds, against config.yml's now
+    outbound_change_percent: float
     would_change: bool  # a save would write another pair than config.yml holds (by more than ANGLE_APART_DEG)
     in_force: RadarInForce | None  # None when Node-RED or the radar hasn't said
     differs: bool | None  # the radar's angles aren't config.yml's, by more than ANGLE_APART_DEG; None when unknown
@@ -1300,8 +1301,8 @@ class _Radars:
             cosine_outbound_deg=pair[1],
             file_inbound_deg=file[0],
             file_outbound_deg=file[1],
-            toward_change_percent=change_percent(file[0], pair[0]),  # toward the unit is the radar's inbound
-            away_change_percent=change_percent(file[1], pair[1]),
+            inbound_change_percent=change_percent(file[0], pair[0]),
+            outbound_change_percent=change_percent(file[1], pair[1]),
             would_change=pairs_apart(pair, file),
             in_force=info,
             differs=_differs(info, file),
