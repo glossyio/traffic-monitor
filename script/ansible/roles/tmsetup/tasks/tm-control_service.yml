@@ -39,67 +39,6 @@
     group: '{{ tmsetup_codegroup }}'
     mode: '0750'
 
-# The repo is on the machine running tmsetup.sh, which for -H installs isn't the device. git may refuse a repo
-# another user owns (safe.directory); the manifest then says unknown rather than failing the install.
-# A caller that copies a tree without .git (tmdev.py deploy --on-pi) passes tmsetup_source_commit and
-# tmsetup_source_branch instead, and git isn't asked. Only a full commit id (40 lowercase hex characters) counts as
-# passed: any other value is ignored, never recorded, and git is asked as before. A passed branch is recorded only
-# when it is 1 to 200 of A-Z a-z 0-9 . _ / -, else unknown. Both must be text: a JSON or YAML -e can pass a number,
-# a boolean, or null, which is never recorded (`| string` would make 123 or 40 digits fit the pattern, and None
-# stays None). (?!.) under (?s) ends the match at the very end of the text, where $ would also allow a final newline.
-- name: TMSetup - tm-control Service - Read the git commit
-  when: >-
-    not (tmsetup_source_commit is defined and tmsetup_source_commit is string
-         and tmsetup_source_commit is match('(?s)[0-9a-f]{40}(?!.)'))
-  become: false
-  delegate_to: localhost
-  ansible.builtin.command:
-    argv:
-      - git
-      - -C
-      - '{{ playbook_dir }}/../..'
-      - rev-parse
-      - HEAD
-  register: tmsetup_tm_control_git_commit_register
-  changed_when: false
-  failed_when: false
-
-- name: TMSetup - tm-control Service - Read the git branch
-  when: >-
-    not (tmsetup_source_commit is defined and tmsetup_source_commit is string
-         and tmsetup_source_commit is match('(?s)[0-9a-f]{40}(?!.)'))
-  become: false
-  delegate_to: localhost
-  ansible.builtin.command:
-    argv:
-      - git
-      - -C
-      - '{{ playbook_dir }}/../..'
-      - rev-parse
-      - --abbrev-ref
-      - HEAD
-  register: tmsetup_tm_control_git_branch_register
-  changed_when: false
-  failed_when: false
-
-# Untracked files that git doesn't ignore count as changes, because the role copies whole folders.
-- name: TMSetup - tm-control Service - Read the git changes
-  when: >-
-    not (tmsetup_source_commit is defined and tmsetup_source_commit is string
-         and tmsetup_source_commit is match('(?s)[0-9a-f]{40}(?!.)'))
-  become: false
-  delegate_to: localhost
-  ansible.builtin.command:
-    argv:
-      - git
-      - -C
-      - '{{ playbook_dir }}/../..'
-      - status
-      - --porcelain
-  register: tmsetup_tm_control_git_status_register
-  changed_when: false
-  failed_when: false
-
 - name: TMSetup - tm-control Service - Check for the plate-recognizer unit
   become: true
   ansible.builtin.stat:
@@ -130,7 +69,8 @@
       repository as owner/name.
     quiet: true
 
-# Must match tm-control's Manifest model (tm-control/backend/tm_control/core/manifest.py)
+# Must match tm-control's Manifest model (tm-control/backend/tm_control/core/manifest.py). The three git registers
+# come from source_check.yml, which main.yml runs on every run before this file.
 - name: TMSetup - tm-control Service - Collect the install manifest
   ansible.builtin.set_fact:
     tmsetup_tm_control_manifest:

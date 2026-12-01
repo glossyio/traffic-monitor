@@ -1,0 +1,190 @@
+---
+# TMSetup - Source Check
+# Before anything is installed, compares the commit of the folder the installer runs from with the commit the
+# device's manifest records. A -t run from any other commit would leave the device on parts of two versions, and a
+# whole run from an older commit or another branch would put older code over a newer database and settings, so both
+# stop here and say what to do, unless tmsetup_allow_other_version is true. An update runs the role from its own tree
+# and isn't checked. Nothing here fails the run for its own reasons: a read that fails, a manifest that can't be read
+# or holds no full commit id, or a folder whose commit git can't say lets the run go on.
+
+# The repo is on the machine running tmsetup.sh, which for -H installs isn't the device. git may refuse a repo
+# another user owns (safe.directory); the manifest then says unknown rather than failing the install.
+# A caller that copies a tree without .git (tmdev.py deploy --on-pi) passes tmsetup_source_commit and
+# tmsetup_source_branch instead, and git isn't asked. Only a full commit id (40 lowercase hex characters) counts as
+# passed: any other value is ignored, never recorded, and git is asked as before. A passed branch is recorded only
+# when it is 1 to 200 of A-Z a-z 0-9 . _ / -, else unknown. Both must be text: a JSON or YAML -e can pass a number,
+# a boolean, or null, which is never recorded (`| string` would make 123 or 40 digits fit the pattern, and None
+# stays None). (?!.) under (?s) ends the match at the very end of the text, where $ would also allow a final newline.
+- name: TMSetup - Source Check - Read the git commit
+  when: >-
+    not (tmsetup_source_commit is defined and tmsetup_source_commit is string
+         and tmsetup_source_commit is match('(?s)[0-9a-f]{40}(?!.)'))
+  become: false
+  delegate_to: localhost
+  ansible.builtin.command:
+    argv:
+      - git
+      - -C
+      - '{{ playbook_dir }}/../..'
+      - rev-parse
+      - HEAD
+  register: tmsetup_tm_control_git_commit_register
+  changed_when: false
+  failed_when: false
+
+- name: TMSetup - Source Check - Read the git branch
+  when: >-
+    not (tmsetup_source_commit is defined and tmsetup_source_commit is string
+         and tmsetup_source_commit is match('(?s)[0-9a-f]{40}(?!.)'))
+  become: false
+  delegate_to: localhost
+  ansible.builtin.command:
+    argv:
+      - git
+      - -C
+      - '{{ playbook_dir }}/../..'
+      - rev-parse
+      - --abbrev-ref
+      - HEAD
+  register: tmsetup_tm_control_git_branch_register
+  changed_when: false
+  failed_when: false
+
+# Untracked files that git doesn't ignore count as changes, because the role copies whole folders.
+- name: TMSetup - Source Check - Read the git changes
+  when: >-
+    not (tmsetup_source_commit is defined and tmsetup_source_commit is string
+         and tmsetup_source_commit is match('(?s)[0-9a-f]{40}(?!.)'))
+  become: false
+  delegate_to: localhost
+  ansible.builtin.command:
+    argv:
+      - git
+      - -C
+      - '{{ playbook_dir }}/../..'
+      - status
+      - --porcelain
+  register: tmsetup_tm_control_git_status_register
+  changed_when: false
+  failed_when: false
+
+# A first install has none, and the read then fails without failing the run
+- name: TMSetup - Source Check - Read the installed manifest
+  when: not (tmsetup_update_mode | bool)
+  become: true
+  ansible.builtin.slurp:
+    src: '{{ tmsetup_etc_dir }}/manifest.json'
+  register: tmsetup_source_check_manifest_register
+  failed_when: false
+
+# Each commit is 40 lowercase hex characters or ''. The manifest isn't parsed as JSON, so a damaged one can't fail the
+# run: the installed commit is the one inside the "git" object (a "commit" key anywhere else is never taken), and the
+# version is the text of "tm_version". The patterns have no backslash and no group, so they read the same in Ansible
+# and in the off-device tests.
+- name: TMSetup - Source Check - Note the two commits
+  ansible.builtin.set_fact:
+    tmsetup_source_check_passed: >-
+      {{ tmsetup_source_commit is defined and tmsetup_source_commit is string
+         and tmsetup_source_commit is match('(?s)[0-9a-f]{40}(?!.)') }}
+    tmsetup_source_check_folder_commit: >-
+      {{ tmsetup_source_commit
+         if tmsetup_source_commit is defined and tmsetup_source_commit is string
+            and tmsetup_source_commit is match('(?s)[0-9a-f]{40}(?!.)')
+         else tmsetup_tm_control_git_commit_register.stdout
+         if tmsetup_tm_control_git_commit_register.rc | default(1) == 0
+            and tmsetup_tm_control_git_commit_register.stdout | default('') is match('(?s)[0-9a-f]{40}(?!.)')
+         else '' }}
+    tmsetup_source_check_installed_commit: >-
+      {{ ((tmsetup_source_check_manifest_register.content | default('') | b64decode
+           | regex_search('"git": ?[{][^{}]*"commit": ?"[0-9a-f]{40}"')) or '')[-41:-1] }}
+    tmsetup_source_check_installed_version: >-
+      {{ ((tmsetup_source_check_manifest_register.content | default('') | b64decode
+           | regex_search('"tm_version": ?"[^"]{1,40}"')) or '').split('"')[3:4] | join }}
+
+# Exit status 0: the folder is at a later commit. 1: the installed commit is known here and isn't an ancestor.
+# 128: this clone doesn't hold the installed commit. 1 and 128 count alike.
+- name: TMSetup - Source Check - Ask git whether the folder holds the installed commit or a later one
+  when: >-
+    tmsetup_source_check_installed_commit != '' and tmsetup_source_check_folder_commit != ''
+    and tmsetup_source_check_folder_commit != tmsetup_source_check_installed_commit
+    and not tmsetup_source_check_passed
+  become: false
+  delegate_to: localhost
+  ansible.builtin.command:
+    argv:
+      - git
+      - -C
+      - '{{ playbook_dir }}/../..'
+      - merge-base
+      - --is-ancestor
+      - '{{ tmsetup_source_check_installed_commit }}'
+      - HEAD
+  register: tmsetup_source_check_ancestor_register
+  changed_when: false
+  failed_when: false
+
+# '' lets the run go on. Any -t from another commit stops (tag_newer when git says the folder is later, else
+# tag_other); a whole run stops only when git doesn't say the folder is later (whole_other). A passed commit has no
+# history to ask about: a whole run from it goes on, a -t stops.
+- name: TMSetup - Source Check - Decide whether to stop
+  ansible.builtin.set_fact:
+    tmsetup_source_check_problem: >-
+      {{ ''
+         if tmsetup_update_mode | bool or tmsetup_allow_other_version | bool
+            or tmsetup_source_check_folder_commit == '' or tmsetup_source_check_installed_commit == ''
+            or tmsetup_source_check_folder_commit == tmsetup_source_check_installed_commit
+         else ('tag_newer'
+               if not tmsetup_source_check_passed and tmsetup_source_check_ancestor_register.rc | default(1) == 0
+               else 'tag_other')
+         if 'all' not in ansible_run_tags
+         else ''
+         if tmsetup_source_check_passed or tmsetup_source_check_ancestor_register.rc | default(1) == 0
+         else 'whole_other' }}
+
+- name: TMSetup - Source Check - Write what to say
+  ansible.builtin.set_fact:
+    tmsetup_source_check_lines: >-
+      {{ ([
+            'This folder holds a different version from the one the device runs.',
+            '  This folder: ' ~ tmsetup_source_check_folder_commit[:7] ~ ' (version ' ~ tmsetup_tm_version ~ ')',
+            '  The device:  ' ~ tmsetup_source_check_installed_commit[:7]
+              ~ ' (version ' ~ (tmsetup_source_check_installed_version or 'unknown') ~ ')',
+          ] + {
+            'tag_other': [
+              'A tag (-t) installs one part from this folder, so the device would run parts of two versions.',
+              'Run the tag from a copy of the version the device runs, or run the installer without -t.',
+              'To install from this folder anyway, add -x.',
+            ] if tmsetup_source_check_passed else [
+              'A tag (-t) installs one part from this folder, so the device would run parts of two versions.',
+              'To make this folder match the device, run these two commands, then the same installer command again:',
+              '  git -C ' ~ ((playbook_dir ~ '/../..') | realpath | quote) ~ ' fetch origin',
+              '  git -C ' ~ ((playbook_dir ~ '/../..') | realpath | quote) ~ ' merge --ff-only '
+                ~ tmsetup_source_check_installed_commit,
+              'To install from this folder anyway, add -x.',
+            ],
+            'tag_newer': [
+              'A tag (-t) installs one part from this folder, so the device would run parts of two versions.',
+              'This folder is newer than the device. To update the whole device to it, run the installer without -t.',
+              'To install only this part anyway, add -x.',
+            ],
+            'whole_other': [
+              'This folder is not at the version the device runs or a later one: it is older, or from another branch. '
+                ~ "Installing it would put older code over the device's newer database and settings.",
+              'To make this folder match the device, run these two commands, then the same installer command again:',
+              '  git -C ' ~ ((playbook_dir ~ '/../..') | realpath | quote) ~ ' fetch origin',
+              '  git -C ' ~ ((playbook_dir ~ '/../..') | realpath | quote) ~ ' merge --ff-only '
+                ~ tmsetup_source_check_installed_commit,
+              "To install this folder's version anyway, add -x.",
+            ],
+          }[tmsetup_source_check_problem])
+         if tmsetup_source_check_problem != '' else [] }}
+
+- name: TMSetup - Source Check - Say what was found
+  when: tmsetup_source_check_problem != ''
+  ansible.builtin.debug:
+    msg: '{{ tmsetup_source_check_lines }}'
+
+- name: TMSetup - Source Check - Stop
+  when: tmsetup_source_check_problem != ''
+  ansible.builtin.fail:
+    msg: The installer stopped here and installed nothing from this folder. The lines above say what to do.
