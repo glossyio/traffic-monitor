@@ -15,7 +15,7 @@ Most devices update from the control app's **Software update** page; see [Update
 ## Before you update
 
 - Read the [release notes](https://github.com/glossyio/traffic-monitor/releases). A release that needs a fresh image says so.
-- Download a copy of the database. On a version before 0.8.0, use the [Data export](https://docs.trafficmonitor.ai/dev/ui/database/#download-the-database) page; on 0.8.0 or later, [Back up the device](https://docs.trafficmonitor.ai/dev/use/backup/index.md) describes the ways.
+- Download a copy of the database. On a version before 0.8.0, use the [Data export](https://docs.trafficmonitor.ai/dev/ui/database/#download-the-database) page; on 0.8.0 or later, [Back up the device](https://docs.trafficmonitor.ai/dev/use/backup/index.md) describes how.
 - Make sure the device has an internet connection. The update downloads packages and rebuilds the container images. Rebuilding Frigate's image compiles ffmpeg on the device, which can take about 20 minutes.
 
 ## Update

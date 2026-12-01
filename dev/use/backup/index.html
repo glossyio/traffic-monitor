@@ -2519,7 +2519,7 @@
   
   <h1 id="back-up-the-device">Back up the device<a class="headerlink" href="#back-up-the-device" title="Permanent link">&para;</a></h1>
 <p class="tm-description">What a Traffic Monitor update saves and what it doesn&#39;t, how to save the database and the settings files, what is private in those copies, and how to put them back.</p>
-<p>An update doesn't delete your data. The copies on this page are for a card that fails, or an update that goes wrong. An administrator saves the database from the control app, and the settings files with Cockpit or over SSH.</p>
+<p>An update doesn't delete your data. The copies on this page are for a card that fails, or an update that goes wrong. An administrator saves the database from the Data export page, and the settings files with Cockpit or over SSH.</p>
 <h2 id="what-an-update-saves-and-what-it-doesnt">What an update saves, and what it doesn't<a class="headerlink" href="#what-an-update-saves-and-what-it-doesnt" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -2586,7 +2586,7 @@ scp<span class="w"> </span>&lt;username&gt;@&lt;hostname&gt;.local:frigate-confi
 <p>Do this over SSH, on the device, with a copy you saved earlier. The command that updates Frigate's settings runs as the code owner, which the steps assume is <code>tmadmin</code>, the installer's default; use the owner you chose with <code>-o</code> if you chose another.</p>
 <h3 id="the-database">The database<a class="headerlink" href="#the-database" title="Permanent link">&para;</a></h3>
 <p>The download is a <code>.tar.gz</code> file. Unpack it on your computer, and copy the <code>tmdb.sqlite</code> inside it to the device, for example to your home folder.</p>
-<p>Put back only the plain download, the one whose file is named <code>tmdb.sqlite</code>. A copy from the Sharing page is not for putting back. One that holds approximate or exact locations (<code>tmdb-approximate-locations.sqlite</code>, <code>tmdb-exact-locations.sqlite</code>) would leave its table of locations in the device's database, and every later download of the database would carry it. One without locations (<code>tmdb-no-locations.sqlite</code>) would leave the device's deployments with none.</p>
+<p>Put back only the plain download, the one whose file is named <code>tmdb.sqlite</code>. A copy from the Sharing page is not for putting back. One that holds approximate or exact locations (<code>tmdb-approximate-locations.sqlite</code>, <code>tmdb-exact-locations.sqlite</code>) would leave its table of locations in the device's database, and every later download of the database would carry it. One without locations (<code>tmdb-no-locations.sqlite</code>) would leave the device's deployments with none, and so would an approximate copy at <a href="../sharing/#choose-the-location-in-the-copy">the fifth size</a>.</p>
 <p>Then, on the device:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>stop<span class="w"> </span>node-red-tm.service
 sudo<span class="w"> </span>rm<span class="w"> </span>-f<span class="w"> </span>/opt/traffic-monitor/node-red-tm/db/tmdb.sqlite-journal<span class="w"> </span>/opt/traffic-monitor/node-red-tm/db/tmdb.sqlite-wal<span class="w"> </span>/opt/traffic-monitor/node-red-tm/db/tmdb.sqlite-shm

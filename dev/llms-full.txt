@@ -327,7 +327,7 @@ Most devices update from the control app's **Software update** page; see [Update
 ## Before you update
 
 - Read the [release notes](https://github.com/glossyio/traffic-monitor/releases). A release that needs a fresh image says so.
-- Download a copy of the database. On a version before 0.8.0, use the [Data export](https://docs.trafficmonitor.ai/dev/ui/database/#download-the-database) page; on 0.8.0 or later, [Back up the device](https://docs.trafficmonitor.ai/dev/use/backup/index.md) describes the ways.
+- Download a copy of the database. On a version before 0.8.0, use the [Data export](https://docs.trafficmonitor.ai/dev/ui/database/#download-the-database) page; on 0.8.0 or later, [Back up the device](https://docs.trafficmonitor.ai/dev/use/backup/index.md) describes how.
 - Make sure the device has an internet connection. The update downloads packages and rebuilds the container images. Rebuilding Frigate's image compiles ffmpeg on the device, which can take about 20 minutes.
 
 ## Update
@@ -830,7 +830,7 @@ Send the diagnostics with your question: **Download diagnostics** on the Device 
 
 # Back up the device
 
-An update doesn't delete your data. The copies on this page are for a card that fails, or an update that goes wrong. An administrator saves the database from the control app, and the settings files with Cockpit or over SSH.
+An update doesn't delete your data. The copies on this page are for a card that fails, or an update that goes wrong. An administrator saves the database from the Data export page, and the settings files with Cockpit or over SSH.
 
 ## What an update saves, and what it doesn't
 
@@ -893,7 +893,7 @@ Do this over SSH, on the device, with a copy you saved earlier. The command that
 
 The download is a `.tar.gz` file. Unpack it on your computer, and copy the `tmdb.sqlite` inside it to the device, for example to your home folder.
 
-Put back only the plain download, the one whose file is named `tmdb.sqlite`. A copy from the Sharing page is not for putting back. One that holds approximate or exact locations (`tmdb-approximate-locations.sqlite`, `tmdb-exact-locations.sqlite`) would leave its table of locations in the device's database, and every later download of the database would carry it. One without locations (`tmdb-no-locations.sqlite`) would leave the device's deployments with none.
+Put back only the plain download, the one whose file is named `tmdb.sqlite`. A copy from the Sharing page is not for putting back. One that holds approximate or exact locations (`tmdb-approximate-locations.sqlite`, `tmdb-exact-locations.sqlite`) would leave its table of locations in the device's database, and every later download of the database would carry it. One without locations (`tmdb-no-locations.sqlite`) would leave the device's deployments with none, and so would an approximate copy at [the fifth size](https://docs.trafficmonitor.ai/dev/use/sharing/#choose-the-location-in-the-copy).
 
 Then, on the device:
 
