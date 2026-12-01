@@ -29,6 +29,12 @@ def serve():
         log.error("pictures sweep failed: %s", type(e).__name__)  # the class only: the text holds a path
     else:
         log.info("pictures sweep: %d entries removed, %d rows deleted", removed, deleted)
+    try:
+        folders = app.state.handover.clear()  # no download waits across a start
+    except Exception as e:  # the same: the login must come up, and the next start clears again
+        log.error("pictures handover clear failed: %s", type(e).__name__)
+    else:
+        log.info("pictures handover: %d folders removed", folders)
     if not settings.fake:
         app.state.setup_poster.start()  # a daemon thread, so it ends with the process
         app.state.picture_taker.start()  # the same: it drops the takes of another power-on first

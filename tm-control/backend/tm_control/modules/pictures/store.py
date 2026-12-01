@@ -283,6 +283,23 @@ class Pictures:
             return None
         return _read(directory / name)
 
+    def link(self, picture_id: str, name: Frame, target: Path) -> bool:
+        """A second name, `target`, for one of a picture's stored files (a hard link: the same file, no copy). False
+        when the id isn't one, `name` isn't a frame, or the stored file isn't there (a link in its place isn't it);
+        any other error is raised."""
+        if not ID.fullmatch(picture_id) or name not in FRAMES:
+            return False
+        source = self._dir(picture_id) / name
+        if not _is_file(source):
+            return False
+        try:
+            os.link(source, target, follow_symlinks=False)
+        except FileNotFoundError:
+            if not _is_file(source):  # removed since the look above
+                return False
+            raise
+        return True
+
     def shot(self, stored: Stored, point: tuple[float, float] | None) -> Shot | None:
         """The picture as a take again, at `point` (the place's as it is now); None when a file is gone."""
         if not ID.fullmatch(stored.id):

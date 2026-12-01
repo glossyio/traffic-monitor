@@ -247,10 +247,10 @@ def test_serve_hides_tickets_in_the_access_log(monkeypatch, settings):
     assert [type(f) for f in access.filters] == [HideTickets]
 
 
-def _serve_with(monkeypatch, settings, sweep=None):
-    """Run serve with uvicorn and the app's poster, taker, and pictures replaced; the list records the order of the
-    pictures' sweep, the poster's and the taker's start, and the server's run. `sweep` replaces what the sweep
-    does."""
+def _serve_with(monkeypatch, settings, sweep=None, clear=None):
+    """Run serve with uvicorn and the app's poster, taker, pictures, and hand-over replaced; the list records the order
+    of the pictures' sweep, the hand-over's clear, the poster's and the taker's start, and the server's run. `sweep`
+    and `clear` replace what those do."""
     import uvicorn
 
     from tm_control import app as app_module
@@ -260,7 +260,10 @@ def _serve_with(monkeypatch, settings, sweep=None):
     poster = SimpleNamespace(start=lambda: started.append("poster"))
     taker = SimpleNamespace(start=lambda: started.append("taker"))
     pictures = SimpleNamespace(sweep=sweep or (lambda: started.append("sweep") or (3, 2)))
-    fake_app = SimpleNamespace(state=SimpleNamespace(setup_poster=poster, picture_taker=taker, pictures=pictures))
+    handover = SimpleNamespace(clear=clear or (lambda: started.append("clear") or 1))
+    fake_app = SimpleNamespace(
+        state=SimpleNamespace(setup_poster=poster, picture_taker=taker, pictures=pictures, handover=handover)
+    )
     monkeypatch.setattr(Settings, "from_env", classmethod(lambda cls: settings))
     monkeypatch.setattr(app_module, "create_app", lambda given: fake_app)
     monkeypatch.setattr(uvicorn, "run", lambda *args, **kwargs: started.append("run"))
@@ -272,29 +275,31 @@ def test_serve_starts_the_setup_poster_on_a_device_before_the_server_runs(monkey
     import dataclasses
 
     assert _serve_with(monkeypatch, dataclasses.replace(settings, fake=False)) == [
-        "sweep", "poster", "taker", "run"]  # the taker drops other power-ons' takes as it starts, after the sweep
+        "sweep", "clear", "poster", "taker", "run"]  # the taker drops other power-ons' takes as it starts, after both
 
 
 def test_serve_does_not_start_the_setup_poster_in_fake_mode(monkeypatch, settings):
     monkeypatch.delenv("TM_CONTROL_FAKE_PICTURES", raising=False)
-    assert _serve_with(monkeypatch, settings) == ["sweep", "run"]  # nor the taker
+    assert _serve_with(monkeypatch, settings) == ["sweep", "clear", "run"]  # nor the taker
 
 
 def test_serve_starts_only_the_taker_in_fake_mode_for_screenshots(monkeypatch, settings):
     monkeypatch.setenv("TM_CONTROL_FAKE_PICTURES", "1")
-    assert _serve_with(monkeypatch, settings) == ["sweep", "taker", "run"]
+    assert _serve_with(monkeypatch, settings) == ["sweep", "clear", "taker", "run"]
     monkeypatch.setenv("TM_CONTROL_FAKE_PICTURES", "0")
-    assert _serve_with(monkeypatch, settings) == ["sweep", "run"]
+    assert _serve_with(monkeypatch, settings) == ["sweep", "clear", "run"]
 
 
 @pytest.mark.parametrize("fake", [True, False])
-def test_serve_sweeps_the_pictures_and_logs_only_the_two_counts(monkeypatch, settings, caplog, fake):
+def test_serve_sweeps_the_pictures_and_clears_the_handover_and_logs_only_the_counts(
+    monkeypatch, settings, caplog, fake
+):
     import dataclasses
 
     caplog.set_level("INFO", logger="tm_control")
     _serve_with(monkeypatch, dataclasses.replace(settings, fake=fake))
     assert [record.getMessage() for record in caplog.records if record.name == "tm_control.cli"] == [
-        "pictures sweep: 3 entries removed, 2 rows deleted"]
+        "pictures sweep: 3 entries removed, 2 rows deleted", "pictures handover: 1 folders removed"]
 
 
 def test_serve_starts_when_the_pictures_sweep_fails_and_logs_only_the_class(monkeypatch, settings, caplog):
@@ -305,7 +310,22 @@ def test_serve_starts_when_the_pictures_sweep_fails_and_logs_only_the_class(monk
 
     caplog.set_level("INFO", logger="tm_control")
     started = _serve_with(monkeypatch, dataclasses.replace(settings, fake=False), sweep=sweep)
-    assert started == ["poster", "taker", "run"]  # the web app and its login come up anyway
+    assert started == ["clear", "poster", "taker", "run"]  # the web app and its login come up anyway
     assert [record.getMessage() for record in caplog.records if record.name == "tm_control.cli"] == [
-        "pictures sweep failed: PermissionError"]
+        "pictures sweep failed: PermissionError", "pictures handover: 1 folders removed"]
+    assert all(record.exc_info is None for record in caplog.records)
+
+
+@pytest.mark.parametrize("fake", [True, False])
+def test_serve_starts_when_the_handover_clear_fails_and_logs_only_the_class(monkeypatch, settings, caplog, fake):
+    import dataclasses
+
+    def clear():
+        raise PermissionError(13, "Permission denied", "/var/lib/tm-control/handover/" + "0" * 32)
+
+    caplog.set_level("INFO", logger="tm_control")
+    started = _serve_with(monkeypatch, dataclasses.replace(settings, fake=fake), clear=clear)
+    assert started[0] == "sweep" and started[-1] == "run"  # the web app and its login come up anyway
+    assert [record.getMessage() for record in caplog.records if record.name == "tm_control.cli"] == [
+        "pictures sweep: 3 entries removed, 2 rows deleted", "pictures handover clear failed: PermissionError"]
     assert all(record.exc_info is None for record in caplog.records)

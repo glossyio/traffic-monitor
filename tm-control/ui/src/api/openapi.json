@@ -1172,7 +1172,7 @@
           "location"
         ],
         "summary": "Delete Place",
-        "description": "Delete a place and its corrections (409 in_use for the place in use). Node-RED's rows keep its id.",
+        "description": "Delete a place, its pictures, and its corrections (409 in_use for the place in use), then every hand-over folder\nthat waits for a download. Node-RED's rows keep its id.",
         "operationId": "delete_place_api_v1_surveys__survey_id__delete",
         "parameters": [
           {
@@ -1261,7 +1261,7 @@
           "location"
         ],
         "summary": "Set Place Pictures",
-        "description": "Let the device take and keep reference pictures at the place in use, or stop it (409 not_in_use for another).\n\nOn starts a take for every enabled camera (reason `opted_in`) and affirms this power-on for the place; on for a\nplace that already keeps them does nothing. Off drops the place's waiting takes and keeps its pictures, unless\n`delete_stored` is true: they and their files go, files first. The audit rows are `survey.pictures_on` and\n`survey.pictures_off` (with ` deleted <n>` when pictures went).",
+        "description": "Let the device take and keep reference pictures at the place in use, or stop it (409 not_in_use for another).\n\nOn starts a take for every enabled camera (reason `opted_in`) and affirms this power-on for the place; on for a\nplace that already keeps them does nothing. Off drops the place's waiting takes and keeps its pictures, unless\n`delete_stored` is true: they and their files go, files first, then every hand-over folder that waits for a\ndownload. The audit rows are `survey.pictures_on` and `survey.pictures_off` (with ` deleted <n>` when pictures\nwent).",
         "operationId": "set_place_pictures_api_v1_surveys__survey_id__pictures_put",
         "parameters": [
           {
@@ -2542,7 +2542,7 @@
           "pictures"
         ],
         "summary": "Delete Picture",
-        "description": "Delete a picture: its files, then its row. 204 whether or not there was one.",
+        "description": "Delete a picture: its files, then its row, then every hand-over folder that waits for a download, so no\ndownload carries it. 204 whether or not there was one.",
         "operationId": "delete_picture_api_v1_pictures__picture_id__delete",
         "parameters": [
           {

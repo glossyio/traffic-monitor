@@ -646,7 +646,8 @@ export interface paths {
         post?: never;
         /**
          * Delete Place
-         * @description Delete a place and its corrections (409 in_use for the place in use). Node-RED's rows keep its id.
+         * @description Delete a place, its pictures, and its corrections (409 in_use for the place in use), then every hand-over folder
+         *     that waits for a download. Node-RED's rows keep its id.
          */
         delete: operations["delete_place_api_v1_surveys__survey_id__delete"];
         options?: never;
@@ -701,8 +702,9 @@ export interface paths {
          *
          *     On starts a take for every enabled camera (reason `opted_in`) and affirms this power-on for the place; on for a
          *     place that already keeps them does nothing. Off drops the place's waiting takes and keeps its pictures, unless
-         *     `delete_stored` is true: they and their files go, files first. The audit rows are `survey.pictures_on` and
-         *     `survey.pictures_off` (with ` deleted <n>` when pictures went).
+         *     `delete_stored` is true: they and their files go, files first, then every hand-over folder that waits for a
+         *     download. The audit rows are `survey.pictures_on` and `survey.pictures_off` (with ` deleted <n>` when pictures
+         *     went).
          */
         put: operations["set_place_pictures_api_v1_surveys__survey_id__pictures_put"];
         post?: never;
@@ -1249,7 +1251,8 @@ export interface paths {
         post?: never;
         /**
          * Delete Picture
-         * @description Delete a picture: its files, then its row. 204 whether or not there was one.
+         * @description Delete a picture: its files, then its row, then every hand-over folder that waits for a download, so no
+         *     download carries it. 204 whether or not there was one.
          */
         delete: operations["delete_picture_api_v1_pictures__picture_id__delete"];
         options?: never;

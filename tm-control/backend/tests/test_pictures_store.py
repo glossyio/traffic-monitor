@@ -318,6 +318,36 @@ def test_only_an_id_makes_a_path(pictures, monkeypatch, bad):
 
 
 @pytest.mark.parametrize("bad", BAD_IDS)
+def test_link_refuses_what_is_not_an_id(pictures, monkeypatch, tmp_path, bad):
+    pictures.add(shot(), "manual", BOOT)
+    monkeypatch.setattr(os, "link", lambda *args, **kwargs: pytest.fail("nothing is linked for a bad id"))
+    assert pictures.link(bad, "clean.jpg", tmp_path / "target") is False
+    assert not (tmp_path / "target").exists()
+
+
+def test_link_is_false_for_a_missing_file(pictures, tmp_path):
+    stored = pictures.add(shot(), "manual", BOOT)
+    assert pictures.link(stored.id, "clean.jpg", tmp_path / "clean") is True
+    assert os.lstat(tmp_path / "clean").st_ino == os.lstat(pictures.root / stored.id / "clean.jpg").st_ino
+    assert pictures.link(stored.id, "other.jpg", tmp_path / "other") is False  # not a frame
+    os.remove(pictures.root / stored.id / "zones.jpg")
+    assert pictures.link(stored.id, "zones.jpg", tmp_path / "zones") is False
+    assert pictures.link("0123456789abcdef", "clean.jpg", tmp_path / "made-up") is False  # no directory
+    os.symlink(tmp_path / "clean", pictures.root / stored.id / "zones.jpg")
+    assert pictures.link(stored.id, "zones.jpg", tmp_path / "through-a-link") is False  # only a stored file
+    assert sorted(os.listdir(tmp_path)) == ["clean", "state"]
+
+
+def test_link_raises_on_any_other_error(pictures, tmp_path):
+    stored = pictures.add(shot(), "manual", BOOT)
+    (tmp_path / "taken").write_bytes(b"x")
+    with pytest.raises(FileExistsError):
+        pictures.link(stored.id, "clean.jpg", tmp_path / "taken")
+    with pytest.raises(FileNotFoundError):  # the source is there; the target's folder isn't
+        pictures.link(stored.id, "clean.jpg", tmp_path / "missing" / "clean")
+
+
+@pytest.mark.parametrize("bad", BAD_IDS)
 def test_a_replacement_named_by_a_bad_id_stores_nothing(pictures, state, monkeypatch, bad):
     monkeypatch.setattr(os, "open", lambda *args, **kwargs: pytest.fail("no file is written"))
     assert pictures.add(shot(), "manual", BOOT, replaces=bad) is None
@@ -508,6 +538,12 @@ def test_the_store_logs_nothing(pictures, state, caplog):
     for picture in pictures.all():
         pictures.frame(picture.id, "clean.jpg"), pictures.shot(picture, POINT)
     pictures.get("../x"), pictures.frame("../x", "zones.jpg"), pictures.delete("../x")
+    target = pictures.state_dir / "linked"
+    pictures.link(stored.id, "clean.jpg", target), pictures.link("../x", "clean.jpg", target)  # replaced; bad
+    pictures.link(pictures.all()[0].id, "clean.jpg", target)
+    with pytest.raises(FileExistsError):
+        pictures.link(pictures.all()[0].id, "clean.jpg", target)
+    os.unlink(target)
     pictures.rename_camera("camera_1_3fa9c2", "camera_9")
     _row(state, "fedcba9876543210")
     pictures.sweep()

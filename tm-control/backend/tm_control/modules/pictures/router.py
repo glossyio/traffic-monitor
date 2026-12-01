@@ -2,10 +2,12 @@
 picture. Keeping a take is the Cameras router's route (POST /cameras/{name}/reference/{ticket}/keep), which answers
 with the PictureOut made here.
 
-Nothing here logs. A picture's id, place, camera, and point stay in the answers to the admin who asked and in the audit
-rows item 18 lists: the place's id and the camera's key, never a picture's id or a coordinate.
+Nothing here logs but a failed clear of the hand-over folders, by the error's class alone. A picture's id, place,
+camera, and point stay in the answers to the admin who asked and in the audit rows item 18 lists: the place's id and the
+camera's key, never a picture's id or a coordinate.
 """
 
+import logging
 from typing import TYPE_CHECKING, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response
@@ -25,6 +27,7 @@ if TYPE_CHECKING:  # store.py imports the cameras package, which imports this mo
     from tm_control.modules.pictures.store import Stored
 
 router = APIRouter(prefix="/pictures", tags=["pictures"])
+log = logging.getLogger(__name__)
 
 PICTURE_BODY = {200: {"description": "The picture", "content": {"image/jpeg": {"schema": {"type": "string",
                                                                                          "format": "binary"}}}}}
@@ -141,14 +144,26 @@ def picture_frame(picture_id: str, picture: str, request: Request, admin: User =
     return Response(found, media_type="image/jpeg", headers=NO_STORE)
 
 
+def _clear_handover(app_state) -> None:
+    """Remove every hand-over folder that waits for a download. A failure is logged by its class (the text holds a
+    path) and doesn't change the answer: a folder left waits its hour at most, or the next start."""
+    try:
+        app_state.handover.clear()
+    except Exception as error:
+        log.error("pictures handover clear failed: %s", type(error).__name__)
+
+
 @router.delete("/{picture_id}", status_code=204)
 def delete_picture(picture_id: str, request: Request, admin: User = Depends(require_admin)) -> Response:
-    """Delete a picture: its files, then its row. 204 whether or not there was one."""
+    """Delete a picture: its files, then its row, then every hand-over folder that waits for a download, so no
+    download carries it. 204 whether or not there was one."""
     try:
         gone = request.app.state.pictures.delete(picture_id)
     except OSError as error:
+        _clear_handover(request.app.state)  # its files may be gone already, so no download may keep the picture
         raise storage_error(error) from None
     if gone is not None:
+        _clear_handover(request.app.state)
         detail = f"{gone.survey_id} {gone.camera} {gone.reason}"
         Audit(request.app.state.state).record(admin.id, "picture.delete", detail)
     return Response(status_code=204)
