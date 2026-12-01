@@ -1684,10 +1684,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#the-exact-location-in-a-database-copy" class="md-nav__link">
+  <a href="#the-location-in-a-database-copy" class="md-nav__link">
     <span class="md-ellipsis">
       
-        The exact location in a database copy
+        The location in a database copy
       
     </span>
   </a>
@@ -2474,10 +2474,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#the-exact-location-in-a-database-copy" class="md-nav__link">
+  <a href="#the-location-in-a-database-copy" class="md-nav__link">
     <span class="md-ellipsis">
       
-        The exact location in a database copy
+        The location in a database copy
       
     </span>
   </a>
@@ -2576,7 +2576,7 @@
 <p>Images do exist on the device, briefly. Frigate keeps snapshots and short clips for about an hour so you can check what it detected. To keep none, turn off recordings and snapshots as described in <a href="../../configuration/frigate-config/#recordings-and-snapshots">Tune object detection</a>. To keep them longer, raise the retention there, and treat the device as holding images of people.</p>
 <p>A reference picture an administrator keeps is an image the device holds until an administrator deletes it, or deletes its place. The device can also take them on its own, at a place where an administrator turned that on, and holds those the same way. It is two JPEG files, one plain and one with Frigate's zone outlines, in a folder of the control app's own beside its database (<code>/var/lib/tm-control/pictures/</code>), readable by the control app alone, and listed under its place on the <a href="../../use/location/#reference-pictures">Location</a> page. It shows the street and whoever was in view, so anyone who can see it can tell where the unit is. Only an administrator signed in to the device can see it, but like Frigate's snapshots it is an ordinary file on the card, so anyone who takes the card can read it. It is never uploaded, never in <code>tmdb.sqlite</code>, and not in the database download, and it is in no backup. It leaves the device only in a download an administrator made after looking at both views.</p>
 <p>By default, the device sends no images or video anywhere. Everything is processed on the device, and <code>tmdb.sqlite</code> holds only metadata. The live view and the recordings are behind the device's <a href="../../use/control-app/">login</a>, which decides who on your network can open the apps. It isn't a control on the images themselves: anyone with an account on the device can see them, and they're ordinary files on the device's card. Frigate can also publish a snapshot of each detected object on the device's <a href="../integrations/#mqtt">MQTT broker</a>. New installs turn those snapshots off, and they stay on the device unless you give the broker a login, which opens it to your network. <a href="../../configuration/frigate-config/#recordings-and-snapshots">Tune object detection</a> shows the setting. A snapshot you choose to <a href="../../configuration/frigate-config/#submit-snapshots">submit to Frigate+</a> does leave the device, and it can show people.</p>
-<p>With the default settings, the database is de-identified: it holds no images, plate numbers, or exact location. The place the device was used at is stored as a survey id, which has no coordinates in it, and any coordinates are rounded to about 1 km by default and never stored more precisely (see <a href="#deployment">deployment</a>). Where homes are far apart, a square about 1 km across may hold only one or two of them, so the rounded location can point to the house even though it isn't exact. If the device is at a home, especially in a rural area, choose <strong>About 10 km</strong> or <strong>No location stored</strong> on the <a href="../../use/location/">Location</a> page before it starts recording. The exact location stays on the device, in <code>config.yml</code> and in the control app's list of places, and neither is part of the database. The database, and the download on the Data export page, hold rounded locations; the Sharing page's <a href="../../use/sharing/#include-each-places-exact-location">download with each place's exact location</a> adds the exact ones, for admins.</p>
+<p>The database is de-identified: it holds no images, plate numbers, or exact location. The place the device was used at is stored as a survey id, which has no coordinates in it, and any coordinates are rounded to about 1 km and never stored more precisely (see <a href="#deployment">deployment</a>). Where homes are far apart, a square about 1 km across may hold only one or two of them, so the rounded location can point to the house even though it isn't exact. If the device is at a home, especially in a rural area, enter no location for the place on the <a href="../../use/location/">Location</a> page before it starts recording, so the database stores none. The exact location stays on the device, in <code>config.yml</code> and in the control app's list of places, and neither is part of the database. The database, and the download on the Data export page, hold rounded locations; the Sharing page's <a href="../../use/sharing/#choose-the-location-in-the-copy">download</a> can leave them out (<strong>No location</strong>), add an area that holds the device (<strong>An approximate location</strong>), or add the exact ones, for admins.</p>
 <p>The database stops being de-identified if you:</p>
 <ul>
 <li>Install the <a href="../../add-ons/plate-recognizer/">Plate Recognizer</a> add-on. Plate numbers go into the <code>plate_recognizer</code> table. Don't share a database from a device that has ever had the add-on on.</li>
@@ -2715,12 +2715,12 @@
 <tr>
 <td><code>location_precision</code></td>
 <td>INTEGER</td>
-<td>The number of decimal places kept in <code>lat</code> and <code>lon</code>: <code>1</code> (about 10 km) or <code>2</code> (about 1 km). Empty when the row has no coordinates.</td>
+<td>The number of decimal places kept in <code>lat</code> and <code>lon</code>: <code>2</code> (about 1 km). Empty when the row has no coordinates. A row stored by an older version can hold <code>1</code> (about 10 km).</td>
 </tr>
 <tr>
 <td><code>lat</code></td>
 <td>REAL</td>
-<td>Latitude in decimal degrees, rounded to <code>location_precision</code> decimal places; empty when no location was given or the precision is <code>none</code></td>
+<td>Latitude in decimal degrees, rounded to <code>location_precision</code> decimal places; empty when the place has no location</td>
 </tr>
 <tr>
 <td><code>lon</code></td>
@@ -2730,7 +2730,7 @@
 <tr>
 <td><code>timezone</code></td>
 <td>TEXT</td>
-<td>The place's time zone as a tz database name, such as <code>America/New_York</code>. Empty when none was set. It is recorded whatever the precision, also when no location is stored.</td>
+<td>The place's time zone as a tz database name, such as <code>America/New_York</code>. Empty when none was set. It is recorded also when no location is stored.</td>
 </tr>
 <tr>
 <td><code>heading_deg</code></td>
@@ -2865,8 +2865,46 @@
 </tr>
 </tbody>
 </table>
-<h3 id="the-exact-location-in-a-database-copy">The exact location in a database copy<a class="headerlink" href="#the-exact-location-in-a-database-copy" title="Permanent link">&para;</a></h3>
-<p>The database on the device never holds an exact location. A copy made with <a href="../../use/sharing/#include-each-places-exact-location"><strong>Download your data</strong></a> on the Sharing page, with <strong>Include each place's exact location</strong> ticked, does: the device adds a table and a view to the copy, and only to the copy. The database itself, and the download on the <a href="../../ui/database/">Data export</a> page, never have them. The <code>deployment</code> table in the copy is unchanged, so its <code>lat</code> and <code>lon</code> stay rounded.</p>
+<h3 id="the-location-in-a-database-copy">The location in a database copy<a class="headerlink" href="#the-location-in-a-database-copy" title="Permanent link">&para;</a></h3>
+<p>The database on the device never holds an exact location or an area. A copy made with <a href="../../use/sharing/#choose-the-location-in-the-copy"><strong>Download your data</strong></a> on the Sharing page carries one of three kinds of location, and the device writes it into the copy only. The database itself, and the download on the <a href="../../ui/database/">Data export</a> page, never have the tables and views below. The file's name ends in the kind: <code>tmdb-no-locations</code>, <code>tmdb-approximate-locations</code>, or <code>tmdb-exact-locations</code>.</p>
+<ul>
+<li><strong>No location:</strong> the <code>deployment</code> table's <code>lat</code>, <code>lon</code>, and <code>location_precision</code> are empty in every row. No table or view is added.</li>
+<li><strong>An approximate location:</strong> the table <code>survey_approximate_location</code> and the view <code>deployment_approximate</code> are added. In the copy with the largest area size, the <code>deployment</code> table is emptied as for No location, because its rounded location is finer than the area. Otherwise it is unchanged.</li>
+<li><strong>The exact location:</strong> the table <code>survey_exact_location</code> and the view <code>deployment_exact</code> are added. The <code>deployment</code> table in the copy is unchanged, so its <code>lat</code> and <code>lon</code> stay rounded.</li>
+</ul>
+<p><code>survey_approximate_location</code> has one row for each place the device has been at that has a location and that the <code>deployment</code> table names:</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Type</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>survey_id</code></td>
+<td>TEXT, primary key</td>
+<td>The place, as in <code>deployment.survey_id</code></td>
+</tr>
+<tr>
+<td><code>lat</code></td>
+<td>REAL</td>
+<td>Latitude of the centre of the area that holds the place, in decimal degrees</td>
+</tr>
+<tr>
+<td><code>lon</code></td>
+<td>REAL</td>
+<td>Longitude of the centre of the area, in decimal degrees</td>
+</tr>
+<tr>
+<td><code>radius_m</code></td>
+<td>INTEGER</td>
+<td>The area's radius, in whole metres, at the centre's latitude. The device is somewhere inside the circle.</td>
+</tr>
+</tbody>
+</table>
+<p><code>deployment_approximate</code> is the <code>deployment</code> table with three more columns after its own, <code>approximate_lat</code>, <code>approximate_lon</code>, and <code>approximate_radius_m</code>, taken from <code>survey_approximate_location</code> by <code>survey_id</code>. They are empty for a row whose place has no row in the table.</p>
 <p><code>survey_exact_location</code> has one row for each place the device has been at that has a location:</p>
 <table>
 <thead>
@@ -2894,7 +2932,7 @@
 </tr>
 </tbody>
 </table>
-<p><code>deployment_exact</code> is the <code>deployment</code> table with two more columns after its own, <code>exact_lat</code> and <code>exact_lon</code>, taken from <code>survey_exact_location</code> by <code>survey_id</code>. They are empty for a row whose place has no row in the table: a place with no location, a place deleted from the Location page, and a deployment from before any place was recorded. A planned place is never in the table. The table holds what the <code>exact_location</code> attribute holds when the exact location is <a href="../../use/sharing/">shared</a>: a place's id and its coordinates. <a href="../../use/sharing/#what-the-copy-adds">Share data</a> has an example query.</p>
+<p><code>deployment_exact</code> is the <code>deployment</code> table with two more columns after its own, <code>exact_lat</code> and <code>exact_lon</code>, taken from <code>survey_exact_location</code> by <code>survey_id</code>. They are empty for a row whose place has no row in the table: a place with no location, a place deleted from the Location page, and a deployment from before any place was recorded. A planned place is never in the table. The table holds what the <code>exact_location</code> attribute holds when the exact location is <a href="../../use/sharing/">shared</a>: a place's id and its coordinates. <a href="../../use/sharing/#what-the-copy-adds">Share data</a> has example queries.</p>
 <h3 id="schema-versions">Schema versions<a class="headerlink" href="#schema-versions" title="Permanent link">&para;</a></h3>
 <p>The tables are defined by numbered migrations in the repository's <a href="https://github.com/glossyio/traffic-monitor/tree/main/container/node-red-tm/schema"><code>container/node-red-tm/schema/</code></a> folder, and <code>schema.sql</code> there shows the whole current schema. Each time the Node-RED service starts, it applies any migrations the database doesn't have yet and records the schema version in the database. Before it does, it saves a copy of the database in <code>/opt/traffic-monitor/node-red-tm/db/backup/</code> and keeps only the most recent copy. It makes no copy of a new database, or when the disk has less free space than about 1.2 times the database's size. It also makes none when the only migration to apply is the first, which only adds missing tables. You can read the version with <code>PRAGMA user_version;</code>.</p>
 <p>If a migration fails, it's rolled back, and Node-RED starts on the previous version, which may not be able to save new data. The control app's <a href="../../use/device-health/#the-status-page">Status page</a> then shows <strong>Database schema</strong> as a problem. To see why, run <code>sudo journalctl -u node-red-tm | grep tmdb-migrate</code>, or download the diagnostics on the Device page. See <a href="../../help-and-faq/frequently-asked-questions/#troubleshooting">the FAQ entry</a>.</p>

@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Record where a Traffic Monitor is and how each sensor is mounted, choose how precisely the database stores its location, plan places, set a place's time zone, move or turn the device, correct a wrong location or heading, import places from a CSV file, export the exact locations as a list, keep (or have the device take), look at, download, and delete a place's reference pictures, and find where to download a copy of the database with the exact locations.">
+        <meta name="description" content="Record where a Traffic Monitor is and how each sensor is mounted, see how the database stores its location, plan places, set a place's time zone, move or turn the device, correct a wrong location or heading, import places from a CSV file, export the exact locations as a list, keep (or have the device take), look at, download, and delete a place's reference pictures, and find where to download a copy of the database with no, approximate, or exact locations.">
       
       
       
@@ -1491,21 +1491,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#download-the-database-with-exact-locations" class="md-nav__link">
+  <a href="#download-the-database-with-a-location" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Download the database with exact locations
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#choose-the-precision" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Choose the precision
+        Download the database with a location
       
     </span>
   </a>
@@ -3107,21 +3096,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#download-the-database-with-exact-locations" class="md-nav__link">
+  <a href="#download-the-database-with-a-location" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Download the database with exact locations
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#choose-the-precision" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Choose the precision
+        Download the database with a location
       
     </span>
   </a>
@@ -3170,16 +3148,16 @@
   
   
   <h1 id="places-and-location">Places and location<a class="headerlink" href="#places-and-location" title="Permanent link">&para;</a></h1>
-<p class="tm-description">Record where a Traffic Monitor is and how each sensor is mounted, choose how precisely the database stores its location, plan places, set a place&#39;s time zone, move or turn the device, correct a wrong location or heading, import places from a CSV file, export the exact locations as a list, keep (or have the device take), look at, download, and delete a place&#39;s reference pictures, and find where to download a copy of the database with the exact locations.</p>
-<p>The control app's <strong>Location</strong> page records where the device is and which way its sensors face, and its <strong>Mounting</strong> page records how each sensor is mounted. The Location page also sets how precisely the database stores the location. Only the administrator sees the page, because it shows exact coordinates. A device that stays in one place works without it, so use it when you move the device, turn it, or plan to share its data.</p>
+<p class="tm-description">Record where a Traffic Monitor is and how each sensor is mounted, see how the database stores its location, plan places, set a place&#39;s time zone, move or turn the device, correct a wrong location or heading, import places from a CSV file, export the exact locations as a list, keep (or have the device take), look at, download, and delete a place&#39;s reference pictures, and find where to download a copy of the database with no, approximate, or exact locations.</p>
+<p>The control app's <strong>Location</strong> page records where the device is and which way its sensors face, and its <strong>Mounting</strong> page records how each sensor is mounted. Only the administrator sees the page, because it shows exact coordinates. A device that stays in one place works without it, so use it when you move the device, turn it, or plan to share its data.</p>
 <h2 id="places-and-deployments">Places and deployments<a class="headerlink" href="#places-and-deployments" title="Permanent link">&para;</a></h2>
 <p>A <em>place</em> is somewhere the device has been, is, or will be. Each place has an id such as <code>3f9a1c2e-si</code>, an optional description that only you see, and an optional location, its latitude and longitude. A place doesn't need a location: a device with none still counts and records its data, only without saying where. One place can hold sensors that face different ways, such as a corner with a radar looking down each street.</p>
 <p>One place is always <strong>In use</strong>. The others are <strong>Planned</strong>, entered ahead of a move, or <strong>Used</strong>, where the device has been. Claiming a new device creates its first place, <strong>First location</strong>, with no location.</p>
 <p>Each sensor at a place, facing one way, for one stretch of time, is a <em>deployment</em>. Every count and reading is stored with its deployment, so you can tell where it was taken after the device moves. Moving to another place, or moving or turning a sensor, starts a new deployment, and the earlier ones keep what they recorded.</p>
-<p>The exact location is kept in the control app and in Node-RED's settings file, <a href="../../configuration/node-red-config/#deployment"><code>config.yml</code></a>. The database stores the place's id and the location rounded to the <a href="#choose-the-precision">precision</a> you choose.</p>
+<p>The exact location is kept in the control app and in Node-RED's settings file, <a href="../../configuration/node-red-config/#deployment"><code>config.yml</code></a>. The database stores the place's id and the location rounded to 2 decimal places, about 1 km (0.6 mi), or no location for a place that has none. To keep a location out of the data, enter none for the place, or choose <strong>No location</strong> when you <a href="../sharing/#choose-the-location-in-the-copy">download a copy</a>.</p>
 <h2 id="the-location-page">The Location page<a class="headerlink" href="#the-location-page" title="Permanent link">&para;</a></h2>
-<p><strong>Location</strong> is in the control app's menu, after <strong>Cameras</strong>. The card at the top shows the place in use: its description, its id, the location as the database stores it, the exact location, what the device <a href="../sharing/">shares</a>, and the way each sensor faces. When the place has <a href="#a-place-used-before">mounting values from the last time the unit was there</a>, the card says so and has a <strong>Mounting</strong> button. Above the list, a line says how many pictures the device stores (<strong>The device stores 3 reference pictures.</strong>) once it stores any. Then come the list of places, the <a href="#export-the-exact-locations">list of exact locations</a>, and, last, the <a href="#choose-the-precision">precision</a>. A copy of the database with the exact locations in it is on the <a href="../sharing/#include-each-places-exact-location">Sharing page</a>.</p>
-<p><img alt="The Location page on a phone: the place in use with its stored and exact location, the list of places, the Exact locations section with its Export button and a link to the Sharing page, and the Precision section at the end, with its choices closed" src="../../assets/images/location-page.png" width="300" /></p>
+<p><strong>Location</strong> is in the control app's menu, after <strong>Cameras</strong>. The card at the top shows the place in use: its description, its id, the location as the database stores it, the exact location, what the device <a href="../sharing/">shares</a>, and the way each sensor faces. When the place has <a href="#a-place-used-before">mounting values from the last time the unit was there</a>, the card says so and has a <strong>Mounting</strong> button. Above the list, a line says how many pictures the device stores (<strong>The device stores 3 reference pictures.</strong>) once it stores any. Then come the list of places and, last, the <a href="#export-the-exact-locations">list of exact locations</a>. A copy of the database with no location, an approximate one, or the exact locations in it is on the <a href="../sharing/#choose-the-location-in-the-copy">Sharing page</a>.</p>
+<p><img alt="The Location page on a phone: the place in use with its stored and exact location, the list of places, and the Exact locations section at the end, with its Export button and a link to the Sharing page" src="../../assets/images/location-page.png" width="300" /></p>
 <p>Each place in the list shows its description, or <strong>No description</strong>, its mark (<strong>In use</strong>, <strong>Planned</strong>, or <strong>Used</strong>), its id, and its location as the database stores it. Select a place to open it. An open place shows:</p>
 <ul>
 <li><strong>Imported from your previous settings</strong> for a place that came from an older version's data; see <a href="../../build-your-own-device-diy/update-with-the-installer/#places-after-an-update">Update with the installer</a>.</li>
@@ -3319,7 +3297,7 @@
 <h2 id="correct-a-wrong-location-or-heading">Correct a wrong location or heading<a class="headerlink" href="#correct-a-wrong-location-or-heading" title="Permanent link">&para;</a></h2>
 <p>A correction is for a value that was entered wrong. It changes what the records already say, and starts no new deployment. If the device moved or was turned, <a href="#move-or-turn-the-device">record that</a> or, at the place in use, <a href="#record-how-the-unit-is-mounted">on the Mounting page</a> instead.</p>
 <ul>
-<li><strong>Correct location</strong>, on a used place or the place in use, takes a new latitude and longitude, typed or <a href="#pick-the-point-on-a-map">picked on a map</a>. Every record from the place then says it was at the new point, rounded to the precision each was stored at. For the place in use, <code>config.yml</code> takes the new point too. A point more than about 1 km from the old one looks like a move, so the page asks a second time and gives the distance. A place with no location can't be corrected to one: add a new place with the location, and deploy it.</li>
+<li><strong>Correct location</strong>, on a used place or the place in use, takes a new latitude and longitude, typed or <a href="#pick-the-point-on-a-map">picked on a map</a>. Every record from the place then says it was at the new point, rounded as each was stored. For the place in use, <code>config.yml</code> takes the new point too. A point more than about 1 km from the old one looks like a move, so the page asks a second time and gives the distance. A place with no location can't be corrected to one: add a new place with the location, and deploy it.</li>
 <li><strong>Correct heading</strong>, on each deployment that has ended, takes the way the sensor really faced, as a compass point or <strong>Not set</strong>. Every record from that deployment then says so. A deployment that is running at the place in use is corrected on the <a href="#record-how-the-unit-is-mounted">Mounting page</a> instead: change the heading there and, if the page asks, answer "No, it is where it was. I measured it better." The one exception is a sensor that is listed but turned off in <code>config.yml</code>, which has no section on the Mounting page: its running deployment keeps <strong>Correct heading</strong>, and <code>config.yml</code> takes the new heading too.</li>
 </ul>
 <p>Each correction can have a <strong>Reason</strong>, which is kept with the correction on the device. Copies of the database already downloaded, and data already uploaded, keep the old values.</p>
@@ -3455,48 +3433,18 @@ Corner by the park,,,,e,e
 <p>Open the place and choose <strong>Delete</strong>, then confirm. The confirmation tells you how many reference pictures go with the place. A planned place is removed from the list. A used place's exact location is deleted with it, and the database keeps the rounded location stored with each of its records. The place's <a href="#reference-pictures">reference pictures</a> are deleted from the device too, before the place is. Deleting can't be undone.</p>
 <p>The place in use can't be deleted. Deploy another place first.</p>
 <h2 id="export-the-exact-locations">Export the exact locations<a class="headerlink" href="#export-the-exact-locations" title="Permanent link">&para;</a></h2>
-<p><strong>Export exact locations</strong>, above the precision, saves a CSV file with one line for each place: its id, its exact latitude and longitude (empty for a place with no location), its time zone (empty for a place with none), its mark, and when it was added and last changed. It has no descriptions. Use it to match a copy of the database, which holds each place's id and rounded location, with where the device really was, for analysis and mapping.</p>
-<p>The page asks first, because the file says exactly where the device has been, and anyone you give it to can match it to the database by place id. To get the exact locations inside a copy of the database instead, see <a href="../sharing/#include-each-places-exact-location">Download your data</a> on the Sharing page.</p>
-<h2 id="download-the-database-with-exact-locations">Download the database with exact locations<a class="headerlink" href="#download-the-database-with-exact-locations" title="Permanent link">&para;</a></h2>
-<p>This download moved to the <strong>Download your data</strong> card on the <a href="../sharing/#download-your-data">Sharing page</a>. Tick <a href="../sharing/#include-each-places-exact-location"><strong>Include each place's exact location</strong></a> there to save a copy of the database that also holds where the device was.</p>
-<h2 id="choose-the-precision">Choose the precision<a class="headerlink" href="#choose-the-precision" title="Permanent link">&para;</a></h2>
-<p><strong>Precision</strong>, at the end of the page, sets how much of the location the database stores. To better protect your privacy, it's rounded to about 1 km by default. The choices stay closed until you open <strong>Change the precision</strong>, which also shows the current choice, because most devices never need to change it. The setting is for the whole device, not for one place. Each choice shows how the same point would be stored:</p>
-<table>
-<thead>
-<tr>
-<th>Choice</th>
-<th>The database stores</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><strong>No location stored</strong></td>
-<td>No coordinates</td>
-</tr>
-<tr>
-<td><strong>About 10 km</strong> (45.5, -122.7)</td>
-<td>One decimal place, about a city</td>
-</tr>
-<tr>
-<td><strong>About 1 km</strong> (45.52, -122.69), the default</td>
-<td>Two decimal places, about a neighborhood</td>
-</tr>
-</tbody>
-</table>
-<p>The exact location is never stored in the database. It stays on this device, and leaves it only if you <a href="../sharing/">share it</a>, <a href="#export-the-exact-locations">export it</a>, <a href="../sharing/#include-each-places-exact-location">download a copy of the database that holds it</a>, or save it with a camera's <a href="../cameras/#take-a-reference-picture">reference picture</a>. Choose one and <strong>Save</strong>.</p>
-<ul>
-<li><strong>A coarser choice</strong> applies to the deployments running now at once. Rows stored before them keep their precision unless you tick <strong>Also round the rows already stored</strong>, which asks first, because it can't be undone.</li>
-<li><strong>No location stored</strong> removes the stored location from the deployments running now at once. Tick <strong>Also remove it from the rows already stored</strong> to remove it from every row in the database as well, which also asks first. The exact location stays on the device, but the database can't get the rounded values back.</li>
-<li><strong>A finer choice</strong> applies from the next deployment. Rows already stored stay as they are, because what was rounded away can't come back.</li>
-</ul>
+<p><strong>Export exact locations</strong>, at the end of the page, saves a CSV file with one line for each place: its id, its exact latitude and longitude (empty for a place with no location), its time zone (empty for a place with none), its mark, and when it was added and last changed. It has no descriptions. Use it to match a copy of the database, which holds each place's id and rounded location (or none), with where the device really was, for analysis and mapping.</p>
+<p>The page asks first, because the file says exactly where the device has been, and anyone you give it to can match it to the database by place id. To get the exact locations inside a copy of the database instead, see <a href="../sharing/#choose-the-location-in-the-copy">Download your data</a> on the Sharing page.</p>
+<h2 id="download-the-database-with-a-location">Download the database with a location<a class="headerlink" href="#download-the-database-with-a-location" title="Permanent link">&para;</a></h2>
+<p>This download is on the <strong>Download your data</strong> card on the <a href="../sharing/#download-your-data">Sharing page</a>. Choose there which location the copy carries: <a href="../sharing/#choose-the-location-in-the-copy">none, an approximate one, or the exact one</a>.</p>
 <h2 id="what-leaves-the-device">What leaves the device<a class="headerlink" href="#what-leaves-the-device" title="Permanent link">&para;</a></h2>
 <ul>
 <li>A place's description, and the reasons you give for corrections, never leave the device.</li>
-<li>A copy of the database holds the place's id and its location at the stored precision: about a neighborhood at about 1 km, or about a city at about 10 km. The exact location isn't in it, unless you made the copy with <a href="../sharing/#include-each-places-exact-location"><strong>Include each place's exact location</strong></a> ticked under <strong>Download your data</strong> on the Sharing page, which adds each place's exact location in a table of its own.</li>
-<li>Data you <a href="../sharing/">share</a> carries the location as the database stores it. The exact location goes only if you tick <strong>Share the exact location</strong>, and only for the place in use. The file from <a href="#export-the-exact-locations"><strong>Export exact locations</strong></a>, and the copy from <a href="../sharing/#include-each-places-exact-location"><strong>Download your data</strong></a> with the exact locations, go where you send them.</li>
+<li>A copy of the database holds the place's id and its location as the database stores it: about a neighborhood, at about 1 km. The exact location isn't in it, unless you chose <strong>The exact location</strong> under <strong>Download your data</strong> on the Sharing page, which adds each place's exact location in a table of its own. <strong>An approximate location</strong> adds an area that holds the device, and <strong>No location</strong> leaves the stored location out of the copy. See <a href="../sharing/#choose-the-location-in-the-copy">Choose the location in the copy</a>.</li>
+<li>Data you <a href="../sharing/">share</a> carries the location as the database stores it. The exact location goes only if you tick <strong>Share the exact location</strong>, and only for the place in use. The file from <a href="#export-the-exact-locations"><strong>Export exact locations</strong></a>, and the copy from <a href="../sharing/#choose-the-location-in-the-copy"><strong>Download your data</strong></a> with the exact locations, go where you send them.</li>
 <li>A camera's <a href="../cameras/#take-a-reference-picture">reference picture</a> holds the exact location of the place in use unless you clear <strong>Include this place's exact location</strong>, and the pictures show the street. The zip goes where you send it.</li>
 <li>A <a href="#reference-pictures">reference picture kept on the device</a>, by you or by the device itself, stays on its card. It leaves only in a download you confirmed after looking at both views, and the zip goes where you send it.</li>
-<li>A correction or a coarser precision changes the device's own records only. Copies of the database already downloaded, and data already uploaded, keep the values they had.</li>
+<li>A correction changes the device's own records only. Copies of the database already downloaded, and data already uploaded, keep the values they had.</li>
 </ul>
 <p>To change these values in <code>config.yml</code> by hand, see <a href="../../configuration/node-red-config/#edit-the-location-by-hand">Edit the location by hand</a>.</p>
   

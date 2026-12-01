@@ -16,7 +16,7 @@ The restore point and the database's one copy are on the same card as the data, 
 
 ## Save the database
 
-Use the **Download your data** card on the [Sharing page](https://docs.trafficmonitor.ai/dev/use/sharing/#download-your-data), or the **Download the database** button on the [Data export page](https://docs.trafficmonitor.ai/dev/ui/database/#download-the-database). Either saves the database to the computer or phone you're using.
+Use the **Download the database** button on the [Data export page](https://docs.trafficmonitor.ai/dev/ui/database/#download-the-database). It saves the database as it is to the computer or phone you're using, in a file named `<hostname>_<time>_tmdb.tar.gz`. The **Download your data** card on the [Sharing page](https://docs.trafficmonitor.ai/dev/use/sharing/#download-your-data) makes copies for sharing instead, with the location you choose added or left out, and they aren't for putting back.
 
 ## Save the settings
 
@@ -63,7 +63,7 @@ Do this over SSH, on the device, with a copy you saved earlier. The command that
 
 The download is a `.tar.gz` file. Unpack it on your computer, and copy the `tmdb.sqlite` inside it to the device, for example to your home folder.
 
-Put back only the plain download, the one whose file is named `tmdb.sqlite`. A copy that holds each place's exact location (`tmdb-exact-locations.sqlite`) is not for putting back: it would leave the exact locations in the device's database, and every later download of the database would carry them.
+Put back only the plain download, the one whose file is named `tmdb.sqlite`. A copy from the Sharing page is not for putting back. One that holds approximate or exact locations (`tmdb-approximate-locations.sqlite`, `tmdb-exact-locations.sqlite`) would leave its table of locations in the device's database, and every later download of the database would carry it. One without locations (`tmdb-no-locations.sqlite`) would leave the device's deployments with none.
 
 Then, on the device:
 
