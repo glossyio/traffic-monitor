@@ -889,23 +889,30 @@ export interface paths {
          * Save Mounting
          * @description Check (dry_run) or save how the sensors are mounted at the place in use; a sensor the body leaves out keeps its
          *     values, and nothing is written for it: not its row, its block in config.yml, or its stored mounting, except that a
-         *     camera whose radar the body names is written when the radar's tick changes its own. A radar's tick is read from its
-         *     own block or any of its cameras' (see _current), so a tick written on the camera by hand is kept by a save of
-         *     either, and a save that writes the radar writes it to the radar and its cameras. The answer lists what changed,
-         *     whether "Did the unit move or turn?" must be answered (409 answer_needed for a save without `moved`), the answer
-         *     chosen in advance, which sensors would start a new deployment, and each radar's aim and correction for the values
-         *     sent. A radar's pair is worked out for the range of the model it reports, except that while it hasn't said its
-         *     model, the values the store holds keep the pair stored with them (so saving them again writes nothing); the
-         *     answer after a save takes the pairs it wrote as stored.
+         *     camera whose radar the body names is written when the radar's tick changes its own, and its stored tick follows a
+         *     radar the save writes (below). A radar's tick is read from its own block or any of its cameras' (see _current), so
+         *     a tick written on the camera by hand is kept by a save of either, and a save that writes the radar writes it to the
+         *     radar and its cameras. The answer lists what changed, whether "Did the unit move or turn?" must be answered (409
+         *     answer_needed for a save without `moved`), the answer chosen in advance, which sensors would start a new
+         *     deployment, and each radar's aim and correction for the values sent. A radar's pair is worked out for the range of
+         *     the model it reports, except that while it hasn't said its model, the values the store holds keep the pair stored
+         *     with them (so saving them again writes nothing); the answer after a save takes the pairs it wrote as stored.
          *
          *     A save corrects the open row of each sensor whose change is corrected in place (the five and the angle into the
          *     road), then writes config.yml (each sensor's block and each written radar's two cosine keys, in one save), then the
          *     store, so Node-RED starts a deployment only for a sensor that moved. A refused correction or file save puts the
          *     rows already corrected back. A sensor the save writes has its stored values confirmed, so its `previous` is null
-         *     from then on, except that a camera written only because its radar's tick changed (its values are what they are
-         *     now, bar the tick) while its stored values wait keeps them: the store takes the tick alone, and `previous` is
-         *     still offered. After a save that changed a radar's pair, the answer waits for the radar to confirm it
-         *     (`radar_answered`). A save is refused (502) while Node-RED doesn't answer; a dry run then answers with every
+         *     from then on. A camera whose stored values wait and whose radar serves it keeps them on any save that would not
+         *     write it with the tick set aside, whether or not the tick changes in that save (the body leaves it out, or names it
+         *     with values that are the file's and the store's for this use, a waiting row counting as its heading alone): where
+         *     the tick changes, the camera is written for the tick alone and the store takes the tick alone, and `previous` is
+         *     still offered. Named with values of its own, it is confirmed like any sensor. A camera that names a radar the save
+         *     writes, and that the save doesn't write, has the radar's tick in its block already; its stored tick takes it where
+         *     it differs, and nothing else in its store row changes (values that wait still wait), so the store holds the file's
+         *     tick. A reset of config.yml that puts a radar's stored values back puts its tick back on each enabled camera that
+         *     names it too, the block Node-RED reads, whether the camera's values wait or it has no store row (see
+         *     reconcile._restore_mountings). After a save that changed a radar's pair, the answer waits for the radar to confirm
+         *     it (`radar_answered`). A save is refused (502) while Node-RED doesn't answer; a dry run then answers with every
          *     sensor's recorded unknown. The reconcile runs first (see _reconciled), and a save whose file no longer names the
          *     place by the time it holds the lock is refused (409 config_changed).
          */
@@ -1824,6 +1831,8 @@ export interface components {
             error_percent: number;
             /** Cross Percent */
             cross_percent: number;
+            /** Street Missing */
+            street_missing: ("lane_distance_m" | "lane_width_m" | "lanes" | "toward_side")[];
         };
         /** CameraAdd */
         CameraAdd: {
@@ -2021,6 +2030,8 @@ export interface components {
             in_force: components["schemas"]["RadarInForce"] | null;
             /** Differs */
             differs: boolean | null;
+            /** Range Assumed */
+            range_assumed: boolean;
         };
         /** Credentials */
         Credentials: {
@@ -2392,6 +2403,8 @@ export interface components {
             from_m: number | null;
             /** To M */
             to_m: number | null;
+            /** Stretch M */
+            stretch_m: number | null;
             /** Angle Deg */
             angle_deg: number | null;
             /** Outside */
@@ -3044,6 +3057,8 @@ export interface components {
             cosine_outbound_deg?: number | null;
             /** Camera */
             camera: string | null;
+            /** Radar */
+            radar: string | null;
             /** Same As Camera */
             same_as_camera: boolean;
             /** Deployment Id */

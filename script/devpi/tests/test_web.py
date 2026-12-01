@@ -1890,7 +1890,7 @@ MOUNTING_SENSOR_KEYS = {
     "sensor_type", "sensor_name", "heading_deg", "pitch_deg", "height_m", "view_distance_m", "measured", "mount",
     "road_angle_deg", "lane_distance_m", "lane_width_m", "lanes_toward", "lanes_away", "turn_lane", "toward_side",
     "intersection", "cosine_typed", "cosine_inbound_deg", "cosine_outbound_deg",
-    "camera", "same_as_camera", "deployment_id", "recorded", "previous", "aim", "correction",
+    "camera", "radar", "same_as_camera", "deployment_id", "recorded", "previous", "aim", "correction",
 }
 # What a PUT sends back for each sensor: the five facts and `measured`, the eight (a radar's seven and the tick), the
 # radar's typed angles, and which sensor it is

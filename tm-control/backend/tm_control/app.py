@@ -86,7 +86,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.config_path = config_file_path(settings, manifest)
     if settings.fake:
         fake.seed_config(settings)
-        app.state.nodered = fake.FakeNodeRed(app.state.config_path, settings)
+        app.state.nodered = fake.FakeNodeRed(
+            app.state.config_path, settings, radar=os.environ.get("TM_CONTROL_FAKE_RADAR")
+        )
         if os.environ.get("TM_CONTROL_FAKE_PERSON") == "1":  # the fake Frigate tracks a person too
             app.state.nodered.tracked_objects.append({"label": "person", "stationary": False})
         app.state.backup_dir = fake.backup_dir(settings)
