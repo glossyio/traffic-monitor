@@ -463,7 +463,7 @@ TWO_PLACES = DOCS_BLOCK.model_copy(update={
     "public_map": True,
     "public_places": {
         SURVEY: PublicPlace(mode="area", lat=45.5225, lon=-122.6925, radius_m=340),
-        "a1b2c3d4-si": PublicPlace(mode="block", lat=45.5, lon=-122.5, radius_m=50),
+        "a1b2c3d4-si": PublicPlace(mode="block", lat=45.0, lon=-122.0, radius_m=50),
     },
 })
 OFF_BLOCK = SharingBlock(target=None, host=None, location="approximate", rounded_rows=True, notice_version=None)
@@ -591,7 +591,13 @@ DOCS_RAW = {
     "public_map": False, "public_places": {}, "notice_version": "2026-12",
 }
 GOOD_AREA = DOCS_RAW["approximate_location"]
-GOOD_PLACE = {"mode": "block", "lat": 45.5, "lon": -122.5, "radius_m": 50}
+
+
+def with_area(**changes):
+    return SharingBlock(approximate_location=AREA.model_copy(update=changes))
+
+
+GOOD_PLACE = {"mode": "block", "lat": 45.0, "lon": -122.0, "radius_m": 50}
 
 
 @pytest.mark.parametrize("given, expected", [
@@ -613,33 +619,37 @@ GOOD_PLACE = {"mode": "block", "lat": 45.5, "lon": -122.5, "radius_m": 50}
     ({"host": "HTTPS://TB.Example.invalid/"}, SharingBlock(host=HOST)),
     ({"host": 42}, SharingBlock()),
     ({"host": "   "}, SharingBlock()),
-    ({"approximate_location": GOOD_AREA | {"radius_m": 1}}, SharingBlock(approximate_location=AREA.model_copy(update={"radius_m": 1}))),
-    ({"approximate_location": GOOD_AREA | {"radius_m": 5000}}, SharingBlock(approximate_location=AREA.model_copy(update={"radius_m": 5000}))),
-    ({"approximate_location": GOOD_AREA | {"lat": 90, "lon": -180}}, SharingBlock(approximate_location=AREA.model_copy(update={"lat": 90, "lon": -180}))),
+    ({"approximate_location": GOOD_AREA | {"radius_m": 1}}, with_area(radius_m=1)),
+    ({"approximate_location": GOOD_AREA | {"radius_m": 5000}}, with_area(radius_m=5000)),
+    ({"approximate_location": GOOD_AREA | {"lat": 90, "lon": -180}}, with_area(lat=90, lon=-180)),
     ({"approximate_location": GOOD_AREA | {"radius_m": 0}}, SharingBlock()),
     ({"approximate_location": GOOD_AREA | {"radius_m": 5001}}, SharingBlock()),
     ({"approximate_location": GOOD_AREA | {"radius_m": 1.5}}, SharingBlock()),
+    ({"approximate_location": GOOD_AREA | {"radius_m": 10**400}}, SharingBlock()),
+    ({"approximate_location": GOOD_AREA | {"lat": 10**400}}, SharingBlock()),
+    ({"approximate_location": GOOD_AREA | {"lon": float("nan")}}, SharingBlock()),
+    ({"approximate_location": GOOD_AREA | {"radius_m": float("inf")}}, SharingBlock()),
     ({"approximate_location": GOOD_AREA | {"radius_m": "340"}}, SharingBlock()),
     ({"approximate_location": GOOD_AREA | {"radius_m": True}}, SharingBlock()),
     ({"approximate_location": GOOD_AREA | {"lat": 91}}, SharingBlock()),
     ({"approximate_location": GOOD_AREA | {"lon": 180.5}}, SharingBlock()),
-    ({"approximate_location": GOOD_AREA | {"lat": "45.5"}}, SharingBlock()),
+    ({"approximate_location": GOOD_AREA | {"lat": "45.0"}}, SharingBlock()),
     ({"approximate_location": GOOD_AREA | {"lon": True}}, SharingBlock()),
     ({"approximate_location": GOOD_AREA | {"survey_id": "nope"}}, SharingBlock()),
     ({"approximate_location": GOOD_AREA | {"survey_id": "3F9A1C2E-si"}}, SharingBlock()),
     ({"approximate_location": {k: v for k, v in GOOD_AREA.items() if k != "lon"}}, SharingBlock()),
     ({"approximate_location": "somewhere"}, SharingBlock()),
     ({"public_places": {SURVEY: GOOD_PLACE | {"mode": "area"}}},
-     SharingBlock(public_places={SURVEY: PublicPlace(mode="area", lat=45.5, lon=-122.5, radius_m=50)})),
+     SharingBlock(public_places={SURVEY: PublicPlace(mode="area", lat=45.0, lon=-122.0, radius_m=50)})),
     ({"public_places": {SURVEY: GOOD_PLACE}},
-     SharingBlock(public_places={SURVEY: PublicPlace(mode="block", lat=45.5, lon=-122.5, radius_m=50)})),
+     SharingBlock(public_places={SURVEY: PublicPlace(mode="block", lat=45.0, lon=-122.0, radius_m=50)})),
     ({"public_places": {SURVEY: GOOD_PLACE | {"mode": "point"}}}, SharingBlock()),
     ({"public_places": {SURVEY: GOOD_PLACE | {"radius_m": 5001}}}, SharingBlock()),
     ({"public_places": {"nope": GOOD_PLACE}}, SharingBlock()),
     ({"public_places": {SURVEY: "here"}}, SharingBlock()),
     ({"public_places": [GOOD_PLACE]}, SharingBlock()),
     ({"public_places": {SURVEY: GOOD_PLACE | {"mode": "point"}, "a1b2c3d4-si": GOOD_PLACE}},
-     SharingBlock(public_places={"a1b2c3d4-si": PublicPlace(mode="block", lat=45.5, lon=-122.5, radius_m=50)})),
+     SharingBlock(public_places={"a1b2c3d4-si": PublicPlace(mode="block", lat=45.0, lon=-122.0, radius_m=50)})),
 ])
 def test_the_sharing_block_is_read_as_node_red_reads_it(path, given, expected):
     path.write_text(yaml.safe_dump({"sharing": given}))
@@ -648,7 +658,9 @@ def test_the_sharing_block_is_read_as_node_red_reads_it(path, given, expected):
 
 def test_a_whole_number_written_with_a_point_is_a_whole_number(path):
     """YAML's 340.0 is the number 340 to Node-RED, which cannot tell the two apart."""
-    path.write_text("sharing:\n    approximate_location: {survey_id: 3f9a1c2e-si, lat: 45, lon: -122, radius_m: 340.0}\n")
+    path.write_text(
+        "sharing:\n    approximate_location: {survey_id: 3f9a1c2e-si, lat: 45, lon: -122, radius_m: 340.0}\n"
+    )
     area = NodeRedConfig(path).sharing_block().approximate_location
     assert area == PlaceArea(survey_id=SURVEY, lat=45, lon=-122, radius_m=340)
     assert type(area.radius_m) is int
@@ -994,7 +1006,7 @@ def test_public_places_are_written_one_to_a_line(path):
     assert between(path.read_text(), "    public_places:", "    notice_version") == (
         "    public_places:\n"
         "        3f9a1c2e-si: {mode: area, lat: 45.5225, lon: -122.6925, radius_m: 340}\n"
-        "        a1b2c3d4-si: {mode: block, lat: 45.5, lon: -122.5, radius_m: 50}\n"
+        "        a1b2c3d4-si: {mode: block, lat: 45.0, lon: -122.0, radius_m: 50}\n"
     )
 
 

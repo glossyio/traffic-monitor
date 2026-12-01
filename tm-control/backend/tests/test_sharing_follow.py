@@ -110,7 +110,9 @@ def test_wanted_block_is_the_kind_the_host_and_the_granted_choices():
     )
     own = share.model_copy(update={"notice_version": OWN_SERVER})
     assert follow.wanted_block("own:" + OTHER, OTHER, own, False, False) == SharingBlock(
-        target="own", host=OTHER, location="approximate", rounded_rows=True, public_map=False, notice_version=OWN_SERVER
+        target="own", host=OTHER,
+        location="approximate", rounded_rows=True, public_map=False,
+        notice_version=OWN_SERVER
     )
     withdrawn = share.model_copy(update={"granted": False})
     assert follow.wanted_block(MAINTAINER, HOST, withdrawn, False, False).notice_version is None
@@ -126,7 +128,9 @@ def test_an_upload_already_on_is_recorded_flagged_and_given_a_block(unit):
     assert rows(unit) == [(MAINTAINER, "share_data", 1, PRE_CONSENT, None, FOUND_NOTE)]
     assert unit.consents.review_needed()
     assert block(unit) == SharingBlock(
-        target="maintainer", host=HOST, location="approximate", rounded_rows=True, public_map=False, notice_version=PRE_CONSENT
+        target="maintainer", host=HOST,
+        location="approximate", rounded_rows=True, public_map=False,
+        notice_version=PRE_CONSENT
     )
     assert unit.writes == [True]
 
@@ -182,7 +186,9 @@ def test_a_reset_file_withdraws_everything_and_restores_nothing(unit):
     assert (latest["share_data"].granted, latest["share_data"].notice_version) == (True, PRE_CONSENT)
     assert latest["exact_location"].note == OFF_NOTE and latest["public_map"].note == OFF_NOTE  # no second withdrawal
     assert block(unit) == SharingBlock(
-        target="maintainer", host=HOST, location="approximate", rounded_rows=True, public_map=False, notice_version=PRE_CONSENT
+        target="maintainer", host=HOST,
+        location="approximate", rounded_rows=True, public_map=False,
+        notice_version=PRE_CONSENT
     )
 
 
@@ -202,7 +208,9 @@ def test_a_reset_file_turned_back_on_unseen_withdraws_the_exact_location_and_the
     assert unit.consents.granted(MAINTAINER, "share_data")
     assert not unit.consents.review_needed()
     assert block(unit) == SharingBlock(
-        target="maintainer", host=HOST, location="approximate", rounded_rows=True, public_map=False, notice_version=NOTICE
+        target="maintainer", host=HOST,
+        location="approximate", rounded_rows=True, public_map=False,
+        notice_version=NOTICE
     )
     assert unit.writes == [True]
     assert follow.run(unit.app_state) is False
@@ -244,7 +252,9 @@ def test_a_changed_host_withdraws_the_other_choices(unit):
     new = unit.consents.latest("own:" + OTHER)
     assert (new["share_data"].granted, new["share_data"].notice_version) == (True, PRE_CONSENT)
     assert block(unit) == SharingBlock(
-        target="own", host=OTHER, location="approximate", rounded_rows=True, public_map=False, notice_version=PRE_CONSENT
+        target="own", host=OTHER,
+        location="approximate", rounded_rows=True, public_map=False,
+        notice_version=PRE_CONSENT
     )
     assert len(unit.writes) == writes + 1
 
@@ -264,7 +274,9 @@ def test_editing_both_hosts_still_withdraws_the_old_server(unit):
     assert not old["share_data"].granted and not old["exact_location"].granted
     assert old["exact_location"].note == CHANGED_NOTE
     assert block(unit) == SharingBlock(
-        target="own", host=OTHER, location="approximate", rounded_rows=True, public_map=False, notice_version=PRE_CONSENT
+        target="own", host=OTHER,
+        location="approximate", rounded_rows=True, public_map=False,
+        notice_version=PRE_CONSENT
     )
 
     text = unit.path.read_text()
@@ -307,7 +319,9 @@ def test_a_hand_set_exact_location_is_written_back(unit):
 
     assert follow.run(unit.app_state) is True
     assert block(unit) == SharingBlock(
-        target="maintainer", host=HOST, location="approximate", rounded_rows=True, public_map=False, notice_version=NOTICE
+        target="maintainer", host=HOST,
+        location="approximate", rounded_rows=True, public_map=False,
+        notice_version=NOTICE
     )
     assert unit.writes == [True]
     assert not unit.consents.granted(MAINTAINER, "exact_location")

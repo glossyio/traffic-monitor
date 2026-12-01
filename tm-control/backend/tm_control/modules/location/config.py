@@ -183,15 +183,23 @@ def _parse_upload(data: Mapping) -> Upload:
 
 
 def _number(value, low: float, high: float) -> bool:
-    """A number (not a bool, not text) from low to high."""
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and low <= value <= high
+    """A number (not a bool, not text) from low to high. A number too large to compare is not one."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value) and low <= value <= high
+    except OverflowError:  # an integer too large for a float
+        return False
 
 
 def _whole(value, low: int, high: int) -> bool:
     """A whole number from low to high. YAML's 340.0 is the number 340 to Node-RED, so it is one here."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
         return False
-    return value == int(value) and low <= value <= high
+    try:
+        return math.isfinite(value) and value == int(value) and low <= value <= high
+    except OverflowError:
+        return False
 
 
 def _area_shape(value) -> dict | None:
