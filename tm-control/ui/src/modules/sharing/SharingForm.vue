@@ -229,10 +229,7 @@ async function readSent() {
     const { data } = await api.GET('/api/v1/sharing/preview', {
       params: { query: { location, size, protocol: effectiveProtocol.value } },
     })
-    if (mine === latest) {
-      if (data) sent.value = data
-      else sentError.value = 'The device answered with nothing.'
-    }
+    if (mine === latest && data) sent.value = data
   } catch (failure) {
     if (mine === latest) sentError.value = messageOf(failure)
   } finally {
