@@ -4,8 +4,9 @@
 # device's manifest records. A -t run from any other commit would leave the device on parts of two versions, and a
 # whole run from an older commit or another branch would put older code over a newer database and settings, so both
 # stop here and say what to do, unless tmsetup_allow_other_version is true. An update runs the role from its own tree
-# and isn't checked. Nothing here fails the run for its own reasons: a read that fails, a manifest that can't be read
-# or holds no full commit id, or a folder whose commit git can't say lets the run go on.
+# and isn't checked. No answer it reads stops the run: a manifest that is missing, can't be read, or holds no full
+# commit id, or a folder whose commit git can't say, lets the run go on. A sudo that can't start still stops it, at the
+# manifest read, as it would at the next task that needs root.
 
 # The repo is on the machine running tmsetup.sh, which for -H installs isn't the device. git may refuse a repo
 # another user owns (safe.directory); the manifest then says unknown rather than failing the install.

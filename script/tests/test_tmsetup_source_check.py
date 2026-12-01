@@ -150,8 +150,12 @@ def test_the_printed_commands_quote_the_folder():
 
 
 @pytest.mark.parametrize("folder", ["/home/pi/my tm", "/home/pi/pat's tm", '/home/pi/a "b" $c'])
-def test_the_printed_commands_paste_as_they_read(folder):
-    """A shell reads each printed git line back as the same words, whatever the folder's name holds."""
+def test_the_command_lines_are_quoted_for_a_shell(folder):
+    """The text of each git line reads back in a shell as the same words, whatever the folder's name holds.
+
+    On the terminal Ansible prints the lines as JSON, which escapes a double quote and a backslash, so a folder named
+    with an apostrophe or a double quote doesn't paste as printed; a space and $ do.
+    """
     lines = decided(tags=["frigate"], folder_dir=folder)["tmsetup_source_check_lines"]
     commands = [shlex.split(line) for line in lines if line.startswith("  git ")]
     assert commands == [["git", "-C", folder, "fetch", "origin"], ["git", "-C", folder, "merge", "--ff-only", B]]

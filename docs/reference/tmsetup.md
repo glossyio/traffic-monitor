@@ -66,7 +66,7 @@ Only one installer run can work on a device at a time. If you start a second run
 
 ## A folder at another version
 
-The installer compares the commit of the folder it runs from with the commit the device records as installed. It stops before it installs anything when:
+The installer compares the commit of the folder it runs from with the commit the device records as installed. It stops before it installs anything from the folder when:
 
 * a run with `-t` comes from a folder at any other commit, because a tag would leave the device running parts of two versions
 * a run without `-t` comes from a folder that isn't at the installed commit or a later one, because it would put older code over a newer database
@@ -75,7 +75,9 @@ A run without `-t` from a later commit is an update, and goes ahead. So does a r
 
 When it stops, the installer prints both versions and what to do. For an older folder, that is two commands that bring the folder to the device's version, `git fetch origin` and `git merge --ff-only` with the installed commit. Run them, then run the same installer command again. For a tag from a newer folder, run the installer without `-t`.
 
-`-x` installs from the folder anyway: use it to go back to an older version on purpose, or to move to another branch. `-y` doesn't answer for it. With `-H`, each device is compared by itself.
+The installer tells a later folder from an older one by git's history. A clone made with `--depth` doesn't hold that history, so a run from one stops even when it is newer, and the two commands refuse. They also refuse in a folder with commits of its own. Use a full clone, or `-x`.
+
+`-x` installs from the folder anyway: use it to go back to an older version on purpose, or to move to another branch. `-y` doesn't answer for it. With `-H`, each device is compared by itself. With `-u`, a run on the device has upgraded the system's packages before the installer compares.
 
 ## The device's card
 
