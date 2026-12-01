@@ -96,7 +96,7 @@ A hand edit of `road_angle_deg` starts a new deployment, as a change of the moun
 
 The Mounting page writes the eight for a radar, with its two [cosine angles](#the-radars-cosine-angles), and you can write them by hand as well. When you save a radar there, the page asks first whether the unit moved or turned, and corrects the open deployment in place when it was only measured better. A hand edit has no such question. The page only records the mounting of cameras and radars: an air quality monitor keeps its heading.
 
-Node-RED matches a radar's speeds to events by the camera's own tick, so set `intersection` in the camera's block. A tick written only on the radar's block changes that matching only once the control app saves the radar or its camera and copies the tick to the camera. The control app reads a radar as ticked when its own block or any enabled camera that names it has the tick. When it saves the radar, it writes the tick to the radar and to every camera that names it.
+If you write the tick by hand, note that Node-RED matches a radar's speeds to events by the camera's own tick, so set `intersection` in the camera's block. A tick written only on the radar's block changes that matching only once the control app saves the radar or its camera and copies the tick to the camera. The control app reads a radar as ticked when its own block or any enabled camera that names it has the tick. When it saves the radar, it writes the tick to the radar and to every camera that names it.
 
 #### After a reset of this file
 
