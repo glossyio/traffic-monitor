@@ -371,7 +371,6 @@ describe('the sharing form', () => {
     await click(wrapper, 'Save')
     expect(body(api)).toMatchObject({ public_map: false })
     await field(wrapper, 'Show this device on the public map').setValue(true)
-    await field(wrapper, 'Share data').setValue(true)
     await click(wrapper, 'Save')
     expect(body(api)).toMatchObject({ public_map: true })
   })
@@ -624,7 +623,7 @@ describe('the sharing form', () => {
       await pickSize(wrapper, 4) // a change while it is closed asks nothing either
       expect(api.sent.filter((r) => r.path === '/api/v1/sharing/preview')).toHaveLength(0)
       await open(wrapper)
-      expect(urls).toEqual(['?location=approximate&size=4'])
+      expect(urls).toEqual(['?location=approximate&size=4&protocol=https'])
     })
 
     const CASES: [string, Choice, string][] = [
@@ -654,10 +653,10 @@ describe('the sharing form', () => {
       await pick(wrapper, EXACT)
       await pick(wrapper, NONE)
       expect(urls).toEqual([
-        '?location=approximate&size=8',
-        '?location=approximate&size=2',
-        '?location=exact&size=2',
-        '?location=none&size=2',
+        '?location=approximate&size=8&protocol=https',
+        '?location=approximate&size=2&protocol=https',
+        '?location=exact&size=2&protocol=https',
+        '?location=none&size=2&protocol=https',
       ])
       expect(panel(wrapper).get('p').text()).toBe("This place's data, with no latitude or longitude.")
       await open(wrapper) // closing asks nothing
@@ -678,6 +677,33 @@ describe('the sharing form', () => {
       slow[0](json(200, sentFor('approximate', 8)))
       await flushPromises()
       expect(panel(wrapper).get('p').text()).toBe("This place's data, with no latitude or longitude.")
+    })
+
+    it("asks for the form's protocol, so the sentence and the data agree before a first save", async () => {
+      // The saved protocol is http (the installer's default), the server is Traffic Monitor's, which is https
+      const urls: string[] = []
+      fakeApi({
+        [SENT]: (request: Request) => {
+          const query = new URL(request.url).searchParams
+          urls.push(query.get('protocol') ?? '')
+          const answer = sentFor('exact')
+          // As the API does: the exact location is shown only for https
+          if (query.get('protocol') !== 'https') delete answer.payload.exact_location
+          return json(200, answer)
+        },
+      })
+      const wrapper = mountForm({ ...SHARING_ON, protocol: 'http' })
+      await pick(wrapper, EXACT)
+      await open(wrapper)
+      expect(urls).toEqual(['https'])
+      expect(panel(wrapper).get('p').text()).toBe(`${ROUNDED}, and its exact location.`)
+      expect(JSON.parse(panel(wrapper).get('pre').text())).toHaveProperty('exact_location')
+
+      // An own server's own protocol is asked for
+      const own = mountForm({ ...SHARING_ON, target: 'own', host: OWN, protocol: 'http', location: inForce('exact') })
+      await open(own)
+      expect(urls).toEqual(['https', 'http'])
+      expect(JSON.parse(panel(own).get('pre').text())).not.toHaveProperty('exact_location')
     })
 
     it('says so when the place in use has no location', async () => {

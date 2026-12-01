@@ -529,11 +529,13 @@ def preview_sent(
     response: Response,
     location: Location,
     size: QuerySize = DEFAULT_SIZE,
+    protocol: Literal["http", "https"] | None = None,
     admin: User = Depends(require_admin),
 ):
     """What the server would be sent for this location, not yet saved: the location parts of the deployments
     attribute for the place the file names, from the rows the database holds (read from Node-RED) and the block a save
-    would write (sent.py). Nothing is kept, audited, or logged: the answer holds coordinates."""
+    would write (sent.py). `protocol` is the upload's, as the form has it: with it, the exact location is shown for
+    that protocol, and without it for the file's. Nothing is kept, audited, or logged: the answer holds coordinates."""
     app_state = request.app.state
     try:
         reconcile.ensure(app_state, admin.id)
@@ -547,7 +549,7 @@ def preview_sent(
     except NodeRedError as error:
         raise ApiError(502, "nodered_error", NODERED_MESSAGES.get(error.code, "Node-RED answered an error.")) from None
     response.headers["Cache-Control"] = "no-store"
-    https = config.upload().protocol == "https"
+    https = (protocol or config.upload().protocol) == "https"
     return sent.preview(place, Level(location, size if location == "approximate" else None), rows, https)
 
 

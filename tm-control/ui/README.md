@@ -2125,11 +2125,12 @@ The page says what the device uploads and to which server, for everyone signed i
 built from conventional Vuetify parts and no CSS beyond spacing (and one `scroll-margin-top`, as the Device page has,
 so the Status page's "Check the token" link doesn't land under the app bar).
 
-- **Where the state lives.** `SharingPage` reads `GET /sharing` and holds the answer. It passes it to `SharingForm`
-  as a prop. The form copies it into its own fields (server, host, protocol, port, the Share data and map boxes, the
-  location choice, "I've read the notice") and sends them with `PUT /sharing`; the API's answer goes back up as `saved` and replaces the page's copy.
-  The form starts its fields again from the state only when the saved choices change, not when the token's state or
-  the server's answer does, so a host typed before the token job finishes isn't lost.
+- **Where the state lives.** `SharingPage` reads `GET /sharing` and holds the answer. It passes it to `SharingForm` as
+  a prop. The form copies it into its own fields (server, host, protocol, port, the Share data and map boxes, the
+  location choice, "I've read the notice") and sends them with `PUT /sharing`; the API's answer goes back up as
+  `saved` and replaces the page's copy. The form starts its fields again from the state only when the saved choices
+  change, not when the token's state or the server's answer does, so a host typed before the token job finishes isn't
+  lost.
 - **The rules for the boxes are in one place, `SharingForm`.** Share data and the public map are each their own
   `ConsentBox`, never ticked unless the saved state says so, never bundled. A box that can't be ticked says why in a
   line under it ("Set the access token first.", "Turn on Share data first.", "Not live yet."). A box that is already
@@ -2213,25 +2214,24 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   API's message in the section (Node-RED's reason) and nothing else on the card changes: Download still works. The
   tables are the database's own columns, so their names are not reworded; a name can break after an underscore, and a
   table scrolls sideways when a phone is too narrow for it.
-- **Location choice (`components/LocationChoice.vue`).** One control asks what location leaves the device, wherever a
-  location leaves: the Download your data card and the Sharing form's "Location the server receives" use it, and the
-  choice for how each place shows on the public map is to use the same control, so the three read the same way. Sizes are five buttons,
-  not a slider, because only five sizes exist and each one is a fixed square: a slider would suggest any width in
-  between. The sample under the sizes (`AreaSample.vue`) is a drawn, made-up street grid, not the device's map: it
-  shows how big the area is without showing where the device is, and it puts no mark at the circle's centre, because
-  the device can be anywhere in the area and a centre mark reads as "here". For the same reason a lot is drawn as a
-  house-sized rectangle, never as a divider or an outline: the circle sits on the centre of a block, where the four
-  middle lots meet, and a line between them would cross there as a plus. The widths come from the API
+  - **Location choice (`components/LocationChoice.vue`).** One control asks what location leaves the device, wherever
+  a location leaves: the Download your data card and the Sharing form's "Location the server receives" use it, and the
+  choice for how each place shows on the public map is to use the same control, so the three read the same way. Sizes
+  are five buttons, not a slider, because only five sizes exist and each one is a fixed square: a slider would suggest
+  any width in between. The sample under the sizes (`AreaSample.vue`) is a drawn, made-up street grid, not the
+  device's map: it shows how big the area is without showing where the device is, and it puts no mark at the circle's
+  centre, because the device can be anywhere in the area and a centre mark reads as "here". For the same reason a lot
+  is drawn as a house-sized rectangle, never as a divider or an outline: the circle sits on the centre of a block,
+  where the four middle lots meet, and a line between them would cross there as a plus. The widths come from the API
   (`GET /sharing`'s `download.areas`, worked out at this device's latitude), so the page holds no copy of the rule
   that makes an area. The caption's home count is of the made-up grid (two columns of ten lots to a block), a rough
   sense of scale, not a count of real homes. The words that depend on where the control sits are props (the `label` of
   the radio group among them), and what the copy holds, or what the upload sends, goes in its default slot, in a panel
   that starts closed. Each radio names the notes under it with `aria-describedby`, so a screen reader reads a choice
-  with its note. The none and exact choices each have their note
-  under them in smaller text (`text-body-2`, indented under the label, as the approximate choice's note is), not in
-  brackets after the label, so the three read the same way; the exact choice's reason for being off shows under its
-  note. The size is kept when another choice is picked.
-  A chosen exact location stays a live radio when exact is turned off, so it can be left.
+  with its note. The none and exact choices each have their note under them in smaller text (`text-body-2`, indented
+  under the label, as the approximate choice's note is), not in brackets after the label, so the three read the same
+  way; the exact choice's reason for being off shows under its note. The size is kept when another choice is picked. A
+  chosen exact location stays a live radio when exact is turned off, so it can be left.
 
 #### What the screenshot review changed
 
@@ -2239,17 +2239,16 @@ The page was checked in fake mode at 375 px and 1366 px wide, as an admin (a new
 the exact location ticked with their examples open, the saved state, the own-server fields, and the question about
 changing the server) and as a viewer.
 
-- The card was titled "What this device shares", the same as the section of boxes below it. It is "Saved settings"
-  now, which also says that it shows what is saved, not what is ticked.
-- The token's field and its Save sat in the page's flow, so the token's Save and the form's Save read as one pair. The
-  token is in a bordered sheet, and its button reads "Save token".
-- The Protocol drop-down had Vuetify's underlined style next to the outlined text fields. It is outlined.
-- "I've read the notice" was 8 px left of the other checkboxes (a negative margin copied from the license page). It
-  lines up with them now.
-- The "Saved." line disappeared at once when the saved state came back with a normalised value (the form started again
-  from it and counted that as an edit). It waits for the form to settle.
-- Looked at and kept: the reason line under a disabled box is in normal text, not the secondary color, because it is
-  the instruction a person needs; the boxes' text wraps to five lines at 375 px, which keeps the words the plan asks for.
+  - The card was titled "What this device shares", the same as the section of boxes below it. It is "Saved settings"
+  now, which also says that it shows what is saved, not what is ticked. - The token's field and its Save sat in the
+  page's flow, so the token's Save and the form's Save read as one pair. The token is in a bordered sheet, and its
+  button reads "Save token". - The Protocol drop-down had Vuetify's underlined style next to the outlined text fields.
+  It is outlined. - "I've read the notice" was 8 px left of the other checkboxes (a negative margin copied from the
+  license page). It lines up with them now. - The "Saved." line disappeared at once when the saved state came back
+  with a normalised value (the form started again from it and counted that as an edit). It waits for the form to
+  settle. - Looked at and kept: the reason line under a disabled box is in normal text, not the secondary color,
+  because it is the instruction a person needs; the boxes' text wraps to five lines at 375 px, which keeps the words
+  the plan asks for.
 - Looked at and kept: a viewer sees the card and one sentence, with no empty space where the form would be.
 
 The first-run step and the Location page's "Exact locations" were checked the same way, in fake mode at 375 px and
@@ -2283,10 +2282,10 @@ location, each question, and a device with no place that has a location.
 - With no place that has a location: the sizes' place says so in one sentence, the exact choice is off with its reason
   under it, and the preview's tables show their columns with no rows.
 
-The Sharing form's location choice (map-area PR 2a) was checked in fake mode at 375 px and 1280 px wide, as an admin: the
-form as it opens (Share data off), each of the three choices, "What is sent" open for the exact location, size 4, and No
-location, a saved choice ("Chosen just now."), an own server over http, and the question about changing the server. It
-read well and nothing was changed:
+The Sharing form's location choice (map-area PR 2a) was checked in fake mode at 375 px and 1280 px wide, as an admin:
+the form as it opens (Share data off), each of the three choices, "What is sent" open for the exact location, size 4,
+and No location, a saved choice ("Chosen just now."), an own server over http, and the question about changing the
+server. It read well and nothing was changed:
 
 - Looked at and kept: with Share data off the whole control is dimmed, with the sizes and the sample still drawn. The
   reason ("Turn on Share data first.") sits above the radios in normal text, so it is read before the dimmed part.

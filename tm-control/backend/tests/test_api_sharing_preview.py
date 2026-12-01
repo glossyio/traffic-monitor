@@ -161,6 +161,24 @@ def test_the_preview_shows_the_exact_location_only_over_https(admin, protocol):
     assert shown["has_location"] is True
 
 
+@pytest.mark.parametrize("saved, asked", [("http", "https"), ("https", "http")])
+def test_the_protocol_asked_for_decides_the_exact_location_over_the_files(admin, saved, asked):
+    """The form asks for its own server's protocol, which may not be saved yet."""
+    in_use = one_camera(admin)
+    set_protocol(admin, saved)
+    hold(admin, in_use, (CAMERA, 45.52, -122.69, 2, False))
+    r = admin.get(URL, params={"location": "exact", "protocol": asked})
+    assert r.status_code == 200
+    assert ("exact_location" in r.json()["payload"]) == (asked == "https")
+    # Without it, the file's protocol decides, as before
+    assert ("exact_location" in preview_of(admin, "exact")["payload"]) == (saved == "https")
+
+
+@pytest.mark.parametrize("protocol", ["ftp", "HTTPS", ""])
+def test_the_preview_refuses_a_protocol_it_does_not_know(admin, protocol):
+    assert admin.get(URL, params={"location": "exact", "protocol": protocol}).status_code == 422
+
+
 @pytest.mark.parametrize("location, size", [("none", None), ("approximate", 4), ("approximate", 32), ("exact", None)])
 def test_the_preview_says_when_the_place_has_no_location(admin, location, size):
     in_use = admin.get("/api/v1/surveys").json()["in_use"]

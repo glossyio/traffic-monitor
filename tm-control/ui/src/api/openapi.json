@@ -1852,7 +1852,7 @@
           "sharing"
         ],
         "summary": "Preview Sent",
-        "description": "What the server would be sent for this location, not yet saved: the location parts of the deployments\nattribute for the place the file names, from the rows the database holds (read from Node-RED) and the block a save\nwould write (sent.py). Nothing is kept, audited, or logged: the answer holds coordinates.",
+        "description": "What the server would be sent for this location, not yet saved: the location parts of the deployments\nattribute for the place the file names, from the rows the database holds (read from Node-RED) and the block a save\nwould write (sent.py). `protocol` is the upload's, as the form has it: with it, the exact location is shown for\nthat protocol, and without it for the file's. Nothing is kept, audited, or logged: the answer holds coordinates.",
         "operationId": "preview_sent_api_v1_sharing_preview_get",
         "parameters": [
           {
@@ -1884,6 +1884,26 @@
               "type": "integer",
               "default": 8,
               "title": "Size"
+            }
+          },
+          {
+            "name": "protocol",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "http",
+                    "https"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Protocol"
             }
           }
         ],

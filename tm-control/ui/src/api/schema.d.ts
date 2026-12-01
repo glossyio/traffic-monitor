@@ -979,7 +979,8 @@ export interface paths {
          * Preview Sent
          * @description What the server would be sent for this location, not yet saved: the location parts of the deployments
          *     attribute for the place the file names, from the rows the database holds (read from Node-RED) and the block a save
-         *     would write (sent.py). Nothing is kept, audited, or logged: the answer holds coordinates.
+         *     would write (sent.py). `protocol` is the upload's, as the form has it: with it, the exact location is shown for
+         *     that protocol, and without it for the file's. Nothing is kept, audited, or logged: the answer holds coordinates.
          */
         get: operations["preview_sent_api_v1_sharing_preview_get"];
         put?: never;
@@ -5204,6 +5205,7 @@ export interface operations {
             query: {
                 location: "none" | "approximate" | "exact";
                 size?: 1 | 2 | 4 | 8 | 32;
+                protocol?: ("http" | "https") | null;
             };
             header?: never;
             path?: never;

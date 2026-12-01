@@ -118,8 +118,9 @@ watch(shareData, (on) => {
 
 // The notice (the maintainer's server only). It is needed when the save adds something to what is shared: Share data
 // turned on, the server just changed to the maintainer's, or a choice added under a notice that has changed (the map
-// turned on, or a location more exact than the one in force). A save that only keeps or coarsens never needs it. It is offered, though not needed, whenever sharing is on
-// under a notice that has changed, so an admin can read it and have the grants recorded under it.
+// turned on, or a location more exact than the one in force). A save that only keeps or coarsens never needs it. It
+// is offered, though not needed, whenever sharing is on under a notice that has changed, so an admin can read it and
+// have the grants recorded under it.
 const addsChoice = computed(
   () =>
     exactness(choice.value) > exactness(inForce.value) || (publicMap.value && !props.state.public_map.granted),
@@ -225,8 +226,13 @@ async function readSent() {
   sentError.value = ''
   reading.value = true
   try {
-    const { data } = await api.GET('/api/v1/sharing/preview', { params: { query: { location, size } } })
-    if (mine === latest) sent.value = data!
+    const { data } = await api.GET('/api/v1/sharing/preview', {
+      params: { query: { location, size, protocol: effectiveProtocol.value } },
+    })
+    if (mine === latest) {
+      if (data) sent.value = data
+      else sentError.value = 'The device answered with nothing.'
+    }
   } catch (failure) {
     if (mine === latest) sentError.value = messageOf(failure)
   } finally {
@@ -234,8 +240,12 @@ async function readSent() {
   }
 }
 
-// Asked when the section opens and when the choice changes while it is open; closed, nothing is asked
-watch([detailsOpen, () => choice.value.location, () => choice.value.size], ([open]) => {
+// The protocol the upload would use as the form has it: Traffic Monitor's server is https, an own server's is its
+// field. The exact location is shown only for https, so the section asks with it, saved or not.
+const effectiveProtocol = computed(() => (target.value === 'own' ? protocol.value : 'https'))
+
+// Asked when the section opens and when the choice or the protocol changes while it is open; closed, nothing is asked
+watch([detailsOpen, () => choice.value.location, () => choice.value.size, effectiveProtocol], ([open]) => {
   if (open) void readSent()
 })
 
