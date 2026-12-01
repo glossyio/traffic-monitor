@@ -1817,16 +1817,17 @@ after the line "Takes <camera>'s heading, height, and tilt."
   angle into the road's help, which every radar's part shows before anything in it uses the words: the help's last
   sentence is "The radar calls traffic coming toward the unit inbound, and traffic going away outbound." (the
   maintainer's choice, 2026-11-30). It says so again once in each group where a person meets them: the street's lane
-  counts ("Inbound lanes (coming toward the unit)", "Outbound lanes (going away from it)"), the lines for each direction
-  ("Inbound (coming toward the unit): 18.9°. ..."), and the typed fields' hints ("Coming toward the unit", "Going away
-  from the unit"; the maintainer's choice, 2026-11-30), because with typed angles and no street no line for a direction
-  shows.
+  counts ("Inbound lanes (coming toward the unit)", "Outbound lanes (going away from it)"); the lines for each direction
+  ("Inbound (coming toward the unit): 18.9°. ..."); the typed fields' hints ("Coming toward the unit", "Going away from
+  the unit"; the maintainer's choice, 2026-11-30), since with typed angles and no street no line for a direction shows;
+  and a "From last time" notice with typed angles, which sits at the top of the section, above the help, so it says it
+  in place, by the same rule: "its typed angles: 18.9° inbound (coming toward the unit) and 18.6° outbound (going
+  away)".
 - Where the words appear without saying again what they mean: the drawing, which has lanes only once the street has
-  them, and whose arrows show the way each lane goes; the notes; the read-back and its differing note; the lines above
-  Save, also after a hand edit of the keys with no angle into the road; and a "From last time" notice with typed angles.
-  These can show real angles, not only 0.0°, and in every radar's part the angle's help has said what the words mean.
-  The notice is the one that sits above the help, at the top of the section: it names angles the person typed, the help
-  follows in the same section, and its **Use these values** opens the typed fields with their hints.
+  them, and whose arrows show the way each lane goes; the notes; the read-back and its differing note; and the lines
+  above Save, also after a hand edit of the keys with no angle into the road. These can show real angles, not only 0.0°,
+  and each comes after the angle's help in its radar's part, or, above Save, after every radar's part. The one place the
+  words come before the help is a "From last time" notice with typed angles, and it says what they mean itself (above).
 - The fields. The angle (`road_angle_deg`) is a `v-text-field` like the tilt (20 rem, `inputmode="decimal"`, the "°"
   suffix), read in degrees the same way, with its help under it, whose last sentence says what inbound and outbound mean
   (see the two directions above), and, with an aim, "If the aim is 5° off, speeds are about 3% off."
@@ -1914,10 +1915,10 @@ after the line "Takes <camera>'s heading, height, and tilt."
   angles" and fills the two, otherwise it chooses "Worked out from the angle" and sends no pair, so the API works the
   pair out again for the range the radar reports now. The notice names what it fills: "From last time: 12.0 ft up,
   tilted 15°, 30° into the road, pole or sign post, the street's facts, at an intersection", and with typed angles it
-  ends "its typed angles (18.9° inbound, 18.6° outbound)". On a camera it also fills the aim of each radar that follows
-  it and has values waiting, and the camera's notice names that radar too. A following radar is saved whenever its
-  camera's values change, so filling the camera alone would confirm the radar with an empty aim and lose its own last
-  values; filling both keeps one press for one unit.
+  ends "its typed angles: 18.9° inbound (coming toward the unit) and 18.6° outbound (going away)". On a camera it also
+  fills the aim of each radar that follows it and has values waiting, and the camera's notice names that radar too. A
+  following radar is saved whenever its camera's values change, so filling the camera alone would confirm the radar with
+  an empty aim and lose its own last values; filling both keeps one press for one unit.
 - Picking a usual mount also fills every radar's angle into the road, following or not, when the mount has one (tripod
   45°, pole 30°); the window mount has none and leaves each angle as it is. The tripod's 45° is steep by the API's
   measure (`aim.steep`), so picking it shows the steep note at once, and that stays (the maintainer's choice,
