@@ -2372,14 +2372,16 @@ into words.
   some hostile text (about 4 s for 20 000 characters of `*a_` in Node); notes are written only by the project's
   release authors and capped at 20 000 characters by the backend, so this is accepted.
 - **Before you start** (`BeforeStart.vue`) is the API's `checks` drawn by the Status page's `CheckList` (its marks,
-  title, detail, and hint), then the sentence about the restore point with a link to the Sharing page (`/sharing`),
-  whose Download your data card gives the database. With something to start (an offer that is ahead, or a last run with
+  title, detail, and hint), then the sentence about the restore point with a link to the dashboard's Data export page
+  (`/dashboard/database`, a plain link in the same tab, since the Dashboard is another app behind the proxy), whose
+  Download the database saves the database as it is. The Sharing page's Download your data card makes copies for
+  sharing, which aren't for putting back, so the sentence doesn't link there. With something to start (an offer that is ahead, or a last run with
   a button: Try again or Finish the update; a failed run whose reason a retry can't help has none, though `retry` is
   set) every row shows; otherwise only the rows that aren't ok, and with none there is no part at all. The restore
   point's sentence shows above Update to ... and above Try again, never above Finish the update: the switch had begun,
   so the restore point exists, and the sentence would send the admin to download the database mid-switch. The
-  sentence ends with a link, "How to back up", to the docs' page on backing up (`BACKUP_DOCS`), after the Sharing
-  link and opening in a new tab with `rel="noopener noreferrer"` (`text-no-wrap`, so at 375 px it moves whole to the
+  sentence ends with a link, "How to back up", to the docs' page on backing up (`BACKUP_DOCS`), after the Data
+  export link and opening in a new tab with `rel="noopener noreferrer"` (`text-no-wrap`, so at 375 px it moves whole to the
   next line and never breaks inside "How to back up"), so the sentence's instruction stands without the
   internet and the link is for the admin who wants the settings files too. It belongs to the sentence, so it is left
   out wherever the sentence is. Both docs addresses (`INSTALLER_DOCS` and `BACKUP_DOCS`, in `words.ts`) are a contract

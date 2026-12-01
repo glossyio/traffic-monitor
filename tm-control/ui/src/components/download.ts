@@ -1,5 +1,5 @@
 // Saving what the device sent as a file: the Device page's diagnostics and the Detection page's model packages and model files.
-// And starting a download the device serves itself: the Sharing page's Download your data card (the database, with or without the exact locations).
+// And starting a download the device serves itself: the Sharing page's Download your data card (a copy of the database with the location chosen there).
 
 // A link to the data in memory, with the file's name, clicked once. Some browsers only follow a link that's in the
 // page, and still read the file after click() returns, so it's freed later.
