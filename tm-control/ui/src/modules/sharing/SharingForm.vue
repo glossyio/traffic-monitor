@@ -246,7 +246,7 @@ async function save() {
       <ConsentBox
         v-model="shareData"
         title="Share data"
-        text="Counts, speeds, radar and air-quality readings, and system health, with the location as the database stores it (about 1 km unless you changed it on the Location page). Turning this off stops all uploads."
+        text="Counts, speeds, radar and air-quality readings, and system health, with the location as the database stores it (about 1 km). Turning this off stops all uploads."
         :example="SHARE_DATA_EXAMPLE"
         :disabled="!!shareDataReason && !shareData"
         :disabled-reason="shareDataReason"

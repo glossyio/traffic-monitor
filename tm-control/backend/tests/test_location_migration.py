@@ -1,5 +1,5 @@
 """tm-control migrate's deployment steps on Node-RED's config.yml. The installer's pass (--node-red-config) adds
-deployment.database_precision and removes the per-sensor lat/lon that the location being per unit made meaningless;
+removes deployment.database_precision, which nothing reads now, and the per-sensor lat/lon that the location being per unit made meaningless;
 it never touches a bearing. Node-RED's start (--node-red-headings) turns an old bearing into a heading_deg and does
 nothing else. Migrate never opens state.sqlite; the printed lines name keys and sensors, never a value."""
 
@@ -48,18 +48,24 @@ def backups(config):
     return list(config.parent.glob("config.yml.*.bak"))
 
 
-def test_migrate_adds_database_precision_once(config_yml, secrets_dir, capsys):
-    original = config_yml.read_text()
+@pytest.mark.parametrize("value", ["'2'", "'1'", "'none'", "2", ""])
+def test_migrate_removes_database_precision_whatever_it_holds(config_yml, secrets_dir, capsys, value):
+    original = config_yml.read_text().replace(
+        "    heading_deg: 0\n",
+        f"    heading_deg: 0\n    survey_id: 0123abcd-si  # the place\n    database_precision: {value}  # decimal places\n",
+    )
+    config_yml.write_text(original)
     assert migrate.run_node_red(config_yml, secrets_dir) == 0
 
     new = config_yml.read_text()
-    assert "    heading_deg: 0\n    database_precision: '2'\n\nsensors:" in new  # quoted, after the heading, blank line kept
+    assert "database_precision" not in new
+    assert "    heading_deg: 0\n    survey_id: 0123abcd-si  # the place\n\nsensors:" in new  # other keys, comments, the blank line
     expected = data(original)
-    expected["deployment"]["database_precision"] = "2"
+    del expected["deployment"]["database_precision"]
     assert data(new) == expected
-    printed = output(capsys)
-    assert f"{config_yml}: added deployment.database_precision (backup: " in printed
-    assert len(backups(config_yml)) == 1
+    assert f"{config_yml}: removed deployment.database_precision (backup: " in output(capsys)
+    (backup,) = backups(config_yml)
+    assert backup.read_text() == original
 
     assert migrate.run_node_red(config_yml, secrets_dir) == 0
     assert output(capsys) == f"tm-control migrate: {config_yml}: up to date\n"
@@ -67,21 +73,20 @@ def test_migrate_adds_database_precision_once(config_yml, secrets_dir, capsys):
     assert len(backups(config_yml)) == 1
 
 
-def test_migrate_puts_database_precision_after_survey_id(config_yml, secrets_dir):
-    text = config_yml.read_text().replace(
-        "    heading_deg: 0\n", "    heading_deg: 0\n    survey_id: 0123abcd-si  # the place\n"
-    )
+def test_migrate_removes_database_precision_that_ends_the_block(config_yml, secrets_dir):
+    text = config_yml.read_text().replace("    heading_deg: 0\n", "    heading_deg: 0\n    database_precision: '1'\n")
     config_yml.write_text(text)
     assert migrate.run_node_red(config_yml, secrets_dir) == 0
-    assert "    survey_id: 0123abcd-si  # the place\n    database_precision: '2'\n\nsensors:" in config_yml.read_text()
+    assert "    heading_deg: 0\n\nsensors:" in config_yml.read_text()
 
 
-def test_migrate_keeps_a_precision_the_file_has(config_yml, secrets_dir, capsys):
-    text = config_yml.read_text().replace("    heading_deg: 0\n", "    heading_deg: 0\n    database_precision: 'none'\n")
-    config_yml.write_text(text)
+def test_migrate_adds_no_precision(config_yml, secrets_dir, capsys):
+    """Nothing adds the key: a freshly rendered file, with or without a survey id, comes through as it is."""
+    original = config_yml.read_text()
+    assert "database_precision" not in original
     assert migrate.run_node_red(config_yml, secrets_dir) == 0
     assert output(capsys) == f"tm-control migrate: {config_yml}: up to date\n"
-    assert config_yml.read_text() == text
+    assert config_yml.read_text() == original and backups(config_yml) == []
 
 
 def test_migrate_leaves_a_file_without_a_deployment_block_alone(config_yml, secrets_dir, capsys):
@@ -147,10 +152,11 @@ def test_migrate_converts_a_sensor_deployment_with_only_a_bearing(config_yml, ca
 
 def test_migrate_dry_run_reports_both_steps_and_writes_nothing(config_yml, secrets_dir, capsys):
     with_sensor_coordinates(config_yml, "            deployment:\n                lat: 45.0\n                lon: -122.0\n")
+    config_yml.write_text(config_yml.read_text().replace("    heading_deg: 0\n", "    heading_deg: 0\n    database_precision: '2'\n"))
     before = config_yml.read_text()
     assert migrate.run_node_red(config_yml, secrets_dir, dry_run=True) == 0
     printed = output(capsys)
-    assert "would add deployment.database_precision, remove lat/lon under" in printed
+    assert "would remove deployment.database_precision, remove lat/lon under" in printed
     assert config_yml.read_text() == before and backups(config_yml) == []
 
 
@@ -188,7 +194,7 @@ def host_config(tmp_path, host="tb.server.com", enabled="false", comment=""):
     path = tmp_path / "config.yml"
     path.write_text(
         f"thingsboard:\n    enabled: {enabled}\n    host: {host}{comment}\n    protocol: https\n\n"
-        "deployment:\n    lat: 45.0\n    lon: -122.0\n    heading_deg: 0\n    database_precision: '2'\n"
+        "deployment:\n    lat: 45.0\n    lon: -122.0\n    heading_deg: 0\n"
     )
     return path
 
@@ -270,7 +276,7 @@ def test_migrate_leaves_any_other_host_alone(tmp_path, secrets_dir, capsys, host
 
 def test_migrate_leaves_a_config_without_a_host_alone(tmp_path, secrets_dir, capsys):
     config = tmp_path / "config.yml"
-    config.write_text("thingsboard:\n    enabled: false\n\ndeployment:\n    heading_deg: 0\n    database_precision: '2'\n")
+    config.write_text("thingsboard:\n    enabled: false\n\ndeployment:\n    heading_deg: 0\n")
     original = config.read_text()
     assert migrate.run_node_red(config, secrets_dir) == 0
     assert config.read_text() == original
@@ -317,11 +323,10 @@ OLD_TOP = "deployment:\n    lat: 45.0\n    lon: -122.0\n    heading_deg: 0\n"
 OLD_CAMERA = "            camera_radar: TM_RADAR_SERIAL_PORT_00\n"
 
 
-def old_bearings(config_yml, top, camera=None, precision=True):
+def old_bearings(config_yml, top, camera=None):
     """The fixture with its top-level heading replaced by `top` (the text of one or more lines, 4 spaces in), and a
-    sensor deployment block with `camera` under the camera. database_precision is in the file unless precision is
-    False, so the bearing's conversion is the only step."""
-    text = config_yml.read_text().replace("    heading_deg: 0\n", top + ("    database_precision: '2'\n" if precision else ""))
+    sensor deployment block with `camera` under the camera."""
+    text = config_yml.read_text().replace("    heading_deg: 0\n", top)
     if camera is not None:
         text = text.replace(OLD_CAMERA, OLD_CAMERA + "            deployment:\n" + camera)
     config_yml.write_text(text)
@@ -432,27 +437,6 @@ def test_migrate_dry_run_says_what_it_would_do(config_yml, capsys):
     assert config_yml.read_text() == original and backups(config_yml) == []
 
 
-def test_the_installer_pass_places_database_precision_after_a_bearing_it_leaves(config_yml, secrets_dir):
-    """After survey_id when there is one, else after the heading, else after the bearing that the start then converts
-    in place, so the precision ends up after the heading."""
-    old_bearings(config_yml, "    bearing: 'se'\n", precision=False)
-    assert migrate.run_node_red(config_yml, secrets_dir) == 0
-    assert "    bearing: 'se'\n    database_precision: '2'\n\nsensors:" in config_yml.read_text()
-    assert migrate.run_node_red_headings(config_yml) == 0
-    assert "    heading_deg: 135\n    database_precision: '2'\n\nsensors:" in config_yml.read_text()
-
-    shutil.copy(FIXTURES / "node_red_config_ok.yml", config_yml)
-    old_bearings(config_yml, "    bearing: 'se'\n    survey_id: 0123abcd-si\n", precision=False)
-    assert migrate.run_node_red(config_yml, secrets_dir) == 0
-    assert "    survey_id: 0123abcd-si\n    database_precision: '2'\n" in config_yml.read_text()
-
-
-def test_migrate_places_database_precision_in_a_freshly_rendered_file(config_yml, secrets_dir):
-    assert "bearing" not in config_yml.read_text()
-    assert migrate.run_node_red(config_yml, secrets_dir) == 0
-    assert "    heading_deg: 0\n    database_precision: '2'\n" in config_yml.read_text()
-
-
 def test_migrates_compass_points_are_the_location_modules():
     """Migrate may not import the modules package (see the import test above), so it keeps its own copy."""
     from tm_control.modules.location import coordinates
@@ -472,8 +456,8 @@ EVERY_KIND_OF_BEARING = (
 
 
 def every_kind_of_bearing(config_yml):
-    """Convert (top level), fill (camera), remove (radar), unreadable (air quality), with database_precision in place,
-    so a bearing is all there is to change."""
+    """Convert (top level), fill (camera), remove (radar), unreadable (air quality): a bearing is all there is to
+    change."""
     old_bearings(config_yml, *EVERY_KIND_OF_BEARING)
     text = config_yml.read_text().replace(
         "            opt_api_commands_array:",
@@ -493,16 +477,15 @@ def test_the_installer_pass_leaves_every_kind_of_bearing_alone(config_yml, secre
 
 
 def test_the_installer_pass_does_its_other_steps_and_keeps_every_bearing_line(config_yml, secrets_dir, capsys):
-    original = every_kind_of_bearing(config_yml).replace("    database_precision: '2'\n", "")
-    config_yml.write_text(original)
-    text = config_yml.read_text().replace(
+    original = every_kind_of_bearing(config_yml)
+    text = original.replace(
         "                heading_deg:\n                bearing: 'w'\n",
         "                lat: 45.0\n                lon: -122.0\n                heading_deg:\n                bearing: 'w'\n",
-    )
+    ).replace("    bearing: 'ne'\n", "    bearing: 'ne'\n    database_precision: '1'\n", 1)
     config_yml.write_text(text)
     assert migrate.run_node_red(config_yml, secrets_dir) == 0
     new = config_yml.read_text()
-    assert data(new)["deployment"]["database_precision"] == "2"
+    assert "database_precision" not in data(new)["deployment"]
     assert "lat" not in data(new)["sensors"]["cameras"]["picam_h265"]["deployment"]
     assert [line for line in new.splitlines() if "bearing" in line] == [
         line for line in text.splitlines() if "bearing" in line
@@ -524,7 +507,7 @@ def sensor_blocks(config):
 @pytest.mark.parametrize("fixture", ["node_red_config_v071_bearing.yml", "node_red_config_dev_bearing.yml"])
 def test_the_installer_pass_changes_no_key_a_running_engine_compares(tmp_path, secrets_dir, fixture):
     """The guard for the rule above, on a file shaped like v0.7.1's and one like dev's before the heading: the pass
-    still has work to do on each (the old placeholder host, the empty token, the stored precision, a sensor's own
+    still has work to do on each (the old placeholder host, the empty token, the old stored precision, a sensor's own
     lat/lon), and every bearing and survey_id stays as it was."""
     config = tmp_path / "config.yml"
     shutil.copy(FIXTURES / fixture, config)
@@ -556,7 +539,8 @@ def test_the_start_converts_every_kind_of_bearing(config_yml, capsys):
 
 @pytest.mark.parametrize("fixture", ["node_red_config_v071_bearing.yml", "node_red_config_dev_bearing.yml"])
 def test_the_start_does_none_of_the_installers_steps(tmp_path, fixture, capsys):
-    """The host, the token, the precision, and a sensor's own lat/lon are the installer pass's; only bearings change."""
+    """The host, the token, the old precision key, and a sensor's own lat/lon are the installer pass's; only bearings
+    change."""
     config = tmp_path / "config.yml"
     shutil.copy(FIXTURES / fixture, config)
     before = data(config.read_text())
@@ -577,7 +561,7 @@ def test_the_start_does_none_of_the_installers_steps(tmp_path, fixture, capsys):
 
 
 def test_the_start_has_nothing_to_do_on_a_file_with_no_bearing(config_yml, capsys):
-    """Even when the installer's steps are due (no database_precision here): they aren't the start's."""
+    """Even when the installer's steps are due: they aren't the start's."""
     text = config_yml.read_text()
     assert migrate.run_node_red_headings(config_yml) == 0
     assert output(capsys) == f"tm-control migrate: {config_yml}: up to date\n"

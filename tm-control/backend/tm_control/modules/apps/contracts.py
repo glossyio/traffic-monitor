@@ -348,7 +348,7 @@ def _sensor_deployments(data: dict) -> list[tuple[str, dict, bool]]:
 
 
 def location(context: Context) -> list[Check]:
-    """The deployment block holds values Node-RED accepts (coordinates, headings, survey id, stored precision), no
+    """The deployment block holds values Node-RED accepts (coordinates, headings, survey id), no
     sensor carries its own coordinates, and the survey id in the file is a place this device has. Never shows a
     value."""
 
@@ -366,11 +366,6 @@ def location(context: Context) -> list[Check]:
         problems.append(f"deployment.heading_deg {heading_message}")
     if settings.survey_id_invalid:
         problems.append("deployment.survey_id isn't a survey id (8 hex characters and -si)")
-    meanwhile = ""
-    if settings.precision_invalid:
-        problems.append("deployment.database_precision isn't none, 1, or 2")
-        # Node-RED compares the text exactly (no case folding), so it stores the default instead
-        meanwhile = " Until then, Node-RED stores the default, about 1 km."
     ignored = []
     old_bearings = [_bearing_warning("deployment", deployment)] if _old_bearing(deployment) else []
     for path, own, enabled in _sensor_deployments(read.data):
@@ -381,7 +376,7 @@ def location(context: Context) -> list[Check]:
         ignored += [f"{path}.{key}" for key in ("lat", "lon") if key in own]
     if problems:
         fix = "Correct it, or leave it empty." if len(problems) == 1 else "Correct them, or leave them empty."
-        return check("error", f"In config.yml, {'; '.join(problems)}. {fix}{meanwhile}")
+        return check("error", f"In config.yml, {'; '.join(problems)}. {fix}")
 
     warnings = old_bearings
     if ignored:
@@ -396,7 +391,7 @@ def location(context: Context) -> list[Check]:
     if warnings:
         return check("warn", " ".join(warnings), LOCATION_LINK)
     if settings.survey_id is not None:
-        return check("ok", f"Place {settings.survey_id} is in use at precision {settings.precision}.")
+        return check("ok", f"Place {settings.survey_id} is in use.")
     if deployment.get("lat") in (None, "") and deployment.get("lon") in (None, ""):
         return check("ok", "No location is set.")
     return check("ok", "The location's values are valid.")

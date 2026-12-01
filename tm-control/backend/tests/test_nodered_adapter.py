@@ -91,13 +91,8 @@ def test_each_status_maps_to_an_error_code(wire, status, code):
     assert str(raised.value) == code  # never the body, which could carry what was sent
 
 
-def test_set_precision_posts_json(wire):
-    wire.answer = (204, b"")
-    assert NodeRed(TOKEN).set_precision("2") is None
-    method, url, headers, body, content_type = wire.calls[0]
-    assert (method, url, content_type) == ("POST", f"{BASE}/deployments/precision", "application/json")
-    assert headers == {"X-TM-Internal-Token": TOKEN}
-    assert json.loads(body) == {"precision": "2"}
+def test_the_adapter_has_no_set_precision():
+    assert not hasattr(NodeRed, "set_precision")
 
 
 def test_correct_location_posts_json(wire):
@@ -204,22 +199,26 @@ def test_a_failed_post_raises(wire):
     assert "45" not in str(raised.value)
 
 
-def test_keep_exact_copy_posts_the_ticket_and_the_places(wire):
+def test_keep_copy_posts_the_ticket_and_the_request(wire):
     wire.answer = (204, b"")
     ticket = "0123456789abcdef0123456789abcdef"
-    places = [{"survey_id": SURVEY, "lat": 45.52252, "lon": -122.6912}]
-    assert NodeRed(TOKEN).keep_exact_copy(ticket, places) is None
+    request = {
+        "location": "approximate", "rounded_rows": True,
+        "places": [{"survey_id": SURVEY, "lat": 45.5225, "lon": -122.6925, "radius_m": 340}],
+    }
+    assert NodeRed(TOKEN).keep_copy(ticket, request) is None
     method, url, headers, body, content_type = wire.calls[0]
-    assert (method, url, content_type) == ("POST", f"{BASE}/database/exact-copy", "application/json")
+    assert (method, url, content_type) == ("POST", f"{BASE}/database/copy", "application/json")
     assert headers == {"X-TM-Internal-Token": TOKEN}
-    assert json.loads(body) == {"ticket": ticket, "places": places}
+    assert json.loads(body) == {"ticket": ticket, **request}
 
 
-def test_a_refused_exact_copy_raises_without_the_body(wire):
+def test_a_refused_copy_raises_without_the_body(wire):
     wire.answer = (400, b'{"error": "bad_request", "detail": "places"}')
-    places = [{"survey_id": SURVEY, "lat": 45.52252, "lon": -122.6912}]
+    request = {"location": "exact", "rounded_rows": True,
+               "places": [{"survey_id": SURVEY, "lat": 45.52252, "lon": -122.6912}]}
     with pytest.raises(NodeRedError) as raised:
-        NodeRed(TOKEN).keep_exact_copy("0123456789abcdef0123456789abcdef", places)
+        NodeRed(TOKEN).keep_copy("0123456789abcdef0123456789abcdef", request)
     assert raised.value.code == "bad_request"
     for text in (repr(raised.value), str(raised.value)):
         assert "45.52252" not in text and "0123456789abcdef" not in text

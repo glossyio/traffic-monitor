@@ -94,7 +94,7 @@ from an existing lockfile without trouble, so the image still builds and tests t
   with the review step before a download in `PictureReview.vue` and their words and addresses in `pictures.ts`. The
   Mounting page (`MountingPage.vue`) is the place in use's mounting, with the
   heading dial (`HeadingDial.vue`), the side view (`MountSideView.vue`), and the lengths in feet or metres
-  (`lengths.ts`). Its `coordinates.ts` shows coordinates, names the precision choices,
+  (`lengths.ts`). Its `coordinates.ts` shows coordinates,
   checks a pasted pair (`parsePair`) before the form sends it, and measures how far a correction moves a point
   (`distanceKm`). It never rounds: the API sends the stored coordinates already rounded, and its answer wins over the
   form's check. `heading.ts` is the compass rule (`compassPoint`, `pointCentre`, `facing`, `headingChoices`) and
@@ -932,51 +932,25 @@ importing places open dialogs from this page, so they move nothing on it.
 | +------------------------------+ |
 | | No description (Used)      v | |
 | +------------------------------+ |
-| Precision                   (h6) |
-| To better protect your privacy,  |  always in view
-| by default the database ...      |
-| +------------------------------+ |
-| | Change the precision       v | |  closed; opened below
-| | Now: About 1 km ...          | |
-| | This setting is for the whole| |
-| | device: ...                  | |
-| | ( ) No location stored       | |
-| | ( ) About 10 km (example)    | |
-| | (o) About 1 km (example),    | |
-| |     the default              | |
-| | [ ] Also round the rows      | |  coarser choice only
-| |     already stored           | |
-| | [Save]                       | |
-| +------------------------------+ |
 +----------------------------------+
 ```
 
 - The place in use is the page's one card, the device card's `StatusCard`, because it's the one object the page is
   about. It shows both the coordinates the database stores and the exact ones, labelled "Stored in the database" and
-  "Exact location", so an admin sees what the precision does to their point before changing it.
-- "Exact locations" sits between the places and the precision: one paragraph and one button, "Export exact locations",
-  outlined, primary, and large. It asks first, in a `ConfirmDialog` whose confirm button is the primary colour, not the
-  error colour, because nothing is destroyed, only handed out. The export comes from `GET /surveys/export` and is saved
-  with `saveBlob`, as the Detection page's downloads are. The place in use's "Sharing" line and the deploy review's
-  line say "Sharing: data and the exact location" when the exact location is on.
-- The download of the database with each place's exact location used to be a second button here. It moved to the
-  Sharing page's Download your data card, with the same request (`POST /surveys/database-copy`), and the Location page
-  no longer starts a database download. The card's design notes, in the Sharing section below, now describe the
-  question, the tick, and why the button stays off after a start. This page's "Exact locations" and
-  Precision paragraphs each end in a `router-link` to `/sharing` (text-primary, as the Device page links to Sharing).
-- The precision comes last, because most devices never change it and the places are what the page is used for. Its
-  header is at the same level as Places, and the paragraph under it, always in view, says why the location is rounded
-  and what a shared copy holds. The choices are one closed panel, whose title names the device's choice, so the value
-  shows without a tap. The panel stays open after Save, so the result line can be read.
-- Inside, the precision is three radio buttons, coarsest first, with the area in words and, in parentheses, one example
-  point stored at that precision, so "about 1 km" also reads as coordinates; "the default" follows about 1 km. "Also
-  round the rows already stored" shows only for a coarser choice, because a finer one can't bring back what was rounded
-  away; a line says it applies from the next deployment instead. Ticking it asks first ("This can't be undone."). For
-  No location stored, the box, its line, and the confirmation say "remove" rather than "round", because that's what
-  happens.
-- When saving the precision is refused because `config.yml` changed (409), the page loads the places again, as every
-  other write does. A 502 doesn't reload: the file has the choice and the rows don't, and pressing Save again finishes
-  it.
+  "Exact location", so an admin sees what the rounding does to their point.
+- "Exact locations" is the page's last section, below the places: one paragraph and one button, "Export exact
+  locations", outlined, primary, and large. It asks first, in a `ConfirmDialog` whose confirm button is the primary
+  colour, not the error colour, because nothing is destroyed, only handed out. The export comes from `GET
+  /surveys/export` and is saved with `saveBlob`, as the Detection page's downloads are. The place in use's "Sharing"
+  line and the deploy review's line say "Sharing: data and the exact location" when the exact location is on.
+- The download of the database used to have a button here. It moved to the Sharing page's Download your data card, which
+  now asks which location the copy carries (`POST /sharing/download`, one route for all three kinds), and the Location
+  page no longer starts a database download. The card's design notes, in the Sharing section below, describe the
+  question and why the control stays off after a start. This page's "Exact locations" paragraph ends in a
+  `router-link` to `/sharing` (text-primary, as the Device page links to Sharing).
+- The Precision setting is gone (map-area PR 1): the database stores each place's location rounded to two places, about
+  1 km, or nothing, so there is no choice to make, the stored location shows to two places everywhere ("45.50", not
+  "45.5"), and the "Exact locations" paragraph says what the database stores.
 - Each place is a bordered panel, as on the Detection page: its title says the description, the status chip, the id
   in the secondary color, and the stored coordinates, so a closed list still says what each place is. The chip is in
   the heading blue only for the place in use. The panels open independently, and opening one asks for its events
@@ -1008,8 +982,8 @@ importing places open dialogs from this page, so they move nothing on it.
 - When Node-RED hasn't answered the first reconcile, or `config.yml` can't be read, a warning at the top says so, and
   for a bad file points to the Location check on the Status page. When Node-RED doesn't answer the usage counts, the
   panels leave out "First used" and "Last used" rather than saying a used place was never used.
-- `formatStored` pads the API's stored values to the precision's places ("45.0", not "45"); the values are already
-  rounded, so padding changes no digit. Nothing on the page rounds a coordinate.
+- `formatStored` pads the API's stored values to two places ("45.00", not "45"); the values are already rounded, so
+  padding changes no digit. Nothing on the page rounds a coordinate.
 - A panel's facts, events, and deployments are `PlaceDetails.vue`; the page keeps the buttons, because they open the
   page's dialogs.
 
@@ -2179,14 +2153,58 @@ so the Status page's "Check the token" link doesn't land under the app bar).
 - **Polling is quiet.** A failed check while the page waits for the first upload stops the checking and shows nothing,
   because the form above still works; only the page's first read shows an error.
 - **Download your data.** The card is the first on the page and only admins see it. It's a `StatusCard` so it looks
-  like Saved settings below it: the size is the card's one item (none when the device can't say), and the box, button,
-  message, and note sit in its slot. The question is a `ConfirmDialog` with a primary button rather than a warning
-  one, because a download changes nothing on the device. Unticked, Download asks `POST /sharing/download`; ticked, it
-  asks `POST /surveys/database-copy`. The tick, the message, and "started" are the card's own state, so the page reading
-  its state again (after a save, after "I've reviewed this") changes none of them. Once a download has started,
-  Download and the box stay off until the page is reloaded, because each download makes a full copy of the database on
-  the device. In fake mode the answered link points at `/storefiles`, which the dev server doesn't serve, so nothing
-  downloads.
+  like Saved settings below it: the size is the card's one item (none when the device can't say), and the control,
+  button, message, and note sit in its slot. Under the heading "Location in this copy" is a `LocationChoice`: no
+  location, an approximate one of five sizes, or the exact one. It starts at an approximate location, size 8 (the
+  database's own rounding, so a download that is never changed is the database as it is plus the area table), whenever
+  the page opens. The card passes the control the words that depend on where it sits (the whole note under No
+  location, the sizes' note, the reason there are no sizes, the reason the exact choice is off), so the words that
+  belong to the card are in the card, not in the control. The widths are `facts.areas`, and the unit is `savedUnit()`,
+  read once when the card is set up, so the card follows the Mounting page's unit (miles first for feet, metric first
+  for metres). With no place that has a location, `areas` is empty: the control says so instead of showing sizes, the
+  exact choice is off with its reason, and the approximate choice downloads the database as it is, at size 8: the card
+  reads size 8 everywhere then (its words, the preview's query, and the request), even when the page read the state
+  again after the last located place was removed with another size chosen, and the chosen size is kept for when the
+  sizes come back.
+  The question is a `ConfirmDialog` with a primary button rather than a warning one, because a download changes nothing
+  on the device. Its title and middle paragraphs depend on the choice; the first paragraph (what the file holds) and the
+  last (the device makes a copy first) are always the same. The part of the middle paragraphs that changes with the
+  choice (the width, "no location", "the exact location", and the like) is in bold. The card hands `ConfirmDialog` its
+  `paragraphs`, each a string or a list of pieces (`text`, and `bold` for one in bold), instead of `text`: the dialog
+  shows pieces as plain markup, never `v-html`, and the words read the same with or without the bold, which a test
+  checks. Download asks the one route, `POST /sharing/download`, with `{location, size}`, whatever the choice. The 409
+  (no exact location) and the 502 (Node-RED) show the API's message on the card and open nothing. The choice, the open
+  section, the message, and "started" are the card's own state, so the page reading its state again (after a save, after
+  "I've reviewed this") changes none of them. Once a download has started, Download and the control stay off until the
+  page is reloaded, because each download makes a full copy of the database on the device; the note names the file for
+  the kind (`tmdb-no-locations`, `tmdb-approximate-locations`, or `tmdb-exact-locations`, then `.tar.gz`). In fake mode
+  the answered link points at `/storefiles`, which the dev server doesn't serve, so nothing downloads.
+- **What this copy holds (the control's closed section).** It is closed until opened: the page doesn't ask the backend
+  for the rows of a copy nobody is looking at. Opened, and again whenever the choice changes while it is open, it asks
+  `GET /sharing/download/preview` with the choice and shows one sentence for the choice, then each table the answer
+  holds as a small table (its name as the caption, a dash for an empty cell) and "and {n} more places". A place can have
+  several `deployment` rows (one for each location it was stored with) or none, so a table can be longer or empty. Only
+  the latest answer is kept, so a slow answer to an earlier choice never replaces a newer one. A failed read shows the
+  API's message in the section (Node-RED's reason) and nothing else on the card changes: Download still works. The
+  tables are the database's own columns, so their names are not reworded; a name can break after an underscore, and a
+  table scrolls sideways when a phone is too narrow for it.
+- **Location choice (`components/LocationChoice.vue`).** One control asks what location leaves the device, wherever a
+  location leaves: the Download your data card uses it, and the choices for what the server receives and for how each
+  place shows on the public map are to use the same control, so the three read the same way. Sizes are five buttons,
+  not a slider, because only five sizes exist and each one is a fixed square: a slider would suggest any width in
+  between. The sample under the sizes (`AreaSample.vue`) is a drawn, made-up street grid, not the device's map: it
+  shows how big the area is without showing where the device is, and it puts no mark at the circle's centre, because
+  the device can be anywhere in the area and a centre mark reads as "here". For the same reason a lot is drawn as a
+  house-sized rectangle, never as a divider or an outline: the circle sits on the centre of a block, where the four
+  middle lots meet, and a line between them would cross there as a plus. The widths come from the API
+  (`GET /sharing`'s `download.areas`, worked out at this device's latitude), so the page holds no copy of the rule
+  that makes an area. The caption's home count is of the made-up grid (two columns of ten lots to a block), a rough
+  sense of scale, not a count of real homes. The words that depend on where the control sits are props, and what the
+  copy holds goes in its default slot, in a panel that starts closed. The none and exact choices each have their note
+  under them in smaller text (`text-body-2`, indented under the label, as the approximate choice's note is), not in
+  brackets after the label, so the three read the same way; the exact choice's reason for being off shows under its
+  note. The size is kept when another choice is picked.
+  A chosen exact location stays a live radio when exact is turned off, so it can be left.
 
 #### What the screenshot review changed
 
@@ -2217,6 +2235,26 @@ The first-run step and the Location page's "Exact locations" were checked the sa
   each place's exact location. The new file lists the places, not the database, so the sentence is still true.
   (Since changed: the database copy now exists, and the paragraph points at Download your data on the Sharing page.)
 - Looked at and kept: the export confirmation uses the primary colour, not the error colour used for deletes.
+
+
+The Download your data card (map-area PR 1) was checked in fake mode at 375 px and 1280 px wide, as an admin: as it
+opens, each of the five sizes with its sample, "What this copy holds" open for size 4, No location, and the exact
+location, each question, and a device with no place that has a location.
+
+- At 375 px the preview's tables ran off the panel's right edge, so the last column (`location_precision`, `radius_m`)
+  was cut off with no sign that the table scrolls. The cells have less padding, the tables go out to the panel's edges,
+  and a column's name breaks after an underscore, so all the columns fit at 375 px and the table still scrolls on
+  narrower screens (checked at 320 px).
+- The sample's houses are visible at the four smaller sizes. At 1.4 km the lots are small rows that read as houses. At
+  5.4 km no lot is drawn (a lot is drawn only while its short side is at least 3 px, which ends at about 1.7 km
+  across), and the blocks are a fine texture that reads as "a lot of buildings", which is what that size should say.
+  Nothing was changed in the sample. No mark is at the circle's centre at any size.
+- The size buttons stack one to a row at 375 px (each is about 135 px wide and the choice's indent leaves about 250),
+  and sit four and one at 1280 px. All are 44 px tall.
+- The question's title hyphenates a long word at 375 px ("with-out locations?"), which is the shared `ConfirmDialog`
+  title's own hyphenation; it was left, and the dialog's other uses show it too.
+- With no place that has a location: the sizes' place says so in one sentence, the exact choice is off with its reason
+  under it, and the preview's tables show their columns with no rows.
 
 #### Defaults rejected
 

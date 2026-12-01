@@ -13,10 +13,11 @@ _KEY_VALUE = re.compile(
     r"(?i)(?:password|passwd|secret|token|setup[ _-]?code)(?:[_-]?key)?(?![A-Za-z0-9_])"
     r"[\"']?[ \t]*[=:][ \t]*(?P<value>\S+)"
 )
-# The ticket in the name of a database copy with exact locations (files=tmdb-exact-<ticket>, made by POST
-# /surveys/database-copy): for ten minutes it names a list of exact locations in Node-RED's memory, and nginx's access
-# log holds it. The name before it stays, so the request can still be recognized.
-_COPY_TICKET = re.compile(r"tmdb-exact-(?P<value>[0-9a-f]{32})")
+# The ticket in the name of a database copy (files=tmdb-copy-<ticket>, made by POST /sharing/download; the name
+# tmdb-exact-<ticket> was the exact copy's before it): for ten minutes it names the copy's request, which may hold
+# exact locations, in Node-RED's memory, and nginx's access log holds it. The name before it stays, so the request can
+# still be recognized.
+_COPY_TICKET = re.compile(r"tmdb-(?:copy|exact)-(?P<value>[0-9a-f]{32})")
 # A stored reference picture's id in an address (/api/v1/pictures/<id>/clean.jpg, .../package, a DELETE): 16 hex
 # characters after `pictures/`. nginx's access log holds the request line, as asked, so the hex may be in either letter
 # case, and a login redirect's next= holds the slashes percent-encoded (%2F, in either case), or encoded once more
@@ -42,7 +43,7 @@ def _spans(text: str, values: list[str]) -> list[tuple[int, int]]:
 def redact(text: str, values: list[str]) -> str:
     """text with each secret replaced by REDACTED: every occurrence of each of `values`, the value after every
     secret-looking key (password=, token:, the setup code, ...), whose key and separator stay, and the ticket in the
-    file name of a database copy with exact locations (tmdb-exact-<ticket>), and the id of a stored picture in an
+    file name of a database copy (tmdb-copy-<ticket>), and the id of a stored picture in an
     address (pictures/<id>).
 
     Every span is found in the original text, then overlapping and touching spans are merged and each merged

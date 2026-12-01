@@ -112,7 +112,8 @@ describe('the Sharing page', () => {
     const titles = wrapper.findAll('h2').map((h) => h.text())
     expect(titles.indexOf('Download your data')).toBe(0)
     expect(titles.indexOf('Saved settings')).toBe(1)
-    expect(field(wrapper, "Include each place's exact location").element.checked).toBe(false)
+    expect(wrapper.text()).toContain('Location in this copy')
+    expect(wrapper.text()).not.toContain("Include each place's exact location")
   })
 
   it('shows a viewer no download card', async () => {
@@ -122,7 +123,7 @@ describe('the Sharing page', () => {
     expect(wrapper.findAll('button').some((b) => b.text() === 'Download')).toBe(false)
   })
 
-  it('keeps the tick when the page reads the state again', async () => {
+  it('keeps the choice when the page reads the state again', async () => {
     let reviewed = false
     signedIn(ADMIN, {
       [SHARING]: () => json(200, { ...SHARING_ON, download: DOWNLOAD_FACTS, review_needed: !reviewed }),
@@ -132,10 +133,11 @@ describe('the Sharing page', () => {
       },
     })
     const { wrapper } = await mountApp('/sharing')
-    await field(wrapper, "Include each place's exact location").setValue(true)
+    await wrapper.get('[data-size="2"]').trigger('click')
     await click(wrapper, "I've reviewed this")
     expect(wrapper.text()).not.toContain(REVIEW_TEXT) // the state was read again
-    expect(field(wrapper, "Include each place's exact location").element.checked).toBe(true)
+    expect(wrapper.get('[data-size="2"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.get('[data-size="8"]').attributes('aria-pressed')).toBe('false')
   })
 
   it('shows a viewer the review notice without the button', async () => {

@@ -49,7 +49,7 @@ class StubNodeRed:
 
     def report(self):
         self._call("report")
-        return {"schema_version": self.schema_version, "deployment": {"survey_id": None, "database_precision": "1"}}
+        return {"schema_version": self.schema_version, "deployment": {"survey_id": None}}
 
     def usage(self):
         self._call("usage")
@@ -153,6 +153,12 @@ def corrections(unit):
         con.close()
 
 
+def test_a_first_run_writes_no_precision(unit):
+    edit(unit, FIXTURE_POINT, "lat:\n    lon:\n")
+    reconcile.ensure(unit)
+    assert "database_precision" not in unit.config_path.read_text()
+
+
 def test_first_run_creates_the_default_place_and_writes_its_id(unit):
     edit(unit, FIXTURE_POINT, "lat:\n    lon:\n")
     before = unit.config_path.read_text()
@@ -165,10 +171,9 @@ def test_first_run_creates_the_default_place_and_writes_its_id(unit):
     assert place.headings == SENSORS
     deployment = file_deployment(unit)
     assert deployment["survey_id"] == place.id
-    assert deployment["database_precision"] == "2"
     assert (deployment["lat"], deployment["lon"]) == (None, None)
     assert unit.config_path.read_text() == before.replace(
-        "    heading_deg: 0\n", f"    heading_deg: 0\n    survey_id: {place.id}\n    database_precision: '2'\n", 1
+        "    heading_deg: 0\n", f"    heading_deg: 0\n    survey_id: {place.id}\n", 1
     )
     assert places.reconciled_at() is not None
     assert unit.nodered.calls == []
@@ -177,10 +182,11 @@ def test_first_run_creates_the_default_place_and_writes_its_id(unit):
     con.close()
 
 
-def test_first_run_keeps_a_precision_already_in_the_file(unit):
-    edit(unit, FIXTURE_POINT, "lat:\n    lon:\n    database_precision: '2'\n")
+def test_first_run_leaves_a_precision_key_in_the_file_as_it_is(unit):
+    """Nothing reads the key now, and nothing but migrate removes it."""
+    edit(unit, FIXTURE_POINT, "lat:\n    lon:\n    database_precision: '1'\n")
     reconcile.ensure(unit)
-    assert file_deployment(unit)["database_precision"] == "2"
+    assert file_deployment(unit)["database_precision"] == "1"
 
 
 def test_an_unreadable_file_stops_there(unit):
@@ -576,18 +582,17 @@ def test_coordinates_blanked_by_hand_are_put_back(unit):
 def test_a_file_reset_from_the_template_gets_the_place_in_use_back(unit):
     """After tmsetup.sh -f the file has the template's blank survey_id, location, and heading: the place in use goes
     back in with its stored point, and each sensor with a blank heading gets the place's back under its own block, so
-    the engine starts no deployment with no heading. The top-level heading stays as the file has it, and so does a
-    precision when none was ever seen with a survey named (this file had none)."""
+    the engine starts no deployment with no heading. The top-level heading stays as the file has it."""
     reconcile.ensure(unit)  # the place in use, at 45.0, -122.0
     place = Places(unit.state).in_use()
     unit.nodered.calls.clear()
     edit(unit, f"{FIXTURE_POINT}    heading_deg: 0\n    survey_id: {place.id}\n",
-         "lat:\n    lon:\n    heading_deg:\n    survey_id:  # names the place\n    database_precision: '1'\n")
+         "lat:\n    lon:\n    heading_deg:\n    survey_id:  # names the place\n")
     outcome = reconcile.ensure(unit)
     assert (outcome.state, outcome.followed) == ("done", "restored")
     deployment = file_deployment(unit)
     assert (deployment["survey_id"], deployment["lat"], deployment["lon"]) == (place.id, 45.0, -122.0)
-    assert (deployment["heading_deg"], deployment["database_precision"]) == (None, "1")
+    assert deployment["heading_deg"] is None
     assert sensor_heading(unit, "cameras", "picam_h265") == 0  # the place's heading of 0 is a heading, not a blank
     assert sensor_heading(unit, "radars", "TM_RADAR_SERIAL_PORT_00") == 0
     assert "# names the place" in unit.config_path.read_text()
@@ -598,96 +603,22 @@ def test_a_file_reset_from_the_template_gets_the_place_in_use_back(unit):
     assert reconcile.ensure(unit).followed == "none"
 
 
-def named_with_precision(unit, precision):
-    """The first run done, then the file names the place in use and holds this precision. Returns the line to reset."""
+def test_a_reset_file_gets_no_precision_back(unit):
+    """The device row an older control app kept stays in the store, unread: a reset file gets its id back and no
+    precision, whatever the row holds."""
     reconcile.ensure(unit)
     place = Places(unit.state).in_use()
-    edit(unit, f"survey_id: {place.id}\n", f"survey_id: {place.id}\n    database_precision: '{precision}'\n")
-    return f"survey_id: {place.id}\n    database_precision: '{precision}'\n"
-
-
-@pytest.mark.parametrize("chosen", ["none", "1", "2"])
-def test_a_reset_file_gets_back_the_precision_seen_with_the_survey(unit, chosen):
-    """tmsetup.sh -f renders the template's '2': an operator who chose less must not store more from then on."""
-    named = named_with_precision(unit, chosen)
-    assert reconcile.ensure(unit).followed == "none"  # seen with the survey named
-    edit(unit, named, "survey_id:\n    database_precision: '2'\n")
-    assert reconcile.ensure(unit).followed == "restored"
-    assert file_deployment(unit)["database_precision"] == chosen
-    assert reconcile.ensure(unit).followed == "none"
-
-
-@pytest.mark.parametrize(("kept", "typed"), [("2", "1"), ("2", "none"), ("1", "none")])
-def test_a_coarser_precision_typed_into_a_reset_file_stays(unit, kept, typed):
-    """The template only ever renders the finest value, so a coarser one is the operator's, and restoring the kept one
-    would be reconcile itself storing more than they chose."""
-    named = named_with_precision(unit, kept)
-    assert reconcile.ensure(unit).followed == "none"  # seen with the survey named
-    edit(unit, named, f"survey_id:\n    database_precision: '{typed}'\n")
-    assert reconcile.ensure(unit).followed == "restored"
-    assert file_deployment(unit)["database_precision"] == typed
-
-
-def test_a_finer_precision_typed_into_a_reset_file_is_overwritten(unit):
-    named = named_with_precision(unit, "none")
-    assert reconcile.ensure(unit).followed == "none"
-    edit(unit, named, "survey_id:\n    database_precision: '1'\n")
-    reconcile.ensure(unit)
-    assert file_deployment(unit)["database_precision"] == "none"
-
-
-def test_the_next_reset_gives_back_a_coarser_precision_that_stood(unit):
-    named = named_with_precision(unit, "2")
-    place = Places(unit.state).in_use()
-    assert reconcile.ensure(unit).followed == "none"
-    edit(unit, named, "survey_id:\n    database_precision: 'none'\n")
-    reconcile.ensure(unit)  # the id is back, and 'none' stood
-    reconcile.ensure(unit)  # seen with the survey named
-    edit(unit, f"survey_id: {place.id}\n    database_precision: 'none'\n", "survey_id:\n    database_precision: '2'\n")
-    reconcile.ensure(unit)
-    assert file_deployment(unit)["database_precision"] == "none"
-
-
-def test_a_reset_file_gets_the_precision_back_when_it_also_gets_the_point_back(unit):
-    named = named_with_precision(unit, "none")
-    reconcile.ensure(unit)
-    edit(unit, f"{FIXTURE_POINT}    heading_deg: 0\n    {named}", "lat:\n    lon:\n    heading_deg: 0\n    survey_id:\n"
-         "    database_precision: '2'\n")
+    con = unit.state.connect()
+    try:
+        con.execute("INSERT OR REPLACE INTO device (key, value) VALUES ('database_precision', '1')")
+        con.commit()
+    finally:
+        con.close()
+    edit(unit, f"survey_id: {place.id}\n", "survey_id:\n")
     assert reconcile.ensure(unit).followed == "restored"
     deployment = file_deployment(unit)
-    assert (deployment["lat"], deployment["lon"], deployment["database_precision"]) == (45.0, -122.0, "none")
-
-
-def test_a_reset_file_with_a_typo_in_its_coordinates_still_gets_the_precision_back(unit):
-    named = named_with_precision(unit, "1")
-    reconcile.ensure(unit)
-    edit(unit, f"{FIXTURE_POINT}    heading_deg: 0\n    {named}", "lat: nope\n    lon: -122.0\n    heading_deg: 0\n"
-         "    survey_id:\n    database_precision: '2'\n")
-    assert reconcile.ensure(unit).followed == "restored"
-    assert file_deployment(unit)["database_precision"] == "1"
-
-
-def test_a_hand_edit_of_the_precision_is_the_one_a_reset_gives_back(unit):
-    named = named_with_precision(unit, "1")
-    reconcile.ensure(unit)
-    place = Places(unit.state).in_use()
-    edit(unit, named, f"survey_id: {place.id}\n    database_precision: 'none'\n")
-    reconcile.ensure(unit)
-    edit(unit, f"survey_id: {place.id}\n    database_precision: 'none'\n", "survey_id:\n    database_precision: '2'\n")
-    reconcile.ensure(unit)
-    assert file_deployment(unit)["database_precision"] == "none"
-
-
-@pytest.mark.parametrize("bad", ["'NONE'", "'3'"])
-def test_a_precision_node_red_refuses_is_not_the_one_a_reset_gives_back(unit, bad):
-    named = named_with_precision(unit, "1")
-    reconcile.ensure(unit)
-    place = Places(unit.state).in_use()
-    edit(unit, named, f"survey_id: {place.id}\n    database_precision: {bad}\n")
-    reconcile.ensure(unit)
-    edit(unit, f"survey_id: {place.id}\n    database_precision: {bad}\n", "survey_id:\n    database_precision: '2'\n")
-    reconcile.ensure(unit)
-    assert file_deployment(unit)["database_precision"] == "1"
+    assert deployment["survey_id"] == place.id
+    assert "database_precision" not in deployment
 
 
 def test_a_reset_file_leaves_a_heading_the_operator_set(unit):

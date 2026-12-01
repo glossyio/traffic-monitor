@@ -15,7 +15,7 @@ from ruamel.yaml.error import CommentMark
 from ruamel.yaml.scalarstring import DoubleQuotedScalarString, SingleQuotedScalarString
 from ruamel.yaml.tokens import CommentToken
 
-from tm_control.adapters.yamlfile import ConcurrentEditError, RoundTripFile, back_up, put_after, read_text, write_atomic
+from tm_control.adapters.yamlfile import ConcurrentEditError, RoundTripFile, back_up, read_text, write_atomic
 from tm_control.core.secrets import FRIGATE_PLUS_API_KEY, PLATE_RECOGNIZER_LICENSE_KEY, PLATE_RECOGNIZER_TOKEN
 from tm_control.core.secrets import THINGSBOARD_ACCESS_TOKEN
 from tm_control.core.secrets import VALUE_RULES, is_valid_value
@@ -734,7 +734,7 @@ def _save_node_red(document, config_path, steps):
 
 def run_node_red(config_path, secrets_dir, dry_run=False):
     """The installer's pass over Node-RED's config.yml: move thingsboard.access_token and addons.plate_recognizer.token
-    to the secret files and delete keys left with no value, add deployment.database_precision, point the old
+    to the secret files and delete keys left with no value, remove deployment.database_precision, point the old
     placeholder ThingsBoard host at the maintainer's, and remove a sensor's own lat/lon. Return a process exit code.
 
     A secret file that already holds a value keeps it, and the key is deleted all the same (with a warning when the
@@ -1004,12 +1004,13 @@ def _run_node_red(config_path, secrets_dir, dry_run):
             steps.append((f"move {dotted} to the secrets file", f"moved {dotted} to the secrets file"))
         deletions.append((path, prune))
 
-    # The deployment keys (the Location page's): the stored precision, and the per-sensor coordinates. Nothing here
-    # opens state.sqlite: migrate runs as root, and a file it made in the service's state directory would break it.
+    # The deployment keys (the Location page's): the old stored precision, which Node-RED no longer reads and nothing
+    # adds, and the per-sensor coordinates. Nothing here opens state.sqlite: migrate runs as root, and a file it made
+    # in the service's state directory would break it.
     deployment = document.data.get("deployment") if isinstance(document.data, dict) else None
-    add_precision = isinstance(deployment, dict) and bool(deployment) and "database_precision" not in deployment
-    if add_precision:
-        steps.append(("add deployment.database_precision", "added deployment.database_precision"))
+    if isinstance(deployment, dict) and "database_precision" in deployment:
+        steps.append(("remove deployment.database_precision", "removed deployment.database_precision"))
+        deletions.append((("deployment", "database_precision"), False))
     placeholder_host = _placeholder_host_section(document.data)
     if placeholder_host is not None:
         steps.append(("rewrite thingsboard.host", "rewrote thingsboard.host"))
@@ -1035,11 +1036,6 @@ def _run_node_red(config_path, secrets_dir, dry_run):
             return 1
     for path, prune in deletions:
         _delete(document.data, path, prune)
-    if add_precision:
-        # After survey_id, as config.yml.j2 orders them; else after the heading, or after the bearing that Node-RED's
-        # start converts in its place.
-        after = next((key for key in ("survey_id", "heading_deg", "bearing") if key in deployment), None)
-        put_after(deployment, "database_precision", SingleQuotedScalarString("2"), after)  # the default, about 1 km
     if placeholder_host is not None:
         placeholder_host["host"] = _requoted(placeholder_host["host"], MAINTAINER_HOST)
     for path, own in sensor_coordinates:

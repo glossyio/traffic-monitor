@@ -221,7 +221,7 @@ def test_feeds_is_view_only_from_this_machine(address, admin_session, path, meth
         ("?files=-v", 400),
         ("?files=a%20b.json", 400),
         # A database copy's ticket that was never made, or has run out: no ticket is 404, as a missing file is
-        ("?files=tmdb-exact-" + "0" * 32, 404),
+        ("?files=tmdb-copy-" + "0" * 32, 404),
     ],
 )
 def test_data_export_errors_from_this_machine(address, admin_session, query, expected):
@@ -332,48 +332,43 @@ def test_data_export_copy_failure_is_an_http_error(host, expect, codedir, codeow
 
 
 def test_node_red_has_sqlite_for_the_database_copy(host):
-    """The database copy with exact locations is written with Node's own sqlite module, which settings.js hands the
-    flows as a global; the image's Node must have it."""
+    """A database copy's locations are written with Node's own sqlite module, which settings.js hands the flows as a
+    global; the image's Node must have it."""
     with host.sudo():
         result = host.run("podman exec node-red-tm node -e \"require('node:sqlite')\"")
     assert result.rc == 0, result.stderr.strip().splitlines()[-1:] or f"exit {result.rc}"
 
 
-def database_copy_answer(address, cookie):
-    """(HTTP status, the link as Redacted or None, the error's code or None) of POST /surveys/database-copy as this
-    session. It also makes a one-time link and a ticket on the device, which run out in ten minutes."""
-    answer = request_from_this_machine(address, f"{API}/surveys/database-copy", "POST", cookie)
+# The three kinds of copy the Download your data card asks for, and the file each one's archive holds
+COPY_KINDS = {"none": "tmdb-no-locations", "approximate": "tmdb-approximate-locations", "exact": "tmdb-exact-locations"}
+
+
+def sharing_download_answer(address, cookie, location, size=None):
+    """(HTTP status, the link as Redacted or None, the error's code or None) of POST /sharing/download for a copy with
+    this location (and, for approximate, this size) as this session. It also makes a one-time link and a ticket on the
+    device, which run out in ten minutes."""
+    body = {"location": location} if size is None else {"location": location, "size": size}
+    answer = request_from_this_machine(address, f"{API}/sharing/download", "POST", cookie, body)
     found = answer.json()
     found = found if isinstance(found, dict) else {}
     url = found.get("url")
     error = found.get("error")
     code = error.get("code") if isinstance(error, dict) else None
-    return answer.status, Redacted(url, "database copy link") if isinstance(url, str) else None, code
+    return answer.status, Redacted(url, "sharing download link") if isinstance(url, str) else None, code
 
 
-def test_database_copy_needs_an_admin(address, admin_session, viewer_session):
-    """A viewer can't start a database copy with exact locations (403). The admin gets a link to it, or, when no place
-    this device has been at has an exact location, a 409 that says so."""
-    refusal = admin_refusal(request_from_this_machine(address, f"{API}/surveys/database-copy", "POST", viewer_session))
-    assert refusal == (403, ADMIN_ONLY), f"POST {API}/surveys/database-copy with a viewer session (status, message)"
-    status, url, code = database_copy_answer(address, admin_session)
-    assert status in (200, 409), f"POST {API}/surveys/database-copy with the admin session answered HTTP {status}"
-    if status == 200:
-        assert url is not None and url.startswith("/storefiles?files=tmdb-exact-"), (
-            "the link from POST /surveys/database-copy doesn't start /storefiles?files=tmdb-exact-")
-    else:
-        assert code == "no_exact_locations", f"POST {API}/surveys/database-copy answered 409 with another error code"
-
-
-def download_to(address, cookie, url, path):
+def download_to(address, cookie, url, path, headers=None):
     """Fetch this link from this machine into the file at this path, a block at a time (a database can be gigabytes).
     Returns the HTTP status, or why there was none. Never raises for an HTTP or network error, and nothing it returns
-    holds the address, the cookie, or the link."""
+    holds the address, the cookie, or the link. Given a dict as `headers`, it fills it with the Content-Disposition
+    header the answer carried (the archive's name), when it had one."""
     request = urllib.request.Request(f"http://{address}{url}")
     request.add_header("Cookie", cookie)
     try:
         # The copy is made before the first byte, so the wait is the database's size
         with urllib.request.build_opener(NoRedirect).open(request, timeout=900) as response, open(path, "wb") as saved:
+            if headers is not None:
+                headers["Content-Disposition"] = response.headers.get("Content-Disposition") or ""
             while block := response.read(1 << 20):
                 saved.write(block)
             return response.status
@@ -383,56 +378,124 @@ def download_to(address, cookie, url, path):
         return f"no answer ({type(getattr(error, 'reason', error)).__name__})"
 
 
+# What a copy adds, by kind: its table, the column that says it is a location, and the view over deployment
+ADDED_BY_THE_COPY = {
+    "approximate": ("survey_approximate_location", "deployment_approximate", "approximate_lat"),
+    "exact": ("survey_exact_location", "deployment_exact", "exact_lat"),
+}
+ADDED_NAMES = [name for table, view, _ in ADDED_BY_THE_COPY.values() for name in (table, view)]
+
+
 def counts_in_the_copy(path):
-    """What the downloaded copy holds, as counts only: its integrity check, rows in survey_exact_location, rows of
-    deployment_exact with an exact latitude, and rows of deployment with a latitude and no location_precision."""
+    """What the downloaded copy holds, as counts only: its integrity check, the rows of deployment with a lat and with a
+    lat and no location_precision, which of the tables and views a copy adds it has, the rows of each added table
+    (and, for the approximate one, those with a radius_m above 0), and the rows of each added view with its lat."""
     with closing(sqlite3.connect(f"file:{path}?mode=ro", uri=True)) as copy:
-        return {
+        found = {
             "integrity_check": copy.execute("PRAGMA integrity_check").fetchone()[0],
-            "survey_exact_location": copy.execute("SELECT count(*) FROM survey_exact_location").fetchone()[0],
-            "deployment_exact with an exact_lat": copy.execute(
-                "SELECT count(*) FROM deployment_exact WHERE exact_lat IS NOT NULL").fetchone()[0],
+            "deployment with a lat": copy.execute(
+                "SELECT count(*) FROM deployment WHERE lat IS NOT NULL").fetchone()[0],
             "deployment with a lat and no location_precision": copy.execute(
                 "SELECT count(*) FROM deployment WHERE lat IS NOT NULL AND location_precision IS NULL").fetchone()[0],
+            "added": sorted(row[0] for row in copy.execute(
+                f"SELECT name FROM sqlite_master WHERE name IN ({', '.join('?' * len(ADDED_NAMES))})", ADDED_NAMES)),
         }
+        for table, view, column in ADDED_BY_THE_COPY.values():
+            if table in found["added"]:
+                found[table] = copy.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
+            if view in found["added"]:
+                found[view] = copy.execute(f"SELECT count(*) FROM {view} WHERE {column} IS NOT NULL").fetchone()[0]
+        if "survey_approximate_location" in found["added"]:
+            found["survey_approximate_location with a radius_m"] = copy.execute(
+                "SELECT count(*) FROM survey_approximate_location WHERE radius_m > 0").fetchone()[0]
+        return found
 
 
-def test_a_database_copy_holds_exact_locations_and_the_database_does_not(host, address, admin_session, expect,
-                                                                         codedir):
-    """The archive from POST /surveys/database-copy holds one file, tmdb-exact-locations.sqlite, which has the exact
-    locations of the places in survey_exact_location and deployment_exact, and a deployment table that still carries
-    its rounding. The device's own database never gets the table or the view, and no copy is left behind.
+@pytest.mark.parametrize("location, size", [("none", None), ("approximate", 4), ("approximate", 32), ("exact", None)],
+                         ids=["none", "approximate-4", "approximate-32", "exact"])
+def test_a_copy_holds_the_location_that_was_chosen(host, address, admin_session, expect, codedir, location, size):
+    """The archive from POST /sharing/download holds one file, named for the kind of copy, with the location that was
+    chosen: none, no lat in `deployment` and no added table; approximate, the table survey_approximate_location and
+    its view with a radius_m above 0 for each place, and, from size 32 up, a `deployment` table with no lat (it is
+    finer than the area); exact, survey_exact_location and deployment_exact, and a `deployment` table that still
+    carries its rounding. The device's own database never gets a table or a view, and keeps its rows' lat. No copy is
+    left behind. An added table must have a row only when the database's deployment table names a place: the writer
+    adds a place only when the copy's deployment rows name it, so a located place with no row (a unit with every
+    sensor off) has none.
 
-    Only counts are read and printed. The archive is fetched into a temporary folder here, removed afterwards.
+    Only counts are read and printed. The archive is fetched into a temporary folder here, removed afterwards, and
+    not above 500 MB.
     """
     require_pii_free(expect)
-    status, url, _ = database_copy_answer(address, admin_session)
-    if status == 409:
-        pytest.skip("no place this device has been at has an exact location (POST /surveys/database-copy answered 409)")
-    assert status == 200 and url is not None, f"POST {API}/surveys/database-copy answered HTTP {status}"
-    folder = tempfile.mkdtemp(prefix="tmdev-exact-copy-")
+    sharing = sharing_answer(address, admin_session)[1] or {}
+    download = sharing.get("download") or {}
+    places, bytes_ = download.get("exact_places"), download.get("database_bytes")
+    if not isinstance(bytes_, int) or bytes_ > 500 * 1024 * 1024:
+        pytest.skip("the database is over 500 MB or its size is unknown; the download isn't started by a test")
+    if location == "exact" and places == 0:
+        pytest.skip("no place this device has been at has a location (an exact copy answers 409)")
+    live_sql = "SELECT count(*) FROM deployment WHERE lat IS NOT NULL"
+    before = db_query(host, codedir, live_sql)[0][0]
+    named_sql = "SELECT count(DISTINCT survey_id) FROM deployment WHERE survey_id IS NOT NULL"
+    named = db_query(host, codedir, named_sql)[0][0]
+    status, url, _ = sharing_download_answer(address, admin_session, location, size)
+    assert status == 200 and url is not None, f"POST {API}/sharing/download for {location} answered HTTP {status}"
+    folder = tempfile.mkdtemp(prefix="tmdev-copy-")
     try:
         archive, unpacked = Path(folder, "copy.tar.gz"), Path(folder, "unpacked")
         unpacked.mkdir()
-        fetched = download_to(address, admin_session, url, archive)
+        sent = {}
+        fetched = download_to(address, admin_session, url, archive, sent)
         assert fetched == 200, f"fetching the database copy answered HTTP {fetched}"
+        wanted = COPY_KINDS[location]
+        assert sent["Content-Disposition"].endswith(f"_{wanted}.tar.gz\""), (
+            f"the archive's name doesn't end _{wanted}.tar.gz")
         with tarfile.open(archive) as packed:
             members = packed.getnames()
-            assert members == ["tmdb-exact-locations.sqlite"], (
-                f"the archive holds {len(members)} members, not just tmdb-exact-locations.sqlite")
+            assert members == [f"{wanted}.sqlite"], (
+                f"the archive holds {len(members)} members, not just {wanted}.sqlite")
             packed.extract(members[0], unpacked, filter="data")
         found = counts_in_the_copy(unpacked / members[0])
-        assert found["integrity_check"] == "ok", "the copy's PRAGMA integrity_check isn't ok"
-        assert found["survey_exact_location"] >= 1, "survey_exact_location in the copy has no rows"
-        assert found["deployment_exact with an exact_lat"] >= 1, "deployment_exact in the copy has no exact_lat row"
-        key = "deployment with a lat and no location_precision"
-        assert found[key] == 0, f"{found[key]} rows of the copy's deployment table have a lat and no location_precision"
     finally:
         shutil.rmtree(folder, ignore_errors=True)
-    # The device's own database never holds the table or the view, and the copy on the Pi is gone
-    holding = db_query(host, codedir, "SELECT count(*) FROM sqlite_master "
-                                      "WHERE name IN ('survey_exact_location', 'deployment_exact')")[0][0]
-    assert holding == 0, f"the device's tmdb.sqlite holds {holding} of survey_exact_location and deployment_exact"
+    after = db_query(host, codedir, live_sql)[0][0]
+    assert found["integrity_check"] == "ok", "the copy's PRAGMA integrity_check isn't ok"
+    adds = [] if location == "none" else list(ADDED_BY_THE_COPY[location][:2])
+    assert found["added"] == sorted(adds), f"the copy adds {found['added']}, not {sorted(adds)}"
+    emptied = location == "none" or size == 32
+    if emptied:
+        assert found["deployment with a lat"] == 0, (
+            f"{found['deployment with a lat']} rows of the copy's deployment table have a lat")
+    else:
+        # The rows as stored: the live count from just before the download, to just after it, which a deployment
+        # that starts meanwhile can raise
+        assert before <= found["deployment with a lat"] <= after, (
+            f"rows of the copy's deployment table with a lat: {found['deployment with a lat']}, "
+            f"the database's: {before} before the download and {after} after it")
+    if location == "approximate":
+        rows = found["survey_approximate_location"]
+        assert (1 if places and named else 0) <= rows <= places, (
+            f"survey_approximate_location has {rows} rows for {places} places with a location "
+            f"and {named} places the deployment table names")
+        with_radius = found["survey_approximate_location with a radius_m"]
+        assert with_radius == rows, f"{rows - with_radius} rows of survey_approximate_location have no radius_m above 0"
+        assert (found["deployment_approximate"] >= 1) == (rows >= 1), (
+            "deployment_approximate has an approximate_lat row only when survey_approximate_location has rows")
+    if location == "exact":
+        rows = found["survey_exact_location"]
+        assert (1 if named else 0) <= rows <= places, (
+            f"survey_exact_location has {rows} rows for {places} places with a location "
+            f"and {named} places the deployment table names")
+        assert (found["deployment_exact"] >= 1) == (rows >= 1), (
+            "deployment_exact has an exact_lat row only when survey_exact_location has rows")
+        key = "deployment with a lat and no location_precision"
+        assert found[key] == 0, f"{found[key]} rows of the copy's deployment table have a lat and no location_precision"
+    # The device's own database never holds a table or a view a copy adds, nor loses a lat, and the copy on the Pi is
+    # gone
+    holding = db_query(host, codedir, "SELECT count(*) FROM sqlite_master WHERE name IN "
+                                      f"({', '.join(repr(name) for name in ADDED_NAMES)})")[0][0]
+    assert holding == 0, f"the device's tmdb.sqlite holds {holding} of the tables and views a copy adds"
+    assert after >= before, f"the device's deployment table has {after} rows with a lat, after {before} before"
     # The copy is removed when the download ends, which can be a moment after the last byte reaches this machine
     for _ in range(10):
         with host.sudo():
@@ -1588,15 +1651,15 @@ def test_the_open_deployments_carry_the_aim_keys(host, expect, node_red_config):
 TM_INTERNAL_WRITES = [
     "http://127.0.0.1:1880/tm-internal/surveys/3f9a1c2e-si/location",
     "http://127.0.0.1:1880/tm-internal/deployments/1-00000000-d/heading",
-    "http://127.0.0.1:1880/tm-internal/database/exact-copy",
+    "http://127.0.0.1:1880/tm-internal/database/copy",
 ]
 
 
 @pytest.mark.parametrize("url", TM_INTERNAL_WRITES, ids=[url.rsplit("/tm-internal/", 1)[1] for url in TM_INTERNAL_WRITES])
 def test_tm_internal_writes_need_the_token_on_the_pi(host, url):
-    """On the Pi, the internal endpoints that correct a place's location, a deployment's heading, and hold the exact
-    locations for a database copy answer 401 to a POST without the token or with a wrong one, before they read the body.
-    No token is read, so this runs on every unit."""
+    """On the Pi, the internal endpoints that correct a place's location, a deployment's heading, and hold the request
+    for a database copy (its location and the places' points) answer 401 to a POST without the token or with a wrong
+    one, before they read the body. No token is read, so this runs on every unit."""
     refused = (tm_internal_answer(host, url=url, body={})[0], tm_internal_answer(host, "tmdev-wrong-token", url, {})[0])
     assert refused == ("401", "401"), f"without a token and with a wrong one, POST {url} answered {refused}"
 
@@ -1658,14 +1721,14 @@ def test_diagnostics_has_no_secret_value(host, address, expect, codedir, admin_s
 
 
 # The diagnostics through the proxy with the admin session, then: how many lines hold the file name of a database copy
-# with exact locations with a ticket after it, and how many hold that name with the ticket replaced. The cookie is on
+# with a ticket after it, and how many hold that name with the ticket replaced. The cookie is on
 # curl's command line, as in DIAGNOSTICS_COUNTS.
 COPY_TICKET_COUNTS = """\
 diag=$(mktemp) || exit 3
 trap 'rm -f "$diag"' EXIT
 curl -sf --max-time 90 -H {host_header} -H {cookie_header} -o "$diag" http://localhost{path} || exit 3
-grep -c -E 'tmdb-exact-[0-9a-f]{{32}}' "$diag"
-grep -c -F 'tmdb-exact-<redacted>' "$diag"
+grep -c -E 'tmdb-copy-[0-9a-f]{{32}}' "$diag"
+grep -c -F 'tmdb-copy-<redacted>' "$diag"
 exit 0"""
 
 
@@ -1679,10 +1742,10 @@ def copy_ticket_counts(host, address, cookie):
 
 
 def test_diagnostics_hides_a_database_copy_ticket(host, address, admin_session):
-    """nginx's log holds the ticket in the file name of a database copy with exact locations, and the diagnostics quote
-    that log with the ticket replaced. The request here is for a ticket that was never made (32 zeros, a 404), so no
-    copy is made and no list of places is involved. Counted on the Pi."""
-    path = "/storefiles?files=tmdb-exact-" + "0" * 32
+    """nginx's log holds the ticket in the file name of a database copy, whatever location it carries, and the
+    diagnostics quote that log with the ticket replaced. The request here is for a ticket that was never made (32
+    zeros, a 404), so no copy is made and no list of places is involved. Counted on the Pi."""
+    path = "/storefiles?files=tmdb-copy-" + "0" * 32
     status = status_from_this_machine(address, path, cookie=admin_session)
     assert status == 404, f"a database copy link whose ticket was never made answered {status}"
     rc, lines = copy_ticket_counts(host, address, admin_session)
@@ -1856,7 +1919,28 @@ def test_surveys_needs_an_admin(address, admin_session, viewer_session):
     assert state.get("reconcile") == "done", f"GET {API}/surveys: reconcile is {state.get('reconcile')!r}, not 'done'"
     assert len(in_use) == 1 and state.get("in_use") == in_use[0], (
         f"GET {API}/surveys: in_use is {state.get('in_use')!r} and the places in use are {in_use}")
-    assert state.get("precision") in ("none", "1", "2"), f"GET {API}/surveys: precision is {state.get('precision')!r}"
+    assert "precision" not in state, f"GET {API}/surveys still has a precision"
+
+
+def test_the_precision_routes_are_gone(address, admin_session):
+    """The Location page has no Precision setting: nothing is registered at PUT /surveys/precision (the path falls to
+    /surveys/{survey_id}, which takes no PUT) and the database copy's old route is gone too, so neither answers 2xx.
+    Only statuses are kept."""
+    stale = [("PUT", f"{API}/surveys/precision", {"precision": "none"}), ("POST", f"{API}/surveys/database-copy", {})]
+    found = [(method, path.removeprefix(API),
+              request_from_this_machine(address, path, method, admin_session, body).status)
+             for method, path, body in stale]
+    assert all(status in (404, 405) for _, _, status in found), f"routes that are still there: {found}"
+
+
+def test_node_red_has_no_precision_route_on_the_pi(host, expect):
+    """On the Pi, with the token, Node-RED's POST /tm-internal/deployments/precision answers 404: the flows no longer
+    take a precision. The body holds none, so a route that was still there would change nothing."""
+    if not expect["pii_free"]:
+        pytest.skip("reads a device secret; set tm_expect.pii_free: true (bench units only)")
+    url = "http://127.0.0.1:1880/tm-internal/deployments/precision"
+    status = tm_internal_answer(host, tm_internal_token(host), url, {})[0]
+    assert status == "404", f"with the token, POST /tm-internal/deployments/precision answered {status}"
 
 
 def test_a_places_time_zone_needs_an_admin(address, admin_session, viewer_session):
@@ -2005,18 +2089,19 @@ def test_surveys_name_the_roles_map_sources(address, admin_session):
 
 
 def test_in_use_place_matches_config_yml(address, admin_session, usable_host, expect, codedir):
-    """The place in use and the precision the Location page shows are the ones config.yml holds. Precision is a string
-    there ('none', '1' or '2'), though an old file may have it as a number, and a missing one means '2'; any other
-    value, 'NONE' included, is invalid and the flows and tm-control fall back to '2'. GET /surveys reconciles the file
-    (it can write the in-use place into it), so config.yml is read after it, not from the module's earlier read."""
+    """The place in use the Location page shows is the one config.yml holds, and config.yml has no database_precision:
+    the database stores one precision, and tm-control migrate removed the key the installer used to render. GET
+    /surveys reconciles the file (it can write the in-use place into it), so config.yml is read after it, not from the
+    module's earlier read."""
     require_pii_free(expect)
     state = places_state(address, admin_session)
     config = yaml.safe_load(read_root_file(usable_host, f"{codedir}/node-red-tm/config/config.yml"))
     deployment = config.get("deployment") or {}
-    precision = deployment.get("database_precision")
-    wanted = (str(deployment.get("survey_id") or "").lower() or None, "2" if precision is None else str(precision))
-    found = (state.get("in_use"), state.get("precision"))
-    assert found == wanted, f"(place in use, precision) from GET {API}/surveys and from config.yml: {found} and {wanted}"
+    wanted = str(deployment.get("survey_id") or "").lower() or None
+    assert state.get("in_use") == wanted, (
+        f"the place in use from GET {API}/surveys and from config.yml: {state.get('in_use')} and {wanted}")
+    assert "database_precision" not in deployment, (
+        "config.yml still has deployment.database_precision, which nothing reads")
 
 
 def sharing_answer(address, cookie, method="GET", path="", body=None):
@@ -2061,21 +2146,28 @@ def test_sharing_is_readable_by_a_viewer_and_writable_by_an_admin_only(address, 
         f"{before} and {sharing_snapshot(after_state)}")
 
 
-SHARING_DOWNLOAD_LINK = "/storefiles?files=/db/tmdb.sqlite&tm_token="
+SHARING_DOWNLOAD_LINK = "/storefiles?files=tmdb-copy-"
+APPROXIMATE_SIZES = [1, 2, 4, 8, 32]
 
 
 def test_the_sharing_download_is_for_admins(address, admin_session, viewer_session):
-    """The Download your data card is for admins. A viewer's GET /sharing has download null and their POST
-    /sharing/download is refused with require_admin's 403. The admin's GET gives the database's size and a whole count
-    of places with an exact location, and their POST a one-time link to the whole database (held as Redacted)."""
+    """The Download your data card is for admins. A viewer's GET /sharing has download null, and their POST
+    /sharing/download and GET /sharing/download/preview are refused with require_admin's 403 (the body is a valid
+    one, so were the refusal to regress nothing but the link would be made). The admin's GET gives the database's size,
+    a whole count of places with a location, and the five sizes' widths in whole metres, growing, or none when no place
+    has a location; their POST gives a one-time link to a copy (held as Redacted), and the preview its rows."""
     viewer_status, viewer_state = sharing_answer(address, viewer_session)
     assert viewer_status == 200 and viewer_state is not None, (
         f"GET {API}/sharing with a viewer session: HTTP {viewer_status}")
     assert "download" in viewer_state and viewer_state["download"] is None, (
         f"a viewer's GET {API}/sharing: download is {'missing' if 'download' not in viewer_state else 'not null'}")
-    refused = request_from_this_machine(address, f"{API}/sharing/download", "POST", viewer_session, {})
+    refused = request_from_this_machine(address, f"{API}/sharing/download", "POST", viewer_session,
+                                        {"location": "none"})
     assert admin_refusal(refused) == (403, ADMIN_ONLY), (
         f"POST {API}/sharing/download with a viewer session (status, message)")
+    refused = request_from_this_machine(address, f"{API}/sharing/download/preview?location=none", cookie=viewer_session)
+    assert admin_refusal(refused) == (403, ADMIN_ONLY), (
+        f"GET {API}/sharing/download/preview with a viewer session (status, message)")
 
     admin_status, admin_state = sharing_answer(address, admin_session)
     assert admin_status == 200 and admin_state is not None, (
@@ -2087,33 +2179,44 @@ def test_the_sharing_download_is_for_admins(address, admin_session, viewer_sessi
         f"download.database_bytes is {type(size).__name__}, not a whole number above 0")
     assert isinstance(places, int) and not isinstance(places, bool) and places >= 0, (
         f"download.exact_places is {type(places).__name__}, not a whole number from 0 up")
+    areas = download.get("areas")
+    assert isinstance(areas, list), f"download.areas is {type(areas).__name__}, not a list"
+    if places == 0:
+        assert areas == [], f"download.areas has {len(areas)} sizes for a device with no place that has a location"
+    else:
+        sizes = [one.get("size") if isinstance(one, dict) else None for one in areas]
+        widths = [one.get("across_m") if isinstance(one, dict) else None for one in areas]
+        assert sizes == APPROXIMATE_SIZES, f"download.areas holds the sizes {sizes}, not {APPROXIMATE_SIZES}"
+        assert all(isinstance(width, int) and not isinstance(width, bool) and width > 0 for width in widths), (
+            "a width in download.areas isn't a whole number of metres above 0")
+        assert widths == sorted(set(widths)), "the widths in download.areas don't grow with the size"
 
-    answer = request_from_this_machine(address, f"{API}/sharing/download", "POST", admin_session, {})
-    found = answer.json() if answer.status == 200 else None
-    link = Redacted(found["url"], "sharing download link") if isinstance(found, dict) and isinstance(
-        found.get("url"), str) else None
-    del found
-    assert link is not None, f"POST {API}/sharing/download with the admin session answered HTTP {answer.status}"
+    status, link, _ = sharing_download_answer(address, admin_session, "approximate")
+    assert link is not None, f"POST {API}/sharing/download with the admin session answered HTTP {status}"
     assert link.startswith(SHARING_DOWNLOAD_LINK), f"the link doesn't start {SHARING_DOWNLOAD_LINK}"
+    preview = request_from_this_machine(address, f"{API}/sharing/download/preview?location=approximate&size=8",
+                                        cookie=admin_session)
+    found = preview.json() if preview.status == 200 else None
+    tables = found.get("tables") if isinstance(found, dict) else None
+    del found
+    assert isinstance(tables, list) and tables, (
+        f"GET {API}/sharing/download/preview with the admin session answered HTTP {preview.status}, not its tables")
 
 
 def sharing_download_link(address, admin_session):
-    """A one-time link from POST /sharing/download (Redacted, so no failure prints it), or a failure."""
-    answer = request_from_this_machine(address, f"{API}/sharing/download", "POST", admin_session, {})
-    found = answer.json() if answer.status == 200 else None
-    url = Redacted(found["url"], "sharing download link") if isinstance(found, dict) and isinstance(
-        found.get("url"), str) else None
-    del found
+    """A one-time link from POST /sharing/download for a copy with an approximate location (Redacted, so no failure
+    prints it), or a failure."""
+    status, url, _ = sharing_download_answer(address, admin_session, "approximate")
     assert url is not None and url.startswith(SHARING_DOWNLOAD_LINK), (
-        f"POST {API}/sharing/download answered HTTP {answer.status}")
+        f"POST {API}/sharing/download answered HTTP {status}")
     return url
 
 
 def test_a_sharing_download_link_works_once_without_the_cookie(host, address, admin_session, expect):
     """Android's sign-in window hands the Sharing page's download to a helper that sends no cookie; the link lets it in
-    once, from the address it was made for. The first use downloads the whole database (skipped above 500 MB),
-    unpacked here only to count its members; a second use is sent to the login with no token in it. A link used from
-    another address is refused and spent, so that check starts no copy."""
+    once, from the address it was made for. The first use downloads a copy of the database with an approximate
+    location (skipped above 500 MB), unpacked here only to count its members; a second use is sent to the login with
+    no token in it. A link used from another address is refused and spent, so that check starts no copy."""
     require_pii_free(expect)
     state = sharing_answer(address, admin_session)[1] or {}
     size = (state.get("download") or {}).get("database_bytes")
@@ -2128,7 +2231,8 @@ def test_a_sharing_download_link_works_once_without_the_cookie(host, address, ad
         assert fetched == 200, f"the link's first use without a cookie answered HTTP {fetched}"
         with tarfile.open(archive) as packed:
             members = packed.getnames()
-        assert members == ["tmdb.sqlite"], f"the download holds {len(members)} members, not just tmdb.sqlite"
+        wanted = f"{COPY_KINDS['approximate']}.sqlite"
+        assert members == [wanted], f"the download holds {len(members)} members, not just {wanted}"
     finally:
         shutil.rmtree(folder, ignore_errors=True)
     again = request_from_this_machine(address, url)

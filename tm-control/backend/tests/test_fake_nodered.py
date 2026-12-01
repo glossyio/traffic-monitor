@@ -2,6 +2,7 @@
 config.yml and compares it as the flows' "deployment engine" does, and its endpoints for a mounting answer, and refuse,
 as the real ones do."""
 
+import copy
 import time
 
 import pytest
@@ -432,6 +433,32 @@ def test_the_report_has_the_database_size(fake):
     assert list(report)[:3] == ["status", "schema_version", "database_bytes"]
 
 
+def test_the_report_names_the_survey_and_no_precision(fake):
+    assert fake.report()["deployment"] == {"survey_id": SURVEY}
+    assert not hasattr(fake, "set_precision")
+
+
+def test_new_rows_are_stored_at_two_places(tmp_path):
+    target = tmp_path / "config.yml"
+    target.write_text(CONFIG.replace("lat: 45.0\n    lon: -122.0", "lat: 45.52252\n    lon: -122.6912"))
+    row = open_rows(FakeNodeRed(target))[0]
+    assert (row["lat"], row["lon"], row["location_precision"]) == (45.52, -122.69, 2)
+
+
+def test_a_place_with_no_location_starts_rows_with_none(tmp_path):
+    target = tmp_path / "config.yml"
+    target.write_text(CONFIG.replace("lat: 45.0\n    lon: -122.0", "lat:\n    lon:"))
+    row = open_rows(FakeNodeRed(target))[0]
+    assert (row["lat"], row["lon"], row["location_precision"]) == (None, None, None)
+
+
+def test_a_database_precision_key_changes_no_row(tmp_path):
+    target = tmp_path / "config.yml"
+    target.write_text(CONFIG.replace("    survey_id:", "    database_precision: 'none'\n    survey_id:"))
+    row = open_rows(FakeNodeRed(target))[0]
+    assert (row["lat"], row["lon"], row["location_precision"]) == (45.0, -122.0, 2)
+
+
 # The place's time zone
 
 NEW_YORK, TOKYO, BERLIN = "America/New_York", "Asia/Tokyo", "Europe/Berlin"
@@ -528,6 +555,47 @@ def test_fake_set_timezone_refuses_what_the_flows_refuse(fake, survey_id, zone):
         fake.set_timezone(survey_id, zone)
     assert (raised.value.code, raised.value.status) == ("bad_request", 400)
     assert [row["timezone"] for row in fake.rows] == before
+
+
+# The request for a database copy
+
+TICKET = "0123456789abcdef0123456789abcdef"
+PLACE = {"survey_id": SURVEY, "lat": 45.5225, "lon": -122.6925, "radius_m": 340}
+REQUEST = {"location": "approximate", "rounded_rows": True, "places": [PLACE]}
+
+
+def test_the_fake_keeps_a_copys_request_under_its_ticket(fake):
+    assert fake.copies == {}
+    request = copy.deepcopy(REQUEST)
+    fake.keep_copy(TICKET, request)
+    assert fake.copies == {TICKET: REQUEST}
+    request["places"][0]["lat"] = 1.0  # what the caller holds is not what the fake keeps
+    assert fake.copies[TICKET] == REQUEST
+
+
+@pytest.mark.parametrize("ticket, request_", [
+    ("ABCDEF0123456789abcdef0123456789", REQUEST),
+    (TICKET[:-1], REQUEST),
+    (TICKET, {**REQUEST, "location": "rounded"}),
+    (TICKET, {**REQUEST, "rounded_rows": "true"}),
+    (TICKET, {"location": "exact", "rounded_rows": False, "places": [PLACE]}),
+    (TICKET, {**REQUEST, "places": [{**PLACE, "radius_m": 5001}]}),
+    (TICKET, {**REQUEST, "places": [{**PLACE, "radius_m": 340.5}]}),
+    (TICKET, {**REQUEST, "places": [{**PLACE, "radius_m": True}]}),
+    (TICKET, {"location": "none", "rounded_rows": False, "places": [PLACE]}),
+])
+def test_the_fake_refuses_a_request_the_flows_refuse(fake, ticket, request_):
+    with pytest.raises(NodeRedError) as raised:
+        fake.keep_copy(ticket, request_)
+    assert (raised.value.code, raised.value.status) == ("bad_request", 400)
+    assert fake.copies == {}
+    assert "45.5225" not in str(raised.value) and TICKET not in str(raised.value)
+
+
+def test_the_fake_accepts_a_whole_number_sent_as_a_float(fake):
+    """JavaScript can't tell 340.0 from 340, so the flows take it."""
+    fake.keep_copy(TICKET, {**REQUEST, "places": [{**PLACE, "radius_m": 340.0}]})
+    assert TICKET in fake.copies
 
 
 def _body(**cameras):

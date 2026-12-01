@@ -425,7 +425,6 @@ export const SHARING_STATE: SharingState = {
   notice_current: false,
   review_needed: false,
   has_location: true,
-  precision: '1',
   writable: true,
   server: { state: 'off', at: null },
   download: null,
@@ -435,9 +434,37 @@ export function sharingState(changes: Partial<SharingState> = {}): SharingState 
   return { ...SHARING_STATE, ...changes }
 }
 
-// What an admin's Sharing state says about the download card: the database's size in bytes (700 MB) and the places with
-// an exact location
-export const DOWNLOAD_FACTS: NonNullable<SharingState['download']> = { database_bytes: 734003200, exact_places: 2, pictures: 0 }
+// What an admin's Sharing state says about the download card: the database's size in bytes (700 MB), the places with
+// a location, and the five area sizes' widths in metres at 45.0 degrees
+export const DOWNLOAD_FACTS: NonNullable<SharingState['download']> = {
+  database_bytes: 734003200,
+  exact_places: 2,
+  pictures: 0,
+  areas: [
+    { size: 1, across_m: 172 },
+    { size: 2, across_m: 342 },
+    { size: 4, across_m: 682 },
+    { size: 8, across_m: 1364 },
+    { size: 32, across_m: 5454 },
+  ],
+}
+
+// What GET /sharing/download/preview answers for an approximate copy at size 4 of one place at 45.52252, -122.6912
+export const COPY_PREVIEW: components['schemas']['CopyPreview'] = {
+  tables: [
+    {
+      name: 'deployment',
+      columns: ['survey_id', 'lat', 'lon', 'location_precision'],
+      rows: [['0a1b2c3d-si', 45.52, -122.69, 2]],
+    },
+    {
+      name: 'survey_approximate_location',
+      columns: ['survey_id', 'lat', 'lon', 'radius_m'],
+      rows: [['0a1b2c3d-si', 45.5225, -122.6925, 340]],
+    },
+  ],
+  more_places: 0,
+}
 
 // A device sharing data with the maintainer's server under the current notice, with the token set
 export const SHARING_ON: SharingState = sharingState({

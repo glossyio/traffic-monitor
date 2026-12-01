@@ -22,7 +22,17 @@ from tm_control.modules.setup_history import snapshot  # noqa: E402  (needs tm-c
 from tm_control.modules.location import mounting  # noqa: E402
 from tm_control.modules.location.coordinates import read_heading  # noqa: E402
 from tm_control.modules.location.zones import read_zone  # noqa: E402
-from tm_control.modules.sharing.download import DATABASE_FILES  # noqa: E402
+from tm_control.adapters.nodered import NodeRedError  # noqa: E402
+from tm_control.fake import FakeNodeRed  # noqa: E402
+from tm_control.modules.location.places import Survey  # noqa: E402
+from tm_control.modules.sharing.download import (  # noqa: E402
+    APPROXIMATE_TABLE,
+    EXACT_TABLE,
+    copy_request,
+    preview,
+    shown,
+    stored_rows,
+)
 
 FLOWS = Path(__file__).resolve().parents[2] / "container" / "node-red-tm" / "data" / "flows.json"
 needs_node = needs("node")
@@ -55,17 +65,7 @@ def test_database_download_tars_a_copy():
     assert (copy["type"], copy["sqlquery"], copy["mydb"]) == ("sqlite", "msg.topic", "2f60c1ab30a6fc8f")
     assert "VACUUM INTO" in one("copy database first?")["func"]
     assert set(one("catch database copy")["scope"]) == {copy["id"], one("copy database first?")["id"],
-                                                        one("write exact locations into the copy")["id"]}
-
-
-def test_the_control_app_names_the_database_as_the_download_flow_does():
-    """The plain database download's link is for the name "Validate filenames, setup tar" takes for the whole database,
-    and that name is the file the status reports the size of."""
-    flows = json.loads(FLOWS.read_text())
-    [validate] = [node for node in flows if node.get("name") == "Validate filenames, setup tar"]
-    assert f'files == "{DATABASE_FILES}"' in validate["func"]
-    env = (FLOWS.parents[1] / "node-red-tm.env.j2").read_text().splitlines()
-    assert f"TM_DATABASE_PATH_TMDB={DATABASE_FILES}" in env
+                                                        one("write locations into the copy")["id"]}
 
 
 def test_download_names_cannot_become_tar_options():
@@ -127,7 +127,7 @@ def test_cancel_stops_a_database_download_during_the_copy():
     stop = by_name["stop if cancelled"]
     assert by_name["copy database for download"]["wires"] == [[stop["id"]]]
     assert stop["outputs"] == 2
-    assert stop["wires"][0] == [by_name["write exact locations into the copy"]["id"]]
+    assert stop["wires"][0] == [by_name["write locations into the copy"]["id"]]
     assert set(stop["wires"][1]) == {"8a12d83e700bcaa6", "9297900926075b54"}
     assert '(flow.get("downloadCancelCount") || 0) !== msg.cancelCountAtCopy' in stop["func"]
     assert "Date.now()" not in stop["func"]
@@ -201,8 +201,9 @@ SPACE_CHECK = textwrap.dedent(r"""
 
 
 @needs_node
-@pytest.mark.parametrize("name", ["tmdb.sqlite", "tmdb-exact-locations.sqlite"])
-def test_free_space_counts_an_earlier_copy_under_either_name(name):
+@pytest.mark.parametrize("name", ["tmdb.sqlite", "tmdb-no-locations.sqlite", "tmdb-approximate-locations.sqlite",
+                                  "tmdb-exact-locations.sqlite"])
+def test_free_space_counts_an_earlier_copy_under_any_name(name):
     """One earlier 3 GB copy is fully written and still streaming, and 4 GB is free: enough for this copy."""
     by_name, _ = _download_nodes()
     result = subprocess.run(["node", "-e", SPACE_CHECK], capture_output=True, text=True, timeout=30,
@@ -212,12 +213,15 @@ def test_free_space_counts_an_earlier_copy_under_either_name(name):
 
 
 @needs_node
-def test_starting_the_flows_drops_the_exact_location_lists():
+def test_starting_the_flows_drops_the_copy_requests():
+    """A ticket from before the flows restarted makes no copy: the requests kept under tickets and those claimed for
+    copies are dropped at start."""
     by_name, _ = _download_nodes()
     cleanup = by_name["remove database copies left by a restart"]
-    result = run_functions([(cleanup, {})], flow={"exactCopyPlaces": {"/db/snapshot/x1": [PLACE]}},
-                           context={"exact_copies": {TICKET: {"places": [PLACE], "expires": time.time() * 1000 + 60000}}})
-    assert result["flow"]["exactCopyPlaces"] == {} and result["global"]["exact_copies"] == {}
+    claimed = {"location": "exact", "rounded_rows": True, "places": [PLACE]}
+    result = run_functions([(cleanup, {})], flow={"copyRequests": {"/db/snapshot/x1": claimed}},
+                           context={"database_copies": {TICKET: held_request()}})
+    assert result["flow"]["copyRequests"] == {} and result["global"]["database_copies"] == {}
     assert "45.52252" not in json.dumps(result["results"])
 
 
@@ -315,7 +319,7 @@ for (const step of input.steps) {
     const keys = payload !== null && typeof payload === "object" && !Array.isArray(payload) ? Object.keys(payload) : null;
     results.push({ result: result === undefined ? null : result, logged, keys });
 }
-// Ends the process itself once the output is written: a function's pending timer (the exact-copy list's ten
+// Ends the process itself once the output is written: a function's pending timer (a database copy request's ten
 // minutes) must not hold a test for as long as the timer.
 process.stdout.write(JSON.stringify({ results, global: store, flow: flowStore }), () => process.exit(0));
 """
@@ -542,20 +546,13 @@ def test_no_flow_reads_a_secret_from_config():
 
 @needs_node
 @pytest.mark.parametrize("given, expected, errors", [
-    ({}, {"survey_id": None, "database_precision": "2"}, set()),
-    ({"survey_id": "3f9a1c2e-si", "database_precision": "2"},
-     {"survey_id": "3f9a1c2e-si", "database_precision": "2"}, set()),
-    ({"survey_id": "3F9A1C2E-si"}, {"survey_id": "3f9a1c2e-si", "database_precision": "2"}, set()),
-    ({"survey_id": "home"}, {"survey_id": None, "database_precision": "2"}, {"deployment.survey_id"}),
-    ({"database_precision": "3"}, {"survey_id": None, "database_precision": "2"}, {"deployment.database_precision"}),
-    ({"database_precision": 1}, {"survey_id": None, "database_precision": "1"}, set()),
-    ({"database_precision": "none"}, {"survey_id": None, "database_precision": "none"}, set()),
-    ({"database_precision": None}, {"survey_id": None, "database_precision": "2"}, set()),
-], ids=["defaults", "both-set", "case-folded", "not-a-survey-id", "precision-3", "precision-yaml-number",
-        "precision-none", "precision-blank"])
+    ({}, {"survey_id": None}, set()),
+    ({"survey_id": "3f9a1c2e-si"}, {"survey_id": "3f9a1c2e-si"}, set()),
+    ({"survey_id": "3F9A1C2E-si"}, {"survey_id": "3f9a1c2e-si"}, set()),
+    ({"survey_id": "home"}, {"survey_id": None}, {"deployment.survey_id"}),
+], ids=["defaults", "set", "case-folded", "not-a-survey-id"])
 def test_init_config_defaults_survey_keys(given, expected, errors):
-    """survey_id is a valid id or null, and database_precision is none, 1, or 2 (missing or invalid: the default, 2);
-    a bad value is logged and dropped."""
+    """survey_id is a valid id or null; a bad value is logged and dropped."""
     config = new_device_config()
     config["deployment"].update(given)
     defaults = named(json.loads(FLOWS.read_text()), "init config defaults")
@@ -564,7 +561,19 @@ def test_init_config_defaults_survey_keys(given, expected, errors):
     assert {key: deployment[key] for key in expected} == expected
     logged = [text for level, text, _ in step["logged"] if level == "error"]
     assert {text.split()[3] for text in logged} == errors
-    assert all(text.endswith("using '2'") for text in logged if "database_precision" in text)
+
+
+@needs_node
+@pytest.mark.parametrize("value", ["none", "1", "x", 7], ids=["none", "one", "text", "number"])
+def test_init_config_ignores_database_precision(value):
+    """A database_precision key left in config.yml (by an old install or a hand edit) is dropped and logged nowhere:
+    the database stores two decimals whatever it says."""
+    config = new_device_config()
+    config["deployment"]["database_precision"] = value
+    defaults = named(json.loads(FLOWS.read_text()), "init config defaults")
+    [step] = run_functions([(defaults, {"payload": config})])["results"]
+    assert "database_precision" not in step["result"]["payload"]["deployment"]
+    assert step["logged"] == []
 
 
 @needs_node
@@ -1280,10 +1289,14 @@ def test_the_setup_node_sends_the_commands_between_the_clock_and_power_on():
 
 
 def test_config_template_has_the_survey_keys():
-    """A new device starts with no survey and two decimal places stored; the Location page sets survey_id later."""
+    """A new device starts with no survey; the Location page sets survey_id later."""
     deployment = new_device_config()["deployment"]
-    assert deployment["database_precision"] == "2"
     assert "survey_id" in deployment and deployment["survey_id"] is None
+
+
+def test_the_config_template_has_no_precision():
+    assert "database_precision" not in (FLOWS.parent.parent / "config" / "config.yml.j2").read_text()
+    assert "database_precision" not in new_device_config()["deployment"]
 
 
 def test_schema_version_is_recorded():
@@ -1404,7 +1417,7 @@ def test_radars_report_config_port_and_last_reading():
     def port(serial_id, text):
         return (port_status, {"status": {"text": text, "source": {"id": serial_id, "type": "serial in"}}})
 
-    config = {"deployment": {"survey_id": None, "database_precision": "1", "lat": 0.0, "lon": 0.0, "heading_deg": 0},
+    config = {"deployment": {"survey_id": None, "lat": 0.0, "lon": 0.0, "heading_deg": 0},
               "sensors": {"radars": {"TM_RADAR_SERIAL_PORT_00": {"enabled": True},
                                      "TM_RADAR_SERIAL_PORT_01": {"enabled": False}}}}
     out = run_functions([
@@ -1417,7 +1430,7 @@ def test_radars_report_config_port_and_last_reading():
         status_step(),
     ], context={"config": config})
     body = out["results"][-1]["result"]["payload"]
-    assert body["deployment"] == {"survey_id": None, "database_precision": "1"}
+    assert body["deployment"] == {"survey_id": None}
     radars = body["radars"]
     assert sorted(radars) == RADAR_NAMES
     assert radars["TM_RADAR_SERIAL_PORT_00"]["enabled"] is True
@@ -1491,7 +1504,7 @@ def test_a_radar_removed_from_the_config_is_no_longer_enabled():
     flows = json.loads(FLOWS.read_text())
     loaded = named(flows, "tm-internal: config loaded")
     before = {"sensors": {"radars": {"TM_RADAR_SERIAL_PORT_00": {"enabled": True}}}}
-    after = {"deployment": {"survey_id": None, "database_precision": "none", "lat": None, "lon": None,
+    after = {"deployment": {"survey_id": None, "lat": None, "lon": None,
                             "heading_deg": None},
              "sensors": {"radars": {}}}
     out = run_functions([(loaded, {}), status_step()], context={"config": before})
@@ -1499,21 +1512,21 @@ def test_a_radar_removed_from_the_config_is_no_longer_enabled():
     out = run_functions([(loaded, {}), status_step()], context={**out["global"], "config": after})
     body = out["results"][1]["result"]["payload"]
     assert body["radars"]["TM_RADAR_SERIAL_PORT_00"]["enabled"] is False
-    assert body["deployment"] == {"survey_id": None, "database_precision": "none"}
+    assert body["deployment"] == {"survey_id": None}
 
 
 @needs_node
-def test_config_loaded_records_the_survey_not_the_coordinates():
-    """tm-control's status page shows which survey the device records and how finely, never the exact location."""
+def test_status_names_the_survey_and_no_precision():
+    """tm-control's status page shows which survey the device records, never the exact location, and no precision,
+    also when config.yml still has the key."""
     flows = json.loads(FLOWS.read_text())
     loaded = named(flows, "tm-internal: config loaded")
     config = {"deployment": {"survey_id": "3f9a1c2e-si", "database_precision": "1", "lat": 45.52252,
                              "lon": -122.69120, "heading_deg": 0},
               "sensors": {"radars": {}}}
     out = run_functions([(loaded, {}), status_step()], context={"config": config})
-    assert out["global"]["tm_status"]["deployment"] == {"survey_id": "3f9a1c2e-si", "database_precision": "1"}
-    assert out["results"][1]["result"]["payload"]["deployment"] == {"survey_id": "3f9a1c2e-si",
-                                                                    "database_precision": "1"}
+    assert out["global"]["tm_status"]["deployment"] == {"survey_id": "3f9a1c2e-si"}
+    assert out["results"][1]["result"]["payload"]["deployment"] == {"survey_id": "3f9a1c2e-si"}
 
 
 def test_no_init_config_node_puts_coordinates_in_tm_status():
@@ -1534,15 +1547,21 @@ def test_deployment_attribute_has_no_top_level_coordinates():
         assert f"global.config.deployment.{key}" not in template
     top = template[template.index('"deploymentTopLevel"'):]
     assert '"survey_id": "{{global.config.deployment.survey_id}}"' in top
-    assert '"database_precision": "{{global.config.deployment.database_precision}}"' in top
+
+
+def test_the_deployments_attribute_has_no_precision():
+    """deploymentTopLevel holds survey_id alone: the database stores one precision, so there is nothing to name."""
+    template = {node["id"]: node for node in json.loads(FLOWS.read_text())}["9b0f7197fe82bbfa"]["template"]
+    top = template[template.index('"deploymentTopLevel"'):]
+    assert re.findall(r'"(\w+)":', top) == ["deploymentTopLevel", "survey_id"]
+    assert "precision" not in top
 
 
 def render_deployments_template(rows):
     """What the template renders for these rows: Mustache's two forms the template uses, a section over a list and
     a variable (a missing or null value is empty text, a number its digits)."""
     template = {node["id"]: node for node in json.loads(FLOWS.read_text())}["9b0f7197fe82bbfa"]["template"]
-    template = template.replace("{{global.config.deployment.survey_id}}", "s").replace(
-        "{{global.config.deployment.database_precision}}", "2")
+    template = template.replace("{{global.config.deployment.survey_id}}", "s")
 
     def section(match):
         return "".join(variables(match.group(1), row) for row in rows)
@@ -1589,7 +1608,7 @@ def test_only_the_config_reader_still_says_bearing():
 # row with config.yml's survey id and that sensor's heading, and writes the rows that start, end, or change.
 
 ENGINE_SURVEY = "3f9a1c2e-si"
-ENGINE_PLACE = {"survey_id": ENGINE_SURVEY, "database_precision": "1", "lat": 45.52252, "lon": -122.69120}
+ENGINE_PLACE = {"survey_id": ENGINE_SURVEY, "lat": 45.52252, "lon": -122.69120}
 ENGINE_SQL = {
     "close deployment": "UPDATE deployment SET entryEndDateTime = $ended WHERE id = $id",
     "insert deployment": "INSERT INTO deployment (id, entryStartDateTime, lat, lon, heading_deg, sensorType, "
@@ -1689,7 +1708,7 @@ def test_engine_inserts_a_row_per_enabled_sensor_on_a_fresh_database():
         row = params[name]
         assert {key: row[key] for key in ("$survey_id", "$lat", "$lon", "$location_precision", "$deviceName",
                                           "$heading_deg", "$sensorType")} == {
-            "$survey_id": ENGINE_SURVEY, "$lat": 45.5, "$lon": -122.7, "$location_precision": 1,
+            "$survey_id": ENGINE_SURVEY, "$lat": 45.52, "$lon": -122.69, "$location_precision": 2,
             "$deviceName": "serial-1", "$heading_deg": heading, "$sensorType": sensor_type}
         assert re.fullmatch(r"\d{13}-[0-9a-f]{8}-d", row["$id"])
         assert isinstance(row["$started"], int)
@@ -1703,10 +1722,11 @@ def test_engine_inserts_a_row_per_enabled_sensor_on_a_fresh_database():
 
 
 @needs_node
-@pytest.mark.parametrize("precision", [MISSING, "3"], ids=["missing", "invalid"])
-def test_engine_stores_two_decimals_without_a_valid_precision(precision):
-    """The engine's own fallback matches init config defaults: about 1 km, two decimal places."""
-    place = {key: value for key, value in ENGINE_PLACE.items() if key != "database_precision"}
+@pytest.mark.parametrize("precision", [MISSING, "none", "1", "2"], ids=["missing", "none", "one", "two"])
+def test_engine_stores_two_decimals_whatever_the_file_says(precision):
+    """The database stores two decimal places, about 1 km: a database_precision key that reaches the engine (the
+    flows ignore it) changes nothing."""
+    place = dict(ENGINE_PLACE)
     if precision is not MISSING:
         place["database_precision"] = precision
     run = engine(engine_sensors(), [], place)
@@ -1731,11 +1751,11 @@ def test_engine_adopts_an_open_row_without_a_survey():
     run = engine(engine_sensors(), [camera, radar_row()], ENGINE_PLACE)
     assert run.close == [] and run.insert == []
     assert [message["params"] for message in run.rewrite] == [
-        {"$id": camera["id"], "$survey_id": ENGINE_SURVEY, "$lat": 45.5, "$lon": -122.7, "$location_precision": 1,
+        {"$id": camera["id"], "$survey_id": ENGINE_SURVEY, "$lat": 45.52, "$lon": -122.69, "$location_precision": 2,
          "$heading_deg": 0, "$timezone": None, **NO_STREET_PARAMS}]
     [current] = [row for row in run.payload["currentDeployment"] if row["id"] == camera["id"]]
     assert (current["survey_id"], current["lat"], current["lon"], current["location_precision"]) == (
-        ENGINE_SURVEY, 45.5, -122.7, 1)
+        ENGINE_SURVEY, 45.52, -122.69, 2)
 
 
 @needs_node
@@ -1968,14 +1988,14 @@ def test_engine_heals_a_cameras_intersection_in_place(row_value, file_value):
 
 @needs_node
 def test_a_rewrite_leaves_the_rows_road_angle():
-    """A rewrite never writes the angle into the road: a street's fact healed, or, with no survey in the file, a
-    coarser precision, leaves the row's own angle, also when the file's differs."""
+    """A rewrite never writes the angle into the road: a street's fact healed, or the place's zone, leaves the row's
+    own angle."""
     radar = aimed_radar_row(lane_width_m=3.0)
     run = engine(aimed_sensors(), [camera_row(), radar], ENGINE_PLACE)
     [rewritten] = run.rewrite
     assert "$road_angle_deg" not in rewritten["params"]
-    radar = aimed_radar_row(lat=45.52, lon=-122.69, precision=2)
-    run = engine(aimed_sensors(road_angle_deg=30.0), [camera_row(), radar], {**ENGINE_PLACE, "survey_id": None})
+    radar = aimed_radar_row()
+    run = engine(aimed_sensors(), [camera_row(), radar], {**ENGINE_PLACE, "timezone": "Europe/Berlin"})
     assert run.close == [] and run.insert == []
     [rewritten] = [m for m in run.rewrite if m["params"]["$id"] == radar["id"]]
     assert "$road_angle_deg" not in rewritten["params"]
@@ -1985,16 +2005,12 @@ def test_a_rewrite_leaves_the_rows_road_angle():
 
 @needs_node
 def test_engine_heals_nothing_without_a_survey_id():
-    """While the file names no survey a row is left as it is: no fact is healed, and a coarser precision's rewrite
-    carries the row's own seven."""
+    """While the file names no survey a row is left as it is: no fact is healed, and nothing is rewritten."""
     radar = aimed_radar_row(lanes_toward=3, toward_side="far", turn_lane=None)
     place = {**ENGINE_PLACE, "survey_id": None}
     assert engine(aimed_sensors(), [camera_row(), radar], place).written() == []
     radar = aimed_radar_row(lanes_toward=3, lat=45.52, lon=-122.69, precision=2)
-    run = engine(aimed_sensors(), [camera_row(), radar], place)
-    [rewritten] = [m for m in run.rewrite if m["params"]["$id"] == radar["id"]]
-    assert rewritten["params"] == rewritten_params(radar, lat=45.5, lon=-122.7, location_precision=1)
-    assert rewritten["params"]["$lanes_toward"] == 3
+    assert engine(aimed_sensors(), [camera_row(), radar], place).written() == []
 
 
 @needs_node
@@ -2003,7 +2019,8 @@ def test_engine_adopts_an_aimed_row_and_takes_the_files_street():
     radar = aimed_radar_row(survey_id=None, lanes_away=0)
     run = engine(aimed_sensors(), [camera_row(), radar], ENGINE_PLACE)
     assert run.close == [] and run.insert == []
-    assert [m["params"] for m in run.rewrite] == [rewritten_params(radar, survey_id=ENGINE_SURVEY, lanes_away=2)]
+    assert [m["params"] for m in run.rewrite] == [rewritten_params(
+        radar, survey_id=ENGINE_SURVEY, lanes_away=2, lat=45.52, lon=-122.69, location_precision=2)]
     radar = aimed_radar_row(survey_id=None, road_angle_deg=25.0)
     run = engine(aimed_sensors(), [camera_row(), radar], ENGINE_PLACE)
     assert [m["params"]["$id"] for m in run.close] == [radar["id"]]
@@ -2076,15 +2093,11 @@ def test_engine_never_starts_a_deployment_for_a_zone(row_zone, file_zone):
 
 @needs_node
 def test_engine_without_a_survey_id_leaves_the_zone():
-    """With no survey in the file a row's zone stays as it is, also when a coarser precision re-rounds the row."""
+    """With no survey in the file a row's zone stays as it is, whatever zone the file names."""
     rows = [camera_row(timezone="America/New_York"), radar_row(timezone="America/New_York")]
     place = {**ENGINE_PLACE, "survey_id": None}
     assert engine(engine_sensors(), rows, place).written() == []
-    run = engine(engine_sensors(), rows, {**place, "database_precision": "none"})
-    assert run.close == [] and run.insert == []
-    assert in_id_order(m["params"] for m in run.rewrite) == in_id_order(
-        rewritten_params(row, lat=None, lon=None, location_precision=None) for row in rows)
-    assert all(m["params"]["$timezone"] == "America/New_York" for m in run.rewrite)
+    assert engine(engine_sensors(), rows, {**place, "timezone": "Asia/Tokyo"}).written() == []
 
 
 @needs_node
@@ -2094,23 +2107,25 @@ def test_engine_adopts_a_row_with_the_zone():
                  {**ENGINE_PLACE, "timezone": "Asia/Tokyo"})
     assert run.close == [] and run.insert == []
     assert [message["params"] for message in run.rewrite] == [
-        {"$id": camera["id"], "$survey_id": ENGINE_SURVEY, "$lat": 45.5, "$lon": -122.7, "$location_precision": 1,
+        {"$id": camera["id"], "$survey_id": ENGINE_SURVEY, "$lat": 45.52, "$lon": -122.69, "$location_precision": 2,
          "$heading_deg": 0, "$timezone": "Asia/Tokyo", **NO_STREET_PARAMS}]
 
 
 @needs_node
-def test_engine_lowers_precision_and_sets_the_zone_in_one_rewrite():
-    rows = [camera_row(lat=45.52, lon=-122.69, precision=2), radar_row(lat=45.52, lon=-122.69, precision=2)]
-    run = engine(engine_sensors(), rows, {**ENGINE_PLACE, "timezone": "Europe/Berlin"})
+def test_engine_sets_the_zone_and_sends_the_rows_own_location():
+    """A zone change rewrites the zone alone: the rewrite carries the row's own lat, lon, and location_precision,
+    also when the file's place is somewhere else."""
+    rows = [camera_row(lat=45.52, lon=-122.69, precision=2), radar_row(lat=45.5, lon=-122.7, precision=1)]
+    run = engine(engine_sensors(), rows, {**ENGINE_PLACE, "lat": 47.0, "lon": -120.0, "timezone": "Europe/Berlin"})
     assert run.close == [] and run.insert == []
     assert in_id_order(m["params"] for m in run.rewrite) == in_id_order(
-        rewritten_params(row, lat=45.5, lon=-122.7, location_precision=1, timezone="Europe/Berlin") for row in rows)
+        rewritten_params(row, timezone="Europe/Berlin") for row in rows)
 
 
 @needs_node
 def test_engine_records_the_zone_with_no_location():
     """Review Focus 5: "No location stored" still records the place's zone."""
-    run = engine(engine_sensors(), [], {**ENGINE_PLACE, "database_precision": "none", "timezone": "America/New_York"})
+    run = engine(engine_sensors(), [], {**ENGINE_PLACE, "lat": None, "lon": None, "timezone": "America/New_York"})
     assert len(run.insert) == 2
     assert all((m["params"]["$lat"], m["params"]["$lon"], m["params"]["$location_precision"],
                 m["params"]["$timezone"]) == (None, None, None, "America/New_York") for m in run.insert)
@@ -2127,49 +2142,35 @@ def test_engine_ignores_coordinates_under_a_sensor():
     sensors = engine_sensors({"heading_deg": 0, "lat": 40.0, "lon": -100.0})
     run = engine(sensors, [], ENGINE_PLACE)
     [camera] = [m["params"] for m in run.insert if m["params"]["$sensorName"] == "picam_h265"]
-    assert (camera["$lat"], camera["$lon"]) == (45.5, -122.7)
+    assert (camera["$lat"], camera["$lon"]) == (45.52, -122.69)
 
 
 @needs_node
-def test_engine_lowers_precision_in_place_and_ignores_a_raise():
-    rows = [camera_row(lat=45.52, lon=-122.69, precision=2), radar_row(lat=45.52, lon=-122.69, precision=2)]
-    run = engine(engine_sensors(), rows, ENGINE_PLACE)
+@pytest.mark.parametrize("row_values", [
+    {"lat": 45.5, "lon": -122.7, "precision": 1},
+    {"lat": 45.52, "lon": -122.69, "precision": 2},
+    {"lat": None, "lon": None, "precision": None},
+], ids=["one-place", "two-places", "no-location"])
+def test_engine_leaves_an_open_rows_location_as_stored(row_values):
+    """An open row keeps the location it was stored with: one at 1 place, and one with no location while the file
+    has one, are not rewritten, and a zone change rewrites the zone alone with the row's own lat, lon, and
+    location_precision."""
+    rows = [camera_row(**row_values), radar_row(**row_values)]
+    assert engine(engine_sensors(), rows, ENGINE_PLACE).written() == []
+    run = engine(engine_sensors(), rows, {**ENGINE_PLACE, "timezone": "Europe/Berlin"})
     assert run.close == [] and run.insert == []
-    assert sorted((m["params"] for m in run.rewrite), key=lambda params: params["$id"]) == sorted(
-        ({"$id": row["id"], "$survey_id": ENGINE_SURVEY, "$lat": 45.5, "$lon": -122.7, "$location_precision": 1,
-          "$heading_deg": row["heading_deg"], "$timezone": None, **NO_STREET_PARAMS} for row in rows),
-        key=lambda params: params["$id"])
-    run = engine(engine_sensors(), [camera_row(), radar_row()], {**ENGINE_PLACE, "database_precision": "2"})
-    assert run.written() == []
-
-
-@needs_node
-@pytest.mark.parametrize("survey_id", [ENGINE_SURVEY, None], ids=["survey", "no-survey"])
-def test_engine_lowers_precision_from_the_rows_own_coordinates(survey_id):
-    """A lower precision re-rounds the row's own lat and lon and keeps its survey id, whatever config.yml says now."""
-    camera = camera_row(lat=45.52, lon=-122.69, precision=2)
-    place = {**ENGINE_PLACE, "survey_id": survey_id, "lat": 47.0, "lon": -120.0}
-    run = engine(engine_sensors(), [camera, radar_row()], place)
-    assert run.close == [] and run.insert == []
-    assert [m["params"] for m in run.rewrite] == [
-        {"$id": camera["id"], "$survey_id": ENGINE_SURVEY, "$lat": 45.5, "$lon": -122.7, "$location_precision": 1,
-         "$heading_deg": 0, "$timezone": None, **NO_STREET_PARAMS}]
-    rows = [camera_row(), radar_row()]
-    run = engine(engine_sensors(), rows, {**place, "database_precision": "none"})
-    assert run.close == [] and run.insert == []
-    assert sorted((m["params"] for m in run.rewrite), key=lambda params: params["$id"]) == sorted(
-        ({"$id": row["id"], "$survey_id": ENGINE_SURVEY, "$lat": None, "$lon": None, "$location_precision": None,
-          "$heading_deg": row["heading_deg"], "$timezone": None, **NO_STREET_PARAMS} for row in rows),
-        key=lambda params: params["$id"])
+    assert in_id_order(m["params"] for m in run.rewrite) == in_id_order(
+        rewritten_params(row, timezone="Europe/Berlin") for row in rows)
+    assert {(row["lat"], row["lon"], row["location_precision"]) for row in run.payload["currentDeployment"]} == {
+        (row_values["lat"], row_values["lon"], row_values["precision"])}
 
 
 @needs_node
 @pytest.mark.parametrize("place", [
-    {**ENGINE_PLACE, "database_precision": "none"},
     {**ENGINE_PLACE, "lat": ""},
     {**ENGINE_PLACE, "lon": ""},
     {**ENGINE_PLACE, "lat": None, "lon": None},
-], ids=["precision-none", "lat-blank", "lon-blank", "both-null"])
+], ids=["lat-blank", "lon-blank", "both-null"])
 def test_engine_stores_null_for_none_or_missing_coordinates(place):
     """Review Focus 4: a half-blank location stores no coordinates at all, and no precision."""
     run = engine(engine_sensors(), [], place)
@@ -2222,7 +2223,7 @@ def test_engine_rounds_string_coordinates():
     """Review Focus 1: a coordinate quoted in YAML arrives as a string and is stored as the rounded number."""
     run = engine(engine_sensors(), [], {**ENGINE_PLACE, "lat": "45.52252", "lon": "-122.69120"})
     assert {(m["params"]["$lat"], m["params"]["$lon"], m["params"]["$location_precision"]) for m in run.insert} == {
-        (45.5, -122.7, 1)}
+        (45.52, -122.69, 2)}
     run = engine(engine_sensors(), [], {**ENGINE_PLACE, "lat": "north"})
     assert {(m["params"]["$lat"], m["params"]["$lon"], m["params"]["$location_precision"]) for m in run.insert} == {
         (None, None, None)}
@@ -2232,9 +2233,10 @@ def test_engine_rounds_string_coordinates():
 
 @needs_node
 def test_engine_rounds_halves_away_from_zero():
-    """As SQLite's ROUND does in the migration; JavaScript's Math.round would give -122.2."""
-    run = engine(engine_sensors(), [], {**ENGINE_PLACE, "lat": 45.25, "lon": -122.25})
-    assert {(m["params"]["$lat"], m["params"]["$lon"]) for m in run.insert} == {(45.3, -122.3)}
+    """As SQLite's ROUND does in the migration; JavaScript's Math.round would give -0.12 (the values are exact in
+    binary, so the tie is real)."""
+    run = engine(engine_sensors(), [], {**ENGINE_PLACE, "lat": 0.125, "lon": -0.125})
+    assert {(m["params"]["$lat"], m["params"]["$lon"]) for m in run.insert} == {(0.13, -0.13)}
 
 
 @needs_node
@@ -2390,17 +2392,16 @@ def test_the_radar_pickers_keep_a_selection_that_is_still_there():
 
 STATUS_TOKEN_CHECK = "cbc268130cc14c58"
 TM_INTERNAL_PATHS = {"/tm-internal/status", "/tm-internal/deployments", "/tm-internal/surveys/usage",
-                     "/tm-internal/surveys/:id/events", "/tm-internal/deployments/precision",
+                     "/tm-internal/surveys/:id/events",
                      "/tm-internal/surveys/:id/location", "/tm-internal/deployments/:id/heading",
                      "/tm-internal/deployments/:id/mounting", "/tm-internal/surveys/:id/recorded",
-                     "/tm-internal/surveys/:id/timezone", "/tm-internal/database/exact-copy",
+                     "/tm-internal/surveys/:id/timezone", "/tm-internal/database/copy",
                      "/tm-internal/setup", "/tm-internal/cameras/:key/objects"}
 TM_INTERNAL_METHODS = {"/tm-internal/status": "get", "/tm-internal/deployments": "get",
                        "/tm-internal/surveys/usage": "get", "/tm-internal/surveys/:id/events": "get",
-                       "/tm-internal/deployments/precision": "post",
                        "/tm-internal/surveys/:id/location": "post", "/tm-internal/deployments/:id/heading": "post",
                        "/tm-internal/deployments/:id/mounting": "post", "/tm-internal/surveys/:id/recorded": "get",
-                       "/tm-internal/surveys/:id/timezone": "post", "/tm-internal/database/exact-copy": "post",
+                       "/tm-internal/surveys/:id/timezone": "post", "/tm-internal/database/copy": "post",
                        "/tm-internal/setup": "post", "/tm-internal/cameras/:key/objects": "get"}
 RECORDED_SQL = (
     "SELECT d.id AS id, CASE d.sensorType WHEN 'cameras' THEN EXISTS (SELECT 1 FROM events WHERE deployment_id = d.id) "
@@ -2425,12 +2426,6 @@ SURVEY_SQL = {
                                         "FROM deployment WHERE survey_id = $survey_id)"),
     "/tm-internal/surveys/:id/recorded": ("read survey recorded", RECORDED_SQL),
 }
-PRECISION_SQL = {
-    "rewrite precision": "UPDATE deployment SET lat = ROUND(lat, $p), lon = ROUND(lon, $p), location_precision = $p "
-                         "WHERE location_precision > $p",
-    "rewrite precision to none": "UPDATE deployment SET lat = NULL, lon = NULL, location_precision = NULL "
-                                 "WHERE lat IS NOT NULL OR lon IS NOT NULL",
-}
 VALIDATORS = {"/tm-internal/deployments": "tm-internal: validate survey query",
               "/tm-internal/surveys/:id/location": "tm-internal: validate location correction",
               "/tm-internal/deployments/:id/heading": "tm-internal: validate heading correction",
@@ -2438,8 +2433,7 @@ VALIDATORS = {"/tm-internal/deployments": "tm-internal: validate survey query",
               "/tm-internal/surveys/:id/recorded": "tm-internal: validate recorded path",
               "/tm-internal/surveys/:id/timezone": "tm-internal: validate timezone correction",
               "/tm-internal/surveys/:id/events": "tm-internal: validate survey path",
-              "/tm-internal/deployments/precision": "tm-internal: validate precision",
-              "/tm-internal/database/exact-copy": "tm-internal: validate exact copy",
+              "/tm-internal/database/copy": "tm-internal: validate database copy",
               "/tm-internal/setup": "tm-internal: validate setup",
               "/tm-internal/cameras/:key/objects": "tm-internal: validate objects path"}
 # A refusal's status: the response node's own, or "" where the validator sets msg.statusCode (setup answers 400 or 503)
@@ -2516,25 +2510,22 @@ def test_survey_reads_run_one_prepared_statement(url):
     assert (by_id[answer_id]["type"], by_id[answer_id]["statusCode"]) == ("http response", "")
 
 
-def test_precision_rewrite_uses_two_statements():
-    _, by_id, endpoints = tm_internal_endpoints()
-    [[check_id]] = endpoints["/tm-internal/deployments/precision"]["wires"]
-    [[validate_id], _] = by_id[check_id]["wires"]
-    [[switch_id]] = by_id[validate_id]["wires"][:1]
-    switch = by_id[switch_id]
-    assert (switch["type"], switch["property"], switch["propertyType"]) == ("switch", "precision_none", "msg")
-    assert [rule["t"] for rule in switch["rules"]] == ["false", "true"]
-    queries = [by_id[target] for [target] in switch["wires"]]
-    assert [node["name"] for node in queries] == list(PRECISION_SQL)
-    shapes = set()
-    for query in queries:
-        assert (query["type"], query["sqlquery"], query["mydb"]) == ("sqlite", "prepared", TMDB)
-        assert sql_text(query) == PRECISION_SQL[query["name"]]
-        [[shape_id]] = query["wires"]
-        shapes.add(shape_id)
-    [shape_id] = shapes
-    [[answer_id]] = by_id[shape_id]["wires"]
-    assert (by_id[answer_id]["type"], by_id[answer_id]["statusCode"]) == ("http response", "")
+def test_the_precision_route_is_gone():
+    """The control app no longer sets a precision: the route, its validator, its two statements, and its answers are
+    out of the flows, and no wire, link, group, or catch scope still names a removed node."""
+    flows = json.loads(FLOWS.read_text())
+    ids = {node["id"] for node in flows}
+    assert not [node for node in flows if node["type"] == "http in" and "precision" in node.get("url", "")]
+    names = {node.get("name", "") for node in flows}
+    assert not {name for name in names if "precision" in name and name != "location_precision"}
+    assert not [node["id"] for node in flows if "precision" in node.get("sql", "")
+                and "location_precision" not in node["sql"]]
+    for node in flows:
+        wired = {target for output in node.get("wires", []) for target in output}
+        assert wired <= ids, (node["id"], wired - ids)
+        for key in ("links", "nodes", "scope"):
+            if isinstance(node.get(key), list):
+                assert set(node[key]) <= ids, (node["id"], key, set(node[key]) - ids)
 
 
 def test_survey_endpoints_sit_with_the_status_endpoint():
@@ -2572,14 +2563,6 @@ def bad_request(detail):
     ("tm-internal: validate recorded path", {"req": {"params": {"id": "3f9a1c2e-si"}}}, True),
     ("tm-internal: validate recorded path", {"req": {"params": {"id": "3f9a1c2e"}}}, False),
     ("tm-internal: validate recorded path", {"req": {"params": {"id": "3f9a1c2e-si "}}}, False),
-    ("tm-internal: validate precision", {"req": {}, "payload": {"precision": "2"}}, True),
-    ("tm-internal: validate precision", {"req": {}, "payload": {"precision": "1"}}, True),
-    ("tm-internal: validate precision", {"req": {}, "payload": {"precision": "none"}}, True),
-    ("tm-internal: validate precision", {"req": {}, "payload": {"precision": "3"}}, False),
-    ("tm-internal: validate precision", {"req": {}, "payload": {"precision": 2}}, False),
-    ("tm-internal: validate precision", {"req": {}, "payload": {"precision": "None"}}, False),
-    ("tm-internal: validate precision", {"req": {}, "payload": "precision=2"}, False),
-    ("tm-internal: validate precision", {"req": {}, "payload": {}}, False),
 ])
 def test_tm_internal_validators(name, msg, ok):
     validator = named(json.loads(FLOWS.read_text()), name)
@@ -2587,18 +2570,10 @@ def test_tm_internal_validators(name, msg, ok):
     passed, refused = step["result"]
     if not ok:
         assert passed is None
-        detail = "precision" if name == "tm-internal: validate precision" else "survey_id"
-        assert refused["statusCode"] == 400 and refused["payload"] == bad_request(detail)
+        assert refused["statusCode"] == 400 and refused["payload"] == bad_request("survey_id")
         return
     assert refused is None
-    if name == "tm-internal: validate precision":
-        given = msg["payload"]["precision"]
-        if given == "none":
-            assert passed["params"] == {} and passed["precision_none"] is True
-        else:
-            assert passed["params"] == {"$p": int(given)} and passed["precision_none"] is False
-    else:
-        assert passed["params"] == {"$survey_id": SURVEY_ID}
+    assert passed["params"] == {"$survey_id": SURVEY_ID}
 
 
 @needs_node
@@ -2660,14 +2635,6 @@ def test_survey_events_answer(row, expected):
     assert step["result"]["payload"] == {"survey_id": SURVEY_ID, **expected}
 
 
-@needs_node
-@pytest.mark.parametrize("params", [{"$p": 1}, {}], ids=["rounded", "none"])
-def test_precision_rewrite_answers_204(params):
-    msg = {"params": params, "precision_none": params == {}, "payload": []}
-    [step] = run_functions([(shape("/tm-internal/deployments/precision"), msg)])["results"]
-    assert step["result"]["statusCode"] == 204 and step["result"]["payload"] == ""
-
-
 def test_database_errors_answer_500():
     """A failed query must still answer, or tm-control waits for a reply that never comes. The setup history's four
     writes carry no request (their messages hold only params), so only its two reads can answer: the request is
@@ -2675,7 +2642,7 @@ def test_database_errors_answer_500():
     flows, by_id, endpoints = tm_internal_endpoints()
     queries = {node["id"] for node in reachable(by_id, [endpoints[url]["id"] for url in TM_INTERNAL_PATHS])
                if node["type"] == "sqlite"}
-    assert len(queries) == 16
+    assert len(queries) == 14
     writes = {node["id"] for node in flows if node["type"] == "sqlite"
               and node.get("name") in ("close setup_device", "insert setup_device", "close setup_camera",
                                        "insert setup_camera")}
@@ -2940,77 +2907,123 @@ def test_the_objects_functions_log_nothing():
 
 TICKET = "0123456789abcdef0123456789abcdef"
 PLACE = {"survey_id": "3f9a1c2e-si", "lat": 45.52252, "lon": -122.6912}
+# An approximate place as the control app hands it over: the size-4 area of the docs' example point
+AREA_PLACE = {"survey_id": "3f9a1c2e-si", "lat": 45.5225, "lon": -122.6925, "radius_m": 340}
+# The size-32 area of the same point, for an approximate copy whose rows are emptied
+WIDE_PLACE = {"survey_id": "3f9a1c2e-si", "lat": 45.535, "lon": -122.695, "radius_m": 2719}
+NONE_BODY = {"ticket": TICKET, "location": "none", "rounded_rows": False, "places": []}
+APPROXIMATE_BODY = {"ticket": TICKET, "location": "approximate", "rounded_rows": True, "places": [AREA_PLACE]}
+EXACT_BODY = {"ticket": TICKET, "location": "exact", "rounded_rows": True, "places": [PLACE]}
+COPY_VALIDATOR = "tm-internal: validate database copy"
 
 
-def exact_copy_msg(body):
+def copy_msg(body):
     return {"req": {}, "payload": body}
 
 
-@needs_node
-@pytest.mark.parametrize("body, detail", [
-    ({"ticket": TICKET, "places": [PLACE]}, None),
-    ({"ticket": TICKET.upper(), "places": [PLACE]}, "ticket"),
-    ({"ticket": TICKET[:-1], "places": [PLACE]}, "ticket"),
-    ({"places": [PLACE]}, "ticket"),
-    ({"ticket": TICKET, "places": []}, "places"),
-    ({"ticket": TICKET, "places": "3f9a1c2e-si"}, "places"),
-    ({"ticket": TICKET, "places": [PLACE, PLACE]}, "places"),
-    ({"ticket": TICKET, "places": [{**PLACE, "lat": "45.52252"}]}, "places"),
-    ({"ticket": TICKET, "places": [{**PLACE, "lon": None}]}, "places"),
-    ({"ticket": TICKET, "places": [{**PLACE, "lat": 90.5}]}, "places"),
-    ({"ticket": TICKET, "places": [{**PLACE, "lon": -180.5}]}, "places"),
-    ({"ticket": TICKET, "places": [{**PLACE, "survey_id": "x' OR 1=1"}]}, "places"),
-    ({"ticket": TICKET, "places": [{**PLACE, "survey_id": "3F9A1C2E-si"}]}, "places"),
-    ({"ticket": TICKET, "places": ["3f9a1c2e-si"]}, "places"),
+def copy_validator():
+    return named(json.loads(FLOWS.read_text()), COPY_VALIDATOR)
+
+
+COPY_CASES = [
+    (NONE_BODY, None),
+    (APPROXIMATE_BODY, None),
+    ({**APPROXIMATE_BODY, "rounded_rows": False}, None),
+    ({**APPROXIMATE_BODY, "places": []}, None),
+    ({**APPROXIMATE_BODY, "places": [{**AREA_PLACE, "radius_m": 1}]}, None),
+    ({**APPROXIMATE_BODY, "places": [{**AREA_PLACE, "radius_m": 5000}]}, None),
+    ({**APPROXIMATE_BODY, "places": [{**AREA_PLACE, "radius_m": 340.0}]}, None),  # JSON can't tell 340.0 from 340
+    (EXACT_BODY, None),
+    ({**EXACT_BODY, "ticket": TICKET.upper()}, "ticket"),
+    ({**EXACT_BODY, "ticket": TICKET[:-1]}, "ticket"),
+    ({key: value for key, value in EXACT_BODY.items() if key != "ticket"}, "ticket"),
     ("ticket=x", "ticket"),
-])
-def test_exact_copy_list_is_validated(body, detail):
-    validator = named(json.loads(FLOWS.read_text()), "tm-internal: validate exact copy")
-    [step] = run_functions([(validator, exact_copy_msg(body))])["results"]
+    ({**EXACT_BODY, "location": "rounded"}, "location"),
+    ({**EXACT_BODY, "location": "Exact"}, "location"),
+    ({key: value for key, value in EXACT_BODY.items() if key != "location"}, "location"),
+    ({**NONE_BODY, "places": [PLACE]}, "places"),
+    ({key: value for key, value in NONE_BODY.items() if key != "places"}, "places"),
+    ({**NONE_BODY, "rounded_rows": True}, "rounded_rows"),
+    ({**APPROXIMATE_BODY, "places": [{**AREA_PLACE, "radius_m": 0}]}, "places"),
+    ({**APPROXIMATE_BODY, "places": [{**AREA_PLACE, "radius_m": 5001}]}, "places"),
+    ({**APPROXIMATE_BODY, "places": [{**AREA_PLACE, "radius_m": 1.5}]}, "places"),
+    ({**APPROXIMATE_BODY, "places": [{**AREA_PLACE, "radius_m": "340"}]}, "places"),
+    ({**APPROXIMATE_BODY, "places": [{**AREA_PLACE, "radius_m": True}]}, "places"),
+    ({**APPROXIMATE_BODY, "places": [PLACE]}, "places"),
+    ({key: value for key, value in APPROXIMATE_BODY.items() if key != "rounded_rows"}, "rounded_rows"),
+    ({**APPROXIMATE_BODY, "rounded_rows": "false"}, "rounded_rows"),
+    ({**EXACT_BODY, "places": []}, "places"),
+    ({**EXACT_BODY, "rounded_rows": False}, "rounded_rows"),
+    ({**EXACT_BODY, "places": "3f9a1c2e-si"}, "places"),
+    ({**EXACT_BODY, "places": ["3f9a1c2e-si"]}, "places"),
+    ({**EXACT_BODY, "places": [PLACE, PLACE]}, "places"),
+    ({**APPROXIMATE_BODY, "places": [AREA_PLACE, AREA_PLACE]}, "places"),
+    ({**EXACT_BODY, "places": [{**PLACE, "lat": "45.52252"}]}, "places"),
+    ({**EXACT_BODY, "places": [{**PLACE, "lon": None}]}, "places"),
+    ({**EXACT_BODY, "places": [{**PLACE, "lat": 90.5}]}, "places"),
+    ({**EXACT_BODY, "places": [{**PLACE, "lon": -180.5}]}, "places"),
+    ({**EXACT_BODY, "places": [{**PLACE, "survey_id": "x' OR 1=1"}]}, "places"),
+    ({**EXACT_BODY, "places": [{**PLACE, "survey_id": "3F9A1C2E-si"}]}, "places"),
+]
+
+
+@needs_node
+@pytest.mark.parametrize("body, detail", COPY_CASES)
+def test_copy_request_is_validated(body, detail):
+    [step] = run_functions([(copy_validator(), copy_msg(body))])["results"]
     passed, refused = step["result"]
+    assert step["logged"] == []
     if detail is None:
         assert refused is None
-        assert passed["exactCopy"] == {"ticket": TICKET, "places": [PLACE]}
+        assert passed["databaseCopy"] == body
         assert "payload" not in passed
         return
     assert passed is None
     assert refused["statusCode"] == 400 and refused["payload"] == bad_request(detail)
-    assert "45.52252" not in json.dumps(refused)
+    for value in ("45.52252", "122.6912", "45.5225", "122.6925"):
+        assert value not in json.dumps(refused)
 
 
 @needs_node
-@pytest.mark.parametrize("body", [{"ticket": TICKET, "places": [PLACE]}, {"ticket": "x", "places": [PLACE]}],
-                         ids=["passed", "refused"])
-def test_exact_copy_validator_leaves_no_request_body_on_either_output(body):
-    """The init-config tab's catch-all feeds a full-message debug node, so the posted list must not stay on msg.req."""
-    validator = named(json.loads(FLOWS.read_text()), "tm-internal: validate exact copy")
-    steps = [(validator, {"req": {"body": body, "headers": {}}, "payload": body}), (validator, {"payload": body})]
+@pytest.mark.parametrize("body", [EXACT_BODY, APPROXIMATE_BODY, {**EXACT_BODY, "ticket": "x"},
+                                  {**APPROXIMATE_BODY, "rounded_rows": None}],
+                         ids=["exact-passed", "approximate-passed", "exact-refused", "approximate-refused"])
+def test_copy_validator_leaves_no_request_body_on_either_output(body):
+    """The init-config tab's catch-all feeds a full-message debug node, so the posted request must not stay on msg.req."""
+    steps = [(copy_validator(), {"req": {"body": body, "headers": {}}, "payload": body}),
+             (copy_validator(), {"payload": body})]
     for step in run_functions(steps)["results"]:
         [output] = [msg for msg in step["result"] if msg is not None]
         assert "body" not in output.get("req", {})
-        # the list itself goes on to "keep exact copy list" in msg.exactCopy; nothing else on msg holds it
-        assert "45.52252" not in json.dumps({key: value for key, value in output.items() if key != "exactCopy"})
+        # passed on: no payload; refused: the payload is the 400's answer
+        assert ("payload" not in output) if "databaseCopy" in output else output["statusCode"] == 400
+        # the request itself goes on to "keep database copy request" in msg.databaseCopy; nothing else on msg holds it
+        rest = json.dumps({key: value for key, value in output.items() if key != "databaseCopy"})
+        assert "45.52" not in rest and "122.69" not in rest
 
 
 @needs_node
-def test_exact_copy_list_accepts_the_largest_list_and_refuses_one_more():
-    validator = named(json.loads(FLOWS.read_text()), "tm-internal: validate exact copy")
-
+@pytest.mark.parametrize("body", [EXACT_BODY, APPROXIMATE_BODY], ids=["exact", "approximate"])
+def test_copy_request_accepts_the_largest_list_and_refuses_one_more(body):
     def places(count):
-        return [{"survey_id": f"{n:08x}-si", "lat": 45.0, "lon": -122.0} for n in range(count)]
+        extra = {"radius_m": 680} if body["location"] == "approximate" else {}
+        return [{"survey_id": f"{n:08x}-si", "lat": 45.0, "lon": -122.0, **extra} for n in range(count)]
 
-    [ok, too_many] = run_functions([(validator, exact_copy_msg({"ticket": TICKET, "places": places(10000)})),
-                                    (validator, exact_copy_msg({"ticket": TICKET, "places": places(10001)}))])["results"]
-    assert ok["result"][1] is None and len(ok["result"][0]["exactCopy"]["places"]) == 10000
+    [ok, too_many] = run_functions([(copy_validator(), copy_msg({**body, "places": places(10000)})),
+                                    (copy_validator(), copy_msg({**body, "places": places(10001)}))])["results"]
+    assert ok["result"][1] is None and len(ok["result"][0]["databaseCopy"]["places"]) == 10000
     assert too_many["result"][0] is None and too_many["result"][1]["payload"] == bad_request("places")
 
 
 @needs_node
-def test_exact_copy_list_keeps_only_three_keys_per_place():
-    validator = named(json.loads(FLOWS.read_text()), "tm-internal: validate exact copy")
-    body = {"ticket": TICKET, "places": [{**PLACE, "description": "x"}]}
-    [step] = run_functions([(validator, exact_copy_msg(body))])["results"]
-    assert step["result"][0]["exactCopy"]["places"] == [PLACE]
+def test_copy_request_keeps_only_its_keys_per_place():
+    """An approximate place keeps four keys, an exact one three; the request keeps its own four."""
+    approximate = {**APPROXIMATE_BODY, "size": 4, "places": [{**AREA_PLACE, "description": "x"}]}
+    exact = {**EXACT_BODY, "places": [{**PLACE, "radius_m": 340, "description": "x"}]}
+    [first, second] = run_functions([(copy_validator(), copy_msg(approximate)),
+                                     (copy_validator(), copy_msg(exact))])["results"]
+    assert first["result"][0]["databaseCopy"] == APPROXIMATE_BODY
+    assert second["result"][0]["databaseCopy"] == EXACT_BODY
 
 
 DEVICE_FACTS = ["tm_version", "tm_commit", "frigate_version", "unit_system", "detector", "model_id", "model_file",
@@ -3663,9 +3676,9 @@ def test_format_setup_telemetry():
 
 
 # Prepared sqlite nodes with nothing to bind: an upstream function sets msg.params = {} for them ("tm-internal: usage
-# params", and the precision validator on the way to "rewrite precision to none"). Anywhere else a statement with
-# no parameter is fixed, because a prepared node refuses a message without msg.params.
-PREPARED_WITHOUT_PARAMETERS = {"dce8e3e7d11d02ac", "e1ed1757d394e260"}
+# params"). Anywhere else a statement with no parameter is fixed, because a prepared node refuses a message without
+# msg.params.
+PREPARED_WITHOUT_PARAMETERS = {"dce8e3e7d11d02ac"}
 
 
 def test_prepared_sqlite_nodes_bind_something_and_fixed_ones_do_not():
@@ -4929,31 +4942,45 @@ def test_status_answers_without_the_database_size(tmp_path, variable, exists, mo
 
 
 def keep_node():
-    return named(json.loads(FLOWS.read_text()), "tm-internal: keep exact copy list")
+    return named(json.loads(FLOWS.read_text()), "tm-internal: keep database copy request")
+
+
+def handed_over(ticket=TICKET, body=EXACT_BODY):
+    """The message the validator hands the keeper: the request under msg.databaseCopy."""
+    return {"databaseCopy": {**body, "ticket": ticket}}
+
+
+def held_request(body=EXACT_BODY, expires=None):
+    """A request as the keeper holds it in database_copies, under its ticket."""
+    entry = {key: body[key] for key in ("location", "rounded_rows", "places")}
+    return {**entry, "expires": time.time() * 1000 + 60000 if expires is None else expires}
 
 
 @needs_node
-def test_keep_stores_the_list_for_ten_minutes_and_answers_204():
+@pytest.mark.parametrize("body", [NONE_BODY, APPROXIMATE_BODY, EXACT_BODY], ids=["none", "approximate", "exact"])
+def test_keep_stores_the_request_for_ten_minutes_and_answers_204(body):
     before = time.time() * 1000
-    result = run_functions([(keep_node(), {"exactCopy": {"ticket": TICKET, "places": [PLACE]}})])
+    result = run_functions([(keep_node(), handed_over(body=body))])
     [step] = result["results"]
-    kept = result["global"]["exact_copies"][TICKET]
-    assert kept["places"] == [PLACE]
+    kept = result["global"]["database_copies"][TICKET]
+    assert set(kept) == {"location", "rounded_rows", "places", "expires"}
+    assert (kept["location"], kept["rounded_rows"], kept["places"]) == (
+        body["location"], body["rounded_rows"], body["places"])
     assert 595000 <= kept["expires"] - before <= 605000
     msg = step["result"]
-    assert msg["statusCode"] == 204 and msg["payload"] == "" and "exactCopy" not in msg
-    assert "45.52252" not in json.dumps(msg)
+    assert msg["statusCode"] == 204 and msg["payload"] == "" and "databaseCopy" not in msg
+    assert "45.52" not in json.dumps(msg)
     assert step["logged"] == []
 
 
 @needs_node
-def test_keep_drops_expired_lists_and_keeps_at_most_four():
+def test_keep_drops_expired_requests_and_keeps_at_most_four():
     now = time.time() * 1000
     old = "f" * 32
-    current = {f"{n:032x}": {"places": [PLACE], "expires": now + 100000 * (n + 1)} for n in range(1, 5)}
-    context = {"exact_copies": {old: {"places": [PLACE], "expires": now - 1000}, **current}}
-    result = run_functions([(keep_node(), {"exactCopy": {"ticket": TICKET, "places": [PLACE]}})], context=context)
-    kept = result["global"]["exact_copies"]
+    current = {f"{n:032x}": held_request(expires=now + 100000 * (n + 1)) for n in range(1, 5)}
+    context = {"database_copies": {old: held_request(expires=now - 1000), **current}}
+    result = run_functions([(keep_node(), handed_over())], context=context)
+    kept = result["global"]["database_copies"]
     soonest = f"{1:032x}"
     assert old not in kept and soonest not in kept
     assert len(kept) == 4 and TICKET in kept
@@ -4962,10 +4989,10 @@ def test_keep_drops_expired_lists_and_keeps_at_most_four():
 
 @needs_node
 def test_keep_replaces_a_ticket_it_already_holds():
-    now = time.time() * 1000
-    context = {"exact_copies": {TICKET: {"places": [], "expires": now + 1000}}}
-    result = run_functions([(keep_node(), {"exactCopy": {"ticket": TICKET, "places": [PLACE]}})], context=context)
-    assert result["global"]["exact_copies"][TICKET]["places"] == [PLACE]
+    context = {"database_copies": {TICKET: held_request(NONE_BODY)}}
+    result = run_functions([(keep_node(), handed_over())], context=context)
+    kept = result["global"]["database_copies"][TICKET]
+    assert (kept["location"], kept["places"]) == ("exact", [PLACE])
 
 
 def test_keep_sets_a_timer_that_matches_the_download_links_life():
@@ -4976,7 +5003,7 @@ def test_keep_sets_a_timer_that_matches_the_download_links_life():
 @needs_node
 def test_the_harness_ends_the_process_without_waiting_for_a_timer():
     started = time.monotonic()
-    run_functions([(keep_node(), {"exactCopy": {"ticket": TICKET, "places": [PLACE]}})])
+    run_functions([(keep_node(), handed_over())])
     assert time.monotonic() - started < 10
 
 
@@ -5815,7 +5842,7 @@ SHARING_HOST_CASES = [
     (42, None),
     (None, None),
 ]
-GATE_PLACE = {"survey_id": "3f9a1c2e-si", "lat": 45.52252, "lon": -122.69120, "database_precision": "2"}
+GATE_PLACE = {"survey_id": "3f9a1c2e-si", "lat": 45.52252, "lon": -122.69120}
 GATE_THINGSBOARD = {"host": "tb.example.invalid", "url": "https://tb.example.invalid"}
 GATE_ADDED = {"consents", "exact_location", "public_map"}
 CONSENTS_OFF = {"share_data": True, "exact_location": False, "public_map": "none", "notice_version": None,
@@ -5907,7 +5934,7 @@ GATE_ATTRIBUTES = {
     "deployments": {
         "picam_h265": {"sensorType": "cameras", "lat": "45.52", "lon": "-122.69", "heading_deg": "0",
                        "id": "1761800000000-0a1b2c3d-d"},
-        "deploymentTopLevel": {"survey_id": "3f9a1c2e-si", "database_precision": "2"},
+        "deploymentTopLevel": {"survey_id": "3f9a1c2e-si"},
     },
     "radarinfo": {"TM_RADAR_SERIAL_PORT_00": {"Product": "OPS243-C", "SamplingRate": "20000"}},
     "sysinfo_tmVersion": "0.9.0",
@@ -6044,23 +6071,26 @@ def deployment_row(**changes):
 
 
 @needs_node
-@pytest.mark.parametrize("row, unit, lat, lon", [
-    (deployment_row(location_precision=1), "2", 45.5, -122.7),
-    (deployment_row(location_precision=2), "1", 45.5, -122.7),
-    (deployment_row(location_precision=2), "2", 45.52, -122.69),
-    (deployment_row(location_precision=MISSING), "2", 45.52, -122.69),
-    (deployment_row(location_precision=MISSING), "1", 45.5, -122.7),
-    (deployment_row(location_precision=2), "none", None, None),
-    (deployment_row(location_precision=None), "2", None, None),
-    (deployment_row(location_precision=1, lat=-0.05, lon=0.05), "2", -0.1, 0.1),
-    (deployment_row(location_precision=2, lat=None, lon=None), "2", None, None),
-], ids=["row-1", "unit-1", "both-2", "missing-is-the-units", "missing-unit-1", "unit-none", "row-null",
-        "half-away-from-zero", "no-location"])
-def test_gate_re_rounds_deployment_rows(row, unit, lat, lon):
-    """lat and lon to min(the row's location_precision, the unit's database_precision) places, half away from zero."""
-    place = {**GATE_PLACE, "database_precision": unit}
+@pytest.mark.parametrize("row, lat, lon", [
+    (deployment_row(location_precision=MISSING), 45.52, -122.69),
+    (deployment_row(location_precision=2), 45.52, -122.69),
+    (deployment_row(location_precision=1), 45.5, -122.7),
+    (deployment_row(location_precision=5), 45.52, -122.69),
+    (deployment_row(location_precision=0), 46.0, -123.0),
+    (deployment_row(location_precision=None), None, None),
+    (deployment_row(location_precision="none"), None, None),
+    (deployment_row(location_precision=1.5), None, None),
+    (deployment_row(location_precision=-1), None, None),
+    (deployment_row(location_precision=1, lat=-0.05, lon=0.05), -0.1, 0.1),
+    (deployment_row(location_precision=MISSING, lat=-0.005, lon=0.005), -0.01, 0.01),
+    (deployment_row(location_precision=2, lat=None, lon=None), None, None),
+], ids=["no-key-is-2", "two", "one", "five-is-two", "zero", "null", "none", "fraction", "negative",
+        "half-away-from-zero", "no-key-half-away", "no-location"])
+def test_gate_rounds_a_row_to_its_own_places_and_never_past_two(row, lat, lon):
+    """lat and lon to the row's own location_precision, at most 2 places, half away from zero; a row without the key
+    is at 2, and null, none, a fraction, or a negative is no location."""
     payload = {"ts": TS, "values": {"deployments": {"updatedDeployment": [row], "currentDeployment": [row]}}}
-    out, _ = gate({"type": "telemetry", "payload": payload}, deployment=place)
+    out, _ = gate({"type": "telemetry", "payload": payload})
     deployments = out["payload"]["values"]["deployments"]
     for rows in (deployments["updatedDeployment"], deployments["currentDeployment"]):
         [sent] = rows
@@ -6070,15 +6100,30 @@ def test_gate_re_rounds_deployment_rows(row, unit, lat, lon):
 
 
 @needs_node
-@pytest.mark.parametrize("precision, places, lat, lon", [("1", 1, 45.5, -122.7), ("2", 2, 45.52, -122.69),
-                                                       ("none", None, None, None)])
-def test_gate_leaves_the_engines_rows_as_they_are(precision, places, lat, lon):
-    """The engine rounds the same way, so the rows it sends at the unit's precision (a new one, one it closes, one it
-    keeps) pass unchanged. A closed row stored finer than the unit's precision now goes out at the unit's."""
-    place = {**ENGINE_PLACE, "database_precision": precision}
-    run = engine(engine_sensors({"heading_deg": 270}), [camera_row(lat=lat, lon=lon, precision=places),
-                                                         radar_row()],
-                 place)
+@pytest.mark.parametrize("unit", ["none", "1", "2", "x", 7], ids=["none", "one", "two", "text", "number"])
+def test_gate_ignores_database_precision(unit):
+    """A database_precision key that is still in the config changes nothing: the rows go out as the gate always
+    rounds them, and the attribute's rows too."""
+    place = {**GATE_PLACE, "database_precision": unit}
+    for row, lat, lon in [(deployment_row(location_precision=MISSING), 45.52, -122.69),
+                          (deployment_row(location_precision=1), 45.5, -122.7),
+                          (deployment_row(location_precision=None), None, None)]:
+        payload = {"ts": TS, "values": {"deployments": {"updatedDeployment": [row], "currentDeployment": [row]}}}
+        out, _ = gate({"type": "telemetry", "payload": payload}, deployment=place)
+        [sent] = out["payload"]["values"]["deployments"]["currentDeployment"]
+        assert (sent["lat"], sent["lon"]) == (lat, lon)
+    sent = deployments_attribute(deployment=place)["deployments"]
+    assert (sent["picam_h265"]["lat"], sent["picam_h265"]["lon"]) == ("45.52", "-122.69")
+
+
+@needs_node
+@pytest.mark.parametrize("lat, lon, row_lat, row_lon, places", [
+    (45.52252, -122.69120, 45.52, -122.69, 2), (None, None, None, None, None)], ids=["a-location", "no-location"])
+def test_gate_leaves_the_engines_rows_as_they_are(lat, lon, row_lat, row_lon, places):
+    """The engine rounds the same way, so the rows it sends (a new one, one it closes, one it keeps) pass unchanged."""
+    place = {**ENGINE_PLACE, "lat": lat, "lon": lon}
+    run = engine(engine_sensors({"heading_deg": 270}), [camera_row(lat=row_lat, lon=row_lon, precision=places),
+                                                         radar_row()], place)
     [step] = run_functions([(named(json.loads(FLOWS.read_text()), "format deployment telemetry"),
                              {"payload": run.payload})])["results"]
     out, logged = gate({"type": "telemetry", "payload": step["result"]["payload"]}, deployment=place)
@@ -6087,10 +6132,10 @@ def test_gate_leaves_the_engines_rows_as_they_are(precision, places, lat, lon):
 
 
 @needs_node
-@pytest.mark.parametrize("precision", ["none", "1", "2"])
-def test_gate_keeps_a_places_time_zone_at_every_precision(precision):
+@pytest.mark.parametrize("lat, lon", [(45.52252, -122.69120), (None, None)], ids=["a-location", "no-location"])
+def test_gate_keeps_a_places_time_zone_with_and_without_a_location(lat, lon):
     """The zone is not a location: the rows the engine sends with one pass the gate with it, rounding or not."""
-    place = {**ENGINE_PLACE, "database_precision": precision, "timezone": "America/New_York"}
+    place = {**ENGINE_PLACE, "lat": lat, "lon": lon, "timezone": "America/New_York"}
     run = engine(engine_sensors(), [], place)
     out, logged = gate({"type": "telemetry", "payload": {"ts": TS, "values": {"deployments": run.payload}}},
                        deployment=place)
@@ -6100,19 +6145,17 @@ def test_gate_keeps_a_places_time_zone_at_every_precision(precision):
 
 
 @needs_node
-@pytest.mark.parametrize("given, unit, expected", [
-    (("45.52252", "-122.69120"), "2", ("45.52", "-122.69")),
-    (("45.52252", "-122.69120"), "1", ("45.5", "-122.7")),
-    (("", ""), "2", ("", "")),
-    (("45.52252", "-122.69120"), "none", (None, None)),
-    (("-0.05", "0.05"), "1", ("-0.1", "0.1")),
-], ids=["strings-2", "strings-1", "empty", "unit-none", "half-away-from-zero"])
-def test_gate_re_rounds_the_deployments_attribute(given, unit, expected):
-    """The attribute's per-sensor rows hold strings (a template renders them): they go out as strings, at the
-    unit's precision. deploymentTopLevel names the survey and holds no coordinates."""
+@pytest.mark.parametrize("given, expected", [
+    (("45.52252", "-122.69120"), ("45.52", "-122.69")),
+    (("", ""), ("", "")),
+    (("-0.005", "0.005"), ("-0.01", "0.01")),
+], ids=["strings", "empty", "half-away-from-zero"])
+def test_gate_re_rounds_the_deployments_attribute(given, expected):
+    """The attribute's per-sensor rows hold strings (a template renders them) and no location_precision: they go out
+    as strings, at 2 places. deploymentTopLevel names the survey and holds no coordinates."""
     rows = {"picam_h265": {"sensorType": "cameras", "lat": given[0], "lon": given[1], "heading_deg": "0", "id": "x-d"},
-            "deploymentTopLevel": {"survey_id": "3f9a1c2e-si", "database_precision": unit}}
-    sent = attributes({"deployments": rows}, deployment={**GATE_PLACE, "database_precision": unit})["deployments"]
+            "deploymentTopLevel": {"survey_id": "3f9a1c2e-si"}}
+    sent = attributes({"deployments": rows})["deployments"]
     assert (sent["picam_h265"]["lat"], sent["picam_h265"]["lon"]) == expected
     assert sent["deploymentTopLevel"] == rows["deploymentTopLevel"]
 
@@ -6432,7 +6475,7 @@ def test_gate_keeps_only_the_listed_deployment_fields():
 @needs_node
 def test_gate_cuts_the_deployments_attribute_rows_too():
     """Each sensor's entry is cut to the list; deploymentTopLevel is as it was."""
-    top = {"survey_id": "3f9a1c2e-si", "database_precision": "2"}
+    top = {"survey_id": "3f9a1c2e-si"}
     sensor = {"sensorType": "cameras", "lat": "45.52", "lon": "-122.69", "heading_deg": "0", "id": "x-d",
               "note": "kept-on-the-unit"}
     sent = attributes({"deployments": {"picam_h265": sensor, "deploymentTopLevel": top}})["deployments"]
@@ -6462,7 +6505,7 @@ def test_gate_still_re_rounds_a_cut_row():
     """location_precision is on the list, so the row is cut first and then re-rounded by it."""
     row = {**deployment_row(location_precision=1), **MOUNTING, "note": "kept-on-the-unit"}
     payload = {"ts": TS, "values": {"deployments": {"updatedDeployment": [row], "currentDeployment": [row]}}}
-    out, _ = gate({"type": "telemetry", "payload": payload}, deployment={**GATE_PLACE, "database_precision": "2"})
+    out, _ = gate({"type": "telemetry", "payload": payload})
     deployments = out["payload"]["values"]["deployments"]
     for rows in deployments.values():
         [sent] = rows
@@ -6475,7 +6518,7 @@ def test_every_deployment_row_key_is_on_the_upload_list():
     listed = set(upload_lists()["deployment"])
     assert ROW_KEYS <= listed
     template = named(json.loads(FLOWS.read_text()), "set deployment client side attribute payload")["template"]
-    written = set(re.findall(r'^\s*"(\w+)": "\{\{', template, re.M)) - {"survey_id", "database_precision"}
+    written = set(re.findall(r'^\s*"(\w+)": "\{\{', template, re.M)) - {"survey_id"}
     assert written and written <= listed
 
 
@@ -8588,18 +8631,35 @@ def test_at_most_twenty_stretches_are_left_out():
     assert radar_query({**STOP_TALLY, "stopped": stopped}).count("NOT") == 20
 
 
-# The exact locations for a database download: "Validate filenames, setup tar" claims the list for the request, and
-# "write exact locations into the copy" adds it to the throwaway copy, never to tmdb.sqlite.
+# A database download's copy, of one of three kinds: "Validate filenames, setup tar" claims the request for the
+# download, and "write locations into the copy" writes the kind into the throwaway copy, never into tmdb.sqlite.
 
-WRITER = "write exact locations into the copy"
+WRITER = "write locations into the copy"
 EXACT_NAME = "tmdb-exact-locations.sqlite"
-EXACT_FILES = "tmdb-exact-" + TICKET
+COPY_NAMES = {"none": "tmdb-no-locations.sqlite", "approximate": "tmdb-approximate-locations.sqlite",
+              "exact": EXACT_NAME}
+COPY_FILES = "tmdb-copy-" + TICKET
 LIVE_ROWS = [
     ("1-00000001-d", "3f9a1c2e-si", 45.5, -122.7, 1),
     ("1-00000002-d", "3f9a1c2e-si", None, None, None),
     ("1-00000003-d", "aaaaaaaa-si", 45.0, -122.0, 1),
     ("1-00000004-d", None, 45.0, -122.0, 2),
 ]
+COPY_ZONE = "America/Los_Angeles"
+
+
+def request(body):
+    """The request a copy claims: a body without its ticket."""
+    return {key: body[key] for key in ("location", "rounded_rows", "places")}
+
+
+EXACT_REQUEST = request(EXACT_BODY)
+APPROXIMATE_REQUEST = request(APPROXIMATE_BODY)
+NONE_REQUEST = request(NONE_BODY)
+WIDE_REQUEST = {"location": "approximate", "rounded_rows": False, "places": [WIDE_PLACE]}
+REQUESTS = {"none": NONE_REQUEST, "approximate": APPROXIMATE_REQUEST, "exact": EXACT_REQUEST,
+            "approximate-32": WIDE_REQUEST}
+EMPTIED = ["none", "approximate-32"]
 
 
 def writer_node():
@@ -8611,33 +8671,41 @@ def validate_node():
 
 
 def make_database(path, rows=LIVE_ROWS):
-    """A database with the schema and these deployment rows, as tmdb.sqlite is after a VACUUM INTO."""
+    """A database with the schema and these deployment rows, as tmdb.sqlite is after a VACUUM INTO. A row with a
+    survey has a time zone, which an emptied copy keeps."""
     import sqlite3
     path.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(path)
     db.executescript((FLOWS.parent.parent / "schema" / "schema.sql").read_text())
     for id_, survey_id, lat, lon, precision in rows:
-        db.execute("INSERT INTO deployment (id, survey_id, lat, lon, location_precision) VALUES (?, ?, ?, ?, ?)",
-                   (id_, survey_id, lat, lon, precision))
+        db.execute("INSERT INTO deployment (id, survey_id, lat, lon, location_precision, timezone) "
+                   "VALUES (?, ?, ?, ?, ?, ?)", (id_, survey_id, lat, lon, precision, COPY_ZONE if survey_id else None))
     db.commit()
     db.close()
 
 
-@pytest.fixture
-def exact_copy_files(tmp_path):
-    """A live database, its copy in a snapshot folder, and the writer's inputs for them."""
+def make_copy_files(tmp_path, rows=LIVE_ROWS):
     live = tmp_path / "tmdb.sqlite"
     snapshot = tmp_path / "snapshot" / "x1"
-    make_database(live)
-    make_database(snapshot / "tmdb.sqlite")
-    return {"live": live, "snapshot": snapshot, "copy": snapshot / EXACT_NAME,
-            "env": {"TM_DATABASE_PATH_TMDB": str(live)}}
+    make_database(live, rows)
+    make_database(snapshot / "tmdb.sqlite", rows)
+    return {"live": live, "snapshot": snapshot, "env": {"TM_DATABASE_PATH_TMDB": str(live)}}
 
 
-def run_writer(files, places=(PLACE,), msg=None, modules=("fs", "path", "sqlite"), snapshot=None):
+@pytest.fixture
+def copy_files(tmp_path):
+    """A live database, its copy in a snapshot folder, and the writer's inputs for them."""
+    return make_copy_files(tmp_path)
+
+
+def copy_of(files, kind):
+    return files["snapshot"] / COPY_NAMES[kind]
+
+
+def run_writer(files, request, msg=None, modules=("fs", "path", "sqlite"), snapshot=None):
     snapshot = str(snapshot or files["snapshot"])
-    flow = {"exactCopyPlaces": {snapshot: list(places)}}
-    msg = {"snapshot": snapshot, "exactCopy": True} if msg is None else msg
+    flow = {"copyRequests": {snapshot: request}}
+    msg = {"snapshot": snapshot, "copyKind": request["location"]} if msg is None else msg
     result = run_functions([(writer_node(), msg)], env=files["env"], flow=flow, modules=modules)
     return result["results"][0], result["flow"]
 
@@ -8651,73 +8719,201 @@ def query(path, sql):
         db.close()
 
 
+def tables(path):
+    return sorted(row[0] for row in query(path, "SELECT name FROM sqlite_master WHERE type IN ('table', 'view')"))
+
+
 DEPLOYMENT_SQL = "SELECT * FROM deployment ORDER BY id"
 
 
 @needs_node_sqlite
-def test_exact_writer_adds_the_lookup_table_and_leaves_deployment_alone(exact_copy_files):
-    files = exact_copy_files
+def test_exact_writer_adds_the_lookup_table_and_leaves_deployment_alone(copy_files):
+    files = copy_files
     before = query(files["snapshot"] / "tmdb.sqlite", DEPLOYMENT_SQL)
-    step, flow = run_writer(files)
-    assert step["logged"] == [] and step["result"]["exactCopy"] is True
+    step, flow = run_writer(files, EXACT_REQUEST)
+    copy = copy_of(files, "exact")
+    assert step["logged"] == [] and step["result"]["copyKind"] == "exact"
     assert sorted(path.name for path in files["snapshot"].iterdir()) == [EXACT_NAME]
-    assert query(files["copy"], DEPLOYMENT_SQL) == before
-    assert query(files["copy"], "SELECT * FROM survey_exact_location") == [("3f9a1c2e-si", 45.52252, -122.6912)]
-    assert query(files["copy"], "SELECT id, exact_lat, exact_lon FROM deployment_exact ORDER BY id") == [
+    assert query(copy, DEPLOYMENT_SQL) == before
+    assert query(copy, "SELECT * FROM survey_exact_location") == [("3f9a1c2e-si", 45.52252, -122.6912)]
+    assert query(copy, "SELECT id, exact_lat, exact_lon FROM deployment_exact ORDER BY id") == [
         ("1-00000001-d", 45.52252, -122.6912), ("1-00000002-d", 45.52252, -122.6912),
         ("1-00000003-d", None, None), ("1-00000004-d", None, None)]
-    columns = [row[1] for row in query(files["copy"], "PRAGMA table_info(deployment)")]
-    view = [row[1] for row in query(files["copy"], "PRAGMA table_info(deployment_exact)")]
+    columns = [row[1] for row in query(copy, "PRAGMA table_info(deployment)")]
+    view = [row[1] for row in query(copy, "PRAGMA table_info(deployment_exact)")]
     assert view == columns + ["exact_lat", "exact_lon"]
-    assert query(files["copy"], "SELECT id, lat, lon, location_precision FROM deployment ORDER BY id") == [
+    assert query(copy, "SELECT id, lat, lon, location_precision FROM deployment ORDER BY id") == [
         (id_, lat, lon, precision) for id_, _, lat, lon, precision in LIVE_ROWS]
-    assert query(files["copy"], "PRAGMA integrity_check") == [("ok",)]
-    assert flow["exactCopyPlaces"] == {}
+    assert "survey_approximate_location" not in tables(copy)
+    assert query(copy, "PRAGMA integrity_check") == [("ok",)]
+    assert flow["copyRequests"] == {}
 
 
 @needs_node_sqlite
-def test_exact_writer_leaves_out_a_place_the_database_never_names(exact_copy_files):
-    files = exact_copy_files
+def test_exact_writer_leaves_out_a_place_the_database_never_names(copy_files):
+    files = copy_files
     never = {"survey_id": "bbbbbbbb-si", "lat": 45.0, "lon": -122.0}
-    step, _ = run_writer(files, places=[PLACE, never])
+    step, _ = run_writer(files, {**EXACT_REQUEST, "places": [PLACE, never]})
     assert step["logged"] == []
-    assert query(files["copy"], "SELECT survey_id FROM survey_exact_location") == [("3f9a1c2e-si",)]
+    assert query(copy_of(files, "exact"), "SELECT survey_id FROM survey_exact_location") == [("3f9a1c2e-si",)]
 
 
 @needs_node_sqlite
-def test_exact_writer_never_touches_the_live_database(exact_copy_files):
+def test_approximate_writer_adds_its_table_and_view_and_leaves_deployment_alone(copy_files):
+    files = copy_files
+    step, flow = run_writer(files, APPROXIMATE_REQUEST)
+    copy = copy_of(files, "approximate")
+    assert step["logged"] == [] and step["result"]["copyKind"] == "approximate"
+    assert sorted(path.name for path in files["snapshot"].iterdir()) == [COPY_NAMES["approximate"]]
+    assert query(copy, "SELECT * FROM survey_approximate_location") == [("3f9a1c2e-si", 45.5225, -122.6925, 340)]
+    table = query(copy, "PRAGMA table_info(survey_approximate_location)")
+    assert [(row[1], row[2], row[3], row[5]) for row in table] == [
+        ("survey_id", "TEXT", 0, 1), ("lat", "REAL", 1, 0), ("lon", "REAL", 1, 0), ("radius_m", "INTEGER", 1, 0)]
+    assert query(copy, "SELECT id, approximate_lat, approximate_lon, approximate_radius_m FROM deployment_approximate "
+                       "ORDER BY id") == [
+        ("1-00000001-d", 45.5225, -122.6925, 340), ("1-00000002-d", 45.5225, -122.6925, 340),
+        ("1-00000003-d", None, None, None), ("1-00000004-d", None, None, None)]
+    columns = [row[1] for row in query(copy, "PRAGMA table_info(deployment)")]
+    view = [row[1] for row in query(copy, "PRAGMA table_info(deployment_approximate)")]
+    assert view == columns + ["approximate_lat", "approximate_lon", "approximate_radius_m"]
+    assert query(copy, DEPLOYMENT_SQL) == query(files["live"], DEPLOYMENT_SQL)
+    assert "survey_exact_location" not in tables(copy)
+    assert query(copy, "PRAGMA integrity_check") == [("ok",)]
+    assert flow["copyRequests"] == {}
+
+
+@needs_node_sqlite
+def test_approximate_writer_leaves_out_a_place_the_database_never_names(copy_files):
+    files = copy_files
+    never = {"survey_id": "bbbbbbbb-si", "lat": 45.0, "lon": -122.0, "radius_m": 680}
+    step, _ = run_writer(files, {**APPROXIMATE_REQUEST, "places": [AREA_PLACE, never]})
+    assert step["logged"] == []
+    assert query(copy_of(files, "approximate"), "SELECT survey_id FROM survey_approximate_location") == [
+        ("3f9a1c2e-si",)]
+
+
+@needs_node_sqlite
+def test_an_approximate_copy_with_no_place_is_the_database_as_it_is_with_an_empty_table(copy_files):
+    files = copy_files
+    step, _ = run_writer(files, {**APPROXIMATE_REQUEST, "places": []})
+    copy = copy_of(files, "approximate")
+    assert step["logged"] == []
+    assert query(copy, "SELECT * FROM survey_approximate_location") == []
+    assert query(copy, DEPLOYMENT_SQL) == query(files["live"], DEPLOYMENT_SQL)
+
+
+@needs_node_sqlite
+@pytest.mark.parametrize("kind", EMPTIED)
+def test_a_copy_without_rounded_rows_empties_every_deployment_row(copy_files, kind):
     import hashlib
-    files = exact_copy_files
-    before = hashlib.sha256(files["live"].read_bytes()).hexdigest()
-    run_writer(files)
-    assert hashlib.sha256(files["live"].read_bytes()).hexdigest() == before
-    assert [row[0] for row in query(files["live"], "SELECT name FROM sqlite_master WHERE name LIKE '%exact%'")] == []
+    files = copy_files
+    live_before = hashlib.sha256(files["live"].read_bytes()).hexdigest()
+    columns = [row[1] for row in query(files["live"], "PRAGMA table_info(deployment)")]
+    emptied = {columns.index(name) for name in ("lat", "lon", "location_precision")}
+    expected = [tuple(None if n in emptied else value for n, value in enumerate(row))
+                for row in query(files["live"], DEPLOYMENT_SQL)]
+    step, flow = run_writer(files, REQUESTS[kind])
+    copy = files["snapshot"] / COPY_NAMES[REQUESTS[kind]["location"]]
+    assert step["logged"] == [] and step["result"]["copyKind"] == REQUESTS[kind]["location"]
+    assert sorted(path.name for path in files["snapshot"].iterdir()) == [copy.name]
+    assert query(copy, DEPLOYMENT_SQL) == expected
+    assert query(copy, "SELECT survey_id, timezone FROM deployment ORDER BY id") == [
+        (survey_id, COPY_ZONE if survey_id else None) for _, survey_id, *_ in LIVE_ROWS]
+    assert query(copy, "SELECT COUNT(*) FROM deployment WHERE lat IS NOT NULL OR lon IS NOT NULL "
+                       "OR location_precision IS NOT NULL") == [(0,)]
+    if kind == "approximate-32":
+        assert query(copy, "SELECT * FROM survey_approximate_location") == [("3f9a1c2e-si", 45.535, -122.695, 2719)]
+    assert query(copy, "PRAGMA integrity_check") == [("ok",)]
+    assert hashlib.sha256(files["live"].read_bytes()).hexdigest() == live_before
+    assert flow["copyRequests"] == {}
 
 
 @needs_node_sqlite
-def test_exact_writer_refuses_the_live_database_and_a_folder_outside_snapshot(tmp_path):
+def test_a_none_copy_adds_no_table(copy_files):
+    files = copy_files
+    before = tables(files["snapshot"] / "tmdb.sqlite")
+    step, _ = run_writer(files, NONE_REQUEST)
+    assert step["logged"] == []
+    assert tables(copy_of(files, "none")) == before
+
+
+# Rows as tmdb stores them from now on, two decimal places: enough of them to fill several pages
+STORED_ROWS = [(f"1-{n:08x}-d", "3f9a1c2e-si", 45.52, -122.69, 2) for n in range(300)]
+
+
+@needs_node_sqlite
+@pytest.mark.parametrize("kind", EMPTIED)
+def test_an_emptied_copy_holds_no_coordinate_in_its_bytes(tmp_path, kind):
+    """Review Focus 5: the stored latitude and longitude are nowhere in the file once the rows are emptied, free
+    space included. This checks the result; SQLite may repack the pages even without secure_delete, so
+    test_the_writer_turns_secure_delete_on_before_it_empties_rows is what pins the PRAGMA."""
+    import struct
+    files = make_copy_files(tmp_path, STORED_ROWS)
+    lat, lon = struct.pack(">d", 45.52), struct.pack(">d", -122.69)
+    before = (files["snapshot"] / "tmdb.sqlite").read_bytes()
+    assert lat in before and lon in before
+    step, _ = run_writer(files, REQUESTS[kind])
+    assert step["logged"] == []
+    [copy] = list(files["snapshot"].iterdir())
+    after = copy.read_bytes()
+    assert lat not in after and lon not in after
+    assert query(copy, "SELECT COUNT(*) FROM deployment WHERE survey_id = '3f9a1c2e-si'") == [(300,)]
+
+
+def test_the_writer_turns_secure_delete_on_before_it_empties_rows():
+    """Decision 9: SQLite zeroes what it frees only with secure_delete on, and the setting must be on before the
+    transaction that empties the rows."""
+    code = writer_node()["func"]
+    secure = code.index('db.exec("PRAGMA secure_delete = ON")')
+    begin = code.index('db.exec("BEGIN IMMEDIATE")')
+    empty = code.index("UPDATE deployment SET lat = NULL, lon = NULL, location_precision = NULL")
+    assert secure < begin < empty < code.index('db.exec("COMMIT")')
+    assert code.count("BEGIN IMMEDIATE") == 1 and code.count("secure_delete") == 1
+
+
+@needs_node_sqlite
+@pytest.mark.parametrize("kind", sorted(REQUESTS))
+def test_the_writer_never_touches_the_live_database(copy_files, kind):
+    import hashlib
+    files = copy_files
+    before = hashlib.sha256(files["live"].read_bytes()).hexdigest()
+    names = tables(files["live"])
+    step, _ = run_writer(files, REQUESTS[kind])
+    assert step["logged"] == []
+    assert hashlib.sha256(files["live"].read_bytes()).hexdigest() == before
+    assert tables(files["live"]) == names
+
+
+@needs_node_sqlite
+@pytest.mark.parametrize("kind", sorted(REQUESTS))
+def test_the_writer_refuses_the_live_database_and_a_folder_outside_snapshot(tmp_path, kind):
     # (a) the live database is the very file under snapshot/x1
     inside = tmp_path / "snapshot" / "x1"
     make_database(inside / "tmdb.sqlite")
-    files = {"snapshot": inside, "copy": inside / EXACT_NAME, "env": {"TM_DATABASE_PATH_TMDB": str(inside / "tmdb.sqlite")}}
-    step, _ = run_writer(files)
+    rows = query(inside / "tmdb.sqlite", DEPLOYMENT_SQL)
+    names = tables(inside / "tmdb.sqlite")
+    files = {"snapshot": inside, "env": {"TM_DATABASE_PATH_TMDB": str(inside / "tmdb.sqlite")}}
+    step, _ = run_writer(files, REQUESTS[kind])
     assert step["result"] is None and [level for level, *_ in step["logged"]] == ["error"]
-    assert query(inside / "tmdb.sqlite", "SELECT name FROM sqlite_master WHERE name = 'survey_exact_location'") == []
-    assert not (inside / EXACT_NAME).exists()
+    assert step["logged"][0][1].startswith("database copy: ")
+    assert tables(inside / "tmdb.sqlite") == names and query(inside / "tmdb.sqlite", DEPLOYMENT_SQL) == rows
+    assert [path.name for path in inside.iterdir()] == ["tmdb.sqlite"]
     # (b) a folder that isn't under a folder named snapshot
     live = tmp_path / "tmdb.sqlite"
     make_database(live)
     elsewhere = tmp_path / "elsewhere" / "x1"
     make_database(elsewhere / "tmdb.sqlite")
     files = {"snapshot": elsewhere, "env": {"TM_DATABASE_PATH_TMDB": str(live)}}
-    step, _ = run_writer(files)
+    step, _ = run_writer(files, REQUESTS[kind])
     assert step["result"] is None and [level for level, *_ in step["logged"]] == ["error"]
-    assert query(elsewhere / "tmdb.sqlite", "SELECT name FROM sqlite_master WHERE name = 'survey_exact_location'") == []
-    assert not (elsewhere / EXACT_NAME).exists()
+    assert step["logged"][0][1].startswith("database copy: ")
+    assert tables(elsewhere / "tmdb.sqlite") == names and query(elsewhere / "tmdb.sqlite", DEPLOYMENT_SQL) == rows
+    assert [path.name for path in elsewhere.iterdir()] == ["tmdb.sqlite"]
 
 
 @needs_node_sqlite
-def test_a_failed_rewrite_is_caught_and_removes_the_copy(tmp_path):
+@pytest.mark.parametrize("kind", sorted(REQUESTS))
+def test_a_failed_rewrite_is_caught_and_removes_the_copy(tmp_path, kind):
     import sqlite3
     live = tmp_path / "tmdb.sqlite"
     make_database(live)
@@ -8728,11 +8924,13 @@ def test_a_failed_rewrite_is_caught_and_removes_the_copy(tmp_path):
     db.commit()
     db.close()
     files = {"snapshot": snapshot, "env": {"TM_DATABASE_PATH_TMDB": str(live)}}
-    step, _ = run_writer(files)
+    step, _ = run_writer(files, REQUESTS[kind])
     assert step["result"] is None and [level for level, *_ in step["logged"]] == ["error"]
-    assert "45.52252" not in json.dumps(step) and "122.6912" not in json.dumps(step)
-    assert not (snapshot / EXACT_NAME).exists()
-    assert query(snapshot / "tmdb.sqlite", "SELECT name FROM sqlite_master WHERE name LIKE '%exact%'") == []
+    text = json.dumps(step)
+    for value in ("45.52", "122.69", "45.53", "2719", "340"):
+        assert value not in text
+    assert [path.name for path in snapshot.iterdir()] == ["tmdb.sqlite"]
+    assert tables(snapshot / "tmdb.sqlite") == ["other"]
     # The error reaches "catch database copy", and "database copy failed" removes the whole folder
     by_name, _ = _download_nodes()
     assert set(by_name["catch database copy"]["scope"]) == {
@@ -8742,22 +8940,22 @@ def test_a_failed_rewrite_is_caught_and_removes_the_copy(tmp_path):
 
 
 @needs_node
-def test_exact_writer_fails_closed_without_sqlite(tmp_path):
+def test_the_writer_fails_closed_without_sqlite(tmp_path):
     snapshot = tmp_path / "snapshot" / "x1"
     snapshot.mkdir(parents=True)
     (snapshot / "tmdb.sqlite").write_bytes(b"")
     files = {"snapshot": snapshot, "env": {"TM_DATABASE_PATH_TMDB": str(tmp_path / "tmdb.sqlite")}}
-    step, flow = run_writer(files, modules=("fs", "path"))
+    step, flow = run_writer(files, NONE_REQUEST, modules=("fs", "path"))
     assert step["result"] is None
     [(level, text, with_msg)] = step["logged"]
-    assert (level, with_msg) == ("error", True) and text.startswith("exact copy: ")
+    assert (level, with_msg) == ("error", True) and text.startswith("database copy: ")
     assert [path.name for path in snapshot.iterdir()] == ["tmdb.sqlite"]
-    assert flow["exactCopyPlaces"] == {}
+    assert flow["copyRequests"] == {}
 
 
 @needs_node
-def test_exact_writer_passes_other_downloads_through():
-    flow = {"exactCopyPlaces": {"/db/snapshot/other": [PLACE]}}
+def test_the_writer_passes_other_downloads_through():
+    flow = {"copyRequests": {"/db/snapshot/other": EXACT_REQUEST}}
     msg = {"snapshot": "/db/snapshot/x1", "tarArgs": " -C /db/snapshot/x1 -- tmdb.sqlite"}
     result = run_functions([(writer_node(), dict(msg))], flow=flow)
     assert result["results"][0]["result"] == msg and result["results"][0]["logged"] == []
@@ -8765,123 +8963,276 @@ def test_exact_writer_passes_other_downloads_through():
 
 
 @needs_node
-def test_exact_writer_refuses_a_copy_with_no_list(tmp_path):
+def test_the_writer_refuses_a_copy_with_no_request(tmp_path):
     files = {"snapshot": tmp_path / "snapshot" / "x1", "env": {}}
-    result = run_functions([(writer_node(), {"snapshot": str(files["snapshot"]), "exactCopy": True})],
-                           modules=("fs", "path", "sqlite"), flow={"exactCopyPlaces": {}})
+    result = run_functions([(writer_node(), {"snapshot": str(files["snapshot"]), "copyKind": "none"})],
+                           modules=("fs", "path", "sqlite"), flow={"copyRequests": {}})
     [step] = result["results"]
-    assert step["result"] is None and step["logged"][0][1].startswith("exact copy: ")
+    assert step["result"] is None and step["logged"][0][1].startswith("database copy: ")
 
 
-def claim(entry, files=EXACT_FILES, steps=1, flow=None):
-    """Run "Validate filenames, setup tar" steps times on a request for files, with this exact_copies entry."""
-    context = {"exact_copies": {} if entry is None else {TICKET: entry}}
+@needs_node_sqlite
+@pytest.mark.parametrize("kind, held", [("exact", NONE_REQUEST), ("other", NONE_REQUEST)],
+                         ids=["another-kind", "unknown-kind"])
+def test_the_writer_refuses_a_request_for_another_kind(copy_files, kind, held):
+    """The file name tar expects comes from msg.copyKind; a request that doesn't match it writes nothing."""
+    files = copy_files
+    rows = query(files["snapshot"] / "tmdb.sqlite", DEPLOYMENT_SQL)
+    step, _ = run_writer(files, held, msg={"snapshot": str(files["snapshot"]), "copyKind": kind})
+    assert step["result"] is None and step["logged"][0][1].startswith("database copy: ")
+    assert [path.name for path in files["snapshot"].iterdir()] == ["tmdb.sqlite"]
+    assert query(files["snapshot"] / "tmdb.sqlite", DEPLOYMENT_SQL) == rows
+
+
+def claim(entry, files=COPY_FILES, steps=1, flow=None):
+    """Run "Validate filenames, setup tar" steps times on a request for files, with this database_copies entry."""
+    context = {"database_copies": {} if entry is None else {TICKET: entry}}
     msgs = [{"payload": {"files": files}} for _ in range(steps)]
     return run_functions([(validate_node(), msg) for msg in msgs], env={"TM_HOSTNAME": "tm-test"}, context=context,
                          flow=flow, modules=("fs", "path"))
 
 
-def live_entry(places=(PLACE,)):
-    return {"places": list(places), "expires": time.time() * 1000 + 60000}
-
-
 @needs_node
-def test_validate_claims_the_list_for_an_exact_copy():
-    result = claim(live_entry())
+@pytest.mark.parametrize("kind, name", [("none", "tmdb-no-locations"), ("approximate", "tmdb-approximate-locations"),
+                                        ("exact", "tmdb-exact-locations")])
+def test_validate_claims_the_request_for_each_kind(kind, name):
+    body = {"none": NONE_BODY, "approximate": APPROXIMATE_BODY, "exact": EXACT_BODY}[kind]
+    result = claim(held_request(body))
     [step] = result["results"]
     msg = step["result"]
-    assert msg["snapshot"].startswith("/db/snapshot/") and msg["exactCopy"] is True
-    assert msg["tarArgs"] == " -C " + msg["snapshot"] + " -- " + EXACT_NAME
-    assert msg["downloadName"].startswith("tm-test_") and msg["downloadName"].endswith("_" + EXACT_NAME.replace(".sqlite", ".tar.gz"))
+    assert msg["snapshot"].startswith("/db/snapshot/") and msg["copyKind"] == kind
+    assert msg["tarArgs"] == " -C " + msg["snapshot"] + " -- " + name + ".sqlite"
+    assert msg["downloadName"].startswith("tm-test_") and msg["downloadName"].endswith("_" + name + ".tar.gz")
     assert "statusCode" not in msg and step["logged"] == []
-    assert result["flow"]["exactCopyPlaces"] == {msg["snapshot"]: [PLACE]}
-    # the entry stays until it expires
-    assert TICKET in result["global"]["exact_copies"]
+    assert result["flow"]["copyRequests"] == {msg["snapshot"]: request(body)}
+    # the request stays until it expires
+    assert TICKET in result["global"]["database_copies"]
+    assert "45.52" not in json.dumps(msg)
 
 
 @needs_node
 def test_a_ticket_serves_a_second_request_in_its_time():
-    result = claim(live_entry(), steps=2)
+    result = claim(held_request(), steps=2)
     first, second = (step["result"]["snapshot"] for step in result["results"])
     assert first != second
-    assert result["flow"]["exactCopyPlaces"] == {first: [PLACE], second: [PLACE]}
+    assert result["flow"]["copyRequests"] == {first: EXACT_REQUEST, second: EXACT_REQUEST}
 
 
 @needs_node_sqlite
-def test_a_claimed_list_outlives_its_ticket(exact_copy_files):
-    """The claim takes the list when the request arrives, so a ticket that runs out during the copy doesn't spoil it."""
-    files = exact_copy_files
-    claimed = claim(live_entry())
-    [list_for_copy] = claimed["flow"]["exactCopyPlaces"].values()
-    flow = {"exactCopyPlaces": {str(files["snapshot"]): list_for_copy}}
-    result = run_functions([(writer_node(), {"snapshot": str(files["snapshot"]), "exactCopy": True})],
-                           env=files["env"], flow=flow, context={"exact_copies": {}}, modules=("fs", "path", "sqlite"))
+@pytest.mark.parametrize("body", [NONE_BODY, APPROXIMATE_BODY, EXACT_BODY], ids=["none", "approximate", "exact"])
+def test_a_claimed_request_outlives_its_ticket(copy_files, body):
+    """The claim takes the request when the download arrives, so a ticket that runs out during the copy doesn't
+    spoil it."""
+    files = copy_files
+    claimed = claim(held_request(body))
+    [msg] = [step["result"] for step in claimed["results"]]
+    [held] = claimed["flow"]["copyRequests"].values()
+    flow = {"copyRequests": {str(files["snapshot"]): held}}
+    result = run_functions([(writer_node(), {"snapshot": str(files["snapshot"]), "copyKind": msg["copyKind"]})],
+                           env=files["env"], flow=flow, context={"database_copies": {}}, modules=("fs", "path", "sqlite"))
     assert result["results"][0]["logged"] == []
-    assert query(files["copy"], "SELECT * FROM survey_exact_location") == [("3f9a1c2e-si", 45.52252, -122.6912)]
+    assert [path.name for path in files["snapshot"].iterdir()] == [COPY_NAMES[body["location"]]]
 
 
 EXPIRY_TEXT = "This download link has expired. Start the download again from the Sharing page."
 
 
 @needs_node
-@pytest.mark.parametrize("entry", [None, {"places": [PLACE], "expires": 1}], ids=["never-kept", "expired"])
+@pytest.mark.parametrize("entry", [None, {**held_request(), "expires": 1}], ids=["never-kept", "expired"])
 def test_validate_refuses_an_unknown_or_expired_ticket(entry):
     result = claim(entry)
     [step] = result["results"]
     msg = step["result"]
     assert msg["statusCode"] == 404 and msg["payload"] == EXPIRY_TEXT
-    assert "snapshot" not in msg and "exactCopy" not in msg
+    assert "snapshot" not in msg and "copyKind" not in msg
     assert result["flow"] == {}
-    assert result["global"]["exact_copies"] == {}
+    assert result["global"]["database_copies"] == {}
     assert [level for level, *_ in step["logged"]] == ["error"]
     assert TICKET not in json.dumps(step["logged"])
 
 
 @needs_node
-@pytest.mark.parametrize("files", [
-    EXACT_FILES + ",other.json",
-    [EXACT_FILES, EXACT_FILES],
-    "tmdb-exact-" + TICKET.upper(),
-    "tmdb-exact-" + TICKET[:-1],
-    "tmdb-exact-" + TICKET + "x",
-], ids=["two-names", "repeated-parameter", "upper-case", "short", "long"])
-def test_only_one_exact_name_is_an_exact_copy(files):
-    """Anything else falls through to the existing checks, where /db/temp/tmdb-exact-... doesn't exist."""
-    result = claim(live_entry(), files=files)
+def test_the_old_exact_name_is_not_a_copy():
+    """tmdb-exact-<ticket> makes no copy: it gets the same answer as an expired link, and no claim."""
+    result = claim(held_request(), files="tmdb-exact-" + TICKET)
     msg = result["results"][0]["result"]
-    assert msg["statusCode"] in (400, 404) and "snapshot" not in msg and "exactCopy" not in msg
+    assert msg["statusCode"] == 404 and msg["payload"] == EXPIRY_TEXT
+    assert "snapshot" not in msg and "copyKind" not in msg
     assert result["flow"] == {}
 
 
 @needs_node
-@pytest.mark.parametrize("step", ["claim", "refusal", "writer"])
+@pytest.mark.parametrize("files", [
+    COPY_FILES + ",other.json",
+    "other.json," + COPY_FILES,
+    [COPY_FILES, COPY_FILES],
+    [COPY_FILES, "other.json"],
+    "tmdb-copy-" + TICKET.upper(),
+    "TMDB-COPY-" + TICKET,
+    "tmdb-copy-" + TICKET[:-1],
+    "tmdb-copy-" + TICKET + "x",
+    " tmdb-copy-" + TICKET,
+    "tmdb-exact-" + TICKET,
+    "tmdb-exact-" + TICKET + ",other.json",
+], ids=["copy-then-other", "other-then-copy", "repeated-parameter", "repeated-with-other", "upper-case-ticket",
+        "upper-case-name", "short", "long", "leading-space", "old-exact", "old-exact-then-other"])
+def test_a_malformed_copy_link_is_refused_without_naming_its_ticket(files):
+    """Only exactly one tmdb-copy-<32 hex> is a copy. Anything else that names a copy link gets the expired link's
+    404 and a fixed log line, never the file checks' messages, which would name the file and so the ticket."""
+    result = claim(held_request(), files=files)
+    [step] = result["results"]
+    msg = step["result"]
+    assert msg["statusCode"] == 404 and msg["payload"] == EXPIRY_TEXT
+    assert "snapshot" not in msg and "copyKind" not in msg and "tarArgs" not in msg
+    assert result["flow"] == {}
+    assert [level for level, *_ in step["logged"]] == ["error"]
+    text = json.dumps(step["logged"]) + json.dumps(msg)
+    for value in (TICKET, TICKET.upper(), TICKET[:-1], "tmdb-", "TMDB-"):
+        assert value not in text
+
+
+@needs_node
+@pytest.mark.parametrize("step", ["claim", "refusal", "none", "approximate", "exact", "approximate-32"])
 def test_no_download_message_carries_a_coordinate(step, tmp_path):
     if step == "claim":
-        result = claim(live_entry())
+        result = claim(held_request(APPROXIMATE_BODY))
     elif step == "refusal":
         result = claim(None)
     else:
         if not node_has_sqlite():
             missing_tool("needs a node with node:sqlite (22.13 or later)")
-        live = tmp_path / "tmdb.sqlite"
-        make_database(live)
-        snapshot = tmp_path / "snapshot" / "x1"
-        make_database(snapshot / "tmdb.sqlite")
-        files = {"snapshot": snapshot, "env": {"TM_DATABASE_PATH_TMDB": str(live)}}
-        step_result, _ = run_writer(files)
+        files = make_copy_files(tmp_path, STORED_ROWS)
+        step_result, _ = run_writer(files, REQUESTS[step])
         result = {"results": [step_result]}
     text = json.dumps(result["results"])
-    assert "45.52252" not in text and "122.6912" not in text
+    for value in ("45.52", "122.69", "45.53", "122.6912"):
+        assert value not in text
 
 
-def test_exact_copy_is_wired_between_the_copy_and_tar():
+def test_the_copy_writer_is_wired_between_the_copy_and_tar():
     by_name, by_id = _download_nodes()
     stop, writer, zipper = by_name["stop if cancelled"], by_name[WRITER], by_name["zip files"]
     assert stop["wires"][0] == [writer["id"]]
     assert writer["type"] == "function" and writer["outputs"] == 1 and writer["wires"] == [[zipper["id"]]]
     assert writer["id"] in by_id["c3e71a6b79637b6f"]["nodes"] and writer["g"] == "c3e71a6b79637b6f"
-    assert by_name["stop if cancelled"]["func"].count("exactCopyPlaces") == 1
-    assert by_name["database copy failed"]["func"].count("exactCopyPlaces") == 1
+    assert by_name["stop if cancelled"]["func"].count("copyRequests") == 1
+    assert by_name["database copy failed"]["func"].count("copyRequests") == 1
+    # The old hand-over's names are gone from every node
+    text = FLOWS.read_text()
+    for old in ("exactCopyPlaces", "exact_copies", "exactCopy", "exact-copy", "tmdb-exact-("):
+        assert old not in text, old
+
+
+COPY_NODES = ["208618ccc9a81219", "19330a26e7147ec2", "74bbeec1de9cbb88", "2398aa8b9ca25816", "a7ea83d9c70f2981",
+              "5ce2b1e89783a67e", "58c31afcc851a8e0", "3a226e9922929100", "19275be7a9ef0fe2"]
+
+
+def test_no_copy_node_holds_the_squares_rule():
+    """Node-RED does no geometry: the areas and their sizes come from the control app."""
+    by_id = {node["id"]: node for node in json.loads(FLOWS.read_text())}
+    for node_id in COPY_NODES:
+        code = by_id[node_id].get("func", "")
+        for rule in ("1250", "111320", "Math.cos"):
+            assert rule not in code, (by_id[node_id].get("name"), rule)
+
+
+def test_the_control_app_names_the_copys_tables_as_the_writer_does():
+    """The Sharing page's preview names the table a copy adds; the writer is what creates it."""
+    code = writer_node()["func"]
+    assert f"CREATE TABLE {APPROXIMATE_TABLE} (" in code and f"CREATE TABLE {EXACT_TABLE} (" in code
+
+
+DOCS_POINT = Survey(id="3f9a1c2e-si", description=None, lat=45.52252, lon=-122.6912, status="used", source="ui",
+                    created_at="", updated_at="", headings=[], timezone=None, keep_pictures=False)
+# the place in use, with no location
+NO_POINT = Survey(id="bbbbbbbb-si", description=None, lat=None, lon=None, status="in_use", source="ui",
+                  created_at="", updated_at="", headings=[], timezone=None, keep_pictures=False)
+CHOICES = [("none", 8), ("approximate", 1), ("approximate", 2), ("approximate", 4), ("approximate", 8),
+           ("approximate", 32), ("exact", 8)]
+
+
+OTHER_ROW = ("1-00000009-d", "aaaaaaaa-si", 45.0, -122.0, 2)
+# What the database holds for the docs' place: stored as it is now, before the place had a location, by a
+# development build at one place, and no row at all; and stored as it is now while the place in use has no location
+PLACE_ROWS = {
+    "stored-now": [("1-00000001-d", DOCS_POINT.id, 45.52, -122.69, 2)],
+    "stored-without-a-location": [("1-00000001-d", DOCS_POINT.id, None, None, None)],
+    "stored-at-one-place": [("1-00000001-d", DOCS_POINT.id, 45.5, -122.7, 1)],
+    "no-row": [],
+    "in-use-without-a-location": [("1-00000001-d", DOCS_POINT.id, 45.52, -122.69, 2),
+                                  ("1-00000002-d", NO_POINT.id, None, None, None)],
+}
+IN_USE = {"in-use-without-a-location": NO_POINT}  # the place in use for a database; the docs' place otherwise
+
+
+def what_node_red_answers(database, survey_id):
+    """The rows "read survey deployments" answers for a place: the node's own statement, run on the database with the
+    parameter bound as "tm-internal: validate survey query" binds it."""
+    import sqlite3
+    sql = named(json.loads(FLOWS.read_text()), "read survey deployments")["sql"]
+    db = sqlite3.connect(database)
+    db.row_factory = sqlite3.Row
+    try:
+        return [dict(row) for row in db.execute(sql, {"survey_id": survey_id})]
+    finally:
+        db.close()
+
+
+@needs_node
+@needs_node_sqlite
+@pytest.mark.parametrize("held", sorted(PLACE_ROWS))
+@pytest.mark.parametrize("location, size", CHOICES)
+def test_the_preview_shows_what_the_writer_writes(tmp_path, location, size, held):
+    """The request the control app posts is run through the validator and the writer on a copy; what the copy holds
+    for the place is what the preview says, whatever its rows were stored as. The preview is given the rows Node-RED
+    would answer from that database. A place in use with no location is shown first, and only its deployment rows."""
+    in_use = IN_USE.get(held, DOCS_POINT)
+    request = copy_request([DOCS_POINT], location, size)
+    [step] = run_functions([(copy_validator(), copy_msg({"ticket": TICKET, **request}))])["results"]
+    handed_on = step["result"][0]["databaseCopy"]
+    files = make_copy_files(tmp_path, [*PLACE_ROWS[held], OTHER_ROW])
+
+    class NodeRed:
+        def deployments(self, survey_id):
+            return what_node_red_answers(files["snapshot"] / "tmdb.sqlite", survey_id)
+
+    rows = stored_rows(NodeRed(), shown([DOCS_POINT], in_use))  # before the writer renames the copy
+    step, _ = run_writer(files, {key: handed_on[key] for key in ("location", "rounded_rows", "places")})
+    assert step["logged"] == []
+    copy = copy_of(files, location)
+    held_now = preview([DOCS_POINT], in_use, location, size, rows)
+    held_tables = {table.name: table for table in held_now.tables}
+    deployment = held_tables["deployment"]
+    assert deployment.columns == ["survey_id", "lat", "lon", "location_precision"]
+    copy_rows = []
+    for survey_id in dict.fromkeys([in_use.id, DOCS_POINT.id]):  # the one in use first
+        place_rows = query(copy, "SELECT survey_id, lat, lon, location_precision FROM deployment "
+                                 f"WHERE survey_id = '{survey_id}' ORDER BY id DESC")
+        copy_rows.extend(list(row) for row in dict.fromkeys(place_rows))  # repeats dropped, the newest first
+    assert deployment.rows == copy_rows
+    added = [table for table in held_now.tables if table.name != "deployment"]
+    assert [table.name for table in added] == [name for name in (APPROXIMATE_TABLE, EXACT_TABLE)
+                                              if name in tables(copy)]
+    for table in added:
+        assert [row[1] for row in query(copy, f"PRAGMA table_info({table.name})")] == table.columns
+        assert query(copy, f"SELECT * FROM {table.name} ORDER BY survey_id") == [tuple(row) for row in table.rows]
+    assert held_now.more_places == 0
+
+
+@pytest.mark.parametrize("body, detail", [case for case in COPY_CASES if isinstance(case[0], dict)])
+def test_the_fake_refuses_what_the_validator_refuses(body, detail):
+    """FakeNodeRed.keep_copy takes the ticket and the rest of the body, and answers as the validator does: 400 for
+    every refused body, nothing kept; the accepted ones are kept."""
+    fake = FakeNodeRed("/nonexistent/config.yml")
+    request = {key: value for key, value in body.items() if key != "ticket"}
+    if detail is None:
+        fake.keep_copy(body["ticket"], request)
+        assert list(fake.copies) == [body["ticket"]]
+        return
+    with pytest.raises(NodeRedError) as raised:
+        fake.keep_copy(body.get("ticket"), request)
+    assert (raised.value.code, raised.value.status) == ("bad_request", 400)
+    assert fake.copies == {}
 
 
 def test_only_the_copy_writer_opens_a_database_itself():
@@ -8892,10 +9243,14 @@ def test_only_the_copy_writer_opens_a_database_itself():
                 and ("CREATE TABLE" in node["func"] or "CREATE VIEW" in node["func"])]
     assert creators == [WRITER]
     code = writer_node()["func"]
-    assert not re.search(r"\b(UPDATE|DELETE|DROP|ALTER)\b", code)
+    # The one statement that changes a row: it empties the copy's locations, every row of them
+    assert re.findall(r"\bUPDATE\b[^\"]*", code) == ["UPDATE deployment SET lat = NULL, lon = NULL, location_precision = NULL"]
+    assert not re.search(r"\b(DELETE|DROP|ALTER|INSERT INTO deployment)\b", code)
     for node in flows:
         if node["type"] == "sqlite":
-            assert "survey_exact_location" not in node.get("sql", "") and "deployment_exact" not in node.get("sql", "")
+            for name in ("survey_exact_location", "deployment_exact", "survey_approximate_location",
+                         "deployment_approximate"):
+                assert name not in node.get("sql", ""), (node["id"], name)
 
 
 @needs_node
@@ -8903,14 +9258,15 @@ def test_only_the_copy_writer_opens_a_database_itself():
     ("stop if cancelled", {"cancelCountAtCopy": 0}),
     ("database copy failed", {"error": {"message": "x"}}),
 ], ids=["cancelled", "failed"])
-def test_a_copy_that_ends_early_drops_its_claimed_list(name, msg):
-    """The writer is the only other place that takes the claimed list, so these two must not leave it behind."""
+def test_a_copy_that_ends_early_drops_its_claimed_request(name, msg):
+    """The writer is the only other place that takes the claimed request, so these two must not leave it behind."""
     by_name, _ = _download_nodes()
-    flow = {"exactCopyPlaces": {"/db/snapshot/x1": [PLACE], "/db/snapshot/x2": [PLACE]}, "downloadCancelCount": 1}
+    flow = {"copyRequests": {"/db/snapshot/x1": EXACT_REQUEST, "/db/snapshot/x2": APPROXIMATE_REQUEST},
+            "downloadCancelCount": 1}
     result = run_functions([(by_name[name], {"snapshot": "/db/snapshot/x1", **msg})], flow=flow,
                            modules=("fs", "path"))
-    assert result["flow"]["exactCopyPlaces"] == {"/db/snapshot/x2": [PLACE]}
-    assert "45.52252" not in json.dumps(result["results"])
+    assert result["flow"]["copyRequests"] == {"/db/snapshot/x2": APPROXIMATE_REQUEST}
+    assert "45.52" not in json.dumps(result["results"])
 
 
 SERIAL_TYPES = ("serial-port", "serial in", "serial out")

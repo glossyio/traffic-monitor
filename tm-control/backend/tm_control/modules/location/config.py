@@ -1,5 +1,5 @@
 """The Location and Cameras pages' view of Node-RED's config.yml: the deployment keys and sensors they read, and the
-place, precision, per-sensor headings, and sensors.cameras entries they write in place.
+place, per-sensor headings, and sensors.cameras entries they write in place.
 
 Writes go through RoundTripFile (comments, key order, and quoting kept; a backup beside the file; an atomic replace).
 Nothing here puts a coordinate, or any of the file's text, in an error: ConfigError carries a code, and for invalid
@@ -20,14 +20,7 @@ from ruamel.yaml.tokens import CommentToken
 
 from tm_control.adapters import nodered
 from tm_control.adapters.yamlfile import ConcurrentEditError, ConfigRead, blank_line_after, put_after
-from tm_control.modules.location.coordinates import (
-    PRECISIONS,
-    exact,
-    normalize_precision,
-    normalize_survey_id,
-    read_heading,
-    valid_heading,
-)
+from tm_control.modules.location.coordinates import exact, normalize_survey_id, read_heading, valid_heading
 from tm_control.modules.location.mounting import (
     AIM_FIELDS,
     COSINE_KEYS,
@@ -42,7 +35,6 @@ from tm_control.modules.location.zones import read_zone
 from tm_control.modules.sharing.consents import normalize_host
 
 SENSOR_TYPES = ("cameras", "radars", "airquality_monitors")
-DEFAULT_PRECISION = "2"  # what the engine uses when database_precision is missing or invalid
 
 
 class ConfigError(Exception):
@@ -60,10 +52,7 @@ class Deployment(BaseModel):
     survey_id: str | None
     lat: float | None
     lon: float | None
-    precision: str
     survey_id_invalid: bool
-    precision_invalid: bool
-    precision_missing: bool  # database_precision absent or blank (precision is then the default)
     # A lat or lon that is there but isn't a number in range, or only one of the two: lat and lon are then not a
     # point to follow or match, though the file has something in them.
     coordinates_invalid: bool
@@ -85,21 +74,12 @@ def _coordinate(value, kind: str) -> float | None:
         return None
 
 
-def _precision(value) -> str | None:
-    # The engine compares the text exactly, so an upper-case string is not a precision there; a number is.
-    if isinstance(value, str) and value != value.lower():
-        return None
-    return normalize_precision(value)
-
-
 def _parse_deployment(data: Mapping) -> Deployment:
     block = data.get("deployment")
     if not isinstance(block, Mapping):
         block = {}
     raw_id = block.get("survey_id")
     survey_id = normalize_survey_id(raw_id)
-    raw_precision = block.get("database_precision")
-    precision = _precision(raw_precision)
     raw_lat, raw_lon = block.get("lat"), block.get("lon")
     lat, lon = _coordinate(raw_lat, "lat"), _coordinate(raw_lon, "lon")
     lat_blank, lon_blank = _blank_coordinate(raw_lat), _blank_coordinate(raw_lon)
@@ -107,10 +87,7 @@ def _parse_deployment(data: Mapping) -> Deployment:
         survey_id=survey_id,
         lat=lat,
         lon=lon,
-        precision=precision or DEFAULT_PRECISION,
         survey_id_invalid=not _blank(raw_id) and survey_id is None,
-        precision_invalid=not _blank(raw_precision) and precision is None,
-        precision_missing=_blank(raw_precision),
         coordinates_invalid=(
             (not lat_blank and lat is None) or (not lon_blank and lon is None) or lat_blank != lon_blank
         ),
@@ -121,9 +98,9 @@ def _parse_deployment(data: Mapping) -> Deployment:
 def read_deployment(read: ConfigRead) -> Deployment | None:
     """The deployment keys from a file already read with read_config; None when it couldn't be read.
 
-    Lenient, like Node-RED's own defaults: a missing or invalid value reads as None (coordinates) or the default
-    (precision), with the survey id and precision flagged invalid. The Status check reports bad coordinates from the
-    raw file, not from here.
+    Lenient, like Node-RED's own defaults: a missing or invalid value reads as None, with the survey id flagged
+    invalid. A database_precision key, which Node-RED no longer reads, is not read here either. The Status check
+    reports bad coordinates from the raw file, not from here.
     """
     if read.data is None:
         return None
@@ -612,14 +589,8 @@ class NodeRedConfig:
         block = self._deployment_block()
         put_after(block, "survey_id", survey_id.lower(), after=_heading_key(block))
 
-    def set_precision(self, precision: str) -> None:
-        if precision not in PRECISIONS:
-            raise ValueError("precision must be none, 1 or 2")
-        block = self._deployment_block()
-        put_after(block, "database_precision", SingleQuotedScalarString(precision), after="survey_id")
-
     def set_timezone(self, zone: str | None) -> bool:
-        """Write deployment.timezone as plain text, after database_precision when the block lacks the key. None blanks a
+        """Write deployment.timezone as plain text, after survey_id when the block lacks the key. None blanks a
         key that is there and adds none. True when this changed the block's value, compared as the file holds it (not as
         read_zone reads it: a number, an empty string, or a name with spaces inside quotes is changed); False, and the
         block untouched, when the key already holds exactly that value, or is missing or blank with None given."""
@@ -636,7 +607,7 @@ class NodeRedConfig:
             held = block.get("timezone")
             if isinstance(held, str) and held == zone:
                 return False
-        put_after(block, "timezone", zone, after="database_precision")
+        put_after(block, "timezone", zone, after="survey_id")
         return True
 
     def set_sensor_heading(self, sensor_type: str, sensor_name: str, heading_deg: int | None) -> None:

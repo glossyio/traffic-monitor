@@ -124,9 +124,6 @@ class NodeRed:
     def events(self, survey_id: str) -> dict:
         return self._object(f"/surveys/{quote(survey_id, safe='')}/events")
 
-    def set_precision(self, precision: str) -> None:
-        self._call("POST", "/deployments/precision", body={"precision": precision})
-
     def correct_location(self, survey_id: str, lat: float, lon: float) -> None:
         self._call("POST", f"/surveys/{quote(survey_id, safe='')}/location", body={"lat": lat, "lon": lon})
 
@@ -176,9 +173,10 @@ class NodeRed:
             raise NodeRedError("unexpected")
         return [{"label": one["label"], "stationary": one["stationary"]} for one in objects]
 
-    def keep_exact_copy(self, ticket: str, places: list[dict]) -> None:
-        """Hand Node-RED the exact locations of places for one database copy, under a ticket it keeps for ten minutes."""
-        self._call("POST", "/database/exact-copy", body={"ticket": ticket, "places": places})
+    def keep_copy(self, ticket: str, request: dict) -> None:
+        """Hand Node-RED the request for one database copy (its location, whether the deployment rows keep their
+        rounded location, and the places' points or areas), under a ticket it keeps for ten minutes."""
+        self._call("POST", "/database/copy", body={"ticket": ticket, **request})
 
     def post_setup(self, body: dict) -> _Keys:
         """Hand Node-RED a setup snapshot (the control app's setup history). It answers 200 with {"changed": n,

@@ -1,4 +1,4 @@
-"""The Location page's API: /api/v1/surveys (places, deploy, corrections, precision, CSV import).
+"""The Location page's API: /api/v1/surveys (places, deploy, corrections, CSV import).
 
 claimed_client runs in fake mode: its config.yml is the seeded copy of fixtures/node_red_config_ok.yml (45.0, -122.0,
 a camera and a radar facing 0, no survey_id), and its Node-RED is fake.FakeNodeRed, which runs the deployment
@@ -9,14 +9,12 @@ engine's rules in memory. Nothing here logs or audits a coordinate or a descript
 import errno
 import importlib
 import logging
-import re
 import sqlite3
 
 import pytest
 from ruamel.yaml import YAML
 
 from tm_control.adapters.nodered import NodeRedError
-from tm_control.adapters.redact import REDACTED, redact
 from tm_control.core.auth import Users
 from tm_control.core.manifest import MapInfo
 from tm_control.modules.location import region as region_module
@@ -133,11 +131,45 @@ def test_surveys_needs_an_admin(claimed_client, login):
     assert claimed_client.get("/api/v1/surveys/00000000-si/deployments").status_code == 403
 
 
+def all_audit_rows(client):
+    with sqlite3.connect(client.app.state.state.path) as con:
+        return con.execute("SELECT action, detail FROM audit ORDER BY id").fetchall()
+
+
+def test_places_state_has_no_precision(admin):
+    state = places(admin)
+    assert "precision" not in state
+    assert all("precision" not in key.replace("location_precision", "") for key in state)
+
+
+def test_the_precision_route_is_gone(admin):
+    """Nothing is registered at /surveys/precision: the path falls to /surveys/{survey_id}, which takes no PUT, so the
+    answer is 405 (not a 404 from no route, and not a 200 from a handler)."""
+    first_place(admin)
+    before = all_audit_rows(admin)
+    config = admin.app.state.config_path.read_text()
+    r = admin.put("/api/v1/surveys/precision", json={"precision": "none"}, headers=ORIGIN)
+    assert r.status_code == 405
+    assert all_audit_rows(admin) == before
+    assert admin.app.state.config_path.read_text() == config
+    assert "precision" not in places(admin)
+
+
+def test_a_places_stored_location_is_two_places(admin):
+    first_place(admin)
+    place = create(admin, lat=45.52252, lon=-122.6912)
+    assert (place["stored_lat"], place["stored_lon"]) == (45.52, -122.69)
+    listed = survey(places(admin), place["id"])
+    assert (listed["lat"], listed["lon"]) == (45.52252, -122.6912)  # the exact point stays in the places store
+    assert (listed["stored_lat"], listed["stored_lon"]) == (45.52, -122.69)
+    nowhere = create(admin, description="Nowhere", lat=None, lon=None)
+    assert (nowhere["stored_lat"], nowhere["stored_lon"]) == (None, None)
+
+
 def test_claim_created_the_first_place_from_the_fixture(admin):
     state = places(admin)
     assert state["reconcile"] == "done"
     assert state["nodered"] is True
-    assert state["precision"] == "2"  # the fixture has none: the default
     assert state["sharing"] == "none"
     assert state["sensors"] == [heading(CAMERA, 0), heading(RADAR, 0)]
     assert len(state["surveys"]) == 1
@@ -168,12 +200,6 @@ def map_style(client, style):
 
 def test_places_name_the_map_sources(admin):
     assert places(admin)["map"] == SOURCES
-
-
-def test_precision_answers_with_the_map_sources(admin):
-    r = admin.put("/api/v1/surveys/precision", json={"precision": "1"}, headers=ORIGIN)
-    assert r.status_code == 200, r.text
-    assert r.json()["map"] == SOURCES
 
 
 @pytest.mark.parametrize("style", ["", "http://tiles.example.invalid/style", "ftp://x"])
@@ -392,54 +418,6 @@ def test_deploy_before_any_survey_counts_the_adopted_rows(admin):
 
 def test_deploy_unknown_place_is_404(admin):
     assert admin.post("/api/v1/surveys/00000000-si/deploy", json={"headings": []}, headers=ORIGIN).status_code == 404
-
-
-def test_precision_rewrite_rounds_the_open_rows_and_optionally_all(admin):
-    old = first_place(admin)
-    place = create(admin)
-    assert admin.put("/api/v1/surveys/precision", json={"precision": "1"}, headers=ORIGIN).status_code == 200
-    deploy(admin, place["id"])
-    r = admin.put("/api/v1/surveys/precision", json={"precision": "2"}, headers=ORIGIN)
-    assert r.status_code == 200, r.text
-    assert r.json()["precision"] == "2"
-    assert file_data(admin)["deployment"]["database_precision"] == "2"
-    # A finer precision changes no row; the next deployment takes it.
-    assert all(row["location_precision"] == 1 for row in rows(admin, place["id"]))
-
-    r = admin.put("/api/v1/surveys/precision", json={"precision": "none", "round_stored": True}, headers=ORIGIN)
-    assert r.status_code == 200, r.text
-    assert r.json()["precision"] == "none"
-    assert survey(r.json(), place["id"])["stored_lat"] is None
-    assert "database_precision: 'none'" in admin.app.state.config_path.read_text()
-    for survey_id in (old, place["id"]):
-        assert all(row["lat"] is None and row["lon"] is None for row in rows(admin, survey_id))
-    assert ("survey.precision", "none") in audit_rows(admin)
-
-
-def test_precision_without_round_stored_rounds_only_the_open_rows(admin):
-    old = first_place(admin)
-    place = create(admin)
-    deploy(admin, place["id"])
-    r = admin.put("/api/v1/surveys/precision", json={"precision": "none"}, headers=ORIGIN)
-    assert r.status_code == 200
-    assert all(row["lat"] is None for row in rows(admin, place["id"]))  # open: re-rounded by the engine
-    assert all(row["lat"] == 45.0 for row in rows(admin, old))  # closed: kept
-
-
-def test_precision_nodered_failure_after_the_write_is_502(admin, monkeypatch):
-    first_place(admin)
-
-    def unreachable(precision):
-        raise NodeRedError("unreachable")
-
-    monkeypatch.setattr(admin.app.state.nodered, "set_precision", unreachable)
-    r = admin.put("/api/v1/surveys/precision", json={"precision": "2", "round_stored": True}, headers=ORIGIN)
-    assert r.status_code == 502
-    assert r.json()["error"]["code"] == "nodered_error"
-    assert "config.yml" in r.json()["error"]["message"]
-    assert file_data(admin)["deployment"]["database_precision"] == "2"
-    r = admin.put("/api/v1/surveys/precision", json={"precision": "3"}, headers=ORIGIN)
-    assert r.status_code == 422
 
 
 def test_correct_location_rounds_the_rows_and_records_it(admin):
@@ -1064,40 +1042,11 @@ def test_a_file_changed_by_hand_while_a_write_runs_is_409(admin, monkeypatch):
     assert survey(places(admin), place["id"])["status"] == "planned"
 
 
-def reset_file(client, survey_id):
-    """What tmsetup.sh -f leaves: no survey id, and the template's precision."""
-    path = client.app.state.config_path
-    text = re.sub(r"database_precision: .*\n", "database_precision: '2'\n", path.read_text())
-    path.write_text(text.replace(f"survey_id: {survey_id}\n", "survey_id:\n"))
-
-
-def test_a_precision_saved_on_the_page_comes_back_after_a_reset(admin):
-    in_use = first_place(admin)
-    r = admin.put("/api/v1/surveys/precision", json={"precision": "none"}, headers=ORIGIN)
-    assert r.status_code == 200, r.text
-    reset_file(admin, in_use)
-    state = places(admin)
-    assert state["precision"] == "none" and state["in_use"] == in_use
-    assert file_data(admin)["deployment"]["database_precision"] == "none"
-    assert file_data(admin)["deployment"]["survey_id"] == in_use
-
-
-def test_a_precision_saved_while_the_file_is_reset_is_the_one_kept(admin):
-    in_use = first_place(admin)
-    assert admin.put("/api/v1/surveys/precision", json={"precision": "none"}, headers=ORIGIN).status_code == 200
-    reset_file(admin, in_use)
-    r = admin.put("/api/v1/surveys/precision", json={"precision": "1"}, headers=ORIGIN)
-    assert r.status_code == 200, r.text
-    assert r.json()["precision"] == "1"
-    assert file_data(admin)["deployment"]["database_precision"] == "1"
-
-
 def reset_as_tmsetup_leaves_it(client, deployed: str, survey_id: str) -> None:
-    """The file as tmsetup.sh -f leaves it: no survey id, a blank top-level heading, the template's precision, and no
-    sensor's mounting. `deployed` is the file as it was after the first Deploy here, before any mounting."""
+    """The file as tmsetup.sh -f leaves it: no survey id, a blank top-level heading, and no sensor's mounting. `deployed` is the file as it was after the first Deploy here, before any mounting."""
     assert f"survey_id: {survey_id}\n" in deployed and "heading_deg: 0\n" in deployed
     text = deployed.replace(f"survey_id: {survey_id}\n", "survey_id:\n").replace("heading_deg: 0\n", "heading_deg:\n")
-    client.app.state.config_path.write_text(re.sub(r"database_precision: .*\n", "database_precision: '2'\n", text))
+    client.app.state.config_path.write_text(text)
 
 
 def deployment_ids(client, survey_id) -> dict:
@@ -1151,15 +1100,6 @@ def test_correct_location_says_where_to_look_when_the_files_survey_id_is_not_an_
     assert r.status_code == 409 and r.json()["error"]["code"] == "config_changed"
     assert "Status page" in r.json()["error"]["message"] and "main street" not in r.json()["error"]["message"]
     assert "survey_id: main street\n" in path.read_text()
-
-
-def test_deploy_in_a_reset_file_keeps_the_chosen_precision(admin):
-    in_use = first_place(admin)
-    assert admin.put("/api/v1/surveys/precision", json={"precision": "1"}, headers=ORIGIN).status_code == 200
-    reset_file(admin, in_use)
-    deploy(admin, in_use)
-    assert file_data(admin)["deployment"]["database_precision"] == "1"
-    assert places(admin)["precision"] == "1"
 
 
 IMPORT_CSV = "description,lat,lon,picam_h265\nMain St,45.52252,-122.69120,n\nNo location,,,\n"
@@ -1288,7 +1228,6 @@ def test_no_coordinate_in_any_log_line(admin, caplog, monkeypatch):
     ):
         admin.put(f"/api/v1/surveys/{place['id']}/mounting", json=body, headers=ORIGIN)
     admin.get(f"/api/v1/surveys/{in_use}/mounting")  # not in use: refused
-    admin.put("/api/v1/surveys/precision", json={"precision": "2", "round_stored": True}, headers=ORIGIN)
     admin.post("/api/v1/surveys/import", json={"csv": IMPORT_CSV, "dry_run": False}, headers=ORIGIN)
     admin.post("/api/v1/surveys/import", json={"csv": IMPORT_CSV + "Bad,45,52252,,\n", "dry_run": False},
                headers=ORIGIN)
@@ -1420,133 +1359,13 @@ def test_export_writes_an_empty_pair_for_no_location(admin):
     assert line.startswith(f"{place['id']},,,,planned,")
 
 
-# The database copy with exact locations
+# The database copy
 
-COPY = "/api/v1/surveys/database-copy"
-COPY_URL = re.compile(r"^/storefiles\?files=tmdb-exact-([0-9a-f]{32})&tm_token=[A-Za-z0-9_-]+$")
-
-
-def locate_in_use(client) -> str:
-    """The place in use, at the example coordinates."""
-    in_use = first_place(client)
-    r = client.post(f"/api/v1/surveys/{in_use}/location", json={"lat": 45.52252, "lon": -122.6912}, headers=ORIGIN)
-    assert r.status_code == 200, r.text
-    return in_use
-
-
-def used_place(client, survey_id, lat=None, lon=None):
-    return Places(client.app.state.state).create(survey_id, None, lat, lon, [], "ui", "used", None)
-
-
-def test_database_copy_is_admin_only(claimed_client, login):
-    nodered = claimed_client.app.state.nodered
-    assert claimed_client.post(COPY, headers=JSON_HEADERS).status_code == 401
-    Users(claimed_client.app.state.state).create(*VIEWER, "viewer")
-    login(claimed_client, *VIEWER)
-    assert claimed_client.post(COPY, headers=JSON_HEADERS).status_code == 403
-    assert nodered.exact_copies == {}
-    assert len(claimed_client.app.state.download_grants) == 0
-
-
-def test_database_copy_sends_the_located_places_and_answers_a_link(admin):
-    in_use = locate_in_use(admin)
-    used_place(admin, "aaaaaaaa-si")  # used, no location
-    r = admin.post(COPY, headers=JSON_HEADERS)
-    assert r.status_code == 200, r.text
-    assert r.headers["cache-control"] == "no-store"
-    body = r.json()
-    assert body["places"] == 1
-    found = COPY_URL.match(body["url"])
-    assert found, body["url"]
-    kept = admin.app.state.nodered.exact_copies
-    assert kept == {found.group(1): [{"survey_id": in_use, "lat": 45.52252, "lon": -122.6912}]}
-    assert len(admin.app.state.download_grants) == 1
-
-
-def test_database_copy_sends_a_used_place_too(admin):
-    in_use = locate_in_use(admin)
-    used_place(admin, "bbbbbbbb-si", 45.0, -122.0)
-    assert admin.post(COPY, headers=JSON_HEADERS).json()["places"] == 2
-    (sent,) = admin.app.state.nodered.exact_copies.values()
-    assert {place["survey_id"] for place in sent} == {in_use, "bbbbbbbb-si"}
-
-
-def test_database_copy_leaves_out_planned_places(admin):
-    in_use = locate_in_use(admin)
-    create(admin, lat=45.0, lon=-122.0)
-    assert admin.post(COPY, headers=JSON_HEADERS).json()["places"] == 1
-    (sent,) = admin.app.state.nodered.exact_copies.values()
-    assert [place["survey_id"] for place in sent] == [in_use]
-
-
-def test_database_copy_needs_a_located_place(admin):
-    old = first_place(admin)
-    unlocated = create(admin, lat=None, lon=None)
-    deploy(admin, unlocated["id"])  # in use with no location; the first place is used now
-    with sqlite3.connect(admin.app.state.state.path) as con:
-        con.execute("UPDATE surveys SET lat = NULL, lon = NULL WHERE id = ?", (old,))
-    create(admin, lat=45.0, lon=-122.0)  # located, but planned
-    grants = len(admin.app.state.download_grants)
-    r = admin.post(COPY, headers=JSON_HEADERS)
-    assert r.status_code == 409 and r.json()["error"]["code"] == "no_exact_locations"
-    assert r.json()["error"]["message"] == (
-        "No place this device has been at has an exact location, so a copy would hold nothing more than the "
-        "download without the box ticked."
-    )
-    assert admin.app.state.nodered.exact_copies == {}
-    assert len(admin.app.state.download_grants) == grants
-    assert not [row for row in audit_rows(admin) if row[0] == "survey.database_copy"]
-
-
-def test_database_copy_makes_no_link_when_node_red_fails(admin, monkeypatch):
-    locate_in_use(admin)
-
-    def unreachable(*args):
-        raise NodeRedError("unreachable")
-
-    monkeypatch.setattr(admin.app.state.nodered, "keep_exact_copy", unreachable)
-    r = admin.post(COPY, headers=JSON_HEADERS)
-    assert r.status_code == 502 and r.json()["error"]["code"] == "nodered_error"
-    assert "wasn't started" in r.json()["error"]["message"]
-    assert len(admin.app.state.download_grants) == 0
-    assert not [row for row in audit_rows(admin) if row[0] == "survey.database_copy"]
-
-
-def test_the_diagnostics_hide_a_database_copy_links_ticket_and_token(admin):
-    """nginx's access log holds the link, and the diagnostics quote that log: redact() must know the name the route
-    gives the file."""
-    locate_in_use(admin)
-    url = admin.post(COPY, headers=JSON_HEADERS).json()["url"]
-    ticket = COPY_URL.match(url).group(1)
-    out = redact(f'10.42.0.23 - - [15/Nov/2026:08:11:15 +0000] "GET {url} HTTP/1.1" 200 394000', [])
-    assert ticket not in out and url.rpartition("=")[2] not in out
-    assert f'"GET /storefiles?files=tmdb-exact-{REDACTED}&tm_token={REDACTED} HTTP/1.1" 200' in out
-
-
-def test_database_copy_audits_the_count_only(admin, caplog):
-    caplog.set_level(logging.DEBUG)
-    locate_in_use(admin)
-    r = admin.post(COPY, headers=JSON_HEADERS)
-    assert r.status_code == 200
-    ticket = COPY_URL.match(r.json()["url"]).group(1)
-    token = r.json()["url"].rpartition("=")[2]
-    assert ("survey.database_copy", "1") in audit_rows(admin)
-    for action, detail in audit_rows(admin):
-        for needle in ("45.", "122.", ticket, token):
-            assert needle not in (detail or "")
-    assert caplog.records
-    for record in caplog.records:
-        message = record.getMessage()
-        for needle in ("45.5", "-122.6", "45.0", "-122.0", ticket, token):
-            assert needle not in message
-
-
-def test_two_database_copies_get_different_tickets(admin):
-    locate_in_use(admin)
-    first = admin.post(COPY, headers=JSON_HEADERS).json()["url"]
-    second = admin.post(COPY, headers=JSON_HEADERS).json()["url"]
-    assert COPY_URL.match(first).group(1) != COPY_URL.match(second).group(1)
-    assert len(admin.app.state.nodered.exact_copies) == 2
+def test_the_database_copy_route_is_gone(admin):
+    """The copy is asked of POST /sharing/download now, with the location it carries."""
+    r = admin.post("/api/v1/surveys/database-copy", headers=JSON_HEADERS)
+    assert r.status_code in (404, 405)
+    assert admin.app.state.nodered.copies == {}
 
 
 # A place's time zone
@@ -1598,7 +1417,7 @@ def nodered_down(monkeypatch, client) -> list:
         called.append(args)
         raise NodeRedError("unreachable")
 
-    for name in ("deployments", "usage", "correct_location", "set_precision"):
+    for name in ("deployments", "usage", "correct_location"):
         monkeypatch.setattr(nodered, name, unreachable)
     monkeypatch.setattr(nodered, "set_timezone", set_timezone)
     return called

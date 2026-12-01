@@ -591,27 +591,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/surveys/precision": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Set Precision
-         * @description Write database_precision into config.yml (Node-RED re-rounds the open rows to a coarser one), and with
-         *     round_stored also lower every row already stored.
-         */
-        put: operations["set_precision_api_v1_surveys_precision_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/surveys/export": {
         parameters: {
             query?: never;
@@ -627,30 +606,6 @@ export interface paths {
         get: operations["export_places_api_v1_surveys_export_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/surveys/database-copy": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Database Copy
-         * @description Hand Node-RED the exact locations of the places this device has been at (in use or used, with a location),
-         *     and answer with a one-time /storefiles link to a copy of the database that holds them in a table of its own.
-         *
-         *     The control app never opens the database; Node-RED makes the copy when the link is fetched. A planned place is
-         *     never sent. The audit row, the log, and every message hold the count only: no coordinate, ticket, or link.
-         */
-        post: operations["database_copy_api_v1_surveys_database_copy_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -723,7 +678,7 @@ export interface paths {
          *     save.
          *
          *     Node-RED not answering isn't an error: the file is written, and `reloaded` is false. The reconcile runs first (see
-         *     _reconciled), so a file tmsetup.sh -f reset gets its precision back before the deploy writes the id beside it.
+         *     _reconciled), so a file tmsetup.sh -f reset gets its id back before the deploy writes the new one beside it.
          */
         post: operations["deploy_place_api_v1_surveys__survey_id__deploy_post"];
         delete?: never;
@@ -978,10 +933,35 @@ export interface paths {
         put?: never;
         /**
          * Start Download
-         * @description A one-time link to the whole database, for the Sharing page's Download your data card (without the exact
-         *     locations; with them, POST /surveys/database-copy). The audit row has no detail, and the link is in no log.
+         * @description A one-time link to a copy of the database that carries no location, an approximate one (an area of `size` for
+         *     each place the device has been at that has a location), or the exact one, for the Sharing page's Download your
+         *     data card. The places are read after the reconcile; Node-RED is handed the copy's request first and makes the
+         *     copy when the link is fetched. The audit row's detail is the choice and the count of places, and the link is in no
+         *     log.
          */
         post: operations["start_download_api_v1_sharing_download_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sharing/download/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview Download
+         * @description The rows the copy would hold for up to three places, the one in use first (with or without a location), from
+         *     the request POST /download would post, the deployment rows being the ones the database holds (read from Node-RED).
+         *     Nothing is kept or audited.
+         */
+        get: operations["preview_download_api_v1_sharing_download_preview_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1854,6 +1834,16 @@ export interface components {
             /** Street Missing */
             street_missing: ("lane_distance_m" | "lane_width_m" | "lanes" | "toward_side")[];
         };
+        /** AreaSize */
+        AreaSize: {
+            /**
+             * Size
+             * @enum {integer}
+             */
+            size: 1 | 2 | 4 | 8 | 32;
+            /** Across M */
+            across_m: number;
+        };
         /** CameraAdd */
         CameraAdd: {
             /** Frigate Camera */
@@ -2019,6 +2009,13 @@ export interface components {
             /** Notice Version */
             notice_version: string | null;
         };
+        /** CopyPreview */
+        CopyPreview: {
+            /** Tables */
+            tables: components["schemas"]["PreviewTable"][];
+            /** More Places */
+            more_places: number;
+        };
         /** Corner */
         Corner: {
             /** Letter */
@@ -2059,13 +2056,6 @@ export interface components {
             username: string;
             /** Password */
             password: string;
-        };
-        /** DatabaseCopyOut */
-        DatabaseCopyOut: {
-            /** Url */
-            url: string;
-            /** Places */
-            places: number;
         };
         /** DeployIn */
         DeployIn: {
@@ -2167,6 +2157,22 @@ export interface components {
             exact_places: number;
             /** Pictures */
             pictures: number;
+            /** Areas */
+            areas: components["schemas"]["AreaSize"][];
+        };
+        /** DownloadIn */
+        DownloadIn: {
+            /**
+             * Location
+             * @enum {string}
+             */
+            location: "none" | "approximate" | "exact";
+            /**
+             * Size
+             * @default 8
+             * @enum {integer}
+             */
+            size: 1 | 2 | 4 | 8 | 32;
         };
         /** DownloadLink */
         DownloadLink: {
@@ -2817,11 +2823,6 @@ export interface components {
         };
         /** PlacesState */
         PlacesState: {
-            /**
-             * Precision
-             * @enum {string}
-             */
-            precision: "none" | "1" | "2";
             /** In Use */
             in_use: string | null;
             /** Sensors */
@@ -2865,18 +2866,14 @@ export interface components {
              */
             action: "reboot" | "power_off";
         };
-        /** PrecisionIn */
-        PrecisionIn: {
-            /**
-             * Precision
-             * @enum {string}
-             */
-            precision: "none" | "1" | "2";
-            /**
-             * Round Stored
-             * @default false
-             */
-            round_stored: boolean;
+        /** PreviewTable */
+        PreviewTable: {
+            /** Name */
+            name: string;
+            /** Columns */
+            columns: string[];
+            /** Rows */
+            rows: (string | number | null)[][];
         };
         /**
          * PreviousMounting
@@ -3298,11 +3295,6 @@ export interface components {
             review_needed: boolean;
             /** Has Location */
             has_location: boolean;
-            /**
-             * Precision
-             * @enum {string}
-             */
-            precision: "none" | "1" | "2";
             /** Writable */
             writable: boolean;
             server: components["schemas"]["ServerStatus"];
@@ -4577,39 +4569,6 @@ export interface operations {
             };
         };
     };
-    set_precision_api_v1_surveys_precision_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PrecisionIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlacesState"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     export_places_api_v1_surveys_export_get: {
         parameters: {
             query?: never;
@@ -4625,26 +4584,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-        };
-    };
-    database_copy_api_v1_surveys_database_copy_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DatabaseCopyOut"];
-                };
             };
         };
     };
@@ -5129,7 +5068,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DownloadIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -5138,6 +5081,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DownloadOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_download_api_v1_sharing_download_preview_get: {
+        parameters: {
+            query: {
+                location: "none" | "approximate" | "exact";
+                size?: 1 | 2 | 4 | 8 | 32;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopyPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

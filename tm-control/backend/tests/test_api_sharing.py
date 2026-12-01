@@ -192,7 +192,7 @@ def test_a_new_unit_shares_nothing(admin):
     assert state["review_needed"] is False
     assert state["public_map_live"] is False
     assert state["has_location"] is True
-    assert state["precision"] == "2"
+    assert "precision" not in state
     assert state["server"] == {"state": "off", "at": None}
     assert rows(admin) == []
 

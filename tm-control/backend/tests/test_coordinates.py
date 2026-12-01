@@ -32,29 +32,6 @@ def test_deployment_id_pattern():
     assert not c.DEPLOYMENT_ID.match("3f9a1c2e-si")
 
 
-@pytest.mark.parametrize(
-    "value, expected",
-    [
-        (1, "1"),
-        ("1", "1"),
-        ("NONE", "none"),
-        (2.0, "2"),
-        ("2", "2"),
-        # Anything else is refused.
-        (True, None),
-        (False, None),
-        (1.5, None),
-        (3, None),
-        ("3", None),
-        ("", None),
-        (None, None),
-        ([1], None),
-    ],
-)
-def test_normalize_precision(value, expected):
-    assert c.normalize_precision(value) == expected
-
-
 def test_the_old_bearing_helpers_are_gone():
     """Nothing stores or takes a bearing any more: an old one is read only through read_heading."""
     assert not hasattr(c, "BEARINGS") and not hasattr(c, "normalize_bearing")
@@ -139,18 +116,16 @@ def test_exact_error_messages_never_carry_the_value():
         c.exact(91, "lat")
 
 
-def test_stored_rounds_half_away_from_zero():
-    assert c.stored(45.52252, -122.6912, "1") == (45.5, -122.7)
-    assert c.stored(45.52252, -122.6912, "2") == (45.52, -122.69)
-    assert c.stored(45.0, None, "2") == (None, None)
-    assert c.stored(None, -122.0, "1") == (None, None)
-    assert c.stored(45.0, -122.0, "none") == (None, None)
-    assert c.stored(45.0, -122.0, "1") == (45.0, -122.0)
+def test_stored_rounds_half_away_from_zero_to_two_places():
+    assert c.stored(45.52252, -122.6912) == (45.52, -122.69)
+    assert c.stored(45.0, None) == (None, None)
+    assert c.stored(None, -122.0) == (None, None)
+    assert c.stored(2.675, 2.675) == (2.67, 2.67)  # the binary number, as before
 
 
-def test_stored_refuses_an_unknown_precision():
-    with pytest.raises(ValueError):
-        c.stored(45.0, -122.0, "3")
+def test_the_precision_helpers_are_gone():
+    assert c.STORED_PLACES == 2
+    assert not any(hasattr(c, name) for name in ("PRECISIONS", "is_coarser", "normalize_precision"))
 
 
 def test_parse_pair_accepts_comma_or_space():

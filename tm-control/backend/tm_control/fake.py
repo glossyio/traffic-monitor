@@ -8,6 +8,7 @@ Neither needs a device's secrets, manifest, or state.
 import copy
 import json
 import math
+import re
 import secrets
 import shutil
 import tempfile
@@ -635,7 +636,7 @@ class FakeNodeRed(NodeRed):
         self.settings = settings  # for the fake Frigate's detection switches; None: every camera's detection is on
         self.tracked_objects: list[dict] | None = [{"label": "car", "stationary": True}]  # what the fake Frigate tracks
         self.rows: list[dict] = []
-        self.exact_copies: dict[str, list[dict]] = {}  # ticket -> the places a database copy was asked for
+        self.copies: dict[str, dict] = {}  # ticket -> the request a database copy was asked for
         self.setup: dict | None = None  # the last setup snapshot posted
         self._setup_received_at: str | None = None
         self._lock = threading.RLock()
@@ -723,23 +724,13 @@ class FakeNodeRed(NodeRed):
         }
 
     def _engine(self, place, sensors, listed) -> None:
-        from tm_control.modules.location.coordinates import round_half_away
+        from tm_control.modules.location.coordinates import STORED_PLACES, stored as stored_point
         from tm_control.modules.location.mounting import AIM_FIELDS, FIELDS, RADAR_FIELDS
 
-        places = {"none": None, "1": 1, "2": 2}[place.precision]
         now = int(time.time() * 1000)
-
-        def location(lat, lon, digits):
-            if lat is None or lon is None or digits is None:
-                return {"lat": None, "lon": None, "location_precision": None}
-            return {
-                "lat": round_half_away(lat, digits), "lon": round_half_away(lon, digits), "location_precision": digits,
-            }
-
-        def fineness(digits):
-            return 0 if digits is None else digits
-
-        stored = location(place.lat, place.lon, places)
+        lat, lon = stored_point(place.lat, place.lon)
+        # Every new row is at two places, or has no location at all.
+        stored = {"lat": lat, "lon": lon, "location_precision": None if lat is None else STORED_PLACES}
 
         def insert(sensor, survey_id):
             row = {
@@ -774,14 +765,10 @@ class FakeNodeRed(NodeRed):
             elif want_survey is not None and (row["survey_id"] != want_survey or not same_mounting):  # 5. new
                 row["entryEndDateTime"] = now
                 insert(sensor, want_survey)
-            else:  # 3 and 6: kept; a coarser precision re-rounds the row, and the zone is the file's (under no survey,
-                # the row's own), written in place: a zone never starts or ends a deployment, and nor does a change of
-                # the street or the tick
+            else:  # 3 and 6: kept, and the zone is the file's (under no survey, the row's own), written in place: a
+                # zone never starts or ends a deployment, and nor does a change of the street or the tick
                 if want_survey is not None:
                     row.update(healed)  # under no survey a row keeps its own street, as it keeps its zone
-                if fineness(row["location_precision"]) > fineness(places):
-                    row.update(location(row["lat"], row["lon"], places))
-                if want_survey is not None:
                     row["timezone"] = place.timezone
 
         if listed is not None:  # 7. a sensor the file no longer lists, on or off, ends its deployment
@@ -840,10 +827,7 @@ class FakeNodeRed(NodeRed):
             "schema_version": self.SCHEMA_VERSION,
             "database_bytes": self.DATABASE_BYTES,
             "config": {"loaded_at": None, "errors": []},
-            "deployment": {
-                "survey_id": place.survey_id if place else None,
-                "database_precision": place.precision if place else "2",
-            },
+            "deployment": {"survey_id": place.survey_id if place else None},
             # With the upload on, the server accepted an upload a minute ago; nothing is ever sent.
             "upload": {
                 "enabled": self._upload,
@@ -885,25 +869,6 @@ class FakeNodeRed(NodeRed):
         self._check_survey(survey_id)
         return {"survey_id": survey_id, "event_count": 0, "first_event": None, "last_event": None}
 
-    def set_precision(self, precision: str) -> None:
-        from tm_control.modules.location.coordinates import round_half_away
-
-        if precision not in ("none", "1", "2"):
-            raise NodeRedError("bad_request", 400)
-        self._watch()
-        with self._lock:
-            for row in self.rows:
-                if precision == "none":
-                    if row["lat"] is not None or row["lon"] is not None:
-                        row.update(lat=None, lon=None, location_precision=None)
-                elif row["location_precision"] is not None and row["location_precision"] > int(precision):
-                    digits = int(precision)
-                    row.update(
-                        lat=None if row["lat"] is None else round_half_away(row["lat"], digits),
-                        lon=None if row["lon"] is None else round_half_away(row["lon"], digits),
-                        location_precision=digits,
-                    )
-
     def correct_location(self, survey_id: str, lat: float, lon: float) -> None:
         from tm_control.modules.location.coordinates import round_half_away
 
@@ -936,8 +901,49 @@ class FakeNodeRed(NodeRed):
                 if row["survey_id"] == survey_id:
                     row["timezone"] = zone
 
-    def keep_exact_copy(self, ticket: str, places: list[dict]) -> None:
-        self.exact_copies[ticket] = [dict(place) for place in places]
+    def keep_copy(self, ticket: str, request: dict) -> None:
+        """What the flows' "tm-internal: validate database copy" refuses is refused, naming nothing: a ticket that
+        isn't 32 lowercase hex characters, a location that isn't none, approximate, or exact, rounded_rows that isn't
+        what the location takes, or places that aren't a list of the right length of a survey id and finite
+        coordinates in range (and for approximate a whole radius from 1 to 5000), each survey id once. A request is
+        kept as the flows keep it: each place with its own keys only."""
+        from tm_control.modules.location.coordinates import SURVEY_ID
+
+        def whole(value) -> bool:  # JavaScript can't tell 340.0 from 340
+            return not isinstance(value, bool) and (isinstance(value, int) or (isinstance(value, float)
+                                                                                 and value.is_integer()))
+
+        def number(value, limit) -> bool:
+            return (not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(value)
+                    and -limit <= value <= limit)
+
+        kinds = {"none": (0, 0, (False,)), "approximate": (0, 10000, (True, False)), "exact": (1, 10000, (True,))}
+        body = request if isinstance(request, Mapping) else {}
+        location, rounded_rows, places = body.get("location"), body.get("rounded_rows"), body.get("places")
+        if not isinstance(ticket, str) or not re.fullmatch(r"[0-9a-f]{32}", ticket):
+            raise NodeRedError("bad_request", 400)
+        if not isinstance(location, str) or location not in kinds:
+            raise NodeRedError("bad_request", 400)
+        fewest, most, allowed = kinds[location]
+        if not any(rounded_rows is value for value in allowed):
+            raise NodeRedError("bad_request", 400)
+        if not isinstance(places, list) or not fewest <= len(places) <= most:
+            raise NodeRedError("bad_request", 400)
+        kept, seen = [], set()
+        for place in places:
+            if (not isinstance(place, Mapping) or not isinstance(place.get("survey_id"), str)
+                    or not SURVEY_ID.fullmatch(place["survey_id"]) or place["survey_id"] in seen
+                    or not number(place.get("lat"), 90) or not number(place.get("lon"), 180)):
+                raise NodeRedError("bad_request", 400)
+            one = {"survey_id": place["survey_id"], "lat": place["lat"], "lon": place["lon"]}
+            if location == "approximate":
+                radius = place.get("radius_m")
+                if not whole(radius) or not 1 <= radius <= 5000:
+                    raise NodeRedError("bad_request", 400)
+                one["radius_m"] = int(radius)
+            seen.add(place["survey_id"])
+            kept.append(one)
+        self.copies[ticket] = {"location": location, "rounded_rows": rounded_rows, "places": kept}
 
     def correct_heading(self, deployment_id: str, heading_deg) -> None:
         from tm_control.modules.location.coordinates import DEPLOYMENT_ID

@@ -73,7 +73,7 @@ To update several devices from your computer, use the remote form of the install
 
 An update from a version without the control app's Location page brings the location settings up to date:
 
-* The installer adds `database_precision: '2'` to `config.yml`, so the database stores the location rounded to about 1 km. It removes any `lat` and `lon` under a camera or radar, because the location belongs to the whole device, and its output names each sensor.
+* The installer removes `database_precision` from `config.yml`, whatever it holds, because the database always stores the location rounded to about 1 km. It removes any `lat` and `lon` under a camera or radar, because the location belongs to the whole device, and its output names each sensor.
 * When Node-RED first starts, it saves a copy of the database, gives each location in the stored rows a place id, and rounds the stored coordinates to two decimal places, once. The copy keeps the exact rows until the next update that changes the database replaces it; see [Schema versions](../data-and-payloads/data-overview.md#schema-versions).
 
 Then open the control app and log in, as any user. The first time its home page, Status page, or [Location page](../use/location.md) opens after Node-RED has started, the control app sets up the device's places:
@@ -104,7 +104,7 @@ A dashboard or script that read `bearing`, from the database or from ThingsBoard
 
 ## Sharing after an update
 
-A device that was already uploading to ThingsBoard keeps uploading after an update, with the location as the database stores it: about 1 km unless you changed the precision. The exact location stops until an administrator turns it on. Open the control app's [Sharing page](../use/sharing.md), check the choices, and choose **I've reviewed this** or **Save**; until then the Status page shows **Review sharing**. A device that doesn't upload isn't affected. An old placeholder server address in `config.yml` (`tb.server.com`) changes to Traffic Monitor's server, and only while the upload is off.
+A device that was already uploading to ThingsBoard keeps uploading after an update, with the location as the database stores it, about 1 km. The exact location stops until an administrator turns it on. Open the control app's [Sharing page](../use/sharing.md), check the choices, and choose **I've reviewed this** or **Save**; until then the Status page shows **Review sharing**. A device that doesn't upload isn't affected. An old placeholder server address in `config.yml` (`tb.server.com`) changes to Traffic Monitor's server, and only while the upload is off.
 
 The device doesn't upload its settings files, and the legacy dashboard has no Backup & Restore section. To keep a copy of your settings, see [Back up the device](../use/backup.md).
 
@@ -112,7 +112,7 @@ The device doesn't upload its settings files, and the legacy dashboard has no Ba
 
 An update replaces the container images, service units, Node-RED flows, and the reverse proxy configuration. It keeps your settings files, the database, Frigate's recordings, and the device's accounts. With `-f`, it also replaces the settings files with fresh copies from the templates and keeps each old file beside the new one with a timestamp. The fresh `config.yml` has the upload off, which turns off every [sharing](../use/sharing.md#what-the-installers-f-does-to-sharing) choice. [What `-f` replaces](../reference/tmsetup.md#what-f-replaces) lists the files.
 
-Use `-f` when a release changes the settings files and you want the new template. Afterwards, turn Frigate's detection back on and redo your settings from the timestamped copies: the `sensors` section of `config.yml`, and zones in Frigate. [First-time setup](../setup-guide.md) walks through each. You don't need to copy back `survey_id`, `lat`, `lon`, `database_precision`, or the headings: the next time the control app is opened, it puts back the place in use, its location, the precision you chose, and the way each sensor faces there; see [Edit the location by hand](../configuration/node-red-config.md#edit-the-location-by-hand).
+Use `-f` when a release changes the settings files and you want the new template. Afterwards, turn Frigate's detection back on and redo your settings from the timestamped copies: the `sensors` section of `config.yml`, and zones in Frigate. [First-time setup](../setup-guide.md) walks through each. You don't need to copy back `survey_id`, `lat`, `lon`, or the headings: the next time the control app is opened, it puts back the place in use, its location, and the way each sensor faces there; see [Edit the location by hand](../configuration/node-red-config.md#edit-the-location-by-hand).
 
 Node-RED flow changes made in the editor on the device are replaced on every update. Commit them to the repository instead; see [Dev environment](../development/dev-environment.md).
 

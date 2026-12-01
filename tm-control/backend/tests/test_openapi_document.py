@@ -24,6 +24,7 @@ def test_sharing_paths_are_declared_with_their_answers(settings):
         ("/api/v1/sharing", "get"): "200",
         ("/api/v1/sharing", "put"): "200",
         ("/api/v1/sharing/download", "post"): "200",
+        ("/api/v1/sharing/download/preview", "get"): "200",
         ("/api/v1/sharing/notice", "get"): "200",
         ("/api/v1/sharing/reviewed", "post"): "204",
     }
@@ -34,15 +35,19 @@ def test_sharing_paths_are_declared_with_their_answers(settings):
             assert "$ref" in str(responses[status]["content"]["application/json"]["schema"]), (path, method)
 
 
+def test_the_copy_is_asked_of_the_sharing_page_only(settings):
+    paths = create_app(settings).openapi()["paths"]
+    assert "/api/v1/surveys/database-copy" not in paths
+    assert "post" in paths["/api/v1/sharing/download"]
+
+
 def test_surveys_paths_are_declared_with_their_answers(settings):
     """The Location page's client is typed from these, so each path declares its success answer and its model."""
     paths = create_app(settings).openapi()["paths"]
     expected = {
         ("/api/v1/surveys", "get"): "200",
         ("/api/v1/surveys", "post"): "201",
-        ("/api/v1/surveys/precision", "put"): "200",
         ("/api/v1/surveys/import", "post"): "200",
-        ("/api/v1/surveys/database-copy", "post"): "200",
         ("/api/v1/surveys/{survey_id}", "patch"): "200",
         ("/api/v1/surveys/{survey_id}", "delete"): "204",
         ("/api/v1/surveys/{survey_id}/deploy", "post"): "200",
@@ -59,6 +64,17 @@ def test_surveys_paths_are_declared_with_their_answers(settings):
         assert status in responses, (path, method)
         if status != "204":
             assert "$ref" in str(responses[status]["content"]["application/json"]["schema"]), (path, method)
+
+
+def test_the_precision_setting_is_not_in_the_api(settings):
+    """The database stores two places or nothing: no path, model, or field of the API sets or reports a precision (a
+    row's location_precision is the record of what it was stored at)."""
+    document = create_app(settings).openapi()
+    assert "/api/v1/surveys/precision" not in document["paths"]
+    schemas = document["components"]["schemas"]
+    assert "PrecisionIn" not in schemas
+    for name in ("PlacesState", "SharingState"):
+        assert "precision" not in schemas[name]["properties"], name
 
 
 def test_no_bearing_in_the_api(settings):

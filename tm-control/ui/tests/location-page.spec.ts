@@ -1,4 +1,4 @@
-// The Location page: the place in use, the precision, and the list of places, for admins only.
+// The Location page: the place in use and the list of places, for admins only.
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { components } from '../src/api/schema'
@@ -6,7 +6,7 @@ import { ADMIN, VIEWER, apiError, json, pictureOut, referenceOut, signedIn, wait
 import * as download from '../src/components/download'
 import CorrectDialog from '../src/modules/location/CorrectDialog.vue'
 import PlaceForm from '../src/modules/location/PlaceForm.vue'
-import { button, click, clickInDialog, dialogButtons, dialogField, dialogText, field, mountApp, typeInto } from './mount'
+import { button, click, clickInDialog, dialogButtons, dialogField, dialogText, mountApp, typeInto } from './mount'
 
 type PlacesState = components['schemas']['PlacesState']
 type SurveyOut = components['schemas']['SurveyOut']
@@ -75,7 +75,6 @@ const USED = place({
 })
 
 const PLACES: PlacesState = {
-  precision: '1',
   in_use: IN_USE.id,
   sensors: [
     { sensor_type: 'cameras', sensor_name: 'picam_h265', heading_deg: 0 },
@@ -108,10 +107,6 @@ function panel(wrapper: VueWrapper, title: string) {
   const found = wrapper.findAll('.v-expansion-panel-title').filter((t) => t.text().trim().startsWith(title))
   expect(found.length, `one panel titled "${title}…"`).toBe(1)
   return found[0]
-}
-
-function panelIsOpen(wrapper: VueWrapper, title: string) {
-  return panel(wrapper, title).element.closest('.v-expansion-panel')?.classList.contains('v-expansion-panel--active')
 }
 
 // Open a place's panel and wait for what it asks the API
@@ -151,7 +146,7 @@ describe('the Location page', () => {
     expect(text).toContain('In use')
     expect(text).toContain('a1b2c3d4-si')
     expect(text).toContain('Stored in the database')
-    expect(text).toContain('45.5, -122.7')
+    expect(text).toContain('45.50, -122.70')
     expect(text).toContain('Exact location')
     expect(text).toContain('45.52252, -122.69120')
     expect(text).toContain('Not sharing')
@@ -193,11 +188,13 @@ describe('the Location page', () => {
       signedIn(ADMIN, { [SURVEYS]: PLACES })
       const { wrapper } = await mountApp('/location')
       const headings = wrapper.findAll('section > h2').map((h) => h.text())
-      expect(headings).toEqual(['Places', 'Exact locations', 'Precision'])
+      expect(headings).toEqual(['Places', 'Exact locations'])
       const note = wrapper.findAll('section > h2')[1].element.nextElementSibling as HTMLElement
       expect(note.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-        "The database keeps a rounded location. You can save each place's exact one as a list here. To download the " +
-          'database with the exact locations in it, go to Sharing.',
+        "The database stores each place's location rounded to about 1 km (0.6 mi). To keep a location out of the data, " +
+          'enter none for the place, or choose No location when you download a copy. ' +
+          "You can save each place's exact location as a list here. To download the database with the exact locations in it, " +
+          'go to Sharing.',
       )
       expect(button(wrapper, 'Export exact locations')).toBeDefined()
     })
@@ -257,20 +254,10 @@ describe('the Location page', () => {
     it('points to the Sharing page for the database', async () => {
       signedIn(ADMIN, { [SURVEYS]: PLACES })
       const { wrapper } = await mountApp('/location')
-      const [, exact, precision] = wrapper.findAll('section > h2').map((h) => h.element.nextElementSibling as HTMLElement)
-      const words = (el: HTMLElement) => el.textContent?.replace(/\s+/g, ' ').trim()
-      expect(words(exact)).toBe(
-        "The database keeps a rounded location. You can save each place's exact one as a list here. To download the " +
-          'database with the exact locations in it, go to Sharing.',
-      )
+      const exact = wrapper.findAll('section > h2')[1].element.nextElementSibling as HTMLElement
       expect(exact.querySelector('a')?.getAttribute('href')).toBe('/sharing')
       expect(exact.querySelector('a')?.textContent).toBe('Sharing')
-      expect(words(precision)?.endsWith(
-        "To give someone a copy of the database with each place's exact location, for analysis and mapping, tick " +
-          "Include each place's exact location under Download your data on the Sharing page.",
-      )).toBe(true)
-      expect(precision.querySelector('a')?.getAttribute('href')).toBe('/sharing')
-      expect(precision.querySelector('a')?.textContent).toBe('the Sharing page')
+      expect(wrapper.text()).not.toContain('Include each place')
     })
 
       it('keeps Export exact locations as it was', async () => {
@@ -290,13 +277,13 @@ describe('the Location page', () => {
     signedIn(ADMIN, { [SURVEYS]: PLACES })
     const { wrapper } = await mountApp('/location')
     const titles = wrapper.findAll('.v-expansion-panel-title').map((t) => t.text())
-    expect(titles).toHaveLength(4) // and the precision, last
+    expect(titles).toHaveLength(3)
     expect(titles[0]).toContain('Front of the school')
     expect(titles[0]).toContain('In use')
-    expect(titles[0]).toContain('45.5, -122.7')
+    expect(titles[0]).toContain('45.50, -122.70')
     expect(titles[1]).toContain('Corner by the park')
     expect(titles[1]).toContain('Planned')
-    expect(titles[1]).toContain('45.0, -122.0')
+    expect(titles[1]).toContain('45.00, -122.00')
     expect(titles[2]).toContain('No description')
     expect(titles[2]).toContain('c0ffee01-si')
     expect(titles[2]).toContain('Used')
@@ -393,143 +380,34 @@ describe('the Location page', () => {
     })
   })
 
-  it('heads the precision like the places, says why under the header, and keeps the choices closed', async () => {
-    signedIn(ADMIN, { [SURVEYS]: PLACES })
+  it('has no precision setting', async () => {
+    const api = signedIn(ADMIN, { [SURVEYS]: PLACES })
     const { wrapper } = await mountApp('/location')
-    const sections = wrapper.findAll('section > h2')
-    expect(sections.map((h) => h.text())).toEqual(['Places', 'Exact locations', 'Precision'])
-    expect(sections[2].classes()).toEqual(sections[0].classes())
-
-    const note = sections[2].element.nextElementSibling as HTMLElement
-    expect(note.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      "To better protect your privacy, by default the database stores each place's location rounded to about 1 km. A " +
-        'shared copy of the database holds only the rounded location. This device keeps the exact location you enter, ' +
-        'outside the database. To give someone a copy of the database with each place\'s exact location, for analysis ' +
-        "and mapping, tick Include each place's exact location under Download your data on the Sharing page.",
-    )
+    expect(wrapper.findAll('h2').map((h) => h.text())).not.toContain('Precision')
+    expect(wrapper.text()).not.toContain('Change the precision')
+    expect(wrapper.text()).not.toContain('About 10 km')
+    expect(wrapper.text()).not.toContain('tick Include')
+    expect(api.sent.some((r) => r.path.endsWith('/precision'))).toBe(false)
     const card = wrapper.find('.v-card').element
     expect(card.nextElementSibling?.tagName).toBe('SECTION') // nothing else between the card and the places
-
-    const title = panel(wrapper, 'Change the precision')
-    expect(title.text()).toContain('Now: About 10 km (45.5, -122.7)')
-    expect(panelIsOpen(wrapper, 'Change the precision')).toBe(false)
-    expect(wrapper.text()).not.toContain('This setting is for the whole device')
-
-    await expand(wrapper, 'Change the precision')
-    expect(wrapper.text()).toContain('This setting is for the whole device, not for one place.')
-    expect(wrapper.text().match(/keeps the exact location|exact location is kept/g)).toHaveLength(1) // said once
-    expect(wrapper.text()).not.toContain('Exporting it is coming in a later update.')
   })
 
-  it('offers to round the stored rows only when the precision goes down and confirms it', async () => {
-    const api = signedIn(ADMIN, {
-      [SURVEYS]: { ...PLACES, precision: '2' },
-      'PUT /api/v1/surveys/precision': PLACES,
-    })
-    const { wrapper } = await mountApp('/location')
-    await expand(wrapper, 'Change the precision')
-    const label = 'Also round the rows already stored'
-    expect(wrapper.text()).not.toContain(label)
-
-    await field(wrapper, 'About 10 km (45.5, -122.7)').setValue(true) // coarser
-    expect(wrapper.text()).toContain('Older rows keep theirs unless you tick the box.')
-    await field(wrapper, label).setValue(true)
-    await click(wrapper, 'Save')
-    expect(dialogText()).toContain('Round the rows already stored?')
-    expect(dialogText()).toContain("This can't be undone.")
-    expect(api.sent.some((r) => r.method === 'PUT')).toBe(false)
-    await clickInDialog('Save and round')
-    const put = api.sent.filter((r) => r.method === 'PUT')
-    expect(put.map((r) => [r.path, r.body])).toEqual([
-      ['/api/v1/surveys/precision', { precision: '1', round_stored: true }],
-    ])
-    expect(wrapper.text()).toContain('Saved. The rows already stored are rounded.')
-    expect(panelIsOpen(wrapper, 'Change the precision')).toBe(true) // so the result can be read
-  })
-
-  it('offers nothing to round for a finer choice', async () => {
+  it('says what the database stores', async () => {
     signedIn(ADMIN, { [SURVEYS]: PLACES })
     const { wrapper } = await mountApp('/location')
-    await expand(wrapper, 'Change the precision')
-    await field(wrapper, 'About 1 km (45.52, -122.69), the default').setValue(true)
-    expect(wrapper.text()).not.toContain('Also round the rows already stored')
-    expect(wrapper.text()).toContain('A finer precision applies from the next deployment.')
+    const sentences =
+      "The database stores each place's location rounded to about 1 km (0.6 mi). To keep a location out of the data, " +
+      'enter none for the place, or choose No location when you download a copy.'
+    expect(wrapper.text().replace(/\s+/g, ' ')).toContain(sentences)
   })
 
-  it('says No location stored removes the stored location, and asks in those words', async () => {
-    const api = signedIn(ADMIN, {
-      [SURVEYS]: PLACES,
-      'PUT /api/v1/surveys/precision': { ...PLACES, precision: 'none' },
-    })
+  it('shows the stored location to two places', async () => {
+    signedIn(ADMIN, { [SURVEYS]: PLACES })
     const { wrapper } = await mountApp('/location')
-    await expand(wrapper, 'Change the precision')
-    await field(wrapper, 'No location stored').setValue(true)
-    expect(wrapper.text()).toContain(
-      'No location stored removes the stored location from the deployments running now at once. Tick the box to ' +
-        'remove it from every row already in the database as well. The exact location stays on this device, but the ' +
-        "database can't get the rounded values back.",
-    )
-    expect(wrapper.text()).not.toContain('Older rows keep theirs')
-    await field(wrapper, 'Also remove it from the rows already stored').setValue(true)
-    await click(wrapper, 'Save')
-    expect(dialogText()).toContain('Remove the stored location from every row?')
-    expect(dialogText()).toContain("Every row in the database loses its stored location. This can't be undone.")
-    await clickInDialog('Save and remove')
-    expect(api.sent.filter((r) => r.method === 'PUT').map((r) => r.body)).toEqual([
-      { precision: 'none', round_stored: true },
-    ])
-    expect(wrapper.text()).toContain('Saved. The rows already stored no longer hold a location.')
-  })
-
-  it('saves without asking when the box is left clear', async () => {
-    const api = signedIn(ADMIN, {
-      [SURVEYS]: PLACES,
-      'PUT /api/v1/surveys/precision': { ...PLACES, precision: 'none' },
-    })
-    const { wrapper } = await mountApp('/location')
-    await expand(wrapper, 'Change the precision')
-    await field(wrapper, 'No location stored').setValue(true)
-    await click(wrapper, 'Save')
-    expect(api.sent.filter((r) => r.method === 'PUT').map((r) => r.body)).toEqual([
-      { precision: 'none', round_stored: false },
-    ])
-    expect(panel(wrapper, 'Change the precision').text()).toContain('No location stored') // the title follows the device
-  })
-
-  it('loads the places again when saving the precision is refused because config.yml changed', async () => {
-    const api = signedIn(ADMIN, {
-      [SURVEYS]: PLACES,
-      'PUT /api/v1/surveys/precision': apiError(
-        409,
-        'config_changed',
-        'config.yml changed since it was read. Reload the page and try again.',
-      ),
-    })
-    const { wrapper } = await mountApp('/location')
-    await expand(wrapper, 'Change the precision')
-    await field(wrapper, 'No location stored').setValue(true)
-    await click(wrapper, 'Save')
-    expect(wrapper.text()).toContain('config.yml changed since it was read.')
-    expect(api.sent.filter((r) => r.method === 'GET' && r.path === '/api/v1/surveys')).toHaveLength(2)
-    expect(button(wrapper, 'Save').attributes('disabled')).toBeDefined() // the choice follows the device again
-  })
-
-  it('stays as it is when Node-RED refuses to round the rows, so Save can be pressed again', async () => {
-    const api = signedIn(ADMIN, {
-      [SURVEYS]: PLACES,
-      'PUT /api/v1/surveys/precision': apiError(
-        502,
-        'nodered',
-        "config.yml now has the new precision, but the stored rows weren't changed.",
-      ),
-    })
-    const { wrapper } = await mountApp('/location')
-    await expand(wrapper, 'Change the precision')
-    await field(wrapper, 'No location stored').setValue(true)
-    await click(wrapper, 'Save')
-    expect(wrapper.text()).toContain("the stored rows weren't changed.")
-    expect(api.sent.filter((r) => r.method === 'GET' && r.path === '/api/v1/surveys')).toHaveLength(1)
-    expect(button(wrapper, 'Save').attributes('disabled')).toBeUndefined()
+    const card = wrapper.find('.v-card').text()
+    expect(card).toContain('Stored in the database')
+    expect(card).toContain('45.50, -122.70') // stored at 45.5, -122.7
+    expect(card).not.toContain('45.5, -122.7')
   })
 
   it('says when Node-RED has not answered', async () => {
@@ -554,7 +432,7 @@ describe('the Location page', () => {
     signedIn(ADMIN, { [SURVEYS]: { ...PLACES, unassigned } })
     const { wrapper } = await mountApp('/location')
     const titles = wrapper.findAll('.v-expansion-panel-title').map((t) => t.text())
-    expect(titles.at(-2)).toContain('4 deployments') // after the places, before the precision
+    expect(titles.at(-1)).toContain('4 deployments') // after the places
     await expand(wrapper, 'Before any place was recorded')
     expect(wrapper.text()).toContain('recorded before the unit had a place')
     expect(wrapper.text()).toContain('60 days ago')
@@ -715,16 +593,18 @@ describe('the Location page', () => {
         if (gets === 1) return json(200, mountingWith(previous))
         return new Promise<Response>((resolve) => held.push(resolve))
       },
-      'PUT /api/v1/surveys/precision': apiError(409, 'config_changed', 'config.yml changed since it was read.'),
+      'GET /api/v1/surveys/c0ffee01-si/events': { event_count: 0, first_event: null, last_event: null },
+      'GET /api/v1/surveys/c0ffee01-si/deployments': { deployments: [] },
+      'DELETE /api/v1/surveys/c0ffee01-si': json(204, null),
     })
     const { wrapper } = await mountApp('/location')
     expect(wrapper.text()).toContain(WAITING)
 
-    // Two loads of the page, each refused save of the precision loading it again; the first answers last
-    await expand(wrapper, 'Change the precision')
+    // Two loads of the page, each a delete that loads it again; the first answers last
+    await expand(wrapper, 'No description')
     for (const load of [2, 3]) {
-      await field(wrapper, 'No location stored').setValue(true)
-      await click(wrapper, 'Save')
+      await click(wrapper, 'Delete')
+      await clickInDialog('Delete')
       expect(gets).toBe(load)
       expect(wrapper.text()).toContain(WAITING) // kept until the new answer arrives
     }

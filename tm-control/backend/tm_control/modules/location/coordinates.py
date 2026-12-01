@@ -2,7 +2,7 @@
 
 Two roundings, on purpose. Typed input (exact, parse_pair) is quantised to five places half away from zero on its
 decimal text, because someone typing 45.522525 means that decimal. What tmdb holds (stored) is the exact coordinates
-rounded to the survey's precision the way SQLite's ROUND and the engine's Number(value.toFixed(places)) do it: half away
+rounded to two places the way SQLite's ROUND and the engine's Number(value.toFixed(places)) do it: half away
 from zero on the binary double, so 2.675 at two places is 2.67, not 2.68. Nothing here logs a coordinate or puts one in an error message; messages name the field or the problem.
 """
 
@@ -16,7 +16,7 @@ SURVEY_ID = re.compile(r"^[0-9a-f]{8}-si$")
 DEPLOYMENT_ID = re.compile(r"^\d+-[0-9a-f]{8}-d$")
 POINTS = ("n", "ne", "e", "se", "s", "sw", "w", "nw")
 HEADING_MAX = 359
-PRECISIONS = ("none", "1", "2")
+STORED_PLACES = 2  # the places tmdb keeps of a location; a place with none stores nothing
 EXACT_PLACES = 5
 
 _RANGES = {"lat": 90, "lon": 180}
@@ -36,24 +36,6 @@ def normalize_survey_id(value) -> str | None:
         return None
     text = str(value).lower()
     return text if SURVEY_ID.fullmatch(text) else None
-
-
-def is_coarser(precision: str, than: str) -> bool:
-    """Whether precision stores less of the location than `than`. Both must be one of PRECISIONS."""
-    return PRECISIONS.index(precision) < PRECISIONS.index(than)
-
-
-def normalize_precision(value) -> str | None:
-    """`none`, `1` or `2` from what config.yml may hold (1, "1", "NONE", 2.0); None for anything else."""
-    if isinstance(value, bool):
-        return None
-    if isinstance(value, (int, float)):
-        text = str(int(value)) if float(value).is_integer() else ""
-    elif isinstance(value, str):
-        text = value.lower()
-    else:
-        return None
-    return text if text in PRECISIONS else None
 
 
 def valid_heading(value) -> bool:
@@ -146,14 +128,11 @@ def exact(value, kind: str | None = None) -> float | None:
     return result
 
 
-def stored(lat, lon, precision: str) -> tuple[float | None, float | None]:
-    """What tmdb would hold for these exact coordinates: both None for `none` or when either is missing."""
-    if precision not in PRECISIONS:
-        raise ValueError("precision must be none, 1 or 2")
-    if precision == "none" or lat is None or lon is None:
+def stored(lat, lon) -> tuple[float | None, float | None]:
+    """What tmdb would hold for these exact coordinates: both None when either is missing."""
+    if lat is None or lon is None:
         return None, None
-    places = int(precision)
-    return round_half_away(lat, places), round_half_away(lon, places)
+    return round_half_away(lat, STORED_PLACES), round_half_away(lon, STORED_PLACES)
 
 
 def parse_pair(text) -> tuple[float, float]:

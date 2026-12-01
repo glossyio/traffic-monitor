@@ -10,6 +10,7 @@ deployment:
     lon: -122.0
     bearing: 's'
     survey_id: 0123abcd-si  # names the place the device is used at (set on the control app's Location page); a change here starts a new deployment
+    database_precision: '2'
 
 sensors:
     cameras:
