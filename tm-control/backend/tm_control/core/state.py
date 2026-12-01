@@ -235,6 +235,32 @@ MIGRATIONS = [
         recorded_at TEXT NOT NULL
     );
     """,
+    # The location a server receives, as a level (map-area PR 2a). A `location` row holds the choice: `level` is none,
+    # approximate, or exact, and `size` is the area's width in the square's units, for approximate only (1, 2, 4, 8, or
+    # 32); every other consent has both NULL. The old `exact_location` rows stay as history, and are read only for a
+    # server with no `location` row. The table is rebuilt for the wider CHECKs, every row copied with its id. The
+    # `database_precision` device row was written once and never read.
+    """
+    CREATE TABLE sharing_consents_new (
+        id INTEGER PRIMARY KEY,
+        target TEXT NOT NULL,  -- 'maintainer' | 'own:<host>'
+        consent TEXT NOT NULL CHECK (consent IN ('share_data', 'exact_location', 'public_map', 'location')),
+        granted INTEGER NOT NULL CHECK (granted IN (0, 1)),
+        notice_version TEXT NOT NULL,  -- the notice's version, 'own-server', or 'pre-consent'
+        at TEXT NOT NULL,
+        user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        note TEXT,
+        level TEXT CHECK (level IN ('none', 'approximate', 'exact')),  -- a `location` row's, else NULL
+        size INTEGER CHECK (size IN (1, 2, 4, 8, 32)),  -- an approximate level's area, else NULL
+        CHECK ((consent = 'location') = (level IS NOT NULL)),
+        CHECK ((size IS NOT NULL) = (level IS 'approximate'))
+    );
+    INSERT INTO sharing_consents_new (id, target, consent, granted, notice_version, at, user_id, note)
+        SELECT id, target, consent, granted, notice_version, at, user_id, note FROM sharing_consents ORDER BY id;
+    DROP TABLE sharing_consents;
+    ALTER TABLE sharing_consents_new RENAME TO sharing_consents;
+    DELETE FROM device WHERE key = 'database_precision';
+    """,
 ]
 
 

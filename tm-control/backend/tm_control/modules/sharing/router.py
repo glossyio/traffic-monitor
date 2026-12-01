@@ -38,7 +38,7 @@ from tm_control.modules.location.router import NODERED_MESSAGES
 from tm_control.modules.secrets.router import SecretState, secret_state
 from tm_control.modules.sharing import download, follow
 from tm_control.modules.sharing.consents import (
-    CONSENTS,
+    LEGACY_EXACT,
     MAINTAINER,
     OWN_SERVER,
     Consent,
@@ -62,6 +62,8 @@ router = APIRouter(prefix="/sharing", tags=["sharing"])
 HOST = re.compile(r"[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?")
 # A change made on this page; deliberately not follow.CHANGED_NOTE ("... in config.yml"), which marks a hand edit.
 CHANGED_NOTE = "the server changed"
+# The consents this route reads and writes for now, until the location level replaces the exact-location box.
+RECORDED = ("share_data", LEGACY_EXACT, "public_map")
 # The settings an audit row may name, in the form's order.
 FIELDS = ("target", "host", "protocol", "port", "enabled", "exact_location", "public_map")
 
@@ -249,7 +251,7 @@ def _check_notice(
     if body.notice_version is None:
         if _notice_current(target, latest, version):
             return
-        if not any(wanted[name] and not _granted(latest.get(name)) for name in CONSENTS):
+        if not any(wanted[name] and not _granted(latest.get(name)) for name in RECORDED):
             return
     raise _invalid("That isn't the current notice. Reload the page to read it.", "notice_version")
 
@@ -270,7 +272,7 @@ def _record(
     for other in consents.targets():
         if other != target:
             consents.withdraw_all(other, user_id, CHANGED_NOTE)
-    for name in CONSENTS:
+    for name in RECORDED:
         found = latest.get(name)
         if wanted[name]:
             if not _granted(found) or (regrant and found.notice_version != version):
