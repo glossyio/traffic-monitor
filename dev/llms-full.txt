@@ -434,7 +434,7 @@ bash script/tmsetup.sh -t node-red-tm
 
 After an update from the Software update page
 
-A tag installs its component from the folder you run it from, and the tags that [Tags](https://docs.trafficmonitor.ai/dev/reference/tmsetup/#tags) says change together install the control app from there too. An update from the Software update page doesn't change that folder, so afterwards the folder holds an older version than the device runs, and a tag run from it puts the older version's files back. Compare the two first: the line under the Software update page's title gives the installed commit, and `git rev-parse --short=7 HEAD` in the folder gives the folder's. If they differ, update the folder and rerun the whole installer, as under [Update](#update), before you run a tag.
+An update from the Software update page doesn't change the folder you installed from, so afterwards that folder holds an older version than the device runs. A tag installs its component from the folder, and the tags that [Tags](https://docs.trafficmonitor.ai/dev/reference/tmsetup/#tags) says change together install the control app from there too. So the installer compares the two versions first and stops when they differ. It prints the two commands that bring the folder to the device's version; run them, then run the tag again. [A folder at another version](https://docs.trafficmonitor.ai/dev/reference/tmsetup/#a-folder-at-another-version) has the rule.
 
 [Installer options](https://docs.trafficmonitor.ai/dev/reference/tmsetup/index.md) lists the tags and flags.
 
@@ -3062,6 +3062,7 @@ bash traffic-monitor/script/tmsetup.sh [flags]
 | `-o USER`        | Owner of the installed files and processes. Default `tmadmin`, created by the installer.                                                                                                                                                                                                                                                                    |
 | `-g GROUP`       | Group of the installed files. Default `tmadmin`.                                                                                                                                                                                                                                                                                                            |
 | `-w CODE`        | The Wi-Fi country, a two-letter code such as `US` or `GB`. Without it, the installer asks when the device has none and the run includes the `wifi` tag; with `-y` or a remote run it keeps the device's country, or sets `US` when there is none. See [The Wi-Fi country](https://docs.trafficmonitor.ai/dev/use/wifi-hotspot/#the-wi-fi-country).          |
+| `-x`             | Install from this folder even when it holds another version than the device runs. See [A folder at another version](#a-folder-at-another-version).                                                                                                                                                                                                          |
 | `-z TIMEZONE`    | Time zone for the system and the dashboards, as a [tz database name](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones). There is no default: without it, the installer leaves the device's time zone as it is.                                                                                                                                  |
 | `-L PATH`        | Where to write the installer's log.                                                                                                                                                                                                                                                                                                                         |
 | `-a ARG`         | Pass an extra argument to the underlying Ansible run, without its leading hyphen.                                                                                                                                                                                                                                                                           |
@@ -3079,7 +3080,7 @@ Remote runs:
 
 Each tag reruns one part of the install. Without `-t`, everything runs. The pod, the reverse proxy, and the control app that checks every login have to change together, so the `podman`, `frigate`, `node-red-tm`, `go2rtc`, `revproxy`, and `tm-control` tags each update all three.
 
-On a device that was updated from the control app's Software update page, read [Update one component](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/update-with-the-installer/#update-one-component) before you run a tag.
+A tag runs only from a folder at the version the device runs; see [A folder at another version](#a-folder-at-another-version).
 
 | Tag                | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -3098,6 +3099,21 @@ On a device that was updated from the control app's Software update page, read [
 ## One run at a time
 
 Only one installer run can work on a device at a time. If you start a second run on the device while another is running, it prints "Another install or update is running on this device. Wait for it to finish, then run tmsetup.sh again." and exits before it asks whether to continue or installs anything (with `-f`, that is after the overwrite question). Runs started with `-H` don't take part in this: run them one at a time yourself.
+
+## A folder at another version
+
+The installer compares the commit of the folder it runs from with the commit the device records as installed. It stops before it installs anything from the folder when:
+
+- a run with `-t` comes from a folder at any other commit, because a tag would leave the device running parts of two versions
+- a run without `-t` comes from a folder that isn't at the installed commit or a later one, because it would put older code over a newer database
+
+A run without `-t` from a later commit is an update, and goes ahead. So does a run the installer can't judge: a first install, a device whose record names no commit, or a folder git can't read.
+
+When it stops, the installer prints both versions and what to do. For an older folder, that is two commands that bring the folder to the device's version, `git fetch origin` and `git merge --ff-only` with the installed commit. Run them, then run the same installer command again. For a tag from a newer folder, run the installer without `-t`.
+
+The installer tells a later folder from an older one by git's history. A clone made with `--depth` doesn't hold that history, so a run from one stops even when it is newer, and the two commands refuse. They also refuse in a folder with commits of its own. Use a full clone, or `-x`.
+
+`-x` installs from the folder anyway: use it to go back to an older version on purpose, or to move to another branch. `-y` doesn't answer for it. With `-H`, each device is compared by itself. With `-u`, a run on the device has upgraded the system's packages before the installer compares.
 
 ## The device's card
 

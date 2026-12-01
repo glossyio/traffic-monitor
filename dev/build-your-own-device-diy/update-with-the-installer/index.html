@@ -2595,7 +2595,7 @@ bash<span class="w"> </span>script/tmsetup.sh
 </code></pre></div>
 <div class="admonition warning">
 <p class="admonition-title">After an update from the Software update page</p>
-<p>A tag installs its component from the folder you run it from, and the tags that <a href="../../reference/tmsetup/#tags">Tags</a> says change together install the control app from there too. An update from the Software update page doesn't change that folder, so afterwards the folder holds an older version than the device runs, and a tag run from it puts the older version's files back. Compare the two first: the line under the Software update page's title gives the installed commit, and <code>git rev-parse --short=7 HEAD</code> in the folder gives the folder's. If they differ, update the folder and rerun the whole installer, as under <a href="#update">Update</a>, before you run a tag.</p>
+<p>An update from the Software update page doesn't change the folder you installed from, so afterwards that folder holds an older version than the device runs. A tag installs its component from the folder, and the tags that <a href="../../reference/tmsetup/#tags">Tags</a> says change together install the control app from there too. So the installer compares the two versions first and stops when they differ. It prints the two commands that bring the folder to the device's version; run them, then run the tag again. <a href="../../reference/tmsetup/#a-folder-at-another-version">A folder at another version</a> has the rule.</p>
 </div>
 <p><a href="../../reference/tmsetup/">Installer options</a> lists the tags and flags.</p>
   

@@ -1536,6 +1536,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#a-folder-at-another-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A folder at another version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-devices-card" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2432,6 +2443,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#a-folder-at-another-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A folder at another version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-devices-card" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2568,6 +2590,10 @@
 <td>The Wi-Fi country, a two-letter code such as <code>US</code> or <code>GB</code>. Without it, the installer asks when the device has none and the run includes the <code>wifi</code> tag; with <code>-y</code> or a remote run it keeps the device's country, or sets <code>US</code> when there is none. See <a href="../../use/wifi-hotspot/#the-wi-fi-country">The Wi-Fi country</a>.</td>
 </tr>
 <tr>
+<td><code>-x</code></td>
+<td>Install from this folder even when it holds another version than the device runs. See <a href="#a-folder-at-another-version">A folder at another version</a>.</td>
+</tr>
+<tr>
 <td><code>-z TIMEZONE</code></td>
 <td>Time zone for the system and the dashboards, as a <a href="https://en.wikipedia.org/wiki/List_of_tz_database_time_zones">tz database name</a>. There is no default: without it, the installer leaves the device's time zone as it is.</td>
 </tr>
@@ -2610,7 +2636,7 @@
 </table>
 <h2 id="tags">Tags<a class="headerlink" href="#tags" title="Permanent link">&para;</a></h2>
 <p>Each tag reruns one part of the install. Without <code>-t</code>, everything runs. The pod, the reverse proxy, and the control app that checks every login have to change together, so the <code>podman</code>, <code>frigate</code>, <code>node-red-tm</code>, <code>go2rtc</code>, <code>revproxy</code>, and <code>tm-control</code> tags each update all three.</p>
-<p>On a device that was updated from the control app's Software update page, read <a href="../../build-your-own-device-diy/update-with-the-installer/#update-one-component">Update one component</a> before you run a tag.</p>
+<p>A tag runs only from a folder at the version the device runs; see <a href="#a-folder-at-another-version">A folder at another version</a>.</p>
 <table>
 <thead>
 <tr>
@@ -2667,6 +2693,16 @@
 </table>
 <h2 id="one-run-at-a-time">One run at a time<a class="headerlink" href="#one-run-at-a-time" title="Permanent link">&para;</a></h2>
 <p>Only one installer run can work on a device at a time. If you start a second run on the device while another is running, it prints "Another install or update is running on this device. Wait for it to finish, then run tmsetup.sh again." and exits before it asks whether to continue or installs anything (with <code>-f</code>, that is after the overwrite question). Runs started with <code>-H</code> don't take part in this: run them one at a time yourself.</p>
+<h2 id="a-folder-at-another-version">A folder at another version<a class="headerlink" href="#a-folder-at-another-version" title="Permanent link">&para;</a></h2>
+<p>The installer compares the commit of the folder it runs from with the commit the device records as installed. It stops before it installs anything from the folder when:</p>
+<ul>
+<li>a run with <code>-t</code> comes from a folder at any other commit, because a tag would leave the device running parts of two versions</li>
+<li>a run without <code>-t</code> comes from a folder that isn't at the installed commit or a later one, because it would put older code over a newer database</li>
+</ul>
+<p>A run without <code>-t</code> from a later commit is an update, and goes ahead. So does a run the installer can't judge: a first install, a device whose record names no commit, or a folder git can't read.</p>
+<p>When it stops, the installer prints both versions and what to do. For an older folder, that is two commands that bring the folder to the device's version, <code>git fetch origin</code> and <code>git merge --ff-only</code> with the installed commit. Run them, then run the same installer command again. For a tag from a newer folder, run the installer without <code>-t</code>.</p>
+<p>The installer tells a later folder from an older one by git's history. A clone made with <code>--depth</code> doesn't hold that history, so a run from one stops even when it is newer, and the two commands refuse. They also refuse in a folder with commits of its own. Use a full clone, or <code>-x</code>.</p>
+<p><code>-x</code> installs from the folder anyway: use it to go back to an older version on purpose, or to move to another branch. <code>-y</code> doesn't answer for it. With <code>-H</code>, each device is compared by itself. With <code>-u</code>, a run on the device has upgraded the system's packages before the installer compares.</p>
 <h2 id="the-devices-card">The device's card<a class="headerlink" href="#the-devices-card" title="Permanent link">&para;</a></h2>
 <p>When a run on the device ends while the device is unclaimed, the installer shows its <strong>card</strong> on the terminal: the setup code, and the hotspot's name and password. The card goes only to the terminal, so the hotspot's password stays out of the installer's log; the setup code is still in it. A run from another computer with <code>-H</code> prints a reminder only. <code>sudo tm-control card</code> prints the card on the device at any time.</p>
 <h2 id="what-f-replaces">What <code>-f</code> replaces<a class="headerlink" href="#what-f-replaces" title="Permanent link">&para;</a></h2>
