@@ -688,8 +688,8 @@ def test_a_reset_file_gets_the_mounting_back(unit, monkeypatch):
 RADAR_KEY = ("radars", "TM_RADAR_SERIAL_PORT_00")
 AIMED = {
     "heading_deg": 0, "pitch_deg": 15.0, "height_m": 2.13, "view_distance_m": 7.95, "measured": "pitch",
-    "mount": "tripod", "road_angle_deg": 20.0, "lane_distance_m": 4.5, "lane_width_m": 3.5, "lanes_toward": 2,
-    "lanes_away": 1, "turn_lane": True, "toward_side": "near", "intersection": True,
+    "mount": "tripod", "road_angle_deg": 20.0, "lane_distance_m": 4.5, "lane_width_m": 3.5, "lanes_inbound": 2,
+    "lanes_outbound": 1, "turn_lane": True, "inbound_side": "near", "intersection": True,
 }
 
 

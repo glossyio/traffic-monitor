@@ -4,14 +4,14 @@ import sqlite3
 
 from helpers import LATEST_VERSION, LEGACY_SCHEMA, SCHEMA_DIR, columns, create_db, migrate, query, user_version
 
-NEW_COLUMNS = {
+NEW_COLUMNS = {  # as a fully migrated database names them: 0015 renames three to inbound and outbound
     "road_angle_deg": "REAL",
     "lane_distance_m": "REAL",
     "lane_width_m": "REAL",
-    "lanes_toward": "INTEGER",
-    "lanes_away": "INTEGER",
+    "lanes_inbound": "INTEGER",
+    "lanes_outbound": "INTEGER",
     "turn_lane": "INTEGER",
-    "toward_side": "TEXT",
+    "inbound_side": "TEXT",
     "intersection": "INTEGER",
 }
 

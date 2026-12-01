@@ -5,6 +5,7 @@ import pytest
 import yaml
 
 from tm_control.adapters.yamlfile import read_config
+from tm_control.core import migrate
 from tm_control.modules.location.config import (
     ConfigError,
     NodeRedConfig,
@@ -956,8 +957,8 @@ def test_set_sensor_mounting_creates_the_deployment_block(path):
 
 
 EIGHT = {
-    "road_angle_deg": 20.0, "lane_distance_m": 4.5, "lane_width_m": 3.5, "lanes_toward": 2, "lanes_away": 1,
-    "turn_lane": True, "toward_side": "near", "intersection": True,
+    "road_angle_deg": 20.0, "lane_distance_m": 4.5, "lane_width_m": 3.5, "lanes_inbound": 2, "lanes_outbound": 1,
+    "turn_lane": True, "inbound_side": "near", "intersection": True,
 }
 
 
@@ -966,25 +967,25 @@ def test_mountings_reads_the_eight_as_the_engine_does(path):
     block, as the five do; a block with nothing under it, or one that isn't a mapping, takes the top level's."""
     path.write_text(
         "deployment:\n    heading_deg: 90\n    road_angle_deg: 30\n    lane_width_m: 3.5\n    turn_lane: true\n"
-        "    intersection: true\n    toward_side: far\n"
+        "    intersection: true\n    inbound_side: far\n"
         "sensors:\n    radars:\n"
         "        empty:\n            enabled: true\n            deployment:\n"
         "        own:\n            enabled: true\n            deployment:\n                road_angle_deg: 20.04\n"
-        "                lane_distance_m: 4.5\n                lanes_toward: 2.0\n                lanes_away: 4\n"
-        "                turn_lane:\n                toward_side: sideways\n"
+        "                lane_distance_m: 4.5\n                lanes_inbound: 2.0\n                lanes_outbound: 4\n"
+        "                turn_lane:\n                inbound_side: sideways\n"
         "        listed:\n            enabled: true\n            deployment: [1]\n"
         "    cameras:\n        cam:\n            enabled: true\n            deployment:\n"
         "                intersection:\n                road_angle_deg: 20\n"
     )
     found = {m.sensor_name: m for m in NodeRedConfig(path).mountings()}
     top = {"heading_deg": 90, "road_angle_deg": 30.0, "lane_width_m": 3.5, "turn_lane": True, "intersection": True,
-           "toward_side": "far"}
+           "inbound_side": "far"}
     assert found["empty"] == mounting("empty", "radars", **top)
     assert found["listed"] == mounting("listed", "radars", **top)
     assert found["own"] == mounting(
-        "own", "radars", heading_deg=90, road_angle_deg=20.0, lane_distance_m=4.5, lane_width_m=3.5, lanes_toward=2,
+        "own", "radars", heading_deg=90, road_angle_deg=20.0, lane_distance_m=4.5, lane_width_m=3.5, lanes_inbound=2,
         intersection=True,
-    )  # lanes_away 4 and a side that isn't one are none; a blank tick of its own is none, over the top level's
+    )  # lanes_outbound 4 and a side that isn't one are none; a blank tick of its own is none, over the top level's
     assert found["cam"] == mounting("cam", heading_deg=90)  # a camera has the intersection tick and nothing else
 
 
@@ -1001,8 +1002,8 @@ def test_set_sensor_mounting_writes_the_eight_in_order_after_the_mount(path):
         "sensors:\n    radars:\n        r:\n            enabled: true\n            deployment:\n"
         "                heading_deg: 90  # facing the road\n                height_m: 2.13\n"
         "                mount: tripod\n                road_angle_deg: 20.0\n                lane_distance_m: 4.5\n"
-        "                lane_width_m: 3.5\n                lanes_toward: 2\n                lanes_away: 1\n"
-        "                turn_lane: true\n                toward_side: near\n                intersection: true\n"
+        "                lane_width_m: 3.5\n                lanes_inbound: 2\n                lanes_outbound: 1\n"
+        "                turn_lane: true\n                inbound_side: near\n                intersection: true\n"
         "                note: kept\n"
     )
     assert NodeRedConfig(path).mountings()[0] == mounting("r", "radars", heading_deg=90, height_m=2.13, mount="tripod",
@@ -1032,7 +1033,7 @@ def test_a_none_removes_its_key(path):
     path.write_text(
         "sensors:\n    radars:\n        r:\n            enabled: true\n            deployment:\n"
         "                heading_deg: 90\n                height_m: 2.13\n                road_angle_deg: 20.0  # in\n"
-        "                lane_distance_m: 4.5\n                turn_lane: true\n                toward_side: near\n\n"
+        "                lane_distance_m: 4.5\n                turn_lane: true\n                inbound_side: near\n\n"
         "    cameras:\n        cam:\n            enabled: true\n"
     )
     config = NodeRedConfig(path)
@@ -1061,6 +1062,20 @@ def test_none_removes_the_eight_with_the_four(path):
     config = NodeRedConfig(path)
     config.set_sensor_mounting("radars", "r", None)
     assert config.save() is False
+
+
+def test_a_file_from_before_reads_the_same_after_the_step(path, capsys):
+    """A radar's street under the names from before, after tm-control migrate's street step, reads the counts and the
+    side it held."""
+    path.write_text(
+        "sensors:\n    radars:\n        r:\n            enabled: true\n            deployment:\n"
+        "                heading_deg: 90\n                lanes_toward: 2\n                lanes_away: 1\n"
+        "                toward_side: far\n"
+    )
+    assert migrate.run_node_red_street(path) == 0
+    capsys.readouterr()
+    [found] = NodeRedConfig(path).mountings()
+    assert (found.lanes_inbound, found.lanes_outbound, found.inbound_side) == (2, 1, "far")
 
 
 RADARS = (

@@ -24,7 +24,7 @@ def _add_user(con, username, role="admin"):
 def test_fresh_database_gets_every_migration(tmp_path):
     state = State(tmp_path / "state.sqlite")
     assert state.version() == 0
-    assert state.migrate() == len(MIGRATIONS) == state.version() == 12
+    assert state.migrate() == len(MIGRATIONS) == state.version() == 13
 
 
 def test_migrate_twice_changes_nothing(tmp_path):
@@ -469,7 +469,7 @@ def test_migration_12_adds_the_update_history_and_keeps_every_place(tmp_path, mo
         )
     con.close()
 
-    monkeypatch.setattr("tm_control.core.state.MIGRATIONS", MIGRATIONS)
+    monkeypatch.setattr("tm_control.core.state.MIGRATIONS", MIGRATIONS[:12])
     assert state.migrate() == 12
     con = state.connect()
     assert con.execute("SELECT count(*) FROM surveys").fetchone()[0] == 1
@@ -483,3 +483,32 @@ def test_migration_12_adds_the_update_history_and_keeps_every_place(tmp_path, mo
         con.execute("INSERT INTO update_runs (run_id, status, recorded_at) VALUES ('b', 'running', ?)", (NOW,))
     with pytest.raises(sqlite3.IntegrityError), con:
         con.execute("INSERT INTO update_runs (run_id, status, recorded_at) VALUES ('a', 'ok', ?)", (NOW,))
+
+
+def test_migration_13_renames_the_streets_columns_and_keeps_the_values(tmp_path, monkeypatch):
+    """The street's three columns take the names inbound and outbound; a radar's row keeps its values, and the side is
+    still only near or far."""
+    monkeypatch.setattr("tm_control.core.state.MIGRATIONS", MIGRATIONS[:12])
+    state = _migrated(tmp_path)
+    con = state.connect()
+    with con:
+        con.execute(
+            "INSERT INTO surveys (id, status, source, created_at, updated_at) "
+            "VALUES ('0123abcd-si', 'used', 'ui', ?, ?)",
+            (NOW, NOW),
+        )
+        con.execute(
+            "INSERT INTO survey_sensors (survey_id, sensor_type, sensor_name, heading_deg, lanes_toward, lanes_away, "
+            "toward_side) VALUES ('0123abcd-si', 'radars', 'TM_RADAR_SERIAL_PORT_00', 40, 2, 1, 'far')"
+        )
+    con.close()
+
+    monkeypatch.setattr("tm_control.core.state.MIGRATIONS", MIGRATIONS)
+    assert state.migrate() == 13
+    con = state.connect()
+    row = con.execute("SELECT lanes_inbound, lanes_outbound, inbound_side FROM survey_sensors").fetchone()
+    assert tuple(row) == (2, 1, "far")
+    with pytest.raises(sqlite3.IntegrityError), con:
+        con.execute("UPDATE survey_sensors SET inbound_side = 'left'")
+    with pytest.raises(sqlite3.OperationalError):
+        con.execute("SELECT toward_side FROM survey_sensors")
