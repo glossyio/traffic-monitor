@@ -91,7 +91,9 @@ from an existing lockfile without trouble, so the image still builds and tests t
   module is the Location page (`LocationPage.vue`), a place's panel (`PlaceDetails.vue`), and its dialogs: adding or
   editing a place (`PlaceForm.vue`), the deploy review (`DeployReview.vue`), corrections (`CorrectDialog.vue`), and
   importing (`ImportPlaces.vue`). A place's stored reference pictures are listed by `PlacePictures.vue` in its panel,
-  with the review step before a download in `PictureReview.vue` and their words and addresses in `pictures.ts`. The
+  with the review step before a download in `PictureReview.vue`, both views of one picture in `PictureViews.vue` (which
+  the Sharing page's review of the pictures in a database download shares), and their words and addresses in
+  `pictures.ts`. The
   Mounting page (`MountingPage.vue`) is the place in use's mounting, with the
   heading dial (`HeadingDial.vue`), the side view (`MountSideView.vue`), and the lengths in feet or metres
   (`lengths.ts`). Its `coordinates.ts` shows coordinates,
@@ -172,8 +174,9 @@ from an existing lockfile without trouble, so the image still builds and tests t
   internet that the Device page's card reuses.
 - The `sharing` module is the Sharing page (`SharingPage.vue`: the summary card, the review alert, and the polling after
   a save), its Download your data card for admins (`DownloadCard.vue`, with `size.ts` for the database's size in words),
-  its form for admins (`SharingForm.vue`), one choice's box (`ConsentBox.vue`), and `examples.ts`, the three sample
-  payloads the "See an example" buttons show.
+  its form for admins (`SharingForm.vue`), one choice's box (`ConsentBox.vue`), `ArchivePictures.vue` (the review of
+  the reference pictures a database download carries), and `examples.ts`, the three sample payloads the "See an
+  example" buttons show.
 - The `update` module is the Software update page (`UpdatePage.vue`), for admins only, after Date and time in the menu:
   what is installed, the check, the offer with what it brings, the checks before a start, the start, the history, and
   the log. `RunProgress.vue` draws a run's stages, `ReleaseNotes.vue` a release's notes as text, `Changes.vue` a
@@ -1603,7 +1606,9 @@ Download off, because the tick is the only step between a stored picture and its
 load at once for that reason, where the list's are lazy. A `person` picture's
 warning sits above the views, where it is read first, and the restart note under them. The location box is the
 Cameras page's, started on when the place has a point and off, with a hint, when it has none. The dialog closes when
-the zip is saved, so the next download starts with a fresh look. PR 4 extends this dialog to many pictures.
+the zip is saved, so the next download starts with a fresh look. Both views, the mark's line, the failed-view alert, and
+the restart note are `PictureViews.vue`, which keeps no tick and says through `v-model:ready` and `v-model:failed`
+what the views did; the Sharing page's review of many pictures (below) is built on the same part.
 
 The list's images are plain `<img loading="lazy">` on the device's addresses (`/api/v1/pictures/{id}/clean.jpg` and
 `zones.jpg`), authorized by the session cookie, and the page keeps no copy. The Location page asks for a place's
@@ -2172,13 +2177,35 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   choice (the width, "no location", "the exact location", and the like) is in bold. The card hands `ConfirmDialog` its
   `paragraphs`, each a string or a list of pieces (`text`, and `bold` for one in bold), instead of `text`: the dialog
   shows pieces as plain markup, never `v-html`, and the words read the same with or without the bold, which a test
-  checks. Download asks the one route, `POST /sharing/download`, with `{location, size}`, whatever the choice. The 409
-  (no exact location) and the 502 (Node-RED) show the API's message on the card and open nothing. The choice, the open
+  checks. Download asks the one route, `POST /sharing/download`, with `{location, size}`, whatever the choice, and
+  `pictures` and `looked: true` too when the review confirmed at least one picture. The 409s (no exact location, and
+  with pictures `picture_gone`, `no_space`, and `same_name`) and the 502s (Node-RED, and `nodered_old`) show the API's
+  message on the card and open nothing. The choice, the open
   section, the message, and "started" are the card's own state, so the page reading its state again (after a save, after
   "I've reviewed this") changes none of them. Once a download has started, Download and the control stay off until the
   page is reloaded, because each download makes a full copy of the database on the device; the note names the file for
-  the kind (`tmdb-no-locations`, `tmdb-approximate-locations`, or `tmdb-exact-locations`, then `.tar.gz`). In fake mode
+  the kind (`tmdb-no-locations`, `tmdb-approximate-locations`, or `tmdb-exact-locations`, then `-with-pictures` when the
+  download carried pictures, then `.tar.gz`). In fake mode
   the answered link points at `/storefiles`, which the dev server doesn't serve, so nothing downloads.
+- **Reference pictures in the download (`ArchivePictures.vue`).** Under the location control sits one box, "Include
+  reference pictures (n stored)", off whenever the page opens and greyed, with its line, when none is stored. It sits
+  under the location control because both decide what the copy carries. With it ticked, Download opens a review
+  instead of the question, so the pictures are chosen after Download, in their own step: looking at them is the step.
+  The review reads `GET /pictures` and `GET /surveys` each time it opens and lists every stored picture as a closed
+  `v-expansion-panel`, grouped by place (the place's description, or its id) with the groups in the order of their
+  newest picture. Each picture is a closed row so that a device with many pictures loads only the ones the
+  administrator opens (Vuetify renders a panel's content only once it is first opened, which a test checks), and so
+  that a tick can only follow an opened row: the tick, "Include this picture. I have looked at both views.", is off
+  until both of that row's views have loaded and stays off when one fails. Nothing starts ticked, a `person` picture
+  included, because the administrator answers for each picture that leaves; a `person` row's heading has a warning
+  icon, since every row is closed and the alert is inside it. The tick's words say both things it means. There is no
+  "tick all". Closing the dialog, or opening it again, clears every tick and every open row. For a copy with an
+  approximate location or none a line says that the
+  pictures show the street, whatever location the copy carries. Continue hands the ticked ids to the card, and leads to
+  the same question as a download without pictures (its title names the count, "no pictures or video" becomes "no
+  video", and one paragraph says what the pictures are), so the last press before anything leaves is always that
+  question's. The request holds exactly the ticked ids. Fake mode's pictures are drawings, so the review can be run
+  and looked at there.
 - **What this copy holds (the control's closed section).** It is closed until opened: the page doesn't ask the backend
   for the rows of a copy nobody is looking at. Opened, and again whenever the choice changes while it is open, it asks
   `GET /sharing/download/preview` with the choice and shows one sentence for the choice, then each table the answer

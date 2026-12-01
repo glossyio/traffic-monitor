@@ -21,7 +21,16 @@ import type { components } from '../../api/schema'
 import ConfirmDialog from '../../components/ConfirmDialog.vue'
 import ReferencePicture from '../cameras/ReferencePicture.vue'
 import PictureReview from './PictureReview.vue'
-import { markLine, reasonWords, restartNote, storedUrl, waitingLine, type PictureOut, type WaitingOut } from './pictures'
+import {
+  markLine,
+  pictureTime,
+  reasonWords,
+  restartNote,
+  storedUrl,
+  waitingLine,
+  type PictureOut,
+  type WaitingOut,
+} from './pictures'
 
 type SurveyOut = components['schemas']['SurveyOut']
 
@@ -45,10 +54,6 @@ const emit = defineEmits<{ changed: []; retry: [] }>()
 const newestFirst = computed(() =>
   [...(props.pictures ?? [])].sort((a, b) => Date.parse(b.taken_at) - Date.parse(a.taken_at)),
 )
-
-function when(picture: PictureOut) {
-  return new Date(picture.taken_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-}
 
 // Download: the review step for one picture. `reviewing` keeps the picture after the dialog closes, so it doesn't
 // empty while it fades out.
@@ -205,7 +210,7 @@ function take(camera: string) {
     <ul v-else class="pictures d-flex flex-column ga-4">
       <li v-for="picture in newestFirst" :key="picture.id" class="border rounded pa-3" :data-picture="picture.id">
         <div class="d-flex flex-wrap align-baseline gc-3 mb-1">
-          <span class="text-body-1 font-weight-medium">{{ when(picture) }}</span>
+          <span class="text-body-1 font-weight-medium">{{ pictureTime(picture) }}</span>
           <span class="text-body-2 text-secondary text-break">{{ picture.camera }}</span>
         </div>
         <div class="text-body-2" data-reason>{{ reasonWords(picture.reason) }}</div>

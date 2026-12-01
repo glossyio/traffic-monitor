@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { components } from '../src/api/schema'
 import * as download from '../src/components/download'
 import DownloadCard from '../src/modules/sharing/DownloadCard.vue'
-import { ADMIN, COPY_PREVIEW, DOWNLOAD_FACTS, apiError, json, signedIn } from './fake-api'
-import { clickInDialog, dialogText, mountAlone } from './mount'
+import { ADMIN, COPY_PREVIEW, DOWNLOAD_FACTS, apiError, json, pictureOut, signedIn } from './fake-api'
+import { buttonsIn, clickInDialog, dialogText, field, fieldIn, mountAlone } from './mount'
 
 type DownloadFacts = components['schemas']['DownloadFacts']
 
@@ -112,41 +112,333 @@ describe('the Download your data card', () => {
     expect(wrapper.findAll('button').some((b) => b.text() === 'Download')).toBe(true)
   })
 
-  describe('the stored reference pictures', () => {
-    const LINE =
-      "They aren't part of this download. Download or delete them under each place on the Location page."
-    const stored = (wrapper: VueWrapper) => {
-      const label = wrapper.findAll('.text-body-2').find((d) => d.text() === 'Reference pictures stored')
-      return label?.element.nextElementSibling?.textContent?.trim()
-    }
+  describe('the box for reference pictures', () => {
+    const BOX = (n: number) => `Include reference pictures (${n} stored)`
+    const WHEN_TICKED = 'You choose the pictures, and look at each one, after you press Download.'
+    const NONE_STORED = 'No reference picture is stored on this device.'
+    const OLD_LINE = "They aren't part of this download. Download or delete them under each place on the Location page."
+    const boxW = (wrapper: VueWrapper, n: number) => field(wrapper, BOX(n))
+    const box = (wrapper: VueWrapper, n: number) => boxW(wrapper, n).element
 
-    it('says how many there are, and that they are not in the download, when there are some', () => {
+    it('shows the count, and is off when the page opens', () => {
       signedIn(ADMIN, answers())
       const wrapper = mountCard({ ...DOWNLOAD_FACTS, pictures: 3 })
-      expect(stored(wrapper)).toBe('3')
-      expect(wrapper.text()).toContain(LINE)
+      expect(box(wrapper, 3).checked).toBe(false)
+      expect(box(wrapper, 3).disabled).toBe(false)
+      expect(wrapper.text()).not.toContain(WHEN_TICKED)
     })
 
-    it('says nothing when there are none', () => {
+    it('says, once ticked, that the pictures are chosen after Download', async () => {
+      signedIn(ADMIN, answers())
+      const wrapper = mountCard({ ...DOWNLOAD_FACTS, pictures: 3 })
+      await boxW(wrapper, 3).setValue(true)
+      expect(wrapper.text()).toContain(WHEN_TICKED)
+    })
+
+    it('is under the location control and above the button', () => {
+      signedIn(ADMIN, answers())
+      const wrapper = mountCard({ ...DOWNLOAD_FACTS, pictures: 3 })
+      const before = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+      expect(before(wrapper.get('[data-size="8"]').element, box(wrapper, 3))).toBe(true)
+      expect(before(box(wrapper, 3), downloadButton(wrapper).element)).toBe(true)
+    })
+
+    it('is greyed, with its line, when no picture is stored', () => {
       signedIn(ADMIN, answers())
       const wrapper = mountCard({ ...DOWNLOAD_FACTS, pictures: 0 })
-      expect(wrapper.text()).not.toContain('Reference pictures stored')
-      expect(wrapper.text()).not.toContain(LINE)
+      expect(box(wrapper, 0).disabled).toBe(true)
+      expect(box(wrapper, 0).checked).toBe(false)
+      expect(wrapper.text()).toContain(NONE_STORED)
     })
 
-    it('still says it when the database has no size', () => {
+    it('replaces the old item and its line', () => {
+      signedIn(ADMIN, answers())
+      for (const pictures of [0, 3]) {
+        const wrapper = mountCard({ ...DOWNLOAD_FACTS, pictures })
+        expect(wrapper.text()).not.toContain('Reference pictures stored')
+        expect(wrapper.text()).not.toContain(OLD_LINE)
+      }
+    })
+
+    it('shows the box on a device whose database has no size', () => {
       signedIn(ADMIN, answers())
       const wrapper = mountCard({ ...DOWNLOAD_FACTS, database_bytes: null, exact_places: 0, areas: [], pictures: 1 })
-      expect(stored(wrapper)).toBe('1')
-      expect(wrapper.text()).toContain(LINE)
+      expect(box(wrapper, 1).disabled).toBe(false)
     })
 
-    it('follows the facts the page reads again', async () => {
+    it('follows the facts the page reads again, and is off when none are left', async () => {
       signedIn(ADMIN, answers())
       const wrapper = mountCard({ ...DOWNLOAD_FACTS, pictures: 2 })
-      expect(stored(wrapper)).toBe('2')
+      await boxW(wrapper, 2).setValue(true)
       await wrapper.setProps({ facts: { ...DOWNLOAD_FACTS, pictures: 0 } })
-      expect(stored(wrapper)).toBeUndefined()
+      expect(box(wrapper, 0).disabled).toBe(true)
+      expect(box(wrapper, 0).checked).toBe(false)
+      expect(wrapper.text()).not.toContain(WHEN_TICKED)
+    })
+
+    it('keeps the box off after a download has started', async () => {
+      signedIn(ADMIN, answers())
+      vi.spyOn(download, 'openDownload').mockImplementation(() => {})
+      const wrapper = mountCard({ ...DOWNLOAD_FACTS, pictures: 3 })
+      await press(wrapper, 'Download')
+      await clickInDialog('Download')
+      expect(box(wrapper, 3).disabled).toBe(true)
+    })
+  })
+
+  describe('a download with reference pictures', () => {
+    const A = '000000000000000a'
+    const B = '000000000000000b'
+    const C = '000000000000000c'
+    const STORED = [
+      pictureOut({ id: C, taken_at: '2026-11-20T10:00:00Z' }),
+      pictureOut({ id: B, taken_at: '2026-11-19T10:00:00Z', mark: 'person' }),
+      pictureOut({ id: A, taken_at: '2026-11-18T10:00:00Z' }),
+    ]
+    const withPictures = (extra: Record<string, unknown> = {}) =>
+      answers({
+        'GET /api/v1/pictures': { pictures: STORED, stored: 3, stored_bytes: 0, limit: 200, waiting: [] },
+        'GET /api/v1/surveys': { surveys: [{ id: '3f9a1c2e-si', description: 'Corner by the park' }] },
+        ...extra,
+      })
+    const REVIEW_TITLE = 'Choose the pictures that leave the device with this download'
+    const TICK = 'Include this picture. I have looked at both views.'
+    const FACTS: DownloadFacts = { ...DOWNLOAD_FACTS, pictures: 3 }
+    const BOX = 'Include reference pictures (3 stored)'
+    const ADDED = (n: string) =>
+      `It also holds the ${n} you included, in a folder named reference-pictures. Each has its two views, a data file, and a drawing of the zones.`
+
+    const dialogs = () => [...document.querySelectorAll('.v-overlay-container .v-dialog')]
+    const review = () => dialogs().find((d) => d.textContent?.includes(REVIEW_TITLE))
+    const question = () => dialogs().find((d) => d.querySelector('.v-card-title')?.textContent?.includes('Download the database'))
+
+    async function mountTicked(extra: Record<string, unknown> = {}) {
+      const api = signedIn(ADMIN, withPictures(extra))
+      const wrapper = mountCard(FACTS)
+      await field(wrapper, BOX).setValue(true)
+      return { api, wrapper }
+    }
+
+    // Open a row of the review, say its views loaded, and tick it
+    async function tickRow(id: string) {
+      const row = review()!.querySelector<HTMLElement>(`[data-picture="${id}"]`)!
+      row.querySelector<HTMLElement>('.v-expansion-panel-title')!.click()
+      await flushPromises()
+      for (const img of row.querySelectorAll('img')) img.dispatchEvent(new Event('load'))
+      await flushPromises()
+      fieldIn(row, TICK).click()
+      await flushPromises()
+    }
+
+    it('asks the question, and posts no pictures, with the box off', async () => {
+      const api = signedIn(ADMIN, withPictures())
+      vi.spyOn(download, 'openDownload').mockImplementation(() => {})
+      const wrapper = mountCard(FACTS)
+      await press(wrapper, 'Download')
+      expect(review()).toBeUndefined()
+      expect(question()).toBeDefined()
+      await clickInDialog('Download')
+      expect(posts(api).map((r) => r.body)).toEqual([{ location: 'approximate', size: 8 }])
+      expect(api.sent.some((r) => r.path === '/api/v1/pictures')).toBe(false)
+    })
+
+    it('opens the review instead of the question, with the box on', async () => {
+      const { api, wrapper } = await mountTicked()
+      await press(wrapper, 'Download')
+      expect(review()).toBeDefined()
+      expect(question()).toBeUndefined()
+      expect(api.sent.filter((r) => r.method === 'POST')).toEqual([])
+    })
+
+    it('asks the question with the count once the review confirms, and posts the ticked ids and looked: true', async () => {
+      const { api, wrapper } = await mountTicked()
+      const open = vi.spyOn(download, 'openDownload').mockImplementation(() => {})
+      await press(wrapper, 'Download')
+      await tickRow(C)
+      await tickRow(B)
+      await clickInDialog('Continue')
+      expect(question()).toBeDefined()
+      expect(question()!.querySelector('.v-card-title')?.textContent?.trim()).toBe(
+        'Download the database with approximate locations and 2 reference pictures?',
+      )
+      expect(api.sent.filter((r) => r.method === 'POST')).toEqual([])
+      await clickInDialog('Download')
+      expect(posts(api).map((r) => r.body)).toEqual([
+        { location: 'approximate', size: 8, pictures: [C, B], looked: true },
+      ])
+      expect(open).toHaveBeenCalledWith(LINK)
+    })
+
+    it('posts the choice with the ids (exact locations)', async () => {
+      const { api, wrapper } = await mountTicked()
+      vi.spyOn(download, 'openDownload').mockImplementation(() => {})
+      await pick(wrapper, EXACT)
+      await press(wrapper, 'Download')
+      await tickRow(A)
+      await clickInDialog('Continue')
+      await clickInDialog('Download')
+      expect(posts(api).map((r) => r.body)).toEqual([{ location: 'exact', size: 8, pictures: [A], looked: true }])
+    })
+
+    it('shows the street line in the review for an approximate copy and not for the exact one', async () => {
+      const STREET =
+        'These pictures show the street. Whoever has them may be able to tell where the unit is, whatever location the copy carries.'
+      const { wrapper } = await mountTicked()
+      await press(wrapper, 'Download')
+      expect(review()!.textContent).toContain(STREET)
+      buttonsIn(review()!, 'Close')[0].click()
+      await flushPromises()
+      await pick(wrapper, EXACT)
+      await press(wrapper, 'Download')
+      expect(review()!.textContent).not.toContain(STREET)
+    })
+
+    it('posts nothing when the review is closed, and asks no question', async () => {
+      const { api, wrapper } = await mountTicked()
+      const open = vi.spyOn(download, 'openDownload').mockImplementation(() => {})
+      await press(wrapper, 'Download')
+      await tickRow(A)
+      buttonsIn(review()!, 'Close')[0].click()
+      await flushPromises()
+      expect(question()).toBeUndefined()
+      expect(api.sent.filter((r) => r.method === 'POST')).toEqual([])
+      expect(open).not.toHaveBeenCalled()
+      expect(wrapper.text()).not.toContain(NOTE_START)
+    })
+
+    it('posts nothing when the question is cancelled, and asks the review again from nothing', async () => {
+      const { api, wrapper } = await mountTicked()
+      await press(wrapper, 'Download')
+      await tickRow(A)
+      await clickInDialog('Continue')
+      await clickInDialog('Cancel')
+      expect(api.sent.filter((r) => r.method === 'POST')).toEqual([])
+      await press(wrapper, 'Download')
+      expect(review()).toBeDefined()
+      expect(review()!.querySelector('[data-count]')?.textContent).toBe('0 of 3 included')
+    })
+
+    it('sends no pictures when the box is turned off after a review', async () => {
+      const { api, wrapper } = await mountTicked()
+      vi.spyOn(download, 'openDownload').mockImplementation(() => {})
+      await press(wrapper, 'Download')
+      await tickRow(A)
+      await clickInDialog('Continue')
+      await clickInDialog('Cancel')
+      await field(wrapper, BOX).setValue(false)
+      await press(wrapper, 'Download')
+      expect(question()!.querySelector('.v-card-title')?.textContent?.trim()).toBe(
+        'Download the database with approximate locations?',
+      )
+      await clickInDialog('Download')
+      expect(posts(api).map((r) => r.body)).toEqual([{ location: 'approximate', size: 8 }])
+    })
+
+    it.each([
+      ['with pictures', 'approximate' as const, 'tmdb-approximate-locations-with-pictures.tar.gz'],
+      ['with pictures and the exact location', 'exact' as const, 'tmdb-exact-locations-with-pictures.tar.gz'],
+      ['with pictures and no location', 'none' as const, 'tmdb-no-locations-with-pictures.tar.gz'],
+    ])('names the file as ending -with-pictures.tar.gz after a download %s', async (_n, location, file) => {
+      const { wrapper } = await mountTicked()
+      vi.spyOn(download, 'openDownload').mockImplementation(() => {})
+      if (location !== 'approximate') await pick(wrapper, location === 'exact' ? EXACT : NONE)
+      await press(wrapper, 'Download')
+      await tickRow(A)
+      await clickInDialog('Continue')
+      await clickInDialog('Download')
+      expect(wrapper.text()).toContain(`${NOTE_START}${file}.`)
+    })
+
+    it('names the file as before after a download without pictures, with pictures stored', async () => {
+      signedIn(ADMIN, withPictures())
+      vi.spyOn(download, 'openDownload').mockImplementation(() => {})
+      const wrapper = mountCard(FACTS)
+      await press(wrapper, 'Download')
+      await clickInDialog('Download')
+      expect(wrapper.text()).toContain(`${NOTE_START}tmdb-approximate-locations.tar.gz.`)
+    })
+
+    it.each([
+      ['picture_gone', 'One of the pictures is no longer on the device. Start again.'],
+      ['no_space', "There isn't room on the device for the pictures."],
+      ['same_name', 'Two of the pictures would have the same name.'],
+      ['nodered_old', 'Node-RED is older than this app. Update it first.'],
+    ])("shows the API's message for %s, and Download works again", async (code, message) => {
+      const { api, wrapper } = await mountTicked({ [DOWNLOAD]: apiError(409, code, message) })
+      const open = vi.spyOn(download, 'openDownload').mockImplementation(() => {})
+      await press(wrapper, 'Download')
+      await tickRow(A)
+      await clickInDialog('Continue')
+      await clickInDialog('Download')
+      expect(wrapper.text()).toContain(message)
+      expect(open).not.toHaveBeenCalled()
+      expect(wrapper.text()).not.toContain(NOTE_START)
+      expect(downloadButton(wrapper).element.disabled).toBe(false)
+      // Download asks for the pictures again, from the list as it is now
+      await press(wrapper, 'Download')
+      expect(review()).toBeDefined()
+      expect(api.sent.filter((r) => r.method === 'GET' && r.path === '/api/v1/pictures')).toHaveLength(2)
+    })
+
+    const COPY_NONE =
+      "This copy holds no location: each place's latitude and longitude are left out. Each place's id and time zone stay. The database on this device still stores each location rounded to about 1 km (0.6 mi)."
+    const cases: [string, string | null, string, string, string[]][] = [
+      [
+        'none',
+        NONE,
+        'Download the database without locations, with 3 reference pictures?',
+        '3 reference pictures',
+        [COPY_NONE, 'The file holds no video, and no passwords or tokens.'],
+      ],
+      [
+        'approximate',
+        null,
+        'Download the database with approximate locations and 3 reference pictures?',
+        '3 reference pictures',
+        [
+          "Each place's location is in it rounded to about 1 km (0.6 mi), as the database stores it. The file holds no exact location, no video, and no passwords or tokens.",
+        ],
+      ],
+      [
+        'exact',
+        EXACT,
+        'Download the database with exact locations and 3 reference pictures?',
+        '3 reference pictures',
+        [WARNING, 'The file holds no video, and no passwords or tokens.'],
+      ],
+    ]
+    it.each(cases)('says "no video" and adds the pictures paragraph before the last (%s)', async (_n, label, title, count, between) => {
+      const { wrapper } = await mountTicked()
+      if (label) await pick(wrapper, label)
+      await press(wrapper, 'Download')
+      for (const id of [A, B, C]) await tickRow(id)
+      await clickInDialog('Continue')
+      expect(question()!.querySelector('.v-card-title')?.textContent?.trim()).toBe(title)
+      const paragraphs = [...question()!.querySelectorAll('.v-card-text p')].map((p) => p.textContent)
+      expect(paragraphs).toEqual([WHAT_IT_HOLDS, ...between, ADDED(count), COPY_FIRST])
+      expect(question()!.textContent).not.toContain('no pictures or video')
+    })
+
+    it('says "1 reference picture" for one', async () => {
+      const { wrapper } = await mountTicked()
+      await press(wrapper, 'Download')
+      await tickRow(A)
+      await clickInDialog('Continue')
+      expect(question()!.querySelector('.v-card-title')?.textContent?.trim()).toBe(
+        'Download the database with approximate locations and 1 reference picture?',
+      )
+      expect([...question()!.querySelectorAll('.v-card-text p')].map((p) => p.textContent)).toContain(ADDED('1 reference picture'))
+    })
+
+    it('keeps the bold parts of the question as they were', async () => {
+      const { wrapper } = await mountTicked()
+      await press(wrapper, 'Download')
+      await tickRow(A)
+      await clickInDialog('Continue')
+      expect([...question()!.querySelectorAll('.v-card-text strong')].map((s) => s.textContent)).toEqual([
+        'rounded to about 1 km (0.6 mi)',
+        'no exact location',
+      ])
     })
   })
 
@@ -169,7 +461,8 @@ describe('the Download your data card', () => {
     expect(wrapper.text()).toContain(
       "The copy holds an area this size for each place. The device is somewhere in it, and can be near its edge. Widths are for this device's latitude.",
     )
-    expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false)
+    // The only box is the one for the reference pictures, under the control
+    expect(wrapper.findAll('input[type="checkbox"]')).toHaveLength(1)
   })
 
   it("labels the sizes with the unit the Mounting page remembers", () => {
