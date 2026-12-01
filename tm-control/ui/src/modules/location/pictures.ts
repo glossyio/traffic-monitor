@@ -3,6 +3,7 @@
 import type { components } from '../../api/schema'
 
 export type PictureOut = components['schemas']['PictureOut']
+export type WaitingOut = components['schemas']['WaitingOut']
 export type StoredFrame = 'clean.jpg' | 'zones.jpg'
 
 // The device's address for one of a picture's frames; the session cookie authorizes it and the page keeps no copy
@@ -38,4 +39,22 @@ export function markLine(picture: Pick<PictureOut, 'mark'>): { type: 'warning' |
 // Plain text under the reason, never an alert: the first picture after a restart may not show this place
 export function restartNote(picture: Pick<PictureOut, 'after_restart'>): string | null {
   return picture.after_restart ? 'The unit restarted before this picture, so it may not show this place.' : null
+}
+
+// What a take that waits is waiting for, by the camera's key as the API gives it. The 10 minutes, the 5 minutes, and the
+// hours of daylight are the device's own and are said as the device keeps them; the page works none of them out.
+export function waitingLine(take: Pick<WaitingOut, 'camera' | 'state'>): string {
+  const camera = take.camera
+  switch (take.state) {
+    case 'waiting':
+      return `A picture of ${camera} is due about 10 minutes after the last change.`
+    case 'person':
+      return `Someone was in view of ${camera}. The device tries again every 5 minutes.`
+    case 'no_picture':
+      return `${camera} gave no picture. The device tries again every 5 minutes, for a day.`
+    case 'daylight':
+      return `${camera}'s picture will be taken again between 10:00 and 14:00.`
+    case 'gave_up':
+      return `The device stopped trying for a picture of ${camera}. Change something, or take one yourself.`
+  }
 }

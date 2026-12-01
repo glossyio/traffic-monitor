@@ -201,6 +201,27 @@ MIGRATIONS = [
     ALTER TABLE survey_sensors ADD COLUMN cosine_inbound_deg REAL;
     ALTER TABLE survey_sensors ADD COLUMN cosine_outbound_deg REAL;
     """,
+    # A place's choice to keep reference pictures the device takes on its own (issue #393), and the takes that wait,
+    # one row per place and camera. Times are seconds on the boot clock, so a row belongs to one power-on: boot_id names
+    # it, and a row from another is dropped at start. pictures_boot_id is the power-on of the last deploy, opt-in, or
+    # mounting save here.
+    """
+    ALTER TABLE surveys ADD COLUMN keep_pictures INTEGER NOT NULL DEFAULT 0 CHECK (keep_pictures IN (0, 1));
+    ALTER TABLE surveys ADD COLUMN pictures_boot_id TEXT;  -- the power-on of the last deploy, opt-in, or mounting save here
+    CREATE TABLE picture_takes (
+        survey_id TEXT NOT NULL REFERENCES surveys(id) ON DELETE CASCADE,
+        camera TEXT NOT NULL,
+        reason TEXT NOT NULL CHECK (reason IN ('deployed', 'opted_in', 'mounting', 'setup', 'daylight')),
+        boot_id TEXT NOT NULL,
+        due REAL NOT NULL,  -- seconds on the boot clock: the next look
+        person_since REAL,  -- boot clock: the first try that saw a person
+        failing_since REAL,  -- boot clock: the first try in a row that gave no pictures
+        replaces TEXT REFERENCES pictures(id) ON DELETE CASCADE,  -- a daylight round's picture
+        window_day TEXT,  -- a daylight round's window, as the local date, once it has begun
+        gave_up INTEGER NOT NULL DEFAULT 0 CHECK (gave_up IN (0, 1)),
+        PRIMARY KEY (survey_id, camera)
+    );
+    """,
     # What became of each update the Software update page started or watched (issue #392): one row a run, kept to the
     # newest fifty. Ids, versions, commit ids, codes, times, and the restore point's folder name; no path, no log text,
     # nothing typed. `refused` is a start the job turned away, so it has a target and a reason and no run.

@@ -217,7 +217,9 @@ def test_the_list_is_newest_first_and_can_be_one_places(admin):
 
 
 def test_an_empty_device_lists_nothing(admin):
-    assert listed(admin) == {"pictures": [], "stored": 0, "stored_bytes": 0}
+    assert listed(admin) == {
+        "pictures": [], "stored": 0, "stored_bytes": 0, "limit": store_module.PICTURES_MAX, "waiting": [],
+    }
 
 
 def test_a_frame_is_the_stored_bytes_with_no_store(admin):

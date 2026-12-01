@@ -621,9 +621,16 @@ class FakeNodeRed(NodeRed):
     DATABASE_BYTES = 734_003_200  # 700 MiB: what the status says of the database file
     RECORDS_AFTER = 30.0  # seconds after which a camera's or a radar's open row counts as having recorded traffic
     RADAR_ANSWERS_AFTER = 3.0  # seconds after config.yml changes before the radars' answers show what it holds
+    RADAR_MODES = ("late", "silent", "no_angles")  # TM_CONTROL_FAKE_RADAR's values; unset or empty: as a unit answers
 
-    def __init__(self, config_path: Path, settings: Settings | None = None):
+    def __init__(self, config_path: Path, settings: Settings | None = None, radar: str | None = None):
+        """`radar` is how the made-up radars answer: "late" keeps the answer they gave at the start and never answers
+        a later change of the file, "silent" gives no answer at all, "no_angles" answers without the two angles.
+        Anything else but unset or empty is refused."""
+        if radar and radar not in self.RADAR_MODES:
+            raise ValueError("TM_CONTROL_FAKE_RADAR must be late, silent, or no_angles.")
         super().__init__("fake")
+        self.radar = radar or ""
         self.config_path = Path(config_path)
         self.settings = settings  # for the fake Frigate's detection switches; None: every camera's detection is on
         self.tracked_objects: list[dict] | None = [{"label": "car", "stationary": True}]  # what the fake Frigate tracks
@@ -681,13 +688,16 @@ class FakeNodeRed(NodeRed):
 
     def _answer_radars(self, at: float) -> None:
         """The radars answer what the file holds: an enabled one with a made-up OPS243-A's answers, whose two angles
-        are the file's keys; one that is off, or that the file no longer lists, with none. Never a serial number."""
+        are the file's keys; one that is off, or that the file no longer lists, with none. Never a serial number.
+        In the "silent" mode none answers, and in "no_angles" the answer leaves the two angles out."""
+        angles = self.radar != "no_angles"
         self._radar_info = {
             name: {
-                "part_number": "OPS243-A", "firmware_version": "1.2.1", "cosine_inbound_deg": inbound,
-                "cosine_outbound_deg": outbound, "speed_unit": "mph", "sampling_rate": 20000, "speed_min": 5,
-                "magnitude_min": 20, "answered_at": _iso(at),
-            } if enabled else None
+                "part_number": "OPS243-A", "firmware_version": "1.2.1",
+                **({"cosine_inbound_deg": inbound, "cosine_outbound_deg": outbound} if angles else {}),
+                "speed_unit": "mph", "sampling_rate": 20000, "speed_min": 5, "magnitude_min": 20,
+                "answered_at": _iso(at),
+            } if enabled and self.radar != "silent" else None
             for name, (enabled, inbound, outbound) in self._radars.items()
         }
         self._radars_answered = True
@@ -698,7 +708,8 @@ class FakeNodeRed(NodeRed):
         now = self._clock()
         if self._radars_changed_at is None:  # the file has never loaded
             return {}
-        if not self._radars_answered and now - self._radars_changed_at >= self.RADAR_ANSWERS_AFTER:
+        if (not self._radars_answered and self.radar != "late"
+                and now - self._radars_changed_at >= self.RADAR_ANSWERS_AFTER):
             self._answer_radars(self._radars_changed_at + self.RADAR_ANSWERS_AFTER)
         return {
             name: {
@@ -802,10 +813,19 @@ class FakeNodeRed(NodeRed):
                 return None
         return None if self.tracked_objects is None else copy.deepcopy(self.tracked_objects)
 
-    def post_setup(self, body: dict) -> None:
+    def post_setup(self, body: dict) -> list[str]:
+        """Keep the body and answer the keys of the cameras whose posted facts differ from the last post's, sorted;
+        [] for the first post, and for a body with no cameras (an incomplete snapshot)."""
         with self._lock:
+            before = self.setup
             self.setup = body
             self._setup_received_at = _iso(time.time())
+        cameras = body.get("cameras")
+        if before is None or not isinstance(cameras, dict):
+            return []
+        earlier = before.get("cameras")
+        earlier = earlier if isinstance(earlier, dict) else {}
+        return sorted(key for key, facts in cameras.items() if key not in earlier or earlier[key] != facts)
 
     def report(self) -> dict:
         self._watch()

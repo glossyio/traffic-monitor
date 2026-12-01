@@ -35,6 +35,11 @@ In fake mode the fake Frigate tracks a car, so a reference picture's people chec
 backend with `TM_CONTROL_FAKE_PERSON=1` to have it track a person too, and turn a camera's detection off on the Cameras
 page to reach the line that says the device couldn't check.
 
+The fake radar answers 3 seconds after a change, with its angles. To see the Mounting page's other read-backs, start the
+backend with `TM_CONTROL_FAKE_RADAR=late` (the radar keeps the answer it gave at the start and never answers a change,
+so a save waits and says the radar hasn't confirmed yet), `silent` (no answer at all), or `no_angles` (an answer
+without the two angles). Any other value stops the backend at start.
+
 To try the home button that nginx adds to each app's page, open `http://localhost:5173/home-button-demo.html` while
 `npm run dev` runs. It's a stand-in app page with the button on it; add `?app=nr` (or `dashboard`, `ui`, `feeds`) to
 try another app's spot. Drag it to either side, drop it at an edge to tuck it, and reload to see that it stays where
@@ -1642,6 +1647,29 @@ buttons, outside the part that scrolls, so it stays in view at 375 px with the b
 in the review hides the empty space under it when the place has a point, so the two boxes sit together; the hint
 stays for a place with none. Looked at and kept: a row's two views stacked at the column's width make a long list, which
 is the point of the list (a person has to be seen); the browser loads a row's pictures only when it nears the screen.
+
+#### Keeping pictures at a place
+
+The device can take a place's reference pictures by itself, after a deploy and after a camera's mounting or its setup in
+Frigate changes. Where that happens is the place's choice, and the page asks for it in two spots.
+
+- **The box is in the deploy review** (`DeployReview.vue`, "Keep reference pictures at this place", after the line that
+  says what is shared). The review is the one step that says what will be recorded from now on, so the choice belongs
+  with the other recordings. It starts at the place's last choice (`keep_pictures`), so a place deployed again keeps
+  none, or keeps them, knowingly. Deploy sends the box's value whichever way it is set, and the box is off while the
+  deploy runs, like the rest of the review. Two plain lines under it say when the pictures are taken, that they show the
+  street, and that they stay until they are deleted.
+- **The switch is with the pictures, not with the place's buttons** (`PlacePictures.vue`, the place in use only),
+  because it is about them. A line says whether the device keeps pictures, and one button turns it the other way:
+  "Keep pictures here" sends the request at once, since it deletes nothing; "Stop keeping pictures" asks first.
+- **Turning it off never deletes unless the box is ticked.** The question says the device takes no more and how many it
+  has, which stay, and offers "Delete this place's pictures too", unticked every time it opens, so deleting is always a
+  choice made then. A place with none stored has no such sentence and no box. The confirm button is the primary color,
+  because turning it off deletes nothing, and turns the error color while the box is ticked, because then it does.
+- **What waits is a line per take, in plain text** (`waitingLine` in `pictures.ts`), above the buttons, from
+  `GET /pictures` (`waiting`), read again with the list. A take is named by the camera's key, as the pictures are. The
+  times in the lines are the device's rules (10 minutes, 5 minutes, 10:00 to 14:00), written as it keeps them; the page
+  works none of them out. They are not alerts: nothing is wrong while the device waits for a person to leave the view.
 
 #### What the screenshot review changed
 

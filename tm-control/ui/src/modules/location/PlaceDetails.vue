@@ -15,7 +15,8 @@
   neither is an error, so both are plain text.
   After the deployments comes the place's reference pictures, "Reference pictures (n)", which PlacePictures lists. The
   page loads them (`pictures`, with `picturesError` and `retryPictures`) and passes the enabled cameras' keys for the
-  place in use (`cameras`); a delete or a keep emits `picturesChanged`. They don't depend on Node-RED, so they show
+  place in use (`cameras`) and the takes that wait (`waiting`); a delete, a keep, or the switch for keeping pictures
+  emits `picturesChanged`. They don't depend on Node-RED, so they show
   when it didn't answer.
 -->
 <script setup lang="ts">
@@ -25,7 +26,7 @@ import { ago } from '../../components/relative-time'
 import { facing } from './heading'
 import { savedUnit, shown } from './lengths'
 import PlacePictures from './PlacePictures.vue'
-import type { PictureOut } from './pictures'
+import type { PictureOut, WaitingOut } from './pictures'
 
 type SurveyOut = components['schemas']['SurveyOut']
 type EventsOut = components['schemas']['EventsOut']
@@ -47,6 +48,7 @@ const props = defineProps<{
   pictures?: PictureOut[] // the place's stored reference pictures; undefined until loaded
   picturesError?: string // why they couldn't be loaded
   cameras?: string[] // the enabled cameras' keys at the place in use; none elsewhere
+  waiting?: WaitingOut[] // the takes the device will try at this place
 }>()
 const emit = defineEmits<{
   retry: []
@@ -277,6 +279,7 @@ function attached(deployment: DeploymentOut, deploy: Deploy) {
       :pictures="pictures"
       :error="picturesError ?? ''"
       :cameras="cameras ?? []"
+      :waiting="waiting ?? []"
       class="mb-4"
       @changed="emit('picturesChanged')"
       @retry="emit('retryPictures')"

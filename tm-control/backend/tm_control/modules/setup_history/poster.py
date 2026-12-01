@@ -24,12 +24,14 @@ class Poster:
     def __init__(
         self,
         gather: Callable[[], Snapshot],
-        post: Callable[[dict], None],
+        post: Callable[[dict], list[str] | None],
         interval: float = INTERVAL,
         retry: float = RETRY,
+        opened: Callable[[list[str]], None] | None = None,
     ):
         self._gather = gather
         self._post = post
+        self._opened = opened  # told the keys of the cameras whose setup row a post opened
         self._interval = interval
         self._retry = retry
         self._stopped = threading.Event()
@@ -51,12 +53,23 @@ class Poster:
             with self._lock:
                 complete = snapshot.body.get("complete") is True
                 self._summary = {"gathered": complete, "flagged": list(snapshot.flagged) if complete else []}
-            self._post(snapshot.body)
+            keys = self._post(snapshot.body)
         except Exception as error:  # noqa: BLE001: the thread must go on; the text could name a camera
             failure = failure or type(error).__name__
             complete = False
+        else:
+            self._tell(keys)
         self._note(failure)
         return complete
+
+    def _tell(self, keys: list[str] | None) -> None:
+        """Hand the hook the cameras a post opened. Whatever it raises is dropped: it is not a failed snapshot, and its
+        text could name a camera."""
+        if keys and self._opened is not None:
+            try:
+                self._opened(list(keys))
+            except Exception:  # noqa: BLE001: the snapshot went through; the hook's trouble is its own
+                pass
 
     def _note(self, failure: str | None) -> None:
         """Log a failure's class when it starts or changes, and once when it ends. `failure` is the class name of

@@ -66,6 +66,7 @@ class NodeRedError(RuntimeError):
         self.status = status
 
 
+_Keys = list[str]  # the sensors.cameras keys of the cameras a setup post opened a row for
 _Tracked = list[dict]  # what Frigate is tracking on a camera: {"label": str, "stationary": bool} for each object
 
 _CODES = {401: "refused", 400: "bad_request", 500: "database_error"}
@@ -179,9 +180,16 @@ class NodeRed:
         """Hand Node-RED the exact locations of places for one database copy, under a ticket it keeps for ten minutes."""
         self._call("POST", "/database/exact-copy", body={"ticket": ticket, "places": places})
 
-    def post_setup(self, body: dict) -> None:
-        """Hand Node-RED a setup snapshot (the control app's setup history); it answers 200 with {"changed": n}, the number of rows it opened."""
-        self._call("POST", "/setup", body=body)
+    def post_setup(self, body: dict) -> _Keys:
+        """Hand Node-RED a setup snapshot (the control app's setup history). It answers 200 with {"changed": n,
+        "cameras": [...]}: n rows opened, and the key of each camera whose setup row this post opened. Returns those
+        keys, and [] for an answer without a list of strings under `cameras` (older flows, mid-update) or without a
+        body. A failed call raises."""
+        answer = self._call("POST", "/setup", body=body)
+        keys = answer.get("cameras") if isinstance(answer, dict) else None
+        if isinstance(keys, list) and all(isinstance(key, str) for key in keys):
+            return list(keys)
+        return []
 
     def after_config_write(self) -> None:
         """Called after config.yml is saved. Node-RED's watch node re-reads the file by itself, so this does nothing;

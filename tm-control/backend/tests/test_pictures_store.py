@@ -193,6 +193,56 @@ def test_a_guard_that_agrees_runs_inside_the_transaction(pictures, state):
     assert [row["id"] for row in rows(state)] == [stored.id]
 
 
+def test_after_restart_can_be_worked_out_inside_the_transaction(pictures, state):
+    seen = []
+
+    def decide(con):
+        assert con.in_transaction
+        seen.append(con.execute("SELECT count(*) FROM pictures").fetchone()[0])  # before the row goes in
+        return True
+
+    stored = pictures.add(shot(), "setup", BOOT, after_restart=decide, guard=lambda con: True)
+    assert seen == [0]
+    assert stored.after_restart is True
+    assert rows(state)[0]["after_restart"] == 1
+    assert pictures.add(shot(), "setup", BOOT, after_restart=lambda con: False).after_restart is False
+
+
+def test_after_runs_in_the_same_transaction_after_the_row_and_the_replaced_rows_deletion(pictures, state):
+    old = pictures.add(shot(), "deployed", BOOT)
+    seen = []
+
+    def after(con, stored):
+        assert con.in_transaction
+        seen.append((stored.id, sorted(row[0] for row in con.execute("SELECT id FROM pictures"))))
+        con.execute("UPDATE pictures SET camera = 'written_in_after' WHERE id = ?", (stored.id,))
+
+    new = pictures.add(shot(), "daylight", BOOT, replaces=old.id, after=after)
+    assert seen == [(new.id, [new.id])]
+    assert [row["camera"] for row in rows(state)] == ["written_in_after"]
+
+
+def test_an_after_that_raises_stores_nothing_and_keeps_the_old_picture(pictures, state):
+    old = pictures.add(shot(), "deployed", BOOT)
+
+    def after(con, stored):
+        raise RuntimeError("no")
+
+    with pytest.raises(RuntimeError):
+        pictures.add(shot(), "daylight", BOOT, replaces=old.id, after=after)
+    assert [row["id"] for row in rows(state)] == [old.id]
+    assert entries(pictures) == [old.id]
+
+
+def test_a_refusing_guard_runs_neither_the_mark_nor_after(pictures, state):
+    called = []
+    assert pictures.add(
+        shot(), "setup", BOOT, guard=lambda con: False, after_restart=lambda con: called.append("mark") or True,
+        after=lambda con, stored: called.append("after"),
+    ) is None
+    assert called == [] and rows(state) == [] and entries(pictures) == []
+
+
 def test_a_replacement_swaps_rows_in_one_transaction_and_removes_the_old_files(pictures, state):
     old = pictures.add(shot(), "deployed", BOOT)
     other = pictures.add(shot(camera="camera_2"), "deployed", BOOT)
