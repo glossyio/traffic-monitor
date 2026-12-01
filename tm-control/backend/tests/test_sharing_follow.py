@@ -423,8 +423,8 @@ def test_a_hand_set_exact_location_is_written_back(unit):
     assert unit.writes == [True]
 
 
-MOVED = PlaceArea(survey_id=SURVEY, lat=45.5, lon=-122.5, radius_m=340)
-PLACES = {SURVEY: PublicPlace(mode="area", lat=45.5, lon=-122.5, radius_m=340)}
+MOVED = PlaceArea(survey_id=SURVEY, lat=45.0, lon=-122.0, radius_m=500)
+PLACES = {SURVEY: PublicPlace(mode="area", lat=45.0, lon=-122.0, radius_m=500)}
 
 
 @pytest.mark.parametrize(
@@ -571,6 +571,37 @@ def test_apply_follows_the_place_the_file_names(unit):
     assert unit.path.read_bytes() == before and unit.writes == []  # nothing saved, nothing told
     assert unit.consents.level(MAINTAINER) == approximate(4)
     assert follow.apply(unit.app_state, config) is False  # already equal
+
+
+def test_apply_sends_no_area_while_the_files_upload_is_off(unit):
+    turn_on(unit)
+    place(unit)
+    save(unit, "share_data", "public_map", level=approximate(4))
+    edit(unit, "    enabled: true\n    host:", "    enabled: false\n    host:")  # by hand, not yet followed
+    before = unit.path.read_bytes()
+    count = len(rows(unit))
+    config = NodeRedConfig(unit.path)
+
+    assert follow.apply(unit.app_state, config) is True
+    assert config.sharing_block() == SharingBlock(
+        target="maintainer", host=HOST, location="approximate", rounded_rows=True, public_map=False
+    )
+    assert unit.path.read_bytes() == before and unit.writes == []  # nothing saved, nothing told
+    assert len(rows(unit)) == count  # nothing recorded
+    assert unit.consents.level(MAINTAINER) == approximate(4)
+
+
+def test_a_block_with_an_area_loses_it_when_the_upload_is_turned_off(unit):
+    turn_on(unit)
+    place(unit)
+    save(unit, "share_data", level=approximate(4))
+    assert block(unit).approximate_location is not None
+    edit(unit, "    enabled: true\n    host:", "    enabled: false\n    host:")
+
+    assert follow.run(unit.app_state) is True
+    assert unit.consents.level(MAINTAINER) is None
+    assert block(unit) == SharingBlock(target="maintainer", host=HOST, location="approximate", rounded_rows=True)
+    assert follow.run(unit.app_state) is False
 
 
 def test_apply_leaves_a_missing_block_missing_while_the_upload_is_off(unit):

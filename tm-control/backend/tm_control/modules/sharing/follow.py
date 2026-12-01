@@ -98,11 +98,16 @@ def apply(app_state, config: NodeRedConfig) -> bool:
     current = config.sharing_block()
     if current is None and (target is None or not upload.enabled):
         return False  # a missing block stays missing
-    latest = consents.latest(target) if target is not None else {}
-    wanted = wanted_block(
-        target, host, latest.get("share_data"), consents.level(target) if target is not None else None,
-        config.deployment(), _granted(latest.get("public_map")),
-    )
+    if target is None or not upload.enabled:
+        # Nothing is shared: whatever the record still grants (a hand edit not yet followed by run) goes no further
+        # than the database's size, with no area, no notice and no map.
+        wanted = wanted_block(target, host, None, None, config.deployment(), False)
+    else:
+        latest = consents.latest(target)
+        wanted = wanted_block(
+            target, host, latest.get("share_data"), consents.level(target), config.deployment(),
+            _granted(latest.get("public_map")),
+        )
     if current == wanted:
         return False
     config.set_sharing(wanted)
