@@ -185,9 +185,9 @@ describe('the Software update page', () => {
     expect(ready.wrapper.text()).toContain(
       "The update saves the settings as a restore point. It doesn't save the counted data: download the database first.",
     )
-    // the sentence's link goes to the Sharing page's Download your data card (the menu has a Sharing link too)
+    // the sentence's link goes to the dashboard's Data export page, whose Download the database saves the database as it is
     const download = ready.wrapper.findAll('a').find((a) => a.text() === 'download the database')
-    expect(download?.attributes('href')).toBe('/sharing')
+    expect(download?.attributes('href')).toBe('/dashboard/database')
     ready.wrapper.unmount()
 
     const addon = {
@@ -752,13 +752,15 @@ describe('the Software update page', () => {
     expect(tried.wrapper.findAll('a').filter((a) => a.attributes('href') === BACKUP).length).toBe(1)
   })
 
-  it('keeps the link to the Sharing page in the sentence itself', async () => {
+  it('keeps the link to the Data export page in the sentence itself', async () => {
     const { wrapper } = await page(updateState({ offer: STABLE_OFFER }))
     const sentence = wrapper.findAll('p').find((p) => p.text().startsWith('The update saves the settings as a restore point'))
     expect(sentence).toBeDefined()
     expect(sentence!.text()).toContain("It doesn't save the counted data: download the database first.")
     const download = sentence!.findAll('a').find((a) => a.text() === 'download the database')
-    expect(download?.attributes('href')).toBe('/sharing')
+    // another app behind the proxy, so a plain link, in the same tab
+    expect(download?.attributes('href')).toBe('/dashboard/database')
+    expect(download?.attributes('target')).toBeUndefined()
   })
 
   it('shows no backup link where the sentence is left out', async () => {

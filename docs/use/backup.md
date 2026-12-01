@@ -4,7 +4,7 @@ description: What a Traffic Monitor update saves and what it doesn't, how to sav
 
 # Back up the device
 
-An update doesn't delete your data. The copies on this page are for a card that fails, or an update that goes wrong. An administrator saves the database from the control app, and the settings files with Cockpit or over SSH.
+An update doesn't delete your data. The copies on this page are for a card that fails, or an update that goes wrong. An administrator saves the database from the Data export page, and the settings files with Cockpit or over SSH.
 
 ## What an update saves, and what it doesn't
 
@@ -67,7 +67,7 @@ Do this over SSH, on the device, with a copy you saved earlier. The command that
 
 The download is a `.tar.gz` file. Unpack it on your computer, and copy the `tmdb.sqlite` inside it to the device, for example to your home folder.
 
-Put back only the plain download, the one whose file is named `tmdb.sqlite`. A copy from the Sharing page is not for putting back. One that holds approximate or exact locations (`tmdb-approximate-locations.sqlite`, `tmdb-exact-locations.sqlite`) would leave its table of locations in the device's database, and every later download of the database would carry it. One without locations (`tmdb-no-locations.sqlite`) would leave the device's deployments with none.
+Put back only the plain download, the one whose file is named `tmdb.sqlite`. A copy from the Sharing page is not for putting back. One that holds approximate or exact locations (`tmdb-approximate-locations.sqlite`, `tmdb-exact-locations.sqlite`) would leave its table of locations in the device's database, and every later download of the database would carry it. One without locations (`tmdb-no-locations.sqlite`) would leave the device's deployments with none, and so would an approximate copy at [the fifth size](sharing.md#choose-the-location-in-the-copy).
 
 Then, on the device:
 
