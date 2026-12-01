@@ -7,6 +7,7 @@ the registers given as Ansible returns them.
 
 import base64
 import json
+import shlex
 
 import pytest
 from tmsetup_render import evaluate, load_role_yaml
@@ -146,6 +147,14 @@ def test_the_printed_commands_quote_the_folder():
     lines = decided(tags=["frigate"], folder_dir="/home/pi/my tm")["tmsetup_source_check_lines"]
     assert "  git -C '/home/pi/my tm' fetch origin" in lines
     assert f"  git -C '/home/pi/my tm' merge --ff-only {B}" in lines
+
+
+@pytest.mark.parametrize("folder", ["/home/pi/my tm", "/home/pi/pat's tm", '/home/pi/a "b" $c'])
+def test_the_printed_commands_paste_as_they_read(folder):
+    """A shell reads each printed git line back as the same words, whatever the folder's name holds."""
+    lines = decided(tags=["frigate"], folder_dir=folder)["tmsetup_source_check_lines"]
+    commands = [shlex.split(line) for line in lines if line.startswith("  git ")]
+    assert commands == [["git", "-C", folder, "fetch", "origin"], ["git", "-C", folder, "merge", "--ff-only", B]]
 
 
 def test_a_manifest_without_a_version_says_unknown():
