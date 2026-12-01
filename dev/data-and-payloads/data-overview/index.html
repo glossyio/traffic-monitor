@@ -2773,14 +2773,14 @@
 <td>The width of one lane, in metres, with two decimals. Above 0 and at most 10. Radars only. Empty when not recorded.</td>
 </tr>
 <tr>
-<td><code>lanes_toward</code></td>
+<td><code>lanes_inbound</code></td>
 <td>INTEGER</td>
-<td>How many lanes carry traffic toward the radar, from 0 to 3. Radars only. Empty when not recorded.</td>
+<td>How many lanes carry inbound traffic, which comes toward the unit, from 0 to 3. Radars only. Empty when not recorded.</td>
 </tr>
 <tr>
-<td><code>lanes_away</code></td>
+<td><code>lanes_outbound</code></td>
 <td>INTEGER</td>
-<td>How many lanes carry traffic away from the radar, from 0 to 3. Radars only. Empty when not recorded.</td>
+<td>How many lanes carry outbound traffic, which goes away from the unit, from 0 to 3. Radars only. Empty when not recorded.</td>
 </tr>
 <tr>
 <td><code>turn_lane</code></td>
@@ -2788,9 +2788,9 @@
 <td><code>1</code> when there is a turning lane in the middle of the road. Radars only. Empty when not recorded.</td>
 </tr>
 <tr>
-<td><code>toward_side</code></td>
+<td><code>inbound_side</code></td>
 <td>TEXT</td>
-<td>Which side of the radar's view the traffic toward it is on: <code>near</code> or <code>far</code>. Radars only. Empty when not recorded.</td>
+<td>The side of the radar's view the inbound traffic is on: <code>near</code> or <code>far</code>. Radars only. Empty when not recorded.</td>
 </tr>
 <tr>
 <td><code>intersection</code></td>
