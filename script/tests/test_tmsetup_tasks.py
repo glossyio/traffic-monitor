@@ -13,6 +13,14 @@ from tmsetup_render import REPO, ROLE, _environment, evaluate, load_role_yaml
 EDGE_TAGS = {"podman", "frigate", "node-red-tm", "go2rtc", "revproxy", "tm-control"}
 
 
+HANDOVER_TASK_NODE_RED = "TMSetup - Node-RED-TM Setup - Create the hand-over folder for a download's pictures"
+HANDOVER_TASK_TM_CONTROL = "TMSetup - tm-control Service - Create the hand-over folder for a download's pictures"
+HANDOVER_FILE = {
+    "path": "{{ tmsetup_tm_control_handover_dir }}", "state": "directory",
+    "owner": "{{ tmsetup_codeowner }}", "group": "{{ tmsetup_codegroup }}", "mode": "0700",
+}
+
+
 def test_revproxy_restarts_after_the_pod_so_port_80_is_free():
     names = [handler["name"] for handler in load_role_yaml("handlers/main.yml")]
     assert names.index("Restart revproxy.service") > names.index("Restart traffic-monitor.service")
@@ -39,6 +47,29 @@ def test_the_update_folder_is_made_before_the_revproxys_unit():
     assert folder["ansible.builtin.file"] == {
         "path": "{{ tmsetup_update_dir }}", "state": "directory", "owner": "root", "group": "root", "mode": "0755",
     }
+
+
+def test_the_handover_folder_is_made_before_node_reds_unit():
+    """Node-RED's unit bind-mounts the folder that the control app fills with a download's pictures, and Podman won't
+    start a container whose source is missing. With -t node-red-tm alone the control app's tasks don't run, so this
+    file makes it too."""
+    tasks = load_role_yaml("tasks/node-red-tm_setup.yml")
+    names = [task["name"] for task in tasks]
+    (folder,) = [task for task in tasks if task["name"] == HANDOVER_TASK_NODE_RED]
+    (quadlets,) = [i for i, task in enumerate(tasks)
+                   if str(task.get("ansible.builtin.template", {}).get("dest", "")).startswith("/etc/containers/systemd/")]
+    assert names.index(folder["name"]) < quadlets
+    assert folder["become"] is True
+    assert folder["ansible.builtin.file"] == HANDOVER_FILE
+
+
+def test_the_control_apps_tasks_make_the_handover_folder_too():
+    tasks = load_role_yaml("tasks/tm-control_service.yml")
+    names = [task["name"] for task in tasks]
+    (folder,) = [task for task in tasks if task["name"] == HANDOVER_TASK_TM_CONTROL]
+    assert names.index(folder["name"]) == names.index("TMSetup - tm-control Service - Create the state directory") + 1
+    assert folder["become"] is True
+    assert folder["ansible.builtin.file"] == HANDOVER_FILE
 
 
 def secrets_tasks():

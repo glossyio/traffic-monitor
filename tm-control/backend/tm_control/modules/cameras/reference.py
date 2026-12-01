@@ -253,20 +253,26 @@ def caption(reference: Shot) -> str:
     return text if heading is None else f"{text}  ·  facing {facing(heading)}"
 
 
+def written(reference: Shot, with_location: bool) -> tuple[bytes, bytes]:
+    """The two files made from a take rather than taken: the data file and the drawing, as the zip holds them."""
+    data = json.dumps(data_file(reference, with_location), indent=2, ensure_ascii=False) + "\n"
+    drawing = reference_svg(
+        reference.clean, reference.width, reference.height, reference.zones, reference.unit, caption(reference)
+    )
+    return data.encode("utf-8"), drawing.encode("utf-8")
+
+
 def package(reference: Shot, with_location: bool) -> bytes:
     """The zip of the four files, built in memory: the two pictures as they were taken (stored), the data file and
     the drawing (deflated), each dated with the clean picture's UTC time."""
     name = stem(reference)
     when = datetime.fromtimestamp(reference.clean_at, UTC).timetuple()[:6]
-    data = json.dumps(data_file(reference, with_location), indent=2, ensure_ascii=False) + "\n"
-    drawing = reference_svg(
-        reference.clean, reference.width, reference.height, reference.zones, reference.unit, caption(reference)
-    )
+    data, drawing = written(reference, with_location)
     entries = [
         (f"{name}_clean.jpg", reference.clean, zipfile.ZIP_STORED),
         (f"{name}_zones.jpg", reference.zones_picture, zipfile.ZIP_STORED),
-        (f"{name}.json", data.encode("utf-8"), zipfile.ZIP_DEFLATED),
-        (f"{name}_zones.svg", drawing.encode("utf-8"), zipfile.ZIP_DEFLATED),
+        (f"{name}.json", data, zipfile.ZIP_DEFLATED),
+        (f"{name}_zones.svg", drawing, zipfile.ZIP_DEFLATED),
     ]
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:

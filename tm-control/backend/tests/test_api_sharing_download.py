@@ -7,8 +7,10 @@ claimed_client runs in fake mode: its Node-RED is fake.FakeNodeRed, whose status
 which keeps the copy's request under its ticket. No link, token, ticket, or coordinate reaches a log line or an audit row.
 """
 
+import errno
 import json
 import logging
+import os
 import re
 import sqlite3
 from pathlib import Path
@@ -18,13 +20,16 @@ import pytest
 from fastapi.testclient import TestClient
 
 from tm_control.adapters.nodered import NodeRedError
+from tests.test_api_pictures import kept
 from tm_control.core.auth import Users
 from tm_control.fake import FakeNodeRed
+from tm_control.modules.cameras import reference
 from tm_control.modules.location import reconcile
 from tm_control.modules.location.config import ConfigError
 from tm_control.modules.location.places import Places
 from tm_control.modules.location.router import NODERED_MESSAGES
 from tm_control.modules.location.square import SIZES, across_m, area
+from tm_control.modules.pictures.handover import FOLDER
 from tm_control.modules.sharing.download import (
     APPROXIMATE_TABLE,
     EXACT_TABLE,
@@ -269,7 +274,8 @@ def test_download_posts_the_request_and_answers_a_link(admin, body, detail):
     assert found, r.json()
     ticket = found.group(1)
     assert list(admin.app.state.nodered.copies) == [ticket]
-    assert request_kept(admin, ticket) == copy_request(located(admin), body["location"], body.get("size", 8))
+    assert request_kept(admin, ticket) == {
+        **copy_request(located(admin), body["location"], body.get("size", 8)), "pictures": None}
     assert len(admin.app.state.download_grants) == grants + 1
     assert audit_rows(admin) == [*rows, ("sharing.download", detail)]
 
@@ -298,7 +304,8 @@ def test_an_approximate_copy_with_no_located_place_is_the_database_as_it_is(admi
     r = admin.post(URL, json=APPROXIMATE_8, headers=JSON_HEADERS)
     assert r.status_code == 200, r.text
     ticket = LINK.match(r.json()["url"]).group(1)
-    assert request_kept(admin, ticket) == {"location": "approximate", "rounded_rows": True, "places": []}
+    assert request_kept(admin, ticket) == {
+        "location": "approximate", "rounded_rows": True, "places": [], "pictures": None}
     assert ("sharing.download", "approximate size=8 places=0") in audit_rows(admin)
 
 
@@ -686,3 +693,287 @@ def test_no_coordinate_ticket_or_token_reaches_a_log_line_or_an_audit_row(admin,
         assert "/storefiles?" not in message
         for needle in needles:
             assert needle not in message
+
+
+# POST /sharing/download with reference pictures
+
+MADE_UP = "0123456789abcdef"
+GONE = ("A picture you included is no longer on the device. Reload the page and choose again.")
+NO_SPACE = "There isn't enough free space on the device to prepare the pictures for this download."
+SAME_NAME = "Two of the pictures you included would have the same file name. Leave one of them out."
+NODERED_OLD = ("The download wasn't started. Node-RED on this device is older than the control app and can't add "
+               "pictures. Finish the software update, or download without pictures.")
+
+
+def kept_ids(client, n: int) -> list[str]:
+    """Keep n takes for the place in use and answer their ids. A stem names a take by the second it was taken in, so
+    each picture is dated a minute after the one before, as takes made apart would be."""
+    assert client.get("/api/v1/surveys").status_code == 200  # settles the place in use
+    ids = [kept(client)["id"] for _ in range(n)]
+    with sqlite3.connect(client.app.state.state.path) as con:
+        for number, picture_id in enumerate(ids):
+            con.execute("UPDATE pictures SET clean_at = ?, zones_at = ? WHERE id = ?",
+                        (1_780_000_000.0 + 60 * number, 1_780_000_005.0 + 60 * number, picture_id))
+    return ids
+
+
+def folders(client) -> list[str]:
+    return sorted(os.listdir(client.app.state.handover.root)) if client.app.state.handover.root.exists() else []
+
+
+def with_pictures(ids, location="none", **extra):
+    return {"location": location, "pictures": ids, "looked": True, **extra}
+
+
+def stems_of(client, ids) -> list[str]:
+    pictures = client.app.state.pictures
+    return [reference.stem(pictures.shot(pictures.get(picture_id), None)) for picture_id in ids]
+
+
+def nothing_started(client, rows, grants):
+    assert folders(client) == []
+    assert client.app.state.nodered.copies == {}
+    assert len(client.app.state.download_grants) == grants
+    assert audit_rows(client) == rows
+
+
+def test_download_with_pictures_makes_the_folder_and_hands_over_its_name(admin):
+    [picture] = kept_ids(admin, 1)
+    r = admin.post(URL, json=with_pictures([picture]), headers=JSON_HEADERS)
+    assert r.status_code == 200, r.text
+    ticket = LINK.match(r.json()["url"]).group(1)
+    [name] = folders(admin)
+    assert re.fullmatch(r"[0-9a-f]{32}", name) and name != ticket
+    assert request_kept(admin, ticket)["pictures"] == name
+    assert os.listdir(admin.app.state.handover.root / name) == [FOLDER]
+
+
+def test_the_folder_holds_only_the_pictures_the_body_names(admin):
+    ids = kept_ids(admin, 3)
+    r = admin.post(URL, json=with_pictures([ids[0], ids[2]]), headers=JSON_HEADERS)
+    assert r.status_code == 200, r.text
+    [name] = folders(admin)
+    held = os.listdir(admin.app.state.handover.root / name / FOLDER)
+    assert len(held) == 8
+    chosen = stems_of(admin, [ids[0], ids[2]])
+    assert sorted(held) == sorted(f"{stem}{ending}" for stem in chosen
+                                  for ending in ("_clean.jpg", "_zones.jpg", ".json", "_zones.svg"))
+    assert stems_of(admin, [ids[1]])[0] not in " ".join(held)
+
+
+@pytest.mark.parametrize("location, expected", [
+    ("exact", {"lat": 45.0, "lon": -122.0}), ("approximate", None), ("none", None)])
+def test_a_data_file_holds_the_point_only_in_an_exact_copy(admin, location, expected):
+    [picture] = kept_ids(admin, 1)
+    r = admin.post(URL, json=with_pictures([picture], location), headers=JSON_HEADERS)
+    assert r.status_code == 200, r.text
+    [name] = folders(admin)
+    [stem] = stems_of(admin, [picture])
+    held = json.loads((admin.app.state.handover.root / name / FOLDER / f"{stem}.json").read_text())
+    assert held["location"] == expected
+
+
+def test_an_exact_copy_of_a_place_with_no_location_holds_none(admin):
+    [picture] = kept_ids(admin, 1)
+    used_place(admin, "aaaaaaaa-si")  # the picture's place has no point; the place in use has one, so an exact copy goes
+    with sqlite3.connect(admin.app.state.state.path) as con:
+        con.execute("UPDATE pictures SET survey_id = 'aaaaaaaa-si' WHERE id = ?", (picture,))
+    r = admin.post(URL, json=with_pictures([picture], "exact"), headers=JSON_HEADERS)
+    assert r.status_code == 200, r.text
+    [name] = folders(admin)
+    [stem] = stems_of(admin, [picture])
+    held = json.loads((admin.app.state.handover.root / name / FOLDER / f"{stem}.json").read_text())
+    assert held["location"] is None
+
+
+def test_the_audit_detail_counts_the_pictures(admin):
+    ids = kept_ids(admin, 2)
+    for location in ("none", "exact", "approximate"):
+        assert admin.post(URL, json=with_pictures(ids, location), headers=JSON_HEADERS).status_code == 200
+    details = [detail for action, detail in audit_rows(admin) if action == "sharing.download"]
+    assert details == ["none pictures=2", "exact places=1 pictures=2", "approximate size=8 places=1 pictures=2"]
+    for action, detail in audit_rows(admin):
+        for needle in (*ids, *folders(admin), *stems_of(admin, ids)):
+            assert needle not in action and needle not in (detail or "")
+
+
+@pytest.mark.parametrize("looked", [True, False, None])
+def test_download_without_pictures_is_as_before(admin, monkeypatch, looked):
+    sent = []
+    keep = admin.app.state.nodered.keep_copy
+
+    def watching(ticket, request):
+        sent.append(request)
+        return keep(ticket, request)
+
+    monkeypatch.setattr(admin.app.state.nodered, "keep_copy", watching)
+    body = {"location": "none", "pictures": []} | ({} if looked is None else {"looked": looked})
+    r = admin.post(URL, json=body, headers=JSON_HEADERS)
+    assert r.status_code == 200, r.text
+    assert folders(admin) == []
+    [request] = sent
+    assert "pictures" not in request
+    assert audit_rows(admin)[-1] == ("sharing.download", "none")
+
+
+@pytest.mark.parametrize("body", [
+    {"pictures": ["a" * 15], "looked": True},
+    {"pictures": ["a" * 17], "looked": True},
+    {"pictures": ["A" * 16], "looked": True},
+    {"pictures": [".."], "looked": True},
+    {"pictures": ["../" + "a" * 13], "looked": True},
+    {"pictures": [MADE_UP, MADE_UP], "looked": True},
+    {"pictures": MADE_UP, "looked": True},
+    {"pictures": {MADE_UP: 1}, "looked": True},
+    {"pictures": None, "looked": True},
+    {"pictures": [None], "looked": True},
+    {"pictures": [MADE_UP], "looked": False},
+    {"pictures": [MADE_UP]},
+    {"pictures": [MADE_UP], "looked": None},
+    {"pictures": [MADE_UP], "looked": "yes"},
+])
+def test_download_refuses_ids_that_are_not_ids(admin, body):
+    rows, grants = audit_rows(admin), len(admin.app.state.download_grants)
+    r = admin.post(URL, json={"location": "none", **body}, headers=JSON_HEADERS)
+    assert r.status_code == 422, r.text
+    nothing_started(admin, rows, grants)
+
+
+def remove_zones(client, picture_id):
+    (client.app.state.pictures.root / picture_id / "zones.jpg").unlink()
+
+
+@pytest.mark.parametrize("case", ["no row", "no zones view", "one of two"])
+def test_a_picture_that_is_gone_starts_nothing(admin, case):
+    [picture] = kept_ids(admin, 1)
+    ids = {"no row": [MADE_UP], "no zones view": [picture], "one of two": [picture, MADE_UP]}[case]
+    if case == "no zones view":
+        remove_zones(admin, picture)
+    rows, grants = audit_rows(admin), len(admin.app.state.download_grants)
+    r = admin.post(URL, json=with_pictures(ids), headers=JSON_HEADERS)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "picture_gone", r.text
+    assert r.json()["error"]["message"] == GONE
+    nothing_started(admin, rows, grants)
+
+
+def test_a_picture_that_vanishes_while_the_folder_is_made_starts_nothing(admin, monkeypatch):
+    """The files are there when the picture is read and gone when the folder links them."""
+    ids = kept_ids(admin, 2)
+    pictures = admin.app.state.pictures
+    shot = pictures.shot
+
+    def reading(stored, point):
+        found = shot(stored, point)
+        if stored.id == ids[1]:
+            remove_zones(admin, ids[1])
+        return found
+
+    monkeypatch.setattr(pictures, "shot", reading)
+    rows, grants = audit_rows(admin), len(admin.app.state.download_grants)
+    r = admin.post(URL, json=with_pictures(ids), headers=JSON_HEADERS)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "picture_gone", r.text
+    assert r.json()["error"]["message"] == GONE
+    nothing_started(admin, rows, grants)
+
+
+def test_no_room_starts_nothing(admin, monkeypatch):
+    ids = kept_ids(admin, 1)
+    monkeypatch.setattr(admin.app.state.pictures, "has_room", lambda: False)
+    rows, grants = audit_rows(admin), len(admin.app.state.download_grants)
+    r = admin.post(URL, json=with_pictures(ids), headers=JSON_HEADERS)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "no_space", r.text
+    assert r.json()["error"]["message"] == NO_SPACE
+    nothing_started(admin, rows, grants)
+
+
+def test_two_pictures_with_one_file_name_start_nothing(admin):
+    ids = kept_ids(admin, 2)
+    with sqlite3.connect(admin.app.state.state.path) as con:
+        con.execute("UPDATE pictures SET clean_at = (SELECT clean_at FROM pictures WHERE id = ?) WHERE id = ?",
+                    (ids[0], ids[1]))
+    rows, grants = audit_rows(admin), len(admin.app.state.download_grants)
+    r = admin.post(URL, json=with_pictures(ids), headers=JSON_HEADERS)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "same_name", r.text
+    assert r.json()["error"]["message"] == SAME_NAME
+    nothing_started(admin, rows, grants)
+
+
+def test_older_flows_start_no_download_and_leave_no_folder(admin):
+    ids = kept_ids(admin, 1)
+    admin.app.state.nodered.old_flows = True
+    rows, grants = audit_rows(admin), len(admin.app.state.download_grants)
+    r = admin.post(URL, json=with_pictures(ids), headers=JSON_HEADERS)
+    assert r.status_code == 502 and r.json()["error"]["code"] == "nodered_old", r.text
+    assert r.json()["error"]["message"] == NODERED_OLD
+    assert folders(admin) == []
+    assert len(admin.app.state.download_grants) == grants
+    assert audit_rows(admin) == rows
+
+
+@pytest.mark.parametrize("error", [NodeRedError("unreachable"), NodeRedError("refused", 401),
+                                   NodeRedError("unexpected", 404)])
+def test_node_red_refusing_leaves_no_folder(admin, monkeypatch, error):
+    ids = kept_ids(admin, 1)
+
+    def failing(*args):
+        raise error
+
+    monkeypatch.setattr(admin.app.state.nodered, "keep_copy", failing)
+    rows, grants = audit_rows(admin), len(admin.app.state.download_grants)
+    r = admin.post(URL, json=with_pictures(ids), headers=JSON_HEADERS)
+    assert r.status_code == 502 and r.json()["error"]["code"] == "nodered_error"
+    assert r.json()["error"]["message"] == (
+        f"The download wasn't started. {NODERED_MESSAGES.get(error.code, 'Node-RED answered an error.')}")
+    assert folders(admin) == []
+    assert len(admin.app.state.download_grants) == grants
+    assert audit_rows(admin) == rows
+
+
+@pytest.mark.parametrize("failing", ["keep_copy", "grant"])
+def test_any_other_failure_after_the_folder_removes_it_too(admin, monkeypatch, failing):
+    ids = kept_ids(admin, 1)
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("broken")
+
+    if failing == "keep_copy":
+        monkeypatch.setattr(admin.app.state.nodered, "keep_copy", broken)
+    else:
+        monkeypatch.setattr(admin.app.state.download_grants, "issue", broken)
+    with pytest.raises(RuntimeError):
+        admin.post(URL, json=with_pictures(ids), headers=JSON_HEADERS)
+    assert folders(admin) == []
+
+
+def test_a_disk_error_names_nothing(admin, monkeypatch, caplog):
+    caplog.set_level(logging.DEBUG)
+    [picture] = kept_ids(admin, 1)
+    secret = f"/var/lib/tm-control/pictures/{picture}/clean.jpg"
+
+    def failing(*args, **kwargs):
+        raise OSError(errno.EIO, "Input/output error", secret)
+
+    monkeypatch.setattr(os, "link", failing)
+    rows, grants = audit_rows(admin), len(admin.app.state.download_grants)
+    r = admin.post(URL, json=with_pictures([picture]), headers=JSON_HEADERS)
+    assert r.status_code == 500 and r.json()["error"]["code"] == "storage", r.text
+    nothing_started(admin, rows, grants)
+    [stem] = stems_of(admin, [picture])
+    for text in (r.text, *(record.getMessage() for record in caplog.records),
+                 *(str(record.exc_info) for record in caplog.records)):
+        for needle in ("/var/lib", picture, stem):
+            assert needle not in text
+
+
+def test_no_picture_fact_reaches_a_log_line(admin, caplog):
+    caplog.set_level(logging.DEBUG)
+    ids = kept_ids(admin, 2)
+    r = admin.post(URL, json=with_pictures(ids, "exact"), headers=JSON_HEADERS)
+    assert r.status_code == 200, r.text
+    [name] = folders(admin)
+    assert caplog.records
+    needles = [*ids, *stems_of(admin, ids), name, "45.0", "122.0", "reference-pictures"]
+    for record in caplog.records:
+        message = record.getMessage()
+        for needle in needles:
+            assert needle not in message, needle

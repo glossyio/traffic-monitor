@@ -53,20 +53,30 @@ def test_pod_opens_mqtt_to_the_network_only_with_a_broker_login():
     assert "127.0.0.1:1883:1883" not in published_ports(pod)
 
 
+HANDOVER_DIR = load_role_yaml("vars/main.yml").get("tmsetup_tm_control_handover_dir", "")
+
+
 def node_red_unit():
     return render(
         "container/node-red-tm/node-red-tm.container.j2",
         tmsetup_codedir="/opt/traffic-monitor",
         tmsetup_codeowner="tmowner",
+        tmsetup_codegroup="tmgroup",
         tmsetup_codeowner_uid=1000,
+        tmsetup_tm_control_handover_dir=HANDOVER_DIR,
     ).splitlines()
+
+
+def migration_starts():
+    """The ExecStartPre= lines that run the schema and the config conversions, without the folder's."""
+    return [line for line in node_red_unit() if line.startswith("ExecStartPre=") and HANDOVER_DIR not in line]
 
 
 def test_node_red_converts_a_bearing_at_its_start_after_the_schema():
     """The installer's pass may not change a key that a running engine compares: the old Node-RED is still up then,
     and its config watch would start a deployment. So the start converts config.yml's bearing, before any flow runs,
     as the code owner (who owns config.yml), and a failure never keeps Node-RED down: the flows read a bearing too."""
-    starts = [line for line in node_red_unit() if line.startswith("ExecStartPre=")]
+    starts = migration_starts()
     assert len(starts) == 4
     assert all(line.startswith("ExecStartPre=-") for line in starts)
     assert "tmdb_migrate.py" in starts[0]
@@ -76,11 +86,31 @@ def test_node_red_converts_a_bearing_at_its_start_after_the_schema():
     )
 
 
+def test_node_red_sees_the_handover_folder_read_only():
+    """The control app puts a download's chosen pictures in a folder under its state directory, and Node-RED's tar
+    reads them there: the container gets the folder at /handover and can't write to it."""
+    volumes = [line for line in node_red_unit() if line.startswith("Volume=") and HANDOVER_DIR in line]
+    assert volumes == ["Volume=/var/lib/tm-control/handover:/handover:ro"]
+
+
+def test_node_red_makes_the_handover_folder_again_before_each_start():
+    """Podman can't start a container whose mount source is missing, so a folder removed by hand mustn't keep Node-RED
+    down (counting stops with it): the unit makes the folder before every start, first, and ignores a failure."""
+    unit = node_red_unit()
+    service = unit[unit.index("[Service]"):]
+    pre = [line for line in service if line.startswith("ExecStartPre=") and HANDOVER_DIR in line]
+    assert pre == ["ExecStartPre=-/usr/bin/install -d -o tmowner -g tmgroup -m 0700 /var/lib/tm-control/handover"]
+    first = [line for line in service if line.startswith("ExecStartPre=")][0]
+    assert first == pre[0]
+    source = [line for line in unit if line.startswith("Volume=") and HANDOVER_DIR in line][0].split("=", 1)[1].split(":")[0]
+    assert pre[0].split()[-1] == source
+
+
 def test_node_red_moves_a_hand_set_cosine_angle_at_its_start_after_the_headings():
     """Every start of Node-RED converts an old file, after the headings' line and before any flow runs, rather than
     the installer's pass once, so a config.yml put back from an old backup is converted too."""
     unit = node_red_unit()
-    starts = [line for line in unit if line.startswith("ExecStartPre=")]
+    starts = [line for line in unit if line.startswith("ExecStartPre=") and HANDOVER_DIR not in line]
     assert starts[2] == (
         "ExecStartPre=-/usr/sbin/runuser -u tmowner -- /usr/bin/timeout 60 /usr/local/bin/tm-control migrate "
         "--node-red-cosine /opt/traffic-monitor/node-red-tm/config/config.yml"
@@ -101,7 +131,7 @@ def test_node_red_renames_the_streets_keys_at_its_start_after_the_cosine_line():
     runs, so a config.yml put back from an older backup is converted too. The installer's pass doesn't: it runs while
     the old Node-RED is up, whose engine would read no street and rewrite the open row with empty street facts."""
     unit = node_red_unit()
-    starts = [line for line in unit if line.startswith("ExecStartPre=")]
+    starts = migration_starts()
     assert starts[3] == (
         "ExecStartPre=-/usr/sbin/runuser -u tmowner -- /usr/bin/timeout 60 /usr/local/bin/tm-control migrate "
         "--node-red-street /opt/traffic-monitor/node-red-tm/config/config.yml"
@@ -1040,6 +1070,15 @@ def test_tm_control_runs_as_the_code_owner_in_a_sandbox():
                  "PrivateTmp=yes", "StateDirectory=tm-control", "StateDirectoryMode=0700", "RuntimeDirectory=tm-control",
                  "RuntimeDirectoryMode=0700", "RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK"]:
         assert line in unit
+
+
+def test_the_handover_folder_is_under_the_control_apps_state_directory():
+    """The role's value, the service's StateDirectory=, and the control app's folder name must name the same path."""
+    state_dirs = [line.split("=", 1)[1] for line in tm_control_unit() if line.startswith("StateDirectory=")]
+    assert state_dirs == ["tm-control"]
+    source = (REPO / "tm-control/backend/tm_control/modules/pictures/handover.py").read_text()
+    (folder,) = re.findall(r'^HANDOVER = "([^"]+)"', source, re.MULTILINE)
+    assert HANDOVER_DIR == f"/var/lib/{state_dirs[0]}/{folder}"
 
 
 def test_tm_control_service_explains_why_it_may_open_netlink_sockets():

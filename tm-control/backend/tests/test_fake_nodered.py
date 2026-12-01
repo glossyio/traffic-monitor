@@ -567,10 +567,10 @@ REQUEST = {"location": "approximate", "rounded_rows": True, "places": [PLACE]}
 def test_the_fake_keeps_a_copys_request_under_its_ticket(fake):
     assert fake.copies == {}
     request = copy.deepcopy(REQUEST)
-    fake.keep_copy(TICKET, request)
-    assert fake.copies == {TICKET: REQUEST}
+    assert fake.keep_copy(TICKET, request) is False  # no pictures were asked for, none taken
+    assert fake.copies == {TICKET: {**REQUEST, "pictures": None}}
     request["places"][0]["lat"] = 1.0  # what the caller holds is not what the fake keeps
-    assert fake.copies[TICKET] == REQUEST
+    assert fake.copies[TICKET] == {**REQUEST, "pictures": None}
 
 
 @pytest.mark.parametrize("ticket, request_", [
@@ -590,6 +590,31 @@ def test_the_fake_refuses_a_request_the_flows_refuse(fake, ticket, request_):
     assert (raised.value.code, raised.value.status) == ("bad_request", 400)
     assert fake.copies == {}
     assert "45.5225" not in str(raised.value) and TICKET not in str(raised.value)
+
+
+NAME = "0123456789abcdef0123456789abcdef"
+
+
+def test_the_fake_takes_the_pictures_and_says_so(fake):
+    assert fake.keep_copy(TICKET, {**REQUEST, "pictures": NAME}) is True
+    assert fake.copies[TICKET]["pictures"] == NAME
+    assert fake.keep_copy("f" * 32, REQUEST) is False
+    assert fake.copies["f" * 32]["pictures"] is None
+
+
+@pytest.mark.parametrize("pictures", ["", NAME[:-1], NAME + "a", NAME.upper(), "../" + NAME[3:], 7, True, None])
+def test_the_fake_refuses_pictures_that_are_not_a_name(fake, pictures):
+    with pytest.raises(NodeRedError) as raised:
+        fake.keep_copy(TICKET, {**REQUEST, "pictures": pictures})
+    assert (raised.value.code, raised.value.status) == ("bad_request", 400)
+    assert fake.copies == {}
+    assert str(raised.value) == "bad_request"
+
+
+def test_older_flows_in_the_fake_ignore_the_pictures_and_take_none(fake):
+    fake.old_flows = True
+    assert fake.keep_copy(TICKET, {**REQUEST, "pictures": NAME}) is False
+    assert fake.copies[TICKET]["pictures"] is None
 
 
 def test_the_fake_accepts_a_whole_number_sent_as_a_float(fake):

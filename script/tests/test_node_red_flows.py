@@ -3,6 +3,8 @@
 import copy
 import json
 import re
+import shlex
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -155,6 +157,16 @@ def test_failed_removal_of_the_database_copy_still_answers_the_download():
     func = by_name["handle end of file or error"]["func"]
     removal = func.index("rmSync(msg.snapshot")
     assert func.rindex("try {", 0, removal) < removal < func.index("} catch (err) {", removal)
+
+
+def test_only_tar_exit_0_ends_a_download():
+    """With pictures, tar exits 1 with a short archive when the folder goes while it reads, so only exit 0 may end a download."""
+    by_name, _ = _download_nodes()
+    func = by_name["handle end of file or error"]["func"]
+    assert func.count("msg.payload.code === 0") == 1
+    assert func.count("_res.end()") == 1
+    branch = func.index("if (msg.payload.code === 0) {")
+    assert branch < func.index("_res.end()") < func.index("return null;", branch)
 
 
 def test_database_copies_in_progress_count_against_free_space():
@@ -2930,6 +2942,7 @@ def test_the_objects_functions_log_nothing():
 
 
 TICKET = "0123456789abcdef0123456789abcdef"
+NAME = "ab" * 16  # the folder of reference pictures a download names (32 lowercase hex characters)
 PLACE = {"survey_id": "3f9a1c2e-si", "lat": 45.52252, "lon": -122.6912}
 # An approximate place as the control app hands it over: the size-4 area of the docs' example point
 AREA_PLACE = {"survey_id": "3f9a1c2e-si", "lat": 45.5225, "lon": -122.6925, "radius_m": 340}
@@ -2991,21 +3004,50 @@ COPY_CASES = [
 ]
 
 
+# The request's optional pictures: the name of a folder of reference pictures, 32 lowercase hex characters. The key may
+# be left out, but not be null, so the control app sends it only with a name.
+PICTURE_CASES = [
+    ({**NONE_BODY, "pictures": NAME}, None),
+    ({**APPROXIMATE_BODY, "pictures": NAME}, None),
+    ({**EXACT_BODY, "pictures": NAME}, None),
+    ({**EXACT_BODY, "pictures": ""}, "pictures"),
+    ({**EXACT_BODY, "pictures": NAME[:-1]}, "pictures"),
+    ({**EXACT_BODY, "pictures": NAME + "a"}, "pictures"),
+    ({**EXACT_BODY, "pictures": NAME.upper()}, "pictures"),
+    ({**EXACT_BODY, "pictures": "../" + NAME[3:]}, "pictures"),
+    ({**EXACT_BODY, "pictures": 7}, "pictures"),
+    ({**EXACT_BODY, "pictures": True}, "pictures"),
+    ({**EXACT_BODY, "pictures": None}, "pictures"),
+]
+
+
 @needs_node
-@pytest.mark.parametrize("body, detail", COPY_CASES)
+@pytest.mark.parametrize("body, detail", COPY_CASES + PICTURE_CASES)
 def test_copy_request_is_validated(body, detail):
     [step] = run_functions([(copy_validator(), copy_msg(body))])["results"]
     passed, refused = step["result"]
     assert step["logged"] == []
     if detail is None:
         assert refused is None
-        assert passed["databaseCopy"] == body
+        assert passed["databaseCopy"] == {**body, "pictures": body.get("pictures")}
         assert "payload" not in passed
         return
     assert passed is None
     assert refused["statusCode"] == 400 and refused["payload"] == bad_request(detail)
     for value in ("45.52252", "122.6912", "45.5225", "122.6925"):
         assert value not in json.dumps(refused)
+
+
+@needs_node
+@pytest.mark.parametrize("body", [NONE_BODY, APPROXIMATE_BODY, EXACT_BODY], ids=["none", "approximate", "exact"])
+def test_the_validator_passes_the_name_or_null(body):
+    """The folder's name goes on to the keeper as msg.databaseCopy.pictures; a request without the key has null."""
+    named_one, plain = (run_functions([(copy_validator(), copy_msg(given))])["results"][0]["result"][0]["databaseCopy"]
+                        for given in ({**body, "pictures": NAME}, body))
+    assert named_one["pictures"] == NAME
+    assert plain["pictures"] is None
+    assert {key: value for key, value in named_one.items() if key != "pictures"} == {
+        key: value for key, value in plain.items() if key != "pictures"}
 
 
 @needs_node
@@ -3041,13 +3083,13 @@ def test_copy_request_accepts_the_largest_list_and_refuses_one_more(body):
 
 @needs_node
 def test_copy_request_keeps_only_its_keys_per_place():
-    """An approximate place keeps four keys, an exact one three; the request keeps its own four."""
+    """An approximate place keeps four keys, an exact one three; the request keeps its own five (pictures is null when left out)."""
     approximate = {**APPROXIMATE_BODY, "size": 4, "places": [{**AREA_PLACE, "description": "x"}]}
     exact = {**EXACT_BODY, "places": [{**PLACE, "radius_m": 340, "description": "x"}]}
     [first, second] = run_functions([(copy_validator(), copy_msg(approximate)),
                                      (copy_validator(), copy_msg(exact))])["results"]
-    assert first["result"][0]["databaseCopy"] == APPROXIMATE_BODY
-    assert second["result"][0]["databaseCopy"] == EXACT_BODY
+    assert first["result"][0]["databaseCopy"] == {**APPROXIMATE_BODY, "pictures": None}
+    assert second["result"][0]["databaseCopy"] == {**EXACT_BODY, "pictures": None}
 
 
 DEVICE_FACTS = ["tm_version", "tm_commit", "frigate_version", "unit_system", "detector", "model_id", "model_file",
@@ -4974,9 +5016,15 @@ def handed_over(ticket=TICKET, body=EXACT_BODY):
     return {"databaseCopy": {**body, "ticket": ticket}}
 
 
-def held_request(body=EXACT_BODY, expires=None):
-    """A request as the keeper holds it in database_copies, under its ticket."""
+NO_KEY = object()
+
+
+def held_request(body=EXACT_BODY, expires=None, pictures=NO_KEY):
+    """A request as the keeper holds it in database_copies, under its ticket. A request kept by older flows has no
+    pictures key; one kept now has the folder's name or null."""
     entry = {key: body[key] for key in ("location", "rounded_rows", "places")}
+    if pictures is not NO_KEY:
+        entry["pictures"] = pictures
     return {**entry, "expires": time.time() * 1000 + 60000 if expires is None else expires}
 
 
@@ -4987,7 +5035,8 @@ def test_keep_stores_the_request_for_ten_minutes_and_answers_204(body):
     result = run_functions([(keep_node(), handed_over(body=body))])
     [step] = result["results"]
     kept = result["global"]["database_copies"][TICKET]
-    assert set(kept) == {"location", "rounded_rows", "places", "expires"}
+    assert set(kept) == {"location", "rounded_rows", "places", "pictures", "expires"}
+    assert kept["pictures"] is None
     assert (kept["location"], kept["rounded_rows"], kept["places"]) == (
         body["location"], body["rounded_rows"], body["places"])
     assert 595000 <= kept["expires"] - before <= 605000
@@ -4995,6 +5044,24 @@ def test_keep_stores_the_request_for_ten_minutes_and_answers_204(body):
     assert msg["statusCode"] == 204 and msg["payload"] == "" and "databaseCopy" not in msg
     assert "45.52" not in json.dumps(msg)
     assert step["logged"] == []
+
+
+@needs_node
+def test_keep_answers_that_it_took_the_pictures():
+    """200 {"pictures": true} for a request with a folder, so a control app can tell flows that took it from flows
+    that predate the key (they answer 204 and ignore it)."""
+    other = "f" * 32
+    run = run_functions([
+        (keep_node(), handed_over(body={**EXACT_BODY, "pictures": NAME})),
+        (keep_node(), handed_over(ticket=other, body={**EXACT_BODY, "pictures": None})),
+    ])
+    named_one, plain = run["results"]
+    assert named_one["result"]["statusCode"] == 200 and named_one["result"]["payload"] == {"pictures": True}
+    assert plain["result"]["statusCode"] == 204 and plain["result"]["payload"] == ""
+    for step in (named_one, plain):
+        assert "databaseCopy" not in step["result"] and step["logged"] == []
+    kept = run["global"]["database_copies"]
+    assert kept[TICKET]["pictures"] == NAME and kept[other]["pictures"] is None
 
 
 @needs_node
@@ -9042,6 +9109,159 @@ def test_a_ticket_serves_a_second_request_in_its_time():
     assert result["flow"]["copyRequests"] == {first: EXACT_REQUEST, second: EXACT_REQUEST}
 
 
+KINDS = {"none": NONE_BODY, "approximate": APPROXIMATE_BODY, "exact": EXACT_BODY}
+HANDOVER_LINE = "const handoverRoot = '/handover';"
+PICTURES_GONE = ("The reference pictures for this download are no longer waiting on the device. Start the download "
+                 "again from the Sharing page.")
+PICTURES_GONE_LOG = "A database copy download was refused: its reference pictures are not waiting."
+
+
+def claim_with_pictures(tmp_path, entry, there=True, steps=1):
+    """Run "Validate filenames, setup tar" on a copy of the node whose mount is a folder under tmp_path, which a test
+    machine can have (it has no /handover). Makes <root>/NAME/reference-pictures when there. Returns the result and
+    the root."""
+    node = validate_node()
+    assert node["func"].count(HANDOVER_LINE) == 1
+    root = tmp_path / "handover"
+    root.mkdir()
+    if there:
+        (root / NAME / "reference-pictures").mkdir(parents=True)
+    node = {**node, "func": node["func"].replace(HANDOVER_LINE, f"const handoverRoot = {json.dumps(str(root))};")}
+    context = {"database_copies": {TICKET: entry}}
+    result = run_functions([(node, {"payload": {"files": COPY_FILES}}) for _ in range(steps)],
+                           env={"TM_HOSTNAME": "tm-test"}, context=context, modules=("fs", "path"))
+    return result, str(root)
+
+
+@needs_node
+@pytest.mark.parametrize("kind, name", [("none", "tmdb-no-locations"), ("approximate", "tmdb-approximate-locations"),
+                                        ("exact", "tmdb-exact-locations")])
+def test_validate_claims_a_request_with_pictures(tmp_path, kind, name):
+    body = KINDS[kind]
+    result, root = claim_with_pictures(tmp_path, held_request(body, pictures=NAME))
+    [step] = result["results"]
+    msg = step["result"]
+    assert msg["snapshot"].startswith("/db/snapshot/") and msg["copyKind"] == kind
+    assert msg["tarArgs"] == (" -C " + root + "/" + NAME + " reference-pictures -C " + msg["snapshot"] + " -- "
+                              + name + ".sqlite")
+    assert msg["downloadName"].startswith("tm-test_")
+    assert msg["downloadName"].endswith("_" + name + "-with-pictures.tar.gz")
+    assert "statusCode" not in msg and step["logged"] == []
+    # the request the copy is written from is as it was: the pictures are no fact about the copy's locations
+    assert result["flow"]["copyRequests"] == {msg["snapshot"]: request(body)}
+    assert TICKET in result["global"]["database_copies"]
+    assert "45.52" not in json.dumps(msg)
+
+
+@needs_node
+@pytest.mark.parametrize("kind", ["none", "approximate", "exact"])
+def test_a_claim_whose_pictures_are_gone_is_refused_and_starts_no_copy(tmp_path, kind):
+    result, root = claim_with_pictures(tmp_path, held_request(KINDS[kind], pictures=NAME), there=False)
+    [step] = result["results"]
+    msg = step["result"]
+    assert msg["statusCode"] == 404 and msg["payload"] == PICTURES_GONE
+    assert "snapshot" not in msg and "copyKind" not in msg and "tarArgs" not in msg and "downloadName" not in msg
+    assert step["logged"] == [["error", PICTURES_GONE_LOG, False]]
+    assert not re.search(r"[0-9a-f]{8}", json.dumps(step["logged"]))
+    assert NAME not in json.dumps(msg) + json.dumps(step["logged"]) and root not in json.dumps(step["logged"])
+    assert result["flow"].get("copyRequests", {}) == {}
+
+
+@needs_node
+@pytest.mark.parametrize("held", ["../" + NAME[3:], NAME[:-1], NAME.upper(), NAME + "a", "", 7, True],
+                         ids=["dots", "short", "upper-case", "long", "empty", "number", "boolean"])
+def test_a_held_name_that_is_not_a_name_is_refused_as_gone(tmp_path, held):
+    """The name is checked again at the claim, before it makes a path, so a held entry that isn't a name opens
+    nothing."""
+    result, root = claim_with_pictures(tmp_path, held_request(pictures=held))
+    [step] = result["results"]
+    msg = step["result"]
+    assert msg["statusCode"] == 404 and msg["payload"] == PICTURES_GONE
+    assert "snapshot" not in msg and "tarArgs" not in msg
+    assert step["logged"] == [["error", PICTURES_GONE_LOG, False]]  # one fixed line, nothing of what was held
+    assert not re.search(r"[0-9a-f]{8}", json.dumps(step["logged"]))
+    assert result["flow"].get("copyRequests", {}) == {}
+
+
+@needs_node
+def test_a_second_fetch_gets_the_same_pictures(tmp_path):
+    result, root = claim_with_pictures(tmp_path, held_request(EXACT_BODY, pictures=NAME), steps=2)
+    first, second = (step["result"] for step in result["results"])
+    assert first["snapshot"] != second["snapshot"]
+    folder = " -C " + root + "/" + NAME + " reference-pictures -C "
+    assert first["tarArgs"].startswith(folder) and second["tarArgs"].startswith(folder)
+    assert result["flow"]["copyRequests"] == {first["snapshot"]: EXACT_REQUEST, second["snapshot"]: EXACT_REQUEST}
+    assert TICKET in result["global"]["database_copies"]
+
+
+@needs_node
+@pytest.mark.parametrize("held", [None, NO_KEY], ids=["null", "key-left-out"])
+@pytest.mark.parametrize("kind, name", [("none", "tmdb-no-locations"), ("approximate", "tmdb-approximate-locations"),
+                                        ("exact", "tmdb-exact-locations")])
+def test_a_claim_without_pictures_is_as_before(kind, name, held):
+    """A request kept by older flows has no pictures key, and a new one without pictures has null."""
+    body = KINDS[kind]
+    result = claim(held_request(body, pictures=held))
+    [step] = result["results"]
+    msg = step["result"]
+    assert msg["snapshot"].startswith("/db/snapshot/") and msg["copyKind"] == kind
+    assert msg["tarArgs"] == " -C " + msg["snapshot"] + " -- " + name + ".sqlite"
+    assert msg["downloadName"].startswith("tm-test_") and msg["downloadName"].endswith("_" + name + ".tar.gz")
+    assert "statusCode" not in msg and step["logged"] == []
+    assert result["flow"]["copyRequests"] == {msg["snapshot"]: request(body)}
+
+
+@needs("tar", "needs GNU tar")
+@needs_node
+def test_tar_takes_the_pictures_then_the_copy(tmp_path):
+    result, root = claim_with_pictures(tmp_path, held_request(EXACT_BODY, pictures=NAME))
+    msg = result["results"][0]["result"]
+    (Path(root) / NAME / "reference-pictures" / "one_clean.jpg").write_bytes(b"x")
+    snapshot = tmp_path / "snapshot"
+    snapshot.mkdir()
+    (snapshot / EXACT_NAME).write_bytes(b"y")
+    args = msg["tarArgs"].replace(msg["snapshot"], str(snapshot))
+    archive = tmp_path / "out.tar.gz"
+    subprocess.run(["tar", "czf", str(archive), *shlex.split(args)], check=True, capture_output=True)
+    listed = subprocess.run(["tar", "tzf", str(archive)], check=True, capture_output=True, text=True).stdout.split()
+    assert listed == ["reference-pictures/", "reference-pictures/one_clean.jpg", EXACT_NAME]
+
+
+@needs("tar", "needs GNU tar")
+@needs_node
+def test_tar_fails_when_the_folder_is_removed_after_the_claim(tmp_path):
+    """The claim checks the folder once, and the copy then takes a while. A folder removed in between makes tar exit
+    non-zero with no database in the archive, so the download fails and never carries the name `-with-pictures`
+    without its pictures."""
+    result, root = claim_with_pictures(tmp_path, held_request(EXACT_BODY, pictures=NAME))
+    msg = result["results"][0]["result"]
+    snapshot = tmp_path / "snapshot"
+    snapshot.mkdir()
+    (snapshot / EXACT_NAME).write_bytes(b"y")
+    shutil.rmtree(Path(root) / NAME)  # what a delete, the timer, or a restart leaves
+    args = msg["tarArgs"].replace(msg["snapshot"], str(snapshot))
+    archive = tmp_path / "out.tar.gz"
+    done = subprocess.run(["tar", "czf", str(archive), *shlex.split(args)], check=False, capture_output=True)
+    assert done.returncode != 0
+    listed = subprocess.run(["tar", "tzf", str(archive)], check=False, capture_output=True, text=True).stdout.split()
+    assert EXACT_NAME not in listed
+
+
+def test_no_flow_code_reads_a_picture():
+    """The flows check that the folder is a directory and name it to tar; nothing lists it, opens a file in it, or
+    copies it, and the mount's path is in the one node that claims the download."""
+    flows = json.loads(FLOWS.read_text())
+    ids = {"19330a26e7147ec2", "74bbeec1de9cbb88", "2398aa8b9ca25816"}
+    functions = [node for node in flows if node["type"] == "function" and (node["id"] in ids or node.get("g") == "c3e71a6b79637b6f")]
+    assert {node["id"] for node in functions} >= ids
+    assert [node["id"] for node in functions if "/handover" in node["func"]] == ["2398aa8b9ca25816"]
+    [claimer] = [node for node in functions if node["id"] == "2398aa8b9ca25816"]
+    assert claimer["func"].count("/handover") == 1
+    for call in ("readFileSync", "readdirSync", "cpSync", "copyFileSync", "createReadStream", "readFile", "readdir",
+                 "opendirSync", "openSync"):
+        assert call not in claimer["func"], call
+
+
 @needs_node_sqlite
 @pytest.mark.parametrize("body", [NONE_BODY, APPROXIMATE_BODY, EXACT_BODY], ids=["none", "approximate", "exact"])
 def test_a_claimed_request_outlives_its_ticket(copy_files, body):
@@ -9243,15 +9463,16 @@ def test_the_preview_shows_what_the_writer_writes(tmp_path, location, size, held
     assert held_now.more_places == 0
 
 
-@pytest.mark.parametrize("body, detail", [case for case in COPY_CASES if isinstance(case[0], dict)])
+@pytest.mark.parametrize("body, detail", [case for case in COPY_CASES + PICTURE_CASES if isinstance(case[0], dict)])
 def test_the_fake_refuses_what_the_validator_refuses(body, detail):
     """FakeNodeRed.keep_copy takes the ticket and the rest of the body, and answers as the validator does: 400 for
-    every refused body, nothing kept; the accepted ones are kept."""
+    every refused body, nothing kept; the accepted ones are kept, and the answer says whether pictures were taken."""
     fake = FakeNodeRed("/nonexistent/config.yml")
     request = {key: value for key, value in body.items() if key != "ticket"}
     if detail is None:
-        fake.keep_copy(body["ticket"], request)
+        assert fake.keep_copy(body["ticket"], request) is ("pictures" in body)
         assert list(fake.copies) == [body["ticket"]]
+        assert fake.copies[body["ticket"]]["pictures"] == body.get("pictures")
         return
     with pytest.raises(NodeRedError) as raised:
         fake.keep_copy(body.get("ticket"), request)

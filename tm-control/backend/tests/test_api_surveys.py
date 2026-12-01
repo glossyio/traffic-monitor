@@ -1899,6 +1899,92 @@ def test_off_alone_keeps_the_pictures(admin):
     assert survey(places(admin), first)["pictures"] == 1
 
 
+def handed_over(client, picture_id) -> str:
+    """A hand-over folder of the picture, as a download would make it; its drop is never started."""
+    app_state = client.app.state
+    app_state.handover.later = lambda delay, call: None
+    stored = app_state.pictures.get(picture_id)
+    return app_state.handover.make([(stored, app_state.pictures.shot(stored, None))], with_location=False)
+
+
+def test_deleting_a_place_removes_the_waiting_folders(admin):
+    old = first_place(admin)
+    handed_over(admin, kept_picture(admin)["id"])
+    handover = admin.app.state.handover
+    deploy(admin, create(admin)["id"])
+    assert len(handover.waiting()) == 1
+    assert admin.delete(f"/api/v1/surveys/{old}", headers=JSON_HEADERS).status_code == 204
+    assert handover.waiting() == [] and handover.root.is_dir()
+
+
+@pytest.mark.parametrize("delete_stored", [True, False])
+def test_turning_pictures_off_with_the_stored_ones_deleted_removes_the_waiting_folders(admin, delete_stored):
+    first = first_place(admin)
+    assert switch(admin, first, True).status_code == 200
+    handed_over(admin, kept_picture(admin)["id"])
+    handover = admin.app.state.handover
+    assert switch(admin, first, False, delete_stored=delete_stored).status_code == 200
+    assert len(handover.waiting()) == (0 if delete_stored else 1)  # off alone keeps the pictures and the folder
+
+
+def test_a_clear_that_fails_logs_only_its_class_and_the_deletes_stand(admin, monkeypatch, caplog):
+    from tm_control.modules.pictures.handover import Handover
+
+    def clear(self):
+        raise PermissionError(13, "placeholder-disk-text", f"/var/lib/tm-control/handover/{'0' * 32}")
+
+    monkeypatch.setattr(Handover, "clear", clear)
+    caplog.set_level(logging.DEBUG)
+    first = first_place(admin)
+    assert switch(admin, first, True).status_code == 200
+    kept_picture(admin)
+    r = switch(admin, first, False, delete_stored=True)
+    assert r.status_code == 200 and admin.app.state.pictures.total() == (0, 0)
+    deploy(admin, create(admin)["id"])
+    assert admin.delete(f"/api/v1/surveys/{first}", headers=JSON_HEADERS).status_code == 204
+    messages = [record.getMessage() for record in caplog.records if "handover" in record.getMessage()]
+    assert messages == ["pictures handover clear failed: PermissionError"] * 2
+    assert all(record.exc_info is None for record in caplog.records)
+    assert "placeholder-disk-text" not in caplog.text and "0" * 32 not in caplog.text
+
+
+def broken_after_one_directory(client, picture_id):
+    """A Pictures.delete_place that removes one picture's directory, then fails, as a disk error part-way would."""
+    from tm_control.modules.pictures import store as store_module
+
+    def broken(self, survey_id):
+        store_module._remove(self._dir(picture_id))
+        raise OSError(errno.EIO, "placeholder-disk-text", "/var/lib/tm-control/pictures/placeholder-id")
+
+    return broken
+
+
+def test_a_delete_that_fails_part_way_still_clears_the_waiting_folders_of_a_place(admin, monkeypatch):
+    old = first_place(admin)
+    picture = kept_picture(admin)
+    handed_over(admin, picture["id"])
+    handover = admin.app.state.handover
+    deploy(admin, create(admin)["id"])
+    assert len(handover.waiting()) == 1
+    monkeypatch.setattr(Pictures, "delete_place", broken_after_one_directory(admin, picture["id"]))
+    r = admin.delete(f"/api/v1/surveys/{old}", headers=JSON_HEADERS)
+    assert r.status_code == 500 and r.json()["error"]["code"] == "storage"
+    assert handover.waiting() == [] and handover.root.is_dir()
+
+
+def test_a_delete_that_fails_part_way_still_clears_the_waiting_folders_of_the_switch(admin, monkeypatch):
+    first = first_place(admin)
+    assert switch(admin, first, True).status_code == 200
+    picture = kept_picture(admin)
+    handed_over(admin, picture["id"])
+    handover = admin.app.state.handover
+    assert len(handover.waiting()) == 1
+    monkeypatch.setattr(Pictures, "delete_place", broken_after_one_directory(admin, picture["id"]))
+    r = switch(admin, first, False, delete_stored=True)
+    assert r.status_code == 500 and r.json()["error"]["code"] == "storage"
+    assert handover.waiting() == [] and handover.root.is_dir()
+
+
 def test_the_switchs_audit_rows(admin):
     first = first_place(admin)
     assert switch(admin, first, True).status_code == 200
