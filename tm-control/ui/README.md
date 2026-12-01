@@ -2104,6 +2104,14 @@ Defaults rejected for the tick and the advice:
   screen on every visit.
 - The picture as a Vue component, drawn with the theme's colors: a copy of the docs' picture that a test can't compare.
 
+The tick was checked in fake mode at 375 px and 1280 px wide (the tick on the radar, with its note and the
+cross-street line, and a camera a radar serves). The fake device's camera has a radar, so a camera's own box is covered
+by tests only.
+
+- Looked at and kept: the tick sits right after the street's panel, above the drawing, and its note and the
+  cross-street line read as one block of secondary text under the box at both widths. A served camera's line closes
+  its section, under the side view, as a plain secondary sentence.
+
 #### A place's reference pictures
 
 The pictures a place has kept are in its panel, under its deployments (`PlacePictures.vue`, with the review step in

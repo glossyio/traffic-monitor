@@ -372,6 +372,7 @@ describe('the Mounting page', () => {
           measured: 'pitch',
           mount: 'pole',
           same_as_camera: false,
+          intersection: null, // no radar serves this camera, so its own tick is sent as loaded
         },
         {
           sensor_type: 'radars',
@@ -1954,11 +1955,158 @@ describe('the Mounting page', () => {
       })
     })
 
+    describe('the intersection tick', () => {
+      const TICK = 'This view takes in an intersection'
+      const TICK_NOTE =
+        "Point the unit along one street, the one your zones count, and enter that street's angle and lanes. " +
+        'Traffic on the cross street and turning vehicles are still picked up, at the wrong speed, and a reading ' +
+        'can land on the wrong vehicle. Ticking this records it, so anyone using the data knows.'
+      const RECORDS_IT = 'Ticking this records it, so anyone using the data knows.'
+      const CROSS = 'At this angle a vehicle crossing at a right angle reads as 36% of its speed.'
+      const SERVED = "Its radar's section says whether this view takes in an intersection."
+      // The camera this radar serves, and a camera no radar serves, as the API reads them
+      const SERVED_CAMERA = sensor({ radar: RADAR_NAME, intersection: null })
+      const BYSTANDER = sensor({ sensor_name: 'picam_wide', radar: null, intersection: null })
+
+      function item(sent: Sent[], index: number): SensorMountingIn {
+        return (dryRuns(sent).at(-1)!.body as MountingIn).sensors[index]
+      }
+
+      it("the tick is in the radar's section and is sent on the radar", async () => {
+        const { wrapper, api } = await open(mounting([SERVED_CAMERA, AIMED]), {
+          [SAVE]: puts(() => out([SERVED_CAMERA, AIMED])),
+        })
+        const own = radar(wrapper)
+        expect(fieldOf(own, TICK).element.checked).toBe(false)
+        expect(own.text()).toContain(TICK_NOTE)
+        // after the street, before the drawing and the lines
+        const text = own.text()
+        expect(text.indexOf('The street (optional)')).toBeLessThan(text.indexOf(TICK))
+        expect(text.indexOf(TICK_NOTE)).toBeLessThan(text.indexOf('Inbound (coming toward the unit): 18.9°'))
+        await pick(own, TICK)
+        await pause()
+        expect(item(api.sent, 1)).toMatchObject({ intersection: true })
+        expect(hasField(section(wrapper, 'picam_h265'), TICK)).toBe(false)
+      })
+
+      it('the note shows with or without an angle, and every radar has the tick', async () => {
+        const { wrapper } = await open(mounting([CAMERA, UNAIMED]))
+        expect(hasField(radar(wrapper), TICK)).toBe(true)
+        expect(radar(wrapper).text()).toContain(TICK_NOTE)
+      })
+
+      it('a camera with no radar has its own', async () => {
+        const { wrapper, api } = await open(mounting([BYSTANDER]), { [SAVE]: puts(() => out([BYSTANDER])) })
+        const own = section(wrapper, 'picam_wide')
+        expect(fieldOf(own, TICK).element.checked).toBe(false)
+        expect(own.text()).toContain(RECORDS_IT)
+        expect(own.text()).not.toContain('Point the unit along one street')
+        expect(own.text()).not.toContain(CROSS)
+        expect(own.text()).not.toContain(SERVED)
+        await pick(own, TICK)
+        await pause()
+        expect(item(api.sent, 0)).toMatchObject({ intersection: true })
+      })
+
+      it('unticking a box that loaded empty sends what it loaded, and Save stays off', async () => {
+        const { wrapper, api } = await open(mounting([BYSTANDER, AIMED]), {
+          [SAVE]: puts(() => out([BYSTANDER, AIMED])),
+        })
+        const camera = () => section(wrapper, 'picam_wide')
+        await pick(camera(), TICK)
+        await pause()
+        expect(item(api.sent, 0)).toMatchObject({ intersection: true })
+        await fieldOf(camera(), TICK).setValue(false)
+        await flushPromises()
+        await pause()
+        expect(item(api.sent, 0).intersection).toBeNull()
+        expect(fieldOf(camera(), TICK).element.checked).toBe(false)
+        expect(buttonOf(wrapper, 'Save').attributes('disabled')).toBeDefined()
+      })
+
+      it('a camera a radar serves has the line, no tick, and sends none', async () => {
+        const served = { ...SERVED_CAMERA, intersection: true }
+        const { wrapper, api } = await open(mounting([served, AIMED]), { [SAVE]: puts(() => out([served, AIMED])) })
+        const camera = section(wrapper, 'picam_h265')
+        expect(camera.text()).toContain(SERVED)
+        expect(hasField(camera, TICK)).toBe(false)
+        expect(camera.text()).not.toContain(RECORDS_IT)
+        await type(camera, HEIGHT, '13')
+        await pause()
+        const sentCamera = item(api.sent, 0)
+        expect(sentCamera).toMatchObject({ height_m: 3.96 })
+        expect('intersection' in sentCamera).toBe(false)
+      })
+
+      it('a second camera on the same radar has the line too', async () => {
+        const second = { ...SERVED_CAMERA, sensor_name: 'picam_wide' }
+        const { wrapper, api } = await open(mounting([SERVED_CAMERA, second, AIMED]), {
+          [SAVE]: puts(() => out([SERVED_CAMERA, second, AIMED])),
+        })
+        for (const name of ['picam_h265', 'picam_wide']) {
+          expect(section(wrapper, name).text()).toContain(SERVED)
+          expect(hasField(section(wrapper, name), TICK)).toBe(false)
+        }
+        await type(section(wrapper, 'picam_wide'), HEIGHT, '13')
+        await pause()
+        expect('intersection' in item(api.sent, 0)).toBe(false)
+        expect('intersection' in item(api.sent, 1)).toBe(false)
+      })
+
+      it("a radar ticked through its camera starts ticked, and unticking it sends the radar's no", async () => {
+        const ticked = { ...AIMED, intersection: true }
+        const served = { ...SERVED_CAMERA, intersection: true }
+        const { wrapper, api } = await open(mounting([served, ticked]), {
+          [SAVE]: puts(() => out([served, ticked])),
+        })
+        expect(fieldOf(radar(wrapper), TICK).element.checked).toBe(true)
+        expect(buttonOf(wrapper, 'Save').attributes('disabled')).toBeDefined()
+        await fieldOf(radar(wrapper), TICK).setValue(false)
+        await flushPromises()
+        await pause()
+        expect(item(api.sent, 1)).toMatchObject({ intersection: false })
+        expect('intersection' in item(api.sent, 0)).toBe(false)
+        expect(buttonOf(wrapper, 'Save').attributes('disabled')).toBeUndefined()
+      })
+
+      it('the cross-traffic line shows with an angle', async () => {
+        const { wrapper } = await open(mounting([CAMERA, AIMED]))
+        expect(radar(wrapper).text()).toContain(CROSS)
+        const text = radar(wrapper).text()
+        expect(text.indexOf(TICK_NOTE)).toBeLessThan(text.indexOf(CROSS))
+        const without = await open(mounting([CAMERA, UNAIMED]))
+        expect(radar(without.wrapper).text()).not.toContain('a vehicle crossing at a right angle')
+      })
+
+      it('the window mount ticks it, and a tripod leaves it', async () => {
+        const camera = { ...BYSTANDER, mount: null }
+        const served = { ...SERVED_CAMERA, mount: null }
+        const { wrapper, api } = await open(mounting([camera, served, AIMED]), {
+          [SAVE]: puts(() => out([camera, served, AIMED])),
+        })
+        await pick(wrapper, 'Pole or sign post')
+        expect(fieldOf(radar(wrapper), TICK).element.checked).toBe(false)
+        expect(fieldOf(section(wrapper, 'picam_wide'), TICK).element.checked).toBe(false)
+        await pick(wrapper, 'Upstairs window over an intersection')
+        expect(fieldOf(radar(wrapper), TICK).element.checked).toBe(true)
+        expect(fieldOf(section(wrapper, 'picam_wide'), TICK).element.checked).toBe(true)
+        expect(hasField(section(wrapper, 'picam_h265'), TICK)).toBe(false)
+        await pause()
+        expect(item(api.sent, 2)).toMatchObject({ intersection: true })
+        expect(item(api.sent, 0)).toMatchObject({ intersection: true })
+        expect('intersection' in item(api.sent, 1)).toBe(false) // the served camera gets it through its radar
+        await pick(wrapper, 'Tripod beside the road')
+        expect(fieldOf(radar(wrapper), TICK).element.checked).toBe(true)
+        expect(fieldOf(section(wrapper, 'picam_wide'), TICK).element.checked).toBe(true)
+      })
+    })
+
     it("an item always carries the radar's eleven fields", async () => {
       const ELEVEN = Object.keys(NO_AIM).sort()
       const second = { ...AIMED, sensor_name: 'TM_RADAR_SERIAL_PORT_01', camera: null }
-      const { wrapper, api } = await open(mounting([CAMERA, { ...RADAR, ...NO_AIM }, second, AIR]), {
-        [SAVE]: puts(() => out([CAMERA, RADAR, second, AIR])),
+      const served = { ...CAMERA, radar: RADAR_NAME } // a camera a radar serves sends no tick of its own
+      const { wrapper, api } = await open(mounting([served, { ...RADAR, ...NO_AIM }, second, AIR]), {
+        [SAVE]: puts(() => out([served, RADAR, second, AIR])),
       })
       await type(section(wrapper, 'picam_h265'), HEIGHT, '13')
       await pause()

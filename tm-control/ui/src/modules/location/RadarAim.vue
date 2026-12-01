@@ -10,6 +10,7 @@ import { computed } from 'vue'
 import type { components } from '../../api/schema'
 import { both, type Unit } from './lengths'
 import {
+  crossNote,
   directionLines,
   laneLines,
   missingNote,
@@ -18,6 +19,8 @@ import {
   rangeNote,
   readBack,
   steepNote,
+  TICK_LABEL,
+  TICK_NOTE,
   type AimChoice,
   type AimForm,
   type AimText,
@@ -40,6 +43,7 @@ const emit = defineEmits<{
   choose: [field: AimChoice, value: number | boolean | string | null]
   typed: [typed: boolean]
   street: [open: boolean]
+  tick: [on: boolean]
   check: []
 }>()
 
@@ -177,6 +181,18 @@ function errors(field: { bad: boolean }, name: string): string[] {
         </v-expansion-panel-text>
       </v-expansion-panel>
     </v-expansion-panels>
+
+    <v-checkbox
+      :model-value="form.intersection === true"
+      :label="TICK_LABEL"
+      hide-details="auto"
+      class="mt-4"
+      :error-messages="messages('intersection')"
+      :disabled="disabled"
+      @update:model-value="(value: boolean | null) => emit('tick', value === true)"
+    />
+    <p class="text-body-2 text-secondary mt-1">{{ TICK_NOTE }}</p>
+    <p v-if="aim" class="text-body-2 text-secondary mt-1">{{ crossNote(aim) }}</p>
 
     <div class="mt-6">
       <RoadTopView

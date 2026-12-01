@@ -25,6 +25,10 @@ import {
   saveLine,
   STREET_FIELDS,
   streetSet,
+  TICK_LABEL,
+  TICK_RECORDS,
+  TICK_SERVED,
+  tickValue,
   type AimChoice,
   type AimForm,
   type AimText,
@@ -75,6 +79,8 @@ interface Section {
   distance: NumberField
   measured: Measured
   mount: string | null
+  radar: string | null // on a camera, the enabled radar that serves it
+  intersection: boolean | null // a camera's own tick, which only a camera no radar serves has a box for
   aim: AimForm | null // a radar's aim; null for any other sensor
 }
 
@@ -140,6 +146,8 @@ function sectionOf(sensor: SensorMounting): Section {
     distance: length(measured === 'distance' ? (sensor.view_distance_m ?? null) : null),
     measured,
     mount: sensor.mount ?? null,
+    radar: sensor.radar ?? null,
+    intersection: sensor.intersection ?? null,
     aim: sensor.sensor_type === 'radars' ? aimOf(sensor) : null,
   }
 }
@@ -162,6 +170,12 @@ function aimSent(aim: AimForm | null) {
   }
 }
 
+// A camera's own tick is sent only while no radar serves it: the API ignores a served camera's, which takes its
+// radar's at the save
+function ownTick(section: Section) {
+  return section.sensor_type === 'cameras' && section.radar === null ? { intersection: section.intersection } : {}
+}
+
 // What the API gets for a section: a following radar by name and its aim, a monitor its heading, the rest all of it.
 // The one of tilt and distance that isn't measured is sent empty: the API works it out.
 function sent(section: Section): SensorMountingIn {
@@ -177,6 +191,7 @@ function sent(section: Section): SensorMountingIn {
     measured: section.measured,
     mount: section.mount,
     same_as_camera: false,
+    ...ownTick(section),
     ...aimSent(section.aim),
   }
 }
@@ -264,6 +279,13 @@ function typeAim(aim: AimForm, field: AimText, text: string) {
   else typeDegrees(aim[field], text)
 }
 
+// A tick on a radar or on a camera no radar serves: an unticked box that loaded empty goes back to empty
+function tick(section: Section, on: boolean) {
+  const loaded = loadedValues(section)?.intersection
+  if (section.aim) section.aim.intersection = tickValue(on, loaded)
+  else section.intersection = tickValue(on, loaded)
+}
+
 function chooseAim(aim: AimForm, field: AimChoice, value: number | boolean | string | null) {
   Object.assign(aim, { [field]: value })
 }
@@ -325,6 +347,14 @@ function pickMount(choice: string | null) {
   // every radar's angle into the road, following its camera or not, when the mount has one
   const road = mount?.road_angle_deg ?? null
   if (road !== null) for (const section of sections.value) if (section.aim) section.aim.road = degrees(road)
+  // a mount with the tick (the window) ticks each radar's box and each box of a camera no radar serves; a camera a
+  // radar serves gets it through its radar at the save, and a mount without it leaves every box as it is
+  if (mount?.intersection === true) {
+    for (const section of sections.value) {
+      if (section.aim) section.aim.intersection = true
+      else if (section.sensor_type === 'cameras' && section.radar === null) section.intersection = true
+    }
+  }
   for (const section of choosable()) {
     if (choice === OWN) section.mount = null
     else if (mount) {
@@ -477,7 +507,7 @@ function refusedHere(index: number, field: string): string[] {
   return refused && refused.index === index && refused.field === field ? [refused.message] : []
 }
 
-const FIELDS_SHOWN = ['heading_deg', 'height_m', 'pitch_deg', 'view_distance_m']
+const FIELDS_SHOWN = ['heading_deg', 'height_m', 'pitch_deg', 'view_distance_m', 'intersection']
 
 // A radar's aim shows whether or not it follows its camera; its typed angles only while typed
 function hasField(index: number, field: string): boolean {
@@ -983,6 +1013,22 @@ onMounted(load)
           </template>
         </template>
 
+        <template v-if="section.sensor_type === 'cameras'">
+          <template v-if="section.radar === null">
+            <v-checkbox
+              :model-value="section.intersection === true"
+              :label="TICK_LABEL"
+              hide-details="auto"
+              class="mt-4"
+              :error-messages="refusedHere(index, 'intersection')"
+              :disabled="saving"
+              @update:model-value="(value: boolean | null) => tick(section, value === true)"
+            />
+            <p class="text-body-2 text-secondary mt-1">{{ TICK_RECORDS }}</p>
+          </template>
+          <p v-else class="text-body-2 text-secondary mt-6">{{ TICK_SERVED }}</p>
+        </template>
+
         <RadarAim
           v-if="section.aim"
           :form="section.aim"
@@ -995,6 +1041,7 @@ onMounted(load)
           @choose="(field, value) => chooseAim(section.aim!, field, value)"
           @typed="(typed) => setTyped(section, typed)"
           @street="(open) => (section.aim!.street = open)"
+          @tick="(on) => tick(section, on)"
           @check="checkAgain"
         />
 

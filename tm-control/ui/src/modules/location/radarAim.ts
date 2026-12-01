@@ -53,7 +53,7 @@ export const STREET_FIELDS = [
 ] as const
 
 // Fields of a radar's item that the radar's part shows (the two typed angles only while typed)
-export const AIM_FIELDS_SHOWN: string[] = ['road_angle_deg', ...STREET_FIELDS, 'cosine_typed']
+export const AIM_FIELDS_SHOWN: string[] = ['road_angle_deg', ...STREET_FIELDS, 'intersection', 'cosine_typed']
 
 export function streetSet(values: Partial<Record<(typeof STREET_FIELDS)[number], unknown>>): boolean {
   return STREET_FIELDS.some((field) => values[field] !== null && values[field] !== undefined)
@@ -111,6 +111,27 @@ export function directionLines(aim: Aim, typed: boolean, unit: Unit): string[] {
       `${angle(aim.outbound.angle_deg)} outbound.`,
   )
   return lines
+}
+
+// The intersection tick: its label, the note under a radar's box, the last sentence of it that a camera's own box has,
+// and the line a camera a radar serves has in place of a box
+export const TICK_LABEL = 'This view takes in an intersection'
+export const TICK_RECORDS = 'Ticking this records it, so anyone using the data knows.'
+export const TICK_NOTE =
+  "Point the unit along one street, the one your zones count, and enter that street's angle and lanes. Traffic on " +
+  `the cross street and turning vehicles are still picked up, at the wrong speed, and a reading can land on the ` +
+  `wrong vehicle. ${TICK_RECORDS}`
+export const TICK_SERVED = "Its radar's section says whether this view takes in an intersection."
+
+export function crossNote(aim: Aim): string {
+  return `At this angle a vehicle crossing at a right angle reads as ${aim.cross_percent}% of its speed.`
+}
+
+// What an unticked box sends: a box that loaded ticked now says no, and any other loads back as it was, so ticking and
+// unticking again changes nothing (an empty value is stored as empty, never as a no)
+export function tickValue(on: boolean, loaded: boolean | null | undefined): boolean | null {
+  if (on) return true
+  return loaded === true ? false : (loaded ?? null)
 }
 
 // What the correction leaves in each lane of a direction that has more than one
