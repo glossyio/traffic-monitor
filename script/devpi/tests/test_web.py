@@ -2113,17 +2113,20 @@ def sharing_answer(address, cookie, method="GET", path="", body=None):
 
 
 def sharing_snapshot(state):
-    """What a refused save must leave alone: the share switch, the server's kind, and the three recorded choices.
-    Booleans and the kind ("maintainer", "own" or None) only, so a failure may print it."""
-    return (state.get("enabled"), state.get("target"), *((state.get(key) or {}).get("granted")
-                                                         for key in ("share_data", "exact_location", "public_map")))
+    """What a refused save must leave alone: the share switch, the server's kind, the two recorded boxes, and the
+    location the server receives (its level and size, the two a form shows). Booleans, the kind ("maintainer", "own" or
+    None), a level's name, and a size only, so a failure may print it."""
+    chosen = state.get("location") or {}
+    return (state.get("enabled"), state.get("target"),
+            *((state.get(key) or {}).get("granted") for key in ("share_data", "public_map")),
+            chosen.get("location"), chosen.get("size"))
 
 
 def test_sharing_is_readable_by_a_viewer_and_writable_by_an_admin_only(address, admin_session, viewer_session):
     """Any signed-in user may read the Sharing page's state: a viewer's answer says it isn't writable and has no token
     state, and the admin's says it is. A viewer's save is refused with require_admin's 403 (the body is empty, so were
     the refusal to regress the answer would be a 422 that writes nothing), and the admin's (enabled, target, Share
-    data, exact location, public map) is the same before and after."""
+    data, public map, the location the server receives and its size) is the same before and after."""
     admin_status, admin_state = sharing_answer(address, admin_session)
     assert admin_status == 200 and admin_state is not None, (
         f"GET {API}/sharing with the admin session: HTTP {admin_status}")
@@ -2142,8 +2145,27 @@ def test_sharing_is_readable_by_a_viewer_and_writable_by_an_admin_only(address, 
     assert after_status == 200 and after_state is not None, (
         f"GET {API}/sharing with the admin session after the refused PUT: HTTP {after_status}")
     assert sharing_snapshot(after_state) == before, (
-        "(enabled, target, share_data, exact_location, public_map granted) before and after a viewer's refused PUT: "
+        "(enabled, target, share_data and public_map granted, location, size) before and after a viewer's refused PUT: "
         f"{before} and {sharing_snapshot(after_state)}")
+
+
+def test_the_sharing_preview_is_for_admins(address, admin_session, viewer_session):
+    """GET /sharing/preview, which answers what the server would be sent for a location not yet saved, is for admins: a
+    viewer gets require_admin's 403, and the admin gets `has_location` (a boolean) and a payload with the deployments'
+    `deploymentTopLevel`. Only the keys' names and the type of `has_location` are asserted, never a value: the payload
+    holds coordinates."""
+    path = f"{API}/sharing/preview?location=none"
+    refused = request_from_this_machine(address, path, cookie=viewer_session)
+    assert admin_refusal(refused) == (403, ADMIN_ONLY), f"GET {path} with a viewer session (status, message)"
+    answer = request_from_this_machine(address, path, cookie=admin_session)
+    assert answer.status == 200, f"GET {path} with the admin session answered HTTP {answer.status}"
+    found = answer.json()
+    assert isinstance(found, dict) and isinstance(found.get("has_location"), bool), (
+        f"GET {path}: has_location is {type(found.get('has_location')).__name__ if isinstance(found, dict) else None}")
+    deployments = (found.get("payload") or {}).get("deployments")
+    keys = sorted(deployments) if isinstance(deployments, dict) else None
+    assert keys is not None and "deploymentTopLevel" in keys, f"GET {path}: the payload's deployments hold the keys {keys}"
+    del found
 
 
 SHARING_DOWNLOAD_LINK = "/storefiles?files=tmdb-copy-"
@@ -2270,10 +2292,18 @@ def test_the_sharing_server_check_is_on_the_status_page(address, admin_session):
         assert status == "ok", f"apps.sharing_server is {status} ({detail}) on a unit that isn't sharing"
 
 
+# The keys of config.yml's sharing: block, in order (SHARING_KEYS in the Location module's config.py)
+SHARING_BLOCK_KEYS = ["target", "host", "location", "rounded_rows", "approximate_location", "public_map",
+                      "public_places", "notice_version"]
+
+
 def test_sharing_matches_config_yml(address, admin_session, usable_host, expect, codedir):
     """The upload's switch is the one config.yml holds (thingsboard.enabled is true), and with no sharing: block there,
-    neither the exact location nor the public map has been agreed to. GET /sharing follows the file (it can write what
-    the file says into the consent rows), so config.yml is read after it. Only booleans are kept: the file holds the
+    neither the public map nor a location finer than the database's has been agreed to. GET /sharing follows the file
+    (it can write what the file says into the consent rows), so config.yml is read after it. A block has the eight keys
+    and no `exact_location`, its `location` is the level GET /sharing says the server receives, `rounded_rows` is
+    false exactly for no location and for the widest size, and an area, when there is one, names the file's own
+    `deployment.survey_id`. Only keys, booleans, level names, and the survey id's equality are kept: the file holds the
     server's host and the place's coordinates."""
     require_pii_free(expect)
     status, state = sharing_answer(address, admin_session)
@@ -2282,11 +2312,48 @@ def test_sharing_matches_config_yml(address, admin_session, usable_host, expect,
     enabled = (config.get("thingsboard") or {}).get("enabled") is True
     assert state.get("enabled") is enabled, (
         f"enabled from GET {API}/sharing and from config.yml: {state.get('enabled')!r} and {enabled}")
-    if "sharing" not in config:
-        granted = {key: (state.get(key) or {}).get("granted") for key in ("exact_location", "public_map")}
-        assert granted == {"exact_location": False, "public_map": False}, (
-            f"config.yml has no sharing: block, but GET {API}/sharing grants {granted}")
+    chosen = state.get("location") or {}
+    block = config.get("sharing")
+    if block is None:
+        assert (state.get("public_map") or {}).get("granted") is False, (
+            f"config.yml has no sharing: block, but GET {API}/sharing grants the public map")
+        if enabled:
+            assert chosen.get("location") != "exact" and chosen.get("size") in (8, 32, None), (
+                f"config.yml has no sharing: block, but GET {API}/sharing says the server receives "
+                f"{chosen.get('location')!r} at size {chosen.get('size')!r}")
+    else:
+        assert list(block) == SHARING_BLOCK_KEYS, f"the keys of config.yml's sharing: block: {list(block)}"
+        assert block["location"] == chosen.get("location"), (
+            f"location in config.yml's sharing: block and from GET {API}/sharing: {block['location']!r} and "
+            f"{chosen.get('location')!r}")
+        rounded = chosen.get("location") != "none" and not (
+            chosen.get("location") == "approximate" and chosen.get("size") == 32)
+        assert block["rounded_rows"] is rounded, (
+            f"rounded_rows in config.yml's sharing: block is {block['rounded_rows']!r} for the choice "
+            f"{chosen.get('location')!r} at size {chosen.get('size')!r}")
+        area = block["approximate_location"]
+        if area:
+            wanted = str((config.get("deployment") or {}).get("survey_id") or "").lower()
+            assert str(area.get("survey_id") or "").lower() == wanted, (
+                "the survey id of config.yml's approximate_location is not the file's deployment.survey_id")
     del config
+
+
+def test_places_carry_their_widths(address, admin_session):
+    """Each place in GET /surveys has `areas`: the five sizes' widths at its latitude, growing with the size, or none
+    for a place with no location. Whole numbers of metres only; no coordinate is read."""
+    state = places_state(address, admin_session)
+    for index, place in enumerate(state["surveys"]):
+        areas = place.get("areas")
+        assert isinstance(areas, list), f"GET {API}/surveys: place {index} has areas of type {type(areas).__name__}"
+        if not areas:
+            continue
+        sizes = [one.get("size") if isinstance(one, dict) else None for one in areas]
+        widths = [one.get("across_m") if isinstance(one, dict) else None for one in areas]
+        assert sizes == APPROXIMATE_SIZES, f"GET {API}/surveys: place {index} has areas for the sizes {sizes}"
+        assert all(isinstance(width, int) and not isinstance(width, bool) and width > 0 for width in widths), (
+            f"GET {API}/surveys: a width of place {index} isn't a whole number of metres above 0")
+        assert widths == sorted(set(widths)), f"GET {API}/surveys: the widths of place {index} don't grow"
 
 
 # Last in the module: it leaves this machine's address backing off for a few seconds.
