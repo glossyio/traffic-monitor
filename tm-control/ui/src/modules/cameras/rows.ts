@@ -90,6 +90,32 @@ export function otherZonesText(row: CameraRow): string {
   return names.length ? `Other zones enabled: ${names.join(', ')}` : ''
 }
 
+// The zone advice for a row recorded at an intersection: a lead and three lines, and the words for the example's picture
+// (the setup guide's text for the same file). Nothing here depends on Frigate or on a radar, because the tick is the
+// entry's own fact.
+export interface IntersectionAdvice {
+  lead: string
+  lines: string[]
+}
+
+export const INTERSECTION_PICTURE_ALT =
+  'Two views of one intersection. From above, the unit stands on one street, set back from the crossing and aimed ' +
+  'about 20 degrees into that street; zone_near, zone_radar, and zone_far follow one another up the street inside ' +
+  'zone_capture, all short of the crossing, and a dashed zone sits on each leg of the crossing. Below, the same zones ' +
+  'as the camera sees them, with the crossing as a thin band near the horizon.'
+
+export function intersectionAdvice(row: CameraRow): IntersectionAdvice | null {
+  if (row.intersection !== true) return null
+  return {
+    lead: "This view is recorded as an intersection. For the radar's speeds to belong to one street:",
+    lines: [
+      'Draw zone_near, zone_far, and zone_radar on the street the unit points along, one after the other and short of the crossing.',
+      "Give zone_radar the lengths of its sides in Frigate, so Frigate's own speed is recorded beside the radar's.",
+      "Zones on the crossing's legs, for turning counts, get no radar speed.",
+    ],
+  }
+}
+
 function zoneNamesWith(row: CameraRow, check: 'unknown_word' | 'pattern'): string[] {
   return (row.zone_names ?? []).filter((zone) => zone.check === check).map((zone) => zone.name)
 }

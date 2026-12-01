@@ -9,7 +9,9 @@
   so, the settings stay editable. The actions that need the comparison (Point at this, Add as new, Use a neutral
   camera name, Remove) are offered only while `state.frigate` is "ok"; each confirms first, except Add as new. A
   refused action shows the API's message above the list, and a 409 or 404 loads the list again. An entry whose camera is
-  on in Frigate also offers Reference picture, which opens ReferencePicture for it (one dialog, kept by the page).
+  on in Frigate also offers Reference picture, which opens ReferencePicture for it (one dialog, kept by the page). A row
+  recorded at an intersection has the zone advice under its zones, and Show the example opens the docs' picture of it in
+  place.
 -->
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
@@ -19,7 +21,18 @@ import ConfirmDialog from '../../components/ConfirmDialog.vue'
 import CameraEdit, { type CameraSettings } from './CameraEdit.vue'
 import { canTake } from './reference'
 import ReferencePicture from './ReferencePicture.vue'
-import { issueBoxes, otherZonesText, pointChoices, rowState, zoneNote, zonesText, type CameraRow } from './rows'
+import pictureUrl from './intersection-zones.svg'
+import {
+  INTERSECTION_PICTURE_ALT,
+  intersectionAdvice,
+  issueBoxes,
+  otherZonesText,
+  pointChoices,
+  rowState,
+  zoneNote,
+  zonesText,
+  type CameraRow,
+} from './rows'
 
 type CamerasState = components['schemas']['CamerasState']
 
@@ -120,9 +133,18 @@ function hasBody(row: CameraRow) {
     noteOf(row) !== null ||
     frigateLine(row) !== '' ||
     otherZones(row) !== '' ||
+    intersectionAdvice(row) !== null ||
     actions(row).length > 0 ||
     offersReference(row)
   )
+}
+
+// The rows whose example picture is shown (their ids); the picture loads only when one is
+const examples = ref<string[]>([])
+
+function toggleExample(row: CameraRow) {
+  const id = rowId(row)
+  examples.value = examples.value.includes(id) ? examples.value.filter((each) => each !== id) : [...examples.value, id]
 }
 
 // The reference picture needs Frigate's camera, so it is offered only while Frigate answers
@@ -387,6 +409,28 @@ async function save(settings: CameraSettings, detect: boolean | null) {
             </v-alert>
             <div v-if="frigateLine(row)" class="text-body-2 text-secondary">{{ frigateLine(row) }}</div>
             <div v-if="otherZones(row)" class="text-body-2 text-secondary" data-other-zones>{{ otherZones(row) }}</div>
+            <v-alert
+              v-if="intersectionAdvice(row)"
+              variant="tonal"
+              density="compact"
+              class="mt-2 text-body-2"
+              data-intersection
+            >
+              <p>{{ intersectionAdvice(row)?.lead }}</p>
+              <ul class="ps-6 my-1">
+                <li v-for="line in intersectionAdvice(row)?.lines" :key="line">{{ line }}</li>
+              </ul>
+              <v-btn variant="text" color="primary" min-height="44" @click="toggleExample(row)">
+                {{ examples.includes(rowId(row)) ? 'Hide the example' : 'Show the example' }}
+              </v-btn>
+              <v-img
+                v-if="examples.includes(rowId(row))"
+                :src="pictureUrl"
+                :alt="INTERSECTION_PICTURE_ALT"
+                max-width="600"
+                class="mt-2"
+              />
+            </v-alert>
             <div v-if="actions(row).length || offersReference(row)" class="d-flex flex-wrap ga-2 mt-2" data-actions>
               <v-btn
                 v-for="action in actions(row)"

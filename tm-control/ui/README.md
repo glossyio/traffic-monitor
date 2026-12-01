@@ -133,6 +133,8 @@ from an existing lockfile without trouble, so the image still builds and tests t
   isn't a problem and doesn't count toward the alert above the list. A name that looks like an address is an issue box.
   A key Frigate made up (`zone_a9bacc03`) is what an event saves, so it leads; Frigate's name follows it in brackets
   only so the operator can find the zone in Frigate.
+  A row recorded at an intersection (`intersection` true) has the zone advice under those lines (`intersectionAdvice`),
+  a neutral note with **Show the example**; "The intersection tick, and the zone advice" has it.
   The Radar field is a drop-down, because the radars are a short fixed list and a typed name could only be wrong:
   each shows its state under its name, a radar `config.yml` doesn't set up can't be chosen, and a radar the file
   names that the unit doesn't have is listed as missing so the field says what the file says. Vuetify's select shows
@@ -2104,13 +2106,19 @@ Defaults rejected for the tick and the advice:
   screen on every visit.
 - The picture as a Vue component, drawn with the theme's colors: a copy of the docs' picture that a test can't compare.
 
-The tick was checked in fake mode at 375 px and 1280 px wide (the tick on the radar, with its note and the
-cross-street line, and a camera a radar serves). The fake device's camera has a radar, so a camera's own box is covered
-by tests only.
+The tick and the advice were checked in fake mode at 375 px and 1280 px wide (the tick on the radar, with its note and
+the cross-street line; a camera a radar serves; the Cameras page's advice closed and open). The fake device's camera
+has a radar, so a camera's own box and a camera's recorded tick are covered by tests only.
 
 - Looked at and kept: the tick sits right after the street's panel, above the drawing, and its note and the
   cross-street line read as one block of secondary text under the box at both widths. A served camera's line closes
   its section, under the side view, as a plain secondary sentence.
+- The picture reads on the dark page: it keeps its own light background, so it looks like a card, with the zone names
+  and the beam clear at 1280 px, where it is 600 px wide. At 375 px it is about 270 px wide, and the zone names are
+  small (about 6 px); they can be read, and the picture is the docs' own, so a larger text goes into both files if
+  the maintainer wants one.
+- The picture sits under the button inside the note, so the lines it illustrates stay in view above it; at 375 px the
+  note's own padding leaves the picture a little narrower than the screen.
 
 #### A place's reference pictures
 
