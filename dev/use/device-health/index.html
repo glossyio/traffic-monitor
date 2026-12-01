@@ -2655,6 +2655,10 @@
 <td>Date and time</td>
 <td>Whether the clock was ever set, and whether it keeps time from the internet.</td>
 </tr>
+<tr>
+<td>Software update</td>
+<td>Whether an update is running or was cut off while it switched. <strong>No update is running</strong> passes. While one runs, the row passes and says that apps can be slow and that the device stops answering for a few minutes when it switches. A cut-off update is a problem, with a link to the <strong>Software update</strong> page, where <strong>Finish the update</strong> carries it on.</td>
+</tr>
 </tbody>
 </table>
 <h3 id="the-network-group">The Network group<a class="headerlink" href="#the-network-group" title="Permanent link">&para;</a></h3>
@@ -2805,7 +2809,7 @@
 </ul>
 <p>An older device may have kept a token in <code>config.yml</code> or in the add-on's env file, or a Frigate+ key in <code>frigate.env</code>. The installer moves it to the device's secrets, so uploads, plate reads, and Frigate+ keep working, and the Sharing page, the Device page, and the Detection page show each as set. A warning on the Status page's ThingsBoard upload check says when <code>config.yml</code> still holds a token key, which nothing reads, or when the upload is on without a token.</p>
 <h3 id="download-diagnostics">Download diagnostics<a class="headerlink" href="#download-diagnostics" title="Permanent link">&para;</a></h3>
-<p>When you ask for help, send the diagnostics with your question. It's a text file with the device's facts, its date and time settings, every status check, the services' states, what the installer installed and found, the software update's state file and the last 200 lines of its newest log, and the last 50 lines of each service's log, including the two services that run an update. Passwords, keys, tokens, and the setup code are replaced with <code>&lt;redacted&gt;</code>. So are the names Frigate uses for cameras whenever they differ from the camera's name in <code>config.yml</code>, because the name in <code>config.yml</code> is the one the device records and shares, and Frigate's own name stays on the device. What a saved change to Frigate's settings held, such as a zone's name, is replaced too. The file still holds the device's name and serial number, the names of its Wi-Fi network and hotspot, and the user name it was installed under; replace any you don't want to share.</p>
+<p>When you ask for help, send the diagnostics with your question. It's a text file with the device's facts, its date and time settings, every status check, the services' states, what the installer installed and found, the software update's state file, a line for each of the last 50 updates the control app has recorded, the last 200 lines of its newest log, and the last 50 lines of each service's log, including the two services that run an update. Passwords, keys, tokens, and the setup code are replaced with <code>&lt;redacted&gt;</code>. So are the names Frigate uses for cameras whenever they differ from the camera's name in <code>config.yml</code>, because the name in <code>config.yml</code> is the one the device records and shares, and Frigate's own name stays on the device. What a saved change to Frigate's settings held, such as a zone's name, is replaced too. The file still holds the device's name and serial number, the names of its Wi-Fi network and hotspot, and the user name it was installed under; replace any you don't want to share.</p>
 <ul>
 <li><strong>Download diagnostics</strong> saves the file.</li>
 <li><strong>Copy</strong> puts the text on the clipboard, ready to paste into a message. If the browser doesn't allow it, the page shows the text in a box, already selected, for you to copy.</li>

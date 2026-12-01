@@ -2316,6 +2316,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#the-checks-before-a-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The checks before a start
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#history" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        History
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-commands" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2733,6 +2755,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#the-checks-before-a-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The checks before a start
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#history" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        History
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-commands" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3141,11 +3185,92 @@
 </div>
 <p><code>tm-update-resume.service</code> is enabled, so it starts at boot, after the apps' units but without requiring them: an app that won't start is what a switch has to deal with. It runs only when <code>resume.json</code> exists (<code>ConditionPathExists</code>), has <code>TimeoutStartSec=3h</code>, and never starts itself again. It runs <a href="https://github.com/glossyio/traffic-monitor/blob/main/tm-control/jobs/tm-update-resume"><code>tm-update-resume</code></a>, the launcher, on the system's Python.</p>
 <p>The launcher reads the marker and uses it only when it is usable: the contract is the number 1, the tree is exactly <code>/var/lib/traffic-monitor/src/&lt;40-hex commit&gt;</code> and holds <code>script/tm-update</code>, and the hand-over is a file under <code>/var/lib/traffic-monitor/update/work/</code>. A usable marker makes the launcher become that tree's <code>tm-update resume --handover &lt;file&gt;</code>, whose exit status is the unit's. Any other marker is renamed to <code>resume.json.unusable</code> (an older one is replaced), the control app, the pod, and the revproxy are started again, and the exit status is 2. The launcher never prints the marker. With no marker it prints one line and exits 0.</p>
+<p>nginx also reads the marker, so that the pages the control app can't answer say that an update is under way. The revproxy's unit mounts the update folder read-only, from and to the same path, and nginx tests only whether <code>resume.json</code> exists there; it never reads the file. The installer makes the folder before the revproxy's unit starts, because Podman can't start a container whose mount source is missing, so a device that has never run an update has the folder too. The unit also makes the folder again before each start, so a folder that was removed by hand doesn't keep the revproxy from starting. Two things use the test:</p>
+<ul>
+<li><code>/update-switching</code> answers 204 while the marker exists and 404 otherwise, in both cases with no body. It needs no login, because the control app that would check one is stopped during the switch. It tells anyone on the network that a switch is under way, and nothing else.</li>
+<li>The rescue page, which nginx serves when the control app doesn't answer, says that the Traffic Monitor is updating and that it stops answering for a few minutes, and reloads itself every 30 seconds. It also says what to do if the page is still there after an hour: open Cockpit and restart the device, which finishes the update, because a restart starts <code>tm-update-resume.service</code>. That sentence is always there; the page has no timer. While a switch is under way the page doesn't tell anyone to start the control app. Without a marker it is the page it was before.</li>
+</ul>
+<p>The control app's own "isn't answering" page asks <code>/update-switching</code> once, when it can't load the session. On a 204 it says the device is updating, hides the error and <strong>Try again</strong>, and asks for the session again every 10 seconds. When the session answers, it reloads the page, so the browser has the new version's page and not the one it loaded before the switch.</p>
 <p>While either unit is active, the installer stops at its first step and says that an update from the control app is running, because two installers would undo each other. A run from another computer connects first and is stopped by the role's first task; a local run is stopped even earlier, by the run lock. An update's own run of the installer isn't refused.</p>
 <h2 id="what-check-sends-to-github">What Check sends to GitHub<a class="headerlink" href="#what-check-sends-to-github" title="Permanent link">&para;</a></h2>
-<p>The control app asks GitHub only when an administrator presses <strong>Check for updates</strong>, and no more than once a minute. It sends requests to <code>api.github.com</code> over https, to one repository, <code>update.repo</code> in the manifest. The address holds that repository's name and, for the comparison, the installed commit's id. The device's public address reaches GitHub as it does with any request. Besides the address, each request carries a <code>User-Agent</code> that names the program (<code>traffic-monitor-update</code>), the GitHub API version it was written for, and, when it asks again for something GitHub answered before, the <code>ETag</code> of that answer, so GitHub can reply that nothing changed. The control app sends no cookie, token, device name, serial number, or location, and it follows no redirect, and it uses no proxy from the environment. An answer over 1 MiB is refused.</p>
+<p>The control app asks GitHub only when an administrator presses <strong>Check for updates</strong>, and no more than once a minute. It sends requests to <code>api.github.com</code> over https, to one repository, <code>update.repo</code> in the manifest. The address holds that repository's name and, for the comparison, the installed commit's id. The device's public address reaches GitHub as it does with any request. Besides the address, each request carries a <code>User-Agent</code> that names the program (<code>traffic-monitor-update</code>), the GitHub API version it was written for, and, when it asks again for something GitHub answered before, the <code>ETag</code> of that answer, so GitHub can reply that nothing changed. The control app sends no cookie, token, device name, serial number, or location, and it follows no redirect, and it uses no proxy from the environment. An answer over 1 MiB is refused. Nothing is sent before an administrator presses <strong>Check for updates</strong>.</p>
 <p>Check asks for the channel's newest version (the latest release for <code>stable</code>, the <code>dev</code> branch for <code>development</code>) and how it stands to the installed commit. When GitHub doesn't know the installed commit, for example a tree built by hand, <code>stable</code> falls back to comparing versions, and <code>development</code> can't tell, so it offers nothing.</p>
+<p>When the offer is ahead of the installed version, Check also gathers what the update brings:</p>
+<ul>
+<li><strong>Stable:</strong> the release's notes are the <code>body</code> of the latest-release answer that Check already asked for, so it asks nothing more. The control app keeps the first 20,000 characters.</li>
+<li><strong>Development:</strong> it asks for the commits that lead to the offered commit, <code>/repos/&lt;repo&gt;/commits?sha=&lt;the offered commit's id&gt;&amp;per_page=100&amp;page=&lt;n&gt;</code>, newest first. It reads page 1, and pages 2 and 3 only while the installed commit hasn't turned up and the page was full. It stops at the installed commit, which isn't listed. From each commit whose message begins with the line GitHub writes for a merged pull request (<code>Merge pull request #&lt;number&gt; from &lt;branch&gt;</code>), it keeps the number and the first line of the message that follows, cut to 200 characters. It lists at most 100. The page says when older changes aren't listed, which is the case when the installed commit wasn't reached. A device whose installed commit isn't a full commit id asks for no commits. A page that GitHub refuses or doesn't answer ends the list at what was read.</li>
+</ul>
+<p>These requests go to the same host, with the same headers, timeout, and size cap as the others. A page of 100 commits is about 400 KB, which fits under the cap. A 429, or a 403 that carries <code>retry-after</code> or says no requests remain, is a rate limit, and the page tells the administrator how long to wait.</p>
 <p>The page's check and the job's checks use the same rules, but they look at different copies of the history. GitHub compares the installed commit with any commit it holds, and the job's mirror holds only <code>main</code>, <code>dev</code>, and the release tags. A device whose installed commit is on none of them, such as one built from a feature branch, can be offered an update that the job then refuses as <code>not_forward</code>, or on <code>stable</code> judges by version.</p>
+<h2 id="the-checks-before-a-start">The checks before a start<a class="headerlink" href="#the-checks-before-a-start" title="Permanent link">&para;</a></h2>
+<p>The page lists what stands in the way of an update, beside the button that would start it. <code>GET /update</code> returns the list as <code>checks</code>, and <strong>Update</strong>, <strong>Try again</strong>, and <strong>Finish the update</strong> are disabled while a row that stops a start is there (<code>can_start</code>, and <code>can_retry</code> for the other two). The rows come from <code>modules/update/checks.py</code>, in this order. Only the rows that apply are listed:</p>
+<table>
+<thead>
+<tr>
+<th>Row</th>
+<th>Stops a start</th>
+<th>Where the fact comes from</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Update source</td>
+<td>Yes</td>
+<td>The manifest has no usable <code>update.repo</code>, so the device doesn't know where to look.</td>
+</tr>
+<tr>
+<td>Plate Recognizer add-on</td>
+<td>Yes</td>
+<td>The manifest says the add-on is installed. An update doesn't rebuild it.</td>
+</tr>
+<tr>
+<td>Update running</td>
+<td>Yes</td>
+<td>The run's status is <code>running</code>. The list ends here, and nothing else is probed.</td>
+</tr>
+<tr>
+<td>Update cut off</td>
+<td>Yes, except for finishing that run</td>
+<td>The run's status is <code>cut_off</code>: a switch began and was cut off. <strong>Finish the update</strong> is that run's own start, so this row doesn't count against it.</td>
+</tr>
+<tr>
+<td>Internet</td>
+<td>No: a warning</td>
+<td>NetworkManager's connectivity answer. Anything but full is a warning, and an answer that can't be read is unknown.</td>
+</tr>
+<tr>
+<td>Free storage</td>
+<td>Yes</td>
+<td>The free space where the update works (the update folder, or <code>/</code> while it doesn't exist) against 8 GB plus 1.2 times the size of <code>tmdb.sqlite</code>, read from the file's size and never from the file.</td>
+</tr>
+<tr>
+<td>Power</td>
+<td>No: a warning</td>
+<td>The Status page's power row, with a problem shown as a warning.</td>
+</tr>
+<tr>
+<td>Clock</td>
+<td>Yes, for a date before 2026</td>
+<td>The Date and time page's row. GitHub's certificate can't be checked with a clock that far off. A missing time source is a warning.</td>
+</tr>
+<tr>
+<td>Restart waiting</td>
+<td>Yes</td>
+<td><code>/var/run/reboot-required</code> exists.</td>
+</tr>
+<tr>
+<td>Installed files changed</td>
+<td>No: a warning</td>
+<td>The manifest's <code>git.modified</code>. An update replaces those files.</td>
+</tr>
+</tbody>
+</table>
+<p>The page repeats two of <code>tm-update</code>'s rules, the space sum and the restart flag, because it can't import the installer's code. <code>script/tests/test_update_check_rules.py</code> ties them. The rows are the page's own: the update job and <code>tm-update</code> check again when a run starts, and their <a href="#the-reason-codes">reason codes</a> decide. A row that is clear doesn't promise that the run will start.</p>
+<p>The Status page has one row about an update, <code>update.run</code> in the group <code>update</code>. It reads the run only. It is <code>ok</code> with no update or while one runs, and an error for a cut-off run, whose fix links to the page.</p>
+<h2 id="history">History<a class="headerlink" href="#history" title="Permanent link">&para;</a></h2>
+<p>The control app keeps what became of each update in its own database, <code>state.sqlite</code> (the <code>update_runs</code> table). A row holds the run's id, its channel, the version and commit it moved from and to, the tag, how it ended (<code>ok</code>, <code>failed</code>, <code>interrupted</code>, <code>cut_off</code>, or <code>refused</code>), the reason code and the stage, when it started and ended, and the name of its restore point's folder. It holds no path, no line of a log, and nothing a person typed.</p>
+<p>The control app writes a row when a request first sees a run that has stopped: a page load, a check, or a start. A row that is already there with the same status is left alone, so a poll writes nothing. A run seen cut off and later finished updates its row. A start that the job turned away (<code>refused</code>, with the reason <code>busy</code> or <code>error</code>) gets a row too, with its target and no stages. A database that can't be written is logged by the kind of error, never fails a request, and gets the row at the next request that can write it.</p>
+<p>The newest 50 rows are kept, and <code>GET /update</code> sends the newest 20. The history starts with the version that created the table: earlier runs aren't in it. The diagnostics list the 50 kept, one line each, after the update's state.</p>
 <h2 id="the-commands">The commands<a class="headerlink" href="#the-commands" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3477,7 +3602,7 @@
 <tr>
 <td><code>update/work/&lt;run&gt;/</code></td>
 <td>The run's work folder: <code>handover.json</code> when the job made it, <code>vars.json</code>, <code>facts.json</code>, <code>stage/</code> (the downloads), <code>build/</code> (a folder for each image), <code>check-venv/</code>, <code>reason</code>, and the installer's restart flag.</td>
-<td>Removed after the run has ended</td>
+<td>Emptied but for the hand-over just before the run's end is written, and removed after the run has ended</td>
 </tr>
 <tr>
 <td><code>update/resume.json</code></td>
@@ -3496,7 +3621,7 @@
 </tr>
 <tr>
 <td><code>src/&lt;commit&gt;/</code></td>
-<td>A version's source tree. The update job makes it, or the caller by hand.</td>
+<td>A version's source tree. The update job makes it, or the caller by hand, as <code>src/&lt;commit&gt;.partial</code> first and renames it.</td>
 <td>The running version and the one before it</td>
 </tr>
 <tr>
@@ -3506,7 +3631,7 @@
 </tr>
 </tbody>
 </table>
-<p>At the start of every <code>run</code>, <code>tm-update</code> first stops <code>tm-update.slice</code>, so a dead run's builds can't go on beside the new one. It then removes what that run left behind: other runs' work folders and any throwaway image tag.</p>
+<p>At the start of every <code>run</code>, <code>tm-update</code> first stops <code>tm-update.slice</code>, so a dead run's builds can't go on beside the new one. It then removes what that run left behind: other runs' work folders, any <code>src/&lt;40 characters&gt;.partial</code> entry, and any throwaway image tag. The job unpacks a tree into a <code>.partial</code> name under the run lock and renames it before it hands over, so an entry with that name at this point belongs to a run that died.</p>
 <h2 id="the-contract">The contract<a class="headerlink" href="#the-contract" title="Permanent link">&para;</a></h2>
 <p>A later version of <code>tm-update</code> reads the files an earlier version wrote, and an earlier one reads what a later caller writes. These must stay readable. Add keys; don't remove one, rename it, or change what it means. When that can't be done, raise the contract number.</p>
 <p>Every value read from one of these files is checked for its type before use: a number, <code>null</code>, or a list where text is expected is refused, never turned into text. An error names the key and never quotes the value.</p>
@@ -3683,7 +3808,8 @@
 <li>Give the slice its low weights again (a restart drops them), then build each image once more from the staged folders to check that every step still comes from the cache. A miss rebuilds the image then, while the internet is probably there, and not at the next boot. The log notes it as <code>cache_rebuilt:&lt;name&gt;</code>.</li>
 <li>Remove source trees but the running one and the one it replaced (none at all when the manifest already named the new commit before the run, as it does after a switch that failed late, because then it can't tell which tree came before), Ansible environments but the one the tree's lock names, and all but the ten newest run logs. The current run's log counts as one of the ten.</li>
 </ol>
-<p>The run's state is then set to <code>ok</code>, the resume marker is removed, and last of all the work folder is removed, still under the lock. A restart before that leaves the folder for the next run to clear.</p>
+<p>The work folder is the largest thing left, hundreds of MB on a card. So that its removal doesn't hold up the run's end, the clean-up empties it first, all but the hand-over, which <code>resume</code> needs while the marker is there (<code>facts.json</code> goes first, so that a clean-up carried on after a cut-off doesn't build the images from a half-removed folder). An entry that can't be removed is logged and left for the last step. The run's state is then set to <code>ok</code>, the resume marker is removed, and last of all what is left, one small file and the folder, is removed, still under the lock. A restart before that leaves them for the next run to clear.</p>
+<p>The order matters to the control app. When the end was written first and the removal came after, the unit stayed active over a state file that said <code>ok</code> for as long as the removal took, and the page showed a running update with no stages. Now the end is written when the long work is over. The control app also shows a run's final state while the units are only stopping: none is activating, active, or reloading, and one is deactivating, which is when its <code>ExecStopPost</code> commands run. A unit that can't be asked, or is in a state the control app doesn't know, counts as running. A start pressed in those seconds is refused with 409 <code>job_running</code>, because the job's unit has not finished yet.</p>
 <h2 id="the-restore-point">The restore point<a class="headerlink" href="#the-restore-point" title="Permanent link">&para;</a></h2>
 <p>Before the switch, <code>tm-update</code> saves what an earlier version needs to be restored:</p>
 <ul>

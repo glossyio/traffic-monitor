@@ -1015,6 +1015,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#while-an-update-runs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        While an update runs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#if-the-control-app-is-down" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2473,6 +2484,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#while-an-update-runs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        While an update runs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#if-the-control-app-is-down" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2658,8 +2680,11 @@ to create the administrator account. The code works once.
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>tm-control<span class="w"> </span>reset-admin
 </code></pre></div>
 <p>It removes every account, the administrator and all viewers, and prints a new setup code. Then <a href="#claim-the-device">claim the device</a> again with that code. Your data and settings stay as they are.</p>
+<h2 id="while-an-update-runs">While an update runs<a class="headerlink" href="#while-an-update-runs" title="Permanent link">&para;</a></h2>
+<p>When an administrator starts an update from the <strong>Software update</strong> page, everyone who is signed in sees a line about it at the top of the home page: <strong>An update to 0.8.1 is running</strong> while it goes. Afterwards the line stays for a day after an update finishes or fails, for a day after the last step of one that stopped before it finished, and, for one that was cut off while it switched, until it is finished. An administrator's line has a <strong>See it</strong> button that opens the Software update page. A viewer sees the line alone. The line follows the update by itself while it runs.</p>
+<p>Near the end the device stops answering for a few minutes while it switches to the new version. The Software update page says so and keeps trying. A page that can't reach the control app at that time says <strong>The device is updating</strong> instead of the control app isn't answering, and opens the app again by itself when the device answers. An app that you open meanwhile shows a page that says the Traffic Monitor is updating and tries again every 30 seconds. You don't need to do anything. The page also says that if it is still there after an hour, you should open Cockpit and restart the device, which finishes the update. The device's address <code>/update-switching</code> is what tells these pages that an update is under way. It answers anyone on your network with only a yes or a no.</p>
 <h2 id="if-the-control-app-is-down">If the control app is down<a class="headerlink" href="#if-the-control-app-is-down" title="Permanent link">&para;</a></h2>
-<p>When the control app doesn't answer, the apps can't check your login. Every app then shows a page that says the control app isn't answering, and the home page says <strong>The control app isn't answering</strong>. To start it again:</p>
+<p>When the control app doesn't answer, the apps can't check your login. Every app then shows a page that says the control app isn't answering, and the home page says <strong>The control app isn't answering</strong>. (While an update switches, they say that the device is updating instead; see <a href="#while-an-update-runs">While an update runs</a>.) To start it again:</p>
 <ul>
 <li>In a browser, open Cockpit at <code>http://&lt;device&gt;:9090</code>. It doesn't need the control app. Log in with your Raspberry Pi user account, go to <strong>Services</strong>, open <code>tm-control.service</code>, and restart it.</li>
 <li>
