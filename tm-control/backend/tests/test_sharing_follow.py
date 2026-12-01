@@ -10,9 +10,12 @@ import pytest
 from tm_control.adapters import nodered
 from tm_control.core.checks import Context
 from tm_control.modules.apps import contracts
-from tm_control.modules.location.config import NodeRedConfig, SharingBlock
+from tm_control.modules.location import square
+from tm_control.modules.location.config import Deployment, NodeRedConfig, PlaceArea, PublicPlace, SharingBlock
 from tm_control.modules.sharing import follow
-from tm_control.modules.sharing.consents import MAINTAINER, OWN_SERVER, PRE_CONSENT, Consent, Consents
+from tm_control.modules.sharing.consents import (
+    DATABASE_LEVEL, MAINTAINER, OWN_SERVER, PRE_CONSENT, Consent, Consents, Level,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures"
 HOST, OTHER = "tb.example.invalid", "other.example.invalid"
@@ -21,6 +24,23 @@ OFF_NOTE = "the upload was off in config.yml"
 FOUND_NOTE = "the upload was on in config.yml with no choice recorded on the Sharing page"
 CHANGED_NOTE = "the server changed in config.yml"
 NO_BLOCK_NOTE = "config.yml had no sharing block"
+SURVEY = "3f9a1c2e-si"
+NONE, EXACT = Level("none", None), Level("exact", None)
+EIGHT = DATABASE_LEVEL
+
+
+def approximate(size: int) -> Level:
+    return Level("approximate", size)
+
+
+# The docs' example point, and the fixtures' point (the config.yml fixture's own place).
+DOCS_PLACE = Deployment(
+    survey_id=SURVEY, lat=45.52252, lon=-122.69120, survey_id_invalid=False, coordinates_invalid=False, timezone=None
+)
+FIXTURE_AREAS = {  # size -> (lat, lon, radius_m) of the fixtures' point (45.0, -122.0)
+    4: (45.0025, -122.0025, 341),
+    8: (45.0, -122.0, 682),
+}
 HAND_BLOCK = (
     "\nsharing:\n"
     "    target: maintainer\n"
@@ -71,19 +91,31 @@ def rows(unit) -> list[tuple]:
         con.close()
 
 
-def grant(unit, *names, target=MAINTAINER, version=NOTICE):
+def grant(unit, *names, target=MAINTAINER, version=NOTICE, level=None):
+    """Record `names` as granted; a `level` is the choice in force (a granted `location` row)."""
     for name in names:
         unit.consents.record(target, name, True, version, None)
+    if level is not None:
+        unit.consents.record(target, "location", True, version, None, level=level)
 
 
-def save(unit, *names):
-    """As the Sharing page saves `names` for the maintainer's server: the block first, the rows second."""
+def place(unit, survey_id=SURVEY, lat=45.0, lon=-122.0):
+    """The file's place in use (the fixtures' point unless told otherwise)."""
+    config = NodeRedConfig(unit.path)
+    config.set_place(survey_id, lat, lon)
+    assert config.save()
+
+
+def save(unit, *names, level=None):
+    """As the Sharing page saves `names` and `level` for the maintainer's server: the block first, the rows second.
+    "exact_location" among the names is an old row, which reads as exact."""
     share = Consent(consent="share_data", granted="share_data" in names, notice_version=NOTICE, at="x", user_id=None,
                     note=None)
     config = NodeRedConfig(unit.path)
-    config.set_sharing(follow.wanted_block(MAINTAINER, HOST, share, "exact_location" in names, "public_map" in names))
+    shown = EXACT if level is None and "exact_location" in names else level
+    config.set_sharing(follow.wanted_block(MAINTAINER, HOST, share, shown, config.deployment(), "public_map" in names))
     assert config.save()
-    grant(unit, *names)
+    grant(unit, *names, level=level)
 
 
 def reset(unit):
@@ -105,32 +137,88 @@ def sharing_check(unit):
 
 def test_wanted_block_is_the_kind_the_host_and_the_granted_choices():
     share = Consent(consent="share_data", granted=True, notice_version=NOTICE, at="x", user_id=1, note=None)
-    assert follow.wanted_block(MAINTAINER, "HTTPS://TB.example.invalid/", share, True, True) == SharingBlock(
+    no_place = DOCS_PLACE.model_copy(update={"survey_id": None})
+    assert follow.wanted_block(
+        MAINTAINER, "HTTPS://TB.example.invalid/", share, EXACT, no_place, True
+    ) == SharingBlock(
         target="maintainer", host=HOST, location="exact", rounded_rows=True, public_map=True, notice_version=NOTICE
     )
     own = share.model_copy(update={"notice_version": OWN_SERVER})
-    assert follow.wanted_block("own:" + OTHER, OTHER, own, False, False) == SharingBlock(
-        target="own", host=OTHER,
-        location="approximate", rounded_rows=True, public_map=False,
+    assert follow.wanted_block("own:" + OTHER, OTHER, own, None, no_place, False) == SharingBlock(
+        target="own", host=OTHER, location="approximate", rounded_rows=True, public_map=False,
         notice_version=OWN_SERVER
     )
     withdrawn = share.model_copy(update={"granted": False})
-    assert follow.wanted_block(MAINTAINER, HOST, withdrawn, False, False).notice_version is None
-    assert follow.wanted_block(MAINTAINER, HOST, None, False, False).notice_version is None
-    assert follow.wanted_block(None, None, None, False, False) == SharingBlock(
+    assert follow.wanted_block(MAINTAINER, HOST, withdrawn, None, no_place, False).notice_version is None
+    assert follow.wanted_block(MAINTAINER, HOST, None, None, no_place, False).notice_version is None
+    assert follow.wanted_block(None, None, None, None, no_place, False) == SharingBlock(
         location="approximate", rounded_rows=True
     )
 
 
-def test_an_upload_already_on_is_recorded_flagged_and_given_a_block(unit):
+GRANTED = Consent(consent="share_data", granted=True, notice_version=NOTICE, at="x", user_id=1, note=None)
+
+
+@pytest.mark.parametrize(
+    ("level", "location", "rounded_rows", "area"),
+    [
+        (NONE, "none", False, None),
+        (approximate(1), "approximate", True, (45.523125, -122.690625, 85)),
+        (approximate(2), "approximate", True, (45.52375, -122.69125, 170)),
+        (approximate(4), "approximate", True, (45.5225, -122.6925, 340)),
+        (approximate(8), "approximate", True, (45.52, -122.69, 680)),
+        (approximate(32), "approximate", False, (45.535, -122.695, 2719)),
+        (EXACT, "exact", True, None),
+        (None, "approximate", True, (45.52, -122.69, 680)),  # no choice in force reads as the database's size
+    ],
+)
+def test_wanted_block_for_each_level(level, location, rounded_rows, area):
+    wanted = follow.wanted_block(MAINTAINER, HOST, GRANTED, level, DOCS_PLACE, False)
+    assert (wanted.location, wanted.rounded_rows) == (location, rounded_rows)
+    expected = None if area is None else PlaceArea(survey_id=SURVEY, lat=area[0], lon=area[1], radius_m=area[2])
+    assert wanted.approximate_location == expected
+    assert wanted.public_places == {}
+    if expected is not None:  # the square's own answer, never a copy of its rule
+        size = DATABASE_LEVEL.size if level is None else level.size
+        assert tuple(square.area(DOCS_PLACE.lat, DOCS_PLACE.lon, size)) == area
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"lat": None, "lon": None},
+        {"lat": 45.0, "lon": None, "coordinates_invalid": True},
+        {"lat": None, "lon": None, "coordinates_invalid": True},
+        {"survey_id": None},
+        {"survey_id": None, "survey_id_invalid": True},
+    ],
+    ids=["no point", "half a point", "a value that isn't a point", "no survey id", "an invalid survey id"],
+)
+def test_no_area_without_a_point_or_a_survey_id(change):
+    place_in_use = DOCS_PLACE.model_copy(update=change)
+    wanted = follow.wanted_block(MAINTAINER, HOST, GRANTED, approximate(4), place_in_use, False)
+    assert wanted.approximate_location is None
+    assert (wanted.location, wanted.rounded_rows) == ("approximate", True)
+
+
+@pytest.mark.parametrize("share", [None, GRANTED.model_copy(update={"granted": False})], ids=["none", "withdrawn"])
+def test_no_area_while_share_data_is_not_granted(share):
+    wanted = follow.wanted_block(MAINTAINER, HOST, share, approximate(4), DOCS_PLACE, False)
+    assert (wanted.location, wanted.rounded_rows, wanted.approximate_location) == ("approximate", True, None)
+
+
+def test_an_upload_already_on_gets_the_databases_size(unit):
     turn_on(unit)
+    place(unit)
     assert follow.run(unit.app_state) is True
-    assert rows(unit) == [(MAINTAINER, "share_data", 1, PRE_CONSENT, None, FOUND_NOTE)]
+    assert rows(unit) == [(MAINTAINER, "share_data", 1, PRE_CONSENT, None, FOUND_NOTE)]  # no location row
+    assert unit.consents.level(MAINTAINER) is None
     assert unit.consents.review_needed()
+    lat, lon, radius = FIXTURE_AREAS[8]
     assert block(unit) == SharingBlock(
-        target="maintainer", host=HOST,
-        location="approximate", rounded_rows=True, public_map=False,
-        notice_version=PRE_CONSENT
+        target="maintainer", host=HOST, location="approximate", rounded_rows=True,
+        approximate_location=PlaceArea(survey_id=SURVEY, lat=lat, lon=lon, radius_m=radius),
+        public_map=False, notice_version=PRE_CONSENT,
     )
     assert unit.writes == [True]
 
@@ -165,7 +253,7 @@ def test_an_untouched_unit_gets_no_block_and_no_row(unit, host):
 
 def test_a_reset_file_withdraws_everything_and_restores_nothing(unit):
     turn_on(unit)
-    save(unit, "share_data", "exact_location", "public_map")
+    save(unit, "share_data", "public_map", level=EXACT)
     assert follow.run(unit.app_state) is False
     assert block(unit) == SharingBlock(
         target="maintainer", host=HOST, location="exact", rounded_rows=True, public_map=True, notice_version=NOTICE
@@ -176,7 +264,7 @@ def test_a_reset_file_withdraws_everything_and_restores_nothing(unit):
     assert follow.run(unit.app_state) is False
     withdrawn = [row for row in rows(unit) if row[2] == 0]
     assert withdrawn == [
-        (MAINTAINER, name, 0, NOTICE, None, OFF_NOTE) for name in ("share_data", "exact_location", "public_map")
+        (MAINTAINER, name, 0, NOTICE, None, OFF_NOTE) for name in ("share_data", "location", "public_map")
     ]
     assert unit.path.read_bytes() == before
 
@@ -184,7 +272,8 @@ def test_a_reset_file_withdraws_everything_and_restores_nothing(unit):
     assert follow.run(unit.app_state) is True
     latest = unit.consents.latest(MAINTAINER)
     assert (latest["share_data"].granted, latest["share_data"].notice_version) == (True, PRE_CONSENT)
-    assert latest["exact_location"].note == OFF_NOTE and latest["public_map"].note == OFF_NOTE  # no second withdrawal
+    assert latest["location"].note == OFF_NOTE and latest["public_map"].note == OFF_NOTE  # no second withdrawal
+    assert unit.consents.level(MAINTAINER) is None
     assert block(unit) == SharingBlock(
         target="maintainer", host=HOST,
         location="approximate", rounded_rows=True, public_map=False,
@@ -192,9 +281,10 @@ def test_a_reset_file_withdraws_everything_and_restores_nothing(unit):
     )
 
 
-def test_a_reset_file_turned_back_on_unseen_withdraws_the_exact_location_and_the_map(unit):
+def test_a_reset_file_turned_back_on_unseen_withdraws_an_old_exact_location_and_the_map(unit):
     """tmsetup.sh -f, then the upload turned on by hand before any page or status check ran the follow step: the store
-    still grants all three, and the missing block means the rounded location only."""
+    still grants all three (the exact location as an old row), and the missing block means the rounded location
+    only."""
     turn_on(unit)
     save(unit, "share_data", "exact_location", "public_map")
     reset(unit)
@@ -218,7 +308,7 @@ def test_a_reset_file_turned_back_on_unseen_withdraws_the_exact_location_and_the
 
 def test_a_missing_block_with_the_upload_off_is_left_missing(unit):
     turn_on(unit)
-    save(unit, "share_data", "exact_location")
+    save(unit, "share_data", level=EXACT)
     reset(unit)
     before = unit.path.read_bytes()
     assert follow.run(unit.app_state) is False
@@ -228,26 +318,27 @@ def test_a_missing_block_with_the_upload_off_is_left_missing(unit):
 
 def test_a_missing_block_without_a_host_is_left_missing(unit):
     turn_on(unit)
-    save(unit, "share_data", "exact_location")
+    save(unit, "share_data", level=EXACT)
     reset(unit)
     turn_on(unit)
     edit(unit, "    host: tb.example.invalid\n    protocol:", "    host:\n    protocol:")
     before = unit.path.read_bytes()
     assert follow.run(unit.app_state) is False
     assert unit.path.read_bytes() == before and unit.writes == []
-    assert not unit.consents.granted(MAINTAINER, "exact_location")
+    assert unit.consents.level(MAINTAINER) is None
 
 
 def test_a_changed_host_withdraws_the_other_choices(unit):
     turn_on(unit)
-    save(unit, "share_data", "exact_location")
+    save(unit, "share_data", level=EXACT)
     assert block(unit).location == "exact"
 
     edit(unit, "host: tb.example.invalid", "host: other.example.invalid")  # thingsboard: comes first
     writes = len(unit.writes)
     assert follow.run(unit.app_state) is True
     old = unit.consents.latest(MAINTAINER)
-    assert not old["exact_location"].granted and old["exact_location"].note == CHANGED_NOTE
+    assert not old["location"].granted and old["location"].note == CHANGED_NOTE
+    assert (old["location"].level, old["location"].size) == ("exact", None)  # a withdrawal keeps what it withdraws
     assert not old["share_data"].granted
     new = unit.consents.latest("own:" + OTHER)
     assert (new["share_data"].granted, new["share_data"].notice_version) == (True, PRE_CONSENT)
@@ -263,7 +354,7 @@ def test_a_changed_host_withdraws_the_other_choices(unit):
 
 def test_editing_both_hosts_still_withdraws_the_old_server(unit):
     turn_on(unit)
-    save(unit, "share_data", "exact_location")
+    save(unit, "share_data", level=EXACT)
     assert block(unit).location == "exact"
 
     text = unit.path.read_text()
@@ -271,8 +362,8 @@ def test_editing_both_hosts_still_withdraws_the_old_server(unit):
     unit.path.write_text(text.replace("host: tb.example.invalid", "host: other.example.invalid"))
     assert follow.run(unit.app_state) is True
     old = unit.consents.latest(MAINTAINER)
-    assert not old["share_data"].granted and not old["exact_location"].granted
-    assert old["exact_location"].note == CHANGED_NOTE
+    assert not old["share_data"].granted and not old["location"].granted
+    assert old["location"].note == CHANGED_NOTE
     assert block(unit) == SharingBlock(
         target="own", host=OTHER,
         location="approximate", rounded_rows=True, public_map=False,
@@ -284,28 +375,30 @@ def test_editing_both_hosts_still_withdraws_the_old_server(unit):
     follow.run(unit.app_state)
     back = unit.consents.latest(MAINTAINER)
     assert (back["share_data"].granted, back["share_data"].notice_version) == (True, PRE_CONSENT)
-    assert not back["exact_location"].granted
+    assert unit.consents.level(MAINTAINER) is None  # switching back never revives the level
     assert not unit.consents.granted("own:" + OTHER, "share_data")
     assert block(unit).location == "approximate"
 
 
-def test_a_granted_exact_location_for_the_same_host_is_left_alone(unit):
+@pytest.mark.parametrize("level", [NONE, approximate(32), approximate(4), EXACT], ids=["none", "32", "4", "exact"])
+def test_a_granted_level_for_the_same_host_is_left_alone(unit, level):
     turn_on(unit)
-    save(unit, "share_data", "exact_location")
+    place(unit)
+    save(unit, "share_data", level=level)
     before = unit.path.read_bytes()
     assert follow.run(unit.app_state) is False
     assert unit.writes == [] and unit.path.read_bytes() == before
-    assert unit.consents.granted(MAINTAINER, "exact_location")
+    assert unit.consents.level(MAINTAINER) == level
 
 
 def test_removing_the_host_withdraws_and_clears_the_block(unit):
     turn_on(unit)
-    save(unit, "share_data", "exact_location")
+    save(unit, "share_data", level=EXACT)
 
     edit(unit, "    host: tb.example.invalid\n    protocol:", "    host:\n    protocol:")
     assert follow.run(unit.app_state) is True
     latest = unit.consents.latest(MAINTAINER)
-    assert not latest["share_data"].granted and not latest["exact_location"].granted
+    assert not latest["share_data"].granted and not latest["location"].granted
     assert latest["share_data"].note == CHANGED_NOTE
     assert block(unit) == SharingBlock(location="approximate", rounded_rows=True)
     assert follow.run(unit.app_state) is False
@@ -324,10 +417,170 @@ def test_a_hand_set_exact_location_is_written_back(unit):
         notice_version=NOTICE
     )
     assert unit.writes == [True]
-    assert not unit.consents.granted(MAINTAINER, "exact_location")
+    assert unit.consents.level(MAINTAINER) is None  # a hand edit grants nothing
 
     assert follow.run(unit.app_state) is False
     assert unit.writes == [True]
+
+
+MOVED = PlaceArea(survey_id=SURVEY, lat=45.5, lon=-122.5, radius_m=340)
+PLACES = {SURVEY: PublicPlace(mode="area", lat=45.5, lon=-122.5, radius_m=340)}
+
+
+@pytest.mark.parametrize(
+    ("level", "key", "value"),
+    [
+        (NONE, "location", "exact"),
+        (approximate(4), "location", "exact"),
+        (NONE, "rounded_rows", True),
+        (approximate(4), "rounded_rows", False),
+        (approximate(4), "approximate_location", MOVED),
+        (approximate(4), "approximate_location", None),
+        (NONE, "approximate_location", MOVED),
+        (approximate(4), "public_map", True),
+        (approximate(4), "public_places", PLACES),
+        (approximate(4), "target", None),
+        (approximate(4), "notice_version", "2026-01"),
+    ],
+)
+def test_a_hand_set_value_is_written_back(unit, level, key, value):
+    turn_on(unit)
+    place(unit)
+    save(unit, "share_data", level=level)
+    kept = block(unit)
+    assert follow.run(unit.app_state) is False  # as the Sharing page saved it, nothing to do
+
+    config = NodeRedConfig(unit.path)
+    config.set_sharing(kept.model_copy(update={key: value}))
+    assert config.save()
+    assert block(unit) != kept
+
+    assert follow.run(unit.app_state) is True
+    assert block(unit) == kept
+    assert unit.consents.level(MAINTAINER) == level  # nothing was granted by it
+    assert unit.writes == [True]
+    assert follow.run(unit.app_state) is False
+
+
+@pytest.mark.parametrize(("granted", "location"), [(True, "exact"), (False, "approximate")])
+def test_an_old_block_is_rewritten_at_the_first_follow(unit, granted, location):
+    turn_on(unit)
+    grant(unit, "share_data", *(["exact_location"] if granted else []))
+    unit.path.write_text(
+        unit.path.read_text()
+        + "\nsharing:\n    target: maintainer\n    host: tb.example.invalid\n    exact_location: true\n"
+        "    public_map: false\n    notice_version: '2026-11'\n"
+    )
+    assert "exact_location" in unit.path.read_text()
+
+    assert follow.run(unit.app_state) is True
+    assert block(unit) == SharingBlock(
+        target="maintainer", host=HOST, location=location, rounded_rows=True, public_map=False, notice_version=NOTICE
+    )
+    assert "exact_location" not in unit.path.read_text()
+    assert follow.run(unit.app_state) is False
+
+
+@pytest.mark.parametrize("level", [EXACT, approximate(1), approximate(2), approximate(4)],
+                         ids=["exact", "1", "2", "4"])
+def test_a_missing_block_withdraws_a_finer_level(unit, level):
+    turn_on(unit)
+    place(unit)
+    grant(unit, "share_data", level=level)
+    count = len(rows(unit))
+
+    assert follow.run(unit.app_state) is True
+    assert rows(unit)[count:] == [(MAINTAINER, "location", 0, NOTICE, None, NO_BLOCK_NOTE)]
+    withdrawn = unit.consents.latest(MAINTAINER)["location"]
+    assert (withdrawn.level, withdrawn.size) == (level.location, level.size)  # the row keeps what it withdrew
+    assert unit.consents.level(MAINTAINER) is None
+    lat, lon, radius = FIXTURE_AREAS[8]
+    assert block(unit) == SharingBlock(
+        target="maintainer", host=HOST, location="approximate", rounded_rows=True,
+        approximate_location=PlaceArea(survey_id=SURVEY, lat=lat, lon=lon, radius_m=radius),
+        public_map=False, notice_version=NOTICE,
+    )
+    assert follow.run(unit.app_state) is False
+
+
+@pytest.mark.parametrize(
+    ("level", "location", "rounded_rows", "sized"),
+    [(NONE, "none", False, False), (approximate(32), "approximate", False, True),
+     (approximate(8), "approximate", True, True)],
+    ids=["none", "32", "8"],
+)
+def test_a_missing_block_keeps_a_coarser_level(unit, level, location, rounded_rows, sized):
+    turn_on(unit)
+    place(unit)
+    grant(unit, "share_data", level=level)
+    count = len(rows(unit))
+
+    assert follow.run(unit.app_state) is True
+    assert len(rows(unit)) == count  # no new row
+    assert unit.consents.level(MAINTAINER) == level
+    written = block(unit)
+    assert (written.location, written.rounded_rows) == (location, rounded_rows)
+    assert (written.approximate_location is not None) is sized
+    assert follow.run(unit.app_state) is False
+
+
+def test_a_missing_block_withdraws_the_map_and_keeps_a_coarser_level(unit):
+    turn_on(unit)
+    grant(unit, "share_data", "public_map", level=approximate(8))
+    count = len(rows(unit))
+    assert follow.run(unit.app_state) is True
+    assert rows(unit)[count:] == [(MAINTAINER, "public_map", 0, NOTICE, None, NO_BLOCK_NOTE)]
+    assert unit.consents.level(MAINTAINER) == approximate(8)
+    assert block(unit).public_map is False
+
+
+def test_a_reset_file_withdraws_the_level(unit):
+    turn_on(unit)
+    save(unit, "share_data", level=approximate(1))
+    reset(unit)
+    assert follow.run(unit.app_state) is False
+    assert unit.consents.level(MAINTAINER) is None
+    turn_on(unit)
+    assert follow.run(unit.app_state) is True
+    assert unit.consents.level(MAINTAINER) is None  # turned back on, it starts again at the database's size
+    assert block(unit).location == "approximate"
+
+
+def test_a_changed_host_withdraws_the_level(unit):
+    turn_on(unit)
+    save(unit, "share_data", level=approximate(2))
+    edit(unit, "host: tb.example.invalid", "host: other.example.invalid")
+    assert follow.run(unit.app_state) is True
+    assert unit.consents.level(MAINTAINER) is None
+    assert unit.consents.level("own:" + OTHER) is None
+    edit(unit, "host: other.example.invalid", "host: tb.example.invalid")
+    assert follow.run(unit.app_state) is True
+    assert unit.consents.level(MAINTAINER) is None  # switching back doesn't bring it back
+
+
+def test_apply_follows_the_place_the_file_names(unit):
+    turn_on(unit)
+    save(unit, "share_data", level=approximate(4))
+    before = unit.path.read_bytes()
+    config = NodeRedConfig(unit.path)
+    config.set_place(SURVEY, 45.0, -122.0)  # a deploy's own change, not yet saved
+
+    assert follow.apply(unit.app_state, config) is True
+    lat, lon, radius = FIXTURE_AREAS[4]
+    assert config.sharing_block().approximate_location == PlaceArea(survey_id=SURVEY, lat=lat, lon=lon, radius_m=radius)
+    assert unit.path.read_bytes() == before and unit.writes == []  # nothing saved, nothing told
+    assert unit.consents.level(MAINTAINER) == approximate(4)
+    assert follow.apply(unit.app_state, config) is False  # already equal
+
+
+def test_apply_leaves_a_missing_block_missing_while_the_upload_is_off(unit):
+    config = NodeRedConfig(unit.path)
+    assert follow.apply(unit.app_state, config) is False
+    assert config.sharing_block() is None
+    turn_on(unit)
+    config = NodeRedConfig(unit.path)
+    assert follow.apply(unit.app_state, config) is True  # on, with a host: a block is made
+    assert config.sharing_block() is not None
 
 
 def test_a_reformatted_block_that_means_the_same_is_left_alone(unit):
@@ -355,15 +608,16 @@ def test_an_unreadable_file_is_left_alone(unit, content):
         assert unit.path.read_text() == content
 
 
-def test_no_host_in_any_log_line(unit, caplog):
+def test_no_host_or_coordinate_in_any_log_line(unit, caplog):
     caplog.set_level(logging.DEBUG)
     turn_on(unit)
-    follow.run(unit.app_state)  # recorded as found on, the block written
-    save(unit, "share_data", "exact_location", "public_map")
+    place(unit)
+    follow.run(unit.app_state)  # recorded as found on, the block written, with an area
+    save(unit, "share_data", "public_map", level=approximate(4))
     follow.run(unit.app_state)  # nothing to do
     reset(unit)
     turn_on(unit)
-    follow.run(unit.app_state)  # no block: the exact location and the map withdrawn, the block written
+    follow.run(unit.app_state)  # no block: the finer level and the map withdrawn, the block written
     edit(unit, "host: tb.example.invalid", "host: other.example.invalid")
     follow.run(unit.app_state)  # the server changed
     edit(unit, "    enabled: true\n    host:", "    enabled: false\n    host:")
@@ -374,7 +628,10 @@ def test_no_host_in_any_log_line(unit, caplog):
 
     messages = [record.getMessage() for record in caplog.records]
     assert any(record.name == follow.__name__ for record in caplog.records)  # it does log, by counts
-    texts = ("example.invalid", NOTICE, PRE_CONSENT, OWN_SERVER, OFF_NOTE, FOUND_NOTE, CHANGED_NOTE, NO_BLOCK_NOTE, "own:")
+    texts = (
+        "example.invalid", NOTICE, PRE_CONSENT, OWN_SERVER, OFF_NOTE, FOUND_NOTE, CHANGED_NOTE, NO_BLOCK_NOTE, "own:",
+        "45.", "122", SURVEY, "radius", "approximate",
+    )
     for text in texts:
         assert not [message for message in messages if text in message], text
 

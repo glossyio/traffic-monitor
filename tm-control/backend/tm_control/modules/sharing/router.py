@@ -43,6 +43,7 @@ from tm_control.modules.sharing.consents import (
     OWN_SERVER,
     Consent,
     Consents,
+    Level,
     normalize_host,
     target_key,
 )
@@ -346,7 +347,9 @@ def save_sharing(body: SharingIn, request: Request, admin: User = Depends(requir
             share = Consent(
                 consent="share_data", granted=True, notice_version=share_version, at="", user_id=admin.id, note=None
             )
-        block = follow.wanted_block(target, host, share, wanted["exact_location"], wanted["public_map"])
+        # Temporary (map-area PR 2a, until Task 6 saves a level): today's exact box as a level.
+        level = Level("exact", None) if wanted["exact_location"] else None
+        block = follow.wanted_block(target, host, share, level, config.deployment(), wanted["public_map"])
         try:
             config.set_upload(body.enabled, host, protocol, port)
             config.set_sharing(block)
