@@ -26,6 +26,8 @@ const props = defineProps<{ state: SharingState; firstRun?: boolean }>()
 const emit = defineEmits<{ saved: [state: SharingState]; reload: [] }>()
 
 const NOT_ON: ConsentOut = { granted: false, at: null, notice_version: null }
+// The exact location is the one level this form still names: a choice in force for the server that is exact
+const exactIn = (state: SharingState) => state.location.recorded && state.location.location === 'exact'
 const normalize = (host: string | null) => (host ?? '').trim().toLowerCase()
 
 // The form's own fields. They start as the saved state and change as the person edits.
@@ -44,7 +46,7 @@ function load(state: SharingState) {
   protocol.value = state.protocol
   port.value = state.port === null ? '' : String(state.port)
   shareData.value = state.enabled
-  exactLocation.value = state.enabled && state.exact_location.granted
+  exactLocation.value = state.enabled && exactIn(state)
   publicMap.value = state.enabled && state.public_map.granted
   noticeRead.value = false
 }
@@ -52,8 +54,8 @@ load(props.state)
 
 // Starts the fields again when the saved choices change, and only then
 const saved = computed(() => {
-  const { enabled, target, host, protocol, port, share_data, exact_location, public_map, notice_version } = props.state
-  return JSON.stringify([enabled, target, host, protocol, port, share_data, exact_location, public_map, notice_version])
+  const { enabled, target, host, protocol, port, share_data, location, public_map, notice_version } = props.state
+  return JSON.stringify([enabled, target, host, protocol, port, share_data, location, public_map, notice_version])
 })
 watch(saved, () => load(props.state))
 
@@ -64,8 +66,13 @@ const serverChanged = computed(() => {
   return target.value === 'own' && normalize(host.value) !== normalize(props.state.host)
 })
 const recorded = (consent: ConsentOut) => (serverChanged.value ? NOT_ON : consent)
+// The exact location's own record, in the form of a consent, for the box that shows it
+const exactRecord = computed<ConsentOut>(() => {
+  const { location } = props.state
+  return exactIn(props.state) ? { granted: true, at: location.at, notice_version: location.notice_version } : NOT_ON
+})
 watch(serverChanged, (changed) => {
-  exactLocation.value = !changed && props.state.enabled && props.state.exact_location.granted
+  exactLocation.value = !changed && props.state.enabled && exactIn(props.state)
   publicMap.value = !changed && props.state.enabled && props.state.public_map.granted
 })
 
@@ -94,7 +101,7 @@ watch(shareData, (on) => {
 // under a notice that has changed, so an admin can read it and have the grants recorded under it.
 const addsChoice = computed(
   () =>
-    (exactLocation.value && !props.state.exact_location.granted) || (publicMap.value && !props.state.public_map.granted),
+    (exactLocation.value && !exactIn(props.state)) || (publicMap.value && !props.state.public_map.granted),
 )
 const noticeNeeded = computed(
   () =>
@@ -154,9 +161,19 @@ watch([target, host, protocol, port, shareData, exactLocation, publicMap], () =>
 
 function ask() {
   // The exact location and the public map were given for the server in use; a new server starts without them
-  const given = props.state.exact_location.granted || props.state.public_map.granted
+  const given = exactIn(props.state) || props.state.public_map.granted
   if (serverChanged.value && given) confirmOpen.value = true
   else void save()
+}
+
+// The location this form saves: the exact location when its box is ticked. Otherwise the level the server has in force
+// stays (an approximate size, or no location), and a server with none, or a new server, starts at the database's own
+// size, as the approximate location of about 1 km.
+function level() {
+  if (shareData.value && exactLocation.value) return { location: 'exact' as const, size: 8 as const }
+  const { location, size, recorded: kept } = props.state.location
+  if (kept && !serverChanged.value && location !== 'exact') return { location, size }
+  return { location: 'approximate' as const, size: 8 as const }
 }
 
 async function save() {
@@ -172,8 +189,8 @@ async function save() {
     protocol: own ? protocol.value : ('https' as const),
     port: own ? portNumber.value : null,
     enabled: shareData.value,
-    exact_location: shareData.value && exactLocation.value,
-    public_map: target.value === 'maintainer' && shareData.value && publicMap.value ? ('rounded_point' as const) : ('none' as const),
+    ...level(),
+    public_map: target.value === 'maintainer' && shareData.value && publicMap.value,
     notice_version: noticeOffered.value && noticeRead.value ? props.state.notice_version : null,
   }
   try {
@@ -260,7 +277,7 @@ async function save() {
         :example="EXACT_LOCATION_EXAMPLE"
         :disabled="!!exactReason && !exactLocation"
         :disabled-reason="exactReason"
-        :recorded="recorded(state.exact_location)"
+        :recorded="recorded(exactRecord)"
       />
       <p v-if="!state.has_location" class="text-body-1 ms-10">
         Nothing is sent until the place in use has a location.

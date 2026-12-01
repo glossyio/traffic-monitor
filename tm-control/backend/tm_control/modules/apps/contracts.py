@@ -469,7 +469,7 @@ SHARING_IGNORED = "config.yml's sharing block has a value the device ignores. Sa
 SHARING_WORDS = {
     "none": "Not sharing.",
     "no_location": "Sharing data, with no location.",
-    "approximate": "Sharing data, with the location as the database stores it.",
+    "approximate": "Sharing data, with an approximate location.",
     "exact": "Sharing data and the exact location.",
 }
 

@@ -835,7 +835,7 @@ def test_errors_outrank_warnings(apps):
 NOTICE = "2026-11"
 OWN_HOST = "other.example.invalid"
 NOT_SHARING = "Not sharing."
-SHARING_DATA = "Sharing data, with the location as the database stores it."
+SHARING_APPROXIMATE = "Sharing data, with an approximate location."
 SHARING_NO_LOCATION = "Sharing data, with no location."
 SHARING_EXACT = "Sharing data and the exact location."
 PUBLIC_MAP = " The public map is on."
@@ -885,20 +885,21 @@ def test_sharing_check_when_the_upload_is_off_is_ok(apps):
 @pytest.mark.parametrize(
     "block, text",
     [
-        (None, SHARING_DATA),
-        ({}, SHARING_DATA),
+        (None, SHARING_APPROXIMATE),
+        ({}, SHARING_APPROXIMATE),
         ({"location": "exact"}, SHARING_EXACT),
+        ({"location": "approximate", "rounded_rows": False}, SHARING_APPROXIMATE),  # size 32: rows emptied, an area
         ({"location": "none", "rounded_rows": False}, SHARING_NO_LOCATION),
-        ({"public_map": True}, SHARING_DATA + PUBLIC_MAP),
+        ({"public_map": True}, SHARING_APPROXIMATE + PUBLIC_MAP),
         ({"location": "exact", "public_map": True}, SHARING_EXACT + PUBLIC_MAP),
         # the exact location counts only for the server the upload goes to
-        ({"location": "exact", "host": "tb.elsewhere.invalid", "target": "own"}, SHARING_DATA),
-        ({"location": "none", "rounded_rows": False, "host": "tb.elsewhere.invalid", "target": "own"}, SHARING_DATA),
+        ({"location": "exact", "host": "tb.elsewhere.invalid", "target": "own"}, SHARING_APPROXIMATE),
+        ({"location": "none", "rounded_rows": False, "host": "tb.elsewhere.invalid", "target": "own"}, SHARING_APPROXIMATE),
         ({"location": "exact", "host": "HTTPS://TB.EXAMPLE.INVALID/"}, SHARING_EXACT),  # normalised, not ignored
         # the map is on wherever the choice was made for the server the upload goes to, whoever runs it
-        ({"public_map": True, "target": "own"}, SHARING_DATA + PUBLIC_MAP),
-        ({"public_map": True, "host": "tb.elsewhere.invalid"}, SHARING_DATA),
-        ({"location": "exact", "public_map": True, "host": "tb.elsewhere.invalid", "target": "own"}, SHARING_DATA),
+        ({"public_map": True, "target": "own"}, SHARING_APPROXIMATE + PUBLIC_MAP),
+        ({"public_map": True, "host": "tb.elsewhere.invalid"}, SHARING_APPROXIMATE),
+        ({"location": "exact", "public_map": True, "host": "tb.elsewhere.invalid", "target": "own"}, SHARING_APPROXIMATE),
     ],
 )
 def test_sharing_check_says_what_is_shared(apps, block, text):
@@ -918,7 +919,7 @@ def test_sharing_check_does_not_call_the_exact_location_shared_over_http(apps, s
 
     apps.edit_config_yml(edit)
     check = sharing_check(apps)
-    assert (check.status, check.detail) == ("ok", SHARING_DATA + PUBLIC_MAP)
+    assert (check.status, check.detail) == ("ok", SHARING_APPROXIMATE + PUBLIC_MAP)
 
 
 def test_sharing_check_asks_for_a_review(apps, state):
@@ -936,7 +937,7 @@ def test_sharing_check_asks_for_a_review(apps, state):
     assert (check.status, check.detail, check.fix) == ("warn", REVIEW, REVIEW_LINK)
     Consents(state).set_review_needed(False)
     check = sharing_check(apps, state)
-    assert (check.status, check.detail, check.fix) == ("ok", SHARING_DATA, None)
+    assert (check.status, check.detail, check.fix) == ("ok", SHARING_APPROXIMATE, None)
 
 
 def test_sharing_check_notices_a_new_notice_version(apps, state):
@@ -948,7 +949,7 @@ def test_sharing_check_notices_a_new_notice_version(apps, state):
     assert (check.status, check.detail, check.fix) == ("warn", NOTICE_CHANGED, REVIEW_LINK)
     grant(state)  # the notice was read and the choices saved again
     check = sharing_check(apps, state)
-    assert (check.status, check.detail, check.fix) == ("ok", SHARING_DATA, None)
+    assert (check.status, check.detail, check.fix) == ("ok", SHARING_APPROXIMATE, None)
     # Controller ruling: clearing the review flag doesn't count as reading the notice, so a pre-consent unit keeps
     # warning until the choices are saved, and a unit's own server never does
     grant(state, version=PRE_CONSENT)
@@ -958,7 +959,7 @@ def test_sharing_check_notices_a_new_notice_version(apps, state):
     share_with(apps, OWN_HOST, notice_version=None)
     grant(state, OWN_HOST, "own-server")
     check = sharing_check(apps, state)
-    assert (check.status, check.detail, check.fix) == ("ok", SHARING_DATA, None)
+    assert (check.status, check.detail, check.fix) == ("ok", SHARING_APPROXIMATE, None)
 
 
 def test_sharing_check_says_no_one_has_read_the_notice_when_no_share_is_recorded(apps, state):

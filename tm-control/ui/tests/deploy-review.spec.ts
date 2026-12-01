@@ -33,6 +33,7 @@ function place(changes: Partial<SurveyOut>): SurveyOut {
     deployment_count: 2,
     imported: false,
     pictures: 0,
+    areas: [],
     ...changes,
   }
 }
@@ -60,7 +61,7 @@ const STATE: PlacesState = {
     { sensor_type: 'cameras', sensor_name: 'picam_h265', heading_deg: 0 },
     { sensor_type: 'radars', sensor_name: 'TM_RADAR_SERIAL_PORT_00', heading_deg: null },
   ],
-  sharing: 'none',
+  sharing: { kind: 'none', target: null, size: null },
   surveys: [IN_USE, USED],
   unassigned: null,
   reconcile: 'done',
@@ -173,11 +174,18 @@ describe('the deploy review', () => {
     expect(wrapper.text()).toContain('Counts from now on attach to the new deployment.')
   })
 
-  it('says what is shared: not sharing, data with a rounded location, or data and the exact location', () => {
-    const lines = (sharing: PlacesState['sharing']) =>
-      mountAlone(DeployReview, { place: USED, state: { ...STATE, sharing }, timeZones: LIST, timeZonesError: '' }).text()
+  it('says what is shared: not sharing, data with or without a location, or data and the exact location', () => {
+    const lines = (kind: PlacesState['sharing']['kind']) =>
+      mountAlone(DeployReview, {
+        place: USED,
+        state: { ...STATE, sharing: { kind, target: 'maintainer', size: kind === 'approximate' ? 8 : null } },
+        timeZones: LIST,
+        timeZonesError: '',
+      }).text()
     expect(lines('none')).toContain('Not sharing')
-    expect(lines('data')).toContain('Sharing: data, rounded location')
+    expect(lines('approximate')).toContain('Sharing: data, rounded location')
+    expect(lines('no_location')).toContain('Sharing: data')
+    expect(lines('no_location')).not.toContain('rounded location')
     const exact = lines('exact')
     expect(exact).toContain('Sharing: data and the exact location')
     expect(exact).not.toContain('rounded location')

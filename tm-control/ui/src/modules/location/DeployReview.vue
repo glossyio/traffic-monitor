@@ -81,10 +81,11 @@ const stored = computed(() => {
 
 const SHARING_LINES = {
   none: 'Not sharing',
-  data: 'Sharing: data, rounded location',
+  no_location: 'Sharing: data',
+  approximate: 'Sharing: data, rounded location',
   exact: 'Sharing: data and the exact location',
 }
-const sharingLine = SHARING_LINES[sharing]
+const sharingLine = SHARING_LINES[sharing.kind]
 
 // Whether the device keeps reference pictures at this place from now on: starts as the place's last choice, so a place
 // deployed again keeps none, or keeps them, knowingly

@@ -68,8 +68,9 @@ describe('the sharing form', () => {
       protocol: 'https',
       port: null,
       enabled: true,
-      exact_location: false,
-      public_map: 'none',
+      location: 'approximate',
+      size: 8,
+      public_map: false,
       notice_version: '1',
     })
     expect(wrapper.emitted('saved')?.[0]).toEqual([SHARING_ON])
@@ -110,7 +111,7 @@ describe('the sharing form', () => {
     const wrapper = mountForm({ ...SHARING_ON, notice_current: false })
     await field(wrapper, "I've read the notice").setValue(true)
     await click(wrapper, 'Save')
-    expect(body(api)).toMatchObject({ enabled: true, exact_location: false, notice_version: '1' })
+    expect(body(api)).toMatchObject({ enabled: true, location: 'approximate', notice_version: '1' })
   })
 
   it('never brings the notice box back ticked after it was hidden', async () => {
@@ -142,7 +143,7 @@ describe('the sharing form', () => {
     await field(wrapper, "I've read the notice").setValue(true)
     expect(button(wrapper, 'Save').attributes('disabled')).toBeUndefined()
     await click(wrapper, 'Save')
-    expect(body(api)).toMatchObject({ exact_location: true, notice_version: '1' })
+    expect(body(api)).toMatchObject({ location: 'exact', notice_version: '1' })
   })
 
   it('sends no notice version for an offered box left unticked', async () => {
@@ -166,12 +167,12 @@ describe('the sharing form', () => {
     const wrapper = mountForm({
       ...SHARING_ON,
       notice_current: false,
-      exact_location: { granted: true, at: '2026-11-02T12:00:00+00:00', notice_version: '1' },
+      location: { location: 'exact', size: 8, recorded: true, at: '2026-11-02T12:00:00+00:00', notice_version: '1' },
     })
     await field(wrapper, 'Share the exact location').setValue(false)
     expect(button(wrapper, 'Save').attributes('disabled')).toBeUndefined()
     await click(wrapper, 'Save')
-    expect(body(api)).toMatchObject({ enabled: true, exact_location: false, notice_version: null })
+    expect(body(api)).toMatchObject({ enabled: true, location: 'approximate', notice_version: null })
   })
 
   it('names the token\'s Save so it is not taken for the form\'s', () => {
@@ -183,7 +184,7 @@ describe('the sharing form', () => {
   it('keeps "On since" for Share data after the server is changed, and drops it for the other choices', async () => {
     const wrapper = mountForm({
       ...SHARING_ON,
-      exact_location: { granted: true, at: new Date(Date.now() - 3 * 86_400_000).toISOString(), notice_version: '1' },
+      location: { location: 'exact', size: 8, recorded: true, at: new Date(Date.now() - 3 * 86_400_000).toISOString(), notice_version: '1' },
       share_data: { granted: true, at: new Date(Date.now() - 5 * 86_400_000).toISOString(), notice_version: '1' },
     })
     expect(wrapper.text()).toContain('On since 3 days ago')
@@ -315,8 +316,9 @@ describe('the sharing form', () => {
       protocol: 'https',
       port: 8443,
       enabled: true,
-      exact_location: false,
-      public_map: 'none',
+      location: 'approximate',
+      size: 8,
+      public_map: false,
       notice_version: null,
     })
   })
@@ -325,7 +327,7 @@ describe('the sharing form', () => {
     const api = fakeApi({ [PUT]: json(200, SHARING_ON) })
     const wrapper = mountForm({
       ...SHARING_ON,
-      exact_location: { granted: true, at: '2026-11-02T12:00:00+00:00', notice_version: '1' },
+      location: { location: 'exact', size: 8, recorded: true, at: '2026-11-02T12:00:00+00:00', notice_version: '1' },
     })
     expect(checked(wrapper, 'Share the exact location')).toBe(true)
     await field(wrapper, 'Your own ThingsBoard server').setValue()
@@ -337,29 +339,44 @@ describe('the sharing form', () => {
     expect(api.sent.filter((r) => r.method === 'PUT')).toHaveLength(0)
 
     await clickInDialog('Change the server')
-    expect(body(api)).toMatchObject({ target: 'own', host: OWN, enabled: true, exact_location: false, public_map: 'none' })
+    expect(body(api)).toMatchObject({ target: 'own', host: OWN, enabled: true, location: 'approximate', public_map: false })
   })
 
   it('does not ask when no server changes', async () => {
     const api = fakeApi({ [PUT]: json(200, SHARING_ON) })
     const wrapper = mountForm({
       ...SHARING_ON,
-      exact_location: { granted: true, at: '2026-11-02T12:00:00+00:00', notice_version: '1' },
+      location: { location: 'exact', size: 8, recorded: true, at: '2026-11-02T12:00:00+00:00', notice_version: '1' },
     })
     await click(wrapper, 'Save')
     expect(dialogText()).toBe('')
-    expect(body(api)).toMatchObject({ exact_location: true })
+    expect(body(api)).toMatchObject({ location: 'exact' })
+  })
+
+  it('keeps a level it has no box for when it saves, and starts a new server at the database size', async () => {
+    const api = fakeApi({ [PUT]: json(200, SHARING_ON) })
+    const wrapper = mountForm({
+      ...SHARING_ON,
+      location: { location: 'approximate', size: 2, recorded: true, at: '2026-11-02T12:00:00+00:00', notice_version: '1' },
+    })
+    await click(wrapper, 'Save')
+    expect(body(api)).toMatchObject({ location: 'approximate', size: 2 })
+
+    await field(wrapper, 'Your own ThingsBoard server').setValue()
+    await typeInto(field(wrapper, 'Host').element, OWN)
+    await click(wrapper, 'Save')
+    expect(body(api)).toMatchObject({ target: 'own', location: 'approximate', size: 8 })
   })
 
   it('withdraws by unticking and saving', async () => {
     const api = fakeApi({ [PUT]: json(200, SHARING_ON) })
     const wrapper = mountForm({
       ...SHARING_ON,
-      exact_location: { granted: true, at: '2026-11-02T12:00:00+00:00', notice_version: '1' },
+      location: { location: 'exact', size: 8, recorded: true, at: '2026-11-02T12:00:00+00:00', notice_version: '1' },
     })
     await field(wrapper, 'Share the exact location').setValue(false)
     await click(wrapper, 'Save')
-    expect(body(api)).toMatchObject({ enabled: true, exact_location: false, notice_version: null })
+    expect(body(api)).toMatchObject({ enabled: true, location: 'approximate', notice_version: null })
   })
 
   it('withdraws the exact location and the map when Share data is unticked', async () => {
@@ -367,13 +384,13 @@ describe('the sharing form', () => {
     const wrapper = mountForm({
       ...SHARING_ON,
       public_map_live: true,
-      exact_location: { granted: true, at: '2026-11-02T12:00:00+00:00', notice_version: '1' },
+      location: { location: 'exact', size: 8, recorded: true, at: '2026-11-02T12:00:00+00:00', notice_version: '1' },
       public_map: { granted: true, at: '2026-11-02T12:00:00+00:00', notice_version: '1' },
     })
     await field(wrapper, 'Share data').setValue(false)
     expect(checked(wrapper, 'Share the exact location')).toBe(false)
     await click(wrapper, 'Save')
-    expect(body(api)).toMatchObject({ enabled: false, exact_location: false, public_map: 'none' })
+    expect(body(api)).toMatchObject({ enabled: false, location: 'approximate', public_map: false })
   })
 
   it('says since when a choice is on', () => {

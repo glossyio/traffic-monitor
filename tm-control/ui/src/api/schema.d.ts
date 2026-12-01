@@ -2468,6 +2468,29 @@ export interface components {
             reason?: string | null;
         };
         /**
+         * LocationOut
+         * @description The location the server receives, as the form shows it. With none in force it is an approximate location at
+         *     the database's own size, not recorded.
+         */
+        LocationOut: {
+            /**
+             * Location
+             * @enum {string}
+             */
+            location: "none" | "approximate" | "exact";
+            /**
+             * Size
+             * @enum {integer}
+             */
+            size: 1 | 2 | 4 | 8 | 32;
+            /** Recorded */
+            recorded: boolean;
+            /** At */
+            at: string | null;
+            /** Notice Version */
+            notice_version: string | null;
+        };
+        /**
          * MapSources
          * @description Where the browser gets the map; null is off (the install's setting is empty or not https).
          */
@@ -2827,11 +2850,7 @@ export interface components {
             in_use: string | null;
             /** Sensors */
             sensors: components["schemas"]["SensorHeading"][];
-            /**
-             * Sharing
-             * @enum {string}
-             */
-            sharing: "none" | "data" | "exact";
+            sharing: components["schemas"]["SharingSummary"];
             /** Surveys */
             surveys: components["schemas"]["SurveyOut"][];
             unassigned: components["schemas"]["Unassigned"] | null;
@@ -3254,13 +3273,19 @@ export interface components {
             port?: number | null;
             /** Enabled */
             enabled: boolean;
-            /** Exact Location */
-            exact_location: boolean;
             /**
-             * Public Map
+             * Location
              * @enum {string}
              */
-            public_map: "none" | "rounded_point";
+            location: "none" | "approximate" | "exact";
+            /**
+             * Size
+             * @default 8
+             * @enum {integer}
+             */
+            size: 1 | 2 | 4 | 8 | 32;
+            /** Public Map */
+            public_map: boolean;
             /** Notice Version */
             notice_version?: string | null;
         };
@@ -3283,7 +3308,7 @@ export interface components {
             maintainer_host: string;
             token: components["schemas"]["SecretState"] | null;
             share_data: components["schemas"]["ConsentOut"];
-            exact_location: components["schemas"]["ConsentOut"];
+            location: components["schemas"]["LocationOut"];
             public_map: components["schemas"]["ConsentOut"];
             /** Public Map Live */
             public_map_live: boolean;
@@ -3299,6 +3324,21 @@ export interface components {
             writable: boolean;
             server: components["schemas"]["ServerStatus"];
             download: components["schemas"]["DownloadFacts"] | null;
+        };
+        /**
+         * SharingSummary
+         * @description What the upload sends of the location, read as the gate reads config.yml (NodeRedConfig.sharing).
+         */
+        SharingSummary: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "none" | "no_location" | "approximate" | "exact";
+            /** Target */
+            target: ("maintainer" | "own") | null;
+            /** Size */
+            size: (1 | 2 | 4 | 8 | 32) | null;
         };
         /** Side */
         Side: {
@@ -3415,6 +3455,8 @@ export interface components {
             imported: boolean;
             /** Pictures */
             pictures: number;
+            /** Areas */
+            areas: components["schemas"]["AreaSize"][];
         };
         /** SystemInfo */
         SystemInfo: {

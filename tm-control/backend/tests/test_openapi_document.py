@@ -35,6 +35,21 @@ def test_sharing_paths_are_declared_with_their_answers(settings):
             assert "$ref" in str(responses[status]["content"]["application/json"]["schema"]), (path, method)
 
 
+def test_the_sharing_body_asks_for_a_location_and_not_the_old_exact_box(settings):
+    schemas = create_app(settings).openapi()["components"]["schemas"]
+    body = schemas["SharingIn"]
+    assert "location" in body["properties"] and "size" in body["properties"]
+    assert "exact_location" not in body["properties"]
+    assert "location" in body["required"] and "size" not in body["required"]
+    assert body["properties"]["public_map"]["type"] == "boolean"
+    state = schemas["SharingState"]["properties"]
+    assert "location" in state and "exact_location" not in state
+    assert "areas" in schemas["SurveyOut"]["properties"]
+    assert schemas["SurveyOut"]["properties"]["areas"]["items"]["$ref"].endswith("/AreaSize")
+    summary = schemas["SharingSummary"]
+    assert summary["properties"]["kind"]["enum"] == ["none", "no_location", "approximate", "exact"]
+
+
 def test_the_copy_is_asked_of_the_sharing_page_only(settings):
     paths = create_app(settings).openapi()["paths"]
     assert "/api/v1/surveys/database-copy" not in paths

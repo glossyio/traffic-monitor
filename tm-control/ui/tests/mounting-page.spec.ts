@@ -32,6 +32,7 @@ const IN_USE: SurveyOut = {
   deployment_count: 2,
   imported: false,
   pictures: 0,
+  areas: [],
   timezone: null,
   keep_pictures: false,
 }
@@ -42,7 +43,7 @@ const PLACES: PlacesState = {
     { sensor_type: 'cameras', sensor_name: 'picam_h265', heading_deg: 40 },
     { sensor_type: 'radars', sensor_name: 'TM_RADAR_SERIAL_PORT_00', heading_deg: 40 },
   ],
-  sharing: 'none',
+  sharing: { kind: 'none', target: null, size: null },
   surveys: [IN_USE],
   unassigned: null,
   reconcile: 'done',

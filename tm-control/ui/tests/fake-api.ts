@@ -403,6 +403,14 @@ export function joinState(changes: Partial<JoinState>): JoinState {
 // server it could upload to. An admin sees the token's state; a viewer's `token` is null (see viewerSharing).
 export type SharingState = components['schemas']['SharingState']
 export const SHARING_NONE = { granted: false, at: null, notice_version: null }
+// The location the server receives with no choice in force: an approximate location at the database's own size
+export const LOCATION_DEFAULT: SharingState['location'] = {
+  location: 'approximate',
+  size: 8,
+  recorded: false,
+  at: null,
+  notice_version: null,
+}
 export const SHARING_STATE: SharingState = {
   enabled: false,
   target: null,
@@ -418,7 +426,7 @@ export const SHARING_STATE: SharingState = {
     restarts: ['node-red-tm.service'],
   },
   share_data: SHARING_NONE,
-  exact_location: SHARING_NONE,
+  location: LOCATION_DEFAULT,
   public_map: SHARING_NONE,
   public_map_live: false,
   notice_version: '1',

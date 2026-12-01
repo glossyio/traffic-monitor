@@ -35,6 +35,7 @@ function place(changes: Partial<SurveyOut>): SurveyOut {
     deployment_count: 0,
     imported: false,
     pictures: 0,
+    areas: [],
     ...changes,
   }
 }
@@ -80,7 +81,7 @@ const PLACES: PlacesState = {
     { sensor_type: 'cameras', sensor_name: 'picam_h265', heading_deg: 0 },
     { sensor_type: 'radars', sensor_name: 'TM_RADAR_SERIAL_PORT_00', heading_deg: null },
   ],
-  sharing: 'none',
+  sharing: { kind: 'none', target: null, size: null },
   surveys: [IN_USE, PLANNED, USED],
   unassigned: null,
   reconcile: 'done',
@@ -158,8 +159,8 @@ describe('the Location page', () => {
   })
 
   it('says what is shared on the place in use: nothing, data, or data and the exact location', async () => {
-    const sharing = async (state: PlacesState['sharing']) => {
-      signedIn(ADMIN, { [SURVEYS]: { ...PLACES, sharing: state } })
+    const sharing = async (kind: PlacesState['sharing']['kind']) => {
+      signedIn(ADMIN, { [SURVEYS]: { ...PLACES, sharing: { kind, target: 'maintainer', size: null } } })
       const { wrapper } = await mountApp('/location')
       const line = wrapper.find('.v-card').findAll('.text-body-2').find((d) => d.text() === 'Sharing')
       const value = line?.element.nextElementSibling?.textContent?.trim()
@@ -167,7 +168,8 @@ describe('the Location page', () => {
       return value
     }
     expect(await sharing('none')).toBe('Not sharing')
-    expect(await sharing('data')).toBe('Sharing: data')
+    expect(await sharing('approximate')).toBe('Sharing: data')
+    expect(await sharing('no_location')).toBe('Sharing: data')
     expect(await sharing('exact')).toBe('Sharing: data and the exact location')
   })
 

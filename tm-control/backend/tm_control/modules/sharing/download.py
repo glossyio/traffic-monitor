@@ -21,6 +21,7 @@ from pydantic import BaseModel, BeforeValidator
 from tm_control.adapters.nodered import NodeRedError
 from tm_control.core.auth import DOWNLOAD_PATH, DOWNLOAD_TOKEN, User
 from tm_control.core.errors import ApiError
+from tm_control.modules.location.areas import AreaSize, Size
 from tm_control.modules.location.places import Places, Survey
 from tm_control.modules.location.router import NODERED_MESSAGES
 from tm_control.modules.location.square import SIZES, across_m, area
@@ -31,7 +32,6 @@ EXACT_TABLE = "survey_exact_location"
 PREVIEW_PLACES = 3  # how many places the preview shows rows for
 
 Location = Literal["none", "approximate", "exact"]
-Size = Literal[1, 2, 4, 8, 32]
 
 
 def _one_of_the_sizes(value):
@@ -54,13 +54,6 @@ def _not_a_boolean_or_a_fraction(value):
 QuerySize = Annotated[Size, BeforeValidator(_one_of_the_sizes)]  # Size, from a query string
 BodySize = Annotated[Size, BeforeValidator(_not_a_boolean_or_a_fraction)]  # Size, from a body
 DEFAULT_SIZE = 8  # the size the database's own rounding names, which the card starts at
-
-
-class AreaSize(BaseModel):
-    size: Size
-    # The diameter of the circle that holds the square of that size (twice its radius_m), in whole metres, at the
-    # card's latitude
-    across_m: int
 
 
 class DownloadFacts(BaseModel):

@@ -64,15 +64,21 @@ describe('the Sharing page', () => {
     expect(fact(data, 'Location sent')).toBe('As the database stores it')
     data.unmount()
 
-    const exact = { granted: true, at: '2026-11-02T12:00:00+00:00', notice_version: '1' }
-    signedIn(VIEWER, { [SHARING]: { ...FOR_VIEWER, exact_location: exact } })
+    const exact = {
+      location: 'exact' as const,
+      size: 8 as const,
+      recorded: true,
+      at: '2026-11-02T12:00:00+00:00',
+      notice_version: '1',
+    }
+    signedIn(VIEWER, { [SHARING]: { ...FOR_VIEWER, location: exact } })
     const both = (await mountApp('/sharing')).wrapper
     expect(fact(both, 'Sharing')).toBe('Data and the exact location')
     expect(fact(both, 'Location sent')).toBe('Exact')
     both.unmount()
 
     // a server reached over http gets no exact location, whatever was chosen, so the summary doesn't say so
-    signedIn(VIEWER, { [SHARING]: { ...FOR_VIEWER, exact_location: exact, protocol: 'http' } })
+    signedIn(VIEWER, { [SHARING]: { ...FOR_VIEWER, location: exact, protocol: 'http' } })
     const plain = (await mountApp('/sharing')).wrapper
     expect(fact(plain, 'Sharing')).toBe('Data')
     expect(fact(plain, 'Location sent')).toBe('As the database stores it')
