@@ -15,6 +15,9 @@
   page would otherwise show the old one; and `close`. A failed deploy that saved nothing, other than a 409, asks for
   nothing.
 
+  The box for reference pictures comes after what is shared, because this is the one step that says what will be
+  recorded from now on. It starts at the place's last choice (`keep_pictures`), and Deploy sends it either way.
+
   The place's time zone is TimeZonePick's, after the sensors. When it differs from the place's as last saved, Deploy
   saves it first (PUT /surveys/{id}/timezone) and deploys only after that answers: a refusal shows in the review's
   alert and deploys nothing, and a retried deploy doesn't save it again. A place with none gets the clock's here, and
@@ -83,6 +86,10 @@ const SHARING_LINES = {
 }
 const sharingLine = SHARING_LINES[sharing]
 
+// Whether the device keeps reference pictures at this place from now on: starts as the place's last choice, so a place
+// deployed again keeps none, or keeps them, knowingly
+const keepPictures = ref(props.place.keep_pictures)
+
 const deploying = ref(false)
 const error = ref('')
 const result = ref<DeployOut | null>(null)
@@ -117,7 +124,7 @@ async function deploy() {
     }
     const { data } = await api.POST('/api/v1/surveys/{survey_id}/deploy', {
       params: { path: { survey_id: props.place.id } },
-      body: { headings: chosen.value },
+      body: { headings: chosen.value, keep_pictures: keepPictures.value },
     })
     result.value = data as DeployOut
     emit('deployed')
@@ -197,6 +204,21 @@ async function copy(id: string) {
         </p>
         <p v-else class="text-body-1">Nothing stored in the database</p>
         <p class="text-body-1">{{ sharingLine }}</p>
+        <v-checkbox
+          v-model="keepPictures"
+          label="Keep reference pictures at this place"
+          color="primary"
+          hide-details
+          :disabled="deploying"
+        />
+        <p class="text-body-2 text-secondary">
+          About 10 minutes after you deploy, and after a camera's mounting or its setup in Frigate changes, the device
+          takes a picture of each camera's view and keeps it on its card. It waits until Frigate tracks nobody in view,
+          and takes it again in daylight.
+        </p>
+        <p class="text-body-2 text-secondary mt-2">
+          The pictures show your street. They stay on the device until you delete them.
+        </p>
         <p class="text-body-1 mt-4">Counts from now on attach to the new deployment.</p>
 
         <div v-if="deploying" role="status" class="mt-6">

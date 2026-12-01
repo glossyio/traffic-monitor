@@ -30,5 +30,14 @@ location = /_auth_admin {
 # A 401 from the check: tm-control said where to go (/setup, /welcome, /waiting, /admin-only for a viewer's page load on an admin app, or /login?next=...)
 location @tm_login { return 302 $tm_redirect; }
 # tm-control isn't answering; the page says how to start it again. ssi fills in the address the browser used,
-# so its Cockpit link works whether the browser came by name or by IP address
-location = /unavailable.html { internal; root /usr/share/nginx/html; ssi on; }
+# so its Cockpit link works whether the browser came by name or by IP address. While an update switches, tm-control
+# is down on purpose and starts again by itself, so the page says that instead: $tm_switching is 1 when the update's
+# resume marker exists (it exists from just before the switch stops anything until the run ends). Only the file's
+# existence is read, never its content.
+location = /unavailable.html {
+    internal;
+    root /usr/share/nginx/html;
+    ssi on;
+    set $tm_switching 0;
+    if (-f {{ tmsetup_update_dir }}/resume.json) { set $tm_switching 1; }
+}

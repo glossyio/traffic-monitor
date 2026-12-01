@@ -1,8 +1,8 @@
 // The words and addresses of a stored reference picture: where its two frames are, why it was taken, what it was
 // marked with, and the note on the first picture after a restart.
 import { describe, expect, it } from 'vitest'
-import { markLine, reasonWords, restartNote, storedUrl } from '../src/modules/location/pictures'
-import { pictureOut } from './fake-api'
+import { markLine, reasonWords, restartNote, storedUrl, waitingLine } from '../src/modules/location/pictures'
+import { pictureOut, waitingOut } from './fake-api'
 
 describe('stored pictures', () => {
   it("addresses each frame on the device by the picture's id", () => {
@@ -44,5 +44,17 @@ describe('stored pictures', () => {
         markLine(pictureOut({ mark, after_restart: false })),
       )
     }
+  })
+
+  it('says what each waiting take is waiting for, by the camera it is for', () => {
+    const line = (state: Parameters<typeof waitingLine>[0]['state']) =>
+      waitingLine(waitingOut({ camera: 'camera_1_3fa9c2', state }))
+    expect(line('waiting')).toBe('A picture of camera_1_3fa9c2 is due about 10 minutes after the last change.')
+    expect(line('person')).toBe('Someone was in view of camera_1_3fa9c2. The device tries again every 5 minutes.')
+    expect(line('no_picture')).toBe('camera_1_3fa9c2 gave no picture. The device tries again every 5 minutes, for a day.')
+    expect(line('daylight')).toBe("camera_1_3fa9c2's picture will be taken again between 10:00 and 14:00.")
+    expect(line('gave_up')).toBe(
+      'The device stopped trying for a picture of camera_1_3fa9c2. Change something, or take one yourself.',
+    )
   })
 })

@@ -6,6 +6,8 @@ description: How a device installs a new version without anyone at a keyboard: t
 
 `tm-update` installs the version it ships with onto the device it runs on. It runs as root with no terminal, and it keeps the old version running while it downloads and builds everything the new one needs. An administrator starts an update from the **Software update** page of the control app. The page asks GitHub what a channel offers, and when the administrator confirms, the control app starts the update job, a small root program that fetches that version, checks it, and hands over to the version's own `tm-update`. This page covers the whole chain: the job, what `tm-update` does, what both leave on a device, and the files a later version must keep reading. The page and the API behind it are described in [tm-control](tm-control.md#the-update-module).
 
+The person running a device reads [Update the software](../build-your-own-device-diy/update.md) instead.
+
 The command is [`script/tm-update`](https://github.com/glossyio/traffic-monitor/blob/main/script/tm-update), and its code is the [`tm_update` package](https://github.com/glossyio/traffic-monitor/tree/main/script/tm_update) beside it. The package imports only Python's standard library, because the device runs it with `/usr/bin/python3 -EP` before anything of the new version is installed. It never opens `tmdb.sqlite`, and it opens the control app's database only read-only, to copy it into the restore point.
 
 `tm-update` doesn't go through `tmsetup.sh`. It runs the same Ansible role itself, from the new version's own tree, with a variables file it writes. The `tmsetup_update_mode` variable switches the role into update mode. The two share one lock, so an install and an update never run at once.
@@ -102,15 +104,72 @@ Two units start the chain, both made by the installer's control app tag, and bot
 
 The launcher reads the marker and uses it only when it is usable: the contract is the number 1, the tree is exactly `/var/lib/traffic-monitor/src/<40-hex commit>` and holds `script/tm-update`, and the hand-over is a file under `/var/lib/traffic-monitor/update/work/`. A usable marker makes the launcher become that tree's `tm-update resume --handover <file>`, whose exit status is the unit's. Any other marker is renamed to `resume.json.unusable` (an older one is replaced), the control app, the pod, and the revproxy are started again, and the exit status is 2. The launcher never prints the marker. With no marker it prints one line and exits 0.
 
+nginx also reads the marker, so that the pages the control app can't answer say that an update is under way. The revproxy's unit mounts the update folder read-only, from and to the same path, and nginx tests only whether `resume.json` exists there; it never reads the file. The installer makes the folder before the revproxy's unit starts, because Podman can't start a container whose mount source is missing, so a device that has never run an update has the folder too. The unit also makes the folder again before each start, so a folder that was removed by hand doesn't keep the revproxy from starting. Two things use the test:
+
+* `/update-switching` answers 204 while the marker exists and 404 otherwise, in both cases with no body. It needs no login, because the control app that would check one is stopped during the switch. It tells anyone on the network that a switch is under way, and nothing else.
+* The rescue page, which nginx serves when the control app doesn't answer, says that the Traffic Monitor is updating and that it stops answering for a few minutes, and reloads itself every 30 seconds. It also says what to do if the page is still there after an hour: open Cockpit and restart the device, which finishes the update, because a restart starts `tm-update-resume.service`. That sentence is always there; the page has no timer. While a switch is under way the page doesn't tell anyone to start the control app. Without a marker it is the page it was before.
+
+The control app's own "isn't answering" page asks `/update-switching` once, when it can't load the session. On a 204 it says the device is updating, hides the error and **Try again**, and asks for the session again every 10 seconds. When the session answers, it reloads the page, so the browser has the new version's page and not the one it loaded before the switch.
+
 While either unit is active, the installer stops at its first step and says that an update from the control app is running, because two installers would undo each other. A run from another computer connects first and is stopped by the role's first task; a local run is stopped even earlier, by the run lock. An update's own run of the installer isn't refused.
 
 ## What Check sends to GitHub
 
-The control app asks GitHub only when an administrator presses **Check for updates**, and no more than once a minute. It sends requests to `api.github.com` over https, to one repository, `update.repo` in the manifest. The address holds that repository's name and, for the comparison, the installed commit's id. The device's public address reaches GitHub as it does with any request. Besides the address, each request carries a `User-Agent` that names the program (`traffic-monitor-update`), the GitHub API version it was written for, and, when it asks again for something GitHub answered before, the `ETag` of that answer, so GitHub can reply that nothing changed. The control app sends no cookie, token, device name, serial number, or location, and it follows no redirect, and it uses no proxy from the environment. An answer over 1 MiB is refused.
+The control app asks GitHub only when an administrator presses **Check for updates**, and no more than once a minute. It sends requests to `api.github.com` over https, to one repository, `update.repo` in the manifest. The address holds that repository's name and, for the comparison, the installed commit's id. The device's public address reaches GitHub as it does with any request. Besides the address, each request carries a `User-Agent` that names the program (`traffic-monitor-update`), the GitHub API version it was written for, and, when it asks again for something GitHub answered before, the `ETag` of that answer, so GitHub can reply that nothing changed. The control app sends no cookie, token, device name, serial number, or location, and it follows no redirect, and it uses no proxy from the environment. An answer over 1 MiB is refused. Nothing is sent before an administrator presses **Check for updates**.
 
 Check asks for the channel's newest version (the latest release for `stable`, the `dev` branch for `development`) and how it stands to the installed commit. When GitHub doesn't know the installed commit, for example a tree built by hand, `stable` falls back to comparing versions, and `development` can't tell, so it offers nothing.
 
+When the offer is ahead of the installed version, Check also gathers what the update brings:
+
+* **Stable:** the release's notes are the `body` of the latest-release answer that Check already asked for, so it asks nothing more. The control app keeps the first 20,000 characters.
+* **Development:** it asks for the commits that lead to the offered commit, `/repos/<repo>/commits?sha=<the offered commit's id>&per_page=100&page=<n>`, newest first. It reads page 1, and pages 2 and 3 only while the installed commit hasn't turned up and the page was full. It stops at the installed commit, which isn't listed. From each commit whose message begins with the line GitHub writes for a merged pull request (`Merge pull request #<number> from <branch>`), it keeps the number and the first line of the message that follows, cut to 200 characters. It lists at most 100. The page says when older changes aren't listed, which is the case when the installed commit wasn't reached. A device whose installed commit isn't a full commit id asks for no commits. A page that GitHub refuses or doesn't answer ends the list at what was read.
+
+These requests go to the same host, with the same headers, timeout, and size cap as the others. A page of 100 commits is about 400 KB, which fits under the cap. A 429, or a 403 that carries `retry-after` or says no requests remain, is a rate limit, and the page tells the administrator how long to wait.
+
 The page's check and the job's checks use the same rules, but they look at different copies of the history. GitHub compares the installed commit with any commit it holds, and the job's mirror holds only `main`, `dev`, and the release tags. A device whose installed commit is on none of them, such as one built from a feature branch, can be offered an update that the job then refuses as `not_forward`, or on `stable` judges by version.
+
+## Who decides what a device installs
+
+On **Stable**, a device installs the commit that the tag of the repository's latest release names. The job refuses it unless that tag is in the job's own fetch, names that commit, and the commit is on `main`. On **Development**, a device installs the head of `dev` as Check saw it, and the job refuses a commit that isn't on `dev`. Nothing is signed. The rules of the repository on GitHub are what stand between a contributor's account and the code a device runs as root.
+
+Whoever can merge to `dev` decides what a device on Development runs, and whoever can publish a release on a tag on `main` decides it for Stable. The rules that GitHub enforces:
+
+| What | The rule |
+|---|---|
+| `main` | Changes come by pull request with an approval, and its history can't be rewritten. A maintainer moves it forward at a release. |
+| `dev` | Changes come by pull request, the three required checks must pass, and the branch can't be rewritten or deleted. |
+| Release tags | Only maintainers can create, move, or delete a tag. |
+
+The repository's [rules page](https://github.com/glossyio/traffic-monitor/rules) shows what is in force, and the release steps in [Releasing](https://github.com/glossyio/traffic-monitor/blob/dev/CONTRIBUTING.md#releasing) include a look at it before every release.
+
+## The checks before a start
+
+The page lists what stands in the way of an update, beside the button that would start it. `GET /update` returns the list as `checks`, and **Update**, **Try again**, and **Finish the update** are disabled while a row that stops a start is there (`can_start`, and `can_retry` for the other two). The rows come from `modules/update/checks.py`, in this order. Only the rows that apply are listed:
+
+| Row | Stops a start | Where the fact comes from |
+|---|---|---|
+| Update source | Yes | The manifest has no usable `update.repo`, so the device doesn't know where to look. |
+| Plate Recognizer add-on | Yes | The manifest says the add-on is installed. An update doesn't rebuild it. |
+| Update running | Yes | The run's status is `running`. The list ends here, and nothing else is probed. |
+| Update cut off | Yes, except for finishing that run | The run's status is `cut_off`: a switch began and was cut off. **Finish the update** is that run's own start, so this row doesn't count against it. |
+| Internet | No: a warning | NetworkManager's connectivity answer. Anything but full is a warning, and an answer that can't be read is unknown. |
+| Free storage | Yes | The free space where the update works (the update folder, or `/` while it doesn't exist) against 8 GB plus 1.2 times the size of `tmdb.sqlite`, read from the file's size and never from the file. |
+| Power | No: a warning | The Status page's power row, with a problem shown as a warning. |
+| Clock | Yes, for a date before 2026 | The Date and time page's row. GitHub's certificate can't be checked with a clock that far off. A missing time source is a warning. |
+| Restart waiting | Yes | `/var/run/reboot-required` exists. |
+| Installed files changed | No: a warning | The manifest's `git.modified`. An update replaces those files. |
+
+The page repeats two of `tm-update`'s rules, the space sum and the restart flag, because it can't import the installer's code. `script/tests/test_update_check_rules.py` ties them. The rows are the page's own: the update job and `tm-update` check again when a run starts, and their [reason codes](#the-reason-codes) decide. A row that is clear doesn't promise that the run will start.
+
+The Status page has one row about an update, `update.run` in the group `update`. It reads the run only. It is `ok` with no update or while one runs, and an error for a cut-off run, whose fix links to the page.
+
+## History
+
+The control app keeps what became of each update in its own database, `state.sqlite` (the `update_runs` table). A row holds the run's id, its channel, the version and commit it moved from and to, the tag, how it ended (`ok`, `failed`, `interrupted`, `cut_off`, or `refused`), the reason code and the stage, when it started and ended, and the name of its restore point's folder. It holds no path, no line of a log, and nothing a person typed.
+
+The control app writes a row when a request first sees a run that has stopped: a page load, a check, or a start. A row that is already there with the same status is left alone, so a poll writes nothing. A run seen cut off and later finished updates its row. A start that the job turned away (`refused`, with the reason `busy` or `error`) gets a row too, with its target and no stages. A database that can't be written is logged by the kind of error, never fails a request, and gets the row at the next request that can write it.
+
+The newest 50 rows are kept, and `GET /update` sends the newest 20. The history starts with the version that created the table: earlier runs aren't in it. The diagnostics list the 50 kept, one line each, after the update's state.
 
 ## The commands
 
@@ -251,14 +310,14 @@ The update's files are under `/var/lib/traffic-monitor/`. Paths come from one `P
 | `update/lock` | The lock `tm-update` and `tmsetup.sh` both take with `flock`. | Always |
 | `update/state.json` | The [state file](#the-state-file) (mode 0644). | Until the next run replaces it |
 | `update/log/<run>.log` | One run's log (mode 0640, root and the code group). | The ten newest |
-| `update/work/<run>/` | The run's work folder: `handover.json` when the job made it, `vars.json`, `facts.json`, `stage/` (the downloads), `build/` (a folder for each image), `check-venv/`, `reason`, and the installer's restart flag. | Removed after the run has ended |
+| `update/work/<run>/` | The run's work folder: `handover.json` when the job made it, `vars.json`, `facts.json`, `stage/` (the downloads), `build/` (a folder for each image), `check-venv/`, `reason`, and the installer's restart flag. | Emptied but for the hand-over just before the run's end is written, and removed after the run has ended |
 | `update/resume.json` | The [resume marker](#the-resume-marker). | From just before the switch stops anything, until the run ends |
 | `restore/<time>-<commit>/` | A [restore point](#the-restore-point), named for the UTC time (`YYYYMMDDTHHMMSSZ`) and the first 7 characters of the old commit. Mode 0700, root. | The two newest |
 | `src/repo.git` | [The mirror](#the-mirror). | Always |
-| `src/<commit>/` | A version's source tree. The update job makes it, or the caller by hand. | The running version and the one before it |
+| `src/<commit>/` | A version's source tree. The update job makes it, or the caller by hand, as `src/<commit>.partial` first and renames it. | The running version and the one before it |
 | `venv/ansible-<12 characters>/` | The Ansible environment of a tree, named for the first 12 characters of the SHA-256 of its `script/requirements.lock`. | The one the running tree's lock names |
 
-At the start of every `run`, `tm-update` first stops `tm-update.slice`, so a dead run's builds can't go on beside the new one. It then removes what that run left behind: other runs' work folders and any throwaway image tag.
+At the start of every `run`, `tm-update` first stops `tm-update.slice`, so a dead run's builds can't go on beside the new one. It then removes what that run left behind: other runs' work folders, any `src/<40 characters>.partial` entry, and any throwaway image tag. The job unpacks a tree into a `.partial` name under the run lock and renames it before it hands over, so an entry with that name at this point belongs to a run that died.
 
 ## The contract
 
@@ -354,7 +413,9 @@ The clean-up runs after a healthy switch, and the update is already done by then
 5. Give the slice its low weights again (a restart drops them), then build each image once more from the staged folders to check that every step still comes from the cache. A miss rebuilds the image then, while the internet is probably there, and not at the next boot. The log notes it as `cache_rebuilt:<name>`.
 6. Remove source trees but the running one and the one it replaced (none at all when the manifest already named the new commit before the run, as it does after a switch that failed late, because then it can't tell which tree came before), Ansible environments but the one the tree's lock names, and all but the ten newest run logs. The current run's log counts as one of the ten.
 
-The run's state is then set to `ok`, the resume marker is removed, and last of all the work folder is removed, still under the lock. A restart before that leaves the folder for the next run to clear.
+The work folder is the largest thing left, hundreds of MB on a card. So that its removal doesn't hold up the run's end, the clean-up empties it first, all but the hand-over, which `resume` needs while the marker is there (`facts.json` goes first, so that a clean-up carried on after a cut-off doesn't build the images from a half-removed folder). An entry that can't be removed is logged and left for the last step. The run's state is then set to `ok`, the resume marker is removed, and last of all what is left, one small file and the folder, is removed, still under the lock. A restart before that leaves them for the next run to clear.
+
+The order matters to the control app. When the end was written first and the removal came after, the unit stayed active over a state file that said `ok` for as long as the removal took, and the page showed a running update with no stages. Now the end is written when the long work is over. The control app also shows a run's final state while the units are only stopping: none is activating, active, or reloading, and one is deactivating, which is when its `ExecStopPost` commands run. A unit that can't be asked, or is in a state the control app doesn't know, counts as running. A start pressed in those seconds is refused with 409 `job_running`, because the job's unit has not finished yet.
 
 ## The restore point
 

@@ -119,6 +119,12 @@
                     "title": "Setup history",
                     "status": "ok",
                     "detail": "The model, the versions, and each camera's settings are recorded."
+                },
+                {
+                    "id": "apps.reference_pictures",
+                    "title": "Reference pictures",
+                    "status": "ok",
+                    "detail": "No place keeps reference pictures."
                 }
             ]
         },
@@ -319,6 +325,18 @@
                         "text": "Set the date and time",
                         "href": "/time"
                     }
+                }
+            ]
+        },
+        {
+            "id": "update",
+            "title": "Software update",
+            "checks": [
+                {
+                    "id": "update.run",
+                    "title": "Software update",
+                    "status": "ok",
+                    "detail": "No update is running."
                 }
             ]
         }

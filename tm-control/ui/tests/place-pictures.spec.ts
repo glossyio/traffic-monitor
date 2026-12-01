@@ -4,8 +4,8 @@ import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { components } from '../src/api/schema'
 import PlacePictures from '../src/modules/location/PlacePictures.vue'
-import { ADMIN, apiError, json, pictureOut, referenceOut, signedIn } from './fake-api'
-import { buttonsIn, clickIn, clickInDialog, dialogText, mountAlone } from './mount'
+import { ADMIN, apiError, json, pictureOut, referenceOut, signedIn, waitingOut } from './fake-api'
+import { buttonsIn, clickIn, clickInDialog, dialogButtons, dialogField, dialogText, mountAlone } from './mount'
 
 type SurveyOut = components['schemas']['SurveyOut']
 
@@ -20,6 +20,7 @@ const PLACE: SurveyOut = {
   updated_at: '2026-10-01T12:00:00+00:00',
   headings: [],
   timezone: null,
+  keep_pictures: false,
   stored_lat: 45.0,
   stored_lon: -122.0,
   first_used: null,
@@ -47,6 +48,7 @@ function mountPictures(props: Record<string, unknown> = {}) {
     place: PLACE,
     pictures: [OLDEST, NEWEST, MIDDLE],
     cameras: [],
+    waiting: [],
     ...props,
   })
 }
@@ -229,6 +231,148 @@ describe("a place's stored pictures", () => {
       await clickInDialog('Keep on this device')
       await flushPromises()
       expect(wrapper.emitted('changed')).toHaveLength(1)
+    })
+  })
+
+  describe('keeping pictures at the place in use', () => {
+    const PUT = 'PUT /api/v1/surveys/3f9a1c2e-si/pictures'
+    const KEEPS = 'The device keeps reference pictures at this place.'
+    const KEEPS_NOT = "The device doesn't keep reference pictures at this place."
+    const KEEPING = { ...PLACE, keep_pictures: true }
+    const sentPuts = (api: ReturnType<typeof signedIn>) => api.sent.filter((request) => request.method === 'PUT')
+
+    it("says the device doesn't keep pictures, and offers to turn it on", () => {
+      signedIn(ADMIN, {})
+      const wrapper = mountPictures()
+      expect(wrapper.text()).toContain(KEEPS_NOT)
+      expect(wrapper.text()).not.toContain(KEEPS)
+      expect(buttonsIn(wrapper.element, 'Keep pictures here')).toHaveLength(1)
+      expect(buttonsIn(wrapper.element, 'Stop keeping pictures')).toHaveLength(0)
+    })
+
+    it('says the device keeps pictures, and offers to turn it off', () => {
+      signedIn(ADMIN, {})
+      const wrapper = mountPictures({ place: KEEPING })
+      expect(wrapper.text()).toContain(KEEPS)
+      expect(wrapper.text()).not.toContain(KEEPS_NOT)
+      expect(buttonsIn(wrapper.element, 'Stop keeping pictures')).toHaveLength(1)
+      expect(buttonsIn(wrapper.element, 'Keep pictures here')).toHaveLength(0)
+    })
+
+    it('turns it on with one request and says the place changed', async () => {
+      const api = signedIn(ADMIN, { [PUT]: KEEPING })
+      const wrapper = mountPictures()
+      await clickIn(wrapper.element, 'Keep pictures here')
+      expect(sentPuts(api)).toEqual([{ method: 'PUT', path: '/api/v1/surveys/3f9a1c2e-si/pictures', body: { keep: true, delete_stored: false } }])
+      expect(wrapper.emitted('changed')).toHaveLength(1)
+    })
+
+    it('asks before turning it off, with the count, and sends nothing until confirmed', async () => {
+      const api = signedIn(ADMIN, { [PUT]: PLACE })
+      const wrapper = mountPictures({ place: KEEPING })
+      await clickIn(wrapper.element, 'Stop keeping pictures')
+      expect(dialogText()).toContain('Stop keeping reference pictures at this place?')
+      expect(dialogText()).toContain('The device takes no more here. The 3 it has stay until you delete them.')
+      expect(dialogField("Delete this place's pictures too").checked).toBe(false)
+      expect(sentPuts(api)).toEqual([])
+      await clickInDialog('Cancel')
+      expect(sentPuts(api)).toEqual([])
+      expect(wrapper.emitted('changed')).toBeUndefined()
+    })
+
+    it("turns it off and keeps the pictures when the box is left alone", async () => {
+      const api = signedIn(ADMIN, { [PUT]: PLACE })
+      const wrapper = mountPictures({ place: KEEPING })
+      await clickIn(wrapper.element, 'Stop keeping pictures')
+      await clickInDialog('Stop keeping pictures')
+      expect(sentPuts(api).map((request) => request.body)).toEqual([{ keep: false, delete_stored: false }])
+      expect(wrapper.emitted('changed')).toHaveLength(1)
+    })
+
+    it("turns it off and deletes the pictures when the box is ticked, and starts unticked next time", async () => {
+      const api = signedIn(ADMIN, { [PUT]: PLACE })
+      const wrapper = mountPictures({ place: KEEPING })
+      await clickIn(wrapper.element, 'Stop keeping pictures')
+      dialogField("Delete this place's pictures too").click()
+      await flushPromises()
+      await clickInDialog('Stop keeping pictures')
+      expect(sentPuts(api).map((request) => request.body)).toEqual([{ keep: false, delete_stored: true }])
+
+      await clickIn(wrapper.element, 'Stop keeping pictures')
+      expect(dialogField("Delete this place's pictures too").checked).toBe(false)
+    })
+
+    it("colours the confirm button by what it does: primary alone, red while the box deletes the pictures too", async () => {
+      signedIn(ADMIN, { [PUT]: PLACE })
+      const wrapper = mountPictures({ place: KEEPING })
+      await clickIn(wrapper.element, 'Stop keeping pictures')
+      const confirm = () => dialogButtons('Stop keeping pictures')[0].className
+      expect(confirm()).toContain('bg-primary')
+      expect(confirm()).not.toContain('bg-error')
+      dialogField("Delete this place's pictures too").click()
+      await flushPromises()
+      expect(confirm()).toContain('bg-error')
+      expect(confirm()).not.toContain('bg-primary')
+      dialogField("Delete this place's pictures too").click()
+      await flushPromises()
+      expect(confirm()).toContain('bg-primary')
+      expect(confirm()).not.toContain('bg-error')
+    })
+
+    it("has neither the line nor the buttons for a place that isn't in use", () => {
+      signedIn(ADMIN, {})
+      const wrapper = mountPictures({ place: { ...USED, keep_pictures: true } })
+      expect(wrapper.text()).not.toContain('reference pictures at this place.')
+      expect(buttonsIn(wrapper.element, 'Keep pictures here')).toHaveLength(0)
+      expect(buttonsIn(wrapper.element, 'Stop keeping pictures')).toHaveLength(0)
+    })
+
+    it("shows the API's message beside the switch when it fails, and says the place changed so the page reads it again", async () => {
+      signedIn(ADMIN, { [PUT]: apiError(409, 'not_in_use', 'This place is no longer in use.') })
+      const wrapper = mountPictures()
+      await clickIn(wrapper.element, 'Keep pictures here')
+      expect(wrapper.text()).toContain('This place is no longer in use.')
+      expect(wrapper.emitted('changed')).toHaveLength(1)
+    })
+
+    it("says the place changed after a failed switch off too, and keeps the message", async () => {
+      signedIn(ADMIN, { [PUT]: apiError(500, 'storage', 'The stored pictures could not be deleted.') })
+      const wrapper = mountPictures({ place: KEEPING })
+      await clickIn(wrapper.element, 'Stop keeping pictures')
+      await clickInDialog('Stop keeping pictures')
+      expect(wrapper.emitted('changed')).toHaveLength(1)
+      expect(wrapper.text()).toContain('The stored pictures could not be deleted.')
+    })
+
+    it("keeps the message on show when the place read again is no longer in use", async () => {
+      signedIn(ADMIN, { [PUT]: apiError(409, 'not_in_use', 'This place is no longer in use.') })
+      const wrapper = mountPictures()
+      await clickIn(wrapper.element, 'Keep pictures here')
+      await wrapper.setProps({ place: { ...PLACE, status: 'used', open_count: 0 } })
+      expect(buttonsIn(wrapper.element, 'Keep pictures here')).toHaveLength(0)
+      expect(wrapper.text()).toContain('This place is no longer in use.')
+    })
+  })
+
+  describe('the takes that wait', () => {
+    it('has a line for each waiting take, worded by its state and camera', () => {
+      signedIn(ADMIN, {})
+      const wrapper = mountPictures({
+        waiting: [
+          waitingOut({ camera: 'camera_1_3fa9c2', state: 'waiting' }),
+          waitingOut({ camera: 'camera_2_77aa10', state: 'person' }),
+        ],
+      })
+      const lines = wrapper.findAll('[data-waiting]').map((line) => line.text())
+      expect(lines).toEqual([
+        'A picture of camera_1_3fa9c2 is due about 10 minutes after the last change.',
+        'Someone was in view of camera_2_77aa10. The device tries again every 5 minutes.',
+      ])
+    })
+
+    it('has none when nothing waits', () => {
+      signedIn(ADMIN, {})
+      expect(mountPictures().findAll('[data-waiting]')).toHaveLength(0)
     })
   })
 })

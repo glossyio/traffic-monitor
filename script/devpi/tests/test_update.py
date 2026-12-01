@@ -7,6 +7,7 @@ for the files and what the clean-up leaves.
 
 import json
 import re
+import shlex
 
 import pytest
 from devpi_checks import read_root_file, role_vars
@@ -147,3 +148,17 @@ def test_the_mirror_and_the_trees_are_roots(host):
         if (owner, group) != ("root", "root") or (kind != "l" and int(mode, 8) & 0o022):
             problems.append(f"{path or SOURCE_ROOT}: {kind} {mode} {owner}:{group}")
     assert not problems, "not root's alone: " + "; ".join(problems)
+
+
+def test_the_switching_address_says_no_when_no_update_switches(host, address):
+    """/update-switching answers 404, with no body, while no update has a resume marker: it tells anyone on the
+    network whether a switch is under way and nothing else, and needs no login. Skipped while the marker is there,
+    when the answer is 204. Asked from the Pi, to nginx on port 80, with the Host header the other tests send."""
+    with host.sudo():
+        if host.file(RESUME_MARKER).exists:
+            pytest.skip(f"{RESUME_MARKER} exists: an update is switching, and the address says so with a 204")
+    result = host.run("curl -s -o /dev/null -w '%{http_code} %{size_download}' --max-time 30 "
+                      f"-H {shlex.quote(f'Host: {address}')} http://127.0.0.1/update-switching")
+    assert result.stdout.strip() == "404 0", (
+        f"/update-switching with no resume marker answered {result.stdout.strip()!r} (status and body size), "
+        "not '404 0'")

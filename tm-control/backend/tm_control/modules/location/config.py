@@ -506,6 +506,18 @@ class NodeRedConfig:
         radars = _mapping(_mapping(self._file.data.get("sensors")).get("radars"))
         return {str(name): _mapping(radar).get("enabled") is True for name, radar in radars.items()}
 
+    def camera_radars(self) -> dict[tuple[str, str], tuple[str, str]]:
+        """Each enabled camera whose camera_radar names an enabled radar -> that radar, as (type, name): the camera's
+        intersection tick is the radar's (decision 17; mounting.with_cameras_ticks). A camera with no radar has a tick
+        of its own."""
+        enabled = {(sensor_type, name) for sensor_type, name, _ in self._enabled_sensors()}
+        found = {}
+        for camera in camera_entries(self._file.data):
+            key, radar = ("cameras", camera.name), ("radars", camera.camera_radar)
+            if camera.camera_radar is not None and key in enabled and radar in enabled:
+                found[key] = radar
+        return found
+
     def radar_cosines(self) -> dict[str, tuple[float, float]]:
         """Every sensors.radars entry's (inbound, outbound) pair, on or off, read as init config defaults reads the two
         keys (mounting.read_cosine): a key that isn't a number from 0 to 89 is 0."""

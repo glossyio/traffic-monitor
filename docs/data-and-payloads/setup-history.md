@@ -14,7 +14,7 @@ A row says what was true from `started` until `ended`. The row in force has no `
 
 Times in these tables are Unix time in milliseconds, as in the deployment history. An event's `start_time` is in seconds, so the view compares `start_time * 1000`.
 
-A camera has a row for each key under `sensors.cameras` in [config.yml](../configuration/node-red-config.md#sensorscameras) whose Frigate camera exists, named by that key, the same name as `events.camera`. If two keys point at one Frigate camera, only the one that comes first in `config.yml` gets a row. A camera's row ends when its key leaves `config.yml`. A radar has a row for each key under `sensors.radars` the same way, and its row ends when its key leaves `config.yml`.
+A camera has a row for each key under `sensors.cameras` in [config.yml](../configuration/node-red-config.md#sensorscameras) whose Frigate camera exists, named by that key, the same name as `events.camera`. If two keys point at one Frigate camera, only the one that comes first in `config.yml` gets a row. A camera's row ends when its key leaves `config.yml`. A radar has a row for each key under `sensors.radars` the same way, and its row ends when its key leaves `config.yml`. A new camera row is also what makes the device take a reference picture of that camera, at a place that [keeps them](../use/location.md#pictures-the-device-takes-on-its-own).
 
 ## setup_device
 

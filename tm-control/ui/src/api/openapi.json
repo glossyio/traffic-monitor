@@ -1255,6 +1255,59 @@
         }
       }
     },
+    "/api/v1/surveys/{survey_id}/pictures": {
+      "put": {
+        "tags": [
+          "location"
+        ],
+        "summary": "Set Place Pictures",
+        "description": "Let the device take and keep reference pictures at the place in use, or stop it (409 not_in_use for another).\n\nOn starts a take for every enabled camera (reason `opted_in`) and affirms this power-on for the place; on for a\nplace that already keeps them does nothing. Off drops the place's waiting takes and keeps its pictures, unless\n`delete_stored` is true: they and their files go, files first. The audit rows are `survey.pictures_on` and\n`survey.pictures_off` (with ` deleted <n>` when pictures went).",
+        "operationId": "set_place_pictures_api_v1_surveys__survey_id__pictures_put",
+        "parameters": [
+          {
+            "name": "survey_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Survey Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PicturesIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/surveys/{survey_id}/deployments": {
       "get": {
         "tags": [
@@ -1556,7 +1609,7 @@
           "location"
         ],
         "summary": "Save Mounting",
-        "description": "Check (dry_run) or save how the sensors are mounted at the place in use; a sensor the body leaves out keeps its\nvalues, and nothing is written for it: not its row, its block in config.yml, or its stored mounting, except that a\ncamera whose radar the body names is written when the radar's tick changes its own. A radar's tick is read from its\nown block or any of its cameras' (see _current), so a tick written on the camera by hand is kept by a save of\neither, and a save that writes the radar writes it to the radar and its cameras. The answer lists what changed,\nwhether \"Did the unit move or turn?\" must be answered (409 answer_needed for a save without `moved`), the answer\nchosen in advance, which sensors would start a new deployment, and each radar's aim and correction for the values\nsent. A radar's pair is worked out for the range of the model it reports, except that while it hasn't said its\nmodel, the values the store holds keep the pair stored with them (so saving them again writes nothing); the\nanswer after a save takes the pairs it wrote as stored.\n\nA save corrects the open row of each sensor whose change is corrected in place (the five and the angle into the\nroad), then writes config.yml (each sensor's block and each written radar's two cosine keys, in one save), then the\nstore, so Node-RED starts a deployment only for a sensor that moved. A refused correction or file save puts the\nrows already corrected back. A sensor the save writes has its stored values confirmed, so its `previous` is null\nfrom then on, except that a camera written only because its radar's tick changed (its values are what they are\nnow, bar the tick) while its stored values wait keeps them: the store takes the tick alone, and `previous` is\nstill offered. After a save that changed a radar's pair, the answer waits for the radar to confirm it\n(`radar_answered`). A save is refused (502) while Node-RED doesn't answer; a dry run then answers with every\nsensor's recorded unknown. The reconcile runs first (see _reconciled), and a save whose file no longer names the\nplace by the time it holds the lock is refused (409 config_changed).",
+        "description": "Check (dry_run) or save how the sensors are mounted at the place in use; a sensor the body leaves out keeps its\nvalues, and nothing is written for it: not its row, its block in config.yml, or its stored mounting, except that a\ncamera whose radar the body names is written when the radar's tick changes its own, and its stored tick follows a\nradar the save writes (below). A radar's tick is read from its own block or any of its cameras' (see _current), so\na tick written on the camera by hand is kept by a save of either, and a save that writes the radar writes it to the\nradar and its cameras. The answer lists what changed, whether \"Did the unit move or turn?\" must be answered (409\nanswer_needed for a save without `moved`), the answer chosen in advance, which sensors would start a new\ndeployment, and each radar's aim and correction for the values sent. A radar's pair is worked out for the range of\nthe model it reports, except that while it hasn't said its model, the values the store holds keep the pair stored\nwith them (so saving them again writes nothing); the answer after a save takes the pairs it wrote as stored.\n\nA save corrects the open row of each sensor whose change is corrected in place (the five and the angle into the\nroad), then writes config.yml (each sensor's block and each written radar's two cosine keys, in one save), then the\nstore, so Node-RED starts a deployment only for a sensor that moved. A refused correction or file save puts the\nrows already corrected back. A sensor the save writes has its stored values confirmed, so its `previous` is null\nfrom then on. A camera whose stored values wait and whose radar serves it keeps them on any save that would not\nwrite it with the tick set aside, whether or not the tick changes in that save (the body leaves it out, or names it\nwith values that are the file's and the store's for this use, a waiting row counting as its heading alone): where\nthe tick changes, the camera is written for the tick alone and the store takes the tick alone, and `previous` is\nstill offered. Named with values of its own, it is confirmed like any sensor. A camera that names a radar the save\nwrites, and that the save doesn't write, has the radar's tick in its block already; its stored tick takes it where\nit differs, and nothing else in its store row changes (values that wait still wait), so the store holds the file's\ntick. A reset of config.yml that puts a radar's stored values back puts its tick back on each enabled camera that\nnames it too, the block Node-RED reads, whether the camera's values wait or it has no store row (see\nreconcile._restore_mountings). After a save that changed a radar's pair, the answer waits for the radar to confirm\nit (`radar_answered`). A save is refused (502) while Node-RED doesn't answer; a dry run then answers with every\nsensor's recorded unknown. The reconcile runs first (see _reconciled), and a save whose file no longer names the\nplace by the time it holds the lock is refused (409 config_changed).",
         "operationId": "save_mounting_api_v1_surveys__survey_id__mounting_put",
         "parameters": [
           {
@@ -2386,7 +2439,7 @@
           "pictures"
         ],
         "summary": "List Pictures",
-        "description": "The kept pictures, newest first: the whole device's, or one place's with `survey_id`.",
+        "description": "The kept pictures, newest first: the whole device's, or one place's with `survey_id`. `waiting` is the takes\nthe device will try, for the same place (every one's without `survey_id`).",
         "operationId": "list_pictures_api_v1_pictures_get",
         "parameters": [
           {
@@ -3259,6 +3312,36 @@
         }
       }
     },
+    "/api/v1/update/notice": {
+      "get": {
+        "tags": [
+          "update"
+        ],
+        "summary": "Get Notice",
+        "description": "That an update is running, was cut off, or ended within a day: for every signed-in user, from the run only.",
+        "operationId": "get_notice_api_v1_update_notice_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Notice"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Notice Api V1 Update Notice Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/update/check": {
       "post": {
         "tags": [
@@ -3432,6 +3515,19 @@
           "cross_percent": {
             "type": "integer",
             "title": "Cross Percent"
+          },
+          "street_missing": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "lane_distance_m",
+                "lane_width_m",
+                "lanes",
+                "toward_side"
+              ]
+            },
+            "type": "array",
+            "title": "Street Missing"
           }
         },
         "type": "object",
@@ -3447,7 +3543,8 @@
           "steep",
           "spread_percent",
           "error_percent",
-          "cross_percent"
+          "cross_percent",
+          "street_missing"
         ],
         "title": "Aim"
       },
@@ -4117,6 +4214,10 @@
               }
             ],
             "title": "Differs"
+          },
+          "range_assumed": {
+            "type": "boolean",
+            "title": "Range Assumed"
           }
         },
         "type": "object",
@@ -4129,7 +4230,8 @@
           "away_change_percent",
           "would_change",
           "in_force",
-          "differs"
+          "differs",
+          "range_assumed"
         ],
         "title": "Correction",
         "description": "A radar's two cosine angles: what its values give, what config.yml holds, and what the radar answered."
@@ -4163,6 +4265,17 @@
             "type": "array",
             "maxItems": 32,
             "title": "Headings"
+          },
+          "keep_pictures": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keep Pictures"
           }
         },
         "type": "object",
@@ -5462,6 +5575,17 @@
             ],
             "title": "To M"
           },
+          "stretch_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stretch M"
+          },
           "angle_deg": {
             "anyOf": [
               {
@@ -5495,6 +5619,7 @@
           "centre_m",
           "from_m",
           "to_m",
+          "stretch_m",
           "angle_deg",
           "outside",
           "left_over_percent"
@@ -6230,6 +6355,102 @@
         ],
         "title": "NewUser"
       },
+      "Notes": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "release",
+              "changes"
+            ],
+            "title": "Kind"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/PullRequest"
+            },
+            "type": "array",
+            "title": "Changes"
+          },
+          "more": {
+            "type": "boolean",
+            "title": "More"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "text",
+          "changes",
+          "more",
+          "url"
+        ],
+        "title": "Notes"
+      },
+      "Notice": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "ok",
+              "failed",
+              "interrupted",
+              "cut_off"
+            ],
+            "title": "Status"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "version",
+          "commit",
+          "at"
+        ],
+        "title": "Notice"
+      },
       "NoticeOut": {
         "properties": {
           "version": {
@@ -6343,6 +6564,16 @@
           "checked_at": {
             "type": "string",
             "title": "Checked At"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Notes"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -6414,6 +6645,163 @@
         ],
         "title": "PasswordChange"
       },
+      "PastRun": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "title": "Run Id"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "from_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Version"
+          },
+          "from_commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Commit"
+          },
+          "to_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Version"
+          },
+          "to_commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Commit"
+          },
+          "to_tag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Tag"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "failed",
+              "interrupted",
+              "cut_off",
+              "refused"
+            ],
+            "title": "Status"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "restore_point": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restore Point"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id",
+          "channel",
+          "from_version",
+          "from_commit",
+          "to_version",
+          "to_commit",
+          "to_tag",
+          "status",
+          "reason",
+          "stage",
+          "started_at",
+          "ended_at",
+          "restore_point"
+        ],
+        "title": "PastRun"
+      },
       "PictureOut": {
         "properties": {
           "id": {
@@ -6475,6 +6863,24 @@
         ],
         "title": "PictureOut"
       },
+      "PicturesIn": {
+        "properties": {
+          "keep": {
+            "type": "boolean",
+            "title": "Keep"
+          },
+          "delete_stored": {
+            "type": "boolean",
+            "title": "Delete Stored",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "keep"
+        ],
+        "title": "PicturesIn"
+      },
       "PicturesState": {
         "properties": {
           "pictures": {
@@ -6491,13 +6897,26 @@
           "stored_bytes": {
             "type": "integer",
             "title": "Stored Bytes"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/WaitingOut"
+            },
+            "type": "array",
+            "title": "Waiting"
           }
         },
         "type": "object",
         "required": [
           "pictures",
           "stored",
-          "stored_bytes"
+          "stored_bytes",
+          "limit",
+          "waiting"
         ],
         "title": "PicturesState"
       },
@@ -6882,6 +7301,29 @@
         ],
         "title": "PreviousMounting",
         "description": "What was last saved for a sensor at the place, beside its heading. A move there records none of it; it is\noffered until a save writes that sensor."
+      },
+      "PullRequest": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "title",
+          "url"
+        ],
+        "title": "PullRequest"
       },
       "RadarInForce": {
         "properties": {
@@ -7743,6 +8185,17 @@
             ],
             "title": "Camera"
           },
+          "radar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Radar"
+          },
           "same_as_camera": {
             "type": "boolean",
             "title": "Same As Camera"
@@ -7805,6 +8258,7 @@
           "sensor_type",
           "sensor_name",
           "camera",
+          "radar",
           "same_as_camera",
           "deployment_id",
           "recorded",
@@ -8669,6 +9123,10 @@
             ],
             "title": "Timezone"
           },
+          "keep_pictures": {
+            "type": "boolean",
+            "title": "Keep Pictures"
+          },
           "stored_lat": {
             "anyOf": [
               {
@@ -8742,6 +9200,7 @@
           "updated_at",
           "headings",
           "timezone",
+          "keep_pictures",
           "stored_lat",
           "stored_lon",
           "first_used",
@@ -9273,6 +9732,17 @@
                 "type": "null"
               }
             ]
+          },
+          "can_retry": {
+            "type": "boolean",
+            "title": "Can Retry"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/PastRun"
+            },
+            "type": "array",
+            "title": "History"
           }
         },
         "type": "object",
@@ -9283,7 +9753,9 @@
           "can_start",
           "run",
           "started",
-          "retry"
+          "retry",
+          "can_retry",
+          "history"
         ],
         "title": "UpdateState"
       },
@@ -9356,6 +9828,61 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WaitingOut": {
+        "properties": {
+          "survey_id": {
+            "type": "string",
+            "title": "Survey Id"
+          },
+          "camera": {
+            "type": "string",
+            "title": "Camera"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "deployed",
+              "opted_in",
+              "mounting",
+              "setup",
+              "daylight"
+            ],
+            "title": "Reason"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "person",
+              "no_picture",
+              "daylight",
+              "gave_up"
+            ],
+            "title": "State"
+          },
+          "due_in": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due In"
+          }
+        },
+        "type": "object",
+        "required": [
+          "survey_id",
+          "camera",
+          "reason",
+          "state",
+          "due_in"
+        ],
+        "title": "WaitingOut",
+        "description": "A take the device is waiting to try: a reference picture it will take on its own."
       },
       "Wifi": {
         "properties": {

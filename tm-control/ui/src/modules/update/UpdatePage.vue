@@ -8,12 +8,15 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { api, messageOf } from '../../api/client'
-import CheckList from '../../components/CheckList.vue'
 import ConfirmDialog from '../../components/ConfirmDialog.vue'
 import CopyButton from '../../components/CopyButton.vue'
 import { agoAt } from '../../components/relative-time'
+import BeforeStart from './BeforeStart.vue'
+import Changes from './Changes.vue'
+import History from './History.vue'
+import ReleaseNotes from './ReleaseNotes.vue'
 import RunProgress from './RunProgress.vue'
-import { following, useUpdate, type Offer, type Run, type UpdateLog, type UpdateState } from './update'
+import { following, githubLink, useUpdate, type Offer, type Run, type UpdateLog, type UpdateState } from './update'
 import { BEFORE_SWITCH, INSTALLER_DOCS, reasonLink, reasonWords, retryCanHelp, type ReasonLink } from './words'
 
 type Channel = 'stable' | 'development'
@@ -68,6 +71,13 @@ function changesLine(found: Offer): string {
   if (found.ahead_by === 1) return `1 change since this version is available ${commit}.`
   if (found.ahead_by === null) return `Changes since this version are available ${commit}.`
   return `${found.ahead_by} changes since this version are available ${commit}.`
+}
+
+// When a run ended, in the browser's own date and time
+function endedAt(iso: string | null | undefined): string {
+  const moment = iso ? Date.parse(iso) : NaN
+  if (Number.isNaN(moment)) return ''
+  return new Date(moment).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 }
 
 function releasedOn(iso: string | null): string {
@@ -198,8 +208,10 @@ const ending = computed<Ending | null>(() => {
   if (!last || last.status === 'running') return null
   const canRetry = state.value?.retry != null
   if (last.status === 'ok') {
-    const words = `Updated to ${targetName(last.to_version, last.to_commit, last.to_tag)}.`
-    return { type: 'success', lines: [words], link: null, button: null, finish: false, reload: sawRun.value }
+    const at = endedAt(last.finished_at)
+    const lines = [`Updated to ${targetName(last.to_version, last.to_commit, last.to_tag)}${at ? ` at ${at}` : ''}.`]
+    if (last.restore_point) lines.push('The settings from before are saved on the device as a restore point.')
+    return { type: 'success', lines, link: null, button: null, finish: false, reload: sawRun.value }
   }
   if (last.status === 'failed') {
     const reason = last.reason ?? null
@@ -267,7 +279,31 @@ onMounted(() => {
 onBeforeUnmount(() => clearInterval(tick))
 
 const lastChecked = computed(() => (offer.value ? `Last checked ${agoAt(offer.value.checked_at, now.value)}` : ''))
-const beforeStart = computed(() => ({ id: 'update-checks', title: 'Before you start', checks: state.value?.checks ?? [] }))
+
+// Something to start: an offer that is ahead, or a last run with a button (a failed run whose reason a retry can't
+// help has none). Then every check shows, as what the start waits for; otherwise only the ones that aren't ok (and no
+// part at all when there are none).
+const somethingToStart = computed(() => ahead.value || ending.value?.button != null)
+const beforeStartChecks = computed(() => {
+  const checks = state.value?.checks ?? []
+  return somethingToStart.value ? checks : checks.filter((row) => row.status !== 'ok')
+})
+const showBeforeStart = computed(() => somethingToStart.value || beforeStartChecks.value.length > 0)
+// Above the last run's button when it has one, else after the offer. Beside Finish the update the restore point's
+// sentence is left out: the switch had begun, so the restore point exists.
+const beforeStartAtEnding = computed(() => ending.value?.button != null)
+// With the full list above the last run's button, a disabled Update to ... still needs its reason in sight: the rows
+// that stop a new start (the errors) go above it too.
+const startBlockers = computed(() =>
+  beforeStartAtEnding.value && ahead.value && !state.value?.can_start
+    ? (state.value?.checks ?? []).filter((row) => row.status === 'error')
+    : [],
+)
+
+// What an offer that is ahead brings: a release's notes (Stable) or the list of changes (Development), with GitHub's
+// own page for it. The links are the backend's, and drawn only when they are GitHub's.
+const notes = computed(() => (ahead.value ? (offer.value?.notes ?? null) : null))
+const notesLink = computed(() => githubLink(notes.value?.url))
 </script>
 
 <template>
@@ -314,6 +350,13 @@ const beforeStart = computed(() => ({ id: 'update-checks', title: 'Before you st
             </p>
           </v-alert>
           <RunProgress v-if="run && run.status !== 'ok'" :run="run" class="mt-4" />
+          <!-- Above Try again or Finish the update: why one of them may be disabled -->
+          <BeforeStart
+            v-if="showBeforeStart && beforeStartAtEnding"
+            :checks="beforeStartChecks"
+            :restore="ending.button === 'Try again'"
+            class="mt-6"
+          />
           <template v-if="ending.reload">
             <p class="text-body-1 mt-4">This page is from the version before.</p>
             <v-btn color="primary" variant="flat" size="large" class="mt-4" @click="reload">Reload</v-btn>
@@ -325,6 +368,7 @@ const beforeStart = computed(() => ({ id: 'update-checks', title: 'Before you st
             size="large"
             class="mt-4"
             :loading="starting"
+            :disabled="!state.can_retry"
             @click="pressEnding(ending.finish)"
           >
             {{ ending.button }}
@@ -355,6 +399,7 @@ const beforeStart = computed(() => ({ id: 'update-checks', title: 'Before you st
               :variant="checkIsMain ? 'flat' : 'outlined'"
               size="large"
               :loading="checking"
+              :disabled="!state.installed.source_known"
               @click="check"
             >
               Check for updates
@@ -381,16 +426,39 @@ const beforeStart = computed(() => ({ id: 'update-checks', title: 'Before you st
           </p>
         </section>
 
-        <template v-if="ahead && offer">
-          <section class="mt-8">
-            <CheckList v-if="beforeStart.checks.length" :group="beforeStart" :admin="false" :busy="null" />
-            <h2 v-else class="text-h6 mb-1">Before you start</h2>
-            <p class="text-body-1 mt-2">
-              The update saves the settings as a restore point. It doesn't save the counted data:
-              <router-link to="/sharing" class="text-primary">download the database</router-link> first.
-            </p>
-          </section>
+        <section v-if="notes" class="mt-8">
+          <h2 class="text-h6 mb-2">{{ notes.kind === 'release' ? 'Release notes' : 'Changes since this version' }}</h2>
+          <template v-if="notes.kind === 'release'">
+            <v-sheet v-if="notes.text" border rounded="lg" max-height="360" class="overflow-y-auto pa-3" data-notes>
+              <ReleaseNotes :markdown="notes.text" />
+            </v-sheet>
+            <p v-else class="text-body-1">This release has no notes.</p>
+            <p v-if="notes.more" class="text-body-2 text-secondary mt-2">The notes are longer than shown here.</p>
+          </template>
+          <Changes v-else :notes="notes" />
+          <p v-if="notesLink" class="text-body-1 mt-2">
+            <a :href="notesLink" target="_blank" rel="noopener noreferrer" class="text-primary">{{
+              notes.kind === 'release' ? 'Read the release on GitHub' : 'See every change on GitHub'
+            }}</a>
+          </p>
+        </section>
 
+        <!-- Above Update to ..., when the last run has no button of its own -->
+        <BeforeStart
+          v-if="showBeforeStart && !beforeStartAtEnding"
+          :checks="beforeStartChecks"
+          :restore="somethingToStart"
+          class="mt-8"
+        />
+
+        <template v-if="ahead && offer">
+          <BeforeStart
+            v-if="startBlockers.length"
+            :checks="startBlockers"
+            :restore="false"
+            title="Why Update is disabled"
+            class="mt-8"
+          />
           <v-btn
             color="primary"
             variant="flat"
@@ -406,6 +474,10 @@ const beforeStart = computed(() => ({ id: 'update-checks', title: 'Before you st
         </template>
       </template>
 
+      <section class="mt-10">
+        <History :rows="state.history" />
+      </section>
+
       <!-- One expansion panel, its title inside the h2, as on the Device page -->
       <section class="mt-10">
         <v-expansion-panels v-model="logOpen" flat>
@@ -417,19 +489,18 @@ const beforeStart = computed(() => ({ id: 'update-checks', title: 'Before you st
               <v-alert v-if="logError" type="error">{{ logError }}</v-alert>
               <v-progress-linear v-else-if="logLoading && !log" indeterminate color="primary" />
               <template v-if="log">
+                <div class="d-flex align-center justify-end ga-2 mb-2">
+                  <v-btn variant="text" :loading="logLoading" @click="loadLog">Refresh</v-btn>
+                  <CopyButton v-if="logText" :text="logText" label="the log" />
+                </div>
                 <p v-if="!logText" class="text-body-1">The log is empty.</p>
-                <template v-else>
-                  <div class="d-flex align-center justify-end ga-2 mb-2">
-                    <v-btn variant="text" :loading="logLoading" @click="loadLog">Refresh</v-btn>
-                    <CopyButton :text="logText" label="the log" />
-                  </div>
-                  <v-sheet
-                    border
-                    rounded="lg"
-                    max-height="360"
-                    class="overflow-y-auto pa-3 text-body-2 text-mono text-pre-wrap text-break"
-                  >{{ logText }}</v-sheet>
-                </template>
+                <v-sheet
+                  v-else
+                  border
+                  rounded="lg"
+                  max-height="360"
+                  class="overflow-y-auto pa-3 text-body-2 text-mono text-pre-wrap text-break"
+                >{{ logText }}</v-sheet>
               </template>
             </v-expansion-panel-text>
           </v-expansion-panel>

@@ -5,7 +5,8 @@ rule names; then dangling images (the stage tags Prepare made keep the first sta
 build cache stays); then base images of earlier versions that nothing uses. Then each image is built once more from
 the staged folders, to check every step still comes from the cache (a miss rebuilds it now, while the internet is
 likely there, not at the next boot), in the update's slice with its low weights. Last, the older source trees,
-Ansible venvs, and run logs. The work folder goes after the run has ended (remove_work_folder).
+Ansible venvs, and run logs. The work folder is emptied, but for the hand-over, just before the run's end is written
+(empty_work_folder), and what is left of it goes after the run has ended (remove_work_folder).
 
 The update is already healthy: a step that fails is logged and noted, and the next step runs. Nothing here raises.
 """
@@ -383,9 +384,29 @@ def _old_logs(ctx) -> "list[Path]":
     return logs[:max(len(logs) - (LOGS_KEPT - 1), 0)]
 
 
+def empty_work_folder(paths, handover, handover_path, log) -> None:
+    """Remove every entry of this run's work folder, <work_root>/<run_id>, but the hand-over file when it lies directly
+    in that folder: resume reads it while the marker is there. This runs before the run's end is written, so the end is
+    written once the long removal is over. Never raises: an entry that stays is logged by name and left to
+    remove_work_folder."""
+    work = paths.work_root / handover.run_id
+    try:
+        if work.is_symlink() or not work.is_dir():
+            return
+        keep = Path(handover_path).name if Path(handover_path).parent.resolve() == work.resolve() else None
+        # facts.json first: a clean-up carried on after a cut-off part-way through then leaves the images alone,
+        # rather than building from a half-removed build folder
+        entries = sorted((entry for entry in work.iterdir() if entry.name != keep),
+                         key=lambda entry: (entry.name != "facts.json", entry.name))
+        _remove_paths(log, entries)
+    except Exception as error:
+        say(log, f"could not empty the work folder: {type(error).__name__}")
+
+
 def remove_work_folder(paths, handover, log) -> None:
-    """Remove this run's work folder, <work_root>/<run_id>, once the run has ended. Never raises: a folder that stays
-    is removed by the next run's clearing of leftovers."""
+    """Remove this run's work folder, <work_root>/<run_id>, once the run has ended: by then the hand-over, when it was
+    kept there, and the folder itself. Never raises: a folder that stays is removed by the next run's clearing of
+    leftovers."""
     work = paths.work_root / handover.run_id
     try:
         if work.exists() or work.is_symlink():

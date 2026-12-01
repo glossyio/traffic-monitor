@@ -172,6 +172,19 @@ def _update(app_state) -> tuple[str | None, list[str] | None, list[str]]:
     return logs.state_text(folder), logs.newest_log(folder, UPDATE_LOG_LINES, UPDATE_LOG_CAP), [JOB_UNIT, RESUME_UNIT]
 
 
+def _update_history(app_state) -> str:
+    """One line a past update, newest first: its id, how it ended and why, and the versions it moved between. Local
+    import, as in _update."""
+    from tm_control.modules.update import history
+
+    rows = history.newest(app_state.state, history.KEPT)
+    lines = [
+        f"{row.run_id} {row.status} {row.reason or '-'} {row.from_version or '-'} -> {row.to_version or '-'}"
+        for row in rows
+    ]
+    return "\n".join(lines) if lines else "(No updates yet.)"
+
+
 def build(app_state, info: SystemInfo, hostname: str, now: datetime) -> str:
     """The diagnostics text, redacted. hostname is already limited to [A-Za-z0-9.-]."""
     settings = app_state.settings
@@ -185,6 +198,7 @@ def build(app_state, info: SystemInfo, hostname: str, now: datetime) -> str:
     ]
     update_state, update_log, update_units = _update(app_state)
     sections.append(("Update state", update_state if update_state is not None else "(No update state file.)"))
+    sections.append(("Update history", _update_history(app_state)))
     sections.append(
         (f"Update log (last {UPDATE_LOG_LINES} lines)", "\n".join(update_log) if update_log else "(No update log.)")
     )

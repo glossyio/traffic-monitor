@@ -25,12 +25,15 @@ from tm_control.adapters.github import GithubError
 from tm_control.core.auth import Audit, User
 from tm_control.core.checks import Check
 from tm_control.core.errors import ApiError
-from tm_control.modules.auth.deps import require_admin
+from tm_control.modules.auth.deps import current_user, require_admin
 from tm_control.modules.system import diagnostics
-from tm_control.modules.update import logs
+from tm_control.modules.update import history, logs
+from tm_control.modules.update import notice as notices
 from tm_control.modules.update import offer as offers
 from tm_control.modules.update import run as runs
-from tm_control.modules.update.checks import before_start
+from tm_control.modules.update.checks import before_start, blocks
+from tm_control.modules.update.history import PastRun
+from tm_control.modules.update.notice import Notice
 from tm_control.modules.update.offer import Offer
 from tm_control.modules.update.run import JOB_UNIT, RESUME_UNIT, Run
 from tm_control.modules.update.source import repo_of
@@ -92,6 +95,8 @@ class UpdateState(BaseModel):
     run: Run | None
     started: Started | None
     retry: Target | None
+    can_retry: bool  # retry is set and no row but a cut-off run's own blocks it
+    history: list[PastRun]  # the newest first, up to history.SENT
 
 
 class CheckRequest(BaseModel):
@@ -119,6 +124,8 @@ class Memory:
         self.last_check: float | None = None
         self.started: Started | None = None
         self.job_id: str | None = None
+        self.channel: str | None = None  # the target of the start this app made, for the history if the job refuses it
+        self.commit: str | None = None
 
 
 # Reading the run
@@ -140,6 +147,13 @@ def _last_target(run: Run | None) -> tuple[Target, str | None] | None:
             return None
         return Target(channel=run.channel, commit=run.to_commit), run.to_tag
     return Target(channel=run.channel, commit=run.to_commit), None
+
+
+def _ended(app_state, run: Run | None) -> None:
+    """What a request that has read the run does about one that ended: its audit row and its row in the history."""
+    _finish_row(app_state, run)
+    with app_state.update_memory.lock:
+        history.record(app_state.state, run)
 
 
 def _finish_row(app_state, run: Run | None) -> None:
@@ -176,6 +190,12 @@ def _exit_status() -> str:
         return ""
 
 
+def _record_refused(app_state, started: Started) -> None:
+    memory = app_state.update_memory
+    if memory.channel is not None and memory.commit is not None and started.reason is not None:
+        history.record_refused(app_state.state, started.run_id, memory.channel, memory.commit, started.reason)
+
+
 def _started(app_state, run: Run | None) -> Started | None:
     """The start this app made, as it stands: dropped once the run's own state file is here or the job carried an
     older run on; failed once the job's row failed with no run of ours (busy when the job found the lock held)."""
@@ -188,6 +208,7 @@ def _started(app_state, run: Run | None) -> Started | None:
             memory.started = None
             return None
         if started.status == "failed":
+            _record_refused(app_state, started)  # a no-op once the row is there; else the history catches up here
             return started
         try:
             job = app_state.jobs.get(memory.job_id)
@@ -200,14 +221,18 @@ def _started(app_state, run: Run | None) -> Started | None:
         if status == "failed":
             reason = "busy" if _exit_status() == BUSY else "error"
             memory.started = started = Started(run_id=started.run_id, status="failed", reason=reason)
+            _record_refused(app_state, started)
         return started
 
 
 def _state(app_state) -> UpdateState:
     run = _read(app_state)
-    _finish_row(app_state, run)
+    _ended(app_state, run)
     manifest = app_state.manifest
-    checks = before_start(manifest, run)
+    fake = app_state.fake_update
+    checks = before_start(
+        manifest, run, app_state.settings, probed=fake.checks() if fake is not None else None
+    )
     last = _last_target(run)
     return UpdateState(
         installed=Installed(
@@ -216,10 +241,12 @@ def _state(app_state) -> UpdateState:
         ),
         offer=app_state.update_memory.offer,
         checks=checks,
-        can_start=not any(check.status == "error" for check in checks),
+        can_start=not blocks(checks, retrying=False),
         run=run,
         started=_started(app_state, run),
         retry=last[0] if last else None,
+        can_retry=last is not None and not blocks(checks, retrying=True),
+        history=history.newest(app_state.state),
     )
 
 
@@ -229,6 +256,12 @@ def _state(app_state) -> UpdateState:
 @router.get("", response_model=UpdateState)
 def get_update(request: Request, admin: User = Depends(require_admin)) -> UpdateState:
     return _state(request.app.state)
+
+
+@router.get("/notice", response_model=Notice | None)
+def get_notice(request: Request, user: User = Depends(current_user)) -> Notice | None:
+    """That an update is running, was cut off, or ended within a day: for every signed-in user, from the run only."""
+    return notices.notice(_read(request.app.state), _now())
 
 
 @router.post("/check", response_model=UpdateState)
@@ -252,6 +285,7 @@ def check_for_update(body: CheckRequest, request: Request, admin: User = Depends
         else:
             found = offers.check(repo, manifest.git.commit, manifest.tm_version, body.channel, _now())
     except GithubError as error:
+        log.info("update check failed: %s", error.kind)
         if error.kind == "rate_limited":
             wait = error.retry_after if error.retry_after else CHECK_SPACING
             raise ApiError(429, "rate_limited", LIMITED_MESSAGE, headers={"Retry-After": str(wait)}) from None
@@ -273,26 +307,32 @@ def start_update(body: StartRequest, request: Request, admin: User = Depends(req
     memory = app_state.update_memory
     run = _read(app_state)
     # The run read here may be one that ended unseen, and the job is about to replace its file: record its end first.
-    _finish_row(app_state, run)
+    _ended(app_state, run)
     with memory.lock:
         if run is not None and run.status == "running":
             raise ApiError(409, "update_running", RUNNING_MESSAGE)
         found = memory.offer
+        last = _last_target(run)
+        retrying = last is not None and (last[0].channel, last[0].commit) == (body.channel, body.commit)
         if found is not None and found.relation == "ahead" and (found.channel, found.commit) == (
             body.channel, body.commit
         ):
             tag = found.tag
-        else:
-            last = _last_target(run)
-            if last is None or (last[0].channel, last[0].commit) != (body.channel, body.commit):
-                raise ApiError(409, "stale_check", STALE_MESSAGE)
+        elif retrying:
             tag = last[1]
-        if any(check.status == "error" for check in before_start(app_state.manifest, run)):
+        else:
+            raise ApiError(409, "stale_check", STALE_MESSAGE)
+        fake = app_state.fake_update
+        rows = before_start(
+            app_state.manifest, run, app_state.settings, probed=fake.checks() if fake is not None else None
+        )
+        if blocks(rows, retrying=retrying):
             raise ApiError(409, "not_ready", NOT_READY_MESSAGE)
         run_id = _now().strftime("%Y%m%dT%H%M%SZ")
         request_body = {"run_id": run_id, "channel": body.channel, "commit": body.commit, "tag": tag}
         job = app_state.jobs.start("update", request_body, admin.id)
         memory.started, memory.job_id = Started(run_id=run_id, status="starting", reason=None), job.id
+        memory.channel, memory.commit = body.channel, body.commit
         Audit(app_state.state).record(admin.id, "update.start", f"{body.channel} {body.commit[:7]}")
         if app_state.fake_update is not None:
             app_state.fake_update.start(run_id, body.channel, body.commit, tag, found)
@@ -319,8 +359,5 @@ def get_log(request: Request, admin: User = Depends(require_admin)) -> UpdateLog
         lines = logs.run_log(folder, run_id, LOG_LINES, LOG_CAP)
     else:
         run_id, lines = logs.newest_run_log(folder, LOG_LINES, LOG_CAP)
-    return UpdateLog(
-        run_id=run_id,
-        job=diagnostics.redacted(app_state, job),
-        log=diagnostics.redacted(app_state, lines),
-    )
+    clean = diagnostics.redacted(app_state, job + lines)  # one call: it reads the secrets and the camera names
+    return UpdateLog(run_id=run_id, job=clean[: len(job)], log=clean[len(job):])

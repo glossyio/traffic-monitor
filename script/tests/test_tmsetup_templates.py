@@ -100,6 +100,7 @@ def revproxy_unit():
     return render(
         "container/revproxy/revproxy.container.j2",
         tmsetup_codedir="/opt/traffic-monitor",
+        tmsetup_update_dir=load_role_yaml("vars/main.yml")["tmsetup_update_dir"],
         tmsetup_revproxy_config_mounts=load_role_yaml("vars/main.yml")["tmsetup_revproxy_config_mounts"],
     ).splitlines()
 
@@ -114,6 +115,25 @@ def test_revproxy_keeps_its_bind_mounted_config():
     unit = revproxy_unit()
     assert "Volume=/opt/traffic-monitor/revproxy/nginx.conf:/etc/nginx/nginx.conf:ro" in unit
     assert "Volume=/opt/traffic-monitor/revproxy/tm:/etc/nginx/tm:ro" in unit
+
+
+def test_the_revproxy_sees_the_update_folder_read_only():
+    """nginx tells a switch under way from the update's resume marker, so it must see the folder, and never write."""
+    update_dir = load_role_yaml("vars/main.yml")["tmsetup_update_dir"]
+    volumes = [line for line in revproxy_unit() if line.startswith("Volume=") and update_dir in line]
+    assert volumes == [f"Volume={update_dir}:{update_dir}:ro"]
+
+
+def test_the_revproxy_makes_the_update_folder_again_before_each_start():
+    """Podman can't start a container whose mount source is missing, so a folder removed by hand mustn't keep the
+    only web server down: the unit makes it before every start, and a failure of that step is ignored."""
+    update_dir = load_role_yaml("vars/main.yml")["tmsetup_update_dir"]
+    unit = revproxy_unit()
+    service = unit[unit.index("[Service]"):]
+    pre = [line for line in service if line.startswith("ExecStartPre=") and update_dir in line]
+    assert pre == [f"ExecStartPre=-/usr/bin/mkdir -p {update_dir}"]
+    source = [line for line in unit if line.startswith("Volume=") and update_dir in line][0].split("=", 1)[1].split(":")[0]
+    assert pre[0].split()[-1] == source
 
 
 def test_revproxy_keeps_retrying_while_port_80_is_still_taken():
@@ -354,7 +374,37 @@ def test_verify_is_told_the_browsers_address_and_nothing_the_client_sent(name):
 def test_failed_logins_redirect_and_the_rescue_page_is_internal():
     conf = location("tm-control-auth.conf")
     assert "location @tm_login { return 302 $tm_redirect; }" in conf
-    assert "location = /unavailable.html { internal; root /usr/share/nginx/html; ssi on; }" in conf
+    block = location_block(conf, "location = /unavailable.html {")
+    assert "internal;" in block and "root /usr/share/nginx/html;" in block and "ssi on;" in block
+
+
+def test_the_rescue_pages_location_learns_of_a_switch_from_the_marker_alone():
+    """An update's resume marker exists from just before the switch stops anything until the run ends. nginx tests
+    for the file and reads nothing in it; the page's location serves the page and proxies nothing."""
+    update_dir = load_role_yaml("vars/main.yml")["tmsetup_update_dir"]
+    block = location_block(location("tm-control-auth.conf"), "location = /unavailable.html {")
+    assert "internal;" in block and "ssi on;" in block
+    assert "set $tm_switching 0;" in block
+    assert f"if (-f {update_dir}/resume.json) {{ set $tm_switching 1; }}" in block
+    assert block.index("set $tm_switching 0;") < block.index("set $tm_switching 1;")
+    assert "proxy_pass" not in block and "alias" not in block
+
+
+def test_the_switching_address_answers_yes_or_no_and_nothing_else():
+    update_dir = load_role_yaml("vars/main.yml")["tmsetup_update_dir"]
+    block = location_block(location("tm-control-ui.conf"), "location = /update-switching {")
+    assert f"if (-f {update_dir}/resume.json) {{ return 204; }}" in block
+    assert block.index("return 204;") < block.index("return 404;")
+    assert block.count("return ") == 2
+    # A bare 404 sends nginx's HTML error page, so the answer has no body only through this named location, whose
+    # 204 carries no body and whose status the error_page sets back to 404
+    assert "error_page 404 =404 @tm_not_switching;" in block
+    empty = location_block(location("tm-control-ui.conf"), "location @tm_not_switching {")
+    assert empty.count("return ") == 1 and "return 204;" in empty
+    assert 'add_header Cache-Control "no-store" always;' in empty
+    assert 'add_header Cache-Control "no-store" always;' in block
+    for forbidden in ("auth_request", "include", "root", "alias", "proxy_pass", "try_files"):
+        assert forbidden not in block
 
 
 def test_verify_is_unreachable_from_the_network():
@@ -435,6 +485,27 @@ def test_unavailable_page_names_cockpit_and_the_service():
     assert "<title>Traffic Monitor unavailable</title>" in page
     assert "tm-control.service" in page and "sudo systemctl restart tm-control.service" in page
     assert "<script" not in page and ".local" not in page
+
+
+def test_the_rescue_page_says_an_update_is_running_only_while_one_switches():
+    page = render(
+        "container/revproxy/html/unavailable.html.j2",
+        tmsetup_homepage_colors=load_role_yaml("defaults/main.yml")["tmsetup_homepage_colors"],
+        tmsetup_homepage_font="Helvetica",
+    )
+    assert page.count('<!--# if expr="$tm_switching = 1" -->') == 1
+    assert page.count("<!--# else -->") == 1 and page.count("<!--# endif -->") == 1
+    switching, other = page[page.index("<!--# if"):].split("<!--# else -->")
+    other = other.split("<!--# endif -->")[0]
+    head = page[:page.index("<!--# if")]
+    assert "updat" in switching.lower()
+    assert '<meta http-equiv="refresh" content="30">' in switching
+    assert "refresh" not in head and "refresh" not in other
+    # While an update switches, nobody is told to start the control app: the update starts it again
+    assert "tm-control.service" not in switching and "tm-control.service" in other
+    link = '<a href="http://<!--# echo var="host" -->:9090/">http://<!--# echo var="host" -->:9090/</a>'
+    assert link in switching and link in other
+    assert "hour" in switching and "restart" in switching.lower()
 
 
 @pytest.mark.parametrize("name", LOCATIONS)

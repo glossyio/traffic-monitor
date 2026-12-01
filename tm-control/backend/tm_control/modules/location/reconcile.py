@@ -363,10 +363,11 @@ def _follow(app_state, places: Places, config: NodeRedConfig, user_id) -> str:
     # is named, starts no deployment with no heading once the id returns. A heading in the file is the operator's and
     # stays, and so do the other four and the eight of a sensor that has one (_restore_mountings: the stored ones go
     # back, with a radar's two keys, in this same save, to a sensor that has none and faces as stored, unless they wait
-    # to be confirmed after a move, which recorded none of them). The file's coordinates came from the installer's
-    # values, not from a correction: a place with a point gets it back whatever the file holds (the Location page is
-    # where a place is corrected); a typo stays as typed; only a place with no point follows the file's. Saved with
-    # whatever follows.
+    # to be confirmed after a move, which recorded none of them; a radar's tick that goes back goes on each enabled
+    # camera that names it too, the block Node-RED reads, whatever the camera's row holds). The file's coordinates came
+    # from the installer's values, not from a correction: a place with a point gets it back whatever the file holds
+    # (the Location page is where a place is corrected); a typo stays as typed; only a place with no point follows the
+    # file's. Saved with whatever follows.
     restoring = deployment.survey_id is None and not deployment.survey_id_invalid
     if restoring:
         config.set_survey_id(current.id)
@@ -410,11 +411,18 @@ def _restore_mountings(config: NodeRedConfig, stored, unconfirmed) -> None:
     with a correction of its own among them. A radar gets its two cosine keys back with them: the pair the place's last
     save wrote, as the store holds it, typed or worked out, never worked out again (that would need the radar's range,
     which a save took from the model it reported); none stored is 0 and 0. Values that wait to be confirmed
-    (Places.unconfirmed) were never recorded for this use, so they don't go back."""
+    (Places.unconfirmed) were never recorded for this use, so they don't go back.
+
+    The intersection tick follows a radar put back with it: it is one fact for a radar and the enabled cameras that name
+    it (NodeRedConfig.camera_radars, mounting.with_cameras_ticks), and Node-RED reads it from the camera's block, so
+    each such camera whose block has no tick gets it, whether the camera's own values wait or it has no row at all, and
+    nothing else of the camera's changes (it is written as it reads, as a save writes a camera for its radar's tick). A
+    radar this run doesn't put back gives its cameras nothing."""
     in_file = {(found.sensor_type, found.sensor_name): found for found in config.mountings()}
     keys_in_file = config.radar_cosines()
     waiting = {(found.sensor_type, found.sensor_name) for found in unconfirmed}
     kept = (*FIELDS[1:], *AIM_FIELDS)
+    ticked = set()  # the radars put back with the tick
     for mounting in stored:
         key = (mounting.sensor_type, mounting.sensor_name)
         found = in_file.get(key)
@@ -432,6 +440,14 @@ def _restore_mountings(config: NodeRedConfig, stored, unconfirmed) -> None:
         config.set_sensor_mounting(mounting.sensor_type, mounting.sensor_name, mounting)
         if mounting.sensor_type == RADARS:
             config.set_radar_cosine(mounting.sensor_name, mounting.cosine_inbound_deg, mounting.cosine_outbound_deg)
+            if mounting.intersection is True:
+                ticked.add(key)
+    if not ticked:
+        return
+    now = {(found.sensor_type, found.sensor_name): found for found in config.mountings()}  # with what went back
+    for camera, radar in config.camera_radars().items():
+        if radar in ticked and now[camera].intersection is not True:
+            config.set_sensor_mounting(*camera, now[camera].model_copy(update={"intersection": True}))
 
 
 def _saved(app_state, config: NodeRedConfig, place: Survey, restoring: bool, zone_changed: bool,

@@ -3746,14 +3746,14 @@ def test_setup_engine_starts_rows_on_an_empty_database():
     assert c["$zones"] == canon([{**SETUP_ZONE, "speed_threshold": 3}])
     assert c["$masks"] == '{"motion":[],"object_filters":{},"objects":[]}'
     assert all(isinstance(c["$" + name], str) for name in SETUP_JSON - {"labels_available"})
-    assert run.answer["statusCode"] == 200 and run.answer["payload"] == {"changed": 2}
+    assert run.answer["statusCode"] == 200 and run.answer["payload"] == {"changed": 2, "cameras": ["cam_a"]}
     assert set(run.answer) >= {"req", "res"} and "setup" not in run.answer
 
 
 @needs_node
 def test_setup_engine_changes_nothing_when_nothing_differs():
     run = setup_engine(SETUP_SNAPSHOT, [open_device()], [open_camera()])
-    assert run.written() == [] and run.answer["payload"] == {"changed": 0} and run.answer["statusCode"] == 200
+    assert run.written() == [] and run.answer["payload"] == {"changed": 0, "cameras": []} and run.answer["statusCode"] == 200
 
 
 @needs_node
@@ -3763,7 +3763,7 @@ def test_setup_engine_ignores_order_and_number_form():
             '"corners": [[0.1, 0.2], [0.9, 0.2], [0.9, 0.8]]}]'
     thresholds = '{"person": {"min_area": 100}, "car": {"min_area": 50}}'
     run = setup_engine(SETUP_SNAPSHOT, [open_device()], [open_camera(zones=zones, thresholds=thresholds)])
-    assert run.written() == [] and run.answer["payload"] == {"changed": 0}
+    assert run.written() == [] and run.answer["payload"] == {"changed": 0, "cameras": []}
     assert SETUP_ZONE["speed_threshold"] == 3.0 and '"speed_threshold": 3,' in zones
 
 
@@ -3800,19 +3800,19 @@ def test_setup_engine_closes_and_opens_when_a_fact_differs(which, change, schema
     [close], [insert] = closed, opened
     assert close["params"]["$id"] == old_id and set(close["params"]) == {"$ended", "$id"} and set(close) == {"params"}
     assert run.in_time(close["params"]["$ended"]) and close["params"]["$ended"] == insert["params"]["$started"]
-    assert insert["params"]["$id"] != old_id and run.answer["payload"] == {"changed": 1}
+    assert insert["params"]["$id"] != old_id and run.answer["payload"] == {"changed": 1, "cameras": ["cam_a"] if which == "camera" else []}
 
 
 @needs_node
 def test_setup_engine_leaves_everything_alone_for_an_incomplete_snapshot():
     run = setup_engine({"complete": False}, [open_device()], [open_camera()])
-    assert run.written() == [] and run.answer["statusCode"] == 200 and run.answer["payload"] == {"changed": 0}
+    assert run.written() == [] and run.answer["statusCode"] == 200 and run.answer["payload"] == {"changed": 0, "cameras": []}
 
 
 @needs_node
 def test_setup_engine_keeps_the_row_of_a_camera_the_snapshot_leaves_out():
     run = setup_engine(SETUP_SNAPSHOT, [open_device()], [open_camera(), open_camera("cam_b", row_id="1-cccccccc-sc")])
-    assert run.written() == [] and run.answer["payload"] == {"changed": 0}
+    assert run.written() == [] and run.answer["payload"] == {"changed": 0, "cameras": []}
 
 
 @needs_node
@@ -3823,7 +3823,7 @@ def test_setup_engine_ends_the_row_of_a_camera_that_left_the_config(setup):
     assert run.close_device == [] and run.insert_device == [] and run.insert_camera == []
     [close] = run.close_camera
     assert close["params"]["$id"] == "1-dddddddd-sc" and run.in_time(close["params"]["$ended"])
-    assert run.answer["payload"] == {"changed": 0}
+    assert run.answer["payload"] == {"changed": 0, "cameras": []}
 
 
 @needs_node
@@ -3847,12 +3847,56 @@ def test_setup_engine_closes_the_older_of_two_open_rows():
         run = setup_engine(SETUP_SNAPSHOT, devices, cameras)
         assert [m["params"]["$id"] for m in run.close_device] == ["50-aaaaaaaa-sd"]
         assert [m["params"]["$id"] for m in run.close_camera] == ["50-bbbbbbbb-sc"]
-        assert run.insert_device == [] and run.insert_camera == [] and run.answer["payload"] == {"changed": 0}
+        assert run.insert_device == [] and run.insert_camera == [] and run.answer["payload"] == {"changed": 0, "cameras": []}
     # the newer row is the one compared: it differs, so it closes too and a row opens
     differs = {**SETUP_SNAPSHOT, "device": {**SETUP_SNAPSHOT["device"], "model_height": 240}}
     run = setup_engine(differs, [older_device, newer_device], [])
     assert sorted(m["params"]["$id"] for m in run.close_device) == ["100-aaaaaaaa-sd", "50-aaaaaaaa-sd"]
     assert len(run.insert_device) == 1
+
+
+# The answer names the cameras whose row opened, so the control app can take a reference picture of each.
+@needs_node
+def test_setup_engine_answers_the_cameras_whose_row_opened():
+    other = {**SETUP_SNAPSHOT["cameras"]["cam_a"], "detect_fps": 10}
+    snapshot = {**SETUP_SNAPSHOT, "cameras": {"cam_a": SETUP_SNAPSHOT["cameras"]["cam_a"], "cam_b": other}}
+    run = setup_engine(snapshot, [open_device()], [open_camera(), open_cam_b()])
+    assert run.answer["payload"] == {"changed": 1, "cameras": ["cam_b"]}
+    assert [m["params"]["$camera"] for m in run.insert_camera] == ["cam_b"]
+
+
+@needs_node
+def test_setup_engine_answers_every_camera_on_an_empty_database():
+    cameras = SETUP_SNAPSHOT["cameras"]["cam_a"]
+    snapshot = {**SETUP_SNAPSHOT, "cameras": {"cam_b": cameras, "cam_a": cameras}}
+    run = setup_engine(snapshot)
+    assert run.answer["payload"] == {"changed": 3, "cameras": ["cam_a", "cam_b"]}
+
+
+@needs_node
+def test_setup_engine_answers_no_camera_for_a_device_row():
+    run = setup_engine(SETUP_SNAPSHOT, [open_device(frigate_version="0.15.0")], [open_camera()])
+    assert run.answer["payload"] == {"changed": 1, "cameras": []}
+
+
+@needs_node
+def test_setup_engine_answers_no_camera_for_a_row_that_only_closed():
+    run = setup_engine(SETUP_SNAPSHOT, [open_device()], [open_camera(), open_camera("cam_gone", row_id="1-dddddddd-sc")])
+    assert len(run.close_camera) == 1 and run.answer["payload"] == {"changed": 0, "cameras": []}
+
+
+@needs_node
+def test_setup_engine_answers_no_camera_for_an_incomplete_snapshot():
+    run = setup_engine({"complete": False}, [], [])
+    assert run.answer["payload"] == {"changed": 0, "cameras": []}
+
+
+@needs_node
+def test_the_setup_answer_holds_two_keys():
+    run = setup_engine(SETUP_SNAPSHOT, [open_device()], [open_camera(zones=[])], context=with_upload())
+    assert set(run.answer["payload"]) == {"changed", "cameras"}
+    assert set(run.upload) == {"payload"} and set(run.upload["payload"]) == {"ts", "device", "cameras"}
+    assert all(set(row) <= set(sent_columns(SETUP_CAMERA_COLUMNS)) for row in run.upload["payload"]["cameras"])
 
 
 def iso_ms(text):
@@ -9099,9 +9143,10 @@ def test_the_control_app_names_the_copys_tables_as_the_writer_does():
 
 
 DOCS_POINT = Survey(id="3f9a1c2e-si", description=None, lat=45.52252, lon=-122.6912, status="used", source="ui",
-                    created_at="", updated_at="", headings=[], timezone=None)
+                    created_at="", updated_at="", headings=[], timezone=None, keep_pictures=False)
+# the place in use, with no location
 NO_POINT = Survey(id="bbbbbbbb-si", description=None, lat=None, lon=None, status="in_use", source="ui",
-                  created_at="", updated_at="", headings=[], timezone=None)  # the place in use, with no location
+                  created_at="", updated_at="", headings=[], timezone=None, keep_pictures=False)
 CHOICES = [("none", 8), ("approximate", 1), ("approximate", 2), ("approximate", 4), ("approximate", 8),
            ("approximate", 32), ("exact", 8)]
 

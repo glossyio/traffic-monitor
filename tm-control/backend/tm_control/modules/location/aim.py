@@ -9,9 +9,10 @@ takes acos of more than 1: with no height or tilt, or no street, both directions
 """
 
 import math
+from functools import lru_cache
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from tm_control.modules.location.coordinates import round_half_away
 
@@ -27,8 +28,13 @@ ADVICE_STEP_M = 0.25
 ADVICE_MAX_M = 30.0
 ANGLE_MAX_DEG = 89.0
 
+# What a street's facts can lack (street_missing), in the order they are listed.
+StreetFact = Literal["lane_distance_m", "lane_width_m", "lanes", "toward_side"]
+
 
 class Street(BaseModel):
+    model_config = ConfigDict(frozen=True)  # so a street can be part of the memo's key
+
     lane_distance_m: float
     lane_width_m: float
     lanes_toward: int
@@ -42,6 +48,7 @@ class Lane(BaseModel):
     centre_m: float
     from_m: float | None  # its stretch in the beam; None for a turning lane, a lane outside, or no height or tilt
     to_m: float | None
+    stretch_m: float | None  # to_m - from_m; None where from_m is
     angle_deg: float | None  # None for a turning lane, or with no height or tilt
     outside: bool
     left_over_percent: float | None  # what its direction's correction leaves; None where angle_deg is
@@ -68,11 +75,17 @@ class Aim(BaseModel):
     spread_percent: int
     error_percent: int
     cross_percent: int
+    street_missing: list[StreetFact]  # what the street's facts lack to make one (see street_missing); empty otherwise
 
 
 def range_for(part_number: str | None) -> float:
     """The radar's range from its part number, trimmed and upper-cased; the shorter one for anything else."""
     return RANGES_M.get((part_number or "").strip().upper(), UNKNOWN_RANGE_M)
+
+
+def range_assumed(part_number: str | None) -> bool:
+    """Whether range_for fell back to the shorter range: no part number, a blank, or a model the table doesn't know."""
+    return (part_number or "").strip().upper() not in RANGES_M
 
 
 def street_of(lane_distance_m, lane_width_m, lanes_toward, lanes_away, turn_lane, toward_side) -> Street | None:
@@ -85,6 +98,27 @@ def street_of(lane_distance_m, lane_width_m, lanes_toward, lanes_away, turn_lane
         return None
     return Street(lane_distance_m=lane_distance_m, lane_width_m=lane_width_m, lanes_toward=toward, lanes_away=away,
                   turn_lane=bool(turn_lane), toward_side=toward_side if toward and away else "near")
+
+
+def street_missing(lane_distance_m, lane_width_m, lanes_toward, lanes_away, turn_lane, toward_side) -> list[StreetFact]:
+    """With at least one of the street's six facts entered and no street made of them (street_of), the names of what
+    is missing: lane_distance_m, lane_width_m, lanes (no lane either way), then toward_side (lanes both ways and no
+    side). Empty otherwise. A count of 0 and an unticked turning lane aren't entered."""
+    toward, away = lanes_toward or 0, lanes_away or 0
+    entered = (lane_distance_m is not None, lane_width_m is not None, toward > 0, away > 0, bool(turn_lane),
+               toward_side is not None)
+    if not any(entered):
+        return []
+    missing: list[StreetFact] = []
+    if lane_distance_m is None:
+        missing.append("lane_distance_m")
+    if lane_width_m is None:
+        missing.append("lane_width_m")
+    if toward + away == 0:
+        missing.append("lanes")
+    elif toward and away and toward_side is None:
+        missing.append("toward_side")
+    return missing
 
 
 def _clamped(angle_deg: float) -> float:
@@ -144,6 +178,7 @@ def _all_in(height_m, pitch_deg, road_angle_deg, centres, range_m) -> bool:
 
 
 def _direction(angle_deg: float, stretches: list[float]) -> Direction:
+    """Each direction's numbers; `stretches` are its lanes' (Lane.stretch_m), and the shortest is the direction's."""
     angle = round_half_away(_clamped(angle_deg), 1)
     cosine = math.cos(math.radians(angle))
     stretch = min(stretches) if stretches else None
@@ -153,40 +188,56 @@ def _direction(angle_deg: float, stretches: list[float]) -> Direction:
 
 
 def work_out(height_m: float | None, pitch_deg: float | None, road_angle_deg: float, street: Street | None,
-             range_m: float) -> Aim:
+             range_m: float, *, street_missing: tuple[StreetFact, ...] = ()) -> Aim:
     """Each lane's stretch and angle, each direction's angle and what it does to speeds, and the advice and
-    percentages for the angle into the road (items 12 and 13)."""
+    percentages for the angle into the road (items 12 and 13). `street_missing` is what the street's facts lack (the
+    function of that name), put into the answer unchanged.
+
+    The scans are the slow part (a street far from the unit takes most of a second), and the pair, the drawing, and a
+    dry run sent again all ask with the same values, so the answer for each set of values is kept (the last 32, for
+    every request alike). A caller gets its own copy: changing it changes nothing kept."""
+    # The pair (the router's `mounting.cosines` call passes no `street_missing`) and the drawing share one entry only
+    # because `street_missing` is empty whenever a street exists. Without a street the two calls differ in that
+    # argument and keep an entry each, which only costs a second scan.
+    return _worked(height_m, pitch_deg, road_angle_deg, street, range_m, tuple(street_missing)).model_copy(deep=True)
+
+
+@lru_cache(maxsize=32)
+def _worked(height_m: float | None, pitch_deg: float | None, road_angle_deg: float, street: Street | None,
+            range_m: float, street_missing: tuple[StreetFact, ...]) -> Aim:
+    """work_out's arithmetic; the cache's own result, which no caller sees."""
     road = _clamped(road_angle_deg)
     centres = _centres(street) if street is not None else []
     fits = street is not None and height_m is not None and pitch_deg is not None
-    found = {}  # each traffic lane's centre: (stretch or None, its angle)
+    found = {}  # each traffic lane's centre: (its ends in the beam or None, its angle, its stretch or None)
     if fits:
         for kind, centre in centres:
             if kind != "turn":
                 first, last, nearest = _scan(height_m, pitch_deg, road, centre, range_m)
                 if first is None:
-                    found[centre] = (None, _angle_at(nearest, centre, height_m))
+                    found[centre] = (None, _angle_at(nearest, centre, height_m), None)
                 else:
                     ends = (round_half_away(first, 2), round_half_away(last, 2))
-                    found[centre] = (ends, _angle_at((first + last) / 2, centre, height_m))
+                    length = round_half_away(ends[1] - ends[0], 2)
+                    found[centre] = (ends, _angle_at((first + last) / 2, centre, height_m), length)
     directions = {}
     for which in ("toward", "away"):
         mine = [found[centre] for kind, centre in centres if kind == which and centre in found]
         inside = [each for each in mine if each[0] is not None]
         counted = inside or mine
         angle = sum(each[1] for each in counted) / len(counted) if counted else road
-        stretches = [round_half_away(ends[1] - ends[0], 2) for ends, _ in inside]
+        stretches = [each[2] for each in inside]
         directions[which] = _direction(angle, stretches)
     lanes = []
     for kind, centre in centres:
-        ends, angle = found.get(centre, (None, None))
+        ends, angle, stretch = found.get(centre, (None, None, None))
         left_over = None
         if angle is not None:
             ratio = math.cos(math.radians(angle)) / math.cos(math.radians(directions[kind].angle_deg))
             left_over = round_half_away((ratio - 1) * 100, 1)
         start, end = ends if ends is not None else (None, None)
         lanes.append(Lane(kind=kind, centre_m=round_half_away(centre, 2), from_m=start, to_m=end,
-                          angle_deg=None if angle is None else round_half_away(angle, 1),
+                          stretch_m=stretch, angle_deg=None if angle is None else round_half_away(angle, 1),
                           outside=centre in found and ends is None, left_over_percent=left_over))
     outside = any(lane.outside for lane in lanes)
     advice_angle = advice_distance = None
@@ -195,12 +246,12 @@ def work_out(height_m: float | None, pitch_deg: float | None, road_angle_deg: fl
                              if _all_in(height_m, pitch_deg, whole, centres, range_m)), None)
         # Steps of 0.25 m either way from the distance given, kept to 0 through 30 m (at most 121):
         # the fewest steps away first, the smaller distance on a tie.
-        moved, given = street.model_copy(), street.lane_distance_m
+        given = street.lane_distance_m
         lowest = math.ceil(-given / ADVICE_STEP_M - 1e-9)
         highest = math.floor((ADVICE_MAX_M - given) / ADVICE_STEP_M + 1e-9)
         steps = (step for step in range(lowest, highest + 1) if step != 0)
         for step in sorted(steps, key=lambda step: (abs(step), step)):
-            moved.lane_distance_m = max(given + step * ADVICE_STEP_M, 0.0)
+            moved = street.model_copy(update={"lane_distance_m": max(given + step * ADVICE_STEP_M, 0.0)})
             if _all_in(height_m, pitch_deg, road, _centres(moved), range_m):
                 advice_distance = round_half_away(moved.lane_distance_m, 2)
                 break
@@ -212,7 +263,7 @@ def work_out(height_m: float | None, pitch_deg: float | None, road_angle_deg: fl
                advice_distance_m=advice_distance, steep=road > STEEP_DEG,
                spread_percent=int(round_half_away(spread, 0)),
                error_percent=int(round_half_away(tangent * math.radians(5) * 100, 0)),
-               cross_percent=int(round_half_away(tangent * 100, 0)))
+               cross_percent=int(round_half_away(tangent * 100, 0)), street_missing=list(street_missing))
 
 
 def change_percent(now_deg: float, new_deg: float) -> float:

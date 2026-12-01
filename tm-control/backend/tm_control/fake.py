@@ -26,7 +26,7 @@ from tm_control.adapters.nodered import NodeRed, NodeRedError, config_file_path
 from tm_control.adapters.yamlfile import ConfigRead
 from tm_control.adapters.timedate import Ntp, TimeState
 from tm_control.core.auth import Device, SetupCode
-from tm_control.core.checks import CheckGroup, Group
+from tm_control.core.checks import Check, CheckGroup, Group
 from tm_control.core.claim_cli import CommandError
 from tm_control.core.settings import EULA_PATH, FAKE_FIXTURES, FAKE_MANIFEST, FAKE_STATUS, Settings
 from tm_control.core.state import State
@@ -439,6 +439,13 @@ class FakeUpdate:
         "development": ("fetch", "verify", "prepare", "images"),
     }
     OFFERED = {"stable": "5" * 40, "development": "6" * 40}
+    # The notes carry what a real release's can: the three headings, a list, a link, and raw HTML, which the page must
+    # show as text.
+    RELEASE_NOTES = (
+        "## What's new\n\n- A page for **updates**\n- Notes are shown here\n\n"
+        "## Before you update\n\nRead [the guide](https://github.com/example/traffic-monitor) first. "
+        "<b>not bold</b>\n\n## Known issues\n\n- None yet\n"
+    )
 
     def __init__(self, manifest):
         self.manifest = manifest
@@ -446,15 +453,36 @@ class FakeUpdate:
         self.begun: dict | None = None  # run_id, channel, commit, tag, version, at
 
     def check(self, channel: str, now: datetime):
+        from tm_control.modules.update.notes import Notes, PullRequest
         from tm_control.modules.update.offer import Offer
 
         stable = channel == "stable"
+        site = "https://github.com/example/traffic-monitor"
+        if stable:
+            notes = Notes(kind="release", text=self.RELEASE_NOTES, changes=[], more=False,
+                          url=f"{site}/releases/tag/v0.8.1")
+        else:
+            titles = ("Show what an update brings", "Fix the sign-in redirect", "Add a page of commits")
+            compare = f"{site}/compare/{self.manifest.git.commit}...{self.OFFERED[channel]}"
+            changes = [PullRequest(number=300 - n, title=t, url=f"{site}/pull/{300 - n}") for n, t in enumerate(titles)]
+            notes = Notes(kind="changes", text="", changes=changes, more=True, url=compare)
         return Offer(
             channel=channel, relation="ahead", version="0.8.1" if stable else None, commit=self.OFFERED[channel],
             tag="v0.8.1" if stable else None, released_at="2026-11-20T10:00:00Z" if stable else None,
-            ahead_by=None if stable else 12,
+            ahead_by=None if stable else 12, notes=notes,
             checked_at=now.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
         )
+
+    def checks(self):
+        """The five rows a device probes, as an idle, healthy unit gives them."""
+        rows = (
+            ("update.internet", "Internet", "Connected."),
+            ("update.space", "Free storage", "42.0 GB free. The update needs 8.0 GB."),
+            ("update.power", "Power", "No under-voltage or throttling since the last boot."),
+            ("update.clock", "Clock", "Synchronized."),
+            ("update.restart", "Restart waiting", "No restart is waiting."),
+        )
+        return [Check(id=id, title=title, status="ok", detail=detail) for id, title, detail in rows]
 
     def start(self, run_id: str, channel: str, commit: str, tag: str | None, offer) -> None:
         version = offer.version if offer is not None and offer.commit == commit else tag and tag[1:]
@@ -594,9 +622,16 @@ class FakeNodeRed(NodeRed):
     DATABASE_BYTES = 734_003_200  # 700 MiB: what the status says of the database file
     RECORDS_AFTER = 30.0  # seconds after which a camera's or a radar's open row counts as having recorded traffic
     RADAR_ANSWERS_AFTER = 3.0  # seconds after config.yml changes before the radars' answers show what it holds
+    RADAR_MODES = ("late", "silent", "no_angles")  # TM_CONTROL_FAKE_RADAR's values; unset or empty: as a unit answers
 
-    def __init__(self, config_path: Path, settings: Settings | None = None):
+    def __init__(self, config_path: Path, settings: Settings | None = None, radar: str | None = None):
+        """`radar` is how the made-up radars answer: "late" keeps the answer they gave at the start and never answers
+        a later change of the file, "silent" gives no answer at all, "no_angles" answers without the two angles.
+        Anything else but unset or empty is refused."""
+        if radar and radar not in self.RADAR_MODES:
+            raise ValueError("TM_CONTROL_FAKE_RADAR must be late, silent, or no_angles.")
         super().__init__("fake")
+        self.radar = radar or ""
         self.config_path = Path(config_path)
         self.settings = settings  # for the fake Frigate's detection switches; None: every camera's detection is on
         self.tracked_objects: list[dict] | None = [{"label": "car", "stationary": True}]  # what the fake Frigate tracks
@@ -654,13 +689,16 @@ class FakeNodeRed(NodeRed):
 
     def _answer_radars(self, at: float) -> None:
         """The radars answer what the file holds: an enabled one with a made-up OPS243-A's answers, whose two angles
-        are the file's keys; one that is off, or that the file no longer lists, with none. Never a serial number."""
+        are the file's keys; one that is off, or that the file no longer lists, with none. Never a serial number.
+        In the "silent" mode none answers, and in "no_angles" the answer leaves the two angles out."""
+        angles = self.radar != "no_angles"
         self._radar_info = {
             name: {
-                "part_number": "OPS243-A", "firmware_version": "1.2.1", "cosine_inbound_deg": inbound,
-                "cosine_outbound_deg": outbound, "speed_unit": "mph", "sampling_rate": 20000, "speed_min": 5,
-                "magnitude_min": 20, "answered_at": _iso(at),
-            } if enabled else None
+                "part_number": "OPS243-A", "firmware_version": "1.2.1",
+                **({"cosine_inbound_deg": inbound, "cosine_outbound_deg": outbound} if angles else {}),
+                "speed_unit": "mph", "sampling_rate": 20000, "speed_min": 5, "magnitude_min": 20,
+                "answered_at": _iso(at),
+            } if enabled and self.radar != "silent" else None
             for name, (enabled, inbound, outbound) in self._radars.items()
         }
         self._radars_answered = True
@@ -671,7 +709,8 @@ class FakeNodeRed(NodeRed):
         now = self._clock()
         if self._radars_changed_at is None:  # the file has never loaded
             return {}
-        if not self._radars_answered and now - self._radars_changed_at >= self.RADAR_ANSWERS_AFTER:
+        if (not self._radars_answered and self.radar != "late"
+                and now - self._radars_changed_at >= self.RADAR_ANSWERS_AFTER):
             self._answer_radars(self._radars_changed_at + self.RADAR_ANSWERS_AFTER)
         return {
             name: {
@@ -761,10 +800,19 @@ class FakeNodeRed(NodeRed):
                 return None
         return None if self.tracked_objects is None else copy.deepcopy(self.tracked_objects)
 
-    def post_setup(self, body: dict) -> None:
+    def post_setup(self, body: dict) -> list[str]:
+        """Keep the body and answer the keys of the cameras whose posted facts differ from the last post's, sorted;
+        [] for the first post, and for a body with no cameras (an incomplete snapshot)."""
         with self._lock:
+            before = self.setup
             self.setup = body
             self._setup_received_at = _iso(time.time())
+        cameras = body.get("cameras")
+        if before is None or not isinstance(cameras, dict):
+            return []
+        earlier = before.get("cameras")
+        earlier = earlier if isinstance(earlier, dict) else {}
+        return sorted(key for key, facts in cameras.items() if key not in earlier or earlier[key] != facts)
 
     def report(self) -> dict:
         self._watch()

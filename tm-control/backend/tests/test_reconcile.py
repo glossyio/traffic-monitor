@@ -696,11 +696,13 @@ AIMED = {
 SAVED_RANGE_M = 100.0  # an OPS243-A's: the pair a save works out is for the radar's own range, not the unknown 60 m
 
 
-def aimed_unit(unit, written=True, **extra):
+def aimed_unit(unit, written=True, camera_ticked=True, **extra):
     """The place in use with its radar mounted and aimed as a save leaves it (stored with the pair the save wrote, and
-    written in the file with its two keys unless `written` is False, as after a move that removed them), a Node-RED
-    fake running the engine over the file, and then the file reset as tmsetup.sh -f leaves it. Returns the place and
-    the radar's stored mounting."""
+    written in the file with its two keys, and its tick on its camera's block too, unless `written` is False, as after
+    a move that removed them), a Node-RED fake running the engine over the file, and then the file reset as tmsetup.sh
+    -f leaves it. The camera's store row keeps its heading alone. With `camera_ticked` False, the camera's block has no
+    tick before the reset (it was pointed at the radar after the save, or its tick was taken out by hand). Returns the
+    place and the radar's stored mounting."""
     reconcile.ensure(unit)
     place = Places(unit.state).in_use()
     given = Mounting(sensor_type=RADAR_KEY[0], sensor_name=RADAR_KEY[1], **{**AIMED, **extra})
@@ -711,6 +713,9 @@ def aimed_unit(unit, written=True, **extra):
         config = NodeRedConfig(unit.config_path)
         config.set_sensor_mounting(*RADAR_KEY, given)
         config.set_radar_cosine(RADAR_KEY[1], *pair)
+        if given.intersection and camera_ticked:  # the tick is one fact for the radar and its camera
+            camera = next(m for m in config.mountings() if (m.sensor_type, m.sensor_name) == CAMERA)
+            config.set_sensor_mounting(*CAMERA, camera.model_copy(update={"intersection": True}))
         config.save()
     unit.nodered = FakeNodeRed(unit.config_path)
     shutil.copy(FIXTURES / "node_red_config_ok.yml", unit.config_path)
@@ -787,6 +792,67 @@ def test_a_radar_with_keys_of_its_own_keeps_them(unit):
     assert reconcile.ensure(unit).followed == "restored"
     assert radar_keys(unit) == {"cosine_inbound_deg": 12.5}
     assert radar_block(unit) == {"heading_deg": 0}
+
+
+def test_a_radar_put_back_ticked_ticks_its_camera_in_the_same_save(unit, monkeypatch):
+    """The tick is one fact for a radar and the enabled cameras that name it, and Node-RED reads it from the camera's
+    block: the camera, which has nothing stored but its heading, gets the tick beside it, in the run's one save."""
+    aimed_unit(unit)
+    saves = []
+    real = NodeRedConfig.save
+    monkeypatch.setattr(
+        NodeRedConfig, "save", lambda self, *args, **kwargs: saves.append(1) or real(self, *args, **kwargs)
+    )
+    assert reconcile.ensure(unit).followed == "restored"
+    assert len(saves) == 1
+    assert radar_block(unit)["intersection"] is True
+    assert camera_block(unit) == {"heading_deg": 0, "intersection": True}
+    assert reconcile.ensure(unit).followed == "none"
+
+
+def test_a_camera_without_its_radars_tick_before_the_reset_gets_it_and_no_deployment_starts(unit):
+    """The radar ticked and its camera not, before the reset (a camera pointed at the radar after the save, or its
+    tick taken out by hand): the reset's run heals the camera's block with the radar's tick, and Node-RED starts and
+    closes no deployment; the camera's open row takes the tick in place."""
+    aimed_unit(unit, camera_ticked=False)
+    unit.nodered.after_config_write()  # the reset file: no survey id, so the open rows are kept
+    rows = [dict(row) for row in unit.nodered.rows]
+    camera_row = next(row for row in rows if row["sensorName"] == CAMERA[1])
+    assert camera_row["intersection"] is None
+    assert reconcile.ensure(unit).followed == "restored"
+    assert camera_block(unit) == {"heading_deg": 0, "intersection": True}
+    assert radar_block(unit)["intersection"] is True
+    unit.nodered.after_config_write()
+    assert [(row["id"], row["entryEndDateTime"]) for row in unit.nodered.rows] == [
+        (row["id"], row["entryEndDateTime"]) for row in rows]  # the same rows: none new, none closed
+    assert unit.nodered.rows == [{**row, "intersection": True} if row is camera_row else row for row in rows]
+
+
+def test_a_cameras_hand_typed_false_tick_takes_its_radars(unit):
+    """`intersection: false` typed on the camera's block in the reset file: the tick is one fact for the radar and its
+    camera, so the radar's tick, put back, goes over it."""
+    aimed_unit(unit)
+    edit(unit, "            camera_radar: TM_RADAR_SERIAL_PORT_00\n",
+         "            camera_radar: TM_RADAR_SERIAL_PORT_00\n            deployment:\n"
+         "                intersection: false\n")
+    assert camera_block(unit) == {"intersection": False}
+    assert reconcile.ensure(unit).followed == "restored"
+    assert radar_block(unit)["intersection"] is True
+    assert camera_block(unit) == {"heading_deg": 0, "intersection": True}
+
+
+@pytest.mark.parametrize("own", [
+    "            cosine_inbound_deg: 12.5\n",  # keys of its own
+    "            deployment:\n                heading_deg:\n                height_m: 2.5\n",  # a value of its own
+], ids=["keys", "value"])
+def test_a_radar_not_put_back_gives_its_camera_no_tick(unit, own):
+    """A radar the run doesn't restore, because the reset file has keys or a value of its own for it, gives its camera
+    nothing, though its stored mounting has the tick."""
+    aimed_unit(unit)
+    edit(unit, "            opt_api_commands_array: '[]'\n", "            opt_api_commands_array: '[]'\n" + own)
+    assert reconcile.ensure(unit).followed == "restored"
+    assert "intersection" not in radar_block(unit)
+    assert camera_block(unit) == {"heading_deg": 0}
 
 
 def test_a_reset_file_gets_no_unconfirmed_mounting_back(unit):

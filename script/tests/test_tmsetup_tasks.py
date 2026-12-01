@@ -26,6 +26,21 @@ def test_start_services_starts_the_reverse_proxy_after_the_pod():
     assert start["loop"].index("revproxy.service") > start["loop"].index("traffic-monitor.service")
 
 
+def test_the_update_folder_is_made_before_the_revproxys_unit():
+    """The unit bind-mounts the update folder, and Podman won't start a container whose source is missing: a device
+    that never ran an update, or a local install, has none."""
+    tasks = load_role_yaml("tasks/revproxy_setup.yml")
+    names = [task["name"] for task in tasks]
+    (folder,) = [task for task in tasks if task["name"] == "TMSetup - revproxy Setup - Create the update folder"]
+    (quadlets,) = [i for i, task in enumerate(tasks)
+                   if str(task.get("ansible.builtin.template", {}).get("dest", "")).startswith("/etc/containers/systemd/")]
+    assert names.index(folder["name"]) < quadlets
+    assert folder["become"] is True
+    assert folder["ansible.builtin.file"] == {
+        "path": "{{ tmsetup_update_dir }}", "state": "directory", "owner": "root", "group": "root", "mode": "0755",
+    }
+
+
 def secrets_tasks():
     return {task["name"]: task for task in load_role_yaml("tasks/secrets.yml")}
 
@@ -1186,6 +1201,21 @@ def test_the_old_wifi_scripts_are_gone_from_the_repo():
             if "state': 'absent'" in text:
                 continue
             assert "wlan_check" not in text and "network-wlan-ap" not in text, task["name"]
+
+
+def test_the_old_backup_script_is_removed_from_the_repo_and_the_device():
+    assert not (REPO / "utils" / "backup").exists()
+    tasks = load_role_yaml("tasks/base_setup.yml")
+    names = [t["name"] for t in tasks]
+    copy_at = names.index("TMSetup - Base Setup - Copy utils files to codedir")
+    remove_at = names.index("TMSetup - Base Setup - Remove the old backup script")
+    assert remove_at == copy_at + 1
+    task = tasks[remove_at]
+    assert task["become"] is True
+    assert task["ansible.builtin.file"] == {
+        "path": "{{ tmsetup_codedir }}/utils/backup",
+        "state": "absent",
+    }
 
 
 def test_the_firewall_and_dns_files_come_before_the_hotspot_profile():

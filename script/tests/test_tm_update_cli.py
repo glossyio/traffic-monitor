@@ -21,7 +21,7 @@ from tm_update_support import (
     manifest,
 )
 
-from tm_update import installed as installed_module, playbook, proc, restore
+from tm_update import cli, installed as installed_module, playbook, proc, restore, state as state_module
 from tm_update.state import Failed
 
 SCRIPT = Path(__file__).resolve().parents[1] / "tm-update"
@@ -754,6 +754,135 @@ def test_a_first_switch_that_fails_before_its_marker_stops_and_starts_nothing(de
     assert state["switch_attempts"] == 0
     assert device.unit_stops() == [] and device.systemctl_calls("start") == []
     assert not device.paths.resume.exists()
+
+
+# The end of a run, and the trees a dead run left half made
+
+def _hand_over_in_the_work_folder(device):
+    """The hand-over where the update job writes it: handover.json, directly in the run's work folder."""
+    device.work.mkdir(parents=True, exist_ok=True)
+    path = device.work / "handover.json"
+    path.write_text(device.handover_path.read_text())
+    device.handover_path = path
+    return path
+
+
+def _bulk(device):
+    """What a run leaves in its work folder besides its small files: the downloads and the build folders."""
+    (device.work / "stage" / "apt").mkdir(parents=True)
+    (device.work / "stage" / "apt" / "package.deb").write_bytes(b"x" * 4096)
+    (device.work / "build" / "frigate-tm").mkdir(parents=True)
+    (device.work / "build" / "frigate-tm" / "Containerfile").write_text("FROM scratch\n")
+
+
+def _end(device, command):
+    return device.main() if command == "run" else device.resume()
+
+
+@pytest.mark.parametrize("command", ["run", "resume"])
+def test_the_work_folder_is_emptied_before_the_end_is_written(device, monkeypatch, command):
+    _hand_over_in_the_work_folder(device)
+    if command == "resume":
+        _cut_off(device, "cleanup", boot_id=OTHER_BOOT)
+    _bulk(device)
+    seen = []
+    real = state_module._write_whole
+
+    def write_whole(path, data):
+        real(path, data)
+        if path == device.paths.state and data.get("result") == "ok" and not seen:
+            seen.append(sorted(entry.name for entry in device.work.iterdir()))
+
+    monkeypatch.setattr(state_module, "_write_whole", write_whole)
+    assert _end(device, command) == 0
+    # The moment the file first says ok, only the hand-over is left
+    assert seen == [["handover.json"]]
+    assert not device.work.exists() and device.paths.work_root.is_dir()
+
+
+@pytest.mark.parametrize("command", ["run", "resume"])
+def test_the_hand_over_outlives_the_marker(device, monkeypatch, command):
+    path = _hand_over_in_the_work_folder(device)
+    if command == "resume":
+        _cut_off(device, "cleanup", boot_id=OTHER_BOOT)
+    seen = []
+    real = cli.clear_marker
+
+    def clear_marker(paths):
+        seen.append(path.is_file())
+        real(paths)
+
+    monkeypatch.setattr(cli, "clear_marker", clear_marker)
+    assert _end(device, command) == 0
+    assert seen == [True]
+    assert not path.exists() and not device.paths.resume.exists()
+
+
+def test_a_run_cut_off_after_its_work_folder_was_emptied_ends_ok_at_resume(device):
+    _hand_over_in_the_work_folder(device)
+    state = _cut_off(device, "cleanup", boot_id=OTHER_BOOT)
+    # Cut off between the emptying and the end: the clean-up stage had finished, and only the hand-over is left
+    state["stages"][-1]["finished_at"] = "2026-11-25T10:40:00Z"
+    device.paths.state.write_text(json.dumps(state))
+    (device.work / "facts.json").unlink()
+    assert sorted(entry.name for entry in device.work.iterdir()) == ["handover.json"]
+    assert device.resume() == 0
+    state = device.state()
+    assert (state["result"], state["reason"], state["detail"]) == ("ok", None, None)
+    assert [row["id"] for row in state["stages"]][-2:] == ["cleanup", "cleanup"]
+    assert all(row["finished_at"] for row in state["stages"])
+    assert not device.paths.resume.exists() and not device.work.exists()
+    # The clean-up ran again without facts.json, and so left the images alone
+    assert "clean-up note: step_failed:facts" in device.log()
+    assert not [argv for argv in device.run.argvs() if argv[0] == "podman"]
+
+
+def test_a_failed_run_keeps_its_work_folder(device):
+    path = _hand_over_in_the_work_folder(device)
+    _bulk(device)
+    device.unit_state["frigate.service"] = "failed"
+    assert device.main() == 1
+    assert device.state()["result"] == "failed"
+    assert {"handover.json", "facts.json", "vars.json", "stage", "build"} <= {e.name for e in device.work.iterdir()}
+    assert path.is_file() and (device.work / "stage" / "apt" / "package.deb").is_file()
+
+
+def test_half_made_trees_are_cleared_at_the_start_of_a_run(device, tmp_path):
+    src = device.paths.src_root
+    (src / ("c" * 40 + ".partial") / "script").mkdir(parents=True)
+    (src / ("c" * 40 + ".partial") / "script" / "tm-update").write_text("x")
+    (src / ("d" * 40 + ".partial")).write_text("a file, not a tree")
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    (elsewhere / "kept").write_text("x")
+    (src / ("e" * 40 + ".partial")).symlink_to(elsewhere)
+    kept = ["f" * 40, "repo.git", "notes.partial", "A" * 40 + ".partial", "c" * 39 + ".partial"]
+    for name in kept:
+        (src / name).mkdir()
+    before_the_first_stage = []
+    device.when_a_stage_starts = lambda: before_the_first_stage.append(sorted(entry.name for entry in src.iterdir()))
+    assert device.main() == 0
+    assert before_the_first_stage == [sorted(kept)]
+    # A link goes, never what it points to
+    assert (elsewhere / "kept").is_file()
+    assert device.log().count("removed a half-made tree of an earlier run") == 3
+
+
+def test_a_half_made_tree_that_cannot_be_removed_is_logged_and_the_run_goes_on(device, monkeypatch):
+    stuck = device.paths.src_root / ("c" * 40 + ".partial")
+    (stuck / "script").mkdir(parents=True)
+    real_rmtree = shutil.rmtree
+
+    def rmtree(path, *args, **kwargs):
+        if Path(path) == stuck:
+            raise PermissionError("busy")
+        return real_rmtree(path, *args, **kwargs)
+
+    monkeypatch.setattr(shutil, "rmtree", rmtree)
+    assert device.main() == 0
+    assert device.state()["result"] == "ok"
+    assert stuck.is_dir()
+    assert "could not remove a half-made tree of an earlier run" in device.log()
 
 
 def test_the_command_writes_no_bytecode_into_the_tree_it_runs_from(tmp_path):

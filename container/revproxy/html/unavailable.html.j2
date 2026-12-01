@@ -35,6 +35,21 @@
             overflow-wrap: anywhere;
         }
     </style>
+{# One SSI if for the whole rest of the page, so the refresh in the head and the words in the body can't disagree. #}
+<!--# if expr="$tm_switching = 1" -->
+    <meta http-equiv="refresh" content="30">
+</head>
+<body>
+    <main>
+        <h1>Traffic Monitor</h1>
+        <p>The Traffic Monitor is updating. It stops answering for a few minutes while it switches to the new version.</p>
+        <p>This page tries again by itself every 30 seconds. You don't need to do anything.</p>
+        <p>
+            If you still see this page after an hour, open Cockpit at
+            <a href="http://<!--# echo var="host" -->:9090/">http://<!--# echo var="host" -->:9090/</a>,
+            log in with your Raspberry Pi user account, and restart the device. The update finishes when it starts.
+        </p>
+<!--# else -->
 </head>
 <body>
     <main>
@@ -45,6 +60,7 @@
             log in with your Raspberry Pi user account, and start <code>tm-control.service</code>.
         </p>
         <p>Or over SSH, run <code>sudo systemctl restart tm-control.service</code>.</p>
+<!--# endif -->
     </main>
 </body>
 </html>

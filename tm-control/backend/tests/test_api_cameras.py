@@ -19,6 +19,7 @@ from tm_control.core.auth import Users
 from tm_control.modules.cameras import names
 from tm_control.modules.location import config as location_config
 from tm_control.modules.location.places import Places, SensorHeading
+from tm_control.modules.pictures.takes import Takes
 
 # The module, not the APIRouter the package's __init__ binds to the same name.
 cameras_router = importlib.import_module("tm_control.modules.cameras.router")
@@ -715,3 +716,52 @@ def test_the_detection_switch_wakes_and_asks_for_nothing(admin, wakes):
     assert detection(admin, "picam_h265", False).status_code == 200
     assert detection(admin, "picam_h265", True).status_code == 200
     assert (wakes.count, wakes.soon) == (0, 0)
+
+
+# Reference pictures the device takes on its own (data-pack PR 3b)
+
+
+def _keeping(client):
+    in_use = client.get("/api/v1/surveys").json()["in_use"]  # the first read settles the claim's place
+    r = client.put(f"/api/v1/surveys/{in_use}/pictures", json={"keep": True}, headers=ORIGIN)
+    assert r.status_code == 200, r.text
+    takes = Takes(client.app.state.state)
+    takes.keep_only(None)
+    return in_use, takes
+
+
+def test_turning_an_entry_on_starts_a_take(admin):
+    in_use, takes = _keeping(admin)
+    body = {"enabled": False}
+    assert admin.put("/api/v1/cameras/picam_h265", json=body, headers=ORIGIN).status_code == 200
+    assert takes.waiting() == []  # turned off: nothing
+    assert admin.put("/api/v1/cameras/picam_h265", json={"enabled": True}, headers=ORIGIN).status_code == 200
+    [take] = takes.waiting()
+    assert (take.survey_id, take.camera, take.reason) == (in_use, "picam_h265", "deployed")
+
+
+def test_turning_an_entry_on_at_a_place_that_keeps_none_starts_none(admin):
+    in_use = admin.get("/api/v1/surveys").json()["in_use"]
+    assert admin.put("/api/v1/cameras/picam_h265", json={"enabled": False}, headers=ORIGIN).status_code == 200
+    assert admin.put("/api/v1/cameras/picam_h265", json={"enabled": True}, headers=ORIGIN).status_code == 200
+    assert Takes(admin.app.state.state).waiting() == [] and in_use
+
+
+def test_saving_an_entry_that_was_on_starts_none(admin):
+    _, takes = _keeping(admin)
+    body = {"enabled": True, "camera_radar": None}
+    assert admin.put("/api/v1/cameras/picam_h265", json=body, headers=ORIGIN).status_code == 200
+    assert takes.waiting() == []
+
+
+def test_adding_an_enabled_entry_starts_a_take(admin, token):
+    in_use, takes = _keeping(admin)
+    assert add(admin, enabled=True).status_code == 200
+    [take] = takes.waiting()
+    assert (take.survey_id, take.camera, take.reason) == (in_use, NEUTRAL, "deployed")
+
+
+def test_adding_a_disabled_entry_starts_none(admin, token):
+    _, takes = _keeping(admin)
+    assert add(admin, enabled=False).status_code == 200
+    assert takes.waiting() == []

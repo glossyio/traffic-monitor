@@ -488,9 +488,9 @@ A refactor. The manual take answers exactly as before.
 
 ---
 
-## Part B: PR 3b, pictures the device takes (the next PR; not built here)
+## Part B: PR 3b, pictures the device takes
 
-Part B starts from `dev` once 3a has merged.
+Part B starts from `dev` once 3a has merged. It is data-pack PR 3b (#393).
 
 ### Task B1: The engine's answer names the cameras
 
@@ -739,12 +739,12 @@ Part B starts from `dev` once 3a has merged.
 ### Task B7: Pi plan and the PR (3b)
 
 - [ ] **Step 1: Pi plan,** as a logged `tmdev check` on the bench unit, after `tmdev deploy <host> -- -t node-red-tm -t tm-control -t revproxy`. Items 1 to 9 run with Frigate's detection off; say so in the check. No item opens a picture. Where an item waits 10 minutes, say so in the check and go on with the next reading.
-  1. The device suite passes. Node-RED's journal has a "Flows file" line that names the installed `flows.json`, and `state.sqlite`'s `user_version` is 10.
+  1. The device suite passes. Node-RED's journal has a "Flows file" line that names the installed `flows.json`, and `state.sqlite`'s `user_version` is 11.
   2. Deploy a place with the box ticked. The list's `waiting` has a take for each enabled camera, `state` `waiting`, `due_in` near 600. About 10 minutes later each has a picture: reason `deployed`, mark `unchecked`, `after_restart` false. Record sizes and counts.
-  3. The time zone trick, for daylight without waiting a day: if the place's local time is outside 10:00 to 14:00, the take is now `daylight`. Set the place's time zone to one where it is between 10:00 and 13:30 now. Within 5 minutes the picture is replaced: the same count, a new id, reason `daylight`. Put the time zone back. If the local time was inside the window, do it the other way round: confirm no round started, then deploy again in a zone where it is night and watch one start.
+  3. The time zone trick, for daylight without waiting a day: if the place's local time is outside 10:00 to 14:00, the take is now `daylight`. Set the place's time zone to one where it is between 10:00 and 13:30 now. Within 5 minutes the picture is replaced: the same count, a new id, reason `daylight`. Put the time zone back. If the local time was inside the window, do it the other way round: confirm no round started, then set the place's zone to one where it is night and turn the switch off and on (takes with reason `opted_in`), or deploy with one camera's heading changed and put it back after, and watch a round start. A deploy of the place in use with only its zone changed starts no take: a re-deploy starts one only for a camera whose heading changed.
   4. Change one zone's corner in Frigate's editor. Within about 15 minutes (the poster's 5 and the take's 10) a picture with reason `setup` is stored. Put the corner back; that stores another. Record both.
   5. Restart the control app in the middle of a wait (`sudo systemctl restart tm-control.service` 3 minutes after a mounting save). The take is still listed, and its picture arrives at its own 10 minutes.
-  6. Reboot in the middle of a wait. After the start the take is gone and no picture comes. The journal has the taker's sweep line with a count of 1.
+  6. Reboot in the middle of a wait. After the start the take is gone and no picture comes. tm-control's journal has the taker's sweep line, `reference picture takes: 1 from an earlier power-on dropped`.
   7. After that reboot, change a zone's corner again: the picture has `after_restart` true. Change it back: the next hasn't.
   8. Turn the switch off during a wait: the take is gone, the pictures stay, and none arrives. Turn it on: takes with reason `opted_in`. Turn it off with the box ticked: the pictures and their directories are gone.
   9. The Status page's check reads `ok` with the count. In both journals since the deploy, and in **Download diagnostics**: count lines that hold a 16-hex picture id outside an access-log path, a camera's key next to "picture", or a coordinate. Expect 0.

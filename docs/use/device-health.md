@@ -37,6 +37,7 @@ The checks come in groups:
 | Network | The device's [Wi-Fi](wifi-hotspot.md), in four checks. An offline device is normal, so none of them is a problem for lack of internet. See [The Network group](#the-network-group). |
 | Device | Free storage (a warning under 2 GB, a problem under 512 MB), free memory (a warning under 200 MB), the processor's temperature (a warning from 80 °C, a problem from 85 °C), and the power supply: whether the Pi ran short of power or slowed itself down since it started. |
 | Date and time | Whether the clock was ever set, and whether it keeps time from the internet. |
+| Software update | Whether an update is running or was cut off while it switched. **No update is running** passes. While one runs, the row passes and says that apps can be slow and that the device stops answering for a few minutes when it switches. A cut-off update is a problem, with a link to the **Software update** page, where **Finish the update** carries it on; see [If an update stops](../build-your-own-device-diy/update.md#if-an-update-stops). |
 
 ### The Network group
 
@@ -73,6 +74,17 @@ The check names an entry by its name in `config.yml` and, when that differs, Fri
 
 The control app can't restart itself. If it stops, see [If the control app is down](control-app.md#if-the-control-app-is-down).
 
+### The reference pictures check
+
+At a place where you turned on [pictures the device takes on its own](location.md#pictures-the-device-takes-on-its-own), the **Reference pictures** check, in the Apps group, says whether the device can keep taking them. It reads the place in use only, and links to the Location page.
+
+| Result | Meaning and what to do |
+|---|---|
+| Passed: no place keeps reference pictures | The place in use doesn't have the choice on. |
+| Passed: reference pictures are kept at the place in use | Nothing is wrong. The line says how many pictures the device stores. |
+| Warning: the device has stopped taking reference pictures | It stores 200, the most it takes on its own, or less than 500 MB is free on its card, and the line says which. Nothing is deleted. Delete pictures you don't need on the [Location page](location.md#the-limit), or free space on the card. |
+| Warning: the device stopped trying for a picture of a camera | The camera gave no picture for a day. The line names the camera as `config.yml` does. Check the camera on this page, then change something at that camera or take a picture yourself. The warning goes after you keep a picture of that camera on the device, and when you turn the camera's entry off or remove it. A camera that starts sending again doesn't clear it. |
+
 ### The setup history checks
 
 The device records the detection model, its software versions, and each camera's settings, so a count can be tied to the setup that made it; see [Setup history](../data-and-payloads/setup-history.md). Two checks watch it.
@@ -108,7 +120,7 @@ An older device may have kept a token in `config.yml` or in the add-on's env fil
 
 ### Download diagnostics
 
-When you ask for help, send the diagnostics with your question. It's a text file with the device's facts, its date and time settings, every status check, the services' states, what the installer installed and found, the software update's state file and the last 200 lines of its newest log, and the last 50 lines of each service's log, including the two services that run an update. Passwords, keys, tokens, and the setup code are replaced with `<redacted>`. So are the names Frigate uses for cameras whenever they differ from the camera's name in `config.yml`, because the name in `config.yml` is the one the device records and shares, and Frigate's own name stays on the device. What a saved change to Frigate's settings held, such as a zone's name, is replaced too. The file still holds the device's name and serial number, the names of its Wi-Fi network and hotspot, and the user name it was installed under; replace any you don't want to share.
+When you ask for help, send the diagnostics with your question. It's a text file with the device's facts, its date and time settings, every status check, the services' states, what the installer installed and found, the software update's state file, a line for each of the last 50 updates the control app has recorded, the last 200 lines of its newest log, and the last 50 lines of each service's log, including the two services that run an update. Passwords, keys, tokens, and the setup code are replaced with `<redacted>`. So are the names Frigate uses for cameras whenever they differ from the camera's name in `config.yml`, because the name in `config.yml` is the one the device records and shares, and Frigate's own name stays on the device. What a saved change to Frigate's settings held, such as a zone's name, is replaced too. The file still holds the device's name and serial number, the names of its Wi-Fi network and hotspot, and the user name it was installed under; replace any you don't want to share.
 
 * **Download diagnostics** saves the file.
 * **Copy** puts the text on the clipboard, ready to paste into a message. If the browser doesn't allow it, the page shows the text in a box, already selected, for you to copy.
