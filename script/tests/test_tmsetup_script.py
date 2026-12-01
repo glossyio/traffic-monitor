@@ -306,3 +306,24 @@ def test_the_usage_text_names_no_default_time_zone(tmp_path):
     assert '-z TIMEZONE' in result.stdout
     assert "America/Los_Angeles" not in result.stdout
     assert "left as it is unless given" in result.stdout
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="runs as a normal user")
+def test_x_is_an_option(tmp_path):
+    result = run(["bash", str(SCRIPT), "-x", "-T"], tmp_path)
+    assert result.returncode == 2 and "Valid Tags" in result.stdout
+    assert "Invalid Option" not in result.stdout
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="runs as a normal user")
+def test_usage_lists_the_other_version_option(tmp_path):
+    result = run(["bash", str(SCRIPT), "-h"], tmp_path)
+    assert '-x' in result.stdout and "isn't the version the device runs" in result.stdout
+
+
+def test_only_x_lets_another_version_through():
+    """-y answers prompts; it must not also answer the folder check."""
+    lines = [line.strip() for line in script_code_lines()]
+    assert lines.count("_add_var tmsetup_allow_other_version true") == 1
+    branch = lines[lines.index("x) # Install from this folder whatever version the device runs") + 1]
+    assert branch == "_add_var tmsetup_allow_other_version true"
