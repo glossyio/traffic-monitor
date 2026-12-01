@@ -1203,6 +1203,21 @@ def test_the_old_wifi_scripts_are_gone_from_the_repo():
             assert "wlan_check" not in text and "network-wlan-ap" not in text, task["name"]
 
 
+def test_the_old_backup_script_is_removed_from_the_repo_and_the_device():
+    assert not (REPO / "utils" / "backup").exists()
+    tasks = load_role_yaml("tasks/base_setup.yml")
+    names = [t["name"] for t in tasks]
+    copy_at = names.index("TMSetup - Base Setup - Copy utils files to codedir")
+    remove_at = names.index("TMSetup - Base Setup - Remove the old backup script")
+    assert remove_at == copy_at + 1
+    task = tasks[remove_at]
+    assert task["become"] is True
+    assert task["ansible.builtin.file"] == {
+        "path": "{{ tmsetup_codedir }}/utils/backup",
+        "state": "absent",
+    }
+
+
 def test_the_firewall_and_dns_files_come_before_the_hotspot_profile():
     tasks = wifi_task_list()
     index = {t["name"]: i for i, t in enumerate(tasks)}

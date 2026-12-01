@@ -34,7 +34,7 @@ const REASONS = [
   'target_not_updatable',
   'schema_newer',
 ]
-const DOCS = 'https://docs.trafficmonitor.ai/latest/build-your-own-device-diy/update/'
+const DOCS = 'https://docs.trafficmonitor.ai/latest/build-your-own-device-diy/update-with-the-installer/'
 
 describe('the update words', () => {
   it('has words for every stage id and reason code this version knows', () => {
@@ -48,7 +48,7 @@ describe('the update words', () => {
     expect(reasonWords('busy')).toBe('Another install or update is running on this device. Wait for it to end.')
   })
 
-  it('links the docs for the four that need the installer, and the Status page after a switch', () => {
+  it('sends the reasons that need the installer to the installer page, and the Status page after a switch', () => {
     const installer = ['needs_manual_update', 'addon_needs_installer', 'hardware_needs_installer', 'target_not_updatable']
     for (const code of installer) {
       expect(reasonWords(code), code).toMatch(/Update it with the installer\.$/)

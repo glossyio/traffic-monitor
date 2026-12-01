@@ -24,7 +24,7 @@ The exact location is kept in the control app and in Node-RED's settings file, [
 
 Each place in the list shows its description, or **No description**, its mark (**In use**, **Planned**, or **Used**), its id, and its location as the database stores it. Select a place to open it. An open place shows:
 
-* **Imported from your previous settings** for a place that came from an older version's data; see [Update the software](../build-your-own-device-diy/update.md#places-after-an-update).
+* **Imported from your previous settings** for a place that came from an older version's data; see [Update with the installer](../build-your-own-device-diy/update-with-the-installer.md#places-after-an-update).
 * When the place was first and last used, or **Not used yet**. A used place and the place in use also show their **Time zone**, or **Not set**; see [Set the place's time zone](#set-the-places-time-zone).
 * How many events were recorded there, and between which dates.
 * Its [reference pictures](#reference-pictures), with how many there are, or **No reference picture is stored for this place.**
@@ -84,7 +84,7 @@ The page lets you pick one of the eight points, which sets the heading to the po
 
 Use true north, not magnetic north, because the two differ by several degrees in many places, and a phone's compass app can show either. A heading is optional. **Not set** records that you haven't said.
 
-A device updated from an older release has its earlier headings converted; see [Headings after an update](../build-your-own-device-diy/update.md#headings-after-an-update).
+A device updated from an older release has its earlier headings converted; see [Headings after an update](../build-your-own-device-diy/update-with-the-installer.md#headings-after-an-update).
 
 ## Move or turn the device
 
@@ -222,7 +222,7 @@ Choose **Preview** to see the places the file holds, each with its time zone whe
 A reference picture is two still pictures of a camera's view, one plain and one with Frigate's zone outlines drawn on it, with a data file of the zones. A place's pictures are listed in its panel on this page, under **Reference pictures (n)**, which says how many it holds. They are the ones you chose to keep with **Keep on this device** in the dialog described under [Take a reference picture](cameras.md#take-a-reference-picture), and, at a place where you turned it on, the ones the device [took by itself](#pictures-the-device-takes-on-its-own). The device takes none unless you turned that on for the place in use. A picture stays until an administrator deletes it or deletes its place: the device deletes none.
 
 !!! info "What is new: pictures kept on the device"
-    A kept picture is an ordinary file on the device's card. Anyone who takes the card can read it, as they can read Frigate's snapshots, and anyone with an administrator's login on the device can see it. Kept pictures are in no backup, and an [update's restore point](../development/software-update.md#restoring-by-hand) doesn't hold them, so a reflashed card loses them. Nothing uploads them, and they are in no database or download of the database.
+    A kept picture is an ordinary file on the device's card. Anyone who takes the card can read it, as they can read Frigate's snapshots, and anyone with an administrator's login on the device can see it. Kept pictures are in no [backup](backup.md), and an [update's restore point](../development/software-update.md#restoring-by-hand) doesn't hold them, so a reflashed card loses them. Nothing uploads them, and they are in no database or download of the database.
 
 ![A place's Reference pictures section on a phone: the line saying the device keeps reference pictures at this place, with its Stop keeping pictures button, the Take a reference picture button, and a stored picture with its time, its camera, and why it was taken, with both views one above the other](../assets/images/location-pictures.png){ width="300" }
 

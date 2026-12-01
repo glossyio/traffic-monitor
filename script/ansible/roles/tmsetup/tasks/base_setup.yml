@@ -90,6 +90,12 @@
     group: "{{ tmsetup_codegroup }}"
     mode: "0755"
 
+- name: TMSetup - Base Setup - Remove the old backup script
+  become: true
+  ansible.builtin.file:
+    path: "{{ tmsetup_codedir }}/utils/backup"
+    state: absent
+
 - name: TMSetup - Base Setup - Create journald conf directory
   become: true
   ansible.builtin.file:

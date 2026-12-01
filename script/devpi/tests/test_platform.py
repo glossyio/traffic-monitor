@@ -30,3 +30,7 @@ def test_root_free_space(host):
 def test_soc_temperature(host):
     temperature = int(host.file("/sys/class/thermal/thermal_zone0/temp").content_string)
     assert temperature < MAX_SOC_MILLIDEGREES, f"SoC at {temperature / 1000:.1f} °C"
+
+
+def test_the_old_backup_script_is_gone(host, codedir):
+    assert not host.file(f"{codedir}/utils/backup").exists

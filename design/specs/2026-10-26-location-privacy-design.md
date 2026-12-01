@@ -82,7 +82,7 @@ The project wants operators to be able to share data, with the maintainer, with 
   - It still has `ssid` and `ipv4Address` slots that nothing fills.
   - Older versions sent `system_ssid` and `system_ipv4Address`; comment node `fdb3962b458f90c2` shows how to delete those attributes on a server.
 - "format init-config client-side attributes" (`9941048ea93dc79c`) sends the parsed `config.yml`, as "init config defaults" leaves it, as the `config_tm` attribute. That includes the top-level and per-sensor `deployment` blocks.
-- The upload also sends system metrics, radar information, and, when asked, the Frigate config backup.
+- The upload also sends system metrics and radar information.
 - Whether it uses HTTPS depends on how its URL gets a scheme (#95).
 
 **Data export and storage**
@@ -153,7 +153,7 @@ All location data leaves through one gate in the upload flow. It applies to ever
 | Consent | Sent to the maintainer's server |
 |---|---|
 | None (the default) | Nothing |
-| Share data | Everything the upload sends today, with every location field replaced by the rounded value stored in `tmdb.sqlite`. That's events, readings, system metrics and info, radar information, `config_tm`, and the Frigate config backup when asked. Plus the consent flags and the notice version. **(design call)** |
+| Share data | Everything the upload sends today, with every location field replaced by the rounded value stored in `tmdb.sqlite`. That's events, readings, system metrics and info, radar information, and `config_tm`. Plus the consent flags and the notice version. **(design call)** |
 | + Exact location (separate checkbox) **(maintainer)** | The current exact location as an attribute, sent when it changes. The server's exact history starts at opt-in. Withdrawing stops it. |
 | + Public map (separate checkbox) | The map consent flag, plus the segment id and side of the street if they were picked on the device |
 

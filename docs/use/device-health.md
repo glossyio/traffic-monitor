@@ -37,7 +37,7 @@ The checks come in groups:
 | Network | The device's [Wi-Fi](wifi-hotspot.md), in four checks. An offline device is normal, so none of them is a problem for lack of internet. See [The Network group](#the-network-group). |
 | Device | Free storage (a warning under 2 GB, a problem under 512 MB), free memory (a warning under 200 MB), the processor's temperature (a warning from 80 °C, a problem from 85 °C), and the power supply: whether the Pi ran short of power or slowed itself down since it started. |
 | Date and time | Whether the clock was ever set, and whether it keeps time from the internet. |
-| Software update | Whether an update is running or was cut off while it switched. **No update is running** passes. While one runs, the row passes and says that apps can be slow and that the device stops answering for a few minutes when it switches. A cut-off update is a problem, with a link to the **Software update** page, where **Finish the update** carries it on. |
+| Software update | Whether an update is running or was cut off while it switched. **No update is running** passes. While one runs, the row passes and says that apps can be slow and that the device stops answering for a few minutes when it switches. A cut-off update is a problem, with a link to the **Software update** page, where **Finish the update** carries it on; see [If an update stops](../build-your-own-device-diy/update.md#if-an-update-stops). |
 
 ### The Network group
 
