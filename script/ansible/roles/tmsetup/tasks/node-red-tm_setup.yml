@@ -222,6 +222,17 @@
     src: node-red-tm/flows.json.j2
   notify: Restart node-red-tm.service
 
+# Node-RED's unit mounts this folder, and Podman can't start the container without it. The control app's tasks make it
+# too; this repeats them so -t node-red-tm works alone. The unit makes it again before each start.
+- name: TMSetup - Node-RED-TM Setup - Create the hand-over folder for a download's pictures
+  become: true
+  ansible.builtin.file:
+    path: '{{ tmsetup_tm_control_handover_dir }}'
+    state: directory
+    owner: '{{ tmsetup_codeowner }}'
+    group: '{{ tmsetup_codegroup }}'
+    mode: '0700'
+
 - name: TMSetup - Node-RED-TM Setup - Create Podman container and build Quadlets for tm-node-red
   become: true
   loop:

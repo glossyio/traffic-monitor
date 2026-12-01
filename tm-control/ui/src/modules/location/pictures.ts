@@ -11,6 +11,11 @@ export function storedUrl(id: string, picture: StoredFrame): string {
   return `/api/v1/pictures/${encodeURIComponent(id)}/${picture}`
 }
 
+// When a picture was taken, as its rows show it
+export function pictureTime(picture: Pick<PictureOut, 'taken_at'>): string {
+  return new Date(picture.taken_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+}
+
 const REASONS: Record<PictureOut['reason'], string> = {
   deployed: 'The unit was deployed here',
   opted_in: 'Pictures were turned on for this place',

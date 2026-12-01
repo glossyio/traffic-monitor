@@ -637,6 +637,7 @@ class FakeNodeRed(NodeRed):
         self.tracked_objects: list[dict] | None = [{"label": "car", "stationary": True}]  # what the fake Frigate tracks
         self.rows: list[dict] = []
         self.copies: dict[str, dict] = {}  # ticket -> the request a database copy was asked for
+        self.old_flows = False  # True: flows from before the pictures, which ignore that key and answer 204
         self.setup: dict | None = None  # the last setup snapshot posted
         self._setup_received_at: str | None = None
         self._lock = threading.RLock()
@@ -901,12 +902,15 @@ class FakeNodeRed(NodeRed):
                 if row["survey_id"] == survey_id:
                     row["timezone"] = zone
 
-    def keep_copy(self, ticket: str, request: dict) -> None:
+    def keep_copy(self, ticket: str, request: dict) -> bool:
         """What the flows' "tm-internal: validate database copy" refuses is refused, naming nothing: a ticket that
-        isn't 32 lowercase hex characters, a location that isn't none, approximate, or exact, rounded_rows that isn't
+        isn't 32 lowercase hex characters, `pictures` that is present and isn't 32 lowercase hex characters (a null
+        too), a location that isn't none, approximate, or exact, rounded_rows that isn't
         what the location takes, or places that aren't a list of the right length of a survey id and finite
         coordinates in range (and for approximate a whole radius from 1 to 5000), each survey id once. A request is
-        kept as the flows keep it: each place with its own keys only."""
+        kept as the flows keep it: each place with its own keys only, and `pictures` (None when absent). True when the
+        request has pictures, as the flows answer; False for one without. With `old_flows` set the key is ignored
+        and the answer is False, as flows from before the pictures give."""
         from tm_control.modules.location.coordinates import SURVEY_ID
 
         def whole(value) -> bool:  # JavaScript can't tell 340.0 from 340
@@ -929,6 +933,10 @@ class FakeNodeRed(NodeRed):
             raise NodeRedError("bad_request", 400)
         if not isinstance(places, list) or not fewest <= len(places) <= most:
             raise NodeRedError("bad_request", 400)
+        pictures = None if self.old_flows else body.get("pictures")  # older flows never look at the key
+        if not self.old_flows and "pictures" in body and (
+                not isinstance(pictures, str) or not re.fullmatch(r"[0-9a-f]{32}", pictures)):
+            raise NodeRedError("bad_request", 400)
         kept, seen = [], set()
         for place in places:
             if (not isinstance(place, Mapping) or not isinstance(place.get("survey_id"), str)
@@ -943,7 +951,9 @@ class FakeNodeRed(NodeRed):
                 one["radius_m"] = int(radius)
             seen.add(place["survey_id"])
             kept.append(one)
-        self.copies[ticket] = {"location": location, "rounded_rows": rounded_rows, "places": kept}
+        self.copies[ticket] = {"location": location, "rounded_rows": rounded_rows, "places": kept,
+                               "pictures": pictures}
+        return pictures is not None
 
     def correct_heading(self, deployment_id: str, heading_deg) -> None:
         from tm_control.modules.location.coordinates import DEPLOYMENT_ID

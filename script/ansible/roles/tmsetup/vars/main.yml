@@ -54,6 +54,10 @@ tmsetup_hevc_device: /dev/rpi-hevc-dec
 tmsetup_podman_refresh_command: /usr/bin/podman network exists podman
 # The update's files (script/tm-update writes them; docs/development/software-update.md)
 tmsetup_update_dir: /var/lib/traffic-monitor/update
+# Where the control app puts the pictures of a database download for Node-RED to archive: its state directory
+# (StateDirectory=tm-control in templates/tm-control/tm-control.service.j2) plus the folder it writes, "handover"
+# (HANDOVER in tm_control/modules/pictures/handover.py). Node-RED's container reads it at /handover, read-only.
+tmsetup_tm_control_handover_dir: /var/lib/tm-control/handover
 # Image builds of an update run in this slice, at these weights (a hyphen nests it under tm.slice)
 tmsetup_update_slice: tm-update.slice
 tmsetup_update_slice_properties:

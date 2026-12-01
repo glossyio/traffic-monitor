@@ -12,8 +12,10 @@
   Under the control, "What this copy holds" is closed until it is opened. Opened, and again whenever the choice
   changes while it is open, it asks GET /sharing/download/preview for the rows the copy would hold and shows them as
   small tables. A failed read shows the API's message in the section and leaves the rest of the card working.
-  When the device stores reference pictures, the card counts them and says they aren't part of this download (they are
-  downloaded or deleted one at a time, under each place on the Location page).
+  Under the control, a box "Include reference pictures (n stored)" (off whenever the page opens; greyed, with its line,
+  when none is stored). With it ticked, Download opens ArchivePictures, where the administrator opens, looks at, and
+  ticks each picture that leaves; its Continue hands the ids back and the question follows, with words that name the
+  count. Confirming posts `pictures` and `looked: true` with the choice, only when the review gave at least one id.
 -->
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
@@ -25,6 +27,7 @@ import ConfirmDialog from '../../components/ConfirmDialog.vue'
 import LocationChoice from '../../components/LocationChoice.vue'
 import StatusCard from '../../components/StatusCard.vue'
 import { savedUnit } from '../location/lengths'
+import ArchivePictures from './ArchivePictures.vue'
 import { sizeWords } from './size'
 
 type DownloadFacts = components['schemas']['DownloadFacts']
@@ -45,16 +48,21 @@ const DASH = '\u2014'
 const WHAT_IT_HOLDS =
   "The file holds everything in this device's database: the events, radar readings, and air quality readings it recorded, its deployments, its watch log and setup history, and any comments."
 const COPY_FIRST = 'The device makes a copy first, so the download can take a few minutes to start.'
-const NO_MEDIA = 'The file holds no pictures or video, and no passwords or tokens.'
+const PICTURES_WHEN_TICKED = 'You choose the pictures, and look at each one, after you press Download.'
+const NO_PICTURES = 'No reference picture is stored on this device.'
 // The exact copy's warning, which the Location page showed before the button moved here, is word for word in `question`
 const CLOSER = 'Give the copy only to someone who may know where the device is that closely.'
 
 const choice = ref<Choice>({ location: 'approximate', size: 8 }) // whenever the page opens
 const detailsOpen = ref(false)
 const asking = ref(false)
+const reviewing = ref(false) // the review of the reference pictures
+const withPictures = ref(false) // the box
+const chosen = ref<string[]>([]) // the ids the review handed back
 const sending = ref(false)
 const error = ref('')
 const started = ref<'' | Choice['location']>('') // set once the request is answered; stays set until the page is reloaded
+const startedPictures = ref(false) // whether the download that started had pictures
 
 // Read once, when the card is set up: miles first for feet, metric first for metres
 const unit = savedUnit()
@@ -71,22 +79,20 @@ const width = computed(() => {
 })
 const exactOff = computed(() => (props.facts.exact_places === 0 ? NO_EXACT : undefined))
 
-// The stored reference pictures are counted here and said to be outside this download: they are downloaded or deleted,
-// one at a time, under each place on the Location page
-const PICTURES_NOTE =
-  "They aren't part of this download. Download or delete them under each place on the Location page."
-const items = computed(() => [
-  ...(props.facts.database_bytes === null
-    ? []
-    : [{ label: 'Database size', value: sizeWords(props.facts.database_bytes) }]),
-  ...(props.facts.pictures > 0
-    ? [{ label: 'Reference pictures stored', value: String(props.facts.pictures), note: PICTURES_NOTE }]
-    : []),
-])
+// The box is off when none is stored, whatever it was before the page read the state again
+const stored = computed(() => props.facts.pictures)
+const picturesOn = computed(() => withPictures.value && stored.value > 0)
+const items = computed(() =>
+  props.facts.database_bytes === null ? [] : [{ label: 'Database size', value: sizeWords(props.facts.database_bytes) }],
+)
 
 // The copy's file ends in this name, by kind (the Dashboard's plain download is `tmdb`)
 const FILE_KINDS = { none: 'no', approximate: 'approximate', exact: 'exact' } as const
-const fileName = computed(() => (started.value ? `tmdb-${FILE_KINDS[started.value]}-locations.tar.gz` : ''))
+const fileName = computed(() =>
+  started.value
+    ? `tmdb-${FILE_KINDS[started.value]}-locations${startedPictures.value ? '-with-pictures' : ''}.tar.gz`
+    : '',
+)
 
 // What the copy holds, in one sentence
 const holds = computed(() => {
@@ -104,32 +110,39 @@ type Piece = { text: string; bold?: boolean }
 const say = (...parts: (string | [string])[]): Piece[] =>
   parts.map((part) => (typeof part === 'string' ? { text: part } : { text: part[0], bold: true }))
 // The last sentence of an approximate copy's question
-const NO_EXACT_BOLD = say('The file holds ', ['no exact location'], ', no pictures or video, and no passwords or tokens.')
+const noExactBold = (media: string) =>
+  say('The file holds ', ['no exact location'], `, ${media}, and no passwords or tokens.`)
+const pluralPictures = (n: number) => `${n} reference ${n === 1 ? 'picture' : 'pictures'}`
 
 // The question: what the file holds first, the copy's first-step last, and between them what depends on the choice
 const question = computed(() => {
   const { location } = choice.value
-  let title = 'Download the database with approximate locations?'
+  const pictures = picturesOn.value ? chosen.value.length : 0
+  // The archive holds pictures only when some were chosen, and then it says so in its own paragraph
+  const media = pictures > 0 ? 'no video' : 'no pictures or video'
+  const noMedia = `The file holds ${media}, and no passwords or tokens.`
+  const words = pluralPictures(pictures)
+  let title = `Download the database with approximate locations${pictures > 0 ? ` and ${words}` : ''}?`
   let between: (string | Piece[])[]
   if (location === 'none') {
-    title = 'Download the database without locations?'
+    title = `Download the database without locations${pictures > 0 ? `, with ${words}` : ''}?`
     between = [
       say(
         'This copy holds ',
         ['no location'],
         ": each place's latitude and longitude are left out. Each place's id and time zone stay. The database on this device still stores each location rounded to about 1 km (0.6 mi).",
       ),
-      NO_MEDIA,
+      noMedia,
     ]
   } else if (location === 'exact') {
-    title = 'Download the database with exact locations?'
+    title = `Download the database with exact locations${pictures > 0 ? ` and ${words}` : ''}?`
     between = [
       say(
         'This copy of the database includes ',
         ['the exact location'],
         ' of each place the device has been at. The database on this device keeps its rounded locations. Give the copy only to someone who should know where the device was.',
       ),
-      NO_MEDIA,
+      noMedia,
     ]
   } else if (size.value === 8) {
     between = [
@@ -138,7 +151,7 @@ const question = computed(() => {
         ['rounded to about 1 km (0.6 mi)'],
         ', as the database stores it. The file holds ',
         ['no exact location'],
-        ', no pictures or video, and no passwords or tokens.',
+        `, ${media}, and no passwords or tokens.`,
       ),
     ]
   } else if (size.value === 32) {
@@ -150,7 +163,7 @@ const question = computed(() => {
         ['The rounded location is left out'],
         ', because it is closer than that.',
       ),
-      NO_EXACT_BOLD,
+      noExactBold(media),
     ]
   } else {
     between = [
@@ -159,20 +172,45 @@ const question = computed(() => {
         [width.value ?? ''],
         ` across that holds the device. That is closer than the rounded location the database stores. ${CLOSER}`,
       ),
-      NO_EXACT_BOLD,
+      noExactBold(media),
     ]
+  }
+  if (pictures > 0) {
+    between.push(
+      `It also holds the ${words} you included, in a folder named reference-pictures. Each has its two views, a data file, and a drawing of the zones.`,
+    )
   }
   return { title, paragraphs: [WHAT_IT_HOLDS, ...between, COPY_FIRST] }
 })
+
+// Download: the review of the pictures when the box is ticked, else the question. Each review starts from nothing.
+function ask() {
+  if (picturesOn.value) {
+    chosen.value = []
+    reviewing.value = true
+  } else {
+    asking.value = true
+  }
+}
+
+// The review's Continue: the ids it holds, and then the question
+function chose(ids: string[]) {
+  chosen.value = ids
+  asking.value = true
+}
 
 async function download() {
   sending.value = true
   error.value = ''
   const { location } = choice.value
+  const pictures = picturesOn.value ? chosen.value : []
   try {
-    const { data } = await api.POST('/api/v1/sharing/download', { body: { location, size: size.value } })
+    const { data } = await api.POST('/api/v1/sharing/download', {
+      body: { location, size: size.value, ...(pictures.length ? { pictures, looked: true } : {}) },
+    })
     openDownload(data!.url)
     started.value = location
+    startedPictures.value = pictures.length > 0
   } catch (caught) {
     error.value = messageOf(caught)
   } finally {
@@ -257,6 +295,17 @@ const more = computed(() => {
         <p v-if="more" class="text-body-2 mb-0">{{ more }}</p>
       </template>
     </LocationChoice>
+    <v-checkbox
+      :model-value="picturesOn"
+      :label="`Include reference pictures (${stored} stored)`"
+      :disabled="stored === 0 || started !== ''"
+      :hint="stored === 0 ? NO_PICTURES : picturesOn ? PICTURES_WHEN_TICKED : ''"
+      :persistent-hint="stored === 0 || picturesOn"
+      :hide-details="stored > 0 && !picturesOn"
+      color="primary"
+      class="mt-2"
+      @update:model-value="withPictures = !!$event"
+    />
     <v-btn
       color="primary"
       variant="flat"
@@ -264,7 +313,7 @@ const more = computed(() => {
       class="mt-4"
       :loading="sending"
       :disabled="sending || started !== ''"
-      @click="asking = true"
+      @click="ask"
     >
       Download
     </v-btn>
@@ -282,6 +331,7 @@ const more = computed(() => {
       confirm-color="primary"
       @confirm="download"
     />
+    <ArchivePictures v-model:open="reviewing" :location="choice.location" @confirm="chose" />
   </StatusCard>
 </template>
 

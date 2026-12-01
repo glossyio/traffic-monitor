@@ -309,6 +309,64 @@ def test_delete_is_a_204_twice_and_the_files_are_gone(admin):
     assert admin.app.state.pictures.total() == (0, 0)
 
 
+def handed_over(client, picture_id) -> str:
+    """A hand-over folder of the picture, as a download would make it; its drop is never started."""
+    app_state = client.app.state
+    app_state.handover.later = lambda delay, call: None
+    stored = app_state.pictures.get(picture_id)
+    return app_state.handover.make([(stored, app_state.pictures.shot(stored, None))], with_location=False)
+
+
+def test_deleting_a_picture_removes_the_waiting_folders(admin):
+    first, second = kept(admin), kept(admin)
+    handover = admin.app.state.handover
+    handed_over(admin, first["id"]), handed_over(admin, second["id"])
+    assert len(handover.waiting()) == 2
+    assert admin.delete(f"{PREFIX}/{MADE_UP}", headers=JSON_HEADERS).status_code == 204
+    assert len(handover.waiting()) == 2  # nothing was deleted, so nothing waiting goes
+    assert admin.delete(f"{PREFIX}/{first['id']}", headers=JSON_HEADERS).status_code == 204
+    assert handover.waiting() == [] and handover.root.is_dir()  # every folder, not only the picture's
+    directory = admin.app.state.pictures.root / second["id"]
+    for frame in ("clean.jpg", "zones.jpg"):
+        assert (directory / frame).stat().st_nlink == 1  # the other picture is whole
+    assert admin.app.state.pictures.frame(second["id"], "clean.jpg") == CLEAN
+
+
+def test_a_delete_that_fails_part_way_still_clears_the_waiting_folders(admin, monkeypatch):
+    picture = kept(admin)
+    handed_over(admin, picture["id"])
+    handover = admin.app.state.handover
+    assert len(handover.waiting()) == 1
+
+    def broken(self, picture_id):
+        store_module._remove(self._dir(picture_id))  # the files go, then the disk fails before the row
+        raise OSError(errno.EIO, "placeholder-disk-text", "/var/lib/tm-control/pictures/placeholder-id")
+
+    monkeypatch.setattr(Pictures, "delete", broken)
+    r = admin.delete(f"{PREFIX}/{picture['id']}", headers=JSON_HEADERS)
+    assert r.status_code == 500 and r.json()["error"]["code"] == "storage"
+    assert handover.waiting() == [] and handover.root.is_dir()
+
+
+def test_a_clear_that_fails_logs_only_its_class_and_the_delete_stands(admin, monkeypatch, caplog):
+    from tm_control.modules.pictures.handover import Handover
+
+    caplog.set_level(logging.DEBUG)
+    picture = kept(admin)
+
+    def clear(self):
+        raise PermissionError(13, "placeholder-disk-text", f"/var/lib/tm-control/handover/{'0' * 32}")
+
+    monkeypatch.setattr(Handover, "clear", clear)
+    r = admin.delete(f"{PREFIX}/{picture['id']}", headers=JSON_HEADERS)
+    assert r.status_code == 204
+    assert admin.app.state.pictures.total() == (0, 0)
+    assert [action for action, _ in picture_audit(admin)] == ["picture.keep", "picture.delete"]
+    messages = [record.getMessage() for record in caplog.records if record.name.startswith("tm_control")]
+    assert messages == ["pictures handover clear failed: PermissionError"]
+    assert all(record.exc_info is None for record in caplog.records)
+
+
 # The package
 
 

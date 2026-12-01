@@ -138,3 +138,12 @@ def test_pictures_paths_are_declared_with_their_answers(settings):
     package = paths["/api/v1/pictures/{picture_id}/package"]["post"]["responses"]["200"]["content"]
     assert package["application/zip"]["schema"] == binary
     assert "204" in paths["/api/v1/pictures/{picture_id}"]["delete"]["responses"]
+
+
+def test_the_download_body_takes_the_pictures_and_that_they_were_looked_at(settings):
+    document = create_app(settings).openapi()
+    body = document["components"]["schemas"]["DownloadIn"]["properties"]
+    assert body["pictures"]["items"]["pattern"] == "^[0-9a-f]{16}$"
+    assert body["looked"]["type"] == "boolean"
+    # no default in the description: the typed client keeps both keys optional, as a client from before has them
+    assert "default" not in body["pictures"] and "default" not in body["looked"]

@@ -206,11 +206,29 @@ def test_keep_copy_posts_the_ticket_and_the_request(wire):
         "location": "approximate", "rounded_rows": True,
         "places": [{"survey_id": SURVEY, "lat": 45.5225, "lon": -122.6925, "radius_m": 340}],
     }
-    assert NodeRed(TOKEN).keep_copy(ticket, request) is None
+    assert NodeRed(TOKEN).keep_copy(ticket, request) is False  # flows from before the pictures answer 204
     method, url, headers, body, content_type = wire.calls[0]
     assert (method, url, content_type) == ("POST", f"{BASE}/database/copy", "application/json")
     assert headers == {"X-TM-Internal-Token": TOKEN}
     assert json.loads(body) == {"ticket": ticket, **request}
+
+
+@pytest.mark.parametrize("answer, expected", [
+    ((200, b'{"pictures": true}'), True),
+    ((200, b'{"pictures": false}'), False),
+    ((200, b'{"pictures": 1}'), False),
+    ((200, b'{"pictures": "true"}'), False),
+    ((200, b'{}'), False),
+    ((200, b'[true]'), False),
+    ((200, b'true'), False),
+    ((204, b""), False),
+])
+def test_keep_copy_says_whether_the_pictures_were_taken(wire, answer, expected):
+    wire.answer = answer
+    ticket = "0123456789abcdef0123456789abcdef"
+    request = {"location": "none", "rounded_rows": False, "places": [], "pictures": "f" * 32}
+    assert NodeRed(TOKEN).keep_copy(ticket, request) is expected
+    assert json.loads(wire.calls[0][3]) == {"ticket": ticket, **request}
 
 
 def test_a_refused_copy_raises_without_the_body(wire):

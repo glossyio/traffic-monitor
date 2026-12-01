@@ -25,6 +25,7 @@ from tm_control.modules.location import reconcile
 from tm_control.modules.location.reconcile import backup_dir
 from tm_control.modules.pictures.clock import Clock
 from tm_control.modules.pictures import taker as picture_taker
+from tm_control.modules.pictures.handover import Handover
 from tm_control.modules.pictures.store import Pictures
 from tm_control.modules.setup.eula import load_eula
 from tm_control.modules.setup_history import snapshot
@@ -73,6 +74,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.download_grants = DownloadGrants()  # one-time /storefiles links for a browser that drops the cookie
     app.state.references = References()  # the Cameras page's reference pictures, in memory only
     app.state.pictures = Pictures(state, settings.state_dir)  # the ones an admin kept, on the device
+    app.state.handover = Handover(app.state.pictures, settings.state_dir)  # the ones chosen for a download
     app.state.clock = Clock(fake=settings.fake)
     app.state.fetches = Fetches()  # the Frigate+ model Frigate downloads for a use by its ID, and how the last one ended
     app.state.fake_clock = fake.FakeClock() if settings.fake else None

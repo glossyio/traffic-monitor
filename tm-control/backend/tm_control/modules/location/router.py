@@ -718,9 +718,19 @@ def edit_place(survey_id: str, body: SurveyIn, request: Request, admin: User = D
     return _one(app_state, survey, ask_nodered=False)
 
 
+def _clear_handover(app_state) -> None:
+    """Remove every hand-over folder that waits for a download, after pictures were deleted, so no download carries
+    them. A failure is logged by its class (the text holds a path) and doesn't fail the delete."""
+    try:
+        app_state.handover.clear()
+    except Exception as error:  # a folder left waits its hour at most, or the next start
+        log.error("pictures handover clear failed: %s", type(error).__name__)
+
+
 @router.delete("/{survey_id}", status_code=204, response_class=Response)
 def delete_place(survey_id: str, request: Request, admin: User = Depends(require_admin)):
-    """Delete a place and its corrections (409 in_use for the place in use). Node-RED's rows keep its id."""
+    """Delete a place, its pictures, and its corrections (409 in_use for the place in use), then every hand-over folder
+    that waits for a download. Node-RED's rows keep its id."""
     app_state = request.app.state
     with app_state.reconcile_lock:
         place = _place(app_state, survey_id)
@@ -729,8 +739,10 @@ def delete_place(survey_id: str, request: Request, admin: User = Depends(require
         try:
             app_state.pictures.delete_place(place.id)  # its files first, then the place (and with it the rows)
         except OSError as error:  # the place stays; deleting it again finishes the job
+            _clear_handover(app_state)  # some pictures' files may be gone already, so no download may keep them
             raise storage_error(error) from None
         Places(app_state.state).delete(place.id)
+    _clear_handover(app_state)
     Audit(app_state.state).record(admin.id, "survey.delete", place.id)
     return Response(status_code=204)
 
@@ -872,8 +884,9 @@ def set_place_pictures(survey_id: str, body: PicturesIn, request: Request, admin
 
     On starts a take for every enabled camera (reason `opted_in`) and affirms this power-on for the place; on for a
     place that already keeps them does nothing. Off drops the place's waiting takes and keeps its pictures, unless
-    `delete_stored` is true: they and their files go, files first. The audit rows are `survey.pictures_on` and
-    `survey.pictures_off` (with ` deleted <n>` when pictures went)."""
+    `delete_stored` is true: they and their files go, files first, then every hand-over folder that waits for a
+    download. The audit rows are `survey.pictures_on` and `survey.pictures_off` (with ` deleted <n>` when pictures
+    went)."""
     app_state = request.app.state
     _reconciled(app_state, admin)
     deleted = 0
@@ -900,6 +913,8 @@ def set_place_pictures(survey_id: str, body: PicturesIn, request: Request, admin
                 except OSError as error:  # the switch is off; asking again finishes the job
                     failure = storage_error(error)  # raised after the off row is written, outside the lock
         place = _place(app_state, place.id)
+    if body.delete_stored and not body.keep:  # whether or not the delete worked: some files may be gone
+        _clear_handover(app_state)
     if body.keep:
         detail = place.id
     else:

@@ -1172,7 +1172,7 @@
           "location"
         ],
         "summary": "Delete Place",
-        "description": "Delete a place and its corrections (409 in_use for the place in use). Node-RED's rows keep its id.",
+        "description": "Delete a place, its pictures, and its corrections (409 in_use for the place in use), then every hand-over folder\nthat waits for a download. Node-RED's rows keep its id.",
         "operationId": "delete_place_api_v1_surveys__survey_id__delete",
         "parameters": [
           {
@@ -1261,7 +1261,7 @@
           "location"
         ],
         "summary": "Set Place Pictures",
-        "description": "Let the device take and keep reference pictures at the place in use, or stop it (409 not_in_use for another).\n\nOn starts a take for every enabled camera (reason `opted_in`) and affirms this power-on for the place; on for a\nplace that already keeps them does nothing. Off drops the place's waiting takes and keeps its pictures, unless\n`delete_stored` is true: they and their files go, files first. The audit rows are `survey.pictures_on` and\n`survey.pictures_off` (with ` deleted <n>` when pictures went).",
+        "description": "Let the device take and keep reference pictures at the place in use, or stop it (409 not_in_use for another).\n\nOn starts a take for every enabled camera (reason `opted_in`) and affirms this power-on for the place; on for a\nplace that already keeps them does nothing. Off drops the place's waiting takes and keeps its pictures, unless\n`delete_stored` is true: they and their files go, files first, then every hand-over folder that waits for a\ndownload. The audit rows are `survey.pictures_on` and `survey.pictures_off` (with ` deleted <n>` when pictures\nwent).",
         "operationId": "set_place_pictures_api_v1_surveys__survey_id__pictures_put",
         "parameters": [
           {
@@ -1745,7 +1745,7 @@
           "sharing"
         ],
         "summary": "Start Download",
-        "description": "A one-time link to a copy of the database that carries no location, an approximate one (an area of `size` for\neach place the device has been at that has a location), or the exact one, for the Sharing page's Download your\ndata card. The places are read after the reconcile; Node-RED is handed the copy's request first and makes the\ncopy when the link is fetched. The audit row's detail is the choice and the count of places, and the link is in no\nlog.",
+        "description": "A one-time link to a copy of the database that carries no location, an approximate one (an area of `size` for\neach place the device has been at that has a location), or the exact one, for the Sharing page's Download your\ndata card. The places are read after the reconcile; Node-RED is handed the copy's request first and makes the\ncopy when the link is fetched. The body's `pictures` (stored picture ids, each once, none by default) puts those\npictures in the archive, and `looked` must then be true: 422 otherwise. A picture that is gone is 409\n`picture_gone`, too little free space 409 `no_space`, two pictures that would have one file name 409\n`same_name`, and a Node-RED that doesn't take the pictures 502 `nodered_old`. The audit row's detail is the choice\nand the count of places, and ` pictures=<n>` when it carries pictures, never a picture; the link is in no log.",
         "operationId": "start_download_api_v1_sharing_download_post",
         "requestBody": {
           "content": {
@@ -2627,7 +2627,7 @@
           "pictures"
         ],
         "summary": "Delete Picture",
-        "description": "Delete a picture: its files, then its row. 204 whether or not there was one.",
+        "description": "Delete a picture: its files, then its row, then every hand-over folder that waits for a download, so no\ndownload carries it. 204 whether or not there was one.",
         "operationId": "delete_picture_api_v1_pictures__picture_id__delete",
         "parameters": [
           {
@@ -4794,6 +4794,18 @@
             ],
             "title": "Size",
             "default": 8
+          },
+          "pictures": {
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{16}$"
+            },
+            "type": "array",
+            "title": "Pictures"
+          },
+          "looked": {
+            "type": "boolean",
+            "title": "Looked"
           }
         },
         "type": "object",

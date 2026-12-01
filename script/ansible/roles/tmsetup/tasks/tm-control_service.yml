@@ -163,6 +163,18 @@
     group: '{{ tmsetup_codegroup }}'
     mode: '0700'
 
+# The folder a database download's pictures are put in. Node-RED's unit mounts it, and Podman can't start the
+# container without it; the control app fills it, and makes it again only if it finds it missing (Node-RED's
+# container wouldn't see that one until it restarts).
+- name: TMSetup - tm-control Service - Create the hand-over folder for a download's pictures
+  become: true
+  ansible.builtin.file:
+    path: '{{ tmsetup_tm_control_handover_dir }}'
+    state: directory
+    owner: '{{ tmsetup_codeowner }}'
+    group: '{{ tmsetup_codegroup }}'
+    mode: '0700'
+
 # The setup code claims an unclaimed device once. tmsetup keeps it in a root-only file and gives tm-control its
 # hash on every unclaimed run; main.yml prints it at the end. Only that notice shows the code.
 - name: TMSetup - tm-control Service - Check whether the device is claimed

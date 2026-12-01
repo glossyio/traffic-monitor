@@ -343,11 +343,14 @@ def test_node_red_has_sqlite_for_the_database_copy(host):
 COPY_KINDS = {"none": "tmdb-no-locations", "approximate": "tmdb-approximate-locations", "exact": "tmdb-exact-locations"}
 
 
-def sharing_download_answer(address, cookie, location, size=None):
+def sharing_download_answer(address, cookie, location, size=None, pictures=None):
     """(HTTP status, the link as Redacted or None, the error's code or None) of POST /sharing/download for a copy with
-    this location (and, for approximate, this size) as this session. It also makes a one-time link and a ticket on the
-    device, which run out in ten minutes."""
+    this location (and, for approximate, this size, and these picture ids, looked at) as this session. It also makes a
+    one-time link and a ticket on the device, which run out in ten minutes; with pictures, a hand-over folder that
+    waits an hour."""
     body = {"location": location} if size is None else {"location": location, "size": size}
+    if pictures:
+        body.update(pictures=pictures, looked=True)
     answer = request_from_this_machine(address, f"{API}/sharing/download", "POST", cookie, body)
     found = answer.json()
     found = found if isinstance(found, dict) else {}
@@ -357,13 +360,39 @@ def sharing_download_answer(address, cookie, location, size=None):
     return answer.status, Redacted(url, "sharing download link") if isinstance(url, str) else None, code
 
 
+def _link_request(address, cookie, url):
+    """The request for a download link as this session, shared by the helpers that fetch one."""
+    request = urllib.request.Request(f"http://{address}{url}")
+    request.add_header("Cookie", cookie)
+    return request
+
+
+def list_archive(address, cookie, url):
+    """List the tar.gz this link serves without keeping any of it: (HTTP status or why there was none, the
+    Content-Disposition header, and the members as (name, is a directory, size) tuples). The response is read as a
+    stream and every member's data is skipped as the reader moves on; nothing is written to disk, extracted, or opened,
+    and the response is closed before this returns. Never raises for an HTTP, network, or archive error. The header
+    names the device's host, so a caller compares it and never prints it."""
+    request = _link_request(address, cookie, url)
+    try:
+        # The copy is made before the first byte, so the wait is the database's size
+        with urllib.request.build_opener(NoRedirect).open(request, timeout=900) as response:
+            status, disposition = response.status, response.headers.get("Content-Disposition") or ""
+            with tarfile.open(fileobj=response, mode="r|gz") as packed:
+                members = [(member.name.rstrip("/"), member.isdir(), member.size) for member in packed]
+            return status, disposition, members
+    except urllib.error.HTTPError as error:
+        return error.code, "", []
+    except (urllib.error.URLError, OSError, tarfile.TarError, EOFError) as error:
+        return f"no answer or no archive ({type(getattr(error, 'reason', error)).__name__})", "", []
+
+
 def download_to(address, cookie, url, path, headers=None):
     """Fetch this link from this machine into the file at this path, a block at a time (a database can be gigabytes).
     Returns the HTTP status, or why there was none. Never raises for an HTTP or network error, and nothing it returns
     holds the address, the cookie, or the link. Given a dict as `headers`, it fills it with the Content-Disposition
     header the answer carried (the archive's name), when it had one."""
-    request = urllib.request.Request(f"http://{address}{url}")
-    request.add_header("Cookie", cookie)
+    request = _link_request(address, cookie, url)
     try:
         # The copy is made before the first byte, so the wait is the database's size
         with urllib.request.build_opener(NoRedirect).open(request, timeout=900) as response, open(path, "wb") as saved:
@@ -1198,6 +1227,122 @@ def test_a_kept_picture_is_listed_downloaded_and_deleted(host, address, admin_se
         f"{'still there' if still else 'gone'}")
     again = request_from_this_machine(address, f"{API}/pictures/{picture_id}", "DELETE", admin_session)
     assert again.status == 204, f"a second DELETE answered HTTP {again.status}, not 204"
+
+
+def handover_folders(host):
+    """How many entries wait under the control app's hand-over folder (a download's pictures), by name only."""
+    found = host.run(f"sudo find {TM_CONTROL_STATE}/handover -mindepth 1 -maxdepth 1")
+    assert found.rc == 0, f"listing the hand-over folder: exit {found.rc}"
+    return len(found.stdout.split())
+
+
+def test_a_copy_with_pictures_holds_them(host, address, admin_session, expect):
+    """For the first entry whose camera is on in Frigate, at the place in use: with a take kept, POST /sharing/download
+    for a copy with no location, naming that picture and `looked`, makes one hand-over folder, and the stored
+    clean.jpg and zones.jpg each have two names (link count 2: the folder's views are hard links, not copies). The
+    archive's name ends `_tmdb-no-locations-with-pictures.tar.gz`, and it lists the `reference-pictures` folder, four
+    files with one stem (the two views, the data file, and the drawing), then `tmdb-no-locations.sqlite`; the two JPEG
+    members' sizes add up to the picture's `bytes`. After the picture's DELETE no folder waits and the stored directory
+    is gone. Whatever the test kept is deleted at the end, even when it fails.
+
+    pii_free units only, because this process receives the archive. It reads statuses, headers, member names' endings,
+    sizes, link counts, and counts, and never writes, prints, opens, or copies a picture off the device: the archive is
+    read as a stream, only its members' names, kinds, and sizes are kept, and every member's data is skipped; nothing is
+    written to disk. A failure names only statuses, the fixed endings, sizes, and counts, never a name or a header.
+    Skips above 500 MB, as the copy test does, with no place in use, with no camera to take, or with less than the free
+    space a keep needs."""
+    require_pii_free(expect)
+    download = (sharing_answer(address, admin_session)[1] or {}).get("download") or {}
+    database = download.get("database_bytes")
+    if not isinstance(database, int) or database > 500 * 1024 * 1024:
+        pytest.skip("the database is over 500 MB or its size is unknown; the download isn't started by a test")
+    answer = request_from_this_machine(address, f"{API}/cameras", cookie=admin_session)
+    state = answer.json() if answer.status == 200 else None
+    assert isinstance(state, dict), f"GET {API}/cameras with the admin session answered HTTP {answer.status}"
+    rows = [row for row in state.get("rows", []) if row.get("name") and row.get("in_frigate") == "on"
+            and row.get("duplicate_of") is None]
+    if not rows:
+        pytest.skip("no entry whose camera is on in Frigate")
+    before = picture_ids(address, admin_session)
+    assert before is not None, f"GET {API}/pictures with the admin session didn't list the pictures"
+    waiting = handover_folders(host)
+    base = f"{API}/cameras/{urllib.parse.quote(rows[0]['name'], safe='')}/reference"
+    taken = request_from_this_machine(address, base, "POST", admin_session, {})
+    found = taken.json() if taken.status == 200 else None
+    assert isinstance(found, dict), f"POST {base} answered HTTP {taken.status}"
+    held = f"{base}/{found['ticket']}"
+    picture_id = None
+    try:
+        if found.get("survey_id") is None:
+            pytest.skip("the take has no place, so it can't be kept: no place is in use")
+        kept = request_from_this_machine(address, f"{held}/keep", "POST", admin_session, {})
+        refused = kept.json() if kept.status != 201 else None
+        code = refused.get("error", {}).get("code") if isinstance(refused, dict) else None
+        if kept.status == 409 and code in ("no_place", "no_space"):
+            pytest.skip(f"the device refused the keep ({code}): no place in use, or less than 500 MB free")
+        picture = kept.json() if kept.status == 201 else None
+        assert isinstance(picture, dict) and picture.get("id"), f"POST .../keep answered HTTP {kept.status} ({code})"
+        picture_id, place = picture["id"], picture["survey_id"]
+        listing = request_from_this_machine(address, f"{API}/pictures?survey_id={urllib.parse.quote(place, safe='')}",
+                                            cookie=admin_session)
+        listed = listing.json() if listing.status == 200 else None
+        mine = [one for one in (listed or {}).get("pictures", []) if one.get("id") == picture_id]
+        assert len(mine) == 1, f"GET {API}/pictures for the place: HTTP {listing.status}, {len(mine)} rows"
+        stored = mine[0]["bytes"]
+
+        status, url, code = sharing_download_answer(address, admin_session, "none", pictures=[picture_id])
+        assert status == 200 and url is not None, (
+            f"POST {API}/sharing/download with a picture answered HTTP {status} ({code})")
+
+        # While the link waits: one more folder, and the stored views are the folder's views (two names each)
+        folders = handover_folders(host)
+        assert folders == waiting + 1, f"the hand-over folder holds {folders} entries, not {waiting + 1}"
+        stored_files = [f"{TM_CONTROL_STATE}/pictures/{picture_id}/{frame}" for frame in ("clean.jpg", "zones.jpg")]
+        linked = host.run("sudo stat -c %h " + " ".join(stored_files))
+        assert linked.rc == 0 and linked.stdout.split() == ["2", "2"], (
+            f"link counts of the stored (clean.jpg, zones.jpg): {linked.stdout.split()}, exit {linked.rc}")
+
+        fetched, disposition, members = list_archive(address, admin_session, url)
+        assert fetched == 200, f"fetching the database copy with pictures answered HTTP {fetched}"
+        ending = f"_{COPY_KINDS['none']}-with-pictures.tar.gz\""
+        named = disposition.endswith(ending)
+        del disposition  # it names the device's host
+        assert named, "the archive's name doesn't end _tmdb-no-locations-with-pictures.tar.gz"
+
+        # The members' names, kinds, and sizes only. Each check is a boolean or a count first, so a failing assert
+        # never shows a name (it carries the place, the camera, and the time)
+        names = [name for name, _, _ in members]
+        shaped = len(members) == 6 and members[0][:2] == ("reference-pictures", True)
+        assert shaped, (
+            f"the archive lists {len(members)} members, and its first is "
+            f"{'a' if members and members[0][1] else 'not a'} directory")
+        last = names[-1] == f"{COPY_KINDS['none']}.sqlite"
+        assert last, "the archive's last member isn't tmdb-no-locations.sqlite"
+        folder_prefix = "reference-pictures/"
+        in_folder = all(name.startswith(folder_prefix) for name in names[1:-1])
+        assert in_folder, "the four files aren't all inside the reference-pictures folder"
+        inside = [name.removeprefix(folder_prefix) for name in names[1:-1]]
+        ends = ("_clean.jpg", "_zones.jpg", ".json", "_zones.svg")
+        stems = {name[: -len(end)] for name in inside for end in ends if name.endswith(end)}
+        wanted = sorted(f"{stem}{end}" for stem in stems for end in ends)
+        one_stem = len(stems) == 1 and sorted(inside) == wanted
+        counts = [sum(name.endswith(end) for name in inside) for end in ends]
+        assert one_stem, (
+            f"the four files share {len(stems)} stems; how many end {', '.join(ends)}: {counts}")
+        jpegs = sum(size for name, _, size in members if name.endswith(".jpg"))
+        assert jpegs == stored, f"the archive's JPEG sizes add up to {jpegs}, the picture's bytes are {stored}"
+    finally:
+        if picture_id:
+            request_from_this_machine(address, f"{API}/pictures/{picture_id}", "DELETE", admin_session)
+        for stray in (picture_ids(address, admin_session) or set()) - before:
+            request_from_this_machine(address, f"{API}/pictures/{stray}", "DELETE", admin_session)
+        request_from_this_machine(address, held, "DELETE", admin_session)
+    # Deleting a picture removes every waiting folder, and the stored directory with it
+    left = handover_folders(host)
+    still = host.run(f"sudo test -e {TM_CONTROL_STATE}/pictures/{picture_id}").rc == 0
+    assert (left, still) == (0, False), (
+        f"after the picture's DELETE the hand-over folder holds {left} entries and the stored directory is "
+        f"{'still there' if still else 'gone'}")
 
 
 def test_pictures_need_an_admin_on_the_pi(address, viewer_session):

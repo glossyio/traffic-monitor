@@ -9,6 +9,10 @@ Volume=/etc/localtime:/etc/localtime:ro
 Volume={{ tmsetup_codedir }}/node-red-tm/config:/config
 Volume={{ tmsetup_codedir }}/node-red-tm/data:/data
 Volume={{ tmsetup_codedir }}/node-red-tm/db:/db
+# The pictures of a database download, chosen on the control app's Sharing page: the control app puts them in a folder
+# here, and only tar reads it, so the mount is read-only. Podman can't start the container without the folder, so the
+# installer makes it first, and the ExecStartPre= below makes it again if it was removed.
+Volume={{ tmsetup_tm_control_handover_dir }}:/handover:ro
 GroupAdd=dialout
 GroupAdd={{ tmsetup_codeowner_uid }}
 User={{ tmsetup_codeowner_uid }}
@@ -22,6 +26,9 @@ AddDevice={{ rad }}
 
 [Service]
 Restart=on-failure
+# The hand-over folder is a mount's source and must exist. The installer makes it; this makes it again if it was
+# removed by hand. "-" ignores its result, so a failure here never keeps Node-RED down (counting stops with it).
+ExecStartPre=-/usr/bin/install -d -o {{ tmsetup_codeowner }} -g {{ tmsetup_codegroup }} -m 0700 {{ tmsetup_tm_control_handover_dir }}
 # Apply tmdb.sqlite schema migrations before Node-RED opens the database (see {{ tmsetup_codedir }}/node-red-tm/schema/README.md).
 # The leading "-" starts Node-RED even if a migration fails; that migration is rolled back and logged.
 # "-" doesn't cover a start timeout, so timeout stops the runner first; an unfinished migration rolls back.

@@ -173,10 +173,13 @@ class NodeRed:
             raise NodeRedError("unexpected")
         return [{"label": one["label"], "stationary": one["stationary"]} for one in objects]
 
-    def keep_copy(self, ticket: str, request: dict) -> None:
+    def keep_copy(self, ticket: str, request: dict) -> bool:
         """Hand Node-RED the request for one database copy (its location, whether the deployment rows keep their
-        rounded location, and the places' points or areas), under a ticket it keeps for ten minutes."""
-        self._call("POST", "/database/copy", body={"ticket": ticket, **request})
+        rounded location, the places' points or areas, and the name of a folder of pictures to put in the archive),
+        under a ticket it keeps for ten minutes. True when it answered {"pictures": true}, which these flows do for a
+        request with pictures; False for any other answer, as flows from before the pictures give (204, no body)."""
+        answer = self._call("POST", "/database/copy", body={"ticket": ticket, **request})
+        return isinstance(answer, dict) and answer.get("pictures") is True
 
     def post_setup(self, body: dict) -> _Keys:
         """Hand Node-RED a setup snapshot (the control app's setup history). It answers 200 with {"changed": n,
