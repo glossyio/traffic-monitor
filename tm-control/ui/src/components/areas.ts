@@ -2,11 +2,22 @@
 // works out an area, only how one is said and drawn.
 import type { Unit } from '../modules/location/lengths'
 
-export type AreaSize = 1 | 2 | 4 | 8 | 32
+// The five widths' names. The API's object that holds a size and its width is `components['schemas']['AreaSize']`.
+export type Size = 1 | 2 | 4 | 8 | 32
 
 // What the control asks: which location leaves the device, and, for an approximate one, the size. The size is kept
 // when another location is chosen, so coming back to approximate shows the same size.
-export type Choice = { location: 'none' | 'approximate' | 'exact'; size: AreaSize }
+export type Choice = { location: 'none' | 'approximate' | 'exact'; size: Size }
+
+// How much of the location a choice sends, for putting two choices in order: a bigger number is more exact. None is
+// 0, then the sizes from the widest (32) to the narrowest (1), then the exact location. A size kept beside none or the
+// exact location counts for nothing.
+const SIZE_RANK: Record<Size, number> = { 32: 1, 8: 2, 4: 3, 2: 4, 1: 5 }
+export function exactness(choice: Choice): number {
+  if (choice.location === 'none') return 0
+  if (choice.location === 'exact') return SIZE_RANK[1] + 1
+  return SIZE_RANK[choice.size]
+}
 
 const METRES_PER_MILE = 1609.344
 

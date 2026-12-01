@@ -37,6 +37,7 @@ function mountChoice(props: Record<string, unknown> = {}) {
     areaNote: AREA_NOTE,
     noSizesNote: NO_SIZES,
     detailsTitle: 'What this copy holds',
+    label: 'Location in this copy',
     ...props,
   })
   return wrapper
@@ -232,6 +233,7 @@ describe('the location choice', () => {
       areaNote: AREA_NOTE,
       noSizesNote: NO_SIZES,
       detailsTitle: 'What this copy holds',
+      label: 'Location in this copy',
     }
     const slots = { default: '<p>Inside the details</p>' }
     const global = { plugins: [createAppVuetify(undefined)] }
@@ -242,6 +244,37 @@ describe('the location choice', () => {
     expect(open.text()).toContain('Inside the details')
     closed.unmount()
     open.unmount()
+  })
+
+  it('names the radio group by its label', () => {
+    expect(mountChoice().get('[role="radiogroup"]').attributes('aria-label')).toBe('Location in this copy')
+    expect(mountChoice({ label: 'Location the server receives' }).get('[role="radiogroup"]').attributes('aria-label')).toBe(
+      'Location the server receives',
+    )
+  })
+
+  it('ties each note to its radio', async () => {
+    const wrapper = mountChoice({ exactOff: NO_EXACT })
+    const described = (label: string) =>
+      (radioFor(wrapper, label).attributes('aria-describedby') ?? '')
+        .split(' ')
+        .filter(Boolean)
+        .map((id) => wrapper.get(`#${id}`).text())
+    expect(described(NONE)).toEqual([NONE_NOTE])
+    expect(described(APPROXIMATE)).toEqual([AREA_NOTE])
+    expect(described(EXACT)).toEqual([EXACT_NOTE, NO_EXACT])
+    // The approximate note is described only while it is shown
+    await pick(wrapper, NONE)
+    expect(radioFor(wrapper, APPROXIMATE).attributes('aria-describedby')).toBeUndefined()
+  })
+
+  it('ties the reason there are no sizes to the approximate radio, and leaves the exact note alone without a reason', () => {
+    const wrapper = mountChoice({ areas: [] })
+    const id = radioFor(wrapper, APPROXIMATE).attributes('aria-describedby')!
+    expect(wrapper.get(`#${id}`).text()).toBe(NO_SIZES)
+    const exact = radioFor(wrapper, EXACT).attributes('aria-describedby')!
+    expect(exact.split(' ')).toHaveLength(1)
+    expect(wrapper.get(`#${exact}`).text()).toBe(EXACT_NOTE)
   })
 
   it('turns everything off when disabled', () => {

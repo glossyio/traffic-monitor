@@ -474,6 +474,24 @@ export const COPY_PREVIEW: components['schemas']['CopyPreview'] = {
   more_places: 0,
 }
 
+// What GET /sharing/preview answers for each choice, for the place at 45.5225, -122.6925 with one radar's open row,
+// at the widths DOWNLOAD_FACTS lists (a radius is half the width)
+export type SentPreview = components['schemas']['SentPreview']
+export const SENT_PLACE = '3f9a1c2e-si'
+export function sentFor(location: 'none' | 'approximate' | 'exact', size: 1 | 2 | 4 | 8 | 32 = 8): SentPreview {
+  const emptied = location === 'none' || (location === 'approximate' && size === 32)
+  const row = emptied ? { lat: null, lon: null } : { lat: 45.52, lon: -122.69 }
+  const payload: SentPreview['payload'] = {
+    deployments: { radar_1: row, deploymentTopLevel: { survey_id: SENT_PLACE } },
+  }
+  if (location === 'approximate') {
+    const area = DOWNLOAD_FACTS.areas.find((a) => a.size === size)!
+    payload.approximate_location = { survey_id: SENT_PLACE, lat: 45.5225, lon: -122.6925, radius_m: area.across_m / 2 }
+  }
+  if (location === 'exact') payload.exact_location = { survey_id: SENT_PLACE, lat: 45.52252, lon: -122.6912 }
+  return { has_location: true, payload }
+}
+
 // A device sharing data with the maintainer's server under the current notice, with the token set
 export const SHARING_ON: SharingState = sharingState({
   enabled: true,
