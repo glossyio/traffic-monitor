@@ -2,12 +2,14 @@
 yet saved, for the place the file names, from the rows the database holds (read from Node-RED).
 
 claimed_client runs in fake mode: its Node-RED is fake.FakeNodeRed, whose rows the tests set by hand, for a place at
-the docs' point with one camera, `picam`. The answer holds coordinates: admins only, never kept, audited, or logged.
+the docs' point with one camera (the fixture's `picam_h265`, enabled) and its radar. The upload goes over https unless a
+test says otherwise (the fixture's file says http). The answer holds coordinates: admins only, never kept, audited, or logged.
 script/tests/test_node_red_flows.py holds the answer to what the upload gate sends.
 """
 
 import json
 import logging
+import re
 import sqlite3
 
 import pytest
@@ -23,12 +25,22 @@ ORIGIN = {"Origin": BASE}
 ADMIN = ("admin", "correct horse 1")
 VIEWER = ("viewer", "viewer pass 1")
 URL = "/api/v1/sharing/preview"
+CAMERA = "picam_h265"  # the fixture file's enabled camera
+RADAR = "TM_RADAR_SERIAL_PORT_00"  # and its enabled radar
 
 
 @pytest.fixture
 def admin(claimed_client, login):
     login(claimed_client, *ADMIN)
+    set_protocol(claimed_client, "https")
     return claimed_client
+
+
+def set_protocol(client, protocol: str) -> None:
+    """The file's upload protocol, as an operator would edit it; the store follows on the next request."""
+    path = client.app.state.config_path
+    path.write_text(re.sub(r"protocol: https?\n", f"protocol: {protocol}\n", path.read_text(), count=1))
+    client.get("/api/v1/surveys")
 
 
 def audit_rows(client) -> list[tuple]:
@@ -51,20 +63,20 @@ def locate_in_use(client) -> str:
 
 def hold(client, survey_id, *rows):
     """The deployment rows the fake database holds for the place, each (sensorName, lat, lon, location_precision,
-    ended); the fake's own rows are replaced."""
+    ended); the fake's own rows are replaced. A radar's name gives it the type `radars`."""
     nodered = client.app.state.nodered
     nodered.rows[:] = []
     for number, (name, lat, lon, precision, ended) in enumerate(rows, 1):
         nodered.rows.append({
             "id": f"{number}-{survey_id}-d", "entryStartDateTime": number, "entryEndDateTime": 100 if ended else None,
             "lat": lat, "lon": lon, "location_precision": precision, "survey_id": survey_id,
-            "sensorType": "cameras", "sensorName": name,
+            "sensorType": "radars" if name == RADAR else "cameras", "sensorName": name,
         })
 
 
 def one_camera(client, lat=45.52, lon=-122.69, precision=2):
     in_use = locate_in_use(client)
-    hold(client, in_use, ("picam", lat, lon, precision, False))
+    hold(client, in_use, (CAMERA, lat, lon, precision, False))
     return in_use
 
 
@@ -96,7 +108,7 @@ def top(survey_id):
 ])
 def test_the_preview_shows_each_choice(admin, location, size, rows, beside):
     in_use = one_camera(admin)
-    expected = {"deployments": {"picam": rows, "deploymentTopLevel": top(in_use)}}
+    expected = {"deployments": {CAMERA: rows, "deploymentTopLevel": top(in_use)}}
     for key, value in beside.items():
         expected[key] = {"survey_id": in_use, **value}
     assert preview_of(admin, location, size) == {"has_location": True, "payload": expected}
@@ -111,17 +123,42 @@ def test_the_preview_shows_each_choice(admin, location, size, rows, beside):
 def test_the_preview_shows_a_row_as_it_was_stored(admin, stored, expected):
     in_use = one_camera(admin, *stored)  # the place has a location whatever the row holds
     shown = preview_of(admin, "approximate", 8)["payload"]
-    assert shown["deployments"] == {"picam": expected, "deploymentTopLevel": top(in_use)}
+    assert shown["deployments"] == {CAMERA: expected, "deploymentTopLevel": top(in_use)}
     assert shown["approximate_location"]["radius_m"] == 680
 
 
 def test_the_preview_shows_the_newest_open_row_of_each_sensor(admin):
     in_use = locate_in_use(admin)
     hold(admin, in_use,
-         ("picam", 45.5, -122.7, 1, True), ("picam", 45.52, -122.69, 2, False), ("radar_0", 45.52, -122.69, 2, False),
+         (CAMERA, 45.5, -122.7, 1, True), (CAMERA, 45.52, -122.69, 2, False), (RADAR, 45.52, -122.69, 2, False),
          ("side", 45.5, -122.7, 1, True))
     shown = preview_of(admin, "exact")["payload"]["deployments"]
-    assert shown == {"picam": row(45.52, -122.69), "radar_0": row(45.52, -122.69), "deploymentTopLevel": top(in_use)}
+    assert shown == {CAMERA: row(45.52, -122.69), RADAR: row(45.52, -122.69), "deploymentTopLevel": top(in_use)}
+
+
+def test_the_preview_leaves_out_the_open_row_of_a_sensor_that_is_off(admin):
+    """The attribute carries the deployment engine's currentDeployment: a row for each enabled sensor only, so a sensor
+    that is off, or has left the file, keeps an open row in the database and sends nothing."""
+    in_use = locate_in_use(admin)
+    path = admin.app.state.config_path
+    path.write_text(path.read_text().replace("    radars:\n", "        side_st:\n            enabled: false\n\n    radars:\n", 1))
+    admin.get("/api/v1/surveys")
+    hold(admin, in_use, (CAMERA, 45.52, -122.69, 2, False), ("side_st", 45.52, -122.69, 2, False))
+    shown = preview_of(admin, "approximate", 8)["payload"]["deployments"]
+    assert shown == {CAMERA: row(45.52, -122.69), "deploymentTopLevel": top(in_use)}
+
+
+@pytest.mark.parametrize("protocol", ["http", "https"])
+def test_the_preview_shows_the_exact_location_only_over_https(admin, protocol):
+    """A unit whose exact choice is in force while its upload is http can still leave it, and the gate withholds the
+    exact location over http: the rows go as stored and no `exact_location` is shown."""
+    in_use = one_camera(admin)
+    set_protocol(admin, protocol)
+    hold(admin, in_use, (CAMERA, 45.52, -122.69, 2, False))
+    shown = preview_of(admin, "exact")
+    assert shown["payload"]["deployments"] == {CAMERA: row(45.52, -122.69), "deploymentTopLevel": top(in_use)}
+    assert ("exact_location" in shown["payload"]) == (protocol == "https")
+    assert shown["has_location"] is True
 
 
 @pytest.mark.parametrize("location, size", [("none", None), ("approximate", 4), ("approximate", 32), ("exact", None)])
@@ -133,17 +170,17 @@ def test_the_preview_says_when_the_place_has_no_location(admin, location, size):
         con.execute("UPDATE surveys SET lat = NULL, lon = NULL WHERE id = ?", (in_use,))
     admin.get("/api/v1/surveys")
     assert "lat: 45" not in path.read_text()
-    hold(admin, in_use, ("picam", None, None, None, False))
+    hold(admin, in_use, (CAMERA, None, None, None, False))
     assert preview_of(admin, location, size) == {
         "has_location": False,
-        "payload": {"deployments": {"picam": row(None, None), "deploymentTopLevel": top(in_use)}},
+        "payload": {"deployments": {CAMERA: row(None, None), "deploymentTopLevel": top(in_use)}},
     }
 
 
 @pytest.mark.parametrize("location, size", [("none", None), ("approximate", 8), ("exact", None)])
 def test_the_preview_with_no_open_row_names_the_survey_alone(admin, location, size):
     in_use = locate_in_use(admin)
-    hold(admin, in_use, ("picam", 45.5, -122.7, 1, True))  # only a row with an end
+    hold(admin, in_use, (CAMERA, 45.5, -122.7, 1, True))  # only a row with an end
     shown = preview_of(admin, location, size)
     assert shown["payload"]["deployments"] == {"deploymentTopLevel": top(in_use)}
     assert shown["has_location"] is True
@@ -213,7 +250,7 @@ def test_no_coordinate_reaches_a_log_line(admin, caplog):
 
 def test_the_preview_reads_the_place_after_the_reconcile(admin):
     in_use = admin.get("/api/v1/surveys").json()["in_use"]
-    hold(admin, in_use, ("picam", 45.52, -122.69, 2, False))
+    hold(admin, in_use, (CAMERA, 45.52, -122.69, 2, False))
     path = admin.app.state.config_path  # the file's point is edited by hand, after the store read it
     path.write_text(path.read_text().replace("lat: 45.0\n", "lat: 45.52252\n", 1)
                     .replace("lon: -122.0\n", "lon: -122.6912\n", 1))

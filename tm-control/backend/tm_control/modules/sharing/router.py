@@ -539,13 +539,16 @@ def preview_sent(
         reconcile.ensure(app_state, admin.id)
     except ConfigError as error:
         raise config_error(error) from None
-    place = load_config(app_state).deployment()
+    config = load_config(app_state)
+    place = config.deployment()
+    enabled = {(sensor.sensor_type, sensor.sensor_name) for sensor in config.sensors()}
     try:
-        rows = sent.open_rows(app_state.nodered, place.survey_id)
+        rows = sent.open_rows(app_state.nodered, place.survey_id, enabled)
     except NodeRedError as error:
         raise ApiError(502, "nodered_error", NODERED_MESSAGES.get(error.code, "Node-RED answered an error.")) from None
     response.headers["Cache-Control"] = "no-store"
-    return sent.preview(place, Level(location, size if location == "approximate" else None), rows)
+    https = config.upload().protocol == "https"
+    return sent.preview(place, Level(location, size if location == "approximate" else None), rows, https)
 
 
 @router.post("/reviewed", status_code=204, response_class=Response)

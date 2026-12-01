@@ -6248,7 +6248,11 @@ def test_gate_adds_the_attributes_to_the_deployments_attribute():
 # same rows, as the template renders them, through the gate, against sent.preview (the control app's answer).
 SENT_CHOICES = [Level("none", None), *(Level("approximate", size) for size in (1, 2, 4, 8, 32)),
                 Level("exact", None)]
-SENT_DATABASES = {  # the open rows of the place in use: (sensorName, lat, lon, location_precision)
+# The open rows of the place in use: (sensorName, lat, lon, location_precision). Each holds no more digits than its
+# precision, as stored rows do (the deployment engine stores both together, and migration 0002 rounded the older rows):
+# so the gate's two-place re-round of the attribute's rows, which carry no precision, and the preview's smaller of the
+# row's precision and two coincide.
+SENT_DATABASES = {
     "stored": [("picam", 45.52, -122.69, 2)],
     "no-location": [("picam", None, None, None)],
     "one-place": [("picam", 45.5, -122.7, 1)],
@@ -6259,23 +6263,27 @@ SENT_PLACES = {
                              coordinates_invalid=False, timezone=None),
     "no-location": Deployment(survey_id="3f9a1c2e-si", lat=None, lon=None, survey_id_invalid=False,
                               coordinates_invalid=False, timezone=None),
+    "no-survey": Deployment(survey_id=None, lat=45.52252, lon=-122.6912, survey_id_invalid=False,
+                            coordinates_invalid=False, timezone=None),
 }
 SENT_SHARE = Consent(consent="share_data", granted=True, notice_version="2026-12", at="", user_id=None, note=None)
 
 
-def sent_by_the_gate(place, level, rows):
+def sent_by_the_gate(place, level, rows, https=True):
     """The gate's deployments attribute for the block `level` asks for, kept to what the preview answers: each sensor's
-    lat and lon (text to a number, '' to None), deploymentTopLevel, and the area and the exact point when they aren't {}."""
+    lat and lon (text to a number, '' to None), deploymentTopLevel, and the area and the exact point when they aren't {}.
+    The upload goes over https or http, which the exact point depends on."""
     block = wanted_block("maintainer", "tb.example.invalid", SENT_SHARE, level, place, False)
     config = new_device_config()
     config["sharing"] = block.model_dump()
-    config["thingsboard"] = {"enabled": True, "host": "tb.example.invalid", "protocol": "https"}
+    config["thingsboard"] = {"enabled": True, "host": "tb.example.invalid",
+                            "protocol": "https" if https else "http"}
     config["deployment"] = {"survey_id": place.survey_id, "lat": place.lat, "lon": place.lon}
     [step] = run_functions([(node_by_id(INIT_DEFAULTS), {"payload": config})],
                            env={"TM_THINGSBOARD_ACCESS_TOKEN": "tb-placeholder-0001"})["results"]
     loaded = step["result"]["payload"]
     assert loaded["thingsboard"]["enabled"] is True
-    assert loaded["thingsboard"]["url"] == "https://tb.example.invalid"
+    assert loaded["thingsboard"]["url"] == ("https" if https else "http") + "://tb.example.invalid"
     # the rows as the deployment engine hands them to the template: the precision is not among them
     current = [{"sensorName": name, "sensorType": "cameras", "lat": lat, "lon": lon, "heading_deg": 0, "id": f"{name}-d"}
                for name, lat, lon, _ in rows]
@@ -6296,18 +6304,34 @@ def sent_by_the_gate(place, level, rows):
     return answer
 
 
+def shown_as_sent(place, level, rows, https):
+    return what_is_sent.preview(
+        place, level,
+        [{"sensorName": name, "lat": lat, "lon": lon, "location_precision": precision, "entryEndDateTime": None}
+         for name, lat, lon, precision in rows],
+        https,
+    ).payload
+
+
 @needs_node
 @pytest.mark.parametrize("level", SENT_CHOICES, ids=lambda level: f"{level.location}-{level.size}")
 @pytest.mark.parametrize("database", SENT_DATABASES)
 @pytest.mark.parametrize("place", SENT_PLACES)
 def test_what_is_sent_is_what_the_gate_sends(place, database, level):
     rows = SENT_DATABASES[database]
-    shown = what_is_sent.preview(
-        SENT_PLACES[place], level,
-        [{"sensorName": name, "lat": lat, "lon": lon, "location_precision": precision, "entryEndDateTime": None}
-         for name, lat, lon, precision in rows],
-    )
-    assert shown.payload == sent_by_the_gate(SENT_PLACES[place], level, rows)
+    assert shown_as_sent(SENT_PLACES[place], level, rows, True) == sent_by_the_gate(SENT_PLACES[place], level, rows)
+
+
+@needs_node
+@pytest.mark.parametrize("database", SENT_DATABASES)
+@pytest.mark.parametrize("place", SENT_PLACES)
+def test_what_is_sent_over_http_is_what_the_gate_sends(place, database):
+    """The exact choice over http: the gate withholds the exact location and the rows go as stored, and so does the
+    preview (a unit whose exact choice is in force can have its upload switched to http)."""
+    level, rows = Level("exact", None), SENT_DATABASES[database]
+    answer = shown_as_sent(SENT_PLACES[place], level, rows, False)
+    assert "exact_location" not in answer
+    assert answer == sent_by_the_gate(SENT_PLACES[place], level, rows, https=False)
 
 
 SHARING_NONE = {**SHARING_ON, "location": "none", "rounded_rows": False, "public_map": False, "public_places": {}}

@@ -34,15 +34,20 @@ def _is_number(value) -> bool:
     return not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(value)
 
 
-def open_rows(nodered, survey_id: str | None) -> list[dict]:
-    """The place's rows that have no end, the newest for each sensor; an empty list for no survey id. A NodeRedError is
-    raised on."""
+def open_rows(nodered, survey_id: str | None, enabled: set[tuple[str, str]]) -> list[dict]:
+    """The place's rows that have no end and belong to an enabled sensor of the file (`enabled` is its (type, name)
+    pairs), the newest for each sensor; an empty list for no survey id. The deployments attribute carries the
+    deployment engine's `currentDeployment`, which holds a row for each enabled sensor only: a sensor that is off keeps
+    its open row in the database and sends nothing. A NodeRedError is raised on."""
     if not survey_id:
         return []
     newest: dict[str, dict] = {}
     for found in nodered.deployments(survey_id):
         name = found.get("sensorName")
-        if found.get("entryEndDateTime") is not None or not isinstance(name, str):
+        if (
+            found.get("entryEndDateTime") is not None or not isinstance(name, str)
+            or (found.get("sensorType"), name) not in enabled
+        ):
             continue
         kept = newest.get(name)
         if kept is None or (found.get("entryStartDateTime") or 0) >= (kept.get("entryStartDateTime") or 0):
@@ -52,7 +57,9 @@ def open_rows(nodered, survey_id: str | None) -> list[dict]:
 
 def _shown(found: dict, block: SharingBlock) -> dict:
     """A row's lat and lon: null when the block empties rows or the row has no precision, else rounded to the smaller
-    of the row's own precision and MOST_PLACES (the gate's rule)."""
+    of the row's own precision and MOST_PLACES. The gate re-rounds the attribute's rows, which carry no precision, to
+    MOST_PLACES; the two agree because a stored row holds no more digits than its `location_precision` (the deployment
+    engine stores both together, and migration 0002 rounded the older rows)."""
     precision = found.get("location_precision")
     if (
         not block.rounded_rows
@@ -68,16 +75,17 @@ def has_point(place: Deployment) -> bool:
     return place.lat is not None and place.lon is not None and not place.coordinates_invalid
 
 
-def preview(place: Deployment, level: Level, rows: list[dict]) -> SentPreview:
-    """The payload for `level` (as the choice would be saved), for the file's `place` and the open `rows` of it
-    (open_rows' answer)."""
+def preview(place: Deployment, level: Level, rows: list[dict], https: bool) -> SentPreview:
+    """The payload for `level` (as the choice would be saved), for the file's `place`, the open `rows` of it
+    (open_rows' answer), and whether the upload goes over https (the file's thingsboard: block): the exact location
+    goes over https only, whatever level is chosen, and a unit whose exact choice is in force over http says so."""
     block = wanted_block("maintainer", PREVIEW_HOST, GRANTED, level, place, False)
     survey_id = place.survey_id or ""
     deployments = {found["sensorName"]: _shown(found, block) for found in rows}
     payload: dict[str, object] = {"deployments": {**deployments, "deploymentTopLevel": {"survey_id": survey_id}}}
     if block.approximate_location is not None:
         payload["approximate_location"] = block.approximate_location.model_dump()
-    if level.location == "exact" and survey_id and has_point(place):
+    if level.location == "exact" and https and survey_id and has_point(place):
         payload["exact_location"] = {
             "survey_id": survey_id,
             "lat": round_half_away(place.lat, EXACT_PLACES),
