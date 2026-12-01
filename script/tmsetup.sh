@@ -57,6 +57,7 @@ printf "  %-20s%s\n" \
   "-u" "Perform system UPGRADE (apt full-upgrade) as part of installation" \
   "-v" "Verbose ansible-playbook output. Call multiple times for increased verbosity" \
   "-w CODE" "Set the Wi-Fi COUNTRY, a two-letter code (asked for when the device has none; default US)" \
+  "-x" "Install from this folder even when it isn't the version the device runs" \
   "-y" "Assume YES to all prompts including reboot" \
   "-z TIMEZONE" "Set the device's time zone (left as it is unless given)" \
   "-C BOOL1[,BOOL2]" "Set custom boolean variables (comma‑separated) prefixed with tmsetup_bool_"
@@ -351,7 +352,7 @@ _tmsetup_remote(){ # Installation on Remote hosts
 _refuse_root
 
 # Collect command-line options
-while getopts ":fhkKTuvya:d:g:H:l:L:o:t:w:z:C:" opt;
+while getopts ":fhkKTuvxya:d:g:H:l:L:o:t:w:z:C:" opt;
 do
   case ${opt} in
     a) # Add customer argumnet to ansible-playbook
@@ -406,6 +407,9 @@ do
       ;;
     v) # Verbose output from ansible
       _add_arg "-v" 
+      ;;
+    x) # Install from this folder whatever version the device runs
+      _add_var tmsetup_allow_other_version true
       ;;
     y) # Ignore confirmation requests
       _CONFIRM=true

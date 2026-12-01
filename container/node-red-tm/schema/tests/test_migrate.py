@@ -475,8 +475,8 @@ def test_drift_is_reported_for_an_old_deployment_table_and_left_alone(db_path, c
     assert columns(db_path, "deployment") == ["id", "entryDateTime", "lat", "lon", "orientation", "address", "description",
                                               "survey_id", "location_precision", "heading_deg", "pitch_deg", "height_m",
                                               "view_distance_m", "mount", "timezone", "road_angle_deg", "lane_distance_m",
-                                              "lane_width_m", "lanes_toward", "lanes_away", "turn_lane", "toward_side",
-                                              "intersection"]
+                                              "lane_width_m", "lanes_inbound", "lanes_outbound", "turn_lane",
+                                              "inbound_side", "intersection"]
 
 
 def test_drift_is_reported_for_a_missing_index(db_path, make_migrations, capsys):

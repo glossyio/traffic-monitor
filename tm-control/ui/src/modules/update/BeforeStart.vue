@@ -25,7 +25,7 @@ withDefaults(
     <h2 v-else class="text-h6 mb-1">{{ title }}</h2>
     <p v-if="restore" class="text-body-1 mt-2">
       The update saves the settings as a restore point. It doesn't save the counted data:
-      <router-link to="/sharing" class="text-primary">download the database</router-link> first.
+      <a href="/dashboard/database" class="text-primary">download the database</a> first.
       <a :href="BACKUP_DOCS" target="_blank" rel="noopener noreferrer" class="text-primary text-no-wrap">How to back up</a>
     </p>
   </section>

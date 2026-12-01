@@ -954,6 +954,95 @@ def _run_node_red_cosine(config_path, dry_run):
     return _save_node_red(document, config_path, steps)
 
 
+# The street's three keys in a deployment block were renamed, so that the words say what the radar's ^/+ and ^/-
+# say: inbound (coming toward the unit) and outbound (going away). Each pair is (old key, new key).
+STREET_RENAMES = (
+    ("lanes_toward", "lanes_inbound"),
+    ("lanes_away", "lanes_outbound"),
+    ("toward_side", "inbound_side"),
+)
+
+
+def _street_changes(config, config_path):
+    """What to do about each old street key: a list of (kind, path, block, old, new) for kind "rename" (the new key
+    isn't there, so the old one takes its name where it stands), "fill" (the new key is blank, so it takes the old
+    one's value, and the old one goes) or "remove" (the new key holds a value, so the old one is only extra). Two
+    values that are both set and differ give one warning, by the old key's path and without either value."""
+    changes = []
+    for path, block in _heading_blocks(config):
+        dotted = ".".join(str(part) for part in path)
+        for old, new in STREET_RENAMES:
+            if old not in block:
+                continue
+            if new not in block:
+                kind = "rename"
+            elif _unset(block[new]):
+                kind = "fill"
+            else:
+                kind = "remove"
+                if not _unset(block[old]) and block[old] != block[new]:
+                    _warn_secret(config_path, f"{dotted}.{old} held another value than {new} beside it; removed. "
+                                              "The backup has it.")
+            if kind == "fill" and _unset(block[old]):
+                kind = "remove"  # nothing to move; the blank old key only goes
+            changes.append((kind, path, block, old, new))
+    return changes
+
+
+def _street_step(kind, path, old, new):
+    """(what a dry run would do, what was done) for one change; it names the key's path and never a value."""
+    dotted = ".".join(str(part) for part in path)
+    if kind == "rename":
+        return f"rename {dotted}.{old} to {new}", f"renamed {dotted}.{old} to {new}"
+    if kind == "fill":
+        return f"move {dotted}.{old} into the blank {new}", f"moved {dotted}.{old} into the blank {new}"
+    return f"remove {dotted}.{old}, which sat beside {new}", f"removed {dotted}.{old}, which sat beside {new}"
+
+
+def _apply_street_change(config, kind, path, block, old, new):
+    if kind == "rename":
+        # The new key takes the old one's place, value and comment; the comment moves right by the longer name.
+        position = list(block).index(old)
+        block.insert(position, new, block[old])
+        tokens = block.ca.items.pop(old, None)
+        del block[old]
+        if tokens is not None:
+            block.ca.items[new] = tokens
+            if tokens[2] is not None:
+                tokens[2].start_mark = CommentMark(tokens[2].start_mark.column + len(new) - len(old))
+        return
+    if kind == "fill":
+        block[new] = block[old]
+    _delete(config, (*path, old), False)
+
+
+def run_node_red_street(config_path, dry_run=False):
+    """Node-RED's start, before any flow runs: rename the street's keys lanes_toward, lanes_away and toward_side to
+    lanes_inbound, lanes_outbound and inbound_side in the top-level deployment block and every sensor's own. An old key
+    alone is renamed where it stands, with its comment; one beside a blank new key fills it and goes; one beside a new
+    key that holds a value is removed (with a warning by key path when the two values differ: the new one wins and the
+    backup keeps the other). A value is moved as it is, never read. Return a process exit code. It needs no secrets, so
+    the code owner can run it. Nothing printed holds a value."""
+    return _unexpected(config_path, _run_node_red_street, Path(config_path), dry_run)
+
+
+def _run_node_red_street(config_path, dry_run):
+    document = _load_node_red(config_path)
+    if document is None:
+        return 1
+    changes = _street_changes(document.data, config_path)
+    steps = [_street_step(kind, path, old, new) for kind, path, _, old, new in changes]  # (would, done)
+    if not steps:
+        print(f"{PREFIX} {config_path}: up to date")
+        return 0
+    if dry_run:
+        print(f"{PREFIX} {config_path}: would " + ", ".join(would for would, _ in steps))
+        return 0
+    for kind, path, block, old, new in changes:
+        _apply_street_change(document.data, kind, path, block, old, new)
+    return _save_node_red(document, config_path, steps)
+
+
 def _run_node_red(config_path, secrets_dir, dry_run):
     document = _load_node_red(config_path)
     if document is None:

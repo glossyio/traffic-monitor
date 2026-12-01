@@ -85,10 +85,10 @@ A row for each combination of sensor, survey, and mounting the device has had, t
 | `road_angle_deg` | REAL | The angle between the radar's beam and the road, in degrees, with one decimal. 0 is straight along the road, and 89 is almost straight across it. From 0 to 89. Radars only. Empty when not recorded. |
 | `lane_distance_m` | REAL | How far across the road from the radar the near edge of the first lane that carries traffic is, in metres, with two decimals. From 0 to 100. Radars only. Empty when not recorded. |
 | `lane_width_m` | REAL | The width of one lane, in metres, with two decimals. Above 0 and at most 10. Radars only. Empty when not recorded. |
-| `lanes_toward` | INTEGER | How many lanes carry traffic toward the radar, from 0 to 3. Radars only. Empty when not recorded. |
-| `lanes_away` | INTEGER | How many lanes carry traffic away from the radar, from 0 to 3. Radars only. Empty when not recorded. |
+| `lanes_inbound` | INTEGER | How many lanes carry inbound traffic, which comes toward the unit, from 0 to 3. Radars only. Empty when not recorded. |
+| `lanes_outbound` | INTEGER | How many lanes carry outbound traffic, which goes away from the unit, from 0 to 3. Radars only. Empty when not recorded. |
 | `turn_lane` | INTEGER | `1` when there is a turning lane in the middle of the road. Radars only. Empty when not recorded. |
-| `toward_side` | TEXT | Which side of the radar's view the traffic toward it is on: `near` or `far`. Radars only. Empty when not recorded. |
+| `inbound_side` | TEXT | The side of the radar's view the inbound traffic is on: `near` or `far`. Radars only. Empty when not recorded. |
 | `intersection` | INTEGER | `1` when the sensor's view takes in an intersection. Radars and cameras. Empty when not recorded. |
 | `sensorType` | TEXT | `cameras`, `radars`, or `airquality_monitors` |
 | `sensorName` | TEXT | The sensor's name in `config.yml`. For a camera, that's its entry's name under `sensors.cameras`, which can differ from its name in Frigate. |

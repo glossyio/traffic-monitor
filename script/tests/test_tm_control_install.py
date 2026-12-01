@@ -240,11 +240,13 @@ def test_git_is_asked_when_the_passed_commit_is_not_a_commit_id():
                                              ({"tmsetup_source_commit": SHA}, False),
                                              ({"tmsetup_source_commit": DIGITS}, True)])
 def test_the_git_tasks_run_only_without_a_passed_commit(given, runs):
-    tasks = [task for task in load_role_yaml("tasks/tm-control_service.yml")
-             if task["name"].startswith("TMSetup - tm-control Service - Read the git ")]
+    tasks = [task for task in load_role_yaml("tasks/source_check.yml")
+             if task["name"].startswith("TMSetup - Source Check - Read the git ")]
     assert len(tasks) == 3
     for task in tasks:
         assert evaluate("{{ " + task["when"] + " }}", **given) is runs
+    # The installer's check reads them before anything is installed; the manifest reads its registers
+    assert not [task for task in load_role_yaml("tasks/tm-control_service.yml") if "Read the git" in task["name"]]
 
 
 def test_a_passed_installing_user_is_recorded():

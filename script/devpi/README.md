@@ -87,7 +87,8 @@ The two modes:
 Both modes:
 - pass everything after `--` to `tmsetup.sh`;
 - add `-y`, so **the Pi reboots** if the installer flags a reboot;
-- pass `-d` when the inventory sets `tmsetup_codedir`.
+- pass `-d` when the inventory sets `tmsetup_codedir`;
+- pass `tmsetup_allow_other_version=true`, so the installer's check on the folder's version doesn't stop a deploy of another commit or branch. To try the check on a unit, add `-a "e tmsetup_allow_other_version=false"` after `--`.
 
 ## Running commands
 

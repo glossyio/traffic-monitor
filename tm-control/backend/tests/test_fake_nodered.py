@@ -141,10 +141,10 @@ def test_fake_correct_mounting_clears_and_rounds_like_the_flows(fake):
     assert [row[key] for key in FIVE] == [None] * 5 and row["road_angle_deg"] is None
 
 
-EIGHT = ("road_angle_deg", "lane_distance_m", "lane_width_m", "lanes_toward", "lanes_away", "turn_lane", "toward_side",
-         "intersection")
-STREET = {"lane_distance_m": 4.5, "lane_width_m": 3.5, "lanes_toward": 2, "lanes_away": 1, "turn_lane": True,
-          "toward_side": "near"}
+EIGHT = ("road_angle_deg", "lane_distance_m", "lane_width_m", "lanes_inbound", "lanes_outbound", "turn_lane",
+         "inbound_side", "intersection")
+STREET = {"lane_distance_m": 4.5, "lane_width_m": 3.5, "lanes_inbound": 2, "lanes_outbound": 1, "turn_lane": True,
+          "inbound_side": "near"}
 
 
 def test_rows_carry_the_eight(fake):
@@ -185,12 +185,12 @@ def test_fake_engine_leaves_a_rows_street_alone_while_no_survey_is_named(tmp_pat
     bare.write_text(NO_SURVEY.replace(
         "rad:\n            enabled: true",
         "rad:\n            enabled: true\n            deployment:\n                heading_deg: 0\n"
-        "                lanes_toward: 1\n"))
+        "                lanes_inbound: 1\n"))
     fake = FakeNodeRed(bare)
     row = open_rows(fake, "rad")[0]
-    bare.write_text(bare.read_text().replace("lanes_toward: 1", "lanes_toward: 2"))
+    bare.write_text(bare.read_text().replace("lanes_inbound: 1", "lanes_inbound: 2"))
     fake.after_config_write()
-    assert open_rows(fake, "rad") == [row] and row["lanes_toward"] == 1  # a row keeps its own, as it keeps its zone
+    assert open_rows(fake, "rad") == [row] and row["lanes_inbound"] == 1  # a row keeps its own, as it keeps its zone
 
 
 def test_a_row_adopts_the_street_with_the_survey(tmp_path):
@@ -198,10 +198,10 @@ def test_a_row_adopts_the_street_with_the_survey(tmp_path):
     bare.write_text(NO_SURVEY.replace(
         "rad:\n            enabled: true",
         "rad:\n            enabled: true\n            deployment:\n                heading_deg: 0\n"
-        "                road_angle_deg: 20\n                lanes_toward: 1\n                lane_width_m: 3.5\n"))
+        "                road_angle_deg: 20\n                lanes_inbound: 1\n                lane_width_m: 3.5\n"))
     fake = FakeNodeRed(bare)
     row = open_rows(fake, "rad")[0]
-    assert (row["road_angle_deg"], row["lanes_toward"], row["lane_width_m"]) == (20.0, 1, 3.5)
+    assert (row["road_angle_deg"], row["lanes_inbound"], row["lane_width_m"]) == (20.0, 1, 3.5)
     named = f"    heading_deg: 0\n    survey_id: {SURVEY}\n"
     bare.write_text(bare.read_text().replace("    heading_deg: 0\n", named, 1))
     fake.after_config_write()

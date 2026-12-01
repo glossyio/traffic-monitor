@@ -674,8 +674,8 @@ def test_deployments_list_their_mounting(admin):
 # The radar's aim: the angle into the road, the street, the tick, and the typed angles
 RADAR_AIM = {
     "heading_deg": 0, "height_m": 3.0, "pitch_deg": 12.0, "measured": "pitch", "road_angle_deg": 20.0,
-    "lane_distance_m": 2.7, "lane_width_m": 3.4, "lanes_toward": 1, "lanes_away": 1, "turn_lane": True,
-    "toward_side": "near", "intersection": True, "cosine_typed": True, "cosine_inbound_deg": 19.0,
+    "lane_distance_m": 2.7, "lane_width_m": 3.4, "lanes_inbound": 1, "lanes_outbound": 1, "turn_lane": True,
+    "inbound_side": "near", "intersection": True, "cosine_typed": True, "cosine_inbound_deg": 19.0,
     "cosine_outbound_deg": 18.5,
 }
 STREET_AND_TICKS = {key: RADAR_AIM[key] for key in AIM_FIELDS}  # the eight as RADAR_AIM gives them

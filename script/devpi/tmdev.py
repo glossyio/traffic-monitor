@@ -32,6 +32,10 @@ SSH_OPTIONS = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10"]
 # files and what tmsetup.sh doesn't use; docs/ alone is about 34 MB.
 ON_PI_DIR = "tm-src"
 ON_PI_EXCLUDES = ["/.git", "/.venv", "/docs", "/static"]
+# A deploy installs any commit or branch, so it tells the installer's folder-version check to let it through. This is
+# a variable and not `-x` because a checkout older than the flag rejects `-x` as an invalid option, while an older role
+# ignores the variable.
+ALLOW_OTHER_VERSION = ["-a", "e tmsetup_allow_other_version=true"]
 STATUSES = ("pass", "fail", "manual", "skip")
 # The Pi login tmdev uses: key-only, with passwordless sudo, separate from the owner's account.
 DEFAULT_LOGIN = "tmdev"
@@ -423,7 +427,7 @@ def deploy_remote(name, hostvars, src, tmsetup_args, log_file):
         argv += ["-a", f"e ansible_port={port}"]
     if codedir := hostvars.get("tmsetup_codedir"):
         argv += ["-d", codedir]
-    return stream(argv + tmsetup_args, log_file)
+    return stream(argv + ALLOW_OTHER_VERSION + tmsetup_args, log_file)
 
 
 def source_args(src):
@@ -460,7 +464,7 @@ def deploy_on_pi(name, hostvars, src, tmsetup_args, log_file):
     if code:
         log(f"rsync to {name} failed with exit {code}")
         return code
-    tmsetup_args = [*source_args(src), *tmsetup_args]  # before the caller's, so a caller's own value wins
+    tmsetup_args = [*source_args(src), *ALLOW_OTHER_VERSION, *tmsetup_args]  # before the caller's, so a caller's own value wins
     if codedir := hostvars.get("tmsetup_codedir"):
         tmsetup_args = ["-d", codedir, *tmsetup_args]
     remote = f"cd {ON_PI_DIR} && bash script/tmsetup.sh -y {shlex.join(tmsetup_args)}"

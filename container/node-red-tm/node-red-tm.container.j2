@@ -41,6 +41,10 @@ ExecStartPre=-/usr/sbin/runuser -u {{ tmsetup_codeowner }} -- /usr/bin/timeout 6
 # while no flow runs. It runs at every start, not once in the installer's pass, so a config.yml put back from an old
 # backup is converted too. The "-" starts Node-RED anyway; the flows never send a ^/ command from the list.
 ExecStartPre=-/usr/sbin/runuser -u {{ tmsetup_codeowner }} -- /usr/bin/timeout 60 /usr/local/bin/tm-control migrate --node-red-cosine {{ tmsetup_codedir }}/node-red-tm/config/config.yml
+# Rename the street's keys in config.yml (lanes_toward, lanes_away and toward_side become lanes_inbound, lanes_outbound
+# and inbound_side) while no flow runs. It runs at every start, not once in the installer's pass, which runs while the
+# old Node-RED is up, so a config.yml put back from an old backup is converted too. The "-" starts Node-RED anyway.
+ExecStartPre=-/usr/sbin/runuser -u {{ tmsetup_codeowner }} -- /usr/bin/timeout 60 /usr/local/bin/tm-control migrate --node-red-street {{ tmsetup_codedir }}/node-red-tm/config/config.yml
 # Backing up and migrating a large database can take minutes.
 TimeoutStartSec=30min
 

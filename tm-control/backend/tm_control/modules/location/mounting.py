@@ -1,7 +1,8 @@
 """How a sensor is mounted: the five facts, the limits on them, tilt and distance worked out from each other, the usual
 mounts, which changes count, whether to ask "Did the unit move or turn?", and the answer chosen in advance. A radar has
 three more kinds of fact: the angle into the road, which counts like the height; the street's facts and the tick, which
-never do; and the two cosine angles it is sent, typed or worked out by aim.py.
+never do; and the two cosine angles it is sent, typed or worked out by aim.py: inbound (traffic coming toward the unit,
+the radar's `^/+`) then outbound (going away from it, `^/-`).
 
 This module holds every one of those rules and does no I/O. The flows check the same limits on what they read from
 config.yml ("init config defaults" and the validator of a mounting correction), pinned against this table by a test in
@@ -28,7 +29,7 @@ from tm_control.modules.location.coordinates import read_heading, round_half_awa
 
 FIELDS = ("heading_deg", "pitch_deg", "height_m", "view_distance_m", "mount")
 RADAR_FIELDS = ("road_angle_deg",)  # compared by the engine and corrected with FIELDS
-STREET_FIELDS = ("lane_distance_m", "lane_width_m", "lanes_toward", "lanes_away", "turn_lane", "toward_side")
+STREET_FIELDS = ("lane_distance_m", "lane_width_m", "lanes_inbound", "lanes_outbound", "turn_lane", "inbound_side")
 AIM_FIELDS = RADAR_FIELDS + STREET_FIELDS + ("intersection",)
 PITCH_MAX = 90.0
 HEIGHT_MAX_M = 100.0
@@ -47,7 +48,7 @@ RADARS = "radars"
 CAMERAS = "cameras"
 _NUMBERS = ("pitch_deg", "height_m", "view_distance_m")
 _AIM_NUMBERS = ("road_angle_deg", "lane_distance_m", "lane_width_m")
-_COUNTS = ("lanes_toward", "lanes_away")
+_COUNTS = ("lanes_inbound", "lanes_outbound")
 TICKS = ("turn_lane", "intersection")  # the two ticks; tmdb and the store keep them as 1 or empty
 COSINE_FIELDS = (COSINE_KEYS["inbound"], COSINE_KEYS["outbound"])  # the radar's two angles, inbound then outbound
 ANGLE_APART_DEG = 0.05  # two cosine angles further apart than this differ
@@ -104,10 +105,10 @@ class Mounting(BaseModel):
     road_angle_deg: float | None = None
     lane_distance_m: float | None = None
     lane_width_m: float | None = None
-    lanes_toward: int | None = None
-    lanes_away: int | None = None
+    lanes_inbound: int | None = None
+    lanes_outbound: int | None = None
     turn_lane: bool | None = None
-    toward_side: Literal["near", "far"] | None = None
+    inbound_side: Literal["near", "far"] | None = None
     intersection: bool | None = None
     cosine_typed: bool | None = None  # None: not said (a body that leaves it out keeps the file's); not typed
     cosine_inbound_deg: float | None = None
@@ -220,8 +221,8 @@ def _read_aim(sensor_type: str, block: Mapping) -> dict:
             found[key] = _settled(key, block.get(key))
         for key in _COUNTS:
             found[key] = _whole_count(block.get(key))
-        side = block.get("toward_side")
-        found["toward_side"] = side if isinstance(side, str) and side in _SIDES else None
+        side = block.get("inbound_side")
+        found["inbound_side"] = side if isinstance(side, str) and side in _SIDES else None
         found["turn_lane"] = True if block.get("turn_lane") is True else None
     if camera:
         found["intersection"] = True if block.get("intersection") is True else None
@@ -259,11 +260,11 @@ def _checked_aim(given: Mounting, radar: bool, camera: bool) -> dict:
             if count is None:
                 raise MountingError(key, _COUNT_TEXT)
             kept[key] = count
-    side = given.toward_side
+    side = given.inbound_side
     if side is not None:
         if not isinstance(side, str) or side not in _SIDES:
-            raise MountingError("toward_side", _SIDE_TEXT)
-        kept["toward_side"] = side
+            raise MountingError("inbound_side", _SIDE_TEXT)
+        kept["inbound_side"] = side
     for key in TICKS:
         value = getattr(given, key)
         if value is not None and not isinstance(value, bool):
@@ -437,14 +438,14 @@ def read_cosine(radar: Mapping) -> tuple[float, float]:
 def cosines(mounting: Mounting, range_m: float) -> tuple[float, float]:
     """The pair (inbound, outbound) a save writes for a radar: the typed pair when `cosine_typed` (a None is 0), else
     the pair aim.work_out gives for the angle into the road, the street, the height, and the tilt, else 0 and 0 with
-    no angle into the road. Inbound is the radar's toward the unit (^/+) and outbound its away (^/-)."""
+    no angle into the road."""
     if mounting.cosine_typed:
         return (mounting.cosine_inbound_deg or 0.0, mounting.cosine_outbound_deg or 0.0)
     if mounting.road_angle_deg is None:
         return (0.0, 0.0)
     street = aim.street_of(*(getattr(mounting, key) for key in STREET_FIELDS))
     worked = aim.work_out(mounting.height_m, mounting.pitch_deg, mounting.road_angle_deg, street, range_m)
-    return (worked.toward.angle_deg, worked.away.angle_deg)
+    return (worked.inbound.angle_deg, worked.outbound.angle_deg)
 
 
 def _worked_from(mounting: Mounting) -> tuple:

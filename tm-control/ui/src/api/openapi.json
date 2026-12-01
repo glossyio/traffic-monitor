@@ -3453,10 +3453,10 @@
     "schemas": {
       "Aim": {
         "properties": {
-          "toward": {
+          "inbound": {
             "$ref": "#/components/schemas/Direction"
           },
-          "away": {
+          "outbound": {
             "$ref": "#/components/schemas/Direction"
           },
           "lanes": {
@@ -3523,7 +3523,7 @@
                 "lane_distance_m",
                 "lane_width_m",
                 "lanes",
-                "toward_side"
+                "inbound_side"
               ]
             },
             "type": "array",
@@ -3532,8 +3532,8 @@
         },
         "type": "object",
         "required": [
-          "toward",
-          "away",
+          "inbound",
+          "outbound",
           "lanes",
           "range_m",
           "beam_across_deg",
@@ -4182,13 +4182,13 @@
             "type": "number",
             "title": "File Outbound Deg"
           },
-          "toward_change_percent": {
+          "inbound_change_percent": {
             "type": "number",
-            "title": "Toward Change Percent"
+            "title": "Inbound Change Percent"
           },
-          "away_change_percent": {
+          "outbound_change_percent": {
             "type": "number",
-            "title": "Away Change Percent"
+            "title": "Outbound Change Percent"
           },
           "would_change": {
             "type": "boolean",
@@ -4226,8 +4226,8 @@
           "cosine_outbound_deg",
           "file_inbound_deg",
           "file_outbound_deg",
-          "toward_change_percent",
-          "away_change_percent",
+          "inbound_change_percent",
+          "outbound_change_percent",
           "would_change",
           "in_force",
           "differs",
@@ -4453,7 +4453,7 @@
             ],
             "title": "Lane Width M"
           },
-          "lanes_toward": {
+          "lanes_inbound": {
             "anyOf": [
               {
                 "type": "integer"
@@ -4462,9 +4462,9 @@
                 "type": "null"
               }
             ],
-            "title": "Lanes Toward"
+            "title": "Lanes Inbound"
           },
-          "lanes_away": {
+          "lanes_outbound": {
             "anyOf": [
               {
                 "type": "integer"
@@ -4473,7 +4473,7 @@
                 "type": "null"
               }
             ],
-            "title": "Lanes Away"
+            "title": "Lanes Outbound"
           },
           "turn_lane": {
             "anyOf": [
@@ -4486,7 +4486,7 @@
             ],
             "title": "Turn Lane"
           },
-          "toward_side": {
+          "inbound_side": {
             "anyOf": [
               {
                 "type": "string",
@@ -4499,7 +4499,7 @@
                 "type": "null"
               }
             ],
-            "title": "Toward Side"
+            "title": "Inbound Side"
           },
           "intersection": {
             "anyOf": [
@@ -4547,10 +4547,10 @@
           "road_angle_deg",
           "lane_distance_m",
           "lane_width_m",
-          "lanes_toward",
-          "lanes_away",
+          "lanes_inbound",
+          "lanes_outbound",
           "turn_lane",
-          "toward_side",
+          "inbound_side",
           "intersection",
           "sensor_type",
           "sensor_name",
@@ -5555,8 +5555,8 @@
           "kind": {
             "type": "string",
             "enum": [
-              "toward",
-              "away",
+              "inbound",
+              "outbound",
               "turn"
             ],
             "title": "Kind"
@@ -7206,7 +7206,7 @@
             ],
             "title": "Lane Width M"
           },
-          "lanes_toward": {
+          "lanes_inbound": {
             "anyOf": [
               {
                 "type": "integer"
@@ -7215,9 +7215,9 @@
                 "type": "null"
               }
             ],
-            "title": "Lanes Toward"
+            "title": "Lanes Inbound"
           },
-          "lanes_away": {
+          "lanes_outbound": {
             "anyOf": [
               {
                 "type": "integer"
@@ -7226,7 +7226,7 @@
                 "type": "null"
               }
             ],
-            "title": "Lanes Away"
+            "title": "Lanes Outbound"
           },
           "turn_lane": {
             "anyOf": [
@@ -7239,7 +7239,7 @@
             ],
             "title": "Turn Lane"
           },
-          "toward_side": {
+          "inbound_side": {
             "anyOf": [
               {
                 "type": "string",
@@ -7252,7 +7252,7 @@
                 "type": "null"
               }
             ],
-            "title": "Toward Side"
+            "title": "Inbound Side"
           },
           "intersection": {
             "anyOf": [
@@ -7302,10 +7302,10 @@
           "road_angle_deg",
           "lane_distance_m",
           "lane_width_m",
-          "lanes_toward",
-          "lanes_away",
+          "lanes_inbound",
+          "lanes_outbound",
           "turn_lane",
-          "toward_side",
+          "inbound_side",
           "intersection",
           "cosine_typed",
           "cosine_inbound_deg",
@@ -8094,7 +8094,7 @@
             ],
             "title": "Lane Width M"
           },
-          "lanes_toward": {
+          "lanes_inbound": {
             "anyOf": [
               {
                 "type": "integer"
@@ -8103,9 +8103,9 @@
                 "type": "null"
               }
             ],
-            "title": "Lanes Toward"
+            "title": "Lanes Inbound"
           },
-          "lanes_away": {
+          "lanes_outbound": {
             "anyOf": [
               {
                 "type": "integer"
@@ -8114,7 +8114,7 @@
                 "type": "null"
               }
             ],
-            "title": "Lanes Away"
+            "title": "Lanes Outbound"
           },
           "turn_lane": {
             "anyOf": [
@@ -8127,7 +8127,7 @@
             ],
             "title": "Turn Lane"
           },
-          "toward_side": {
+          "inbound_side": {
             "anyOf": [
               {
                 "type": "string",
@@ -8140,7 +8140,7 @@
                 "type": "null"
               }
             ],
-            "title": "Toward Side"
+            "title": "Inbound Side"
           },
           "intersection": {
             "anyOf": [
@@ -8394,7 +8394,7 @@
             ],
             "title": "Lane Width M"
           },
-          "lanes_toward": {
+          "lanes_inbound": {
             "anyOf": [
               {
                 "type": "integer"
@@ -8403,9 +8403,9 @@
                 "type": "null"
               }
             ],
-            "title": "Lanes Toward"
+            "title": "Lanes Inbound"
           },
-          "lanes_away": {
+          "lanes_outbound": {
             "anyOf": [
               {
                 "type": "integer"
@@ -8414,7 +8414,7 @@
                 "type": "null"
               }
             ],
-            "title": "Lanes Away"
+            "title": "Lanes Outbound"
           },
           "turn_lane": {
             "anyOf": [
@@ -8427,7 +8427,7 @@
             ],
             "title": "Turn Lane"
           },
-          "toward_side": {
+          "inbound_side": {
             "anyOf": [
               {
                 "type": "string",
@@ -8440,7 +8440,7 @@
                 "type": "null"
               }
             ],
-            "title": "Toward Side"
+            "title": "Inbound Side"
           },
           "intersection": {
             "anyOf": [

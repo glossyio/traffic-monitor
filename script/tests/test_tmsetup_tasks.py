@@ -973,8 +973,8 @@ def test_manifest_is_root_owned_and_readable_by_the_code_owner():
 
 def test_git_facts_never_fail_the_install():
     """The repo may belong to another user, and git then refuses it (safe.directory); the manifest says unknown."""
-    tasks = tm_control_service_tasks()
-    for name in ["TMSetup - tm-control Service - Read the git commit", "TMSetup - tm-control Service - Read the git branch"]:
+    tasks = {task["name"]: task for task in load_role_yaml("tasks/source_check.yml")}
+    for name in ["TMSetup - Source Check - Read the git commit", "TMSetup - Source Check - Read the git branch"]:
         task = tasks[name]
         assert task["become"] is False, name
         assert task["delegate_to"] == "localhost", name

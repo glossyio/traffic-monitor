@@ -278,10 +278,10 @@ describe('the sharing form', () => {
       'road_angle_deg',
       'lane_distance_m',
       'lane_width_m',
-      'lanes_toward',
-      'lanes_away',
+      'lanes_inbound',
+      'lanes_outbound',
       'turn_lane',
-      'toward_side',
+      'inbound_side',
       'intersection',
     ])
   })
