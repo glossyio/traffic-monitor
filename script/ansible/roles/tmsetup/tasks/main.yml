@@ -33,6 +33,14 @@
       An update started from the control app is running on this device. Wait for it to end (the Software update
       page shows it), then run the installer again.
 
+# Stops a run from a folder that holds another version than the device runs, before anything is installed. It also
+# reads the git facts the install manifest records (tm-control_service.yml).
+- name: TMSetup - Main - Check the folder against the installed version
+  tags:
+    - always
+  ansible.builtin.import_tasks:
+    file: source_check.yml
+
 - name: TMSetup - Main - Set variables
   tags:
     - always
