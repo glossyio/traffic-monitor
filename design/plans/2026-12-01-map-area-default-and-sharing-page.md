@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Series:** `map-area`, five planned. PR 1 is merged (#406). **PR 2a** = what the server receives (`plans/2026-12-01-map-area-server-location.md`). This plan is **PR 2b**. PR 2c = how each place shows on the public map. PR 3 = the map choices in a downloaded copy, and sharing by file.
+**Series:** `map-area`, five planned. PR 1 is merged (#406). **PR 2a** = what the server receives (`design/plans/2026-12-01-map-area-server-location.md`). This plan is **PR 2b**. PR 2c = how each place shows on the public map. PR 3 = the map choices in a downloaded copy, and sharing by file.
 
 **Goal:** A device default says what location each spot starts at: the download card, and a server with no choice yet. Each spot says "the same as the default" in a line, with a box to choose differently there. The Sharing page is laid out by who can see where the device is, with the server's settings in one section that is closed until opened. The page shows no part of the access token.
 
@@ -21,7 +21,7 @@
 
 - **R1, a default changed while the page is open.** While the control's box is unticked, its value is the default, so the download card follows a new default. Ticked, the control keeps its own value. The form starts over from the state when the default changes, so a server's choice that now differs from the default shows ticked, at the server's own choice, and is never moved to the new default.
 - **R2, two values in the form.** The database's level (an approximate location at size 8) stays what a server with no choice in force receives, and what the notice rule counts. The device default is only where the control starts.
-- **R3, the "Not chosen yet" note.** It hides while the form's own Share data box is unticked, because nothing is sent then.
+- **R3, the "Not chosen yet" note.** It hides while the form's own Share data box is unticked: the note says what happens "until you save", and that save stops the upload, so the two would contradict each other.
 
 **Size** (estimates): about 22 files, +1,000 to 1,400 and −250 lines, about half tests. To maintain afterwards: one `device` row and its route; two more props on the control; one table and one dialog on the page.
 
