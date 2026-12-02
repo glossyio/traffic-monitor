@@ -4,7 +4,8 @@
   chosen server start; saving it changes nothing a server receives now, which the first paragraph says. `state` is what
   GET /sharing says. The control starts at `state.default` each time the dialog opens, has no "same as the default"
   line (this is the default) and no closed panel (there is nothing to preview for a default). Save emits `saved` with
-  the state the API answers and closes; a refused save shows the API's message in the dialog, which stays open.
+  the state the API answers and closes; a refused save shows the API's message in the dialog, which stays open, between
+  the text and the buttons, where it never scrolls out of sight.
 -->
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
@@ -75,8 +76,9 @@ async function save() {
           :disabled="saving"
         />
         <p class="mt-4 mb-0">The exact location is never a default: you choose it where it applies.</p>
-        <v-alert v-if="error" type="error" class="mt-4">{{ error }}</v-alert>
       </v-card-text>
+      <!-- Outside the text, which scrolls on a phone, so a refused save shows beside Save -->
+      <v-alert v-if="error" type="error" class="mx-4 mt-2">{{ error }}</v-alert>
       <v-card-actions class="px-4 pb-4">
         <v-spacer />
         <v-btn variant="text" :disabled="saving" @click="open = false">Cancel</v-btn>

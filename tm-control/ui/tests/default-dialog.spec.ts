@@ -106,6 +106,15 @@ describe('the default location dialog', () => {
     expect(wrapper.emitted('update:modelValue')).toBeUndefined()
   })
 
+  it('shows a refused save beside Save, outside the text that scrolls', async () => {
+    signedIn(ADMIN, { [SAVE]: apiError(422, 'invalid', 'That size is not one of the five.') })
+    mountDialog()
+    await clickInDialog('Save')
+    const alert = overlay().querySelector('.v-alert') as HTMLElement
+    expect(alert.closest('.v-card-text')).toBeNull()
+    expect(alert.nextElementSibling?.classList.contains('v-card-actions')).toBe(true)
+  })
+
   it('changes nothing when cancelled', async () => {
     const api = signedIn(ADMIN, {})
     const wrapper = mountDialog()
