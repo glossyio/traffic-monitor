@@ -2283,15 +2283,66 @@ def test_sharing_is_readable_by_a_viewer_and_writable_by_an_admin_only(address, 
     assert (viewer_state.get("writable"), viewer_state.get("token")) == (False, None), (
         "a viewer's GET /sharing (writable, token present): "
         f"{(viewer_state.get('writable'), viewer_state.get('token') is not None)}")
+    # The device's default location is read by everyone, a level's name and a size only
+    admin_default, viewer_default = admin_state.get("default"), viewer_state.get("default")
+    assert isinstance(admin_default, dict) and isinstance(viewer_default, dict), (
+        f"default in GET {API}/sharing for the admin and a viewer: {type(admin_default).__name__}, "
+        f"{type(viewer_default).__name__}")
+    assert viewer_default == admin_default, (
+        f"the default in GET {API}/sharing for a viewer and the admin: {viewer_default} and {admin_default}")
     before = sharing_snapshot(admin_state)
     refused = request_from_this_machine(address, f"{API}/sharing", method="PUT", cookie=viewer_session, body={})
     assert admin_refusal(refused) == (403, ADMIN_ONLY), f"PUT {API}/sharing with a viewer session (status, message)"
+    refused = request_from_this_machine(address, f"{API}/sharing/default", method="PUT", cookie=viewer_session,
+                                        body={"location": "none"})
+    assert admin_refusal(refused) == (403, ADMIN_ONLY), (
+        f"PUT {API}/sharing/default with a viewer session (status, message)")
     after_status, after_state = sharing_answer(address, admin_session)
     assert after_status == 200 and after_state is not None, (
         f"GET {API}/sharing with the admin session after the refused PUT: HTTP {after_status}")
     assert sharing_snapshot(after_state) == before, (
         "(enabled, target, share_data and public_map granted, location, size) before and after a viewer's refused PUT: "
         f"{before} and {sharing_snapshot(after_state)}")
+    assert after_state.get("default") == admin_default, (
+        f"the default before and after a viewer's refused PUT {API}/sharing/default: "
+        f"{admin_default} and {after_state.get('default')}")
+
+
+def test_the_default_is_never_exact(address, admin_session):
+    """The device's default location is none or an approximate one: PUT /sharing/default with the exact location is a
+    422, whatever the unit has. The default read first is then saved again, so the unit is left as it was (the route
+    answers the page's state, and nothing a choice sends or the record holds depends on the default)."""
+    status, state = sharing_answer(address, admin_session)
+    assert status == 200 and state is not None, f"GET {API}/sharing with the admin session: HTTP {status}"
+    before = state.get("default")
+    assert isinstance(before, dict) and before.get("location") in ("none", "approximate"), (
+        f"the default in GET {API}/sharing: {before}")
+    try:
+        refused, _ = sharing_answer(address, admin_session, "PUT", "/default", {"location": "exact", "size": 8})
+        assert refused == 422, f"PUT {API}/sharing/default with the exact location answered HTTP {refused}"
+        _, after = sharing_answer(address, admin_session)
+        now = (after or {}).get("default")
+        assert now == before, f"the default before and after a refused PUT {API}/sharing/default: {before} and {now}"
+    finally:
+        saved, _ = sharing_answer(address, admin_session, "PUT", "/default",
+                                  {"location": before["location"], "size": before["size"]})
+        assert saved == 200, f"PUT {API}/sharing/default with the default read before answered HTTP {saved}"
+    _, restored = sharing_answer(address, admin_session)
+    assert (restored or {}).get("default") == before, (
+        f"the default before and after it was saved again: {before} and {(restored or {}).get('default')}")
+
+
+def test_the_access_token_answers_no_last_characters(address, admin_session):
+    """GET /sharing's token says whether the access token is set and shows none of its characters: `ends_with` is null
+    whether or not one is set. Nothing of the token is read, only the two keys."""
+    status, state = sharing_answer(address, admin_session)
+    assert status == 200 and state is not None, f"GET {API}/sharing with the admin session: HTTP {status}"
+    token = state.get("token")
+    assert isinstance(token, dict), f"token in GET {API}/sharing for the admin: {type(token).__name__}"
+    assert isinstance(token.get("set"), bool), f"token.set in GET {API}/sharing: {type(token.get('set')).__name__}"
+    assert token.get("ends_with") is None, (
+        f"token.ends_with in GET {API}/sharing (a token is set: {token.get('set')}): "
+        f"{'a value' if token.get('ends_with') else repr(token.get('ends_with'))}")
 
 
 def test_the_sharing_preview_is_for_admins(address, admin_session, viewer_session):

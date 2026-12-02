@@ -148,12 +148,16 @@ def test_the_access_token_answers_no_last_characters(claimed_client, login):
         assert value[-4:] not in answer.text and value not in answer.text
 
 
-def test_a_short_token_shows_no_ending(claimed_client, login):
-    login(claimed_client, *ADMIN)
-    assert set_secret(claimed_client, TB, "tb6789").status_code == 202
-    r = claimed_client.get("/api/v1/secrets")
-    assert r.json()["secrets"][0] == {**r.json()["secrets"][0], "set": True, "ends_with": None}
-    assert "tb6789" not in r.text and "6789" not in r.text
+def test_a_short_token_shows_no_ending(settings, tmp_path, login):
+    # The Frigate+ key has a fixed length, so the short-value rule is tested on Plate Recognizer's token, the other
+    # secret that shows its ending (the access token shows none at any length)
+    client = addon_client(settings, tmp_path)
+    login(client, *ADMIN)
+    assert set_secret(client, PR_TOKEN, "pr6789").status_code == 202
+    r = client.get("/api/v1/secrets")
+    state = {s["name"]: s for s in r.json()["secrets"]}[PR_TOKEN]
+    assert state["set"] is True and state["ends_with"] is None
+    assert "pr6789" not in r.text and "6789" not in r.text
 
 
 @pytest.mark.parametrize("value", ["", "   "])
