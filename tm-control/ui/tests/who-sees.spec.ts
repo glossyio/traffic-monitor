@@ -112,6 +112,44 @@ describe('the table of who can see where the device is', () => {
     expect(row(wrapper, "Traffic Monitor's server")).toBe('An approximate location, the same as the default')
   })
 
+  describe('with no width for the server\'s size, a size other than the default', () => {
+    const SMALLER = 'An approximate location, a smaller area than the default'
+    const LARGER = 'An approximate location, a larger area than the default'
+    const sized = (size: 2 | 32) => on({ location: { ...CHOICE, location: 'approximate', size } }) // the default is 8
+
+    it.each([
+      [2, SMALLER],
+      [32, LARGER],
+    ] as const)('tells a viewer how size %i compares with the default', (size, words) => {
+      const wrapper = mountTable({ ...sized(size), download: null }, false)
+      expect(row(wrapper, 'By default')).toBe('An approximate location')
+      expect(row(wrapper, "Traffic Monitor's server")).toBe(words)
+    })
+
+    it.each([
+      [2, SMALLER],
+      [32, LARGER],
+    ] as const)('tells an admin the same while no place has a location (size %i)', (size, words) => {
+      const wrapper = mountTable({ ...sized(size), download: { ...DOWNLOAD_FACTS, areas: [] } })
+      expect(row(wrapper, "Traffic Monitor's server")).toBe(words)
+    })
+
+    it.each([2, 32] as const)('never says it with widths, which already differ (size %i)', (size) => {
+      const text = row(mountTable(sized(size)), "Traffic Monitor's server")
+      expect(text).toMatch(/^An approximate location, \d/)
+      expect(text).not.toContain('than the default')
+    })
+
+    it('keeps the plain words for No location and the exact location', () => {
+      const viewer = (location: 'none' | 'exact') => ({
+        ...on({ protocol: 'https', location: { ...CHOICE, location, size: 8 } }),
+        download: null,
+      })
+      expect(row(mountTable(viewer('none'), false), "Traffic Monitor's server")).toBe('No location')
+      expect(row(mountTable(viewer('exact'), false), "Traffic Monitor's server")).toBe('The exact location')
+    })
+  })
+
   it('shows Change to an admin only, and asks for the dialog', async () => {
     const admin = mountTable(sharing())
     const change = admin.findAll('button').filter((b) => b.text() === 'Change')

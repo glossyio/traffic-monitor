@@ -2196,8 +2196,12 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   force, whatever the default is (the page never says the server receives no location then); and, for an exact choice
   reached over http (only a hand edit of `protocol` leaves one in force), "The location as the database stores it; the
   exact location goes over https only", because the gate sends the rows as stored and nothing exact. The widths come
-  from `download.areas`, which only an admin's answer holds, so a viewer's rows say "An approximate location" alone and
-  have no Change. The map's row is "Not live yet", "Shown", or "Not shown".
+  from `download.areas`, which only an admin's answer holds, so a viewer's rows say "An approximate location" with no
+  width, as an admin's do while no place has a location, and a viewer's have no Change. Viewers never get the widths:
+  they are for the device's latitude, so they would say roughly how far north it is. Without a width for the server's
+  size, an approximate choice of another size than an approximate default says "An approximate location, a smaller
+  area than the default" or "..., a larger area than the default" (`exactness` gives the direction), so the two rows
+  never read the same when they differ. The map's row is "Not live yet", "Shown", or "Not shown".
 - **The default is a starting value, compared, never followed.** A spot's line, "{choice}, the same as the default",
   shows when its value equals the default. Changing the default changes nothing already saved: a server's choice that
   followed the default live would let a change of the default send the server a finer area with no notice read. So

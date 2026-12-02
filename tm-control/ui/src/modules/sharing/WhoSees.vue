@@ -9,7 +9,10 @@
   change what the server receives. With the upload on and no choice in force the server receives the location as the
   database stores it, whatever the default is, and the row says so. An exact choice over http is the same: the gate
   sends the rows as stored and nothing exact. The widths come from `download.areas`, which only an admin's answer
-  holds, so a viewer's rows say "An approximate location" with no width.
+  holds (never a viewer's: they are for the device's latitude, so they would say roughly how far north it is), so a
+  viewer's rows say "An approximate location" with no width, as an admin's do while no place has a location. Then a
+  server's approximate choice of another size than the default says "a smaller area" or "a larger area than the
+  default", so that the two rows never read the same when they differ.
 -->
 <script setup lang="ts">
 import { computed } from 'vue'
@@ -36,9 +39,13 @@ const server = computed(() => {
   if (!location.recorded) return `${AS_STORED}; not chosen yet`
   if (location.location === 'exact' && protocol !== 'https') return `${AS_STORED}; the exact location goes over https only`
   const choice = { location: location.location, size: location.size }
-  return exactness(choice) === exactness(theDefault)
-    ? `${words(choice)}, the same as the default`
-    : words(choice)
+  const [mine, others] = [exactness(choice), exactness(theDefault)]
+  if (mine === others) return `${words(choice)}, the same as the default`
+  // Both approximate with no width for the server's size: the words alone would read the same as the default's
+  const unsized = !areas.value.some((area) => area.size === choice.size)
+  if (choice.location === 'approximate' && theDefault.location === 'approximate' && unsized)
+    return `An approximate location, a ${mine > others ? 'smaller' : 'larger'} area than the default`
+  return words(choice)
 })
 
 const map = computed(() => {
