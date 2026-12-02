@@ -357,6 +357,27 @@ describe('the sharing form', () => {
       expect(control(own).text()).toContain('No location, the same as the default')
     })
 
+    // The direction R1 exists for: a choice in force that equalled the default must not follow it to a finer one
+    const SIZE_8 = { location: 'approximate', size: 8 } as const
+    it.each([
+      ['an approximate location at size 8', inForce('approximate', 8), SIZE_8, APPROXIMATE, ['8']],
+      ['No location', inForce('none'), NONE_DEFAULT, NONE, []],
+    ])('keeps %s in force when the default it equalled changes', async (_, location, before, label, sizes) => {
+      const api = fakeApi({ [PUT]: json(200, SHARING_ON) })
+      const wrapper = mountForm({ ...SHARING_ON, location, default: before })
+      expect(checked(wrapper, DIFFERENT)).toBe(false) // the same as the default
+      await wrapper.setProps({
+        state: sharingState({ ...SHARING_ON, download: DOWNLOAD_FACTS, location, default: SIZE_2 }),
+      })
+      await flushPromises()
+      expect(checked(wrapper, DIFFERENT)).toBe(true)
+      expect(picked(wrapper)).toEqual([label])
+      expect(pressed(wrapper)).toEqual(sizes)
+      expect(control(wrapper).text()).not.toContain('the same as the default')
+      await click(wrapper, 'Save')
+      expect(body(api)).toMatchObject({ location: location.location, size: location.size })
+    })
+
     it("says the choice isn't made yet while the upload is on with none in force", () => {
       const wrapper = mountForm(SHARING_ON)
       expect(control(wrapper).text()).toContain(NOT_CHOSEN)
