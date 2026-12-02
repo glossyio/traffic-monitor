@@ -302,7 +302,7 @@ describe('setup', () => {
       'server or to your own, and choose how much of its location goes with them. You can do this now or later on ' +
       'the Sharing page.'
     const WITH_TOKEN = sharingState({
-      token: { ...SHARING_STATE.token!, set: true, ends_with: '0001' },
+      token: { ...SHARING_STATE.token!, set: true },
     })
 
     async function toSharingStep(wrapper: VueWrapper) {

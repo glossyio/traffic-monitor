@@ -38,7 +38,7 @@ const OWN = 'own.example.invalid'
 const MAP_TEXT = 'A point rounded to about 100 m, and nothing else about where the device is.'
 const OWN_WORDS = "Your own server is yours to run. The notice below doesn't apply to it"
 
-const TOKEN_SET = { ...SHARING_ON.token!, set: true, ends_with: '0001' }
+const TOKEN_SET = { ...SHARING_ON.token!, set: true }
 
 // What a save sends: the last PUT's body
 function body(api: ReturnType<typeof fakeApi>) {
@@ -86,6 +86,16 @@ describe('the sharing form', () => {
     const withToken = mountForm({ token: TOKEN_SET })
     expect(disabled(withToken, 'Share data')).toBe(false)
     expect(withToken.text()).not.toContain('Set the access token first.')
+  })
+
+  it('says only that the token is set', () => {
+    // An answer that still carried an ending (an older version's) is not drawn: no part of the token shows
+    const set = mountForm({ token: { ...TOKEN_SET, ends_with: '0001' } })
+    expect(set.get('#token').text()).toContain('Set.')
+    expect(set.text()).not.toContain('ending in')
+    expect(set.text()).not.toContain('0001')
+    const unset = mountForm()
+    expect(unset.get('#token').text()).toContain('Not set.')
   })
 
   it('shows the token under its own heading, with the restart note', () => {

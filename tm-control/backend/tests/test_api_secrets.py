@@ -131,7 +131,21 @@ def test_set_secret_starts_the_job_and_the_state_follows(claimed_client, login):
     job = claimed_client.get(f"/api/v1/jobs/{job_id}").json()
     assert job["name"] == "set-secret" and job["status"] == "succeeded"
     state = secrets(claimed_client)[TB]
-    assert state["set"] is True and state["ends_with"] == "0001"
+    assert state["set"] is True and state["ends_with"] is None  # the access token shows no part of itself
+
+
+def test_the_access_token_answers_no_last_characters(claimed_client, login):
+    login(claimed_client, *ADMIN)
+    value = "tb-placeholder-ab421"  # 20 characters, long enough that any other secret would show its ending
+    assert set_secret(claimed_client, TB, value).status_code == 202
+    listed = claimed_client.get("/api/v1/secrets")
+    sharing = claimed_client.get("/api/v1/sharing")
+    assert listed.status_code == 200 and sharing.status_code == 200
+    assert {s["name"]: s for s in listed.json()["secrets"]}[TB]["set"] is True
+    assert {s["name"]: s for s in listed.json()["secrets"]}[TB]["ends_with"] is None
+    assert sharing.json()["token"]["set"] is True and sharing.json()["token"]["ends_with"] is None
+    for answer in (listed, sharing):
+        assert value[-4:] not in answer.text and value not in answer.text
 
 
 def test_a_short_token_shows_no_ending(claimed_client, login):
@@ -188,6 +202,12 @@ def test_the_frigate_plus_key_row(claimed_client, login):
     state = {secret["name"]: secret for secret in r.json()["secrets"]}[FRIGATE_PLUS]
     assert state["set"] is True and state["ends_with"] == PLACEHOLDER_KEY[-4:]
     assert PLACEHOLDER_KEY not in r.text
+
+
+def test_the_frigate_plus_key_still_answers_its_last_characters(claimed_client, login):
+    login(claimed_client, *ADMIN)
+    assert set_secret(claimed_client, FRIGATE_PLUS, PLACEHOLDER_KEY).status_code == 202
+    assert secrets(claimed_client)[FRIGATE_PLUS]["ends_with"] == PLACEHOLDER_KEY[-4:]
 
 
 def test_the_frigate_plus_key_is_refused_in_the_wrong_format(claimed_client, login):
