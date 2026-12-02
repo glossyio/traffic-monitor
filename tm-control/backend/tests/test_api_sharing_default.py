@@ -5,7 +5,6 @@ page's controls start, and it changes nothing that is sent or recorded.
 """
 
 import pytest
-from fastapi.testclient import TestClient  # noqa: F401  (the client fixtures come from conftest)
 
 from tests.test_api_sharing import (
     ADMIN,

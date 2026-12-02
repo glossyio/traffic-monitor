@@ -30,14 +30,14 @@ const unit = savedUnit()
 const areas = computed(() => props.state.download?.areas ?? [])
 const words = (choice: Choice) => choiceWords(choice, areas.value, unit)
 
-
 const AS_STORED = 'The location as the database stores it'
 
 const server = computed(() => {
   const { enabled, location, protocol, default: theDefault } = props.state
   if (!enabled) return 'Not sharing'
   if (!location.recorded) return `${AS_STORED}; not chosen yet`
-  if (location.location === 'exact' && protocol !== 'https') return `${AS_STORED}; the exact location goes over https only`
+  if (location.location === 'exact' && protocol !== 'https')
+    return `${AS_STORED}; the exact location goes over https only`
   const choice = { location: location.location, size: location.size }
   const [mine, others] = [exactness(choice), exactness(theDefault)]
   if (mine === others) return `${words(choice)}, the same as the default`
@@ -71,7 +71,16 @@ const rows = computed(() => [
         <v-col class="text-body-2 text-secondary" cols="12" sm="4">{{ row.label }}</v-col>
         <v-col class="text-body-1 text-break" cols="12" sm>{{ row.value }}</v-col>
         <v-col v-if="admin && row.key === 'default'" cols="12" sm="auto">
-          <v-btn variant="text" color="primary" size="large" height="44" class="ms-n5 ms-sm-0" @click="$emit('change')">Change</v-btn>
+          <v-btn
+            variant="text"
+            color="primary"
+            size="large"
+            height="44"
+            class="ms-n5 ms-sm-0"
+            @click="$emit('change')"
+          >
+            Change
+          </v-btn>
         </v-col>
       </v-row>
       <p class="text-body-2 text-secondary mt-3">A later change doesn't take back what was already sent.</p>
