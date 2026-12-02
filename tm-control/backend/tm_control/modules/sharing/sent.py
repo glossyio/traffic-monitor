@@ -75,17 +75,17 @@ def has_point(place: Deployment) -> bool:
     return place.lat is not None and place.lon is not None and not place.coordinates_invalid
 
 
-def preview(place: Deployment, level: Level, rows: list[dict], https: bool) -> SentPreview:
-    """The payload for `level` (as the choice would be saved), for the file's `place`, the open `rows` of it
-    (open_rows' answer), and whether the upload goes over https (the file's thingsboard: block): the exact location
-    goes over https only, whatever level is chosen, and a unit whose exact choice is in force over http says so."""
+def preview(place: Deployment, level: Level, rows: list[dict]) -> SentPreview:
+    """The payload for `level` (as the choice would be saved), for the file's `place` and the open `rows` of it
+    (open_rows' answer), as Traffic Monitor's server would be sent it, over https. The upload's protocol plays no part:
+    the form turns the exact choice off for an own server over http."""
     block = wanted_block("maintainer", PREVIEW_HOST, GRANTED, level, place, False)
     survey_id = place.survey_id or ""
     deployments = {found["sensorName"]: _shown(found, block) for found in rows}
     payload: dict[str, object] = {"deployments": {**deployments, "deploymentTopLevel": {"survey_id": survey_id}}}
     if block.approximate_location is not None:
         payload["approximate_location"] = block.approximate_location.model_dump()
-    if level.location == "exact" and https and survey_id and has_point(place):
+    if level.location == "exact" and survey_id and has_point(place):
         payload["exact_location"] = {
             "survey_id": survey_id,
             "lat": round_half_away(place.lat, EXACT_PLACES),

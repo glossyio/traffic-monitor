@@ -226,9 +226,7 @@ async function readSent() {
   sentError.value = ''
   reading.value = true
   try {
-    const { data } = await api.GET('/api/v1/sharing/preview', {
-      params: { query: { location, size, protocol: effectiveProtocol.value } },
-    })
+    const { data } = await api.GET('/api/v1/sharing/preview', { params: { query: { location, size } } })
     if (mine === latest && data) sent.value = data
   } catch (failure) {
     if (mine === latest) sentError.value = messageOf(failure)
@@ -237,12 +235,9 @@ async function readSent() {
   }
 }
 
-// The protocol the upload would use as the form has it: Traffic Monitor's server is https, an own server's is its
-// field. The exact location is shown only for https, so the section asks with it, saved or not.
-const effectiveProtocol = computed(() => (target.value === 'own' ? protocol.value : 'https'))
-
-// Asked when the section opens and when the choice or the protocol changes while it is open; closed, nothing is asked
-watch([detailsOpen, () => choice.value.location, () => choice.value.size, effectiveProtocol], ([open]) => {
+// Asked when the section opens and when the choice changes while it is open; closed, nothing is asked. The answer is
+// for the choice alone, as Traffic Monitor's server is sent it: the exact choice is off for an own server over http.
+watch([detailsOpen, () => choice.value.location, () => choice.value.size], ([open]) => {
   if (open) void readSent()
 })
 

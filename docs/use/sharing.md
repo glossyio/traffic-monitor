@@ -212,7 +212,7 @@ The closed section **What is sent**, under the control, shows what the server wo
 | The exact location | "This place's location rounded to about 1 km (0.6 mi), and its exact location." |
 | No location for the place in use | "The place in use has no location, so none is sent." |
 
-The JSON holds a row for each sensor that is on, by its name, with its `lat` and `lon`, and the `survey_id`; beside them it holds the area, or the exact point. The exact point is in it only while the form's server would be reached over `https`. If the device can't read its rows, the section says why, and the rest of the form works.
+The JSON holds a row for each sensor that is on, by its name, with its `lat` and `lon`, and the `survey_id`; beside them it holds the area, or the exact point. It shows the choice as Traffic Monitor's server would receive it, over `https`, so the exact point is in it whenever you pick the exact location and the place in use has a location. If the device can't read its rows, the section says why, and the rest of the form works.
 
 !!! info "The exact location is for you to give or keep"
 

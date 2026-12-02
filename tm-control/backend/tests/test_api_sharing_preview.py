@@ -2,8 +2,9 @@
 yet saved, for the place the file names, from the rows the database holds (read from Node-RED).
 
 claimed_client runs in fake mode: its Node-RED is fake.FakeNodeRed, whose rows the tests set by hand, for a place at
-the docs' point with one camera (the fixture's `picam_h265`, enabled) and its radar. The upload goes over https unless a
-test says otherwise (the fixture's file says http). The answer holds coordinates: admins only, never kept, audited, or logged.
+the docs' point with one camera (the fixture's `picam_h265`, enabled) and its radar. The preview is for the choice
+alone, as Traffic Monitor's server over https would be sent it, whatever the file's upload says (the fixture's file says
+http). The answer holds coordinates: admins only, never kept, audited, or logged.
 script/tests/test_node_red_flows.py holds the answer to what the upload gate sends.
 """
 
@@ -32,7 +33,6 @@ RADAR = "TM_RADAR_SERIAL_PORT_00"  # and its enabled radar
 @pytest.fixture
 def admin(claimed_client, login):
     login(claimed_client, *ADMIN)
-    set_protocol(claimed_client, "https")
     return claimed_client
 
 
@@ -149,34 +149,21 @@ def test_the_preview_leaves_out_the_open_row_of_a_sensor_that_is_off(admin):
 
 
 @pytest.mark.parametrize("protocol", ["http", "https"])
-def test_the_preview_shows_the_exact_location_only_over_https(admin, protocol):
-    """A unit whose exact choice is in force while its upload is http can still leave it, and the gate withholds the
-    exact location over http: the rows go as stored and no `exact_location` is shown."""
+def test_the_preview_shows_the_exact_location_whatever_the_files_protocol(admin, protocol):
+    """The preview is for the choice alone, as Traffic Monitor's server (https) would be sent it: the form turns the
+    exact choice off with its reason for an own server over http, so the file's protocol plays no part."""
     in_use = one_camera(admin)
     set_protocol(admin, protocol)
     hold(admin, in_use, (CAMERA, 45.52, -122.69, 2, False))
     shown = preview_of(admin, "exact")
     assert shown["payload"]["deployments"] == {CAMERA: row(45.52, -122.69), "deploymentTopLevel": top(in_use)}
-    assert ("exact_location" in shown["payload"]) == (protocol == "https")
+    assert shown["payload"]["exact_location"] == {"survey_id": in_use, "lat": 45.52252, "lon": -122.6912}
     assert shown["has_location"] is True
 
 
-@pytest.mark.parametrize("saved, asked", [("http", "https"), ("https", "http")])
-def test_the_protocol_asked_for_decides_the_exact_location_over_the_files(admin, saved, asked):
-    """The form asks for its own server's protocol, which may not be saved yet."""
-    in_use = one_camera(admin)
-    set_protocol(admin, saved)
-    hold(admin, in_use, (CAMERA, 45.52, -122.69, 2, False))
-    r = admin.get(URL, params={"location": "exact", "protocol": asked})
-    assert r.status_code == 200
-    assert ("exact_location" in r.json()["payload"]) == (asked == "https")
-    # Without it, the file's protocol decides, as before
-    assert ("exact_location" in preview_of(admin, "exact")["payload"]) == (saved == "https")
-
-
-@pytest.mark.parametrize("protocol", ["ftp", "HTTPS", ""])
-def test_the_preview_refuses_a_protocol_it_does_not_know(admin, protocol):
-    assert admin.get(URL, params={"location": "exact", "protocol": protocol}).status_code == 422
+def test_the_preview_takes_the_location_and_the_size_alone(admin):
+    params = admin.app.openapi()["paths"][URL]["get"]["parameters"]
+    assert [param["name"] for param in params] == ["location", "size"]
 
 
 @pytest.mark.parametrize("location, size", [("none", None), ("approximate", 4), ("approximate", 32), ("exact", None)])

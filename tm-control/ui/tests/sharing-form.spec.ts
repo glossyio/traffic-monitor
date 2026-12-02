@@ -623,7 +623,7 @@ describe('the sharing form', () => {
       await pickSize(wrapper, 4) // a change while it is closed asks nothing either
       expect(api.sent.filter((r) => r.path === '/api/v1/sharing/preview')).toHaveLength(0)
       await open(wrapper)
-      expect(urls).toEqual(['?location=approximate&size=4&protocol=https'])
+      expect(urls).toEqual(['?location=approximate&size=4'])
     })
 
     const CASES: [string, Choice, string][] = [
@@ -653,10 +653,10 @@ describe('the sharing form', () => {
       await pick(wrapper, EXACT)
       await pick(wrapper, NONE)
       expect(urls).toEqual([
-        '?location=approximate&size=8&protocol=https',
-        '?location=approximate&size=2&protocol=https',
-        '?location=exact&size=2&protocol=https',
-        '?location=none&size=2&protocol=https',
+        '?location=approximate&size=8',
+        '?location=approximate&size=2',
+        '?location=exact&size=2',
+        '?location=none&size=2',
       ])
       expect(panel(wrapper).get('p').text()).toBe("This place's data, with no latitude or longitude.")
       await open(wrapper) // closing asks nothing
@@ -679,31 +679,17 @@ describe('the sharing form', () => {
       expect(panel(wrapper).get('p').text()).toBe("This place's data, with no latitude or longitude.")
     })
 
-    it("asks for the form's protocol, so the sentence and the data agree before a first save", async () => {
-      // The saved protocol is http (the installer's default), the server is Traffic Monitor's, which is https
+    it('asks for the choice alone, whatever the protocol', async () => {
+      // The preview is for the choice as Traffic Monitor's server is sent it: the protocol is not asked with it, and a
+      // change to it while the panel is open asks nothing
       const urls: string[] = []
-      fakeApi({
-        [SENT]: (request: Request) => {
-          const query = new URL(request.url).searchParams
-          urls.push(query.get('protocol') ?? '')
-          const answer = sentFor('exact')
-          // As the API does: the exact location is shown only for https
-          if (query.get('protocol') !== 'https') delete answer.payload.exact_location
-          return json(200, answer)
-        },
-      })
-      const wrapper = mountForm({ ...SHARING_ON, protocol: 'http' })
-      await pick(wrapper, EXACT)
-      await open(wrapper)
-      expect(urls).toEqual(['https'])
-      expect(panel(wrapper).get('p').text()).toBe(`${ROUNDED}, and its exact location.`)
-      expect(JSON.parse(panel(wrapper).get('pre').text())).toHaveProperty('exact_location')
-
-      // An own server's own protocol is asked for
+      fakeApi(sentAnswers(urls))
       const own = mountForm({ ...SHARING_ON, target: 'own', host: OWN, protocol: 'http', location: inForce('exact') })
       await open(own)
-      expect(urls).toEqual(['https', 'http'])
-      expect(JSON.parse(panel(own).get('pre').text())).not.toHaveProperty('exact_location')
+      expect(urls).toEqual(['?location=exact&size=8'])
+      await own.findComponent({ name: 'VSelect' }).setValue('https')
+      await flushPromises()
+      expect(urls).toHaveLength(1)
     })
 
     it('says so when the place in use has no location', async () => {
