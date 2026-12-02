@@ -15,6 +15,7 @@ import { ApiError, api, messageOf } from '../../api/client'
 import type { components } from '../../api/schema'
 import HeadingDial from './HeadingDial.vue'
 import { both, decimal, savedUnit, saveUnit, shown, typed, type Unit } from './lengths'
+import Marked from './Marked.vue'
 import MarkedLine from './MarkedLine.vue'
 import { useMarks, words } from './marks'
 import MountSideView from './MountSideView.vue'
@@ -684,6 +685,16 @@ const saveMarks = useMarks(
   () => saveLines.value.map(words),
   () => loads.value,
 )
+// A camera's own line to the Cameras page, one line a section (empty while unticked), marked for a moment when a tick brings it
+const zoneMarks = useMarks(
+  () =>
+    sections.value.map((section) =>
+      section.sensor_type === 'cameras' && section.radar === null && section.intersection === true
+        ? words(TICK_ZONES.join(''))
+        : [],
+    ),
+  () => loads.value,
+)
 
 const canSave = computed(
   () =>
@@ -1069,10 +1080,15 @@ onMounted(load)
               @update:model-value="(value: boolean | null) => tick(section, value === true)"
             />
             <p class="text-body-2 text-secondary mt-1">{{ TICK_RECORDS }}</p>
-            <p v-if="section.intersection === true" class="text-body-2 text-secondary mt-1">
+            <Marked
+              v-if="section.intersection === true"
+              tag="p"
+              :on="zoneMarks[index]?.[0] === true"
+              class="text-body-2 text-secondary mt-1"
+            >
               {{ TICK_ZONES[0] }}<router-link to="/cameras" class="text-primary">{{ TICK_ZONES[1] }}</router-link
               >{{ TICK_ZONES[2] }}
-            </p>
+            </Marked>
           </template>
           <p v-else class="text-body-2 text-secondary mt-6">{{ TICK_SERVED }}</p>
         </template>

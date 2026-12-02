@@ -168,7 +168,7 @@ A radar measures a vehicle's speed along its beam. A vehicle that crosses the be
 
 The angle matters because the correction depends on it. Under the field, the page says how much a misjudged aim costs, such as "If the aim is 5° off, speeds are about 3% off." The page works that number out for your angle, and it grows as the angle does. When the aim is steep, or a lane is outside the beam, a line under it in orange says so and leads to the note further down the page: "This angle is steep: see the note below." or "A lane is outside the beam: see the note below."
 
-The page works the numbers out again after each change, a moment after you stop typing. Under the field it says "The numbers below are worked out again after each change.", and "Working it out…" while it does. The numbers in the lines below are in bold, and a number that changed is highlighted for a moment, so you can see what a change did.
+The page works the numbers out again after each change, a moment after you stop typing. Under the field it says "The numbers below are worked out again after each change.", and "Working it out…" while it does. The numbers in the lines below are in bold, and a number that changed is highlighted for a few seconds, so you can see what a change did.
 
 #### The street
 
@@ -181,7 +181,7 @@ The page works the numbers out again after each change, a moment after you stop 
 | **Inbound lanes (coming toward the unit)** | 0 to 3. |
 | **Outbound lanes (going away from it)** | 0 to 3. |
 | **A turning lane in the middle** | Tick it when a turning lane sits between the two directions. |
-| **Inbound traffic is on** | **the near side** or **the far side**: which side of the road inbound traffic uses, as seen from the unit. **Don't know (with lanes both ways, only the angle into the road is used)**, chosen until you pick a side, takes a side back out. |
+| **Inbound traffic is on** | **the near side** or **the far side**: which side of the road inbound traffic uses, as seen from the unit. **Don't know, or one shared lane (both directions use one angle, the angle into the road)**, chosen until you pick a side, takes a side back out. For a road with one lane that both directions share, enter one lane each way and choose it. |
 
 With an angle and part of the street, the page says what is missing, such as "The street isn't drawn yet: it needs the width of one lane." Until the street is complete, both directions are corrected by the angle into the road alone. The [limits of each value](../configuration/node-red-config.md#how-a-sensor-is-mounted) are in the settings reference.
 
@@ -209,7 +209,7 @@ The page may add notes:
 
 #### Typing the angles yourself
 
-Under **Speed correction**, **Worked out from the angle** is the default. Choose **I'll type the angles** to enter your own, in **Inbound angle** and **Outbound angle**. Use it when you know the angles better than the page does, or for a radar whose angles were set by hand before. The fields start from the pair the page worked out, so choosing it changes no number. The lines for each direction then show only how long a vehicle is in the beam, and one more line says what the worked-out angles would be: "Worked out from the angle, they would be 20.7° inbound and 20.4° outbound." While the angles are typed, the page says "While the angles are typed, only the line above Save changes with them." Go back to **Worked out from the angle** and the page works the pair out again.
+Under **Speed correction**, **Worked out from the angle** is the default. Choose **I'll type the angles** to enter your own, in **Inbound angle** and **Outbound angle**. Use it when you know the angles better than the page does, or for a radar whose angles were set by hand before. The fields start from the pair the page worked out, so choosing it changes no number. The lines for each direction then show only how long a vehicle is in the beam, and one more line says what the worked-out angles would be: "Worked out from the angle, they would be 20.7° inbound and 20.4° outbound." While the angles are typed, the page says "What the typed angles do to speeds is shown just above Save." Go back to **Worked out from the angle** and the page works the pair out again.
 
 #### What saving does
 

@@ -1877,9 +1877,9 @@ after the line "Takes <camera>'s heading, height, and tilt."
   choices are seen without a tap and nothing else can be entered; a count nobody chose stays unset and is sent as
   loaded. The turning lane (`turn_lane`) is a checkbox; unticked, a box that loaded empty sends empty again, through
   the tick's rule (`tickValue`), so ticking and unticking it changes nothing and leaves Save off. The side (`inbound_side`, `near`, `far`, or empty) is a radio
-  group of three: "Inbound traffic is on", then "the near side", "the far side", and "Don't know (with lanes both
-  ways, only the angle into the road is used)" (the third choice the maintainer's, 2026-12-01; its words changed after
-  the bench, see "What the bench changed, 2026-12-02"). The label reads into the first two and no longer into every
+  group of three: "Inbound traffic is on", then "the near side", "the far side", and "Don't know, or one shared lane
+  (both directions use one angle, the angle into the road)" (the third choice the maintainer's, 2026-12-01; its words
+  changed after the bench and the re-bench, see "What the bench changed, 2026-12-02"). The label reads into the first two and no longer into every
   choice; the third stands on its own. The third choice is there because a group of two has no way
   back to nothing once a side is tapped, while a length can be emptied and a count set to 0, which the API reads as not
   entered: after a mis-tap on a side with no street, "The street isn't drawn yet" would stay for good, the panel would
@@ -2167,9 +2167,12 @@ the unit and the data) is a design of its own, later; these are his specific poi
   (heading)", the word the deployments use, and its button is **Clear**. Clear is an action, not a state, so it is an
   outlined button that is off while there is no heading (nothing to clear), with no `aria-pressed`; the words under
   the dial still say "Not set." The field's rule is unchanged: an empty field changes nothing, only Clear clears.
-- **The side's third choice** reads "Don't know (with lanes both ways, only the angle into the road is used)", which
-  says what choosing it does. The maintainer's words were "both directions use the angle into the road"; with lanes
-  one way only the side isn't needed and the street is used, so the sentence names the case where it holds.
+- **The side's third choice** read "Don't know (with lanes both ways, only the angle into the road is used)" after
+  the bench. At the re-bench the maintainer asked that it also name the road with one lane both directions share,
+  and say that one angle is used: it now reads "Don't know, or one shared lane (both directions use one angle, the
+  angle into the road)". A shared lane is entered as one lane each way with this choice, and the API then works the
+  pair from the angle alone. With lanes one way only the side isn't needed and the street is used whichever is
+  chosen, so a one-way street has no word of its own here (his choice of the two proposed).
 - **Empty is not 0.** He meant to clear the angle and saved 0, which with the street set still corrects (the lanes are
   off to the side), so the radar took 6.5° and 8.5°. The angle has a **Clear** button beside it, like the dial's:
   outlined, 56 px tall to line up with the field, off while the field is empty. The field and the button sit in one
@@ -2194,12 +2197,15 @@ the unit and the data) is a design of its own, later; these are his specific poi
   the focus to it, without a change to the address, which the router would read as a new page.
 - **The tick.** Once a box is ticked (a radar's, or a camera's own), a line under its note says "Once saved, the
   Cameras page shows how to draw the zones at an intersection.", "Cameras page" a link. "Once saved" because the
-  Cameras page reads the saved tick, and leaving this page drops what wasn't saved.
+  Cameras page reads the saved tick, and leaving this page drops what wasn't saved. When the line appears after a
+  tick, it is highlighted as a changed number is (below), so the eye finds it (the re-bench); a load
+  doesn't highlight it.
 - **What changed, and when.** The page works the numbers out again 400 ms after each change, and nothing showed it.
   - The numbers in each direction's line, and in "If the aim is 5° off …", are bold (`font-weight-bold`), so they
     stand out from the words around them.
   - After an answer, a number that reads differently from the answer before is highlighted in the warning color, at
-    30%, for 1.5 s, then fades out over 1 s; a line that wasn't there before, or whose words changed, is highlighted
+    30%, for 3 s, then fades out over 2 s (1.5 s and 1 s at the bench; at the re-bench the
+    maintainer found them gone before a phone was scrolled to them); a line that wasn't there before, or whose words changed, is highlighted
     whole, and so is a line above Save. A load (the first, and the one after a save) highlights nothing. The highlight
     compares the text the page shows, line by line and number by number: it changes nothing but a background, works
     out no value, and holds no rule of the API's. With `prefers-reduced-motion` the fade is off: the highlight shows
@@ -2207,16 +2213,19 @@ the unit and the data) is a design of its own, later; these are his specific poi
   - Under the angle's help, one line says "The numbers below are worked out again after each change." once the page
     has an answer with an aim, and "Working it out…" while a dry run waits or is on its way. It isn't a live region:
     read out after each key, it would talk over the typing.
-  - While the angles are typed, under the two fields: "While the angles are typed, only the line above Save changes
-    with them." The lines for each direction then describe the worked-out angles, which don't follow the typing.
+  - While the angles are typed, under the two fields: "What the typed angles do to speeds is shown just above Save."
+    The lines for each direction then describe the worked-out angles, which don't follow the typing. The bench's
+    words ("While the angles are typed, only the line above Save changes with them.") read awkwardly and didn't say
+    where to look (the re-bench); the line above Save does change as the angles are typed, before any save.
   - No button to work it out again: the page already does it after every change, and **Check again** is the button
     that asks for the radar's newest report. A second button would do what happens anyway.
 - **The camera's notice after a move back** (his item 10, not seen on the bench): a test holds that a camera a ticked
   radar serves, whose last values are its heading and the tick only, shows no "From last time:" line.
 
-The highlight needs one more small scoped style block (in `MarkedLine.vue`, the component that draws a line of words
-and numbers): a background in the warning color at 30% that fades out, and no transition with
-`prefers-reduced-motion`. Vuetify has a background class for each color but none at a share of one, and no fade for
+The highlight needs one more small scoped style block, in `Marked.vue`: one element (a `span` by default, the tick's
+line a `p`) with a background in the warning color at 30% while it is marked, which fades out when the mark goes, and
+no transition with `prefers-reduced-motion`. `MarkedLine.vue`, the component that draws a line of words and numbers,
+draws each part with it. Vuetify has a background class for each color but none at a share of one, and no fade for
 a background.
 
 #### A place's reference pictures

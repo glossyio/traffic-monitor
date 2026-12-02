@@ -1443,7 +1443,7 @@ describe('the Mounting page', () => {
     })
 
     describe('the side of the street', () => {
-      const NOT_SET = "Don't know (with lanes both ways, only the angle into the road is used)"
+      const NOT_SET = "Don't know, or one shared lane (both directions use one angle, the angle into the road)"
 
       it("the side starts at Don't know when none was loaded", async () => {
         const { wrapper } = await open(mounting([CAMERA, UNAIMED]))
@@ -1720,7 +1720,9 @@ describe('the Mounting page', () => {
         await type(radar(wrapper), ANGLE, '21')
         await pause()
         expect(marked(radar(wrapper))).toEqual(['20.1°'])
-        await vi.advanceTimersByTimeAsync(1500)
+        await vi.advanceTimersByTimeAsync(2999) // long enough to scroll to it on a phone
+        expect(marked(radar(wrapper))).toEqual(['20.1°'])
+        await vi.advanceTimersByTimeAsync(1)
         expect(marked(radar(wrapper))).toEqual([])
       })
 
@@ -1730,7 +1732,7 @@ describe('the Mounting page', () => {
         await type(radar(wrapper), ANGLE, '25')
         await pause()
         expect(marked(wrapper.find('[data-save-lines]'))).toEqual([lineAboveSave(wrapper)])
-        await vi.advanceTimersByTimeAsync(1500)
+        await vi.advanceTimersByTimeAsync(3000)
         expect(marked(wrapper)).toEqual([])
       })
 
@@ -1747,7 +1749,7 @@ describe('the Mounting page', () => {
         })
         await type(radar(wrapper), ANGLE, '25')
         await pause()
-        await vi.advanceTimersByTimeAsync(1500)
+        await vi.advanceTimersByTimeAsync(3000)
         await press(wrapper, 'Save')
         expect(radar(wrapper).text()).toContain('Inbound (coming toward the unit): 20.1°')
         expect(marked(wrapper)).toEqual([])
@@ -1770,8 +1772,8 @@ describe('the Mounting page', () => {
         expect(radar(bare.wrapper).text()).not.toContain(STANDING)
       })
 
-      it('while the angles are typed, a line says only the line above Save changes with them', async () => {
-        const TYPED_LINE = 'While the angles are typed, only the line above Save changes with them.'
+      it('while the angles are typed, a line says that what they do to speeds is shown above Save', async () => {
+        const TYPED_LINE = 'What the typed angles do to speeds is shown just above Save.'
         const { wrapper } = await open(mounting([CAMERA, AIMED]), { [SAVE]: puts(() => out([CAMERA, AIMED])) })
         expect(radar(wrapper).text()).not.toContain(TYPED_LINE)
         await pick(radar(wrapper), TYPED)
@@ -2376,6 +2378,45 @@ describe('the Mounting page', () => {
             .findAll('a')
             .filter((a) => a.text().trim() === 'Cameras page')
           expect(link.map((a) => a.attributes('href'))).toEqual(['/cameras'])
+        }
+      })
+
+      it('the line to the Cameras page is highlighted when a tick brings it, and not at a load', async () => {
+        const ZONES = 'Once saved, the Cameras page shows how to draw the zones at an intersection.'
+        const marked = (root: DOMWrapper<Element>) => root.findAll('.tm-mark--on').map((mark) => mark.text())
+        const { wrapper } = await open(mounting([SERVED_CAMERA, AIMED, BYSTANDER]), {
+          [SAVE]: puts(() => out([SERVED_CAMERA, AIMED, BYSTANDER])),
+        })
+        for (const own of [() => radar(wrapper), () => section(wrapper, 'picam_wide')]) {
+          await pick(own(), TICK)
+          expect(marked(own())).toContain(ZONES)
+          await vi.advanceTimersByTimeAsync(3000)
+          expect(marked(own())).not.toContain(ZONES)
+          expect(own().text()).toContain(ZONES) // the line stays; only the highlight goes
+        }
+        wrapper.unmount()
+
+        const ticked = await open(mounting([{ ...SERVED_CAMERA, intersection: true }, { ...AIMED, intersection: true }]))
+        expect(radar(ticked.wrapper).text()).toContain(ZONES)
+        expect(marked(radar(ticked.wrapper))).toEqual([])
+        ticked.wrapper.unmount()
+
+        // A load that brings the tick, here the one after config.yml changed under a dry run, marks nothing either
+        let gets = 0
+        const reloaded = await open(mounting([SERVED_CAMERA, AIMED, BYSTANDER]), {
+          [MOUNTING]: () => {
+            gets += 1
+            const on = gets > 1
+            return json(200, mounting([SERVED_CAMERA, { ...AIMED, intersection: on }, { ...BYSTANDER, intersection: on }]))
+          },
+          [SAVE]: puts(() => apiError(409, 'config_changed', 'config.yml changed since it was read.')),
+        })
+        await type(radar(reloaded.wrapper), ANGLE, '21')
+        await pause()
+        expect(gets).toBe(2)
+        for (const own of [radar(reloaded.wrapper), section(reloaded.wrapper, 'picam_wide')]) {
+          expect(own.text()).toContain(ZONES)
+          expect(marked(own)).toEqual([])
         }
       })
 

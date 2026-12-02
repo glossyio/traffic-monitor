@@ -9,8 +9,9 @@
 import { computed, useId } from 'vue'
 import type { components } from '../../api/schema'
 import { both, type Unit } from './lengths'
+import Marked from './Marked.vue'
 import MarkedLine from './MarkedLine.vue'
-import { useMarks } from './marks'
+import { useMarks, words } from './marks'
 import {
   crossNote,
   directionLines,
@@ -63,6 +64,11 @@ const lines = computed(() => (aim.value ? directionLines(aim.value, props.form.t
 // The 5° line, then each direction's: the numbers that changed since the answer before are marked for a moment
 const marks = useMarks(
   () => (aim.value ? [errorLine(aim.value), ...lines.value] : []),
+  () => props.loads,
+)
+// The line to the Cameras page, marked for a moment when a tick brings it
+const zoneMarks = useMarks(
+  () => (props.form.intersection === true ? [words(TICK_ZONES.join(''))] : []),
   () => props.loads,
 )
 const leftOver = computed(() => (aim.value && !props.form.typed ? laneLines(aim.value) : []))
@@ -231,7 +237,10 @@ function errors(field: { bad: boolean }, name: string): string[] {
           >
             <v-radio value="near" label="the near side" />
             <v-radio value="far" label="the far side" />
-            <v-radio :value="NO_SIDE" label="Don't know (with lanes both ways, only the angle into the road is used)" />
+            <v-radio
+              :value="NO_SIDE"
+              label="Don't know, or one shared lane (both directions use one angle, the angle into the road)"
+            />
           </v-radio-group>
         </v-expansion-panel-text>
       </v-expansion-panel>
@@ -248,10 +257,15 @@ function errors(field: { bad: boolean }, name: string): string[] {
     />
     <p class="text-body-2 text-secondary mt-1">{{ TICK_NOTE }}</p>
     <p v-if="aim" class="text-body-2 text-secondary mt-1">{{ crossNote(aim) }}</p>
-    <p v-if="form.intersection === true" class="text-body-2 text-secondary mt-1">
+    <Marked
+      v-if="form.intersection === true"
+      tag="p"
+      :on="zoneMarks[0]?.[0] === true"
+      class="text-body-2 text-secondary mt-1"
+    >
       {{ TICK_ZONES[0] }}<router-link to="/cameras" class="text-primary">{{ TICK_ZONES[1] }}</router-link
       >{{ TICK_ZONES[2] }}
-    </p>
+    </Marked>
 
     <div class="mt-6">
       <RoadTopView
@@ -323,7 +337,7 @@ function errors(field: { bad: boolean }, name: string): string[] {
         @update:model-value="(text: string) => emit('text', 'outbound', text)"
       />
       <p class="text-body-2 text-secondary mt-2">
-        While the angles are typed, only the line above Save changes with them.
+        What the typed angles do to speeds is shown just above Save.
       </p>
     </template>
 

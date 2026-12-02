@@ -35,8 +35,8 @@ export function changes(before: Line[], after: Line[]): boolean[][] {
   })
 }
 
-// How long a mark holds before it fades, in ms
-export const HOLD = 1500
+// How long a mark holds before it fades, in ms: long enough to scroll to it on a phone
+export const HOLD = 3000
 
 // The marks for `lines`, set when they change and cleared after HOLD. A change of `epoch` (a load of the page) marks
 // nothing: the lines it brings are where the next answer is compared from.
