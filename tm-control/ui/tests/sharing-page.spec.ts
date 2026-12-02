@@ -274,6 +274,27 @@ describe('the Sharing page', () => {
       expect(document.querySelector('.v-overlay--active')).toBeNull() // the dialog closed
     })
 
+    it.each([
+      ['open', true],
+      ['closed', false],
+    ])('leaves the section %s and starts no checking when it is saved', async (_, opened) => {
+      vi.useFakeTimers()
+      // An upload on and waiting: a save of the form would start checking for the first upload
+      const waiting = { ...SHARING_ON, download: DOWNLOAD_FACTS, server: { state: 'waiting', at: null } }
+      const api = signedIn(ADMIN, {
+        [SHARING]: waiting,
+        'PUT /api/v1/sharing/default': json(200, { ...waiting, default: { location: 'none', size: 8 } }),
+      })
+      const { wrapper } = await mountApp('/sharing')
+      if (opened) await openSection(wrapper)
+      await click(wrapper, 'Change')
+      await clickInDialog('Save')
+      expect(row(wrapper, 'By default')).toBe('No location') // the answer was taken
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(api.sent.filter((r) => r.method === 'GET' && r.path === '/api/v1/sharing')).toHaveLength(1)
+      expect(isOpen(wrapper)).toBe(opened)
+    })
+
     it('gives a viewer no way to change it', async () => {
       signedIn(VIEWER, { [SHARING]: FOR_VIEWER })
       const { wrapper } = await mountApp('/sharing')

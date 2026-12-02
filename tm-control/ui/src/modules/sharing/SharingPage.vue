@@ -13,7 +13,7 @@
   After a save that leaves the upload on, the page reads the state again every 5 seconds, for up to a minute, while the
   server hasn't answered yet (waiting, or Node-RED not answering), so the admin sees whether the first upload was taken.
   Saving the default hands back the state, which replaces the page's: the form starts over from it and the card
-  follows it while its box is unticked.
+  follows it while its box is unticked. It starts no checking and leaves the section as it was.
 -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
@@ -133,6 +133,12 @@ function saved(next: SharingState) {
   }, POLL_MS)
 }
 
+// The default's dialog hands back the state, and that is all: a default changes nothing a server receives, so there is
+// no first upload to check for, and the section's open state is the admin's
+function defaultSaved(next: SharingState) {
+  state.value = next
+}
+
 onBeforeUnmount(stopPolling)
 
 // How the server last answered, in words (the Status page's check says the same, longer)
@@ -189,7 +195,7 @@ const serverLine = computed(() => {
       />
 
       <WhoSees :state="state" :admin="session.isAdmin" @change="defaultOpen = true" />
-      <DefaultDialog v-if="session.isAdmin" v-model="defaultOpen" :state="state" @saved="saved" />
+      <DefaultDialog v-if="session.isAdmin" v-model="defaultOpen" :state="state" @saved="defaultSaved" />
 
       <section class="mt-6" data-part="server-section">
         <v-expansion-panels
