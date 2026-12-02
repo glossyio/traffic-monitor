@@ -149,20 +149,24 @@ The table under the download has one row for each receiver of the device's locat
 
 * **By default** is the [default](#the-default), with a **Change** button for an administrator.
 * **A copy you download** says "The same as the default; chosen again at each download", because the download's control starts at the default each time the page opens and the choice is never saved.
-* **Traffic Monitor's server**, **Your own server**, or **A server** (when none is chosen) says what the server receives. With sharing off, it says "Not sharing". With a location chosen for it, it says the choice, and adds ", the same as the default" when the two are the same choice. When the server's area and the default's are different sizes and the page has no width to show for the server's (a person who isn't an administrator never sees the widths, and nobody does before a place has a location), it says "An approximate location, a smaller area than the default" or "An approximate location, a larger area than the default". With sharing on and no location chosen for the server, it says "The location as the database stores it; not chosen yet". For an exact choice on a server reached over http, it says "The location as the database stores it; the exact location goes over https only", because the exact location is sent over https only.
+* **Traffic Monitor's server**, **Your own server**, or **A server** (when none is chosen) says what the server receives:
+    * With sharing off, it says "Not sharing".
+    * With a location chosen for the server, it says the choice, and adds ", the same as the default" when the two are the same choice. When the server's area and the default's are different sizes and the page has no width to show for the server's, it says "An approximate location, a smaller area than the default" or "An approximate location, a larger area than the default". A person who isn't an administrator never sees the widths, and nobody does before a place has a location.
+    * With sharing on and no location chosen for the server, it says "The location as the database stores it; not chosen yet".
+    * For an exact choice on a server reached over http, it says "The location as the database stores it; the exact location goes over https only", because the exact location is sent over https only.
 * **The public map** says "Not live yet" until a release opens the map, and then "Shown" or "Not shown".
 
 Under the table, the page says "A later change doesn't take back what was already sent." The table only reports. Each choice is made where it applies: the download, the form in the section below, and the default's dialog.
 
 ### The default
 
-The default is the location the device offers first, wherever a location leaves it. It is one setting for the whole device. It is **No location** or **An approximate location** of one of the five sizes. It is never the exact location: you choose the exact location where it applies, for a download or a server, and nowhere else. It starts as an approximate location at the fourth size, which is what the device shares today.
+The default is the location the device offers first, wherever a location leaves it. It is one setting for the whole device. It is **No location** or **An approximate location** of one of the five sizes. It is never the exact location: you choose the exact location where it applies, for a download or a server, and nowhere else. It starts as an approximate location at the fourth size, which is the location as the database stores it.
 
 To change it, an administrator chooses **Change** in the table's first row. The dialog **Default location** holds the same choices as the download, without the exact one, and says "A download and a newly chosen server start here. Changing it doesn't change what a server receives now." and "The exact location is never a default: you choose it where it applies."
 
 The default is used in two places. The download's control starts at it whenever the page opens. The server's control in the form starts at it when no location is chosen for the server, such as a new server or an upload turned on again, and goes back to it when you change the server on the form. Nothing else reads it.
 
-Changing the default changes nothing that was already chosen. A server that has a location chosen keeps it, and a server whose choice was the same as the default shows its own choice, without "the same as the default", once the default is different. A device with sharing on and no location chosen for the server keeps sending the location as the database stores it until an administrator saves the form, whatever the default is. While that is so, the form says: "Not chosen yet. Until you save, the server receives the location as the database stores it." A default of **No location** therefore doesn't stop an upload by itself: choose it for the server on the form and save.
+Changing the default changes nothing that was already chosen. A server that has a location chosen keeps it, and a server whose choice was the same as the default shows its own choice, without "the same as the default", once the default is different. A device with sharing on and no location chosen for the server keeps sending the location as the database stores it until an administrator saves the form, whatever the default is. While that is so, the form says: "Not chosen yet. Until you save, the server receives the location as the database stores it." A default of **No location** therefore doesn't take the location out of what the server receives: choose No location for the server on the form and save.
 
 A choice coarser than the database's own size, such as No location, isn't kept when the upload is turned off and on again: the server's control comes back at the default. To keep No location when sharing is turned off and on again, make No location the default.
 
@@ -170,7 +174,7 @@ A choice coarser than the database's own size, such as No location, isn't kept w
 
 | Server | What differs |
 |---|---|
-| **Traffic Monitor's server** | The default. Before you turn sharing on, or add a choice to it, you read the notice that says what is done with the data. The public map choice is offered only for this server. |
+| **Traffic Monitor's server** | Already chosen on a device that has no server yet. Before you turn sharing on, or add a choice to it, you read the notice that says what is done with the data. The public map choice is offered only for this server. |
 | **Your own ThingsBoard server** | You give its host, its protocol (`https` or `http`), and, if it isn't on the standard port, its port. The notice and the public map don't apply to it. Once data leaves the device, it's your responsibility to make that server honour the choices you make on this page. |
 
 Changing the server starts its choices again: the location the server receives goes back to the [default](#the-default), and the public map is turned off. Each choice is given for one server, so make them again for the new one. When the server in use has a location choice or the map on, the page asks first: "Changing the server starts its choices again: what it receives goes back to the default, and the public map is turned off." Changing back to the old server doesn't bring its choices back.
