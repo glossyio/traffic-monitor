@@ -369,6 +369,17 @@ def run_functions(steps, env=None, context=None, flow=None, modules=()):
     return json.loads(result.stdout)
 
 
+@needs_node
+def test_the_harness_stops_the_clock_for_a_step_that_names_a_time():
+    """Date.now() and new Date() answer the step's time; new Date(value) still makes that date; a step without a time
+    gets the real clock."""
+    node = {"id": "clock", "func": "return {payload: [Date.now(), new Date().getTime(), new Date(5).getTime()]};"}
+    out = run_functions([(node, {}, SENT_AT), (node, {})])
+    assert out["results"][0]["result"]["payload"] == [SENT_AT, SENT_AT, 5]
+    real_now, real_date, five = out["results"][1]["result"]["payload"]
+    assert real_now > SENT_AT and real_date >= real_now and five == 5
+
+
 def tab_id(flows, label):
     [tab] = [node for node in flows if node["type"] == "tab" and node["label"] == label]
     return tab["id"]
@@ -548,7 +559,7 @@ def test_thingsboard_url_nodes_take_the_token_from_the_environment():
 TB_TAB, TB_HTTP_GROUP = "f7932be9acc7391c", "43087a735f896849"
 TB_TYPE_SWITCH, TB_TELEMETRY_URL, TB_ATTRIBUTES_URL = "dd3f9ef16332021c", "9c944328e288b2dc", "d739b10ce5fa8f40"
 MINUTE = 60_000
-T0 = 1_780_000_000_000  # the clock when the first message arrives
+SENT_AT = 1_780_000_000_000  # the clock when the first message arrives
 
 
 def unique_ts_node():
@@ -586,17 +597,17 @@ def test_unique_ts_sits_between_the_type_switch_and_the_telemetry_url():
 def test_unique_ts_gives_each_key_its_own_millisecond():
     """The issue's expected results, in order."""
     ts, _ = sent_ts(
-        (telemetry(1000.5, "event"), T0),
-        (telemetry(1000.5, "event"), T0),
-        (telemetry(1000.5, "event"), T0 + 1),
+        (telemetry(1000.5, "event"), SENT_AT),
+        (telemetry(1000.5, "event"), SENT_AT),
+        (telemetry(1000.5, "event"), SENT_AT + 1),
         # an older frame after newer ones keeps its own millisecond
-        (telemetry(999, "event"), T0 + 2),
+        (telemetry(999, "event"), SENT_AT + 2),
         # another key has its own memory
-        (telemetry(1003, "radar"), T0 + 3),
+        (telemetry(1003, "radar"), SENT_AT + 3),
         # the first millisecond free for both keys: 1002 is the event's, 1003 the radar's
-        (telemetry(1002, "event", "radar"), T0 + 4),
+        (telemetry(1002, "event", "radar"), SENT_AT + 4),
         # eleven minutes later the earlier ones are forgotten
-        (telemetry(1000, "event"), T0 + 11 * MINUTE),
+        (telemetry(1000, "event"), SENT_AT + 11 * MINUTE),
     )
     assert ts == [1000, 1001, 1002, 999, 1003, 1004, 1000]
 
@@ -604,36 +615,65 @@ def test_unique_ts_gives_each_key_its_own_millisecond():
 @needs_node
 def test_unique_ts_remembers_for_ten_minutes():
     ts, _ = sent_ts(
-        (telemetry(1000, "event"), T0),
-        (telemetry(1000, "event"), T0 + 10 * MINUTE),
-        (telemetry(1000, "event"), T0 + 10 * MINUTE + 1),
+        (telemetry(1000, "event"), SENT_AT),
+        (telemetry(1000, "event"), SENT_AT + 10 * MINUTE),
+        (telemetry(1000, "event"), SENT_AT + 10 * MINUTE + 1),
     )
-    # the second is ten minutes after the first, which is still remembered; the third comes after the first is
-    # forgotten, but the second's 1001 is still held
+    # the second is ten minutes after the first, which is still remembered; the third comes after the first no longer
+    # counts (the sweep that ran with the second, a millisecond too early, still holds it), but the second's 1001 does
     assert ts == [1000, 1001, 1000]
 
 
 @needs_node
-def test_unique_ts_forgets_old_entries_on_each_message():
-    """The memory holds only what was sent in the last ten minutes, so it doesn't grow with the device's uptime."""
+def test_unique_ts_forgets_old_entries():
+    """The memory holds what was sent in the last ten minutes, plus at most a minute's worth of older entries, so it
+    doesn't grow with the device's uptime: the sweep runs at most once a minute."""
     _, out = sent_ts(
-        (telemetry(1000, "event", "radar"), T0),
-        (telemetry(5000, "radar"), T0 + MINUTE),
-        (telemetry(2000, "event"), T0 + 11 * MINUTE),
+        (telemetry(1000, "event", "radar"), SENT_AT),
+        (telemetry(5000, "radar"), SENT_AT + MINUTE),
+        (telemetry(2000, "event"), SENT_AT + 11 * MINUTE),
+        # within a minute of the last sweep nothing is swept, though 5000 is now older than ten minutes
+        (telemetry(3000, "event"), SENT_AT + 11 * MINUTE + 30_000),
     )
-    assert out["flow"] == {"sent_ts": {"event": {"2000": T0 + 11 * MINUTE}, "radar": {"5000": T0 + MINUTE}}}
+    assert out["flow"]["sent_ts"] == {"event": {"2000": SENT_AT + 11 * MINUTE, "3000": SENT_AT + 11 * MINUTE + 30_000},
+                                      "radar": {"5000": SENT_AT + MINUTE}}
+    assert out["flow"]["sent_ts_swept_at"] == SENT_AT + 11 * MINUTE
 
 
 @needs_node
-def test_unique_ts_forgets_entries_from_after_a_clock_that_went_back():
-    """An entry stamped later than now (the clock was set back) is forgotten rather than held until the clock is past
-    it again."""
+def test_unique_ts_keeps_entries_from_after_a_clock_that_went_back():
+    """An entry stamped later than now (the clock was set back) still counts, and is stamped now, so it is kept for
+    ten minutes from now rather than held until the clock is past it again."""
     ts, out = sent_ts(
-        (telemetry(1000, "event"), T0),
-        (telemetry(1000, "event"), T0 - 60 * MINUTE),
+        (telemetry(1000, "event"), SENT_AT),
+        (telemetry(1000, "event"), SENT_AT - 60 * MINUTE),
     )
-    assert ts == [1000, 1000]
-    assert out["flow"] == {"sent_ts": {"event": {"1000": T0 - 60 * MINUTE}}}
+    assert ts == [1000, 1001]
+    assert out["flow"]["sent_ts"] == {"event": {"1000": SENT_AT - 60 * MINUTE, "1001": SENT_AT - 60 * MINUTE}}
+
+
+@needs_node
+def test_unique_ts_keeps_an_entry_from_half_a_second_ahead():
+    """A step back that doesn't reach the last sweep runs no sweep: the entry from after now still counts."""
+    ts, out = sent_ts(
+        (telemetry(2000, "event"), SENT_AT),
+        (telemetry(1000, "event"), SENT_AT + 30_000),
+        (telemetry(1000, "event"), SENT_AT + 29_500),
+    )
+    assert ts == [2000, 1000, 1001]
+    assert out["flow"] == {"sent_ts": {"event": {"2000": SENT_AT, "1000": SENT_AT + 29_500, "1001": SENT_AT + 29_500}},
+                           "sent_ts_swept_at": SENT_AT}
+
+
+@needs_node
+def test_unique_ts_leaves_a_ts_too_large_to_count_on():
+    """A ts whose whole part isn't a safe integer (2**53 and up) is left as it came and not remembered."""
+    ts, out = sent_ts(
+        (telemetry(2**53, "event"), SENT_AT),
+        (telemetry(2**53, "event"), SENT_AT),
+    )
+    assert ts == [2**53, 2**53]
+    assert out["flow"]["sent_ts"] == {}
 
 
 @needs_node
@@ -641,7 +681,7 @@ def test_unique_ts_changes_only_ts():
     """frame_time and time stay exact for the server; the message's type and every value pass on as they came."""
     msg = telemetry(1000.5, "event", frame_time=1.0005)
     msg["payload"]["values"]["event"]["time"] = 1.0004
-    [step] = run_functions([(unique_ts_node(), msg, T0)])["results"]
+    [step] = run_functions([(unique_ts_node(), msg, SENT_AT)])["results"]
     assert step["result"] == {"type": "telemetry",
                               "payload": {"ts": 1000, "values": {"event": {"frame_time": 1.0005, "time": 1.0004}}}}
     assert step["logged"] == []
@@ -653,7 +693,7 @@ def test_unique_ts_moves_each_item_of_a_batch():
     an item without a ts (ThingsBoard gives it the server's time) or with one that isn't a number is left alone."""
     batch = [telemetry(1000, "radar")["payload"], telemetry(1000, "radar")["payload"], {"values": {"radar": {}}},
              {"ts": None, "values": {"radar": {}}}, telemetry(1000.9, "radar")["payload"]]
-    [step] = run_functions([(unique_ts_node(), {"type": "telemetry", "payload": batch}, T0)])["results"]
+    [step] = run_functions([(unique_ts_node(), {"type": "telemetry", "payload": batch}, SENT_AT)])["results"]
     assert [item.get("ts", "absent") for item in step["result"]["payload"]] == [1000, 1001, "absent", None, 1002]
     assert step["logged"] == []
 
