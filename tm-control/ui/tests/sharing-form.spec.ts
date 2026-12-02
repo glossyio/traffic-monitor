@@ -334,6 +334,16 @@ describe('the sharing form', () => {
     expect(control(mountForm(SHARING_ON)).text()).not.toContain(NO_AREA)
   })
 
+  it("says no area is sent only when the download facts say so, and shows no sizes when they're missing", () => {
+    // Without the facts the form can't tell whether a place has a location: no note, no sizes, the choice kept
+    const wrapper = mountAlone(SharingForm, {
+      state: sharingState({ ...SHARING_ON, location: inForce('approximate', 4), download: null }),
+    })
+    expect(control(wrapper).text()).not.toContain(NO_AREA)
+    expect(wrapper.findAll('[data-size]')).toHaveLength(0)
+    expect(picked(wrapper)).toEqual([APPROXIMATE])
+  })
+
   it('says nothing is sent until the place has a location', () => {
     const wrapper = mountForm({ ...SHARING_ON, has_location: false })
     expect(control(wrapper).text()).toContain(NO_PLACE)
@@ -642,6 +652,22 @@ describe('the sharing form', () => {
       expect(shown).toEqual(sentFor(choice.location, choice.size).payload)
       expect(panel(wrapper).get('pre').text()).toContain('\n  ') // indented
       expect(shown.deployments.deploymentTopLevel).toEqual({ survey_id: SENT_PLACE })
+    })
+
+    const NO_WIDTH: [Choice['size'], string][] = [
+      [1, `${ROUNDED}, and an area that holds the device.`],
+      [2, `${ROUNDED}, and an area that holds the device.`],
+      [4, `${ROUNDED}, and an area that holds the device.`],
+      [32, 'An area that holds the device, and no rounded location.'],
+    ]
+    it.each(NO_WIDTH)('says the area without a width when the form has none (size %s)', async (size, sentence) => {
+      fakeApi(sentAnswers())
+      const wrapper = mountAlone(SharingForm, {
+        state: sharingState({ ...SHARING_ON, location: inForce('approximate', size), download: null }),
+      })
+      await open(wrapper)
+      expect(panel(wrapper).get('p').text()).toBe(sentence)
+      expect(panel(wrapper).text()).not.toMatch(/\b[Aa] an\b/)
     })
 
     it('asks again when the choice changes while the panel is open', async () => {

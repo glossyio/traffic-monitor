@@ -188,7 +188,9 @@ function ask() {
   else void save()
 }
 
-// The widths the control offers, and the unit they are said in: miles first for feet, metric first for metres
+// The widths the control offers, and the unit they are said in: miles first for feet, metric first for metres. Without
+// the download facts there are no widths and no knowing whether a place has a location, so the control shows no sizes
+// and no note, and keeps the size in force.
 const areas = computed(() => props.state.download?.areas ?? [])
 const unit = savedUnit()
 const NONE_NOTE = "Sent without coordinates; this device's database still stores about 1 km, or 0.6 mi."
@@ -199,17 +201,18 @@ const NO_PLACE = 'Nothing is sent until the place in use has a location.'
 const ROUNDED = "This place's location rounded to about 1 km (0.6 mi)"
 const detailsOpen = ref(false)
 
-// What is sent, in one sentence for the choice. `width` is the area's, in both units.
+// What is sent, in one sentence for the choice. The area is "a {width} area", the width in both units, or "an area"
+// when the form has no width for the size (the download facts are missing).
 function sentence(shown: SentPreview): string {
   if (!shown.has_location) return 'The place in use has no location, so none is sent.'
   const { location, size } = choice.value
-  const area = areas.value.find((a) => a.size === size)
-  const width = area ? areaWords(area.across_m, unit) : 'an'
+  const known = areas.value.find((a) => a.size === size)
+  const area = known ? `a ${areaWords(known.across_m, unit)} area` : 'an area'
   if (location === 'none') return "This place's data, with no latitude or longitude."
   if (location === 'exact') return `${ROUNDED}, and its exact location.`
   if (size === 8) return `${ROUNDED}, as the database stores it.`
-  if (size === 32) return `A ${width} area that holds the device, and no rounded location.`
-  return `${ROUNDED}, and a ${width} area that holds the device.`
+  if (size === 32) return `${area.charAt(0).toUpperCase()}${area.slice(1)} that holds the device, and no rounded location.`
+  return `${ROUNDED}, and ${area} that holds the device.`
 }
 
 // What the upload would carry for the choice. Only the latest answer is kept, so a slow answer to an earlier choice
@@ -346,7 +349,7 @@ async function save() {
           :unit="unit"
           :none-note="NONE_NOTE"
           :area-note="AREA_NOTE"
-          :no-sizes-note="NO_AREA"
+          :no-sizes-note="state.download ? NO_AREA : undefined"
           :exact-off="exactOff"
           details-title="What is sent"
           :disabled="!!locationReason"

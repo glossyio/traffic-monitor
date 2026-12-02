@@ -2163,8 +2163,10 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   stored rows of the place in use, as the upload gate would send them. The examples under Share data and the map stay
   made up, because they show what kind of data goes, not this device's. The exact location's example went: the panel
   shows the real thing. The section is closed until opened and asks again when the choice changes while it is open,
-  as the download card's does; it shows one sentence for the choice (with the area's width in both units), then the
-  answer as indented JSON. A place with no location says so in the sentence instead. A failed read shows the API's
+  as the download card's does; it shows one sentence for the choice (with the area's width in both units, or "an
+  area" with no width when the form has none), then the answer as indented JSON. Without the download facts (which
+  hold the widths) the control shows no sizes and no "no area" note, since it can't tell whether a place has a
+  location, and keeps the size in force. A place with no location says so in the sentence instead. A failed read shows the API's
   message in the section and the rest of the form works.
 - **The exact choice is never preselected.** The control starts at the choice in force for the server, or, with none,
   at an approximate location of size 8, the database's own rounding. Turning Share data off and on again, or changing

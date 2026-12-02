@@ -2,8 +2,9 @@
   Which location leaves the device: none, an approximate one of five sizes, or the exact one. Each choice's note is
   smaller text under it, never in brackets after its label, and its radio names the notes under it
   (`aria-describedby`). The page gives the words that depend on where the control sits: `label`, the radio group's
-  name; `noneNote`, the whole note under No location; `areaNote`, `noSizesNote`; `exactOff`, the reason the exact
-  choice is off, shown under its own note; and `detailsTitle`. In the default slot goes what the choice sends or
+  name; `noneNote`, the whole note under No location; `areaNote`, `noSizesNote` (with no widths, the note in place of
+  the sizes; without it the approximate radio stands alone, for a page that doesn't know why there are none);
+  `exactOff`, the reason the exact choice is off, shown under its own note; and `detailsTitle`. In the default slot goes what the choice sends or
   holds, which sits in a closed panel under the choices. The size is kept when another choice is picked, so coming
   back to approximate shows the size that was chosen before.
 -->
@@ -21,7 +22,7 @@ const props = defineProps<{
   unit: Unit
   noneNote: string
   areaNote: string
-  noSizesNote: string
+  noSizesNote?: string
   exactOff?: string
   detailsTitle: string
   label: string
@@ -35,7 +36,11 @@ const areaNoteId = useId()
 const noSizesNoteId = useId()
 const exactNoteId = useId()
 const exactOffId = useId()
-const approximateNoteId = computed(() => (choice.value.location !== 'approximate' ? undefined : props.areas.length ? areaNoteId : noSizesNoteId))
+const approximateNoteId = computed(() => {
+  if (choice.value.location !== 'approximate') return undefined
+  if (props.areas.length) return areaNoteId
+  return props.noSizesNote ? noSizesNoteId : undefined
+})
 const exactNoteIds = computed(() => (props.exactOff ? `${exactNoteId} ${exactOffId}` : exactNoteId))
 const chosen = computed(() => props.areas.find((area) => area.size === choice.value.size))
 // A chosen exact location stays usable when it can't be chosen again, so it is still a radio that is on, not a
@@ -86,7 +91,7 @@ function pickSize(size: Size) {
           <p :id="areaNoteId" class="text-body-2 mt-3 mb-3">{{ areaNote }}</p>
           <AreaSample v-if="chosen" :across-m="chosen.across_m" :unit="unit" />
         </template>
-        <p v-else :id="noSizesNoteId" class="text-body-2 mb-0">{{ noSizesNote }}</p>
+        <p v-else-if="noSizesNote" :id="noSizesNoteId" class="text-body-2 mb-0">{{ noSizesNote }}</p>
       </div>
       <v-radio
         value="exact"

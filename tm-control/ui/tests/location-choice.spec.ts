@@ -181,6 +181,16 @@ describe('the location choice', () => {
     expect(wrapper.text()).not.toContain(NO_SIZES)
   })
 
+  it('shows nothing in place of the sizes when there are none and no note is given', () => {
+    // A page that doesn't know whether any place has a location gives no note: the radio stands alone
+    const wrapper = mountChoice({ areas: [], noSizesNote: undefined })
+    expect(sizeButtons(wrapper)).toHaveLength(0)
+    expect(wrapper.text()).not.toContain(NO_SIZES)
+    expect(wrapper.text()).not.toContain('Area size')
+    expect(radioFor(wrapper, APPROXIMATE).attributes('aria-describedby')).toBeUndefined()
+    expect(value(wrapper)).toEqual({ location: 'approximate', size: 8 })
+  })
+
   it('turns the exact choice off with its reason', () => {
     const wrapper = mountChoice({ exactOff: NO_EXACT })
     expect(wrapper.text()).toContain(NO_EXACT)
