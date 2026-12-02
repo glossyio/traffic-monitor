@@ -172,9 +172,11 @@ from an existing lockfile without trouble, so the image still builds and tests t
   (`HotspotSettings.vue`, its name-or-password dialog `HotspotField.vue`, and `rules.ts`, the name and password rules),
   `FactRow.vue` (a label above a value with its Copy button), and `summary.ts`, the words for the unit's links and
   internet that the Device page's card reuses.
-- The `sharing` module is the Sharing page (`SharingPage.vue`: the summary card, the review alert, and the polling after
-  a save), its Download your data card for admins (`DownloadCard.vue`, with `size.ts` for the database's size in words),
-  its form for admins (`SharingForm.vue`), one choice's box (`ConsentBox.vue`), `ArchivePictures.vue` (the review of
+- The `sharing` module is the Sharing page (`SharingPage.vue`: the review alert, the order of the page, the section's
+  open state, and the polling after a save), the table "Who can see where this device is" (`WhoSees.vue`), the
+  default's dialog (`DefaultDialog.vue`), its Download your data card for admins (`DownloadCard.vue`, with `size.ts` for
+  the database's size in words), its form for admins (`SharingForm.vue`, in the closed section), `words.ts` (the two
+  server names), one choice's box (`ConsentBox.vue`), `ArchivePictures.vue` (the review of
   the reference pictures a database download carries), and `examples.ts`, the three sample payloads the "See an
   example" buttons show.
 - The `update` module is the Software update page (`UpdatePage.vue`), for admins only, after Date and time in the menu:
@@ -2140,8 +2142,9 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   a prop. The form copies it into its own fields (server, host, protocol, port, the Share data and map boxes, the
   location choice, "I've read the notice") and sends them with `PUT /sharing`; the API's answer goes back up as
   `saved` and replaces the page's copy. The form starts its fields again from the state only when the saved choices
-  change, not when the token's state or the server's answer does, so a host typed before the token job finishes isn't
-  lost.
+  or the default change, not when the token's state or the server's answer does, so a host typed before the token job
+  finishes isn't lost. The form is the content of the page's closed section, so it mounts the first time the section
+  is opened.
 - **The rules for the boxes are in one place, `SharingForm`.** Share data and the public map are each their own
   `ConsentBox`, never ticked unless the saved state says so, never bundled. A box that can't be ticked says why in a
   line under it ("Set the access token first.", "Turn on Share data first.", "Not live yet."). A box that is already
@@ -2182,22 +2185,78 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   it. While the notice has changed and Share data is on, the box is offered anyway (never pre-ticked), because
   ticking it is how the choices are recorded under the new version and the Status warning clears. The page sends a
   notice version only with the box shown and ticked.
-- **The summary card** is the saved state, not the form: it says what is shared, with which server, how the server
-  last answered (in the Status check's words, shorter), and, while sharing is on, which location is sent: "Sharing"
-  reads Off or Data, and "Location sent" reads None, Approximate with the width ("Approximate, 0.42 mi (680 m)"), or
-  Exact. The width comes from `download.areas`, which only an admin's answer holds, so a viewer's card says
-  "Approximate" alone. An exact choice for a server reached over http (only a hand edit of `protocol` leaves one in
-  force: the form refuses to make it) reads "Approximate", with no width: the gate sends the exact location over https
-  only, so the server gets the rows as the database stores them and nothing else. Viewers see the card and one
-  sentence. After a save that leaves the upload on, the page reads the state again every 5 seconds for up to a minute
-  while the server's answer is `waiting` or `unknown`.
+- **Who can see where this device is.** The page is laid out by who receives the device's location, because that is
+  the question a person brings to it: a table of four rows (the default, a copy you download, the server, the public
+  map), each saying what that receiver gets, in place of the "Saved settings" card. It is a list of rows (`WhoSees.vue`),
+  label above value on a phone and side by side from `sm` up, as `StatusCard`'s rows are, not a data table: four rows
+  need no sorting or headers. It only reports; every choice is made where it applies (the card, the form, and the
+  default's dialog). The server's row names the server ("Traffic Monitor's server", "Your own server", "A server" with
+  none chosen) and says: "Not sharing" with the upload off; the choice in force, with "the same as the default" while
+  the two are equal as choices; "The location as the database stores it; not chosen yet" with the upload on and none in
+  force, whatever the default is (the page never says the server receives no location then); and, for an exact choice
+  reached over http (only a hand edit of `protocol` leaves one in force), "The location as the database stores it; the
+  exact location goes over https only", because the gate sends the rows as stored and nothing exact. The widths come
+  from `download.areas`, which only an admin's answer holds, so a viewer's rows say "An approximate location" alone and
+  have no Change. The map's row is "Not live yet", "Shown", or "Not shown".
+- **The default is a starting value, compared, never followed.** A spot's line, "{choice}, the same as the default",
+  shows when its value equals the default. Changing the default changes nothing already saved: a server's choice that
+  followed the default live would let a change of the default send the server a finer area with no notice read. So
+  the table's server row says "the same as the default" only while the two are equal. The default's dialog
+  (`DefaultDialog.vue`) is `LocationChoice` with `noExact` and no `detailsTitle`: no exact choice (the exact location is
+  never a default; it is chosen where it applies, under that spot's rules), and no closed panel (there is nothing to
+  preview for a default). It starts at the default each time it opens, shows a refused save inside itself and stays
+  open, and hands the page the state the API answers, which replaces the page's: the form starts over from it (its
+  control gets a new `:key`) and the card follows it while its box is unticked.
+- **The box's state is decided once,** when the control appears, as `TimeZonePick`'s: ticked when the value differs
+  from the default. A box that followed the value would untick itself when a person picks the default's own size, and
+  hide the choices under their hand. A parent that starts over gives the control a new `:key`.
+- **Sharing with a server is one section, closed until opened,** because most visits read the table and leave. It is
+  one Vuetify expansion panel (its title inside an `h2`, the accordion pattern) whose header says the three things a
+  closed section must: which server ("No server chosen" with none), how it last answered (the Status check's words,
+  shorter), and whether data is shared, joined by " · ". It never closes by itself: a refused save, the token's
+  note, and the first-upload check all show inside it, so its open state is the page's own ref, not the API's, and
+  nothing that reads the state again touches it. A `#token` link (the Status page's "Set the token") opens it, waits
+  for the content to render and the panel to finish growing, and then scrolls to the token (scrolling while it grows
+  stops at the page's old end). For a viewer the header is plain text with "An administrator chooses what this device
+  shares." under it: nothing to open, so no chevron that does nothing. Viewers and admins alike read the table; after
+  a save that leaves the upload on, the page reads the state again every 5 seconds for up to a minute while the
+  server's answer is `waiting` or `unknown`.
+- **The page, as a sketch** (an admin, the section closed; the review alert shows above the card only when an upload
+  was found on that nobody chose):
+
+  ```text
+  Sharing
+  +-----------------------------------------------------+
+  | Download your data                                  |
+  |   Location in this copy                             |
+  |   An approximate location, 0.8 mi (1.4 km), the     |
+  |   same as the default                               |
+  |   [ ] Different for this copy                       |
+  |   > What this copy holds                            |
+  |   [Download]                                        |
+  +-----------------------------------------------------+
+  +-----------------------------------------------------+
+  | Who can see where this device is                    |
+  |  By default            An approximate location, ... [Change]
+  |  A copy you download   The same as the default; ...  |
+  |  Traffic Monitor's server   An approximate loc...    |
+  |  The public map        Not live yet                  |
+  |  A later change doesn't take back what was already  |
+  |  sent.                                              |
+  +-----------------------------------------------------+
+  +-----------------------------------------------------+
+  | Sharing with a server                             v |  opens to the form: Server,
+  | Traffic Monitor's server . Accepted an upload ...   |  Access token, What this
+  +-----------------------------------------------------+  device shares, The notice, Save
+  ```
+
 - **Two Save buttons.** The token has its own (`EnteredSecret`'s `saveText`, "Save token"; it saves the token through
   the secrets API and restarts Node-RED), and the form has "Save" for the server and the choices. The token's form
   also sits in a bordered sheet so the two read as separate.
 - **Polling is quiet.** A failed check while the page waits for the first upload stops the checking and shows nothing,
   because the form above still works; only the page's first read shows an error.
 - **Download your data.** The card is the first on the page and only admins see it. It's a `StatusCard` so it looks
-  like Saved settings below it: the size is the card's one item (none when the device can't say), and the control,
+  like the table below it: the size is the card's one item (none when the device can't say), and the control,
   button, message, and note sit in its slot. Under the heading "Location in this copy" is a `LocationChoice`: no
   location, an approximate one of five sizes, or the exact one. It starts at an approximate location, size 8 (the
   database's own rounding, so a download that is never changed is the database as it is plus the area table), whenever
@@ -2349,6 +2408,28 @@ server. It read well and nothing was changed:
   choice is off with its reason, and the question's words are those the plan gives.
 - At 375 px the JSON in "What is sent" is inside a bordered sheet that scrolls sideways when a line is too wide; none
   of the shown lines needed it.
+
+The page by who sees what (map-area PR 2b) was checked in fake mode at 375 px and 1280 px wide: an admin's page as it
+opens on a unit that doesn't share and on one that does (section closed), the section open, the default's dialog with
+a size chosen, a page opened at `#token`, and a viewer's page. What changed:
+
+- At 375 px the table's rows ran together: a value and the next row's label had 4 px between them, so a label read as
+  the end of the value above. Each row has 12 px under it at 375 px (4 px from `sm` up, where the label sits beside
+  its value).
+- Change was a small text button under the default's value, with the text button's own padding, so its word sat 4 px
+  right of the value above it. It is a large text button, 44 px tall, pulled left by its padding.
+- A viewer's section header was 16 px in from the table card's title; it is 24 px, the card title's own inset.
+- Opened at `#token`, the page scrolled to the heading of the table, not the token: the section was still growing and
+  the page was too short to scroll further. It waits for the panel's transition to end (or 600 ms, with none), then
+  scrolls.
+- The "Set." line in the token section is there once (the form's; `EnteredSecret` is given `hide-title`).
+- Looked at and kept: the form inside the open section is 48 px narrower than the page's cards (the panel's own
+  24 px on each side), so the size buttons stack as they did, and its text lines up with the headers above it.
+- Looked at and kept: the open section's title row has a lighter background than the closed one (Vuetify's active
+  state), and the chevron turns up.
+- Looked at and kept: the dialog scrolls inside itself at 375 px, with Cancel and Save always in view; the 44 px size
+  buttons and the sample are the control's own.
+- Looked at and kept: the table's title is `text-h5`, `text-sm-h4`, as the download card's, so the two read as peers.
 
 #### Defaults rejected
 

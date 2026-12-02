@@ -195,6 +195,35 @@ describe('the Download your data card', () => {
     })
   })
 
+  describe('a default that changes while the page is open', () => {
+    const DIFFERENT = 'Different for this copy'
+
+    it('is followed by an unticked box', async () => {
+      const api = signedIn(ADMIN, answers())
+      vi.spyOn(download, 'openDownload').mockImplementation(() => {})
+      const wrapper = mountCard(DOWNLOAD_FACTS, { location: 'approximate', size: 8 })
+      await wrapper.setProps({ defaultChoice: { location: 'none', size: 8 } })
+      expect(wrapper.text()).toContain('No location, the same as the default')
+      await press(wrapper, 'Download')
+      await clickInDialog('Download')
+      expect(posts(api).map((r) => r.body)).toEqual([{ location: 'none', size: 8 }])
+    })
+
+    it('is not followed by a ticked box, which keeps its own choice', async () => {
+      const api = signedIn(ADMIN, answers())
+      vi.spyOn(download, 'openDownload').mockImplementation(() => {})
+      const wrapper = mountCard(DOWNLOAD_FACTS, { location: 'approximate', size: 8 })
+      await field(wrapper, DIFFERENT).setValue(true)
+      await wrapper.get('[data-size="2"]').trigger('click')
+      await wrapper.setProps({ defaultChoice: { location: 'none', size: 8 } })
+      expect(field(wrapper, DIFFERENT).element.checked).toBe(true)
+      expect(wrapper.get('[data-size="2"]').attributes('aria-pressed')).toBe('true')
+      await press(wrapper, 'Download')
+      await clickInDialog('Download')
+      expect(posts(api).map((r) => r.body)).toEqual([{ location: 'approximate', size: 2 }])
+    })
+  })
+
   describe('the box for reference pictures', () => {
     const BOX = (n: number) => `Include reference pictures (${n} stored)`
     const WHEN_TICKED = 'You choose the pictures, and look at each one, after you press Download.'

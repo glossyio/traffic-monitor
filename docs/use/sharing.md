@@ -8,7 +8,7 @@ A Traffic Monitor shares nothing until an administrator turns it on. The control
 
 The **Saved settings** card, under the download, says what is in force: **Sharing** is **Data** or **Off**, then the **Server**, the **Server status**, and, while the device shares, **Location sent**: **None**, **Approximate** with the area's width (such as **Approximate, 0.42 mi (680 m)**), **Approximate** alone when there is no width to show, or **Exact**. An exact choice reads **Approximate** while the server is reached over http, since the exact location is only sent over https.
 
-![The Sharing page on a phone: the Download your data card with its Location in this copy choices and Download; the Saved settings card (sharing, server, server status, and the location sent); the choice of server; the access token; What this device shares, with the Share data box, the Location the server receives choices (no location, an approximate location with five area sizes and a street grid that shows the chosen size, or the exact location) and its closed What is sent section, and the public map box; the notice; and Save](../assets/images/sharing-page.png){ width="300" }
+![The Sharing page on a phone: the Download your data card with its Location in this copy line, the box Different for this copy, and Download; the Who can see where this device is table (by default, a copy you download, the server, and the public map, each with what it gets, and Change beside the default); and the closed Sharing with a server section, whose header names the server, how it last answered, and whether data is shared](../assets/images/sharing-page.png){ width="300" }
 
 ## Download your data
 

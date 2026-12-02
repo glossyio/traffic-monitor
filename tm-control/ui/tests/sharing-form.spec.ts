@@ -362,6 +362,15 @@ describe('the sharing form', () => {
       expect(control(wrapper).text()).toContain(NOT_CHOSEN)
     })
 
+    it("hides the note while the form's own Share data box is unticked, and shows it again when ticked", async () => {
+      const wrapper = mountForm(SHARING_ON) // on, with none in force
+      expect(control(wrapper).text()).toContain(NOT_CHOSEN)
+      await field(wrapper, 'Share data').setValue(false) // a save would stop the upload: nothing is "until you save"
+      expect(control(wrapper).text()).not.toContain(NOT_CHOSEN)
+      await field(wrapper, 'Share data').setValue(true)
+      expect(control(wrapper).text()).toContain(NOT_CHOSEN)
+    })
+
     it("puts the note under the heading and above the line", () => {
       const text = control(mountForm(SHARING_ON)).text()
       expect(text.indexOf(HEADING)).toBeLessThan(text.indexOf(NOT_CHOSEN))
@@ -434,6 +443,15 @@ describe('the sharing form', () => {
     expect(disabled(off, 'Different for this server')).toBe(false)
     await showChoices(off)
     for (const label of [NONE, APPROXIMATE, EXACT]) expect(disabled(off, label)).toBe(false)
+  })
+
+  it('saves the default, never the exact location, when Share data is turned off and on again', async () => {
+    const api = fakeApi({ [PUT]: json(200, SHARING_ON) })
+    const wrapper = mountForm({ ...SHARING_ON, location: inForce('exact'), default: { location: 'approximate', size: 2 } })
+    await field(wrapper, 'Share data').setValue(false)
+    await field(wrapper, 'Share data').setValue(true)
+    await click(wrapper, 'Save')
+    expect(body(api)).toMatchObject({ enabled: true, location: 'approximate', size: 2 })
   })
 
   it('goes back to the default when Share data is turned off and on again, never to the exact location', async () => {
