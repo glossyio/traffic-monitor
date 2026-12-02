@@ -190,8 +190,10 @@ describe('Cameras page', () => {
       const advice = () => wrapper.find('[data-intersection]')
       expect(wrapper.find('img').exists()).toBe(false)
       expect(advice().findAll('button').map((b) => b.text())).toEqual(['Show the example'])
+      expect(advice().find('button').attributes('aria-expanded')).toBe('false')
       await advice().findAll('button')[0].trigger('click')
       await flushPromises()
+      expect(advice().find('button').attributes('aria-expanded')).toBe('true')
       const picture = advice().find('img')
       expect(picture.exists()).toBe(true)
       expect(picture.attributes('src')).toMatch(/intersection-zones[^/]*\.svg$/)
@@ -201,6 +203,7 @@ describe('Cameras page', () => {
       await flushPromises()
       expect(wrapper.find('img').exists()).toBe(false)
       expect(advice().findAll('button').map((b) => b.text())).toEqual(['Show the example'])
+      expect(advice().find('button').attributes('aria-expanded')).toBe('false')
     })
 
     it('a camera that is not shows neither', async () => {

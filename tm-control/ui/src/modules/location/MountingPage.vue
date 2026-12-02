@@ -286,8 +286,12 @@ function tick(section: Section, on: boolean) {
   else section.intersection = tickValue(on, loaded)
 }
 
-function chooseAim(aim: AimForm, field: AimChoice, value: number | boolean | string | null) {
-  Object.assign(aim, { [field]: value })
+// A choice in the street; the turning lane is a box, which unticked goes back to what it loaded, as the tick does
+function chooseAim(section: Section, field: AimChoice, value: number | boolean | string | null) {
+  const aim = section.aim
+  if (!aim) return
+  if (field === 'turnLane') aim.turnLane = tickValue(value === true, loadedValues(section)?.turn_lane)
+  else Object.assign(aim, { [field]: value })
 }
 
 // Typed angles start from the pair a save would write for the form as typed (a dry run that is waiting or on its way
@@ -418,10 +422,16 @@ function aimWords(previous: PreviousMounting): string[] {
   return [...(angle === null ? [] : [angle]), ...previousAfter(previous)]
 }
 
-// Last time's values at this place, offered after a move here: on a radar its aim too, and on a following radar whose
-// four are its camera's, its aim alone
-function previousWords(section: Section) {
-  const previous = section.previous!
+// A camera no radar serves has a tick of its own, which a move removes with the rest; a served camera's is its radar's
+function ownTickWaits(section: Section): boolean {
+  return section.sensor_type === 'cameras' && section.radar === null && section.previous?.intersection === true
+}
+
+// Last time's values at this place, offered after a move here: on a radar its aim too, on a camera no radar serves its
+// tick, and on a following radar whose four are its camera's, its aim alone
+function previousParts(section: Section): string[] {
+  const previous = section.previous
+  if (!previous) return []
   const parts: string[] = []
   const aimOnly = section.same && fourAlike(section)
   if (!aimOnly) {
@@ -438,7 +448,12 @@ function previousWords(section: Section) {
     parts.push(title.charAt(0).toLowerCase() + title.slice(1))
   }
   if (section.aim) parts.push(...previousAfter(previous))
-  return `From last time: ${parts.join(', ')}`
+  else if (ownTickWaits(section)) parts.push('at an intersection')
+  return parts
+}
+
+function previousWords(section: Section) {
+  return `From last time: ${previousParts(section).join(', ')}`
 }
 
 // On a camera's notice, the aim of each radar that follows it, which its Use these values fills too
@@ -448,10 +463,12 @@ function followerWords(section: Section): string[] {
   )
 }
 
-// A radar that follows its camera offers its own last values when its four aren't its camera's, or when it has an aim
-// waiting: otherwise the camera's are offered in the camera's section, and one save confirms both
+// A notice is offered only when it has something of its own to name: a served camera's row that holds only its radar's
+// tick has none, and its following radar's own notice offers the radar's aim. A radar that follows its camera offers
+// its own last values when its four aren't its camera's, or when it has an aim waiting: otherwise the camera's are
+// offered in the camera's section, and one save confirms both.
 function offersPrevious(section: Section): boolean {
-  if (!section.previous || !mounted(section)) return false
+  if (!section.previous || !mounted(section) || previousParts(section).length === 0) return false
   if (!section.same) return true
   return !fourAlike(section) || (!!section.aim && aimWaiting(section.previous))
 }
@@ -479,7 +496,8 @@ function fillAim(section: Section, previous: PreviousMounting) {
 
 // Fills the section with last time's values; a following radar is unticked first, so it keeps its camera's heading,
 // unless its four are its camera's, when it stays ticked and takes its aim alone. A camera's fills the aim of each
-// radar that follows it, which would otherwise be saved with an empty aim beside the camera's values.
+// radar that follows it, which would otherwise be saved with an empty aim beside the camera's values, and a camera no
+// radar serves gets its own tick back.
 function usePrevious(section: Section) {
   const previous = section.previous
   if (!previous) return
@@ -489,6 +507,7 @@ function usePrevious(section: Section) {
   }
   for (const radar of waitingFollowers(section)) fillAim(radar, radar.previous!)
   fillAim(section, previous)
+  if (section.sensor_type === 'cameras' && section.radar === null) section.intersection = previous.intersection
   if (section.same) setSame(section, false)
   const measured = previous.measured ?? 'pitch'
   Object.assign(section, {
@@ -698,7 +717,8 @@ const startsNewFor = computed(() => names((answer.value?.changes ?? []).filter((
 
 // Saving: the same form with dry_run false, and the answer to the question when it is shown. A save that changed a
 // radar's angles adds the radar's sentences: whether it has confirmed them (`radar`), and the range they were worked
-// out for (`range`). `radars` are the radars whose angles the save changed.
+// out for (`range`). `radars` are the radars the wait is for: those whose angles the dry run said the save changes, or
+// every radar on the page when it named none.
 const saving = ref(false)
 interface Result {
   text: string
@@ -775,11 +795,14 @@ async function save() {
       body: sending,
     })
     const saved = data as MountingOut
+    // A save that changed a pair the dry run didn't expect (the radar reported its model in between, or another
+    // admin's save landed) names no radar; its wait is then for every radar on the page
+    const waitedFor = changed.length ? changed : sections.value.filter((section) => section.aim)
     result.value = {
       text: savedWords(saved),
       error: false,
       radar: saved.radar_answered === false ? 'waiting' : null,
-      radars: changed.map((section) => section.sensor_name),
+      radars: waitedFor.map((section) => section.sensor_name),
       range: rangeWords(saved, changed),
     }
     await load()
@@ -1038,7 +1061,7 @@ onMounted(load)
           :can-check="canCheck"
           :messages="(field: string) => refusedHere(index, field)"
           @text="(field, text) => typeAim(section.aim!, field, text)"
-          @choose="(field, value) => chooseAim(section.aim!, field, value)"
+          @choose="(field, value) => chooseAim(section, field, value)"
           @typed="(typed) => setTyped(section, typed)"
           @street="(open) => (section.aim!.street = open)"
           @tick="(on) => tick(section, on)"

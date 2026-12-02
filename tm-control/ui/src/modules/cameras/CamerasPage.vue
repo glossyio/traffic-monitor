@@ -420,7 +420,13 @@ async function save(settings: CameraSettings, detect: boolean | null) {
               <ul class="ps-6 my-1">
                 <li v-for="line in intersectionAdvice(row)?.lines" :key="line">{{ line }}</li>
               </ul>
-              <v-btn variant="text" color="primary" min-height="44" @click="toggleExample(row)">
+              <v-btn
+                variant="text"
+                color="primary"
+                min-height="44"
+                :aria-expanded="examples.includes(rowId(row)) ? 'true' : 'false'"
+                @click="toggleExample(row)"
+              >
                 {{ examples.includes(rowId(row)) ? 'Hide the example' : 'Show the example' }}
               </v-btn>
               <v-img

@@ -214,7 +214,9 @@ export function saveLine(name: string, correction: Correction, untouched: boolea
 }
 
 // What the radar reports, in place of the angles: a neutral note (with Check again where the person can wait for
-// it), or the angles in force
+// it), or the angles in force. A radar that keeps differing is set up again only when config.yml changes or Node-RED
+// starts: Save is off for a form as loaded, and Check again reads only what the radar last reported, so the differing
+// note says to reboot.
 export type ReadBack = { kind: 'none' | 'differs' | 'no_angles' | 'agrees'; text: string }
 
 export function readBack(correction: Correction): ReadBack {
@@ -235,7 +237,8 @@ export function readBack(correction: Correction): ReadBack {
       kind: 'differs',
       text:
         `The radar reports ${said(inbound, 'inbound')} and ${said(outbound, 'outbound')}, not the angles saved. It ` +
-        'takes them about 10 seconds after a change. If this still shows after a minute, save again.',
+        'takes them about 10 seconds after a change. If this still shows after a minute, reboot the device on the ' +
+        'Device page: the radar is set up again when it starts.',
     }
   }
   if (inbound === null) {

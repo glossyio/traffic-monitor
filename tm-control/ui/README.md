@@ -1558,8 +1558,14 @@ is admin-only, like the Location page, and has no menu entry of its own: the Loc
   or sign post" (a distance, "44.8 ft to the centre of the view", where there is no tilt, so a distance measured
   without a height still has something to offer) and **Use these values**, which fills the section's fields, the
   measured choice, and the mount, and on a radar its aim; the notice then names the aim too (see "The radar's aim on
-  the Mounting page"). Nothing is recorded until Save, and the dry run then lists them as filled-in values,
-  which don't count, so nothing is asked.
+  the Mounting page"). A camera no radar serves has a tick of its own, which a move removes with the rest, so its
+  notice names it after the mount ("From last time: 12.0 ft up, tilted 15°, pole or sign post, at an intersection") and
+  **Use these values** ticks its box again; a camera a radar serves never names a tick, which is its radar's. A notice
+  is offered only when it has something of its own to name. A served camera's row can hold its radar's tick and
+  nothing else (a radar's save stores the tick on each camera that names it, and the camera's height and tilt may
+  never have been entered): that camera gets no notice, and its following radar's own notice offers the radar's aim.
+  Nothing is recorded until Save, and the dry run then lists them as filled-in values, which don't count, so nothing
+  is asked.
   The Location page's card and the deploy review's result say the same in one sentence with a **Mounting** button
   (the words await the maintainer's read).
 - A refused value (422 with `detail.index` and `detail.field`) shows the API's sentence under that section's field; a
@@ -1861,7 +1867,8 @@ after the line "Takes <camera>'s heading, height, and tilt."
   length fields, in its unit, each showing the other unit under it (`both`), with the distance's help under it; the
   width has none. The lane counts (`lanes_inbound`, `lanes_outbound`) are inline radio groups, 0 to 3, so the four
   choices are seen without a tap and nothing else can be entered; a count nobody chose stays unset and is sent as
-  loaded. The turning lane (`turn_lane`) is a checkbox. The side (`inbound_side`, `near` or `far`) is a radio group
+  loaded. The turning lane (`turn_lane`) is a checkbox; unticked, a box that loaded empty sends empty again, through
+  the tick's rule (`tickValue`), so ticking and unticking it changes nothing and leaves Save off. The side (`inbound_side`, `near` or `far`) is a radio group
   whose label reads into its choices ("Inbound traffic is on", "the near side", "the far side"). It is shown with any
   lane counts, because whether it matters is the API's rule (`street_missing` names `inbound_side` when it is needed).
 - The lines at 375 px. Each direction's line is its own `text-body-1` paragraph, about five lines on a phone; the
@@ -1887,7 +1894,12 @@ after the line "Takes <camera>'s heading, height, and tilt."
 - What the radar reports is `correction.in_force`, in plain text, in two parts. The angles: "In force on the radar:
   18.9° inbound, 18.6° outbound." while they agree with the file; with `differs`, a neutral note in their place (a tonal
   `v-alert` with no `type`, as the Cameras page's zone note), "The radar reports 0.0° inbound and 0.0° outbound, not the
-  angles saved. ...", because a difference is ordinary for some seconds after a save; with an answer that holds no
+  angles saved. It takes them about 10 seconds after a change. If this still shows after a minute, reboot the device on
+  the Device page: the radar is set up again when it starts." (the last sentence the maintainer's, 2026-12-01), because
+  a difference is ordinary for some seconds after a save. It doesn't say to save again: the file already holds the
+  pair, so Save is off for a form nobody touched, and a save that writes nothing doesn't change `config.yml`, which is
+  what sets the radar up again; **Check again** reads only what the radar last reported. A reboot starts Node-RED, which
+  sets every radar up, and the Device page's **Reboot** is always there. With an answer that holds no
   angles, "The radar didn't report its angles. Its firmware may be older than the speed correction."; with no answer at
   all, "The radar hasn't answered yet.", also a neutral note. A radar that reports one angle only (`differs` is then
   null while that one agrees) shows it and says the other is missing: "In force on the radar: 18.9° inbound. It didn't
@@ -1927,7 +1939,8 @@ after the line "Takes <camera>'s heading, height, and tilt."
   the reloaded read-back shows the note with **Check again** while the radar catches up.
 - The "hasn't confirmed" sentence doesn't wait for a change to the form, as other results do: **Check again** changes no
   field. When a **Check again** answer (from the result or from a note) has, for every radar whose pair the save
-  changed, an `in_force` and `differs` false, the sentence and its button give way to "Saved. The radar has confirmed
+  changed (by the dry run before it; when that named none, every radar on the page, since the save can change a pair
+  the dry run didn't expect, as when the radar reports its model in between), an `in_force` and `differs` false, the sentence and its button give way to "Saved. The radar has confirmed
   the new angles." (the maintainer's choice, 2026-11-30, rather than "Saved." alone, so the line that said "hasn't
   confirmed" visibly resolves). That reads the answer's `differs`, which the API worked out against the file's pair; the
   browser compares nothing. A radar that gave fewer than both angles has `differs` null, which the API counts as
@@ -2079,7 +2092,8 @@ wrong, and quieter than an issue box. It leads with one line and lists three:
 ```
 
 - **Show the example** is a text button 44 px tall (`min-height`) at the end of the note; it opens the picture in place,
-  under the button and inside the note, at the note's width, and becomes **Hide the example**. The picture is a `v-img`
+  under the button and inside the note, at the note's width, and becomes **Hide the example**. Its `aria-expanded` is
+  true while the picture shows, so a screen reader says whether it is open. The picture is a `v-img`
   with its `max-width` prop at 600, its own width, so on a wide screen it isn't enlarged past it; no CSS. In place,
   because the picture illustrates the lines just above it; a dialog would cover them. `hasBody(row)` counts the advice,
   so a row with only the advice below its header still opens.

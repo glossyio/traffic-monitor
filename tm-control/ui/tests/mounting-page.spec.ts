@@ -1384,6 +1384,21 @@ describe('the Mounting page', () => {
       expect(buttonOf(wrapper, 'Save').attributes('disabled')).toBeDefined()
     })
 
+    it('unticking a turning-lane box that loaded empty sends what it loaded, and Save stays off', async () => {
+      const TURN = 'A turning lane in the middle'
+      const { wrapper, api } = await open(mounting([CAMERA, UNAIMED]), { [SAVE]: puts(() => out([CAMERA, UNAIMED])) })
+      await openStreet(radar(wrapper))
+      await pick(radar(wrapper), TURN)
+      await pause()
+      expect(sentRadar(api.sent)).toMatchObject({ turn_lane: true })
+      await fieldOf(radar(wrapper), TURN).setValue(false)
+      await flushPromises()
+      await pause()
+      expect(sentRadar(api.sent).turn_lane).toBeNull()
+      expect(fieldOf(radar(wrapper), TURN).element.checked).toBe(false)
+      expect(buttonOf(wrapper, 'Save').attributes('disabled')).toBeDefined()
+    })
+
     it('a half-entered street draws no lanes and says what the answer says is missing', async () => {
       const half = { ...UNAIMED, road_angle_deg: 20, lanes_inbound: 1, aim: aim({ lanes: [], street_missing: ['lane_width_m'] }) }
       const { wrapper } = await open(mounting([CAMERA, half]))
@@ -1658,7 +1673,8 @@ describe('the Mounting page', () => {
         const text = radar(wrapper).text()
         expect(text).toContain(
           'The radar reports 0.0° inbound and 0.0° outbound, not the angles saved. It takes them about 10 seconds ' +
-            'after a change. If this still shows after a minute, save again.',
+            'after a change. If this still shows after a minute, reboot the device on the Device page: the radar ' +
+            'is set up again when it starts.',
         )
         expect(text).not.toContain('In force on the radar')
         expect(text).toContain('OPS243-A, firmware 1.2.1.')
@@ -1670,6 +1686,19 @@ describe('the Mounting page', () => {
         expect(radar(half.wrapper).text()).toContain(
           'The radar reports 0.0° inbound and no outbound angle, not the angles saved.',
         )
+      })
+
+      // Why the note doesn't say to save again: the file already holds the pair, so a form nobody touched has nothing
+      // to save, and Check again only reads what the radar last reported
+      it('Save stays off while the radar differs from a form nobody touched', async () => {
+        const zero = { ...IN_FORCE, cosine_inbound_deg: 0, cosine_outbound_deg: 0 }
+        const behind = { ...AIMED, correction: correction({ in_force: zero, differs: true }) }
+        const { wrapper, api } = await open(mounting([CAMERA, behind]), { [SAVE]: puts(() => out([CAMERA, behind])) })
+        expect(buttonOf(wrapper, 'Save').attributes('disabled')).toBeDefined()
+        await press(radar(wrapper), 'Check again')
+        expect(dryRuns(api.sent)).toHaveLength(1)
+        expect(radar(wrapper).text()).toContain('not the angles saved')
+        expect(buttonOf(wrapper, 'Save').attributes('disabled')).toBeDefined()
       })
 
       it('a radar that reported no angles says so', async () => {
@@ -1789,6 +1818,31 @@ describe('the Mounting page', () => {
         await pause()
         expect(wrapper.find('[role="status"]').exists()).toBe(false)
         expect(wrapper.text()).not.toContain(CONFIRMED)
+      })
+
+      // The dry run before the save named no radar whose angles would change, yet the save waited for one and gave up
+      // (the radar reported its model in between, say): Check again then reads every radar on the page
+      it('a save that named no radar is confirmed only by an answer from every radar', async () => {
+        const behind = { ...AIMED, correction: correction({ differs: true, in_force: { ...IN_FORCE, cosine_inbound_deg: 0, cosine_outbound_deg: 0 } }) }
+        let runs = 0
+        const { wrapper } = await open(mounting([CAMERA, AIMED]), {
+          [SAVE]: puts(
+            () => {
+              runs += 1
+              return out([CAMERA, runs === 2 ? behind : AIMED])
+            },
+            () => out([CAMERA, AIMED], { saved: true, radar_answered: false }),
+          ),
+        })
+        await type(section(wrapper, 'picam_h265'), HEIGHT, '13')
+        await pause()
+        expect(lineAboveSave(wrapper)).toBe('') // no radar's angles would change
+        await press(wrapper, 'Save')
+        expect(resultText(wrapper)).toBe(NOT_CONFIRMED)
+        await press(wrapper.find('[data-result]'), 'Check again')
+        expect(resultText(wrapper)).toBe(NOT_CONFIRMED) // the radar still differs
+        await press(wrapper.find('[data-result]'), 'Check again')
+        expect(resultText(wrapper)).toBe(CONFIRMED)
       })
 
       it('a save made with an assumed range says the angles may change', async () => {
@@ -1952,6 +2006,47 @@ describe('the Mounting page', () => {
         await press(radar(again.wrapper), 'Use these values')
         expect(fieldOf(radar(again.wrapper), SAME).element.checked).toBe(true) // its four are its camera's
         expect(fieldOf(radar(again.wrapper), ANGLE).element.value).toBe('30')
+      })
+
+      const TICK = 'This view takes in an intersection'
+      // A served camera's row after a move, when its height and tilt were never entered: its radar's save stored the
+      // tick on it, and nothing else
+      const TICK_ONLY = { pitch_deg: null, height_m: null, view_distance_m: null, measured: null, mount: null, ...NO_AIM, intersection: true }
+
+      it("a camera no radar serves names last time's tick, and Use these values ticks its box", async () => {
+        const cameraFour = { pitch_deg: 15, height_m: 3.66, view_distance_m: 13.66, measured: 'pitch' as const, mount: 'pole' }
+        const camera = { ...BARE, previous: { ...cameraFour, ...NO_AIM, intersection: true } }
+        const { wrapper, api } = await open(mounting([camera]), { [SAVE]: puts(() => out([CAMERA])) })
+        const own = () => section(wrapper, 'picam_h265')
+        expect(own().text()).toContain('From last time: 12.0 ft up, tilted 15°, pole or sign post, at an intersection')
+        expect(fieldOf(own(), TICK).element.checked).toBe(false)
+        await press(own(), 'Use these values')
+        expect(fieldOf(own(), TICK).element.checked).toBe(true)
+        await pause()
+        expect((dryRuns(api.sent).at(-1)!.body as MountingIn).sensors[0]).toMatchObject({ height_m: 3.66, intersection: true })
+      })
+
+      it("a camera whose last values hold only its radar's tick shows no notice", async () => {
+        const served = { ...BARE, radar: RADAR_NAME, previous: TICK_ONLY }
+        const { wrapper } = await open(mounting([served, AIMED]))
+        const camera = section(wrapper, 'picam_h265')
+        expect(camera.text()).not.toContain('From last time')
+        expect(camera.findAll('button').some((b) => b.text().trim() === 'Use these values')).toBe(false)
+      })
+
+      it("its following radar's own notice still offers the aim", async () => {
+        const served = { ...BARE, radar: RADAR_NAME, previous: TICK_ONLY }
+        const following = { ...RADAR, ...NO_AIM, previous: { ...TICK_ONLY, ...LAST_AIM } }
+        const { wrapper, api } = await open(mounting([served, following]), {
+          [SAVE]: puts(() => out([served, following])),
+        })
+        expect(section(wrapper, 'picam_h265').text()).not.toContain('From last time')
+        expect(radar(wrapper).text()).toContain("From last time: 30° into the road, the street's facts, at an intersection")
+        await press(radar(wrapper), 'Use these values')
+        expect(fieldOf(radar(wrapper), SAME).element.checked).toBe(true)
+        expect(fieldOf(radar(wrapper), ANGLE).element.value).toBe('30')
+        await pause()
+        expect(sentRadar(api.sent)).toMatchObject({ same_as_camera: true, road_angle_deg: 30, intersection: true })
       })
     })
 
