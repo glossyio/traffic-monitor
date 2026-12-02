@@ -178,7 +178,7 @@ def test_database_copies_in_progress_count_against_free_space():
     by_name, _ = _download_nodes()
     func = by_name["copy database first?"]["func"]
     assert 'const copies = flow.get("databaseCopiesInProgress") || 0;' in func
-    assert "Math.max(copies * size - written, 0) + size + 256 * 1024 * 1024" in func
+    assert "Math.max(copies * size - written, 0) + size * (rebuilt ? 2 : 1) + 256 * 1024 * 1024" in func
     increment = func.index('flow.set("databaseCopiesInProgress", copies + 1);')
     assert func.index("throw new Error(") < increment < func.index("msg.countsAsCopy = true;") < func.index("mkdirSync(msg.snapshot")
 
@@ -226,6 +226,81 @@ def test_free_space_counts_an_earlier_copy_under_any_name(name):
                             input=json.dumps({"func": by_name["copy database first?"]["func"], "name": name}))
     assert result.returncode == 0, result.stderr
     assert result.stdout == "allowed"
+
+
+SPACE_RULE = textwrap.dedent(r"""
+    const vm = require("vm"), path = require("path");
+    const input = JSON.parse(require("fs").readFileSync(0, "utf8"));
+    const GB = 1024 ** 3, size = 3 * GB;
+    // input.written: how much of the earlier copies is on the disk, all under /db/snapshot/earlier
+    const files = { "/db/tmdb.sqlite": size, "/db/snapshot/earlier/tmdb.sqlite": input.written * GB };
+    const fs = {
+        existsSync: (p) => p === "/db/snapshot",
+        readdirSync: () => ["earlier"],
+        statSync: (p) => {
+            if (p === "/db/snapshot/earlier") return { mtimeMs: Date.now() };
+            if (p in files) return { size: files[p] };
+            throw new Error("ENOENT");
+        },
+        statfsSync: () => ({ bavail: (input.free * GB) / 4096, bsize: 4096 }),
+        mkdirSync: () => {},
+        rmSync: () => {},
+    };
+    const flowStore = { databaseCopiesInProgress: input.copies, copyRequests: input.requests };
+    const context = vm.createContext({
+        Date, Math, Object,
+        global: { get: (key) => ({ fs, path })[key] },
+        flow: { get: (key) => flowStore[key], set: (key, value) => { flowStore[key] = value; } },
+    });
+    let outcome = "allowed";
+    try {
+        new vm.Script("(function(msg, node) {" + input.func + "\n})").runInContext(context)(input.msg, {});
+    } catch (err) {
+        outcome = "refused";
+    }
+    process.stdout.write(outcome);
+""")
+
+ROUNDED = {"location": "approximate", "rounded_rows": True, "places": []}
+EMPTIED_ROWS = {"location": "approximate", "rounded_rows": False, "places": []}
+NO_LOCATION = {"location": "none", "rounded_rows": False, "places": []}
+
+
+def space_rule(free, msg, requests, copies=0, written=0):
+    by_name, _ = _download_nodes()
+    result = subprocess.run(["node", "-e", SPACE_RULE], capture_output=True, text=True, timeout=30,
+                            input=json.dumps({"func": by_name["copy database first?"]["func"], "free": free,
+                                              "msg": msg, "requests": requests, "copies": copies,
+                                              "written": written}))
+    assert result.returncode == 0, result.stderr
+    return result.stdout
+
+
+NEW = "/db/snapshot/new"
+
+
+@needs_node
+@pytest.mark.parametrize("request_, outcome", [
+    (None, "allowed"), (ROUNDED, "allowed"), (EMPTIED_ROWS, "refused"), (NO_LOCATION, "refused")],
+    ids=["plain", "rounded", "emptied", "none"])
+def test_a_copy_that_will_be_rebuilt_leaves_room_for_its_vacuum(request_, outcome):
+    """#423: "write locations into the copy" rebuilds a copy whose rows it empties with a VACUUM, which needs about
+    the copy's size again while it runs. A 3 GB database with 5 GB free: room for a copy and 256 MB, not for a
+    second copy's size as well."""
+    msg = {"snapshot": NEW} if request_ is None else {"snapshot": NEW, "copyKind": request_["location"]}
+    requests = {} if request_ is None else {NEW: request_}
+    assert space_rule(5, msg, requests) == outcome
+
+
+@needs_node
+def test_a_rebuilt_copy_still_waiting_leaves_room_for_its_vacuum():
+    """An earlier copy, fully written, will still be rebuilt: a plain download after it leaves room for that VACUUM,
+    and room for one VACUUM is enough, since the writer runs them one at a time."""
+    earlier = {"/db/snapshot/earlier": NO_LOCATION}
+    assert space_rule(5, {"snapshot": NEW}, earlier, copies=1, written=3) == "refused"
+    assert space_rule(6.5, {"snapshot": NEW}, earlier, copies=1, written=3) == "allowed"
+    both = {**earlier, NEW: NO_LOCATION}
+    assert space_rule(6.5, {"snapshot": NEW, "copyKind": "none"}, both, copies=1, written=3) == "allowed"
 
 
 @needs_node
@@ -9387,6 +9462,17 @@ def test_the_writer_turns_secure_delete_on_before_it_empties_rows():
     empty = code.index("UPDATE deployment SET lat = NULL, lon = NULL, location_precision = NULL")
     assert secure < begin < empty < code.index('db.exec("COMMIT")')
     assert code.count("BEGIN IMMEDIATE") == 1 and code.count("secure_delete") == 1
+
+
+def test_the_writer_rebuilds_an_emptied_copy_without_a_journal():
+    """#423: the VACUUM comes after the transaction, and the throwaway copy's journal is off first, so the rebuild
+    needs one copy's size of room while it runs, not two. A copy that fails is removed, so it needs no journal."""
+    code = writer_node()["func"]
+    commit = code.index('db.exec("COMMIT")')
+    journal = code.index('db.exec("PRAGMA journal_mode = OFF")')
+    vacuum = code.index('db.exec("VACUUM")')
+    assert commit < code.index("if (emptyRows) {", commit) < journal < vacuum < code.index("db.close()")
+    assert code.count("journal_mode") == 1 and code.count('"VACUUM"') == 1
 
 
 @needs_node_sqlite
