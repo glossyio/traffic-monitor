@@ -1,10 +1,11 @@
 <!--
   The Download your data card at the top of the Sharing page, for admins: the database's size, the control that asks
   which location the copy carries, and one Download button. The control (`LocationChoice`) is where the copy's kinds
-  are made: no location, an approximate one of five sizes, or the exact one. It starts at an approximate location of
-  the database's own size (8) whenever the page opens, and the choice is the card's own state, as are the error, the
-  open section, and "started": the page reads its state again after a save and after "I've reviewed this", and a new
-  `facts` changes none of them.
+  are made: no location, an approximate one of five sizes, or the exact one. It starts at the device's default
+  (`defaultChoice`, from GET /sharing's `default`, never the exact location) whenever the page opens, shown as a line
+  with a box, "Different for this copy", that opens the choices. The choice is the card's own state, as are the error,
+  the open section, and "started": the page reads its state again after a save and after "I've reviewed this", and a
+  new `facts` changes none of them. An unticked box follows a default that changes; a ticked one keeps its choice.
   Download asks first, in a question whose words depend on the choice. Either way it asks the one route,
   POST /sharing/download, with the choice; the answer is a link, which the browser opens (openDownload) and the device
   then makes the copy, which can take minutes. Once a download has started, Download and the control stay off until
@@ -33,7 +34,7 @@ import { sizeWords } from './size'
 type DownloadFacts = components['schemas']['DownloadFacts']
 type CopyPreview = components['schemas']['CopyPreview']
 
-const props = defineProps<{ facts: DownloadFacts }>()
+const props = defineProps<{ facts: DownloadFacts; defaultChoice: Choice }>()
 
 const SUBTITLE = "Save a copy of this device's database on the computer or phone you're using. Nothing is uploaded."
 
@@ -53,7 +54,7 @@ const NO_PICTURES = 'No reference picture is stored on this device.'
 // The exact copy's warning, which the Location page showed before the button moved here, is word for word in `question`
 const CLOSER = 'Give the copy only to someone who may know where the device is that closely.'
 
-const choice = ref<Choice>({ location: 'approximate', size: 8 }) // whenever the page opens
+const choice = ref<Choice>({ ...props.defaultChoice }) // whenever the page opens
 const detailsOpen = ref(false)
 const asking = ref(false)
 const reviewing = ref(false) // the review of the reference pictures
@@ -265,6 +266,8 @@ const more = computed(() => {
       :no-sizes-note="NO_SIZES_NOTE"
       :exact-off="exactOff"
       details-title="What this copy holds"
+      :default-choice="defaultChoice"
+      different-label="Different for this copy"
       :disabled="started !== ''"
     >
       <p class="text-body-2 mb-3">{{ holds }}</p>

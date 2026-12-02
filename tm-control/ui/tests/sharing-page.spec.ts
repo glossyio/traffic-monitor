@@ -158,11 +158,20 @@ describe('the Sharing page', () => {
       },
     })
     const { wrapper } = await mountApp('/sharing')
+    await field(wrapper, 'Different for this copy').setValue(true)
     await wrapper.get('[data-size="2"]').trigger('click')
     await click(wrapper, "I've reviewed this")
     expect(wrapper.text()).not.toContain(REVIEW_TEXT) // the state was read again
     expect(wrapper.get('[data-size="2"]').attributes('aria-pressed')).toBe('true')
     expect(wrapper.get('[data-size="8"]').attributes('aria-pressed')).toBe('false')
+  })
+
+  it("starts the card at the device's default", async () => {
+    signedIn(ADMIN, { [SHARING]: { ...SHARING_ON, download: DOWNLOAD_FACTS, default: { location: 'none', size: 8 } } })
+    const { wrapper } = await mountApp('/sharing')
+    const card = wrapper.findAll('.v-card').find((c) => c.find('h2').text() === 'Download your data')!
+    expect(card.text()).toContain('No location, the same as the default')
+    expect(card.find('[role="radiogroup"]').exists()).toBe(false)
   })
 
   it('shows a viewer the review notice without the button', async () => {

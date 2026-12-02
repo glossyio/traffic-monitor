@@ -55,11 +55,23 @@ const picked = (wrapper: ReturnType<typeof mountForm>) =>
 const sizeButton = (wrapper: ReturnType<typeof mountForm>, size: number) => wrapper.get(`[data-size="${size}"]`)
 const pressed = (wrapper: ReturnType<typeof mountForm>) =>
   wrapper.findAll('[data-size]').filter((b) => b.attributes('aria-pressed') === 'true').map((b) => b.attributes('data-size'))
+// The line shows the default and hides the choices until the box is ticked
+async function showChoices(wrapper: ReturnType<typeof mountForm>) {
+  const box = wrapper.findAll('label').find((l) => l.text() === 'Different for this server')
+  if (!box) return
+  const input = wrapper.get<HTMLInputElement>(`#${box.attributes('for')}`)
+  if (!input.element.checked && !input.element.disabled) {
+    await input.setValue(true)
+    await flushPromises()
+  }
+}
 async function pick(wrapper: ReturnType<typeof mountForm>, label: string) {
+  await showChoices(wrapper)
   await field(wrapper, label).setValue(true)
   await flushPromises()
 }
 async function pickSize(wrapper: ReturnType<typeof mountForm>, size: number) {
+  await showChoices(wrapper)
   await sizeButton(wrapper, size).trigger('click')
   await flushPromises()
 }
@@ -71,11 +83,11 @@ const disabled = (wrapper: ReturnType<typeof mountForm>, label: string) => field
 describe('the sharing form', () => {
   beforeEach(() => document.body.replaceChildren())
 
-  it('starts with every box unchecked on a new device', () => {
+  it('starts with every box unchecked on a new device, the location at the default', () => {
     const wrapper = mountForm()
     expect(checked(wrapper, 'Share data')).toBe(false)
-    expect(picked(wrapper)).toEqual([APPROXIMATE]) // never the exact location
-    expect(pressed(wrapper)).toEqual(['8'])
+    expect(checked(wrapper, 'Different for this server')).toBe(false)
+    expect(control(wrapper).text()).toContain('An approximate location, 0.8 mi (1.4 km), the same as the default')
     expect(wrapper.text()).not.toContain("I've read the notice") // nothing to read until sharing is on
   })
 
@@ -266,8 +278,124 @@ describe('the sharing form', () => {
     expect(wrapper.text()).not.toContain('Chosen 3 days ago.')
   })
 
-  it('shows the control under its heading, with the notes', () => {
+  describe('the default', () => {
+    const DIFFERENT = 'Different for this server'
+    const NOT_CHOSEN = 'Not chosen yet. Until you save, the server receives the location as the database stores it.'
+    const NONE_DEFAULT = { location: 'none', size: 8 } as const
+    const SIZE_2 = { location: 'approximate', size: 2 } as const
+
+    it('starts at the default when nothing is chosen for the server', async () => {
+      const api = fakeApi({ [PUT]: json(200, SHARING_ON) })
+      const wrapper = mountForm({ ...SHARING_ON, default: NONE_DEFAULT })
+      expect(control(wrapper).text()).toContain('No location, the same as the default')
+      expect(checked(wrapper, DIFFERENT)).toBe(false)
+      expect(wrapper.find('[role="radiogroup"][aria-label="Location the server receives"]').exists()).toBe(false)
+      await click(wrapper, 'Save')
+      expect(body(api)).toMatchObject({ location: 'none' })
+
+      const sized = mountForm({ ...SHARING_ON, default: SIZE_2 })
+      expect(control(sized).text()).toContain('An approximate location, 0.21 mi (340 m), the same as the default')
+      await click(sized, 'Save')
+      expect(body(api)).toMatchObject({ location: 'approximate', size: 2 })
+    })
+
+    it("shows the server's own choice, ticked, when it differs from the default", async () => {
+      const api = fakeApi({ [PUT]: json(200, SHARING_ON) })
+      const wrapper = mountForm({ ...SHARING_ON, location: inForce('approximate', 4), default: NONE_DEFAULT })
+      expect(checked(wrapper, DIFFERENT)).toBe(true)
+      expect(picked(wrapper)).toEqual([APPROXIMATE])
+      expect(pressed(wrapper)).toEqual(['4'])
+      expect(control(wrapper).text()).not.toContain('the same as the default')
+      await click(wrapper, 'Save')
+      expect(body(api)).toMatchObject({ location: 'approximate', size: 4 })
+    })
+
+    it('shows the line, unticked, for a choice in force that equals the default', () => {
+      const wrapper = mountForm({ ...SHARING_ON, location: inForce('none'), default: NONE_DEFAULT })
+      expect(checked(wrapper, DIFFERENT)).toBe(false)
+      expect(control(wrapper).text()).toContain('No location, the same as the default')
+    })
+
+    it('goes back to the default when the server is changed', async () => {
+      const api = fakeApi({ [PUT]: json(200, SHARING_ON) })
+      const wrapper = mountForm({ ...SHARING_ON, location: inForce('approximate', 4), default: NONE_DEFAULT })
+      expect(checked(wrapper, DIFFERENT)).toBe(true)
+      await field(wrapper, 'Your own ThingsBoard server').setValue()
+      expect(checked(wrapper, DIFFERENT)).toBe(false)
+      expect(control(wrapper).text()).toContain('No location, the same as the default')
+      await field(wrapper, "Traffic Monitor's server (tb.example.invalid)").setValue()
+      expect(checked(wrapper, DIFFERENT)).toBe(true) // the server in use again, at its own choice
+      expect(pressed(wrapper)).toEqual(['4'])
+      await field(wrapper, 'Your own ThingsBoard server').setValue()
+      await typeInto(field(wrapper, 'Host').element, OWN)
+      await click(wrapper, 'Save')
+      await clickInDialog('Change the server')
+      expect(body(api)).toMatchObject({ target: 'own', location: 'none' })
+    })
+
+    it('goes back to the default when Share data is turned off', async () => {
+      const wrapper = mountForm({ ...SHARING_ON, location: inForce('exact'), default: SIZE_2 })
+      expect(picked(wrapper)).toEqual([EXACT])
+      await field(wrapper, 'Share data').setValue(false)
+      expect(checked(wrapper, DIFFERENT)).toBe(false)
+      expect(control(wrapper).text()).toContain('the same as the default')
+      await field(wrapper, 'Share data').setValue(true)
+      expect(checked(wrapper, DIFFERENT)).toBe(false) // the control starts at the default, not at the exact location
+    })
+
+    it('starts over from a default that changed, and keeps the server own choice', async () => {
+      const wrapper = mountForm({ ...SHARING_ON, default: NONE_DEFAULT })
+      expect(control(wrapper).text()).toContain('No location, the same as the default')
+      await wrapper.setProps({ state: sharingState({ ...SHARING_ON, download: DOWNLOAD_FACTS, default: SIZE_2 }) })
+      expect(control(wrapper).text()).toContain('An approximate location, 0.21 mi (340 m), the same as the default')
+
+      const own = mountForm({ ...SHARING_ON, location: inForce('none'), default: SIZE_2 })
+      expect(checked(own, DIFFERENT)).toBe(true)
+      expect(picked(own)).toEqual([NONE])
+      await own.setProps({ state: sharingState({ ...SHARING_ON, download: DOWNLOAD_FACTS, location: inForce('none'), default: NONE_DEFAULT }) })
+      expect(checked(own, DIFFERENT)).toBe(false) // now the same as the default
+      expect(control(own).text()).toContain('No location, the same as the default')
+    })
+
+    it("says the choice isn't made yet while the upload is on with none in force", () => {
+      const wrapper = mountForm(SHARING_ON)
+      expect(control(wrapper).text()).toContain(NOT_CHOSEN)
+    })
+
+    it("puts the note under the heading and above the line", () => {
+      const text = control(mountForm(SHARING_ON)).text()
+      expect(text.indexOf(HEADING)).toBeLessThan(text.indexOf(NOT_CHOSEN))
+      expect(text.indexOf(NOT_CHOSEN)).toBeLessThan(text.indexOf('the same as the default'))
+    })
+
+    it("doesn't say it once a choice is in force or the upload is off", async () => {
+      expect(control(mountForm({ ...SHARING_ON, location: inForce('approximate', 8) })).text()).not.toContain(NOT_CHOSEN)
+      expect(control(mountForm({ token: TOKEN_SET })).text()).not.toContain(NOT_CHOSEN)
+      // nor while the server is being changed on the form
+      const wrapper = mountForm(SHARING_ON)
+      await field(wrapper, 'Your own ThingsBoard server').setValue()
+      expect(control(wrapper).text()).not.toContain(NOT_CHOSEN)
+    })
+
+    it('needs the notice for a default more exact than what the server receives', async () => {
+      const api = fakeApi({ [PUT]: json(200, SHARING_ON) })
+      // None is in force, so the server gets the database's size 8; the default of size 2 is more exact
+      const wrapper = mountForm({ ...SHARING_ON, notice_current: false, default: SIZE_2 })
+      expect(button(wrapper, 'Save').attributes('disabled')).toBeDefined()
+      await field(wrapper, "I've read the notice").setValue(true)
+      expect(button(wrapper, 'Save').attributes('disabled')).toBeUndefined()
+      await click(wrapper, 'Save')
+      expect(body(api)).toMatchObject({ location: 'approximate', size: 2, notice_version: '1' })
+
+      // A default coarser than the database's size needs nothing
+      const coarse = mountForm({ ...SHARING_ON, notice_current: false, default: NONE_DEFAULT })
+      expect(button(coarse, 'Save').attributes('disabled')).toBeUndefined()
+    })
+  })
+
+  it('shows the control under its heading, with the notes', async () => {
     const wrapper = mountForm(SHARING_ON)
+    await showChoices(wrapper)
     expect(wrapper.findAll('h3').map((h) => h.text())).toContain(HEADING)
     expect(wrapper.find('[role="radiogroup"][aria-label="Location the server receives"]').exists()).toBe(true)
     expect(control(wrapper).text()).toContain(NONE_NOTE)
@@ -289,8 +417,9 @@ describe('the sharing form', () => {
     expect(picked(mountForm({ ...SHARING_ON, location: inForce('exact') }))).toEqual([EXACT])
   })
 
-  it("starts at the database's size when nothing is chosen yet", () => {
+  it("starts at the device's default when nothing is chosen yet", async () => {
     const wrapper = mountForm(SHARING_ON)
+    await showChoices(wrapper)
     expect(picked(wrapper)).toEqual([APPROXIMATE])
     expect(pressed(wrapper)).toEqual(['8'])
   })
@@ -298,26 +427,30 @@ describe('the sharing form', () => {
   it('turns the location off until Share data is on, and says why', async () => {
     const off = mountForm({ token: TOKEN_SET })
     expect(control(off).text()).toContain(SHARE_FIRST)
-    for (const label of [NONE, APPROXIMATE, EXACT]) expect(disabled(off, label)).toBe(true)
-    expect(off.findAll('[data-size]').every((b) => b.element.hasAttribute('disabled'))).toBe(true)
+    expect(disabled(off, 'Different for this server')).toBe(true)
 
     await field(off, 'Share data').setValue(true)
     expect(control(off).text()).not.toContain(SHARE_FIRST)
+    expect(disabled(off, 'Different for this server')).toBe(false)
+    await showChoices(off)
     for (const label of [NONE, APPROXIMATE, EXACT]) expect(disabled(off, label)).toBe(false)
   })
 
-  it('goes back to the database size when Share data is turned off and on again, never to the exact location', async () => {
+  it('goes back to the default when Share data is turned off and on again, never to the exact location', async () => {
     const wrapper = mountForm({ ...SHARING_ON, location: inForce('exact') })
     expect(picked(wrapper)).toEqual([EXACT])
     await field(wrapper, 'Share data').setValue(false)
-    expect(picked(wrapper)).toEqual([APPROXIMATE])
+    expect(checked(wrapper, 'Different for this server')).toBe(false)
     await field(wrapper, 'Share data').setValue(true)
+    expect(checked(wrapper, 'Different for this server')).toBe(false)
+    await showChoices(wrapper)
     expect(picked(wrapper)).toEqual([APPROXIMATE])
     expect(pressed(wrapper)).toEqual(['8'])
   })
 
   it('turns the exact choice off over http and says why', async () => {
     const http = mountForm({ ...SHARING_ON, target: 'own', host: OWN, protocol: 'http' })
+    await showChoices(http)
     expect(disabled(http, EXACT)).toBe(true)
     expect(control(http).text()).toContain(HTTPS_ONLY)
     expect(disabled(http, NONE)).toBe(false)
@@ -331,14 +464,16 @@ describe('the sharing form', () => {
     expect(disabled(chosen, EXACT)).toBe(true)
   })
 
-  it('allows the exact location over https', () => {
+  it('allows the exact location over https', async () => {
     const https = mountForm({ ...SHARING_ON, target: 'own', host: OWN })
+    await showChoices(https)
     expect(disabled(https, EXACT)).toBe(false)
     expect(control(https).text()).not.toContain(HTTPS_ONLY)
   })
 
-  it('says no area is sent when no place has a location', () => {
+  it('says no area is sent when no place has a location', async () => {
     const wrapper = mountForm({ ...SHARING_ON, has_location: false, download: { ...DOWNLOAD_FACTS, areas: [] } })
+    await showChoices(wrapper)
     expect(control(wrapper).text()).toContain(NO_AREA)
     expect(wrapper.findAll('[data-size]')).toHaveLength(0)
     expect(control(mountForm(SHARING_ON)).text()).not.toContain(NO_AREA)
@@ -550,7 +685,8 @@ describe('the sharing form', () => {
     const wrapper = mountForm({ ...SHARING_ON, location: inForce('approximate', 2) })
     expect(pressed(wrapper)).toEqual(['2'])
     await field(wrapper, 'Your own ThingsBoard server').setValue()
-    expect(pressed(wrapper)).toEqual(['8'])
+    expect(pressed(wrapper)).toEqual([]) // the line shows the default, 8, with the choices hidden
+    expect(control(wrapper).text()).toContain('the same as the default')
     await field(wrapper, "Traffic Monitor's server (tb.example.invalid)").setValue()
     expect(pressed(wrapper)).toEqual(['2']) // the server in use again
     await field(wrapper, 'Your own ThingsBoard server').setValue()
@@ -577,7 +713,7 @@ describe('the sharing form', () => {
       public_map: { granted: true, at: '2026-11-02T12:00:00+00:00', notice_version: '1' },
     })
     await field(wrapper, 'Share data').setValue(false)
-    expect(picked(wrapper)).toEqual([APPROXIMATE])
+    expect(checked(wrapper, 'Different for this server')).toBe(false)
     await click(wrapper, 'Save')
     expect(body(api)).toMatchObject({ enabled: false, location: 'approximate', size: 8, public_map: false })
   })

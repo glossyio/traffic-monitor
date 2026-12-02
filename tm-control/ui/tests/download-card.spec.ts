@@ -4,6 +4,7 @@ import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { components } from '../src/api/schema'
 import * as download from '../src/components/download'
+import type { Choice } from '../src/components/areas'
 import DownloadCard from '../src/modules/sharing/DownloadCard.vue'
 import { ADMIN, COPY_PREVIEW, DOWNLOAD_FACTS, apiError, json, pictureOut, signedIn } from './fake-api'
 import { buttonsIn, clickInDialog, dialogText, field, fieldIn, mountAlone } from './mount'
@@ -45,13 +46,25 @@ const answers = (extra: Record<string, unknown> = {}) => ({
 // Facts of a device whose places have no location: no area has a width and no exact copy can be made
 const NO_LOCATIONS: DownloadFacts = { ...DOWNLOAD_FACTS, exact_places: 0, areas: [] }
 
-function mountCard(facts: DownloadFacts = DOWNLOAD_FACTS) {
-  return mountAlone(DownloadCard, { facts })
+const DEFAULT: Choice = { location: 'approximate', size: 8 }
+function mountCard(facts: DownloadFacts = DOWNLOAD_FACTS, defaultChoice: Choice = DEFAULT) {
+  return mountAlone(DownloadCard, { facts, defaultChoice })
 }
 
 type Api = { sent: { method: string; path: string; body: unknown }[] }
 const posts = (api: Api) => api.sent.filter((r) => r.method === 'POST' && r.path === '/api/v1/sharing/download')
 const previews = (api: Api) => api.sent.filter((r) => r.method === 'GET' && r.path === '/api/v1/sharing/download/preview')
+
+// The line shows the default and hides the choices until the box is ticked
+async function showChoices(wrapper: VueWrapper) {
+  const box = wrapper.findAll('label').find((l) => l.text() === 'Different for this copy')
+  if (!box) return
+  const input = wrapper.get<HTMLInputElement>(`#${box.attributes('for')}`)
+  if (!input.element.checked && !input.element.disabled) {
+    await input.setValue(true)
+    await flushPromises()
+  }
+}
 
 const radioFor = (wrapper: VueWrapper, label: string) => {
   const found = wrapper.findAll('label').filter((l) => l.text() === label)
@@ -59,10 +72,12 @@ const radioFor = (wrapper: VueWrapper, label: string) => {
   return wrapper.get<HTMLInputElement>(`#${found[0].attributes('for')}`)
 }
 async function pick(wrapper: VueWrapper, label: string) {
+  await showChoices(wrapper)
   await radioFor(wrapper, label).setValue(true)
   await flushPromises()
 }
 async function pickSize(wrapper: VueWrapper, size: number) {
+  await showChoices(wrapper)
   await wrapper.get(`[data-size="${size}"]`).trigger('click')
   await flushPromises()
 }
@@ -95,8 +110,9 @@ describe('the Download your data card', () => {
   })
   afterEach(() => vi.restoreAllMocks())
 
-  it('names its control "Location in this copy"', () => {
+  it('names its control "Location in this copy"', async () => {
     const wrapper = mountCard()
+    await showChoices(wrapper)
     expect(wrapper.get('[role="radiogroup"]').attributes('aria-label')).toBe('Location in this copy')
     expect(wrapper.get('h3').text()).toBe('Location in this copy')
   })
@@ -116,6 +132,67 @@ describe('the Download your data card', () => {
     expect(wrapper.text()).not.toContain('Database size')
     expect(wrapper.text()).toContain(SUBTITLE)
     expect(wrapper.findAll('button').some((b) => b.text() === 'Download')).toBe(true)
+  })
+
+  describe('the default', () => {
+    const DIFFERENT = 'Different for this copy'
+    const NONE_DEFAULT: Choice = { location: 'none', size: 8 }
+
+    it('starts at the default, with the line', async () => {
+      const api = signedIn(ADMIN, answers())
+      vi.spyOn(download, 'openDownload').mockImplementation(() => {})
+      const wrapper = mountCard(DOWNLOAD_FACTS, NONE_DEFAULT)
+      expect(wrapper.text()).toContain('No location, the same as the default')
+      expect(wrapper.find('[role="radiogroup"]').exists()).toBe(false)
+      expect(field(wrapper, DIFFERENT).element.checked).toBe(false)
+      await press(wrapper, 'Download')
+      expect(dialogText()).toContain('Download the database without locations?')
+      await clickInDialog('Download')
+      expect(posts(api).map((r) => r.body)).toEqual([{ location: 'none', size: 8 }])
+    })
+
+    it('says the default with its width, and asks for that size', async () => {
+      const api = signedIn(ADMIN, answers())
+      vi.spyOn(download, 'openDownload').mockImplementation(() => {})
+      const wrapper = mountCard(DOWNLOAD_FACTS, { location: 'approximate', size: 2 })
+      expect(wrapper.text()).toContain('An approximate location, 0.21 mi (340 m), the same as the default')
+      await press(wrapper, 'Download')
+      await clickInDialog('Download')
+      expect(posts(api).map((r) => r.body)).toEqual([{ location: 'approximate', size: 2 }])
+    })
+
+    it('sends the default when the box is never ticked', async () => {
+      const api = signedIn(ADMIN, answers())
+      vi.spyOn(download, 'openDownload').mockImplementation(() => {})
+      const wrapper = mountCard(DOWNLOAD_FACTS, { location: 'approximate', size: 4 })
+      await press(wrapper, 'Download')
+      await clickInDialog('Download')
+      expect(posts(api).map((r) => r.body)).toEqual([{ location: 'approximate', size: 4 }])
+    })
+
+    it('sends the exact location only after the box is ticked and exact is chosen', async () => {
+      const api = signedIn(ADMIN, answers())
+      vi.spyOn(download, 'openDownload').mockImplementation(() => {})
+      const wrapper = mountCard()
+      await field(wrapper, DIFFERENT).setValue(true)
+      expect(radioFor(wrapper, APPROXIMATE).element.checked).toBe(true) // starts at the default
+      await pick(wrapper, EXACT)
+      await press(wrapper, 'Download')
+      await clickInDialog('Download')
+      expect(posts(api).map((r) => r.body)).toEqual([{ location: 'exact', size: 8 }])
+    })
+
+    it('sends the default again when the box is unticked after choosing the exact location', async () => {
+      const api = signedIn(ADMIN, answers())
+      vi.spyOn(download, 'openDownload').mockImplementation(() => {})
+      const wrapper = mountCard(DOWNLOAD_FACTS, NONE_DEFAULT)
+      await field(wrapper, DIFFERENT).setValue(true)
+      await pick(wrapper, EXACT)
+      await field(wrapper, DIFFERENT).setValue(false)
+      await press(wrapper, 'Download')
+      await clickInDialog('Download')
+      expect(posts(api).map((r) => r.body)).toEqual([{ location: 'none', size: 8 }])
+    })
   })
 
   describe('the box for reference pictures', () => {
@@ -141,9 +218,10 @@ describe('the Download your data card', () => {
       expect(wrapper.text()).toContain(WHEN_TICKED)
     })
 
-    it('is under the location control and above the button', () => {
+    it('is under the location control and above the button', async () => {
       signedIn(ADMIN, answers())
       const wrapper = mountCard({ ...DOWNLOAD_FACTS, pictures: 3 })
+      await showChoices(wrapper)
       const before = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
       expect(before(wrapper.get('[data-size="8"]').element, box(wrapper, 3))).toBe(true)
       expect(before(box(wrapper, 3), downloadButton(wrapper).element)).toBe(true)
@@ -448,10 +526,14 @@ describe('the Download your data card', () => {
     })
   })
 
-  it('has the heading and the control, started at an approximate location of the database\'s own size', () => {
+  it('has the heading and the control, started at the default with the line and its box', async () => {
     signedIn(ADMIN, answers())
     const wrapper = mountCard()
     expect(wrapper.text()).toContain('Location in this copy')
+    expect(wrapper.text()).toContain('An approximate location, 0.8 mi (1.4 km), the same as the default')
+    expect(wrapper.find('[role="radiogroup"]').exists()).toBe(false)
+    expect(wrapper.findAll('input[type="checkbox"]')).toHaveLength(2) // Different for this copy, and the pictures
+    await showChoices(wrapper)
     expect(wrapper.findAll('.v-radio .v-label').map((l) => l.text())).toEqual([NONE, APPROXIMATE, EXACT])
     expect(radioFor(wrapper, APPROXIMATE).element.checked).toBe(true)
     expect(wrapper.findAll('[data-size]').map((b) => b.attributes('aria-pressed'))).toEqual([
@@ -467,29 +549,38 @@ describe('the Download your data card', () => {
     expect(wrapper.text()).toContain(
       "The copy holds an area this size for each place. The device is somewhere in it, and can be near its edge. Widths are for this device's latitude.",
     )
-    // The only box is the one for the reference pictures, under the control
-    expect(wrapper.findAll('input[type="checkbox"]')).toHaveLength(1)
+    // The line's box, and the one for the reference pictures, under the control
+    expect(wrapper.findAll('input[type="checkbox"]')).toHaveLength(2)
   })
 
-  it("labels the sizes with the unit the Mounting page remembers", () => {
+  it("labels the sizes with the unit the Mounting page remembers", async () => {
     signedIn(ADMIN, answers())
-    expect(
-      mountCard()
-        .findAll('[data-size]')
-        .map((b) => b.text()),
-    ).toEqual(['0.11 mi (170 m)', '0.21 mi (340 m)', '0.42 mi (680 m)', '0.8 mi (1.4 km)', '3.4 mi (5.5 km)'])
+    const feet = mountCard()
+    await showChoices(feet)
+    expect(feet.findAll('[data-size]').map((b) => b.text())).toEqual([
+      '0.11 mi (170 m)',
+      '0.21 mi (340 m)',
+      '0.42 mi (680 m)',
+      '0.8 mi (1.4 km)',
+      '3.4 mi (5.5 km)',
+    ])
     localStorage.setItem('tm.mounting.unit', 'm')
-    expect(
-      mountCard()
-        .findAll('[data-size]')
-        .map((b) => b.text()),
-    ).toEqual(['170 m (0.11 mi)', '340 m (0.21 mi)', '680 m (0.42 mi)', '1.4 km (0.8 mi)', '5.5 km (3.4 mi)'])
+    const metres = mountCard()
+    await showChoices(metres)
+    expect(metres.findAll('[data-size]').map((b) => b.text())).toEqual([
+      '170 m (0.11 mi)',
+      '340 m (0.21 mi)',
+      '680 m (0.42 mi)',
+      '1.4 km (0.8 mi)',
+      '5.5 km (3.4 mi)',
+    ])
   })
 
   it('offers no sizes and no exact copy when no place has a location', async () => {
     const api = signedIn(ADMIN, answers())
     vi.spyOn(download, 'openDownload').mockImplementation(() => {})
     const wrapper = mountCard(NO_LOCATIONS)
+    await showChoices(wrapper)
     expect(wrapper.findAll('[data-size]')).toHaveLength(0)
     expect(wrapper.text()).not.toContain('Area size')
     expect(wrapper.text()).toContain(NO_SIZES)
@@ -501,9 +592,10 @@ describe('the Download your data card', () => {
     expect(posts(api).map((r) => r.body)).toEqual([{ location: 'approximate', size: 8 }])
   })
 
-  it('does not say the exact location is off when a place has one', () => {
+  it('does not say the exact location is off when a place has one', async () => {
     signedIn(ADMIN, answers())
     const wrapper = mountCard()
+    await showChoices(wrapper)
     expect(wrapper.text()).not.toContain(NO_EXACT)
     expect(radioFor(wrapper, EXACT).element.disabled).toBe(false)
   })
@@ -758,6 +850,7 @@ describe('the Download your data card', () => {
     const api = signedIn(ADMIN, answers({ [DOWNLOAD]: apiError(status, code, message) }))
     const open = vi.spyOn(download, 'openDownload').mockImplementation(() => {})
     const wrapper = mountCard()
+    await showChoices(wrapper)
     if (label) await pick(wrapper, label)
     await press(wrapper, 'Download')
     await clickInDialog('Download')

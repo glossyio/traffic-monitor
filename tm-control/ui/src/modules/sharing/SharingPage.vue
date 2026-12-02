@@ -168,7 +168,12 @@ const facts = computed(() => {
       </v-alert>
       <v-alert v-if="reviewError" type="error" class="mb-6">{{ reviewError }}</v-alert>
 
-      <DownloadCard v-if="session.isAdmin && state.download" :facts="state.download" class="mb-6" />
+      <DownloadCard
+        v-if="session.isAdmin && state.download"
+        :facts="state.download"
+        :default-choice="state.default"
+        class="mb-6"
+      />
 
       <StatusCard title="Saved settings" :items="facts" />
 

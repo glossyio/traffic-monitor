@@ -364,6 +364,14 @@ describe('setup', () => {
       await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/'))
     })
 
+    it('shows the control with the line, at the default', async () => {
+      unclaimedDevice({ [SHARING]: WITH_TOKEN })
+      const { wrapper } = await mountApp('/setup')
+      await toSharingStep(wrapper)
+      expect(wrapper.text()).toContain('An approximate location, the same as the default')
+      expect(field(wrapper, 'Different for this server').element.checked).toBe(false)
+    })
+
     it('stays on the step when the save fails, reads the state again, and Not now still goes home', async () => {
       let reads = 0
       unclaimedDevice({
