@@ -6425,6 +6425,21 @@ def test_gate_empties_the_rows_when_the_choice_says_so(sharing):
 
 
 @needs_node
+def test_gate_empties_the_rows_for_no_location_whatever_rounded_rows_says():
+    """A hand edit that pairs `location: none` with `rounded_rows: true` sends no coordinates: No location empties the
+    rows whatever `rounded_rows` says. Every other field goes as it was, and nothing goes beside the rows."""
+    config = new_device_config()
+    config["sharing"] = {**SHARING_NONE, "rounded_rows": True}
+    [step] = run_functions([(node_by_id(INIT_DEFAULTS), {"payload": config})])["results"]
+    sharing = step["result"]["payload"]["sharing"]
+    assert (sharing["location"], sharing["rounded_rows"]) == ("none", True)
+    sent = deployments_attribute(sharing=sharing)
+    assert_rows_emptied(sent, deployments_telemetry(sharing=sharing))
+    assert sent["consents"]["location"] == "none"
+    assert (sent["approximate_location"], sent["exact_location"], sent["public_map"]) == ({}, {}, {})
+
+
+@needs_node
 @pytest.mark.parametrize("sharing", [
     *[{**SHARING_AREA, "approximate_location": area_of(size)} for size in (1, 2, 4, 8)],
     SHARING_ON,

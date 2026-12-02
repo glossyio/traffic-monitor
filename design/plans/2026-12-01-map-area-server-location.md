@@ -99,7 +99,7 @@ Words in quotes are drafts until Task 1's stop; after it they are fixed. `{width
    - The follow step keeps the block equal to the record and the file's place on every reconcile, as today. A hand edit grants nothing and is written back. A block in the old shape is rewritten at the first follow, and its `exact_location` key is removed.
    - A deploy and a location correction of the place in use write the block in the same save as their own change.
 6. **The gate.** "The choices count" means, as today, that the block's `host` is the upload's host by the host rule.
-   - Rows: emptied when the choices count and `rounded_rows` is not `true`. Otherwise each row is re-rounded to its own `location_precision`, never past 2, as today.
+   - Rows: emptied when the choices count and `location` is `none` or `rounded_rows` is not `true`. Otherwise each row is re-rounded to its own `location_precision`, never past 2, as today.
    - `approximate_location`: sent as given, as `{survey_id, lat, lon, radius_m}`, only when the choices count, `location` is `approximate`, its shape is right, and its `survey_id` is the file's `deployment.survey_id`. Otherwise `{}`, with one warning that names the reason and no value. The shape: a survey id of the form `<8 hex>-si`; a latitude from −90 to 90 and a longitude from −180 to 180, as numbers; `radius_m` a whole number from 1 to 5000.
    - `exact_location`: as today, while the choices count and `location` is `exact`.
    - `public_map`: `{places}` while the choices count and `public_map` is `true`, else `{}`. An area entry goes after the same check of its key and shape. A block entry goes only while `location` is `exact` and the upload is https, and is otherwise left out with one warning. An entry of another mode is left out. The gate never turns a block into an area.
@@ -541,6 +541,7 @@ What differs from the plan above, as built:
 3. **The preview lists only the sensors that are on.** `GET /sharing/preview` takes `location` and `size` only, as planned, and answers for the choice as Traffic Monitor's server would be sent it, over https: the upload's protocol plays no part, because the form turns the exact choice off for an own server over http. It lists only the open rows of the sensors enabled in `config.yml`, because the deployment engine sends no row for a sensor that is off.
 4. **The size types moved.** `Size` and `AreaSize`, the API's size types, live in `modules/location/areas.py`, and `download.py` re-exports them, because the Location router and the download module would otherwise import each other.
 5. **The state migration is number 14,** after radar-aim PR 3b's 13, which merged first. `script/update.json`'s `state_schema` counts it.
+6. **No location empties the rows whatever `rounded_rows` says.** The gate empties the rows when the choices count and `location` is `none` or `rounded_rows` isn't `true` (item 6 above says so now), so a hand edit that pairs `location: none` with `rounded_rows: true` sends no coordinates. `sharing_kind` reads that block as `no_location`, as the gate does.
 
 ## Later
 

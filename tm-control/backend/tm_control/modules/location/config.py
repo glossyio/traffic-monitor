@@ -298,9 +298,9 @@ def _chosen_for_the_upload_host(upload: Upload, block: SharingBlock | None) -> b
 def sharing_kind(upload: Upload, block: SharingBlock | None) -> Literal["none", "no_location", "approximate", "exact"]:
     """What the upload sends of the location, read as the gate reads it. "none" with the upload off. When the sharing:
     block was made for the server the upload goes to: "exact" for the exact location over https (the gate sends it
-    over nothing else); "approximate" for an approximate one; "no_location" when the rows aren't rounded (they go
-    out emptied, with no area). Anything else, a missing block or one for another server included, is "approximate":
-    the rows as the database stores them."""
+    over nothing else); "approximate" for an approximate one; "no_location" for no location, whatever `rounded_rows`
+    says, and when the rows aren't rounded (they go out emptied, with no area). Anything else, a missing block or one
+    for another server included, is "approximate": the rows as the database stores them."""
     if not upload.enabled:
         return "none"
     if _chosen_for_the_upload_host(upload, block):
@@ -308,7 +308,7 @@ def sharing_kind(upload: Upload, block: SharingBlock | None) -> Literal["none", 
             return "exact"
         if block.location == "approximate":
             return "approximate"
-        if not block.rounded_rows:
+        if block.location == "none" or not block.rounded_rows:
             return "no_location"
     return "approximate"
 

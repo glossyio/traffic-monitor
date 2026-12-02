@@ -39,7 +39,7 @@ What the device shares, and for which server. The control app's [Sharing page](.
 | `target` | `maintainer` or `own` | Whether the choices were made for Traffic Monitor's server or for an operator's own. |
 | `host` | text | The server the choices were made for. They count only while `thingsboard.host` is the same server. |
 | `location` | `none`, `approximate`, or `exact` | The location the server receives: none, an area that holds the device, or the exact location, which goes over `https` only. It is `approximate` when no choice is in force. |
-| `rounded_rows` | `true` or `false` | Whether the deployment rows go with their rounded location, as the database stores it. It is `false` for no location and for the widest area size, which sends the area alone. |
+| `rounded_rows` | `true` or `false` | Whether the deployment rows go with their rounded location, as the database stores it. It is `false` for no location and for the widest area size, which sends the area alone. With `location` `none`, the rows go without a location whatever this says. |
 | `approximate_location` | `survey_id`, `lat`, `lon`, and `radius_m` | The area that holds the place in use, which goes to the server when `location` is `approximate`. The control app works it out from the `deployment:` block below and writes it in the same save as a deploy or a correction. It is empty while the upload is off, when `location` isn't `approximate`, and while the place has no location. |
 | `public_map` | `true` or `false` | Whether the device is shown on the public map. |
 | `public_places` | a mapping, empty for now | The places shown on the public map, each an area or a block. The control app lists none yet, and the map is **Not live yet**. |
