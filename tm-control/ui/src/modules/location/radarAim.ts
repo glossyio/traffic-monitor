@@ -1,7 +1,9 @@
 // A radar's aim on the Mounting page: the form's fields, and the sentences the page builds from the API's answer. Every
 // number comes from the answer and is only formatted here: a sign read for "raises" or "lowers", one decimal shown, a
-// length in both units. Nothing is worked out, and no two answered numbers are compared. The README's "The radar's aim
-// on the Mounting page" has the layout and the reasons.
+// length in both units. Nothing is worked out. Two answered numbers are compared in two places only, and neither makes
+// a number: `saveLine` reads the two changes' signs to choose "and lowers", and the page's `fourAlike` compares a
+// following radar's last four with its camera's to choose which notice offers them. The README's "The radar's aim on
+// the Mounting page" has the layout and the reasons.
 import type { components } from '../../api/schema'
 import { both, type Unit } from './lengths'
 
