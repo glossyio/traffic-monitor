@@ -1120,6 +1120,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#zone-advice-for-an-intersection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Zone advice for an intersection
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2554,6 +2565,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#zone-advice-for-an-intersection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Zone advice for an intersection
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2784,6 +2806,14 @@
 <p>A grey note names the zones whose names have a word the Traffic Monitor doesn't recognize, and asks you to review them. It isn't a problem, and it doesn't count toward the line above the list.</p>
 <p>A row with no box is in step. A new Frigate camera whose <strong>Frigate detection</strong> is off has no box either: nothing is detected, so nothing is dropped. You can still point an entry at it or add it. The page and the checks come from the same comparison, so they always agree.</p>
 <p>When Frigate isn't answering, or has stopped itself in safe mode with no cameras, the page says so and can't compare. The settings stay editable, and the other buttons wait until Frigate answers.</p>
+<h3 id="zone-advice-for-an-intersection">Zone advice for an intersection<a class="headerlink" href="#zone-advice-for-an-intersection" title="Permanent link">&para;</a></h3>
+<p>A camera whose view is recorded as an intersection has a grey note under its zones. It is there while the camera's <strong>This view takes in an intersection</strong> tick is set, with or without a radar. The tick is set on the <a href="../location/#at-an-intersection">Mounting page</a>: a radar's box there sets it on every camera that names the radar. This page doesn't set it. The note says how to draw the zones so that the radar's speeds belong to one street:</p>
+<ul>
+<li>Draw <code>zone_near</code>, <code>zone_far</code>, and <code>zone_radar</code> on the street the unit points along, one after the other and short of the crossing.</li>
+<li>Give <code>zone_radar</code> the lengths of its sides in Frigate, so Frigate's own speed is recorded beside the radar's.</li>
+<li>Zones on the crossing's legs, for turning counts, get no radar speed.</li>
+</ul>
+<p><strong>Show the example</strong> opens a picture of such a set of zones inside the note, and <strong>Hide the example</strong> closes it. It is the picture in the <a href="../../setup-guide/#at-an-intersection">setup guide</a>. The note is advice, not a problem, so it doesn't count toward the line above the list.</p>
 <h2 id="change-a-cameras-settings">Change a camera's settings<a class="headerlink" href="#change-a-cameras-settings" title="Permanent link">&para;</a></h2>
 <p>Choose <strong>Settings</strong> on a camera's row. The row opens to its settings. Change them, and choose <strong>Save</strong>; <strong>Cancel</strong> closes the row without changing anything.</p>
 <p><img alt="A camera's row opened on a phone, with switches for Frigate detection and Database capture, a Radar drop-down, and Cancel and Save" src="../../assets/images/cameras-settings.png" width="300" /></p>

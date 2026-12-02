@@ -44,19 +44,21 @@ Long-term deployments, with permission, on a private rooftop and a gate entrance
 
 ## Usual mounts
 
-Three mounts cover most sites. When you record how the unit is mounted on the control app's [Mounting page](https://docs.trafficmonitor.ai/dev/use/location/#record-how-the-unit-is-mounted), picking one fills in its height and tilt as a starting point. Measure your own mount and correct the numbers afterwards.
+Three mounts cover most sites. When you record how the unit is mounted on the control app's [Mounting page](https://docs.trafficmonitor.ai/dev/use/location/#record-how-the-unit-is-mounted), picking one fills in its height, tilt, and angle into the road as a starting point. Measure your own mount and correct the numbers afterwards.
 
-| Mount                                | Height         | Tilt below level |
-| ------------------------------------ | -------------- | ---------------- |
-| Tripod beside the road               | 7 ft (2.13 m)  | 15°              |
-| Pole or sign post                    | 12 ft (3.66 m) | 15°              |
-| Upstairs window over an intersection | 16 ft (4.88 m) | 15°              |
+| Mount                                | Height         | Tilt below level | Angle into the road |
+| ------------------------------------ | -------------- | ---------------- | ------------------- |
+| Tripod beside the road               | 7 ft (2.13 m)  | 15°              | 45°                 |
+| Pole or sign post                    | 12 ft (3.66 m) | 15°              | 30°                 |
+| Upstairs window over an intersection | 16 ft (4.88 m) | 15°              | none                |
 
 - **Tripod beside the road** is the temporary setup above: a tripod raised to about 7 feet, with the camera looking down the road.
 - **Pole or sign post** is a long-term mount on a post or pole you have permission to use, high enough to stay out of reach.
 - **Upstairs window over an intersection** is a view from inside a building, above the street, looking down at the crossing.
 
 A tilt of 0 is level and 90 is straight down. The tilt of 15 degrees is a starting point for all three, and the height is from the road surface to the lens.
+
+The angle into the road is how far the radar points across the road: 0 is straight along it. A window over an intersection has no usual angle, because the view takes in more than one street and the radar can point along only one of them. Picking it ticks **This view takes in an intersection** instead, and you enter the angle of the street the radar points along. See [Aim the radar](https://docs.trafficmonitor.ai/dev/use/location/#aim-the-radar).
 
 ## Best practices
 
@@ -91,12 +93,12 @@ Detections can happen anywhere in the camera's field of view
 The radar has a narrower field of view than the camera and measures speed accurately only at a shallow angle to the direction of travel.
 
 - Aim the device so that traffic moves toward or away from it at **45 degrees or less**, and as shallow as the site allows. The [OmniPreSense field-of-view calculator](https://omnipresense.com/ops243-field-of-view-calculator/) shows how the angle affects the reading. A shallower angle is better for three reasons, which you can check with the calculator:
+
   - At 45 degrees a vehicle spends about a fifth of the time in the beam that it does at 20 degrees, so the radar takes far fewer readings of each pass.
   - The readings of one pass spread about three times as far, because the speed the radar reports changes faster as the vehicle moves across the beam.
   - Each 5 degrees you misjudge the angle changes the corrected speed by about 9 percent at 45 degrees, and by about 3 percent at 20.
-- The radar can't tell one street from the other where two streets cross. A vehicle on the crossing street can send readings that fall in the time window of an event on the street you count, and a vehicle that turns changes its angle to the beam as it goes, so no one correction suits it. Point the unit along one street, and see [At an intersection](https://docs.trafficmonitor.ai/dev/setup-guide/#at-an-intersection) for how to draw the zones.
-- The radar labels movement **inbound** (toward the device) and **outbound** (away from it), and the camera uses the same words. Place the device so those directions make sense for your roadway, for example inbound for downhill traffic.
-- To find the radar's coverage, have someone hold the radar outside the case and watch the red and blue LEDs on its front as people and vehicles pass. Where the LEDs blink is where to draw `zone_radar`.
+
+  The control app's Mounting page works the radar's speed correction out from the angle you enter; see [Aim the radar](https://docs.trafficmonitor.ai/dev/use/location/#aim-the-radar). * The radar can't tell one street from the other where two streets cross. A vehicle on the crossing street can send readings that fall in the time window of an event on the street you count, and a vehicle that turns changes its angle to the beam as it goes, so no one correction suits it. Point the unit along one street, and see [At an intersection](https://docs.trafficmonitor.ai/dev/setup-guide/#at-an-intersection) for how to draw the zones. * The radar labels movement **inbound** (toward the device) and **outbound** (away from it), and the camera uses the same words. Place the device so those directions make sense for your roadway, for example inbound for downhill traffic. * To find the radar's coverage, have someone hold the radar outside the case and watch the red and blue LEDs on its front as people and vehicles pass. Where the LEDs blink is where to draw `zone_radar`.
 
 ## Next steps
 

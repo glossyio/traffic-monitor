@@ -1489,6 +1489,45 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="How a sensor is mounted">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#writing-them-from-the-control-app" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Writing them from the control app
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#after-a-reset-of-this-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        After a reset of this file
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-the-unit-moves" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When the unit moves
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -2497,6 +2536,45 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="How a sensor is mounted">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#writing-them-from-the-control-app" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Writing them from the control app
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#after-a-reset-of-this-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        After a reset of this file
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-the-unit-moves" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When the unit moves
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -2789,7 +2867,7 @@
 </table>
 <p>A number is rounded first, and the limit applies to the rounded value. A value outside its limit, or one that isn't a number, is ignored, and the Status page lists a config error that names the setting's path but not its value. <code>mount</code> is case-sensitive: <code>Pole</code> is an error. Tilt and distance describe the same thing from two sides: with the height and one of them, the other follows. The control app's <a href="../../use/location/#record-how-the-unit-is-mounted">Mounting page</a> writes whichever you measured and works out the other; you can also write the values by hand.</p>
 <p>A hand edit of any of the five starts a new deployment, just as a change of heading does.</p>
-<p>A radar's <code>deployment:</code> block can also say which way it points at the road and what the road looks like. These are optional and empty by default, and they take the same rounding rule and the same handling of a bad value as the five above.</p>
+<p>A radar's <code>deployment:</code> block can also say which way it points at the road and what the road looks like. The Mounting page's <a href="../../use/location/#aim-the-radar">Aim the radar</a> section fills them in. These are optional and empty by default, and they take the same rounding rule and the same handling of a bad value as the five above.</p>
 <table>
 <thead>
 <tr>
@@ -2841,7 +2919,15 @@
 </tr>
 </tbody>
 </table>
-<p>On a camera only <code>intersection</code> is read, and the other seven are ignored. Node-RED matches a radar's speeds to events by the camera's own tick, so set <code>intersection</code> in the camera's block. A tick written only on the radar's block changes that matching only once the control app saves the radar or its camera and copies the tick to the camera. The control app reads a radar as ticked when its own block or any enabled camera that names it has the tick, and when it saves the radar it writes the tick to the radar and to every camera that names it. An air quality monitor takes none of them. A hand edit of <code>road_angle_deg</code> starts a new deployment, as a change of the mounting does; a change of any of the other seven corrects the deployment that is running, and starts no new one. The control app's Mounting page has no fields for these yet, so write them in this file, or save them through the control app's mounting routes, which write them for a radar together with its two <a href="#the-radars-cosine-angles">cosine angles</a>. A reset of this file gets back what was saved through the control app for the place in use: the angle, the street's facts, the ticks, and the two cosine keys, exactly as saved. Only values written by hand and never saved are lost, and for a radar whose angle was only written by hand, the reset starts a new deployment once the control app puts the place back, and writing the angle in again starts another. A move (<strong>Deploy here</strong> at another place) records none of these: it removes them, and the two cosine keys, from the file, so the radar is sent <code>0</code> and <code>0</code> until the new place's values are saved. The control app's own save asks first whether the unit moved or turned, and corrects the open deployment in place when it was only measured better; a hand edit has no such question. The control app only records the mounting of cameras and radars: an air quality monitor keeps its heading.</p>
+<p>On a camera only <code>intersection</code> is read, and the other seven are ignored. An air quality monitor takes none of them.</p>
+<p>A hand edit of <code>road_angle_deg</code> starts a new deployment, as a change of the mounting does. A change of any of the other seven corrects the deployment that is running, and starts no new one.</p>
+<h4 id="writing-them-from-the-control-app">Writing them from the control app<a class="headerlink" href="#writing-them-from-the-control-app" title="Permanent link">&para;</a></h4>
+<p>The Mounting page writes the eight for a radar, with its two <a href="#the-radars-cosine-angles">cosine angles</a>, and you can write them by hand as well. When you save a radar there, the page asks first whether the unit moved or turned, and corrects the open deployment in place when it was only measured better. A hand edit has no such question. The page only records the mounting of cameras and radars: an air quality monitor keeps its heading.</p>
+<p>If you write the tick by hand, note that Node-RED matches a radar's speeds to events by the camera's own tick, so set <code>intersection</code> in the camera's block. A tick written only on the radar's block changes that matching only once the control app saves the radar or its camera and copies the tick to the camera. The control app reads a radar as ticked when its own block or any enabled camera that names it has the tick. When it saves the radar, it writes the tick to the radar and to every enabled camera that names it.</p>
+<h4 id="after-a-reset-of-this-file">After a reset of this file<a class="headerlink" href="#after-a-reset-of-this-file" title="Permanent link">&para;</a></h4>
+<p>A reset of this file, such as <code>tmsetup.sh -f</code>, gets back what was saved through the control app for the place in use: the angle, the street's facts, the ticks, and the two cosine keys, exactly as saved. Only values written by hand and never saved are lost. For a radar whose angle was only written by hand, the reset starts a new deployment once the control app puts the place back, and writing the angle in again starts another. See also <a href="#edit-the-location-by-hand">Edit the location by hand</a>.</p>
+<h4 id="when-the-unit-moves">When the unit moves<a class="headerlink" href="#when-the-unit-moves" title="Permanent link">&para;</a></h4>
+<p>A move (<strong>Deploy here</strong> at another place) records none of these. It removes them, and the two cosine keys, from the file, so the radar is sent <code>0</code> and <code>0</code> until the new place's values are saved.</p>
 <h3 id="if-your-file-still-says-bearing">If your file still says <code>bearing</code><a class="headerlink" href="#if-your-file-still-says-bearing" title="Permanent link">&para;</a></h3>
 <p>Before this release, the file held <code>bearing</code>, one of eight compass points (<code>n</code>, <code>ne</code>, <code>e</code>, <code>se</code>, <code>s</code>, <code>sw</code>, <code>w</code>, <code>nw</code>), in place of <code>heading_deg</code>. Node-RED converts it for you each time it starts, before it records anything: each <code>bearing</code> becomes <code>heading_deg</code>, written as the centre of its point.</p>
 <table>
@@ -2995,7 +3081,7 @@
 <li>A key that is a number below 0 or above 89, a number in quotes, or anything else that isn't a number is treated as <code>0</code>. The <a href="../../use/device-health/">Status</a> page's <strong>Node-RED configuration</strong> check reports the key's path, and never its value.</li>
 <li>The Traffic Monitor sends the angles after the extra commands, so that no extra command can change them. A blank key is sent as <code>0</code>, which replaces an angle set in the radar some other way.</li>
 <li>The speeds in the <a href="../../data-and-payloads/radar-payload/">radar tables</a> are as the radar reported them, with the correction in force already applied. The <a href="../../data-and-payloads/setup-history/#setup_radar">setup history</a> records which angles the radar reported, and when.</li>
-<li>The control app sets these keys when it saves a radar's mounting: it writes the pair worked out from the angle into the road, the street, the height, and the tilt, or the pair a person typed, and <code>0</code> and <code>0</code> when the radar has no angle into the road (a file with no keys stays without them, which reads the same). A pair you set by hand is kept, and shown as typed, until a save changes it. A move to another place removes both keys, so the radar is sent <code>0</code> and <code>0</code> until the new place is measured. The Mounting page has no fields for the angle yet, so until it does, set the keys by editing this file.</li>
+<li>The control app sets these keys when it saves a radar's mounting: it writes the pair worked out from the angle into the road, the street, the height, and the tilt, or the pair a person typed, and <code>0</code> and <code>0</code> when the radar has no angle into the road (a file with no keys stays without them, which reads the same). A pair you set by hand is kept, and shown as typed, until a save changes it. A move to another place removes both keys, so the radar is sent <code>0</code> and <code>0</code> until the new place is measured. On the Mounting page you enter the angle into the road, or type the two angles; see <a href="../../use/location/#aim-the-radar">Aim the radar</a>. You can also set the keys by editing this file.</li>
 <li>Each time you save this file the radar is set up again, one setup at a time. A save waits until two seconds pass with no newer save, so several quick edits set the radar up once. A save made while a setup is running waits for it to finish, and only the latest of those is used. If a radar never reports that its setup is done, the next one goes ahead after 30 seconds for each enabled radar, counted from the start of the setup.</li>
 </ul>
 <p>An angle in <code>opt_api_commands_array</code>, such as <code>^/+20.0</code> or <code>^/-20.0</code>, belongs in its key. When Node-RED starts, it moves each one into its key, unless the key already has a value or the angle is 0, and removes it from the list. It saves the file, with a backup beside it, only when something changed. A <code>^/</code> entry it can't read is left in the list, and Node-RED's start-up log names the key it is in.</p>
