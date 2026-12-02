@@ -2310,26 +2310,27 @@ def test_sharing_is_readable_by_a_viewer_and_writable_by_an_admin_only(address, 
 
 def test_the_default_is_never_exact(address, admin_session):
     """The device's default location is none or an approximate one: PUT /sharing/default with the exact location is a
-    422, whatever the unit has. The default read first is then saved again, so the unit is left as it was (the route
-    answers the page's state, and nothing a choice sends or the record holds depends on the default)."""
+    422, whatever the unit has, and the default read after it is the one read before. The default is saved again only
+    when that read differs, so a passing run writes nothing: no audit row, and no `device` row on a unit that had none.
+    Nothing a choice sends or the record holds depends on the default."""
     status, state = sharing_answer(address, admin_session)
     assert status == 200 and state is not None, f"GET {API}/sharing with the admin session: HTTP {status}"
     before = state.get("default")
     assert isinstance(before, dict) and before.get("location") in ("none", "approximate"), (
         f"the default in GET {API}/sharing: {before}")
-    try:
-        refused, _ = sharing_answer(address, admin_session, "PUT", "/default", {"location": "exact", "size": 8})
-        assert refused == 422, f"PUT {API}/sharing/default with the exact location answered HTTP {refused}"
-        _, after = sharing_answer(address, admin_session)
-        now = (after or {}).get("default")
-        assert now == before, f"the default before and after a refused PUT {API}/sharing/default: {before} and {now}"
-    finally:
+    refused, _ = sharing_answer(address, admin_session, "PUT", "/default", {"location": "exact", "size": 8})
+    _, after = sharing_answer(address, admin_session)
+    now = (after or {}).get("default")
+    put_back = None
+    if now != before:  # the refused PUT changed it: put it back before failing
         saved, _ = sharing_answer(address, admin_session, "PUT", "/default",
                                   {"location": before["location"], "size": before["size"]})
-        assert saved == 200, f"PUT {API}/sharing/default with the default read before answered HTTP {saved}"
-    _, restored = sharing_answer(address, admin_session)
-    assert (restored or {}).get("default") == before, (
-        f"the default before and after it was saved again: {before} and {(restored or {}).get('default')}")
+        _, restored = sharing_answer(address, admin_session)
+        put_back = (saved, (restored or {}).get("default") == before)
+    assert refused == 422, f"PUT {API}/sharing/default with the exact location answered HTTP {refused}"
+    assert now == before, (
+        f"the default before and after a refused PUT {API}/sharing/default: {before} and {now}; "
+        f"saved again (HTTP status, the same as before): {put_back}")
 
 
 def test_the_access_token_answers_no_last_characters(address, admin_session):
