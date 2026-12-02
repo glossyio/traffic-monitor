@@ -2172,10 +2172,11 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   location, and keeps the size in force. A place with no location says so in the sentence instead. A failed read shows the API's
   message in the section and the rest of the form works.
 - **The exact choice is never preselected.** The control starts at the choice in force for the server, or, with none,
-  at an approximate location of size 8, the database's own rounding. Turning Share data off and on again, or changing
-  the server, starts it at size 8 again, never at the exact location. A chosen exact location stays a live radio when
-  it can no longer be chosen (an own server over http), so it can be left; saving it there is refused by the API with
-  its reason, which the form shows.
+  at the device's default, which is never the exact location. Turning Share data off and on again, or changing the
+  server, starts it at the default again. Size 8, the database's own rounding, is still what a server with no choice
+  in force receives and what the notice rule measures against; the default is only where the control starts. A
+  chosen exact location stays a live radio when it can no longer be chosen (an own server over http), so it can be
+  left; saving it there is refused by the API with its reason, which the form shows.
 - **The notice** ("I've read the notice") is for the maintainer's server only. It is needed when the save adds
   something to what is shared: Share data turned on, the server just changed to the maintainer's, or, while the notice
   has changed since it was read, the map turned on or a location more exact than the one in force. `exactness()` in
@@ -2208,9 +2209,11 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   the table's server row says "the same as the default" only while the two are equal. The default's dialog
   (`DefaultDialog.vue`) is `LocationChoice` with `noExact` and no `detailsTitle`: no exact choice (the exact location is
   never a default; it is chosen where it applies, under that spot's rules), and no closed panel (there is nothing to
-  preview for a default). It starts at the default each time it opens, shows a refused save inside itself and stays
-  open, and hands the page the state the API answers, which replaces the page's: the form starts over from it (its
-  control gets a new `:key`) and the card follows it while its box is unticked.
+  preview for a default). It starts at the default each time it opens, shows a refused save inside itself, between
+  the text and the buttons where scrolling never hides it, and stays open, and hands the page the state the API
+  answers, which replaces the page's: the form starts over from it (its control gets a new `:key`), dropping any edits
+  not yet saved, and the card follows it while its box is unticked. The dialog's save only replaces the state: it
+  starts no check for a first upload and leaves the section open or closed.
 - **The box's state is decided once,** when the control appears, as `TimeZonePick`'s: ticked when the value differs
   from the default. A box that followed the value would untick itself when a person picks the default's own size, and
   hide the choices under their hand. A parent that starts over gives the control a new `:key`.
