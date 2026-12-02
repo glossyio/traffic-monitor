@@ -75,7 +75,7 @@ A number is rounded first, and the limit applies to the rounded value. A value o
 
 A hand edit of any of the five starts a new deployment, just as a change of heading does.
 
-A radar's `deployment:` block can also say which way it points at the road and what the road looks like. These are optional and empty by default, and they take the same rounding rule and the same handling of a bad value as the five above.
+A radar's `deployment:` block can also say which way it points at the road and what the road looks like. The Mounting page's [Aim the radar](../use/location.md#aim-the-radar) section fills them in. These are optional and empty by default, and they take the same rounding rule and the same handling of a bad value as the five above.
 
 | Setting | Type | Meaning |
 |---|---|---|
@@ -88,7 +88,23 @@ A radar's `deployment:` block can also say which way it points at the road and w
 | `inbound_side` | `near` or `far` | The side of the radar's view the inbound traffic is on. |
 | `intersection` | `true` | The sensor's view takes in an intersection. This one also works on a camera, and for a camera with an enabled radar it changes how the radar's speeds are matched to events; see [Direction and speed](../data-and-payloads/events-payload.md#direction-and-speed). Leave it out, or set `false`, otherwise. |
 
-On a camera only `intersection` is read, and the other seven are ignored. Node-RED matches a radar's speeds to events by the camera's own tick, so set `intersection` in the camera's block. A tick written only on the radar's block changes that matching only once the control app saves the radar or its camera and copies the tick to the camera. The control app reads a radar as ticked when its own block or any enabled camera that names it has the tick, and when it saves the radar it writes the tick to the radar and to every camera that names it. An air quality monitor takes none of them. A hand edit of `road_angle_deg` starts a new deployment, as a change of the mounting does; a change of any of the other seven corrects the deployment that is running, and starts no new one. The control app's Mounting page has no fields for these yet, so write them in this file, or save them through the control app's mounting routes, which write them for a radar together with its two [cosine angles](#the-radars-cosine-angles). A reset of this file gets back what was saved through the control app for the place in use: the angle, the street's facts, the ticks, and the two cosine keys, exactly as saved. Only values written by hand and never saved are lost, and for a radar whose angle was only written by hand, the reset starts a new deployment once the control app puts the place back, and writing the angle in again starts another. A move (**Deploy here** at another place) records none of these: it removes them, and the two cosine keys, from the file, so the radar is sent `0` and `0` until the new place's values are saved. The control app's own save asks first whether the unit moved or turned, and corrects the open deployment in place when it was only measured better; a hand edit has no such question. The control app only records the mounting of cameras and radars: an air quality monitor keeps its heading.
+On a camera only `intersection` is read, and the other seven are ignored. An air quality monitor takes none of them.
+
+A hand edit of `road_angle_deg` starts a new deployment, as a change of the mounting does. A change of any of the other seven corrects the deployment that is running, and starts no new one.
+
+#### Writing them from the control app
+
+The Mounting page writes the eight for a radar, with its two [cosine angles](#the-radars-cosine-angles), and you can write them by hand as well. When you save a radar there, the page asks first whether the unit moved or turned, and corrects the open deployment in place when it was only measured better. A hand edit has no such question. The page only records the mounting of cameras and radars: an air quality monitor keeps its heading.
+
+If you write the tick by hand, note that Node-RED matches a radar's speeds to events by the camera's own tick, so set `intersection` in the camera's block. A tick written only on the radar's block changes that matching only once the control app saves the radar or its camera and copies the tick to the camera. The control app reads a radar as ticked when its own block or any enabled camera that names it has the tick. When it saves the radar, it writes the tick to the radar and to every enabled camera that names it.
+
+#### After a reset of this file
+
+A reset of this file, such as `tmsetup.sh -f`, gets back what was saved through the control app for the place in use: the angle, the street's facts, the ticks, and the two cosine keys, exactly as saved. Only values written by hand and never saved are lost. For a radar whose angle was only written by hand, the reset starts a new deployment once the control app puts the place back, and writing the angle in again starts another. See also [Edit the location by hand](#edit-the-location-by-hand).
+
+#### When the unit moves
+
+A move (**Deploy here** at another place) records none of these. It removes them, and the two cosine keys, from the file, so the radar is sent `0` and `0` until the new place's values are saved.
 
 ### If your file still says `bearing`
 
@@ -156,7 +172,7 @@ A radar measures the speed along its beam. A vehicle that crosses the beam at an
 * A key that is a number below 0 or above 89, a number in quotes, or anything else that isn't a number is treated as `0`. The [Status](../use/device-health.md) page's **Node-RED configuration** check reports the key's path, and never its value.
 * The Traffic Monitor sends the angles after the extra commands, so that no extra command can change them. A blank key is sent as `0`, which replaces an angle set in the radar some other way.
 * The speeds in the [radar tables](../data-and-payloads/radar-payload.md) are as the radar reported them, with the correction in force already applied. The [setup history](../data-and-payloads/setup-history.md#setup_radar) records which angles the radar reported, and when.
-* The control app sets these keys when it saves a radar's mounting: it writes the pair worked out from the angle into the road, the street, the height, and the tilt, or the pair a person typed, and `0` and `0` when the radar has no angle into the road (a file with no keys stays without them, which reads the same). A pair you set by hand is kept, and shown as typed, until a save changes it. A move to another place removes both keys, so the radar is sent `0` and `0` until the new place is measured. The Mounting page has no fields for the angle yet, so until it does, set the keys by editing this file.
+* The control app sets these keys when it saves a radar's mounting: it writes the pair worked out from the angle into the road, the street, the height, and the tilt, or the pair a person typed, and `0` and `0` when the radar has no angle into the road (a file with no keys stays without them, which reads the same). A pair you set by hand is kept, and shown as typed, until a save changes it. A move to another place removes both keys, so the radar is sent `0` and `0` until the new place is measured. On the Mounting page you enter the angle into the road, or type the two angles; see [Aim the radar](../use/location.md#aim-the-radar). You can also set the keys by editing this file.
 * Each time you save this file the radar is set up again, one setup at a time. A save waits until two seconds pass with no newer save, so several quick edits set the radar up once. A save made while a setup is running waits for it to finish, and only the latest of those is used. If a radar never reports that its setup is done, the next one goes ahead after 30 seconds for each enabled radar, counted from the start of the setup.
 
 An angle in `opt_api_commands_array`, such as `^/+20.0` or `^/-20.0`, belongs in its key. When Node-RED starts, it moves each one into its key, unless the key already has a value or the angle is 0, and removes it from the list. It saves the file, with a backup beside it, only when something changed. A `^/` entry it can't read is left in the list, and Node-RED's start-up log names the key it is in.

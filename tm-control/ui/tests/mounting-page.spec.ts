@@ -13,6 +13,12 @@ type MountingState = components['schemas']['MountingState']
 type SensorMounting = components['schemas']['SensorMounting']
 type MountingOut = components['schemas']['MountingOut']
 type MountingIn = components['schemas']['MountingIn']
+type SensorMountingIn = components['schemas']['SensorMountingIn']
+type Aim = components['schemas']['Aim']
+type Lane = components['schemas']['Lane']
+type Direction = components['schemas']['Direction']
+type Correction = components['schemas']['Correction']
+type RadarInForce = components['schemas']['RadarInForce']
 
 const IN_USE: SurveyOut = {
   id: 'a1b2c3d4-si',
@@ -259,6 +265,15 @@ describe('the Mounting page', () => {
     expect(section(wrapper, 'picam_h265').find('svg[aria-label^="Side view"]').exists()).toBe(true)
   })
 
+  it("each dial is labelled with the heading's name, and its button is Clear", async () => {
+    const { wrapper } = await open(mounting([CAMERA, OWN_RADAR]))
+    for (const name of ['picam_h265', 'TM_RADAR_SERIAL_PORT_00']) {
+      const dial = section(wrapper, name).find('[role="group"]')
+      expect(dial.text()).toContain('Which way it faces (heading)')
+      expect(buttonOf(dial, 'Clear').attributes('aria-label')).toBe('Clear the heading')
+    }
+  })
+
   it('a place that is not in use shows the reason and no form', async () => {
     const reason = 'Only the place in use has a mounting to read or save. Deploy it first.'
     const { wrapper } = await open(apiError(409, 'not_in_use', reason))
@@ -366,6 +381,7 @@ describe('the Mounting page', () => {
           measured: 'pitch',
           mount: 'pole',
           same_as_camera: false,
+          intersection: null, // no radar serves this camera, so its own tick is sent as loaded
         },
         {
           sensor_type: 'radars',
@@ -377,6 +393,7 @@ describe('the Mounting page', () => {
           measured: 'pitch',
           mount: 'pole',
           same_as_camera: false,
+          ...NO_AIM, // a radar's eleven, as loaded
         },
       ],
     })
@@ -727,6 +744,10 @@ describe('the Mounting page', () => {
       }
       expect(fieldOf(section(wrapper, 'TM_RADAR_SERIAL_PORT_00'), SAME).attributes('disabled')).toBeDefined()
       expect(buttonOf(section(wrapper, 'picam_h265'), 'Use these values').attributes('disabled')).toBeDefined()
+      const radar = section(wrapper, 'TM_RADAR_SERIAL_PORT_00')
+      for (const label of ['Angle into the road', "I'll type the angles"]) {
+        expect(fieldOf(radar, label).attributes('disabled'), label).toBeDefined()
+      }
       answer(json(200, out([CAMERA, RADAR], { saved: true })))
       await flushPromises()
     })
@@ -986,6 +1007,7 @@ describe('the Mounting page', () => {
         sensor_type: 'radars',
         sensor_name: 'TM_RADAR_SERIAL_PORT_00',
         same_as_camera: true,
+        ...NO_AIM, // its aim is its own, so it is sent with the tick too
       })
     })
 
@@ -1054,6 +1076,7 @@ describe('the Mounting page', () => {
         measured: 'pitch',
         mount: 'pole',
         same_as_camera: false,
+        ...NO_AIM,
       })
     })
   })
@@ -1132,6 +1155,1446 @@ describe('the Mounting page', () => {
       await saved.router.push('/location')
       await flushPromises()
       expect(saved.wrapper.text()).not.toContain(WAITING_WORDS)
+    })
+  })
+
+  describe("a radar's aim", () => {
+    const RADAR_NAME = 'TM_RADAR_SERIAL_PORT_00'
+    const ANGLE = 'Angle into the road'
+    const LANE_DISTANCE = 'Distance to the nearest traffic lane'
+    const LANE_WIDTH = 'Width of one lane'
+    const WORKED = 'Worked out from the angle'
+    const TYPED = "I'll type the angles"
+    const INBOUND_ANGLE = 'Inbound angle'
+    const OUTBOUND_ANGLE = 'Outbound angle'
+    const ANGLE_HELP =
+      'How far the radar points across the road. 0 is straight along the road, 90 is straight across. Leave it ' +
+      'empty for no correction: speeds stay as the radar reads them. 0 is an angle too: with the street filled in, ' +
+      'it still corrects for lanes off to the side. Stand behind the unit, sight along it, and compare with the ' +
+      'kerb. The radar calls traffic coming toward the unit inbound, and traffic going away outbound.'
+    const INBOUND_LINE =
+      'Inbound (coming toward the unit): 18.9°. The radar reads 5.4% low without the correction, which raises its ' +
+      'speeds by 5.7%. A vehicle is in the beam for 47.2 ft (14.40 m), about 1.1 seconds at 30 mph.'
+    const OUTBOUND_LINE =
+      'Outbound (going away from it): 18.6°. The radar reads 5.2% low without the correction, which raises its ' +
+      'speeds by 5.5%. A vehicle is in the beam for 61.4 ft (18.72 m), about 1.4 seconds at 30 mph.'
+    const NOT_CONFIRMED =
+      "Saved. The radar hasn't confirmed the new angles yet. That takes about 10 seconds, and longer with more than " +
+      'one radar. Press Check again in a few seconds.'
+    const CONFIRMED = 'Saved. The radar has confirmed the new angles.'
+
+    const IN_FORCE: RadarInForce = {
+      part_number: 'OPS243-A',
+      firmware_version: '1.2.1',
+      cosine_inbound_deg: 18.9,
+      cosine_outbound_deg: 18.6,
+      speed_unit: 'mph',
+      sampling_rate: 10000,
+      speed_min: 5,
+      magnitude_min: 20,
+      answered_at: '2026-11-30T12:00:00Z',
+    }
+
+    // The pair a save would write is the pair the file holds, and the radar reports it
+    function correction(changes: Partial<Correction> = {}): Correction {
+      return {
+        cosine_inbound_deg: 18.9,
+        cosine_outbound_deg: 18.6,
+        file_inbound_deg: 18.9,
+        file_outbound_deg: 18.6,
+        inbound_change_percent: 0,
+        outbound_change_percent: 0,
+        would_change: false,
+        in_force: IN_FORCE,
+        differs: false,
+        range_assumed: false,
+        ...changes,
+      }
+    }
+
+    function direction(changes: Partial<Direction> = {}): Direction {
+      return { angle_deg: 18.9, reads_low_percent: 5.4, raises_percent: 5.7, stretch_m: 14.4, seconds_at_30_mph: 1.1, ...changes }
+    }
+
+    function lane(changes: Partial<Lane> = {}): Lane {
+      return {
+        kind: 'inbound',
+        centre_m: 2.67,
+        from_m: 10,
+        to_m: 24.4,
+        stretch_m: 14.4,
+        angle_deg: 18.9,
+        outside: false,
+        left_over_percent: 0,
+        ...changes,
+      }
+    }
+
+    // One lane each way, 20° into the road, nothing to warn about
+    function aim(changes: Partial<Aim> = {}): Aim {
+      return {
+        inbound: direction(),
+        outbound: direction({ angle_deg: 18.6, reads_low_percent: 5.2, raises_percent: 5.5, stretch_m: 18.72, seconds_at_30_mph: 1.4 }),
+        lanes: [lane(), lane({ kind: 'outbound', centre_m: 6.18, from_m: 12, to_m: 30.72, stretch_m: 18.72, angle_deg: 18.6 })],
+        range_m: 60,
+        beam_across_deg: 20,
+        outside: false,
+        advice_angle_deg: null,
+        advice_distance_m: null,
+        steep: false,
+        spread_percent: 12,
+        error_percent: 3,
+        cross_percent: 36,
+        street_missing: [],
+        ...changes,
+      }
+    }
+
+    const STREET = {
+      lane_distance_m: 0.91,
+      lane_width_m: 3.51,
+      lanes_inbound: 1,
+      lanes_outbound: 1,
+      turn_lane: false,
+      inbound_side: 'near' as const,
+    }
+    // The radar on its own, aimed 20° into the road, with the street, the correction worked out, and nothing to save
+    const AIMED: SensorMounting = {
+      ...OWN_RADAR,
+      road_angle_deg: 20,
+      ...STREET,
+      intersection: false,
+      cosine_typed: false,
+      cosine_inbound_deg: 18.9,
+      cosine_outbound_deg: 18.6,
+      aim: aim(),
+      correction: correction(),
+    }
+    // The same radar with nothing of its aim set
+    const UNAIMED: SensorMounting = { ...OWN_RADAR, ...NO_AIM, correction: correction({ in_force: null, differs: null }) }
+
+    function radar(wrapper: VueWrapper, name = RADAR_NAME) {
+      return section(wrapper, name)
+    }
+
+    function sentRadar(sent: Sent[], at = -1, index = 1): SensorMountingIn {
+      return (dryRuns(sent).at(at)!.body as MountingIn).sensors[index]
+    }
+
+    function group(root: DOMWrapper<Element>, name: string): DOMWrapper<Element> {
+      return root.find(`[data-field="${name}"]`)
+    }
+
+    async function openStreet(root: DOMWrapper<Element>) {
+      const title = root.findAll('.v-expansion-panel-title').filter((t) => t.text().includes('The street (optional)'))
+      expect(title.length, 'one street panel').toBe(1)
+      await title[0].trigger('click')
+      await flushPromises()
+    }
+
+    function lineAboveSave(wrapper: VueWrapper): string {
+      return wrapper.find('[data-save-lines]').exists() ? wrapper.find('[data-save-lines]').text() : ''
+    }
+
+    it("a radar's section has the angle, and a camera's does not", async () => {
+      const { wrapper } = await open(mounting([CAMERA, OWN_RADAR]))
+      expect(hasField(radar(wrapper), ANGLE)).toBe(true)
+      expect(radar(wrapper).text()).toContain(ANGLE_HELP)
+      expect(hasField(section(wrapper, 'picam_h265'), ANGLE)).toBe(false)
+      expect(section(wrapper, 'picam_h265').text()).not.toContain('The street (optional)')
+      expect(section(wrapper, 'picam_h265').text()).not.toContain('Speed correction')
+    })
+
+    it('a radar that follows its camera still shows and sends its aim', async () => {
+      const following = { ...RADAR, ...NO_AIM, road_angle_deg: 20, aim: aim(), correction: correction() }
+      const { wrapper, api } = await open(mounting([CAMERA, following]), {
+        [SAVE]: puts(() => out([CAMERA, { ...following, road_angle_deg: 25 }])),
+      })
+      const shown = radar(wrapper)
+      expect(shown.text()).toContain("Takes picam_h265's heading, height, and tilt.")
+      expect(fieldOf(shown, ANGLE).element.value).toBe('20')
+      expect(shown.text()).toContain('The street (optional)')
+      expect(shown.text()).toContain('Speed correction')
+      expect(shown.find('svg[aria-label^="The road from above"]').exists()).toBe(true)
+      expect(shown.text()).toContain('In force on the radar')
+      await type(radar(wrapper), ANGLE, '25')
+      await pause()
+      expect(sentRadar(api.sent)).toEqual({
+        sensor_type: 'radars',
+        sensor_name: RADAR_NAME,
+        same_as_camera: true,
+        ...NO_AIM,
+        road_angle_deg: 25,
+      })
+    })
+
+    describe('Clear beside the angle', () => {
+      function clear(wrapper: VueWrapper) {
+        return buttonOf(group(radar(wrapper), 'road_angle_deg'), 'Clear')
+      }
+
+      it('empties the angle, which is then sent empty', async () => {
+        const { wrapper, api } = await open(mounting([CAMERA, AIMED]), { [SAVE]: puts(() => out([CAMERA, UNAIMED])) })
+        expect(clear(wrapper).attributes('aria-label')).toBe('Clear the angle into the road')
+        expect(clear(wrapper).attributes('disabled')).toBeUndefined()
+        await clear(wrapper).trigger('click')
+        await flushPromises()
+        expect(fieldOf(radar(wrapper), ANGLE).element.value).toBe('')
+        await pause()
+        expect(sentRadar(api.sent).road_angle_deg).toBeNull()
+      })
+
+      it('is off while the angle is empty', async () => {
+        const { wrapper } = await open(mounting([CAMERA, UNAIMED]))
+        expect(clear(wrapper).attributes('disabled')).toBeDefined()
+      })
+
+      it('takes away text that is not a number, which no longer holds the form back', async () => {
+        const { wrapper } = await open(mounting([CAMERA, AIMED]), { [SAVE]: puts(() => out([CAMERA, UNAIMED])) })
+        await type(radar(wrapper), ANGLE, 'abc')
+        expect(radar(wrapper).text()).toContain('Enter a number, such as 12 or 12.5.')
+        await clear(wrapper).trigger('click')
+        await flushPromises()
+        expect(radar(wrapper).text()).not.toContain('Enter a number, such as 12 or 12.5.')
+        await pause()
+        expect(buttonOf(wrapper, 'Save').attributes('disabled')).toBeUndefined()
+      })
+    })
+
+    it('the street is closed until opened, and open when a fact is set', async () => {
+      const { wrapper } = await open(mounting([CAMERA, UNAIMED]))
+      expect(radar(wrapper).text()).toContain('The street (optional)')
+      expect(hasField(radar(wrapper), LANE_WIDTH)).toBe(false)
+      await openStreet(radar(wrapper))
+      expect(hasField(radar(wrapper), LANE_WIDTH)).toBe(true)
+      expect(hasField(radar(wrapper), LANE_DISTANCE)).toBe(true)
+      const text = radar(wrapper).text()
+      expect(text).toContain('You can leave these out. They make the correction a little more exact and add the drawing.')
+      expect(text).toContain('Straight across, from the unit to the near edge of the first lane that carries traffic.')
+      expect(text).toContain('Inbound lanes (coming toward the unit)')
+      expect(text).toContain('Outbound lanes (going away from it)')
+      expect(text).toContain('A turning lane in the middle')
+      expect(text).toContain('Inbound traffic is on')
+      expect(group(radar(wrapper), 'lanes_inbound').findAll('input[type="radio"]')).toHaveLength(4)
+      wrapper.unmount()
+
+      const set = await open(mounting([CAMERA, { ...UNAIMED, lanes_outbound: 2 }]))
+      expect(hasField(radar(set.wrapper), LANE_WIDTH)).toBe(true)
+      expect(fieldOf(group(radar(set.wrapper), 'lanes_outbound'), '2').element.checked).toBe(true)
+    })
+
+    it("an angle sends one dry run, in degrees, and the drawing gets the answer's aim", async () => {
+      const { wrapper, api } = await open(mounting([CAMERA, UNAIMED]), {
+        [SAVE]: puts(() => out([CAMERA, { ...UNAIMED, road_angle_deg: 20, aim: aim({ lanes: [] }) }])),
+      })
+      expect(radar(wrapper).text()).toContain('Enter the angle into the road to see the road from above.')
+      await type(radar(wrapper), ANGLE, '19,5')
+      await type(radar(wrapper), ANGLE, '20')
+      await pause()
+      expect(dryRuns(api.sent)).toHaveLength(1)
+      expect(sentRadar(api.sent)).toMatchObject({ road_angle_deg: 20 })
+      const drawing = radar(wrapper).find('svg[aria-label^="The road from above"]')
+      expect(drawing.attributes('aria-label')).toContain('The unit points 20° into the road.')
+      expect(drawing.attributes('aria-label')).toContain('inbound traffic is seen at 18.9° and outbound at 18.6°')
+      expect(radar(wrapper).text()).toContain('If the aim is 5° off, speeds are about 3% off.')
+    })
+
+    it('the two lengths of the street are sent in metres and shown in both units', async () => {
+      const { wrapper, api } = await open(mounting([CAMERA, UNAIMED]), { [SAVE]: puts(() => out([CAMERA, UNAIMED])) })
+      await openStreet(radar(wrapper))
+      await type(radar(wrapper), LANE_DISTANCE, '3')
+      await type(radar(wrapper), LANE_WIDTH, '11.5')
+      await pick(group(radar(wrapper), 'lanes_inbound'), '2')
+      await pick(group(radar(wrapper), 'lanes_outbound'), '1')
+      await pick(radar(wrapper), 'A turning lane in the middle')
+      await pick(radar(wrapper), 'the far side')
+      await pause()
+      expect(sentRadar(api.sent)).toMatchObject({
+        lane_distance_m: 0.91,
+        lane_width_m: 3.51,
+        lanes_inbound: 2,
+        lanes_outbound: 1,
+        turn_lane: true,
+        inbound_side: 'far',
+      })
+      expect(radar(wrapper).text()).toContain('3.0 ft (0.91 m)')
+      expect(radar(wrapper).text()).toContain('11.5 ft (3.51 m)')
+      await pick(wrapper, 'Metres')
+      expect(fieldOf(radar(wrapper), LANE_WIDTH).element.value).toBe('3.51')
+      expect(radar(wrapper).text()).toContain('3.51 m (11.5 ft)')
+      await type(radar(wrapper), LANE_WIDTH, 'abc')
+      expect(radar(wrapper).text()).toContain('Enter a number, such as 12 or 12.5.')
+      expect(buttonOf(wrapper, 'Save').attributes('disabled')).toBeDefined()
+    })
+
+    it('unticking a turning-lane box that loaded empty sends what it loaded, and Save stays off', async () => {
+      const TURN = 'A turning lane in the middle'
+      const { wrapper, api } = await open(mounting([CAMERA, UNAIMED]), { [SAVE]: puts(() => out([CAMERA, UNAIMED])) })
+      await openStreet(radar(wrapper))
+      await pick(radar(wrapper), TURN)
+      await pause()
+      expect(sentRadar(api.sent)).toMatchObject({ turn_lane: true })
+      await fieldOf(radar(wrapper), TURN).setValue(false)
+      await flushPromises()
+      await pause()
+      expect(sentRadar(api.sent).turn_lane).toBeNull()
+      expect(fieldOf(radar(wrapper), TURN).element.checked).toBe(false)
+      expect(buttonOf(wrapper, 'Save').attributes('disabled')).toBeDefined()
+    })
+
+    describe('the side of the street', () => {
+      const NOT_SET = "Don't know, or one shared lane (both directions use one angle, the angle into the road)"
+
+      it("the side starts at Don't know when none was loaded", async () => {
+        const { wrapper } = await open(mounting([CAMERA, UNAIMED]))
+        await openStreet(radar(wrapper))
+        const side = group(radar(wrapper), 'inbound_side')
+        expect(side.findAll('label').map((l) => l.text().trim())).toEqual([
+          'Inbound traffic is on',
+          'the near side',
+          'the far side',
+          NOT_SET,
+        ])
+        expect(fieldOf(side, NOT_SET).element.checked).toBe(true)
+        expect(fieldOf(side, 'the near side').element.checked).toBe(false)
+        expect(fieldOf(side, 'the far side').element.checked).toBe(false)
+      })
+
+      it("choosing Don't know after a side sends it empty", async () => {
+        const { wrapper, api } = await open(mounting([CAMERA, AIMED]), { [SAVE]: puts(() => out([CAMERA, AIMED])) })
+        const side = () => group(radar(wrapper), 'inbound_side')
+        expect(fieldOf(side(), 'the near side').element.checked).toBe(true)
+        await pick(side(), NOT_SET)
+        await pause()
+        expect(sentRadar(api.sent).inbound_side).toBeNull()
+        expect(fieldOf(side(), NOT_SET).element.checked).toBe(true)
+        expect(fieldOf(side(), 'the near side').element.checked).toBe(false)
+      })
+
+      it("a side chosen and set back to Don't know leaves the form as loaded, and Save off", async () => {
+        const { wrapper, api } = await open(mounting([CAMERA, UNAIMED]), { [SAVE]: puts(() => out([CAMERA, UNAIMED])) })
+        await openStreet(radar(wrapper))
+        const side = () => group(radar(wrapper), 'inbound_side')
+        await pick(side(), 'the far side')
+        await pause()
+        expect(sentRadar(api.sent)).toMatchObject({ inbound_side: 'far' })
+        expect(buttonOf(wrapper, 'Save').attributes('disabled')).toBeUndefined()
+        await pick(side(), NOT_SET)
+        await pause()
+        expect(sentRadar(api.sent).inbound_side).toBeNull()
+        // a form changed and answered turns Save on, so Save off says the form is as loaded
+        expect(buttonOf(wrapper, 'Save').attributes('disabled')).toBeDefined()
+      })
+    })
+
+    it('a half-entered street draws no lanes and says what the answer says is missing', async () => {
+      const half = { ...UNAIMED, road_angle_deg: 20, lanes_inbound: 1, aim: aim({ lanes: [], street_missing: ['lane_width_m'] }) }
+      const { wrapper } = await open(mounting([CAMERA, half]))
+      const text = radar(wrapper).text()
+      expect(text).toContain(
+        "The street isn't drawn yet: it needs the width of one lane. Until it is, both directions are corrected by " +
+          'the angle into the road.',
+      )
+      expect(text).not.toContain("Add the street's lanes to see them here.")
+      expect(radar(wrapper).findAll('[data-band]')).toHaveLength(0)
+      wrapper.unmount()
+
+      const all = { ...half, aim: aim({ lanes: [], street_missing: ['lane_distance_m', 'lane_width_m', 'lanes', 'inbound_side'] }) }
+      const every = await open(mounting([CAMERA, all]))
+      expect(radar(every.wrapper).text()).toContain(
+        "The street isn't drawn yet: it needs the distance to the nearest traffic lane, the width of one lane, at " +
+          'least one lane, and which side inbound traffic is on.',
+      )
+    })
+
+    it('the direction lines say what the dry run says', async () => {
+      const two = aim({
+        inbound: direction({ stretch_m: null, seconds_at_30_mph: null }),
+        lanes: [
+          lane({ left_over_percent: 0.4 }),
+          lane({ centre_m: 6.18, left_over_percent: -0.3 }),
+          lane({ kind: 'outbound', centre_m: 9.69, left_over_percent: 0 }),
+        ],
+      })
+      const { wrapper } = await open(mounting([CAMERA, UNAIMED]), {
+        [SAVE]: puts(() => out([CAMERA, { ...AIMED, aim: two }])),
+      })
+      expect(radar(wrapper).text()).not.toContain('Inbound (coming toward the unit)')
+      await type(radar(wrapper), ANGLE, '20')
+      await pause()
+      const text = radar(wrapper).text()
+      expect(text).toContain(
+        'Inbound (coming toward the unit): 18.9°. The radar reads 5.4% low without the correction, which raises its ' +
+          'speeds by 5.7%.',
+      )
+      expect(text).not.toContain('A vehicle is in the beam for 47.2 ft') // no stretch inbound
+      expect(text).toContain(OUTBOUND_LINE)
+      expect(text).toContain('In the inbound lanes, nearest first, corrected speeds come out 0.4% high and 0.3% low.')
+      expect(text).not.toContain('In the outbound lanes') // one lane
+      expect(text).toContain('Every lane in a direction gets the same correction.')
+    })
+
+    it('a lane left over at 0.0 reads exact', async () => {
+      const two = aim({ lanes: [lane({ left_over_percent: 0 }), lane({ centre_m: 6.18, left_over_percent: -0.3 })] })
+      const { wrapper } = await open(mounting([CAMERA, { ...AIMED, aim: two }]))
+      expect(radar(wrapper).text()).toContain('In the inbound lanes, nearest first, corrected speeds come out exact and 0.3% low.')
+      expect(radar(wrapper).text()).toContain(INBOUND_LINE)
+    })
+
+    it('the steep note shows only when the answer says steep', async () => {
+      const steep =
+        "At this angle the radar's readings of one vehicle differ by up to 43%, and it sees each vehicle only briefly. " +
+        'Use the shallowest aim the site allows.'
+      const { wrapper } = await open(mounting([CAMERA, UNAIMED]), {
+        [SAVE]: puts((body) =>
+          out([
+            CAMERA,
+            {
+              ...AIMED,
+              road_angle_deg: body.sensors[1].road_angle_deg,
+              // the answer's own word on steep, whatever the angle
+              aim: aim({ steep: body.sensors[1].road_angle_deg === 30, spread_percent: 43 }),
+            },
+          ]),
+        ),
+      })
+      await type(radar(wrapper), ANGLE, '45')
+      await pause()
+      expect(radar(wrapper).text()).not.toContain('differ by up to')
+      await type(radar(wrapper), ANGLE, '30')
+      await pause()
+      expect(radar(wrapper).text()).toContain(steep)
+    })
+
+    it('a steep aim and a lane outside the beam each get a line by the field that leads to its note', async () => {
+      const warned = { ...AIMED, aim: aim({ steep: true, spread_percent: 43, outside: true, advice_angle_deg: 55 }) }
+      const { wrapper } = await open(mounting([CAMERA, warned]))
+      const own = radar(wrapper)
+      const links = own.findAll('a').filter((a) => a.text().includes('see the note below'))
+      expect(links.map((a) => a.text().trim())).toEqual([
+        'This angle is steep: see the note below.',
+        'A lane is outside the beam: see the note below.',
+      ])
+      const text = own.text()
+      expect(text.indexOf('If the aim is 5° off')).toBeLessThan(text.indexOf('This angle is steep'))
+      expect(text.indexOf('A lane is outside the beam')).toBeLessThan(text.indexOf('The street (optional)'))
+      for (const [link, words] of [
+        [links[0], 'differ by up to 43%'],
+        [links[1], 'A lane passes outside the strongest part of the beam.'],
+      ] as const) {
+        const note = own.find(`[id="${link.attributes('href')!.slice(1)}"]`)
+        expect(note.classes()).toContain('v-alert')
+        expect(note.text()).toContain(words)
+        await link.trigger('click')
+        expect(document.activeElement).toBe(note.element)
+      }
+    })
+
+    it('with nothing to warn about there is no such line', async () => {
+      const { wrapper } = await open(mounting([CAMERA, AIMED]))
+      expect(radar(wrapper).text()).not.toContain('see the note below')
+    })
+
+    it("a lane outside the beam shows the note with the answer's advice", async () => {
+      const lead =
+        'A lane passes outside the strongest part of the beam. Expect missed vehicles, small ones first, and fewer ' +
+        'readings for each. Speeds that are read are still right.'
+      const both = { outside: true, advice_angle_deg: 55, advice_distance_m: 2.95 }
+      const { wrapper } = await open(mounting([CAMERA, { ...AIMED, aim: aim(both) }]))
+      expect(radar(wrapper).text()).toContain(
+        `${lead} To bring every lane in, aim the unit 55° into the road, or set it 9.7 ft (2.95 m) from the nearest lane.`,
+      )
+      wrapper.unmount()
+      const angle = await open(mounting([CAMERA, { ...AIMED, aim: aim({ ...both, advice_distance_m: null }) }]))
+      expect(radar(angle.wrapper).text()).toContain(`${lead} To bring every lane in, aim the unit 55° into the road.`)
+      angle.wrapper.unmount()
+      const distance = await open(mounting([CAMERA, { ...AIMED, aim: aim({ ...both, advice_angle_deg: null }) }]))
+      expect(radar(distance.wrapper).text()).toContain(
+        `${lead} To bring every lane in, set the unit 9.7 ft (2.95 m) from the nearest lane.`,
+      )
+      distance.wrapper.unmount()
+      const inside = await open(mounting([CAMERA, AIMED]))
+      expect(radar(inside.wrapper).text()).not.toContain('A lane passes outside')
+    })
+
+    it('the note says so when no angle or distance brings the lanes in', async () => {
+      const none = aim({ outside: true, advice_angle_deg: null, advice_distance_m: null })
+      const { wrapper } = await open(mounting([CAMERA, { ...AIMED, aim: none }]))
+      expect(radar(wrapper).text()).toContain('No angle and no distance up to 30 m brings every lane in from here.')
+      expect(radar(wrapper).text()).not.toContain('To bring every lane in')
+    })
+
+    it('the 60 m note shows when the answer says the range is assumed', async () => {
+      const note = (metres: number) =>
+        `The radar hasn't reported its model, so the drawing and the lines above use the shorter range (${metres} m). ` +
+        'The angles already saved stay as they are.'
+      const assumed = { ...AIMED, correction: correction({ range_assumed: true }) }
+      const { wrapper } = await open(mounting([CAMERA, assumed]))
+      expect(radar(wrapper).text()).toContain(note(60))
+      wrapper.unmount()
+      const other = await open(mounting([CAMERA, { ...assumed, aim: aim({ range_m: 45 }) }])) // read, not written in
+      expect(radar(other.wrapper).text()).toContain(note(45))
+      other.wrapper.unmount()
+      const known = await open(mounting([CAMERA, AIMED]))
+      expect(radar(known.wrapper).text()).not.toContain("hasn't reported its model")
+    })
+
+    it('typing the angles sends cosine_typed and the two values', async () => {
+      const { wrapper, api } = await open(mounting([CAMERA, AIMED]), { [SAVE]: puts(() => out([CAMERA, AIMED])) })
+      expect(fieldOf(radar(wrapper), WORKED).element.checked).toBe(true)
+      expect(hasField(radar(wrapper), INBOUND_ANGLE)).toBe(false)
+      await pick(radar(wrapper), TYPED)
+      expect(radar(wrapper).text()).toContain('Coming toward the unit')
+      expect(radar(wrapper).text()).toContain('Going away from the unit')
+      await type(radar(wrapper), INBOUND_ANGLE, '20')
+      await type(radar(wrapper), OUTBOUND_ANGLE, '19,5')
+      await pause()
+      expect(sentRadar(api.sent)).toMatchObject({ cosine_typed: true, cosine_inbound_deg: 20, cosine_outbound_deg: 19.5 })
+    })
+
+    it('choosing to type starts from the pair a save would write', async () => {
+      const pair = { ...AIMED, cosine_inbound_deg: 0, cosine_outbound_deg: 0, correction: correction({ file_inbound_deg: 0, file_outbound_deg: 0 }) }
+      const { wrapper, api } = await open(mounting([CAMERA, pair]), { [SAVE]: puts(() => out([CAMERA, pair])) })
+      await pick(radar(wrapper), TYPED)
+      expect(fieldOf(radar(wrapper), INBOUND_ANGLE).element.value).toBe('18.9')
+      expect(fieldOf(radar(wrapper), OUTBOUND_ANGLE).element.value).toBe('18.6')
+      await pause()
+      expect(sentRadar(api.sent)).toMatchObject({ cosine_typed: true, cosine_inbound_deg: 18.9, cosine_outbound_deg: 18.6 })
+    })
+
+    it('going back to worked out sends the two as null', async () => {
+      const typed = { ...AIMED, cosine_typed: true, cosine_inbound_deg: 20, cosine_outbound_deg: 19.5 }
+      const { wrapper, api } = await open(mounting([CAMERA, typed]), { [SAVE]: puts(() => out([CAMERA, AIMED])) })
+      expect(fieldOf(radar(wrapper), TYPED).element.checked).toBe(true)
+      expect(fieldOf(radar(wrapper), INBOUND_ANGLE).element.value).toBe('20')
+      await pick(radar(wrapper), WORKED)
+      expect(hasField(radar(wrapper), INBOUND_ANGLE)).toBe(false)
+      await pause()
+      expect(sentRadar(api.sent)).toMatchObject({ cosine_typed: false, cosine_inbound_deg: null, cosine_outbound_deg: null })
+    })
+
+    it('while the angles are typed the direction lines give no percentages', async () => {
+      const typed = { ...AIMED, cosine_typed: true, cosine_inbound_deg: 20, cosine_outbound_deg: 19.5 }
+      const { wrapper } = await open(mounting([CAMERA, typed]))
+      const text = radar(wrapper).text()
+      expect(text).toContain(
+        'Inbound (coming toward the unit): a vehicle is in the beam for 47.2 ft (14.40 m), about 1.1 seconds at 30 mph.',
+      )
+      expect(text).toContain(
+        'Outbound (going away from it): a vehicle is in the beam for 61.4 ft (18.72 m), about 1.4 seconds at 30 mph.',
+      )
+      expect(text).toContain('Worked out from the angle, they would be 18.9° inbound and 18.6° outbound.')
+      expect(text).toContain('Every lane in a direction gets the same correction.')
+      expect(text).not.toContain('reads 5.4% low')
+      expect(text).not.toContain('Inbound (coming toward the unit): 18.9°')
+      wrapper.unmount()
+
+      const alone = { ...typed, aim: aim({ inbound: direction({ stretch_m: null, seconds_at_30_mph: null }) }) }
+      const other = await open(mounting([CAMERA, alone]))
+      expect(radar(other.wrapper).text()).toContain(
+        'Outbound (going away from the unit): a vehicle is in the beam for 61.4 ft (18.72 m), about 1.4 seconds at 30 mph.',
+      )
+      expect(radar(other.wrapper).text()).not.toContain('Inbound (coming toward the unit)')
+    })
+
+    describe('what changed, and when', () => {
+      function marked(root: DOMWrapper<Element> | VueWrapper) {
+        return root.findAll('.tm-mark--on').map((mark) => mark.text())
+      }
+
+      it('the numbers in each direction line, and in the 5° line, are bold', async () => {
+        const { wrapper } = await open(mounting([CAMERA, AIMED]))
+        const bold = radar(wrapper).findAll('.font-weight-bold').map((b) => b.text())
+        for (const number of ['3%', '18.9°', '5.4%', '5.7%', '47.2 ft (14.40 m)', '1.1', '18.6°', '5.2%', '5.5%']) {
+          expect(bold, number).toContain(number)
+        }
+        expect(radar(wrapper).text()).toContain(INBOUND_LINE) // the words read as before
+      })
+
+      it('after an answer, a number that changed is marked for a moment', async () => {
+        const turned = aim({ inbound: direction({ angle_deg: 20.1 }) })
+        const { wrapper } = await open(mounting([CAMERA, AIMED]), {
+          [SAVE]: puts(() => out([CAMERA, { ...AIMED, road_angle_deg: 21, aim: turned }])),
+        })
+        expect(marked(radar(wrapper))).toEqual([]) // the load marks nothing
+        await type(radar(wrapper), ANGLE, '21')
+        await pause()
+        expect(marked(radar(wrapper))).toEqual(['20.1°'])
+        await vi.advanceTimersByTimeAsync(2999) // long enough to scroll to it on a phone
+        expect(marked(radar(wrapper))).toEqual(['20.1°'])
+        await vi.advanceTimersByTimeAsync(1)
+        expect(marked(radar(wrapper))).toEqual([])
+      })
+
+      it('a line that is new is marked whole, above Save too', async () => {
+        const changing = { ...AIMED, road_angle_deg: 25, correction: correction({ would_change: true, inbound_change_percent: 5.7, outbound_change_percent: 5.5 }) }
+        const { wrapper } = await open(mounting([CAMERA, AIMED]), { [SAVE]: puts(() => out([CAMERA, changing])) })
+        await type(radar(wrapper), ANGLE, '25')
+        await pause()
+        expect(marked(wrapper.find('[data-save-lines]'))).toEqual([lineAboveSave(wrapper)])
+        await vi.advanceTimersByTimeAsync(3000)
+        expect(marked(wrapper)).toEqual([])
+      })
+
+      it('the load after a save marks nothing, though its numbers differ', async () => {
+        const changing = { ...AIMED, road_angle_deg: 25, correction: correction({ would_change: true, inbound_change_percent: 5.7, outbound_change_percent: 5.5 }) }
+        const reloaded = { ...AIMED, road_angle_deg: 25, aim: aim({ inbound: direction({ angle_deg: 20.1 }) }) }
+        let gets = 0
+        const { wrapper } = await open(mounting([CAMERA, AIMED]), {
+          [MOUNTING]: () => {
+            gets += 1
+            return json(200, mounting([CAMERA, gets === 1 ? AIMED : reloaded]))
+          },
+          [SAVE]: puts(() => out([CAMERA, changing]), () => out([CAMERA, changing], { saved: true, radar_answered: true })),
+        })
+        await type(radar(wrapper), ANGLE, '25')
+        await pause()
+        await vi.advanceTimersByTimeAsync(3000)
+        await press(wrapper, 'Save')
+        expect(radar(wrapper).text()).toContain('Inbound (coming toward the unit): 20.1°')
+        expect(marked(wrapper)).toEqual([])
+      })
+
+      it('the page says it works the numbers out after each change, and when it is working', async () => {
+        const STANDING = 'The numbers below are worked out again after each change.'
+        const { wrapper } = await open(mounting([CAMERA, AIMED]), { [SAVE]: puts(() => out([CAMERA, AIMED])) })
+        expect(radar(wrapper).text()).toContain(STANDING)
+        await fieldOf(radar(wrapper), ANGLE).setValue('21')
+        await flushPromises()
+        expect(radar(wrapper).text()).toContain('Working it out…')
+        expect(radar(wrapper).text()).not.toContain(STANDING)
+        await pause()
+        expect(radar(wrapper).text()).not.toContain('Working it out…')
+        expect(radar(wrapper).text()).toContain(STANDING)
+        wrapper.unmount()
+
+        const bare = await open(mounting([CAMERA, UNAIMED])) // no angle: no numbers below
+        expect(radar(bare.wrapper).text()).not.toContain(STANDING)
+      })
+
+      it('while the angles are typed, a line says that what they do to speeds is shown above Save', async () => {
+        const TYPED_LINE = 'What the typed angles do to speeds is shown just above Save.'
+        const { wrapper } = await open(mounting([CAMERA, AIMED]), { [SAVE]: puts(() => out([CAMERA, AIMED])) })
+        expect(radar(wrapper).text()).not.toContain(TYPED_LINE)
+        await pick(radar(wrapper), TYPED)
+        expect(radar(wrapper).text()).toContain(TYPED_LINE)
+      })
+    })
+
+    describe('above Save', () => {
+      async function changedTo(change: Partial<Correction>) {
+        const opened = await open(mounting([CAMERA, AIMED]), {
+          [SAVE]: puts(() => out([CAMERA, { ...AIMED, road_angle_deg: 25, correction: correction({ would_change: true, ...change }) }])),
+        })
+        await type(radar(opened.wrapper), ANGLE, '25')
+        await pause()
+        return opened
+      }
+
+      it('the sentence above Save says what saving does, for each radar whose angles change', async () => {
+        const { wrapper } = await changedTo({ inbound_change_percent: 5.7, outbound_change_percent: 5.5 })
+        expect(lineAboveSave(wrapper)).toBe(
+          `${RADAR_NAME}: Saving raises inbound speeds by 5.7% and outbound speeds by 5.5%, from now on.`,
+        )
+        expect(radar(wrapper).text()).not.toContain('Saving raises') // above Save, not in the section
+        expect(buttonOf(wrapper, 'Save').attributes('disabled')).toBeUndefined()
+        wrapper.unmount()
+        const mixed = await changedTo({ inbound_change_percent: 5.7, outbound_change_percent: -2 })
+        expect(lineAboveSave(mixed.wrapper)).toBe(
+          `${RADAR_NAME}: Saving raises inbound speeds by 5.7% and lowers outbound speeds by 2.0%, from now on.`,
+        )
+      })
+
+      it('it says lowers when the change is negative', async () => {
+        const { wrapper } = await changedTo({ inbound_change_percent: -3.1, outbound_change_percent: -2.9 })
+        expect(lineAboveSave(wrapper)).toBe(
+          `${RADAR_NAME}: Saving lowers inbound speeds by 3.1% and outbound speeds by 2.9%, from now on.`,
+        )
+      })
+
+      it('a direction that does not change says so', async () => {
+        const first = await changedTo({ inbound_change_percent: 5.7, outbound_change_percent: 0 })
+        expect(lineAboveSave(first.wrapper)).toBe(
+          `${RADAR_NAME}: Saving raises inbound speeds by 5.7%, from now on. Outbound speeds don't change.`,
+        )
+        first.wrapper.unmount()
+        const second = await changedTo({ inbound_change_percent: -0, outbound_change_percent: -5.5 })
+        expect(lineAboveSave(second.wrapper)).toBe(
+          `${RADAR_NAME}: Saving lowers outbound speeds by 5.5%, from now on. Inbound speeds don't change.`,
+        )
+        second.wrapper.unmount()
+        const neither = await changedTo({ inbound_change_percent: 0, outbound_change_percent: -0 })
+        expect(lineAboveSave(neither.wrapper)).toBe(
+          `${RADAR_NAME}: Saving changes the radar's angles a little. Speeds change by less than 0.1%.`,
+        )
+      })
+
+      it('no sentence when no angle changes', async () => {
+        const { wrapper } = await changedTo({ would_change: false, inbound_change_percent: 5.7 })
+        expect(lineAboveSave(wrapper)).toBe('')
+        expect(wrapper.text()).not.toContain('Saving raises')
+      })
+
+      it("Save is on, with the sentence, for a form nobody touched when a save would change the radar's angles", async () => {
+        const handEdited = { ...AIMED, correction: correction({ would_change: true, inbound_change_percent: 5.7, outbound_change_percent: 5.5 }) }
+        const { wrapper, api } = await open(mounting([CAMERA, handEdited]), {
+          [SAVE]: puts(() => out([CAMERA, AIMED], { saved: true })),
+        })
+        expect(lineAboveSave(wrapper)).toBe(
+          `${RADAR_NAME}: The radar isn't set to the correction these values give. Saving raises inbound speeds by ` +
+            '5.7% and outbound speeds by 5.5%, from now on.',
+        )
+        expect(buttonOf(wrapper, 'Save').attributes('disabled')).toBeUndefined()
+        await press(wrapper, 'Save')
+        expect(saves(api.sent)).toHaveLength(1)
+        expect(dryRuns(api.sent)).toHaveLength(0)
+      })
+    })
+
+    describe('what the radar reports', () => {
+      it('the read-back shows what the radar reports', async () => {
+        const { wrapper } = await open(mounting([CAMERA, AIMED]))
+        const text = radar(wrapper).text()
+        expect(text).toContain('In force on the radar: 18.9° inbound, 18.6° outbound.')
+        expect(text).toContain('OPS243-A, firmware 1.2.1. Slowest speed reported: 5 mph. Signal threshold: 20.')
+        expect(radar(wrapper).findAll('button').some((b) => b.text().trim() === 'Check again')).toBe(false)
+        wrapper.unmount()
+
+        const one = { ...IN_FORCE, cosine_outbound_deg: null, firmware_version: null, magnitude_min: null }
+        const half = await open(mounting([CAMERA, { ...AIMED, correction: correction({ in_force: one, differs: null }) }]))
+        const said = radar(half.wrapper).text()
+        expect(said).toContain("In force on the radar: 18.9° inbound. It didn't report the outbound angle.")
+        expect(said).toContain('OPS243-A. Slowest speed reported: 5 mph.')
+        expect(said).not.toContain('Signal threshold')
+      })
+
+      it('a radar whose angles differ shows the note', async () => {
+        const zero = { ...IN_FORCE, cosine_inbound_deg: 0, cosine_outbound_deg: 0 }
+        const { wrapper } = await open(mounting([CAMERA, { ...AIMED, correction: correction({ in_force: zero, differs: true }) }]))
+        const text = radar(wrapper).text()
+        expect(text).toContain(
+          'The radar reports 0.0° inbound and 0.0° outbound, not the angles saved. It takes them about 10 seconds ' +
+            'after a change. If this still shows after a minute, reboot the device on the Device page: the radar ' +
+            'is set up again when it starts.',
+        )
+        expect(text).not.toContain('In force on the radar')
+        expect(text).toContain('OPS243-A, firmware 1.2.1.')
+        buttonOf(radar(wrapper), 'Check again')
+        wrapper.unmount()
+
+        const one = { ...zero, cosine_outbound_deg: null }
+        const half = await open(mounting([CAMERA, { ...AIMED, correction: correction({ in_force: one, differs: true }) }]))
+        expect(radar(half.wrapper).text()).toContain(
+          'The radar reports 0.0° inbound and no outbound angle, not the angles saved.',
+        )
+      })
+
+      // Why the note doesn't say to save again: the file already holds the pair, so a form nobody touched has nothing
+      // to save, and Check again only reads what the radar last reported
+      it('Save stays off while the radar differs from a form nobody touched', async () => {
+        const zero = { ...IN_FORCE, cosine_inbound_deg: 0, cosine_outbound_deg: 0 }
+        const behind = { ...AIMED, correction: correction({ in_force: zero, differs: true }) }
+        const { wrapper, api } = await open(mounting([CAMERA, behind]), { [SAVE]: puts(() => out([CAMERA, behind])) })
+        expect(buttonOf(wrapper, 'Save').attributes('disabled')).toBeDefined()
+        await press(radar(wrapper), 'Check again')
+        expect(dryRuns(api.sent)).toHaveLength(1)
+        expect(radar(wrapper).text()).toContain('not the angles saved')
+        expect(buttonOf(wrapper, 'Save').attributes('disabled')).toBeDefined()
+      })
+
+      it('a radar that reported no angles says so', async () => {
+        const silent = { ...IN_FORCE, cosine_inbound_deg: null, cosine_outbound_deg: null }
+        const { wrapper } = await open(mounting([CAMERA, { ...AIMED, correction: correction({ in_force: silent, differs: null }) }]))
+        const text = radar(wrapper).text()
+        expect(text).toContain("The radar didn't report its angles. Its firmware may be older than the speed correction.")
+        expect(text).not.toContain('In force on the radar')
+        expect(text).toContain('OPS243-A, firmware 1.2.1.')
+      })
+
+      it('a radar that has not answered says so', async () => {
+        const { wrapper } = await open(mounting([CAMERA, UNAIMED]))
+        expect(radar(wrapper).text()).toContain("The radar hasn't answered yet.")
+        buttonOf(radar(wrapper), 'Check again')
+      })
+
+      it('Check again is off while a save is on its way', async () => {
+        let answer: (response: Response) => void = () => {}
+        const { wrapper } = await open(mounting([CAMERA, UNAIMED]), {
+          [SAVE]: puts(
+            () => out([CAMERA, UNAIMED]),
+            () => new Promise<Response>((resolve) => (answer = resolve)),
+          ),
+        })
+        expect(buttonOf(radar(wrapper), 'Check again').attributes('disabled')).toBeUndefined()
+        await type(radar(wrapper), ANGLE, '20')
+        await pause()
+        await press(wrapper, 'Save')
+        expect(buttonOf(radar(wrapper), 'Check again').attributes('disabled')).toBeDefined()
+        answer(json(200, out([CAMERA, UNAIMED], { saved: true })))
+        await flushPromises()
+      })
+
+      it('Check again sends a dry run and keeps what was typed', async () => {
+        const { wrapper, api } = await open(mounting([CAMERA, UNAIMED]), {
+          [SAVE]: puts((body) => out([CAMERA, { ...AIMED, road_angle_deg: body.sensors[1].road_angle_deg }])),
+        })
+        await type(radar(wrapper), ANGLE, '25')
+        await press(radar(wrapper), 'Check again') // inside the pause: it goes now
+        expect(dryRuns(api.sent)).toHaveLength(1)
+        expect(sentRadar(api.sent)).toMatchObject({ road_angle_deg: 25 })
+        expect(radar(wrapper).text()).toContain('In force on the radar: 18.9° inbound, 18.6° outbound.')
+        expect(fieldOf(radar(wrapper), ANGLE).element.value).toBe('25')
+        await pause()
+        expect(dryRuns(api.sent)).toHaveLength(1) // nothing more after the pause
+        expect(api.sent.filter((r) => r.method === 'GET' && r.path.endsWith('/mounting'))).toHaveLength(1) // not loaded again
+      })
+    })
+
+    describe('after a save', () => {
+      // The angle is changed, the save waits for the radar and gives up, and the page loads the mounting again with
+      // the radar still on its old angles
+      async function savedUnconfirmed(checked: Partial<Correction>, saved: Partial<MountingOut> = {}) {
+        const changing = { ...AIMED, road_angle_deg: 25, correction: correction({ would_change: true, inbound_change_percent: 5.7, outbound_change_percent: 5.5 }) }
+        const behind = { ...AIMED, road_angle_deg: 25, correction: correction({ differs: true, in_force: { ...IN_FORCE, cosine_inbound_deg: 0, cosine_outbound_deg: 0 } }) }
+        let gets = 0
+        let runs = 0
+        const opened = await open(mounting([CAMERA, AIMED]), {
+          [MOUNTING]: () => {
+            gets += 1
+            return json(200, mounting([CAMERA, gets === 1 ? AIMED : behind]))
+          },
+          [SAVE]: puts(
+            () => {
+              runs += 1
+              return out([CAMERA, runs === 1 ? changing : { ...behind, correction: correction(checked) }])
+            },
+            () => out([CAMERA, changing], { saved: true, radar_answered: false, ...saved }),
+          ),
+        })
+        await type(radar(opened.wrapper), ANGLE, '25')
+        await pause()
+        await press(opened.wrapper, 'Save')
+        return opened
+      }
+
+      function resultText(wrapper: VueWrapper) {
+        return wrapper.find('[role="status"]').text()
+      }
+
+      it('while a save waits for the radar, a line beside Save says so', async () => {
+        let answer!: () => void
+        const held = new Promise<Response>((done) => {
+          answer = () => done(json(200, out([CAMERA, AIMED], { saved: true, radar_answered: true })))
+        })
+        const changing = { ...AIMED, road_angle_deg: 25, correction: correction({ would_change: true, inbound_change_percent: 5.7, outbound_change_percent: 5.5 }) }
+        const { wrapper } = await open(mounting([CAMERA, AIMED]), {
+          [SAVE]: puts(() => out([CAMERA, changing]), () => held),
+        })
+        await type(radar(wrapper), ANGLE, '25')
+        await pause()
+        await buttonOf(wrapper, 'Save').trigger('click')
+        await flushPromises()
+        const waiting = wrapper.find('[data-waiting]')
+        expect(waiting.text()).toBe('Waiting for the radar to confirm the new angles…')
+        expect(waiting.attributes('role')).toBe('status')
+        answer()
+        await flushPromises()
+        expect(wrapper.find('[data-waiting]').exists()).toBe(false)
+      })
+
+      it('with two radars changing it says radars, and a save that changes none says nothing', async () => {
+        const second = { ...AIMED, sensor_name: 'TM_RADAR_SERIAL_PORT_01' }
+        const changing = (radarSensor: SensorMounting) => ({
+          ...radarSensor,
+          road_angle_deg: 25,
+          correction: correction({ would_change: true, inbound_change_percent: 5.7, outbound_change_percent: 5.5 }),
+        })
+        let answer!: () => void
+        const held = () =>
+          new Promise<Response>((done) => {
+            answer = () => done(json(200, out([CAMERA, AIMED, second], { saved: true })))
+          })
+        const both = await open(mounting([CAMERA, AIMED, second]), {
+          [SAVE]: puts(() => out([CAMERA, changing(AIMED), changing(second)]), held),
+        })
+        await type(radar(both.wrapper), ANGLE, '25')
+        await pause()
+        await buttonOf(both.wrapper, 'Save').trigger('click')
+        await flushPromises()
+        expect(both.wrapper.find('[data-waiting]').text()).toBe('Waiting for the radars to confirm the new angles…')
+        answer()
+        await flushPromises()
+        both.wrapper.unmount()
+
+        const none = await open(mounting([CAMERA, AIMED]), { [SAVE]: puts(() => out([CAMERA, AIMED]), held) })
+        await type(section(none.wrapper, 'picam_h265'), HEIGHT, '13')
+        await pause()
+        await buttonOf(none.wrapper, 'Save').trigger('click')
+        await flushPromises()
+        expect(none.wrapper.find('[data-waiting]').exists()).toBe(false)
+        answer()
+        await flushPromises()
+      })
+
+      it('a save the radar has not confirmed says so and still counts as saved', async () => {
+        const { wrapper, api } = await savedUnconfirmed({})
+        expect(resultText(wrapper)).toBe(NOT_CONFIRMED)
+        expect(api.sent.filter((r) => r.method === 'GET' && r.path.endsWith('/mounting'))).toHaveLength(2)
+        expect(radar(wrapper).text()).toContain('The radar reports 0.0° inbound and 0.0° outbound')
+        expect(buttonOf(wrapper.find('[data-result]'), 'Check again').exists()).toBe(true)
+        await press(wrapper.find('[data-result]'), 'Check again')
+        expect(dryRuns(api.sent)).toHaveLength(2)
+        expect(resultText(wrapper)).toBe(CONFIRMED)
+        expect(wrapper.find('[data-result]').findAll('button')).toHaveLength(0)
+        expect(fieldOf(radar(wrapper), ANGLE).element.value).toBe('25')
+      })
+
+      it("a Check again answer that still differs keeps the sentence", async () => {
+        const { wrapper } = await savedUnconfirmed({
+          differs: true,
+          in_force: { ...IN_FORCE, cosine_inbound_deg: 0, cosine_outbound_deg: 0 },
+        })
+        await press(radar(wrapper), 'Check again')
+        expect(resultText(wrapper)).toBe(NOT_CONFIRMED)
+      })
+
+      it('a radar that reports no angles ends the wait with Saved. alone', async () => {
+        const { wrapper } = await savedUnconfirmed({
+          differs: null,
+          in_force: { ...IN_FORCE, cosine_inbound_deg: null, cosine_outbound_deg: null },
+        })
+        await press(wrapper.find('[data-result]'), 'Check again')
+        expect(resultText(wrapper)).toBe('Saved.')
+        expect(radar(wrapper).text()).toContain("The radar didn't report its angles.")
+      })
+
+      it('only a Check again answer can confirm: a change clears the result', async () => {
+        const { wrapper } = await savedUnconfirmed({})
+        await type(radar(wrapper), ANGLE, '26')
+        await pause()
+        expect(wrapper.find('[role="status"]').exists()).toBe(false)
+        expect(wrapper.text()).not.toContain(CONFIRMED)
+      })
+
+      // The dry run before the save named no radar whose angles would change, yet the save waited for one and gave up
+      // (the radar reported its model in between, say): Check again then reads every radar on the page
+      it('a save that named no radar is confirmed only by an answer from every radar', async () => {
+        const behind = { ...AIMED, correction: correction({ differs: true, in_force: { ...IN_FORCE, cosine_inbound_deg: 0, cosine_outbound_deg: 0 } }) }
+        let runs = 0
+        const { wrapper } = await open(mounting([CAMERA, AIMED]), {
+          [SAVE]: puts(
+            () => {
+              runs += 1
+              return out([CAMERA, runs === 2 ? behind : AIMED])
+            },
+            () => out([CAMERA, AIMED], { saved: true, radar_answered: false }),
+          ),
+        })
+        await type(section(wrapper, 'picam_h265'), HEIGHT, '13')
+        await pause()
+        expect(lineAboveSave(wrapper)).toBe('') // no radar's angles would change
+        await press(wrapper, 'Save')
+        expect(resultText(wrapper)).toBe(NOT_CONFIRMED)
+        await press(wrapper.find('[data-result]'), 'Check again')
+        expect(resultText(wrapper)).toBe(NOT_CONFIRMED) // the radar still differs
+        await press(wrapper.find('[data-result]'), 'Check again')
+        expect(resultText(wrapper)).toBe(CONFIRMED)
+      })
+
+      it('a save made with an assumed range says the angles may change', async () => {
+        const assumed = {
+          ...AIMED,
+          road_angle_deg: 25,
+          correction: correction({ would_change: true, range_assumed: true, inbound_change_percent: 5.7, outbound_change_percent: 5.5 }),
+        }
+        const { wrapper } = await savedUnconfirmed({}, {
+          sensors: [CAMERA, assumed],
+          new_deployments: [{ sensor_type: 'radars', sensor_name: RADAR_NAME }],
+          reloaded: true,
+        })
+        expect(resultText(wrapper)).toBe(
+          `Saved. A new deployment started for ${RADAR_NAME}. The radar hasn't confirmed the new angles yet. That ` +
+            'takes about 10 seconds, and longer with more than one radar. Press Check again in a few seconds. The ' +
+            'angles were worked out for the shorter range (60 m). If they change once the radar reports its model, ' +
+            'this page shows a change to save.',
+        )
+      })
+
+      it('typed angles get no range sentence', async () => {
+        const typed = { ...AIMED, cosine_typed: true, cosine_inbound_deg: 20, cosine_outbound_deg: 19.5 }
+        const answer = { ...typed, correction: correction({ would_change: true, range_assumed: true, inbound_change_percent: 1, outbound_change_percent: 1 }) }
+        const { wrapper } = await open(mounting([CAMERA, typed]), {
+          [SAVE]: puts(() => out([CAMERA, answer]), () => out([CAMERA, answer], { saved: true, radar_answered: true })),
+        })
+        await type(radar(wrapper), INBOUND_ANGLE, '21')
+        await pause()
+        await press(wrapper, 'Save')
+        expect(wrapper.find('[role="status"]').text()).toBe('Saved.')
+      })
+    })
+
+    it("picking a usual mount fills every radar's angle", async () => {
+      const second = { ...UNAIMED, sensor_name: 'TM_RADAR_SERIAL_PORT_01', camera: null, deployment_id: null }
+      const following = { ...RADAR, ...NO_AIM }
+      const { wrapper, api } = await open(mounting([BARE, following, second]), {
+        [SAVE]: puts(() => out([CAMERA, following, second])),
+      })
+      await pick(wrapper, 'Tripod beside the road')
+      expect(fieldOf(radar(wrapper), ANGLE).element.value).toBe('45')
+      expect(fieldOf(radar(wrapper, 'TM_RADAR_SERIAL_PORT_01'), ANGLE).element.value).toBe('45')
+      await pick(wrapper, 'Pole or sign post')
+      await pause()
+      expect(sentRadar(api.sent, -1, 1)).toMatchObject({ same_as_camera: true, road_angle_deg: 30 })
+      expect(sentRadar(api.sent, -1, 2)).toMatchObject({ road_angle_deg: 30 })
+      await pick(wrapper, 'My own measurements')
+      expect(fieldOf(radar(wrapper), ANGLE).element.value).toBe('30')
+    })
+
+    it('the window mount fills none', async () => {
+      const { wrapper, api } = await open(mounting([CAMERA, AIMED]), { [SAVE]: puts(() => out([CAMERA, AIMED])) })
+      await pick(wrapper, 'Upstairs window over an intersection')
+      expect(fieldOf(radar(wrapper), ANGLE).element.value).toBe('20')
+      await pause()
+      expect(sentRadar(api.sent)).toMatchObject({ road_angle_deg: 20 })
+    })
+
+    describe('from last time', () => {
+      const FOUR = { pitch_deg: 20, height_m: 2.13, view_distance_m: 5.85, measured: 'pitch' as const, mount: null }
+      const LAST_AIM = {
+        road_angle_deg: 30,
+        ...STREET,
+        intersection: true,
+        cosine_typed: false,
+        cosine_inbound_deg: 27.5,
+        cosine_outbound_deg: 27.1,
+      }
+
+      it('Use these values fills the angle and the street', async () => {
+        const previous = { ...FOUR, ...LAST_AIM }
+        const { wrapper, api } = await open(mounting([CAMERA, { ...UNAIMED, previous }]), {
+          [SAVE]: puts(() => out([CAMERA, AIMED])),
+        })
+        expect(radar(wrapper).text()).toContain(
+          "From last time: 7.0 ft up, tilted 20°, 30° into the road, the street's facts, at an intersection",
+        )
+        expect(hasField(radar(wrapper), LANE_WIDTH)).toBe(false)
+        await press(radar(wrapper), 'Use these values')
+        expect(fieldOf(radar(wrapper), ANGLE).element.value).toBe('30')
+        expect(fieldOf(radar(wrapper), LANE_WIDTH).element.value).toBe('11.5')
+        expect(fieldOf(group(radar(wrapper), 'lanes_inbound'), '1').element.checked).toBe(true)
+        expect(fieldOf(radar(wrapper), 'the near side').element.checked).toBe(true)
+        expect(fieldOf(radar(wrapper), WORKED).element.checked).toBe(true)
+        await pause()
+        expect(sentRadar(api.sent)).toEqual({
+          sensor_type: 'radars',
+          sensor_name: RADAR_NAME,
+          heading_deg: 90,
+          height_m: 2.13,
+          pitch_deg: 20,
+          view_distance_m: null,
+          measured: 'pitch',
+          mount: null,
+          same_as_camera: false,
+          road_angle_deg: 30,
+          ...STREET,
+          intersection: true,
+          cosine_typed: false,
+          cosine_inbound_deg: null, // worked out again, for the range the radar reports now
+          cosine_outbound_deg: null,
+        })
+      })
+
+      it("it chooses typed angles only when last time's were typed", async () => {
+        const previous = { ...FOUR, ...LAST_AIM, cosine_typed: true, cosine_inbound_deg: 18.9, cosine_outbound_deg: 18.6 }
+        const { wrapper, api } = await open(mounting([CAMERA, { ...UNAIMED, previous }]), {
+          [SAVE]: puts(() => out([CAMERA, AIMED])),
+        })
+        expect(radar(wrapper).text()).toContain(
+          "at an intersection, its typed angles: 18.9° inbound (coming toward the unit) and 18.6° outbound (going away)",
+        )
+        await press(radar(wrapper), 'Use these values')
+        expect(fieldOf(radar(wrapper), TYPED).element.checked).toBe(true)
+        expect(fieldOf(radar(wrapper), INBOUND_ANGLE).element.value).toBe('18.9')
+        await pause()
+        expect(sentRadar(api.sent)).toMatchObject({ cosine_typed: true, cosine_inbound_deg: 18.9, cosine_outbound_deg: 18.6 })
+        wrapper.unmount()
+
+        const typedNow = { ...UNAIMED, cosine_typed: true, cosine_inbound_deg: 20, cosine_outbound_deg: 19.5, previous: { ...FOUR, ...LAST_AIM } }
+        const other = await open(mounting([CAMERA, typedNow]), { [SAVE]: puts(() => out([CAMERA, AIMED])) })
+        await press(radar(other.wrapper), 'Use these values')
+        expect(fieldOf(radar(other.wrapper), WORKED).element.checked).toBe(true)
+        await pause()
+        expect(sentRadar(other.api.sent)).toMatchObject({ cosine_typed: false, cosine_inbound_deg: null, cosine_outbound_deg: null })
+      })
+
+      it("on a camera it fills its following radar's aim too", async () => {
+        const cameraFour = { pitch_deg: 15, height_m: 3.66, view_distance_m: 13.66, measured: 'pitch' as const, mount: 'pole' }
+        const camera = { ...BARE, previous: { ...cameraFour, ...NO_AIM } }
+        const following = { ...RADAR, ...NO_AIM, previous: { ...cameraFour, ...LAST_AIM } }
+        const { wrapper, api } = await open(mounting([camera, following]), {
+          [SAVE]: puts(() => out([CAMERA, following])),
+        })
+        const cameraSection = section(wrapper, 'picam_h265')
+        expect(cameraSection.text()).toContain('From last time: 12.0 ft up, tilted 15°, pole or sign post')
+        expect(cameraSection.text()).toContain(
+          `Also ${RADAR_NAME}'s aim: 30° into the road, the street's facts, at an intersection.`,
+        )
+        // the radar's own notice offers its aim alone, since its four are its camera's
+        expect(radar(wrapper).text()).toContain("From last time: 30° into the road, the street's facts, at an intersection")
+        await press(cameraSection, 'Use these values')
+        expect(fieldOf(radar(wrapper), SAME).element.checked).toBe(true)
+        expect(fieldOf(radar(wrapper), ANGLE).element.value).toBe('30')
+        await pause()
+        expect(sentRadar(api.sent)).toEqual({
+          sensor_type: 'radars',
+          sensor_name: RADAR_NAME,
+          same_as_camera: true,
+          road_angle_deg: 30,
+          ...STREET,
+          intersection: true,
+          cosine_typed: false,
+          cosine_inbound_deg: null,
+          cosine_outbound_deg: null,
+        })
+        wrapper.unmount()
+
+        const again = await open(mounting([camera, following]), { [SAVE]: puts(() => out([CAMERA, following])) })
+        await press(radar(again.wrapper), 'Use these values')
+        expect(fieldOf(radar(again.wrapper), SAME).element.checked).toBe(true) // its four are its camera's
+        expect(fieldOf(radar(again.wrapper), ANGLE).element.value).toBe('30')
+      })
+
+      const TICK = 'This view takes in an intersection'
+      // A served camera's row after a move, when its height and tilt were never entered: its radar's save stored the
+      // tick on it, and nothing else
+      const TICK_ONLY = { pitch_deg: null, height_m: null, view_distance_m: null, measured: null, mount: null, ...NO_AIM, intersection: true }
+
+      it("a camera no radar serves names last time's tick, and Use these values ticks its box", async () => {
+        const cameraFour = { pitch_deg: 15, height_m: 3.66, view_distance_m: 13.66, measured: 'pitch' as const, mount: 'pole' }
+        const camera = { ...BARE, previous: { ...cameraFour, ...NO_AIM, intersection: true } }
+        const { wrapper, api } = await open(mounting([camera]), { [SAVE]: puts(() => out([CAMERA])) })
+        const own = () => section(wrapper, 'picam_h265')
+        expect(own().text()).toContain('From last time: 12.0 ft up, tilted 15°, pole or sign post, at an intersection')
+        expect(fieldOf(own(), TICK).element.checked).toBe(false)
+        await press(own(), 'Use these values')
+        expect(fieldOf(own(), TICK).element.checked).toBe(true)
+        await pause()
+        expect((dryRuns(api.sent).at(-1)!.body as MountingIn).sensors[0]).toMatchObject({ height_m: 3.66, intersection: true })
+      })
+
+      it("a camera whose last values hold only its radar's tick shows no notice", async () => {
+        const served = { ...BARE, radar: RADAR_NAME, previous: TICK_ONLY }
+        const { wrapper } = await open(mounting([served, AIMED]))
+        const camera = section(wrapper, 'picam_h265')
+        expect(camera.text()).not.toContain('From last time')
+        expect(camera.findAll('button').some((b) => b.text().trim() === 'Use these values')).toBe(false)
+      })
+
+      it('after a move back, a camera its ticked radar serves never shows an empty notice', async () => {
+        const cameraFour = { pitch_deg: 15, height_m: 3.66, view_distance_m: 13.66, measured: 'pitch' as const, mount: 'pole' }
+        // as the unit had them: nothing but the tick, or its height and tilt with the tick
+        for (const previous of [TICK_ONLY, { ...cameraFour, ...NO_AIM, intersection: true }]) {
+          const served = { ...BARE, radar: RADAR_NAME, previous }
+          const following = { ...RADAR, ...NO_AIM, intersection: true, previous: { ...TICK_ONLY, ...LAST_AIM } }
+          const { wrapper } = await open(mounting([served, following]))
+          // each notice's own line, before any line about the radar that follows the camera
+          const notices = section(wrapper, 'picam_h265')
+            .findAll('.v-alert')
+            .map((alert) => alert.findAll('p')[0].text())
+          for (const notice of notices) expect(notice).not.toMatch(/^From last time:\s*$/)
+          if (previous === TICK_ONLY) expect(notices).toEqual([])
+          else expect(notices[0]).toContain('From last time: 12.0 ft up, tilted 15°, pole or sign post')
+          for (const notice of notices) expect(notice).not.toContain('at an intersection')
+          wrapper.unmount()
+        }
+      })
+
+      it("its following radar's own notice still offers the aim", async () => {
+        const served = { ...BARE, radar: RADAR_NAME, previous: TICK_ONLY }
+        const following = { ...RADAR, ...NO_AIM, previous: { ...TICK_ONLY, ...LAST_AIM } }
+        const { wrapper, api } = await open(mounting([served, following]), {
+          [SAVE]: puts(() => out([served, following])),
+        })
+        expect(section(wrapper, 'picam_h265').text()).not.toContain('From last time')
+        expect(radar(wrapper).text()).toContain("From last time: 30° into the road, the street's facts, at an intersection")
+        await press(radar(wrapper), 'Use these values')
+        expect(fieldOf(radar(wrapper), SAME).element.checked).toBe(true)
+        expect(fieldOf(radar(wrapper), ANGLE).element.value).toBe('30')
+        await pause()
+        expect(sentRadar(api.sent)).toMatchObject({ same_as_camera: true, road_angle_deg: 30, intersection: true })
+      })
+    })
+
+    describe('the intersection tick', () => {
+      const TICK = 'This view takes in an intersection'
+      const TICK_NOTE =
+        "Point the unit along one street, the one your zones count, and enter that street's angle and lanes. " +
+        'Traffic on the cross street and turning vehicles are still picked up, at the wrong speed, and a reading ' +
+        'can land on the wrong vehicle. Ticking this records it, so anyone using the data knows.'
+      const RECORDS_IT = 'Ticking this records it, so anyone using the data knows.'
+      const CROSS = 'At this angle a vehicle crossing at a right angle reads as 36% of its speed.'
+      const SERVED = "Its radar's section says whether this view takes in an intersection."
+      // The camera this radar serves, and a camera no radar serves, as the API reads them
+      const SERVED_CAMERA = sensor({ radar: RADAR_NAME, intersection: null })
+      const BYSTANDER = sensor({ sensor_name: 'picam_wide', radar: null, intersection: null })
+
+      function item(sent: Sent[], index: number): SensorMountingIn {
+        return (dryRuns(sent).at(-1)!.body as MountingIn).sensors[index]
+      }
+
+      it("the tick is in the radar's section and is sent on the radar", async () => {
+        const { wrapper, api } = await open(mounting([SERVED_CAMERA, AIMED]), {
+          [SAVE]: puts(() => out([SERVED_CAMERA, AIMED])),
+        })
+        const own = radar(wrapper)
+        expect(fieldOf(own, TICK).element.checked).toBe(false)
+        expect(own.text()).toContain(TICK_NOTE)
+        // after the street, before the drawing and the lines
+        const text = own.text()
+        expect(text.indexOf('The street (optional)')).toBeLessThan(text.indexOf(TICK))
+        expect(text.indexOf(TICK_NOTE)).toBeLessThan(text.indexOf('Inbound (coming toward the unit): 18.9°'))
+        await pick(own, TICK)
+        await pause()
+        expect(item(api.sent, 1)).toMatchObject({ intersection: true })
+        expect(hasField(section(wrapper, 'picam_h265'), TICK)).toBe(false)
+      })
+
+      it('the note shows with or without an angle, and every radar has the tick', async () => {
+        const { wrapper } = await open(mounting([CAMERA, UNAIMED]))
+        expect(hasField(radar(wrapper), TICK)).toBe(true)
+        expect(radar(wrapper).text()).toContain(TICK_NOTE)
+      })
+
+      it('once ticked, a line leads to the Cameras page for the zones', async () => {
+        const ZONES = 'Once saved, the Cameras page shows how to draw the zones at an intersection.'
+        const { wrapper } = await open(mounting([SERVED_CAMERA, AIMED, BYSTANDER]), {
+          [SAVE]: puts(() => out([SERVED_CAMERA, AIMED, BYSTANDER])),
+        })
+        for (const own of [() => radar(wrapper), () => section(wrapper, 'picam_wide')]) {
+          expect(own().text()).not.toContain(ZONES)
+          await pick(own(), TICK)
+          expect(own().text()).toContain(ZONES)
+          const link = own()
+            .findAll('a')
+            .filter((a) => a.text().trim() === 'Cameras page')
+          expect(link.map((a) => a.attributes('href'))).toEqual(['/cameras'])
+        }
+      })
+
+      it('the line to the Cameras page is highlighted when a tick brings it, and not at a load', async () => {
+        const ZONES = 'Once saved, the Cameras page shows how to draw the zones at an intersection.'
+        const marked = (root: DOMWrapper<Element>) => root.findAll('.tm-mark--on').map((mark) => mark.text())
+        const { wrapper } = await open(mounting([SERVED_CAMERA, AIMED, BYSTANDER]), {
+          [SAVE]: puts(() => out([SERVED_CAMERA, AIMED, BYSTANDER])),
+        })
+        for (const own of [() => radar(wrapper), () => section(wrapper, 'picam_wide')]) {
+          await pick(own(), TICK)
+          expect(marked(own())).toContain(ZONES)
+          await vi.advanceTimersByTimeAsync(3000)
+          expect(marked(own())).not.toContain(ZONES)
+          expect(own().text()).toContain(ZONES) // the line stays; only the highlight goes
+        }
+        wrapper.unmount()
+
+        const ticked = await open(mounting([{ ...SERVED_CAMERA, intersection: true }, { ...AIMED, intersection: true }]))
+        expect(radar(ticked.wrapper).text()).toContain(ZONES)
+        expect(marked(radar(ticked.wrapper))).toEqual([])
+        ticked.wrapper.unmount()
+
+        // A load that brings the tick, here the one after config.yml changed under a dry run, marks nothing either
+        let gets = 0
+        const reloaded = await open(mounting([SERVED_CAMERA, AIMED, BYSTANDER]), {
+          [MOUNTING]: () => {
+            gets += 1
+            const on = gets > 1
+            return json(200, mounting([SERVED_CAMERA, { ...AIMED, intersection: on }, { ...BYSTANDER, intersection: on }]))
+          },
+          [SAVE]: puts(() => apiError(409, 'config_changed', 'config.yml changed since it was read.')),
+        })
+        await type(radar(reloaded.wrapper), ANGLE, '21')
+        await pause()
+        expect(gets).toBe(2)
+        for (const own of [radar(reloaded.wrapper), section(reloaded.wrapper, 'picam_wide')]) {
+          expect(own.text()).toContain(ZONES)
+          expect(marked(own)).toEqual([])
+        }
+      })
+
+      it('a camera with no radar has its own', async () => {
+        const { wrapper, api } = await open(mounting([BYSTANDER]), { [SAVE]: puts(() => out([BYSTANDER])) })
+        const own = section(wrapper, 'picam_wide')
+        expect(fieldOf(own, TICK).element.checked).toBe(false)
+        expect(own.text()).toContain(RECORDS_IT)
+        expect(own.text()).not.toContain('Point the unit along one street')
+        expect(own.text()).not.toContain(CROSS)
+        expect(own.text()).not.toContain(SERVED)
+        await pick(own, TICK)
+        await pause()
+        expect(item(api.sent, 0)).toMatchObject({ intersection: true })
+      })
+
+      it('unticking a box that loaded empty sends what it loaded, and Save stays off', async () => {
+        const { wrapper, api } = await open(mounting([BYSTANDER, AIMED]), {
+          [SAVE]: puts(() => out([BYSTANDER, AIMED])),
+        })
+        const camera = () => section(wrapper, 'picam_wide')
+        await pick(camera(), TICK)
+        await pause()
+        expect(item(api.sent, 0)).toMatchObject({ intersection: true })
+        await fieldOf(camera(), TICK).setValue(false)
+        await flushPromises()
+        await pause()
+        expect(item(api.sent, 0).intersection).toBeNull()
+        expect(fieldOf(camera(), TICK).element.checked).toBe(false)
+        expect(buttonOf(wrapper, 'Save').attributes('disabled')).toBeDefined()
+      })
+
+      it('a camera a radar serves has the line, no tick, and sends none', async () => {
+        const served = { ...SERVED_CAMERA, intersection: true }
+        const { wrapper, api } = await open(mounting([served, AIMED]), { [SAVE]: puts(() => out([served, AIMED])) })
+        const camera = section(wrapper, 'picam_h265')
+        expect(camera.text()).toContain(SERVED)
+        expect(hasField(camera, TICK)).toBe(false)
+        expect(camera.text()).not.toContain(RECORDS_IT)
+        await type(camera, HEIGHT, '13')
+        await pause()
+        const sentCamera = item(api.sent, 0)
+        expect(sentCamera).toMatchObject({ height_m: 3.96 })
+        expect('intersection' in sentCamera).toBe(false)
+      })
+
+      it('a second camera on the same radar has the line too', async () => {
+        const second = { ...SERVED_CAMERA, sensor_name: 'picam_wide' }
+        const { wrapper, api } = await open(mounting([SERVED_CAMERA, second, AIMED]), {
+          [SAVE]: puts(() => out([SERVED_CAMERA, second, AIMED])),
+        })
+        for (const name of ['picam_h265', 'picam_wide']) {
+          expect(section(wrapper, name).text()).toContain(SERVED)
+          expect(hasField(section(wrapper, name), TICK)).toBe(false)
+        }
+        await type(section(wrapper, 'picam_wide'), HEIGHT, '13')
+        await pause()
+        expect('intersection' in item(api.sent, 0)).toBe(false)
+        expect('intersection' in item(api.sent, 1)).toBe(false)
+      })
+
+      it("a radar ticked through its camera starts ticked, and unticking it sends the radar's no", async () => {
+        const ticked = { ...AIMED, intersection: true }
+        const served = { ...SERVED_CAMERA, intersection: true }
+        const { wrapper, api } = await open(mounting([served, ticked]), {
+          [SAVE]: puts(() => out([served, ticked])),
+        })
+        expect(fieldOf(radar(wrapper), TICK).element.checked).toBe(true)
+        expect(buttonOf(wrapper, 'Save').attributes('disabled')).toBeDefined()
+        await fieldOf(radar(wrapper), TICK).setValue(false)
+        await flushPromises()
+        await pause()
+        expect(item(api.sent, 1)).toMatchObject({ intersection: false })
+        expect('intersection' in item(api.sent, 0)).toBe(false)
+        expect(buttonOf(wrapper, 'Save').attributes('disabled')).toBeUndefined()
+      })
+
+      it('the cross-traffic line shows with an angle', async () => {
+        const { wrapper } = await open(mounting([CAMERA, AIMED]))
+        expect(radar(wrapper).text()).toContain(CROSS)
+        const text = radar(wrapper).text()
+        expect(text.indexOf(TICK_NOTE)).toBeLessThan(text.indexOf(CROSS))
+        const without = await open(mounting([CAMERA, UNAIMED]))
+        expect(radar(without.wrapper).text()).not.toContain('a vehicle crossing at a right angle')
+      })
+
+      it('the window mount ticks it, and a tripod leaves it', async () => {
+        const camera = { ...BYSTANDER, mount: null }
+        const served = { ...SERVED_CAMERA, mount: null }
+        const { wrapper, api } = await open(mounting([camera, served, AIMED]), {
+          [SAVE]: puts(() => out([camera, served, AIMED])),
+        })
+        await pick(wrapper, 'Pole or sign post')
+        expect(fieldOf(radar(wrapper), TICK).element.checked).toBe(false)
+        expect(fieldOf(section(wrapper, 'picam_wide'), TICK).element.checked).toBe(false)
+        await pick(wrapper, 'Upstairs window over an intersection')
+        expect(fieldOf(radar(wrapper), TICK).element.checked).toBe(true)
+        expect(fieldOf(section(wrapper, 'picam_wide'), TICK).element.checked).toBe(true)
+        expect(hasField(section(wrapper, 'picam_h265'), TICK)).toBe(false)
+        await pause()
+        expect(item(api.sent, 2)).toMatchObject({ intersection: true })
+        expect(item(api.sent, 0)).toMatchObject({ intersection: true })
+        expect('intersection' in item(api.sent, 1)).toBe(false) // the served camera gets it through its radar
+        await pick(wrapper, 'Tripod beside the road')
+        expect(fieldOf(radar(wrapper), TICK).element.checked).toBe(true)
+        expect(fieldOf(section(wrapper, 'picam_wide'), TICK).element.checked).toBe(true)
+      })
+    })
+
+    it("an item always carries the radar's eleven fields", async () => {
+      const ELEVEN = Object.keys(NO_AIM).sort()
+      const second = { ...AIMED, sensor_name: 'TM_RADAR_SERIAL_PORT_01', camera: null }
+      const served = { ...CAMERA, radar: RADAR_NAME } // a camera a radar serves sends no tick of its own
+      const { wrapper, api } = await open(mounting([served, { ...RADAR, ...NO_AIM }, second, AIR]), {
+        [SAVE]: puts(() => out([served, RADAR, second, AIR])),
+      })
+      await type(section(wrapper, 'picam_h265'), HEIGHT, '13')
+      await pause()
+      const [camera, following, own, air] = (dryRuns(api.sent)[0].body as MountingIn).sensors
+      const aimKeys = (item: SensorMountingIn) => Object.keys(item).filter((k) => ELEVEN.includes(k)).sort()
+      expect(aimKeys(camera)).toEqual([])
+      expect(aimKeys(air)).toEqual([])
+      expect(aimKeys(following)).toEqual(ELEVEN)
+      expect(aimKeys(own)).toEqual(ELEVEN)
+      expect(own).toMatchObject({
+        road_angle_deg: 20,
+        ...STREET, // untouched, so as loaded: no metres that went through feet and back
+        intersection: false,
+        cosine_typed: false,
+        cosine_inbound_deg: null,
+        cosine_outbound_deg: null,
+      })
+    })
+
+    it('the question lists a changed angle into the road', async () => {
+      const { wrapper } = await open(mounting([CAMERA, AIMED]), {
+        [SAVE]: puts(() =>
+          out([CAMERA, { ...AIMED, road_angle_deg: 35 }], {
+            changes: [{ sensor_type: 'radars', sensor_name: RADAR_NAME, field: 'road_angle_deg', counts: true }],
+            ask: true,
+            suggested: 'moved',
+          }),
+        ),
+      })
+      await type(radar(wrapper), ANGLE, '35')
+      await pause()
+      expect(wrapper.text()).toContain(`${RADAR_NAME}: angle into the road 20° to 35°`)
+    })
+
+    it("a refused radar field shows the API's sentence under it", async () => {
+      const width = "lane_width_m isn't a number above 0 and at most 10."
+      const { wrapper } = await open(mounting([CAMERA, UNAIMED]), {
+        [SAVE]: puts((body) => {
+          if (body.sensors[1].road_angle_deg === 95) return refused('road_angle_deg', 1, "road_angle_deg isn't a number from 0 to 89.")
+          if (body.sensors[1].lanes_inbound === 3) return refused('lanes_inbound', 1, "lanes_inbound isn't a whole number from 0 to 3.")
+          return refused('lane_width_m', 1, width)
+        }),
+      })
+      await type(radar(wrapper), ANGLE, '95')
+      await pause()
+      expect(fieldOf(radar(wrapper), ANGLE).element.closest('.v-input')?.textContent).toContain(
+        "road_angle_deg isn't a number from 0 to 89.",
+      )
+      expect(buttonOf(wrapper, 'Save').attributes('disabled')).toBeDefined()
+
+      await type(radar(wrapper), ANGLE, '20')
+      await openStreet(radar(wrapper))
+      await pick(group(radar(wrapper), 'lanes_inbound'), '3')
+      await pause()
+      expect(group(radar(wrapper), 'lanes_inbound').text()).toContain("lanes_inbound isn't a whole number from 0 to 3.")
+      wrapper.unmount()
+
+      // a refused street fact opens the street, so its sentence is seen under its field
+      const closed = await open(mounting([CAMERA, UNAIMED]), { [SAVE]: puts(() => refused('lane_width_m', 1, width)) })
+      await type(radar(closed.wrapper), ANGLE, '20')
+      await pause()
+      expect(fieldOf(radar(closed.wrapper), LANE_WIDTH).element.closest('.v-input')?.textContent).toContain(width)
+      expect(closed.wrapper.text().split(width).length - 1).toBe(1)
     })
   })
 
