@@ -2272,6 +2272,19 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   under the label, as the approximate choice's note is), not in brackets after the label, so the three read the same
   way; the exact choice's reason for being off shows under its note. The size is kept when another choice is picked. A
   chosen exact location stays a live radio when exact is turned off, so it can be left.
+  - **The control's line for a device default (`defaultChoice`, `differentLabel`).** Given a default, the control says
+  its value in a line, "{choice}, the same as the default" (`choiceWords` in `areas.ts`), with one box, named by the
+  caller ("Different for this server", "Different for this copy"), as `TimeZonePick` does for a time zone; the choices
+  show only when the box is ticked, and the closed panel shows either way. The line compares the value with the default
+  as a choice: no location is the same whatever size is kept beside it, an approximate location at the same size, and
+  the exact location never (a default is never exact). Whether the box is ticked is decided once, when the control
+  mounts (ticked when the value differs), so picking the default's own choice behind a ticked box doesn't make the line
+  jump in; a parent that starts over (another server, a reset form) gives the control a new `:key`, as `TimeZonePick`'s
+  parents do. Unticking puts the default back, also from the exact location, so what a download or a save sends next is
+  never what was chosen behind the box. While the box is unticked the value is the default, so a changed
+  `defaultChoice` moves it; ticked, the control keeps its own value. `noExact` leaves out the exact radio and its notes
+  (the default's dialog), a missing `detailsTitle` leaves out the closed panel, and `disabled` turns the box off too.
+  Without a default there is no line and no box, and the control reads as before.
 
 #### What the screenshot review changed
 
