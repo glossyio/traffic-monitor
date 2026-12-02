@@ -264,6 +264,8 @@ because Vuetify writes Roboto and capitals into its CSS. The only other CSS:
 Pages before login (setup, login, the license pages) have no menu: one column, at most 480 px wide, centered, with
 a small `tm-01 | Traffic Monitor` line, as in the app bar, above the page title. Pages after login have the app bar and a menu drawer that stays
 open from the `md` breakpoint (960 px) up and slides in below it. Content is left-aligned and at most 760 px wide.
+Below `md` a page has 64 px of room under its end, so a browser's bar at the bottom of a phone's screen (Android
+Firefox's, with the address bar at the bottom) never covers its last button.
 
 Setup (one page, five steps):
 
