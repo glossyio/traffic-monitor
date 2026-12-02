@@ -7,14 +7,15 @@ choices: under app.state.reconcile_lock, the store first follows config.yml (so 
 is what the save is judged against), then config.yml is written (the thingsboard: and sharing: blocks) and the
 consent rows second, so a refused save records nothing; should the rows fail, the follow step writes the file back to
 what the store holds. The location the server receives is one choice, `location` and its `size` (none, an approximate
-area of one of five sizes, or the exact location), recorded as one `location` row with its level; nothing writes an
-`exact_location` row any more, and a unit from before that has one and no `location` row reads as exact until its
-next save. The file's block is built from the choice with follow.wanted_block, and the audit row names `location`
-among the changed fields, never a level or a size. POST /reviewed clears the review an upload found on asks for. For
-an admin, GET and PUT also carry `download` (the download card's facts). POST /download (admins) takes the location a
-copy of the database carries (none, an approximate area of one of five sizes, or the exact one), hands Node-RED the
-copy's request under a ticket, and answers a one-time link to it; GET /download/preview answers the rows such a copy
-would hold for a few places. Both read the places after the reconcile that GET /surveys runs (download.py).
+area of one of five sizes, or the exact location), recorded as one `location` row with its level; nothing grants an
+`exact_location` row any more (an old grant is only ever withdrawn), and a unit from before that has a granted one and
+no `location` row reads as exact until its next save. The file's block is built from the choice with
+follow.wanted_block, and the audit row names `location` among the changed fields, never a level or a size.
+POST /reviewed clears the review an upload found on asks for. For an admin, GET and PUT also carry `download` (the
+download card's facts). POST /download (admins) takes the location a copy of the database carries (none, an approximate
+area of one of five sizes, or the exact one), hands Node-RED the copy's request under a ticket, and answers a one-time
+link to it; GET /download/preview answers the rows such a copy would hold for a few places. Both read the places after
+the reconcile that GET /surveys runs (download.py).
 GET /preview (admins) answers what the server would be sent for a location not yet saved, as the upload gate sends it
 (sent.py); like the download preview it is never kept, audited, or logged.
 
@@ -337,8 +338,9 @@ def _record(
     review. A grant records `version`, and with `regrant` a grant under an older notice is recorded again under it;
     without, a grant that is already on keeps its row. A level that changes without `regrant` is recorded under the
     notice the choices before it were read under (`kept_version`). A withdrawal keeps the version of the grant it
-    withdraws, as withdraw_all. The level is one `location` row, with its level and size; nothing writes an old
-    `exact_location` row. True when a `location` row was recorded (granted or withdrawn), for the audit row."""
+    withdraws, as withdraw_all. The level is one `location` row, with its level and size; nothing grants an old
+    `exact_location` row, and one still granted is only ever withdrawn. True when a `location` row was recorded
+    (granted or withdrawn), for the audit row."""
     for other in consents.targets():
         if other != target:
             consents.withdraw_all(other, user_id, CHANGED_NOTE)
