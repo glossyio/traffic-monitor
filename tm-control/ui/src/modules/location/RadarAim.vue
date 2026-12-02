@@ -49,6 +49,7 @@ const emit = defineEmits<{
 
 const NOT_A_NUMBER = 'Enter a number, such as 12 or 12.5.'
 const COUNTS = [0, 1, 2, 3]
+const NO_SIDE = 'not_set' // the side's Not set, which the form holds as null
 
 const aim = computed(() => props.values?.aim ?? null)
 const correction = computed(() => props.values?.correction ?? null)
@@ -56,6 +57,10 @@ const lines = computed(() => (aim.value ? directionLines(aim.value, props.form.t
 const leftOver = computed(() => (aim.value && !props.form.typed ? laneLines(aim.value) : []))
 const reported = computed(() => (correction.value ? readBack(correction.value) : null))
 const facts = computed(() => (correction.value?.in_force ? radarFacts(correction.value.in_force) : ''))
+
+function chooseSide(value: unknown) {
+  emit('choose', 'inboundSide', value === NO_SIDE ? null : (value as string))
+}
 
 function errors(field: { bad: boolean }, name: string): string[] {
   return field.bad ? [NOT_A_NUMBER] : props.messages(name)
@@ -166,17 +171,19 @@ function errors(field: { bad: boolean }, name: string): string[] {
             :disabled="disabled"
             @update:model-value="(value: boolean | null) => emit('choose', 'turnLane', value === true)"
           />
+          <!-- Not set is chosen while the side is empty; its word is this part's own and leaves it as null -->
           <v-radio-group
-            :model-value="form.inboundSide"
+            :model-value="form.inboundSide ?? NO_SIDE"
             data-field="inbound_side"
             label="Inbound traffic is on"
             hide-details="auto"
             :error-messages="messages('inbound_side')"
             :disabled="disabled"
-            @update:model-value="(value: unknown) => emit('choose', 'inboundSide', value as string)"
+            @update:model-value="chooseSide"
           >
             <v-radio value="near" label="the near side" />
             <v-radio value="far" label="the far side" />
+            <v-radio :value="NO_SIDE" label="Not set" />
           </v-radio-group>
         </v-expansion-panel-text>
       </v-expansion-panel>

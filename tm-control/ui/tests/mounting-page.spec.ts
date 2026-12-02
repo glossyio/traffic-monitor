@@ -1399,6 +1399,51 @@ describe('the Mounting page', () => {
       expect(buttonOf(wrapper, 'Save').attributes('disabled')).toBeDefined()
     })
 
+    describe('the side of the street', () => {
+      const NOT_SET = 'Not set'
+
+      it('the side starts at Not set when none was loaded', async () => {
+        const { wrapper } = await open(mounting([CAMERA, UNAIMED]))
+        await openStreet(radar(wrapper))
+        const side = group(radar(wrapper), 'inbound_side')
+        expect(side.findAll('label').map((l) => l.text().trim())).toEqual([
+          'Inbound traffic is on',
+          'the near side',
+          'the far side',
+          NOT_SET,
+        ])
+        expect(fieldOf(side, NOT_SET).element.checked).toBe(true)
+        expect(fieldOf(side, 'the near side').element.checked).toBe(false)
+        expect(fieldOf(side, 'the far side').element.checked).toBe(false)
+      })
+
+      it('choosing Not set after a side sends it empty', async () => {
+        const { wrapper, api } = await open(mounting([CAMERA, AIMED]), { [SAVE]: puts(() => out([CAMERA, AIMED])) })
+        const side = () => group(radar(wrapper), 'inbound_side')
+        expect(fieldOf(side(), 'the near side').element.checked).toBe(true)
+        await pick(side(), NOT_SET)
+        await pause()
+        expect(sentRadar(api.sent).inbound_side).toBeNull()
+        expect(fieldOf(side(), NOT_SET).element.checked).toBe(true)
+        expect(fieldOf(side(), 'the near side').element.checked).toBe(false)
+      })
+
+      it('a side chosen and set back to Not set leaves the form as loaded, and Save off', async () => {
+        const { wrapper, api } = await open(mounting([CAMERA, UNAIMED]), { [SAVE]: puts(() => out([CAMERA, UNAIMED])) })
+        await openStreet(radar(wrapper))
+        const side = () => group(radar(wrapper), 'inbound_side')
+        await pick(side(), 'the far side')
+        await pause()
+        expect(sentRadar(api.sent)).toMatchObject({ inbound_side: 'far' })
+        expect(buttonOf(wrapper, 'Save').attributes('disabled')).toBeUndefined()
+        await pick(side(), NOT_SET)
+        await pause()
+        expect(sentRadar(api.sent).inbound_side).toBeNull()
+        // a form changed and answered turns Save on, so Save off says the form is as loaded
+        expect(buttonOf(wrapper, 'Save').attributes('disabled')).toBeDefined()
+      })
+    })
+
     it('a half-entered street draws no lanes and says what the answer says is missing', async () => {
       const half = { ...UNAIMED, road_angle_deg: 20, lanes_inbound: 1, aim: aim({ lanes: [], street_missing: ['lane_width_m'] }) }
       const { wrapper } = await open(mounting([CAMERA, half]))

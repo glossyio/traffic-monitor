@@ -1779,6 +1779,7 @@ after the line "Takes <camera>'s heading, height, and tilt."
 |   Inbound traffic is on          |  inbound_side
 |   (o) the near side              |
 |   ( ) the far side               |
+|   ( ) Not set                    |  chosen while empty; sends null
 | [ ] This view takes in an        |
 |     intersection                 |
 |  Point the unit along one        |  the tick's note, secondary text
@@ -1868,9 +1869,18 @@ after the line "Takes <camera>'s heading, height, and tilt."
   width has none. The lane counts (`lanes_inbound`, `lanes_outbound`) are inline radio groups, 0 to 3, so the four
   choices are seen without a tap and nothing else can be entered; a count nobody chose stays unset and is sent as
   loaded. The turning lane (`turn_lane`) is a checkbox; unticked, a box that loaded empty sends empty again, through
-  the tick's rule (`tickValue`), so ticking and unticking it changes nothing and leaves Save off. The side (`inbound_side`, `near` or `far`) is a radio group
-  whose label reads into its choices ("Inbound traffic is on", "the near side", "the far side"). It is shown with any
-  lane counts, because whether it matters is the API's rule (`street_missing` names `inbound_side` when it is needed).
+  the tick's rule (`tickValue`), so ticking and unticking it changes nothing and leaves Save off. The side (`inbound_side`, `near`, `far`, or empty) is a radio
+  group of three: "Inbound traffic is on", then "the near side", "the far side", and **Not set**, the dial's words for
+  no value (the maintainer's choice, 2026-12-01). The label reads into the first two and no longer into every choice;
+  **Not set** stands on its own, as it does under the dial. The third choice is there because a group of two has no way
+  back to nothing once a side is tapped, while a length can be emptied and a count set to 0, which the API reads as not
+  entered: after a mis-tap on a side with no street, "The street isn't drawn yet" would stay for good, the panel would
+  open on every load, and the side would be recorded. **Not set** is the one chosen while `inbound_side` is empty, as
+  loaded and after **Use these values** with no side, and choosing it sends `inbound_side` as null. The radio holds a
+  word of the part's own for it, which `RadarAim.vue` turns to null as it emits the choice, so the form and the item
+  sent hold null, never the word. The lane counts keep 0 to 3 and no **Not set**, since 0 already means not entered.
+  The side is shown with any lane counts, because whether it matters is the API's rule (`street_missing` names
+  `inbound_side` when it is needed).
 - The lines at 375 px. Each direction's line is its own `text-body-1` paragraph, about five lines on a phone; the
   lane-by-lane line and "Every lane in a direction gets the same correction." are `text-body-2` in the secondary color
   under them, since they qualify the line above. The steep and outside notes are tonal warnings, and the range note a
@@ -2025,6 +2035,10 @@ never said its model), and `no_angles` (the note, and a save that ends at "Saved
   **Try again** does; a long result ("Saved. The radar hasn't confirmed ...") wraps under Save, with its **Check again**
   under it; and with one lane outside, the direction with no stretch drops its last sentence, and while typed its line,
   so "Outbound (going away from the unit)" stands alone.
+- The side's **Not set** (added after the review, 2026-12-01) was looked at in fake mode at 375 px and 1280 px, as
+  loaded, after "the near side", and after **Not set** again. It adds one row at the foot of the street's panel, under
+  "the far side", and nothing else moves; at 375 px each choice is its own line, as before. As loaded it is the one
+  chosen, so an empty side no longer shows as a group with nothing chosen.
 
 Defaults rejected for the radar's aim:
 
