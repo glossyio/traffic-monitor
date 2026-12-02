@@ -613,6 +613,22 @@ def test_unique_ts_gives_each_key_its_own_millisecond():
 
 
 @needs_node
+def test_unique_ts_checks_the_items_keys_and_records_the_ts_for_each():
+    """A ts is taken only when one of the item's own keys sent it, and the ts an item ends on is recorded for every
+    key in it."""
+    ts, _ = sent_ts(
+        (telemetry(1000, "event"), SENT_AT),
+        # the event's 1000 doesn't take the radar's
+        (telemetry(1000, "radar"), SENT_AT),
+        (telemetry(2000, "event", "radar"), SENT_AT),
+        # 2000 was recorded for both keys
+        (telemetry(2000, "radar"), SENT_AT),
+        (telemetry(2000, "event"), SENT_AT),
+    )
+    assert ts == [1000, 1000, 2000, 2001, 2001]
+
+
+@needs_node
 def test_unique_ts_remembers_for_ten_minutes():
     ts, _ = sent_ts(
         (telemetry(1000, "event"), SENT_AT),
@@ -641,15 +657,28 @@ def test_unique_ts_forgets_old_entries():
 
 
 @needs_node
+def test_unique_ts_removes_a_key_whose_entries_are_all_swept():
+    _, out = sent_ts(
+        (telemetry(1000, "radar"), SENT_AT),
+        (telemetry(2000, "event"), SENT_AT + 11 * MINUTE),
+    )
+    assert out["flow"]["sent_ts"] == {"event": {"2000": SENT_AT + 11 * MINUTE}}
+
+
+@needs_node
 def test_unique_ts_keeps_entries_from_after_a_clock_that_went_back():
     """An entry stamped later than now (the clock was set back) still counts, and is stamped now, so it is kept for
-    ten minutes from now rather than held until the clock is past it again."""
+    ten minutes from now rather than held until the clock is past it again. A clock earlier than the last sweep sweeps
+    at once, which stamps every such entry now, not only the ones the new message checks."""
+    back = SENT_AT - 60 * MINUTE
     ts, out = sent_ts(
         (telemetry(1000, "event"), SENT_AT),
-        (telemetry(1000, "event"), SENT_AT - 60 * MINUTE),
+        (telemetry(2000, "event"), SENT_AT),
+        (telemetry(1000, "event"), back),
     )
-    assert ts == [1000, 1001]
-    assert out["flow"]["sent_ts"] == {"event": {"1000": SENT_AT - 60 * MINUTE, "1001": SENT_AT - 60 * MINUTE}}
+    assert ts == [1000, 2000, 1001]
+    assert out["flow"]["sent_ts"] == {"event": {"1000": back, "2000": back, "1001": back}}
+    assert out["flow"]["sent_ts_swept_at"] == back
 
 
 @needs_node
@@ -674,6 +703,21 @@ def test_unique_ts_leaves_a_ts_too_large_to_count_on():
     )
     assert ts == [2**53, 2**53]
     assert out["flow"]["sent_ts"] == {}
+
+
+@needs_node
+def test_unique_ts_leaves_a_ts_that_would_move_past_the_largest_safe_integer():
+    """The largest safe integer is kept once; a ts that would have to move past it is left as it came and not
+    remembered."""
+    ts, out = sent_ts(
+        (telemetry(2**53 - 1, "event"), SENT_AT),
+        (telemetry(2**53 - 1, "event"), SENT_AT),
+        (telemetry(2**53 - 1, "event"), SENT_AT),
+        # nothing is recorded for the radar either
+        (telemetry(2**53 - 1, "event", "radar"), SENT_AT),
+    )
+    assert ts == [2**53 - 1] * 4
+    assert out["flow"]["sent_ts"] == {"event": {str(2**53 - 1): SENT_AT}}
 
 
 @needs_node
