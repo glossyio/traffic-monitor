@@ -721,7 +721,7 @@
         ],
         "x": 1374,
         "y": 73,
-        "w": 1118,
+        "w": 1298,
         "h": 208
     },
     {
@@ -1588,11 +1588,12 @@
             "df6ac2f42ac6d8c7",
             "9c944328e288b2dc",
             "dd3f9ef16332021c",
-            "d739b10ce5fa8f40"
+            "d739b10ce5fa8f40",
+            "b572487412ea3c99"
         ],
         "x": 1714,
         "y": 119,
-        "w": 752,
+        "w": 932,
         "h": 122
     },
     {
@@ -7649,7 +7650,7 @@
         "authType": "",
         "senderr": true,
         "headers": [],
-        "x": 2240,
+        "x": 2420,
         "y": 160,
         "wires": [
             [
@@ -7709,7 +7710,7 @@
         "targetType": "full",
         "statusVal": "",
         "statusType": "auto",
-        "x": 2320,
+        "x": 2500,
         "y": 200,
         "wires": []
     },
@@ -8213,7 +8214,7 @@
         "syntax": "mustache",
         "template": "{{{global.config.thingsboard.url}}}/api/v1/{{{env.TM_THINGSBOARD_ACCESS_TOKEN}}}/telemetry",
         "output": "str",
-        "x": 2010,
+        "x": 2190,
         "y": 160,
         "wires": [
             [
@@ -8304,10 +8305,31 @@
         "y": 180,
         "wires": [
             [
-                "9c944328e288b2dc"
+                "b572487412ea3c99"
             ],
             [
                 "d739b10ce5fa8f40"
+            ]
+        ]
+    },
+    {
+        "id": "b572487412ea3c99",
+        "type": "function",
+        "z": "f7932be9acc7391c",
+        "g": "43087a735f896849",
+        "name": "unique ts per key",
+        "func": "// ThingsBoard keeps one value per device, key, and millisecond: a second post of a key at a ts it already holds\n// replaces the first. Two events in one camera frame (a bicycle and its rider, two cars) share their frame_time, so\n// each telemetry key gets its own millisecond here: while the key already sent this ts in the last ten minutes, the\n// ts moves on by 1, and the ts it ends on is recorded for every key in the item. It takes the next free millisecond,\n// not the last one sent plus 1, so an event that arrives out of order keeps its own ts and moves only on a real\n// collision. Only ts changes, to a whole number: frame_time and time in the values stay exact, and the server reads\n// those for the event's time.\n//\n// The memory is flow.sent_ts, {key: {ts: when it was sent}}, in memory only. Entries older than ten minutes, and any\n// stamped later than now (the clock was set back), are forgotten on each message. A Node-RED restart forgets it all,\n// so the first post after a restart can still collide with one sent in the same millisecond just before it; that is\n// accepted. radar is one key (its record type is nested inside), so the radar's records share one memory.\n\nconst KEEP_MS = 10 * 60 * 1000;\nconst now = Date.now();\n\nconst sent = flow.get(\"sent_ts\") || {};\nfor (const key of Object.keys(sent)) {\n    for (const [ts, at] of Object.entries(sent[key])) {\n        if (!(at <= now && now - at <= KEEP_MS)) {\n            delete sent[key][ts];\n        }\n    }\n    if (Object.keys(sent[key]).length === 0) {\n        delete sent[key];\n    }\n}\n\nfunction taken(keys, ts) {\n    return keys.some((key) => Object.hasOwn(sent, key) && Object.hasOwn(sent[key], ts));\n}\n\n// one telemetry item, {ts, values}; an item without a ts that is a number (ThingsBoard gives it the server's time)\n// is left alone\nfunction place(item) {\n    if (item === null || typeof item !== \"object\" || typeof item.ts !== \"number\" || !Number.isFinite(item.ts)\n        || item.values === null || typeof item.values !== \"object\") {\n        return;\n    }\n    const keys = Object.keys(item.values);\n    let ts = Math.floor(item.ts);\n    while (taken(keys, ts)) {\n        ts += 1;\n    }\n    for (const key of keys) {\n        if (!Object.hasOwn(sent, key)) {\n            sent[key] = {};\n        }\n        sent[key][ts] = now;\n    }\n    item.ts = ts;\n}\n\n// the radar's batches are a list of items\nfor (const item of Array.isArray(msg.payload) ? msg.payload : [msg.payload]) {\n    place(item);\n}\nflow.set(\"sent_ts\", sent);\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 2010,
+        "y": 160,
+        "wires": [
+            [
+                "9c944328e288b2dc"
             ]
         ]
     },
@@ -8323,7 +8345,7 @@
         "syntax": "mustache",
         "template": "{{{global.config.thingsboard.url}}}/api/v1/{{{env.TM_THINGSBOARD_ACCESS_TOKEN}}}/attributes",
         "output": "str",
-        "x": 2010,
+        "x": 2190,
         "y": 200,
         "wires": [
             [
