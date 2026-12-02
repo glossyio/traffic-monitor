@@ -258,6 +258,9 @@ because Vuetify writes Roboto and capitals into its CSS. The only other CSS:
   Date and time page.
 - `touch-action: none`, as a style attribute on the heading dial's ring only (`HeadingDial.vue`), so a finger dragged
   on the ring turns the needle instead of scrolling the page. It is behaviour, not look; Vuetify has no class for it.
+- The Mounting page's highlight of a number that changed (`MarkedLine.vue`, a scoped block): a background in the
+  warning color at 30% that fades out, and no fade with `prefers-reduced-motion`. See "What the bench changed,
+  2026-12-02".
 
 ### Layout
 
@@ -1277,7 +1280,7 @@ the review, and the correction.
 |       '-------+-------'          |
 |(SW)          (S)          (SE)   |
 | 52°, north-east.                 |  facingWords
-| [Degrees from north 52] [Not set]|
+| [Degrees from north 52] [Clear]  |
 |  Enter a whole number from 0 to  |  only for a number outside 0 to 359
 |  359.                            |
 | North is up on a map. A phone's  |  secondary text
@@ -1285,7 +1288,7 @@ the review, and the correction.
 +----------------------------------+
 ```
 
-At 1280 px the dial stays on the left at the same size, and the words, the field, Not set, and the help line sit in a
+At 1280 px the dial stays on the left at the same size, and the words, the field, Clear, and the help line sit in a
 column beside it (`v-row` with `v-col cols="12" sm="auto"` and `v-col cols="12" sm`); below 600 px they stack under it.
 
 - The dial is 288 px square at every width, which leaves room for a card's padding inside a phone's 343 px: three
@@ -1297,7 +1300,7 @@ column beside it (`v-row` with `v-col cols="12" sm="auto"` and `v-col cols="12" 
   body text color. The one whose centre is the heading is filled `primary` with `aria-pressed="true"`; at 52° none
   is filled, because pressing NE would change 52 to 45. Each is named "NE, north-east, 45°", which keeps the visible
   letters in the name for voice control. Tab goes through them in reading order (NW, N, NE, W, E, SW, S, SE), then the
-  field, then Not set.
+  field, then Clear.
 - The SVG (`width`, `height`, and `viewBox` attributes) holds the ring (`secondary`, on a `surface` face), a tick at
   each of the eight points, the hub, and the needle in `primary`. Its colors come from Vuetify's `text-*` classes and
   `currentColor`, so a device's own colors follow. It is `aria-hidden`, since the words and the buttons say all of it.
@@ -1309,7 +1312,7 @@ column beside it (`v-row` with `v-col cols="12" sm="auto"` and `v-col cols="12" 
   centre) changes nothing, because the angle there is noise. `touch-action: none` on the SVG only, so a drag on
   the ring turns the needle instead of scrolling the page; a swipe anywhere else still scrolls.
 - The words under the dial are `facingWords`: "52°, north-east.", or "Not set." A `d-sr-only` live region says the
-  same after a point, Not set, a tap, or the end of a drag, never at each step of a drag, and not while typing,
+  same after a point, Clear, a tap, or the end of a drag, never at each step of a drag, and not while typing,
   because the field reads out its own value; leaving the field says the heading it set, so the region never holds an
   older one.
 - The field is a `v-text-field` with `inputmode="numeric"`, the label "Degrees from north", and at most 12 rem wide
@@ -1317,12 +1320,14 @@ column beside it (`v-row` with `v-col cols="12" sm="auto"` and `v-col cols="12" 
   follows the typing. Anything else ("52.5", "-1") is not sent and the field says "Enter a whole number from 0 to
   359." Typing "400" sends 4, then 40, and refuses the third key: the heading is 40 while the field shows "400" and
   the message. An empty field changes nothing and says nothing: it is the moment between deleting a number and typing
-  the next, and only Not set clears the heading (the maintainer chose this on review). Leaving the field puts it back
+  the next, and only Clear clears the heading (the maintainer chose this on review). Leaving the field puts it back
   in step with the heading ("400" becomes 40, "05" becomes 5, an empty box shows the heading again) and clears the
-  message. When the heading changes by a point, a tap, or Not set, the field shows it (empty for Not set) and any
+  message. When the heading changes by a point, a tap, or Clear, the field shows it (empty for Clear) and any
   message goes.
-- Not set is an outlined button beside the field, 56 px tall to line up with it, filled `primary` with
-  `aria-pressed="true"` while there is no heading. The needle is then gone, the hub stays, and the field is empty.
+- Clear is an outlined button beside the field, 56 px tall to line up with it, and off while there is no heading,
+  since there is nothing to clear (it was **Not set**, filled while there was no heading, until the bench of
+  2026-12-02; see "What the bench changed, 2026-12-02"). With no heading the needle is gone, the hub stays, and the
+  field is empty.
 - The help line, under the field in the secondary color and tied to it with `aria-describedby`: "North is up on a
   map. A phone's compass shows magnetic north unless it is set to true north. If you only know the compass point, tap
   it."
@@ -1337,7 +1342,7 @@ Not set, disabled, a number outside 0 to 359, a drag that went off the ring, and
 
 - The field had a "°" suffix, which Vuetify puts at the far end of the box, so it read as a stray mark, away from the
   number. It's gone: the label says degrees, and the words above say "52°".
-- Not set (44 px) sat higher than the field (56 px) beside it. It's 56 px tall now, so the two line up.
+- The button beside the field (44 px) sat higher than the field (56 px). It's 56 px tall now, so the two line up.
 - Looked at and kept: at 375 px the dial leaves about 55 px free on its right, and the field's message wraps onto two
   lines under the 12 rem field.
 - Looked at and kept: a pressed point that also has keyboard focus is a shade darker, from Vuetify's focus overlay, as
@@ -1447,7 +1452,7 @@ is admin-only, like the Location page, and has no menu entry of its own: the Loc
 | (i) From last time: 12.0 ft up,  |  only with `previous`
 |     tilted 15°, pole or sign post|
 |     [Use these values]           |
-| Which way it faces               |
+| Which way it faces (heading)     |
 |   (the heading dial)             |
 | [Height above the road  12.0 ft] |
 |  12.0 ft (3.66 m)                |
@@ -1781,7 +1786,7 @@ after the line "Takes <camera>'s heading, height, and tilt."
 |   Inbound traffic is on          |  inbound_side
 |   (o) the near side              |
 |   ( ) the far side               |
-|   ( ) Not set                    |  chosen while empty; sends null
+|   ( ) Don't know (with lanes ... |  chosen while empty; sends null
 | [ ] This view takes in an        |
 |     intersection                 |
 |  Point the unit along one        |  the tick's note, secondary text
@@ -1872,15 +1877,16 @@ after the line "Takes <camera>'s heading, height, and tilt."
   choices are seen without a tap and nothing else can be entered; a count nobody chose stays unset and is sent as
   loaded. The turning lane (`turn_lane`) is a checkbox; unticked, a box that loaded empty sends empty again, through
   the tick's rule (`tickValue`), so ticking and unticking it changes nothing and leaves Save off. The side (`inbound_side`, `near`, `far`, or empty) is a radio
-  group of three: "Inbound traffic is on", then "the near side", "the far side", and **Not set**, the dial's words for
-  no value (the maintainer's choice, 2026-12-01). The label reads into the first two and no longer into every choice;
-  **Not set** stands on its own, as it does under the dial. The third choice is there because a group of two has no way
+  group of three: "Inbound traffic is on", then "the near side", "the far side", and "Don't know (with lanes both
+  ways, only the angle into the road is used)" (the third choice the maintainer's, 2026-12-01; its words changed after
+  the bench, see "What the bench changed, 2026-12-02"). The label reads into the first two and no longer into every
+  choice; the third stands on its own. The third choice is there because a group of two has no way
   back to nothing once a side is tapped, while a length can be emptied and a count set to 0, which the API reads as not
   entered: after a mis-tap on a side with no street, "The street isn't drawn yet" would stay for good, the panel would
-  open on every load, and the side would be recorded. **Not set** is the one chosen while `inbound_side` is empty, as
+  open on every load, and the side would be recorded. **Don't know** is the one chosen while `inbound_side` is empty, as
   loaded and after **Use these values** with no side, and choosing it sends `inbound_side` as null. The radio holds a
   word of the part's own for it, which `RadarAim.vue` turns to null as it emits the choice, so the form and the item
-  sent hold null, never the word. The lane counts keep 0 to 3 and no **Not set**, since 0 already means not entered.
+  sent hold null, never the word. The lane counts keep 0 to 3 and no **Don't know**, since 0 already means not entered.
   The side is shown with any lane counts, because whether it matters is the API's rule (`street_missing` names
   `inbound_side` when it is needed).
 - The lines at 375 px. Each direction's line is its own `text-body-1` paragraph, about five lines on a phone; the
@@ -2149,6 +2155,69 @@ has a radar, so a camera's own box and a camera's recorded tick are covered by t
   the maintainer wants one.
 - The picture sits under the button inside the note, so the lines it illustrates stay in view above it; at 375 px the
   note's own padding leaves the picture a little narrower than the screen.
+
+#### What the bench changed, 2026-12-02
+
+The maintainer used the page on a unit with a radar, on a phone (Android Firefox). Every save did what it should; what
+he asked for is about reading the page. The wider clean-up he also asked for (fewer words, and what each change does to
+the unit and the data) is a design of its own, later; these are his specific points.
+
+- **Two angles on one page got mixed up.** He typed the angle into the road into the heading's field, then pressed the
+  dial's **Not set** meaning the street's side. The dial's label on the Mounting page is now "Which way it faces
+  (heading)", the word the deployments use, and its button is **Clear**. Clear is an action, not a state, so it is an
+  outlined button that is off while there is no heading (nothing to clear), with no `aria-pressed`; the words under
+  the dial still say "Not set." The field's rule is unchanged: an empty field changes nothing, only Clear clears.
+- **The side's third choice** reads "Don't know (with lanes both ways, only the angle into the road is used)", which
+  says what choosing it does. The maintainer's words were "both directions use the angle into the road"; with lanes
+  one way only the side isn't needed and the street is used, so the sentence names the case where it holds.
+- **Empty is not 0.** He meant to clear the angle and saved 0, which with the street set still corrects (the lanes are
+  off to the side), so the radar took 6.5° and 8.5°. The angle has a **Clear** button beside it, like the dial's:
+  outlined, 56 px tall to line up with the field, off while the field is empty. The field and the button sit in one
+  row (`d-flex align-start ga-3`), the field growing up to its 20 rem, so at 375 px both fit on one line. The help
+  says the difference after "90 is straight across.": "Leave it empty for no correction: speeds stay as the radar
+  reads them. 0 is an angle too: with the street filled in, it still corrects for lanes off to the side."
+- **Save under the browser's bar.** On Android Firefox, with its address bar at the bottom, Save sat under the bar at
+  the end of the page; desktop Firefox and the hotspot's sign-in window don't have the bar. The app's shell has no
+  fixed height and no inner scroller (`App.vue`: the document scrolls; Vuetify's `.v-application__wrap` only has a
+  `min-height` of `100dvh`), so nothing in the layout holds the page's end up; Firefox for Android can leave the
+  bottom of a page behind its bottom toolbar (Mozilla's bug 1921339 is about exactly that). The fix is in the shell,
+  so it covers every page whose last control is at the bottom: below `md` the page's container has 64 px of room
+  under it (`pb-16`, from `pb-6`), more than the bar's height. From `md` up it stays as it was.
+- **What Save waits for.** A save that changes a radar's angles waits up to 20 s for the radar to answer, and only the
+  spinner showed. While such a save is on its way, a line in the result's place beside Save says "Waiting for the
+  radar to confirm the new angles…" ("radars" with more than one), as a `role="status"` line. A save that changes no
+  radar's angles shows no line.
+- **A note far below its cause.** With a steep aim, or a lane outside the beam, the warning is under the drawing, a
+  phone's screen or two below the angle. Under "If the aim is 5° off …" a short line in the warning color names it
+  and links to it: "This angle is steep: see the note below." and "A lane is outside the beam: see the note below."
+  Each is a link to its alert (an `id` from `useId`, `tabindex="-1"`); a press scrolls the alert into view and moves
+  the focus to it, without a change to the address, which the router would read as a new page.
+- **The tick.** Once a box is ticked (a radar's, or a camera's own), a line under its note says "Once saved, the
+  Cameras page shows how to draw the zones at an intersection.", "Cameras page" a link. "Once saved" because the
+  Cameras page reads the saved tick, and leaving this page drops what wasn't saved.
+- **What changed, and when.** The page works the numbers out again 400 ms after each change, and nothing showed it.
+  - The numbers in each direction's line, and in "If the aim is 5° off …", are bold (`font-weight-bold`), so they
+    stand out from the words around them.
+  - After an answer, a number that reads differently from the answer before is highlighted in the warning color, at
+    30%, for 1.5 s, then fades out over 1 s; a line that wasn't there before, or whose words changed, is highlighted
+    whole, and so is a line above Save. A load (the first, and the one after a save) highlights nothing. The highlight
+    compares the text the page shows, line by line and number by number: it changes nothing but a background, works
+    out no value, and holds no rule of the API's. With `prefers-reduced-motion` the fade is off: the highlight shows
+    and goes, and nothing moves in either case.
+  - Under the angle's help, one line says "The numbers below are worked out again after each change." once the page
+    has an answer with an aim, and "Working it out…" while a dry run waits or is on its way. It isn't a live region:
+    read out after each key, it would talk over the typing.
+  - While the angles are typed, under the two fields: "While the angles are typed, only the line above Save changes
+    with them." The lines for each direction then describe the worked-out angles, which don't follow the typing.
+  - No button to work it out again: the page already does it after every change, and **Check again** is the button
+    that asks for the radar's newest report. A second button would do what happens anyway.
+- **The camera's notice after a move back** (his item 10, not seen on the bench): a test holds that a camera a ticked
+  radar serves, whose last values are its heading and the tick only, shows no "From last time:" line.
+
+The highlight needs one more small scoped style block (in `MarkedLine.vue`, the component that draws a line of words
+and numbers): a background in the warning color at 30% that fades out, and no transition with
+`prefers-reduced-motion`. Vuetify has a background class for each color but none at a share of one, and no fade for
+a background.
 
 #### A place's reference pictures
 

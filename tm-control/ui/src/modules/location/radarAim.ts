@@ -2,10 +2,12 @@
 // number comes from the answer and is only formatted here: a sign read for "raises" or "lowers", one decimal shown, a
 // length in both units. Nothing is worked out. Two answered numbers are compared in two places only, and neither makes
 // a number: `saveLine` reads the two changes' signs to choose "and lowers", and the page's `fourAlike` compares a
-// following radar's last four with its camera's to choose which notice offers them. The README's "The radar's aim on
+// following radar's last four with its camera's to choose which notice offers them. (The page also compares the lines
+// it shows with the answer before's, as text, to highlight what changed: `marks.ts`.) The README's "The radar's aim on
 // the Mounting page" has the layout and the reasons.
 import type { components } from '../../api/schema'
 import { both, type Unit } from './lengths'
+import { number, type Line, type Part } from './marks'
 
 type Aim = components['schemas']['Aim']
 type Direction = components['schemas']['Direction']
@@ -78,40 +80,62 @@ function showsZero(value: number): boolean {
   return Number(value.toFixed(1)) === 0
 }
 
-function beam(direction: Direction, unit: Unit): string | null {
-  if (direction.stretch_m === null || direction.seconds_at_30_mph === null) return null
-  return (
-    `vehicle is in the beam for ${both(direction.stretch_m, unit)}, about ` +
-    `${direction.seconds_at_30_mph.toFixed(1)} seconds at 30 mph.`
-  )
+function word(text: string): Part {
+  return { text }
 }
 
-// The line for each direction. While the angles are typed, each keeps its stretch and drops the angle and the
-// percentages, which describe the worked-out correction, not the typed one; then one line gives the worked-out angles.
-export function directionLines(aim: Aim, typed: boolean, unit: Unit): string[] {
+function beam(direction: Direction, unit: Unit): Line | null {
+  if (direction.stretch_m === null || direction.seconds_at_30_mph === null) return null
+  return [
+    word('vehicle is in the beam for '),
+    number(both(direction.stretch_m, unit)),
+    word(', about '),
+    number(direction.seconds_at_30_mph.toFixed(1)),
+    word(' seconds at 30 mph.'),
+  ]
+}
+
+// Under the angle: what a misjudged aim costs
+export function errorLine(aim: Aim): Line {
+  return [word('If the aim is 5° off, speeds are about '), number(`${aim.error_percent}%`), word(' off.')]
+}
+
+// The line for each direction, its numbers marked. While the angles are typed, each keeps its stretch and drops the
+// angle and the percentages, which describe the worked-out correction, not the typed one; then one line gives the
+// worked-out angles.
+export function directionLines(aim: Aim, typed: boolean, unit: Unit): Line[] {
   if (!typed) {
-    const line = (title: string, direction: Direction) => {
-      const words =
-        `${title}: ${angle(direction.angle_deg)}. The radar reads ${percent(direction.reads_low_percent)}% low ` +
-        `without the correction, which raises its speeds by ${percent(direction.raises_percent)}%.`
+    const line = (title: string, direction: Direction): Line => {
+      const words = [
+        word(`${title}: `),
+        number(angle(direction.angle_deg)),
+        word('. The radar reads '),
+        number(`${percent(direction.reads_low_percent)}%`),
+        word(' low without the correction, which raises its speeds by '),
+        number(`${percent(direction.raises_percent)}%`),
+        word('.'),
+      ]
       const stretch = beam(direction, unit)
-      return stretch === null ? words : `${words} A ${stretch}`
+      return stretch === null ? words : [...words, word(' A '), ...stretch]
     }
     return [line('Inbound (coming toward the unit)', aim.inbound), line('Outbound (going away from it)', aim.outbound)]
   }
-  const lines: string[] = []
+  const lines: Line[] = []
   const inbound = beam(aim.inbound, unit)
-  if (inbound !== null) lines.push(`Inbound (coming toward the unit): a ${inbound}`)
+  if (inbound !== null) lines.push([word('Inbound (coming toward the unit): a '), ...inbound])
   const outbound = beam(aim.outbound, unit)
   if (outbound !== null) {
     // "it" only after "the unit"
     const title = inbound === null ? 'Outbound (going away from the unit)' : 'Outbound (going away from it)'
-    lines.push(`${title}: a ${outbound}`)
+    lines.push([word(`${title}: a `), ...outbound])
   }
-  lines.push(
-    `Worked out from the angle, they would be ${angle(aim.inbound.angle_deg)} inbound and ` +
-      `${angle(aim.outbound.angle_deg)} outbound.`,
-  )
+  lines.push([
+    word('Worked out from the angle, they would be '),
+    number(angle(aim.inbound.angle_deg)),
+    word(' inbound and '),
+    number(angle(aim.outbound.angle_deg)),
+    word(' outbound.'),
+  ])
   return lines
 }
 
@@ -124,6 +148,8 @@ export const TICK_NOTE =
   `the cross street and turning vehicles are still picked up, at the wrong speed, and a reading can land on the ` +
   `wrong vehicle. ${TICK_RECORDS}`
 export const TICK_SERVED = "Its radar's section says whether this view takes in an intersection."
+// Once a box is ticked: where the zones' advice is, the middle part a link to the Cameras page
+export const TICK_ZONES = ['Once saved, the ', 'Cameras page', ' shows how to draw the zones at an intersection.']
 
 export function crossNote(aim: Aim): string {
   return `At this angle a vehicle crossing at a right angle reads as ${aim.cross_percent}% of its speed.`

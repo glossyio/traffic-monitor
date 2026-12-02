@@ -15,6 +15,8 @@ import { ApiError, api, messageOf } from '../../api/client'
 import type { components } from '../../api/schema'
 import HeadingDial from './HeadingDial.vue'
 import { both, decimal, savedUnit, saveUnit, shown, typed, type Unit } from './lengths'
+import MarkedLine from './MarkedLine.vue'
+import { useMarks, words } from './marks'
 import MountSideView from './MountSideView.vue'
 import RadarAim from './RadarAim.vue'
 import {
@@ -28,6 +30,7 @@ import {
   TICK_LABEL,
   TICK_RECORDS,
   TICK_SERVED,
+  TICK_ZONES,
   tickValue,
   type AimChoice,
   type AimForm,
@@ -674,6 +677,13 @@ const saveLines = computed(() =>
     saveLine(section.sensor_name, shownValues(section)!.correction!, !dirty.value),
   ),
 )
+// Each load is counted, so the lines it brings are marked as nothing changed; a line above Save that is new or
+// changed since the answer before is marked whole for a moment
+const loads = ref(0)
+const saveMarks = useMarks(
+  () => saveLines.value.map(words),
+  () => loads.value,
+)
 
 const canSave = computed(
   () =>
@@ -720,6 +730,13 @@ const startsNewFor = computed(() => names((answer.value?.changes ?? []).filter((
 // out for (`range`). `radars` are the radars the wait is for: those whose angles the dry run said the save changes, or
 // every radar on the page when it named none.
 const saving = ref(false)
+// The radars a save on its way changes the angles of: it waits up to 20 s for them to answer, and the page says so
+const waitingFor = ref(0)
+const waitingWords = computed(() =>
+  waitingFor.value > 1
+    ? 'Waiting for the radars to confirm the new angles…'
+    : 'Waiting for the radar to confirm the new angles…',
+)
 interface Result {
   text: string
   error: boolean
@@ -789,12 +806,14 @@ async function save() {
   const sending: MountingIn = { sensors: body.value, dry_run: false }
   if (answer.value?.ask) sending.moved = choice.value === 'moved'
   const changed = radarsChanging.value
+  waitingFor.value = changed.length
   try {
     const { data } = await api.PUT('/api/v1/surveys/{survey_id}/mounting', {
       params: { path: { survey_id: place.value.id } },
       body: sending,
     })
     const saved = data as MountingOut
+    waitingFor.value = 0 // the radar has answered, or the save stopped waiting
     // A save that changed a pair the dry run didn't expect (the radar reported its model in between, or another
     // admin's save landed) names no radar; its wait is then for every radar on the page
     const waitedFor = changed.length ? changed : sections.value.filter((section) => section.aim)
@@ -822,6 +841,7 @@ async function save() {
     }
   } finally {
     saving.value = false
+    waitingFor.value = 0
   }
 }
 
@@ -850,6 +870,7 @@ async function load() {
     choice.value = null
     chosenByPerson = false
     mountChoice.value = startingMount()
+    loads.value += 1
   } catch (error) {
     state.value = null
     loadError.value = messageOf(error)
@@ -940,7 +961,7 @@ onMounted(load)
         <p v-if="section.same" class="text-body-1">Takes {{ section.camera }}'s heading, height, and tilt.</p>
 
         <template v-else>
-          <HeadingDial v-model:heading="section.heading" label="Which way it faces" :disabled="saving" />
+          <HeadingDial v-model:heading="section.heading" label="Which way it faces (heading)" :disabled="saving" />
           <p v-for="message in refusedHere(index, 'heading_deg')" :key="message" class="text-body-2 text-error mt-2">
             {{ message }}
           </p>
@@ -1048,6 +1069,10 @@ onMounted(load)
               @update:model-value="(value: boolean | null) => tick(section, value === true)"
             />
             <p class="text-body-2 text-secondary mt-1">{{ TICK_RECORDS }}</p>
+            <p v-if="section.intersection === true" class="text-body-2 text-secondary mt-1">
+              {{ TICK_ZONES[0] }}<router-link to="/cameras" class="text-primary">{{ TICK_ZONES[1] }}</router-link
+              >{{ TICK_ZONES[2] }}
+            </p>
           </template>
           <p v-else class="text-body-2 text-secondary mt-6">{{ TICK_SERVED }}</p>
         </template>
@@ -1059,6 +1084,8 @@ onMounted(load)
           :unit="unit"
           :disabled="saving"
           :can-check="canCheck"
+          :working="pending"
+          :loads="loads"
           :messages="(field: string) => refusedHere(index, field)"
           @text="(field, text) => typeAim(section.aim!, field, text)"
           @choose="(field, value) => chooseAim(section, field, value)"
@@ -1093,11 +1120,14 @@ onMounted(load)
 
       <div class="border-t pt-6 mt-6">
         <div v-if="saveLines.length" data-save-lines class="mb-4">
-          <p v-for="line in saveLines" :key="line" class="text-body-1 text-break">{{ line }}</p>
+          <p v-for="(line, index) in saveLines" :key="index" class="text-body-1 text-break">
+            <MarkedLine :line="words(line)" :marks="saveMarks[index]" />
+          </p>
         </div>
         <div class="d-flex flex-wrap align-center ga-3">
           <v-btn color="primary" size="large" :loading="saving" :disabled="!canSave" @click="save">Save</v-btn>
           <v-btn variant="text" color="primary" size="large" :disabled="saving" @click="cancel">Cancel</v-btn>
+          <p v-if="saving && waitingFor > 0" data-waiting role="status" class="text-body-1">{{ waitingWords }}</p>
           <div v-if="result && !result.error" data-result class="d-flex flex-wrap align-center ga-3">
             <p role="status" class="text-body-1">{{ resultText }}</p>
             <v-btn

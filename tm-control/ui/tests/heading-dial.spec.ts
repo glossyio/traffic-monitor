@@ -1,5 +1,5 @@
 // The heading dial on the Mounting page: a ring to tap or drag, the eight compass points as buttons, a number field,
-// and Not set. It is a plain input: it emits update:heading and sends nothing to the API.
+// and Clear. It is a plain input: it emits update:heading and sends nothing to the API.
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import HeadingDial from '../src/modules/location/HeadingDial.vue'
@@ -137,7 +137,7 @@ describe('the heading dial', () => {
     await leave(input)
     expect(emitted(wrapper)).toEqual([5])
     expect(input.value).toBe('5')
-    point(wrapper, 'Not set').click()
+    point(wrapper, 'Clear').click()
     await flushPromises()
     await leave(input)
     expect(input.value).toBe('')
@@ -268,23 +268,22 @@ describe('the heading dial', () => {
     expect(degrees(wrapper).element.value).toBe('')
   })
 
-  it('Not set clears it', async () => {
+  it('Clear clears it, and is off while there is nothing to clear', async () => {
     const wrapper = bound(52)
-    expect(point(wrapper, 'Not set').getAttribute('aria-pressed')).toBe('false')
-    point(wrapper, 'Not set').click()
+    expect(point(wrapper, 'Clear').disabled).toBe(false)
+    expect(point(wrapper, 'Clear').hasAttribute('aria-pressed')).toBe(false) // an action, not a state
+    point(wrapper, 'Clear').click()
     await flushPromises()
     expect(emitted(wrapper)).toEqual([null])
-    expect(point(wrapper, 'Not set').getAttribute('aria-pressed')).toBe('true')
+    expect(point(wrapper, 'Clear').disabled).toBe(true)
+    expect(wrapper.text()).toContain('Not set.') // the words still say there is no heading
     expect(wrapper.find('[data-needle]').exists()).toBe(false)
     expect(degrees(wrapper).element.value).toBe('')
-    point(wrapper, 'Not set').click() // already not set: nothing to send
-    await flushPromises()
-    expect(emitted(wrapper)).toEqual([null])
   })
 
   it('disabled, nothing can be changed', async () => {
     const wrapper = dial({ heading: 52, disabled: true })
-    for (const text of [...ORDER, 'Not set']) expect(point(wrapper, text).disabled, text).toBe(true)
+    for (const text of [...ORDER, 'Clear']) expect(point(wrapper, text).disabled, text).toBe(true)
     expect(degrees(wrapper).element.disabled).toBe(true)
     const svg = ring(wrapper)
     expect(svg.style.touchAction).toBe('') // the page scrolls over a disabled dial

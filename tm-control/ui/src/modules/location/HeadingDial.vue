@@ -1,7 +1,7 @@
 <!--
   The heading dial: which way a sensor faces, in whole degrees clockwise from true north, 0 to 359, or null for Not
   set. A ring to tap or drag, the eight compass points as buttons around it (each gives its centre), a number field
-  for an exact heading, and Not set. It is a plain input: `heading` in, `update:heading` out, nothing sent to the API.
+  for an exact heading, and Clear. It is a plain input: `heading` in, `update:heading` out, nothing sent to the API.
   The README's "The heading dial" has the layout and the reasons.
 -->
 <script setup lang="ts">
@@ -94,7 +94,7 @@ function send(heading: number | null) {
   emit('update:heading', heading)
 }
 
-// A point, Not set, or the ring: the field shows what was chosen, and any message goes
+// A point, Clear, or the ring: the field shows what was chosen, and any message goes
 function choose(heading: number | null) {
   if (props.disabled) return
   text.value = heading === null ? '' : String(heading)
@@ -247,16 +247,16 @@ const describedBy = computed(() => (message.value ? `${fieldId}-messages ${helpI
             @update:model-value="typed"
             @update:focused="focusChanged"
           />
+          <!-- An action, not a state: off while there is no heading to clear -->
           <v-btn
             size="large"
             :height="56"
-            :variant="heading === null ? 'flat' : 'outlined'"
-            :color="heading === null ? 'primary' : undefined"
-            :aria-pressed="String(heading === null)"
-            :disabled="disabled"
+            variant="outlined"
+            aria-label="Clear the heading"
+            :disabled="disabled || heading === null"
             @click="choose(null)"
           >
-            Not set
+            Clear
           </v-btn>
         </div>
         <p :id="helpId" class="text-body-2 text-secondary mt-3">{{ HELP }}</p>

@@ -6,12 +6,15 @@
   layout and the reasons.
 -->
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 import type { components } from '../../api/schema'
 import { both, type Unit } from './lengths'
+import MarkedLine from './MarkedLine.vue'
+import { useMarks } from './marks'
 import {
   crossNote,
   directionLines,
+  errorLine,
   laneLines,
   missingNote,
   outsideNote,
@@ -21,6 +24,7 @@ import {
   steepNote,
   TICK_LABEL,
   TICK_NOTE,
+  TICK_ZONES,
   type AimChoice,
   type AimForm,
   type AimText,
@@ -35,6 +39,8 @@ const props = defineProps<{
   unit: Unit
   disabled: boolean
   canCheck: boolean
+  working: boolean // a dry run is waiting or on its way
+  loads: number // counts the page's loads, which mark nothing as changed
   messages: (field: string) => string[] // the API's sentence for a refused field
 }>()
 
@@ -49,14 +55,30 @@ const emit = defineEmits<{
 
 const NOT_A_NUMBER = 'Enter a number, such as 12 or 12.5.'
 const COUNTS = [0, 1, 2, 3]
-const NO_SIDE = 'not_set' // the side's Not set, which the form holds as null
+const NO_SIDE = 'not_set' // the side's Don't know, which the form holds as null
 
 const aim = computed(() => props.values?.aim ?? null)
 const correction = computed(() => props.values?.correction ?? null)
 const lines = computed(() => (aim.value ? directionLines(aim.value, props.form.typed, props.unit) : []))
+// The 5° line, then each direction's: the numbers that changed since the answer before are marked for a moment
+const marks = useMarks(
+  () => (aim.value ? [errorLine(aim.value), ...lines.value] : []),
+  () => props.loads,
+)
 const leftOver = computed(() => (aim.value && !props.form.typed ? laneLines(aim.value) : []))
 const reported = computed(() => (correction.value ? readBack(correction.value) : null))
 const facts = computed(() => (correction.value?.in_force ? radarFacts(correction.value.in_force) : ''))
+
+// The steep and outside notes sit under the drawing; a line by the field leads to each. A press scrolls to the note
+// and moves the focus there, without a change to the address, which the router would read as a new page.
+const steepId = useId()
+const outsideId = useId()
+
+function toNote(id: string) {
+  const note = document.getElementById(id)
+  note?.scrollIntoView?.({ block: 'center' })
+  note?.focus()
+}
 
 function chooseSide(value: unknown) {
   emit('choose', 'inboundSide', value === NO_SIDE ? null : (value as string))
@@ -69,25 +91,51 @@ function errors(field: { bad: boolean }, name: string): string[] {
 
 <template>
   <div class="mt-6">
-    <v-text-field
-      :model-value="form.road.text"
-      label="Angle into the road"
-      inputmode="decimal"
-      autocomplete="off"
-      suffix="°"
-      max-width="20rem"
-      hide-details="auto"
-      :error-messages="errors(form.road, 'road_angle_deg')"
-      :disabled="disabled"
-      @update:model-value="(text: string) => emit('text', 'road', text)"
-    />
+    <!-- Clear empties the angle: empty is no correction, while 0 is an angle -->
+    <div data-field="road_angle_deg" class="d-flex align-start ga-3">
+      <v-text-field
+        :model-value="form.road.text"
+        label="Angle into the road"
+        inputmode="decimal"
+        autocomplete="off"
+        suffix="°"
+        max-width="20rem"
+        hide-details="auto"
+        :error-messages="errors(form.road, 'road_angle_deg')"
+        :disabled="disabled"
+        @update:model-value="(text: string) => emit('text', 'road', text)"
+      />
+      <v-btn
+        size="large"
+        :height="56"
+        variant="outlined"
+        aria-label="Clear the angle into the road"
+        :disabled="disabled || form.road.text === ''"
+        @click="emit('text', 'road', '')"
+      >
+        Clear
+      </v-btn>
+    </div>
     <p class="text-body-2 text-secondary mt-1">
-      How far the radar points across the road. 0 is straight along the road, 90 is straight across. Stand behind the
-      unit, sight along it, and compare with the kerb. The radar calls traffic coming toward the unit inbound, and
-      traffic going away outbound.
+      How far the radar points across the road. 0 is straight along the road, 90 is straight across. Leave it empty for
+      no correction: speeds stay as the radar reads them. 0 is an angle too: with the street filled in, it still
+      corrects for lanes off to the side. Stand behind the unit, sight along it, and compare with the kerb. The radar
+      calls traffic coming toward the unit inbound, and traffic going away outbound.
     </p>
-    <p v-if="aim" class="text-body-2 text-secondary mt-1">
-      If the aim is 5° off, speeds are about {{ aim.error_percent }}% off.
+    <p v-if="aim" class="text-body-2 text-secondary mt-1"><MarkedLine :line="errorLine(aim)" :marks="marks[0]" /></p>
+    <p v-if="aim?.steep" class="text-body-2 mt-1">
+      <a :href="`#${steepId}`" class="text-warning" @click.prevent="toNote(steepId)">
+        This angle is steep: see the note below.
+      </a>
+    </p>
+    <p v-if="aim?.outside" class="text-body-2 mt-1">
+      <a :href="`#${outsideId}`" class="text-warning" @click.prevent="toNote(outsideId)">
+        A lane is outside the beam: see the note below.
+      </a>
+    </p>
+    <p v-if="working" class="text-body-2 text-secondary mt-1">Working it out…</p>
+    <p v-else-if="aim" class="text-body-2 text-secondary mt-1">
+      The numbers below are worked out again after each change.
     </p>
 
     <v-expansion-panels
@@ -171,7 +219,7 @@ function errors(field: { bad: boolean }, name: string): string[] {
             :disabled="disabled"
             @update:model-value="(value: boolean | null) => emit('choose', 'turnLane', value === true)"
           />
-          <!-- Not set is chosen while the side is empty; its word is this part's own and leaves it as null -->
+          <!-- Don't know is chosen while the side is empty; its word is this part's own and leaves it as null -->
           <v-radio-group
             :model-value="form.inboundSide ?? NO_SIDE"
             data-field="inbound_side"
@@ -183,7 +231,7 @@ function errors(field: { bad: boolean }, name: string): string[] {
           >
             <v-radio value="near" label="the near side" />
             <v-radio value="far" label="the far side" />
-            <v-radio :value="NO_SIDE" label="Not set" />
+            <v-radio :value="NO_SIDE" label="Don't know (with lanes both ways, only the angle into the road is used)" />
           </v-radio-group>
         </v-expansion-panel-text>
       </v-expansion-panel>
@@ -200,6 +248,10 @@ function errors(field: { bad: boolean }, name: string): string[] {
     />
     <p class="text-body-2 text-secondary mt-1">{{ TICK_NOTE }}</p>
     <p v-if="aim" class="text-body-2 text-secondary mt-1">{{ crossNote(aim) }}</p>
+    <p v-if="form.intersection === true" class="text-body-2 text-secondary mt-1">
+      {{ TICK_ZONES[0] }}<router-link to="/cameras" class="text-primary">{{ TICK_ZONES[1] }}</router-link
+      >{{ TICK_ZONES[2] }}
+    </p>
 
     <div class="mt-6">
       <RoadTopView
@@ -211,11 +263,17 @@ function errors(field: { bad: boolean }, name: string): string[] {
     </div>
 
     <template v-if="aim">
-      <p v-for="line in lines" :key="line" class="text-body-1 mt-4">{{ line }}</p>
+      <p v-for="(line, index) in lines" :key="index" class="text-body-1 mt-4">
+        <MarkedLine :line="line" :marks="marks[index + 1]" />
+      </p>
       <p v-for="line in leftOver" :key="line" class="text-body-2 text-secondary mt-2">{{ line }}</p>
       <p class="text-body-2 text-secondary mt-2">Every lane in a direction gets the same correction.</p>
-      <v-alert v-if="aim.steep" type="warning" variant="tonal" class="mt-4">{{ steepNote(aim) }}</v-alert>
-      <v-alert v-if="aim.outside" type="warning" variant="tonal" class="mt-4">{{ outsideNote(aim, unit) }}</v-alert>
+      <v-alert v-if="aim.steep" :id="steepId" tabindex="-1" type="warning" variant="tonal" class="mt-4">
+        {{ steepNote(aim) }}
+      </v-alert>
+      <v-alert v-if="aim.outside" :id="outsideId" tabindex="-1" type="warning" variant="tonal" class="mt-4">
+        {{ outsideNote(aim, unit) }}
+      </v-alert>
       <v-alert v-if="correction?.range_assumed" type="info" variant="tonal" class="mt-4">{{ rangeNote(aim) }}</v-alert>
       <p v-if="aim.street_missing.length" class="text-body-1 mt-4">{{ missingNote(aim) }}</p>
     </template>
@@ -264,6 +322,9 @@ function errors(field: { bad: boolean }, name: string): string[] {
         :disabled="disabled"
         @update:model-value="(text: string) => emit('text', 'outbound', text)"
       />
+      <p class="text-body-2 text-secondary mt-2">
+        While the angles are typed, only the line above Save changes with them.
+      </p>
     </template>
 
     <template v-if="reported">
