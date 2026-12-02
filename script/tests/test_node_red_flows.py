@@ -9334,6 +9334,50 @@ def test_an_emptied_copy_holds_no_coordinate_in_its_bytes(tmp_path, kind):
     assert query(copy, "SELECT COUNT(*) FROM deployment WHERE survey_id = '3f9a1c2e-si'") == [(300,)]
 
 
+def unused_space(data, page):
+    """Where a b-tree page's unused space is in the file: between its cell pointer array and its cell content
+    area, read from the page header (the file format's section 1.6). Returns the page's type and the span."""
+    size = int.from_bytes(data[16:18], "big") or 65536
+    start = (page - 1) * size
+    header = start + (100 if page == 1 else 0)
+    kind = data[header]
+    cells = int.from_bytes(data[header + 3:header + 5], "big")
+    content = int.from_bytes(data[header + 5:header + 7], "big") or 65536
+    pointers = header + (12 if kind in (0x02, 0x05) else 8) + 2 * cells
+    return kind, pointers, start + content
+
+
+@needs_node_sqlite
+@pytest.mark.parametrize("kind", sorted(REQUESTS))
+def test_an_emptied_copy_keeps_nothing_from_a_pages_unused_space(tmp_path, kind):
+    """#423: some SQLite versions (3.52.0, which made the device's copy, and 3.53.1) leave earlier row bytes in an
+    interior page's unused space when VACUUM INTO splits a page, where secure_delete never reaches. The coordinates
+    are put there by hand, so the SQLite that runs the tests can't hide the leftovers. An exact or approximate copy
+    keeps its rows' locations on purpose, and nothing more is asked of it here."""
+    import struct
+    files = make_copy_files(tmp_path, STORED_ROWS)
+    file = files["snapshot"] / "tmdb.sqlite"
+    [(root,)] = query(file, "SELECT rootpage FROM sqlite_master WHERE name = 'deployment'")
+    data = bytearray(file.read_bytes())
+    page_type, gap, content = unused_space(data, root)
+    assert page_type == 0x05 and content - gap >= 32  # an interior table page with room for both doubles
+    lat, lon = struct.pack(">d", 45.52), struct.pack(">d", -122.69)
+    data[gap + 8:gap + 24] = lat + lon
+    file.write_bytes(bytes(data))
+    assert query(file, "PRAGMA integrity_check") == [("ok",)]
+    step, _ = run_writer(files, REQUESTS[kind])
+    assert step["logged"] == []
+    [copy] = list(files["snapshot"].iterdir())
+    after = copy.read_bytes()
+    assert query(copy, "PRAGMA integrity_check") == [("ok",)]
+    assert query(copy, "SELECT COUNT(*) FROM deployment WHERE survey_id = '3f9a1c2e-si'") == [(300,)]
+    if kind in EMPTIED:
+        assert (after.count(lat), after.count(lon)) == (0, 0)
+        assert query(copy, "SELECT COUNT(*) FROM deployment WHERE lat IS NOT NULL OR lon IS NOT NULL") == [(0,)]
+    else:
+        assert query(copy, "SELECT DISTINCT lat, lon FROM deployment") == [(45.52, -122.69)]
+
+
 def test_the_writer_turns_secure_delete_on_before_it_empties_rows():
     """Decision 9: SQLite zeroes what it frees only with secure_delete on, and the setting must be on before the
     transaction that empties the rows."""

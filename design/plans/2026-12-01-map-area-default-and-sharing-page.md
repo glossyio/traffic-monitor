@@ -11,7 +11,7 @@
 - **One control.** `LocationChoice` gains the line and its box, as `TimeZonePick` has them, so the form, the card, and the default's own dialog use the same component.
 - **The page is rearranged, not rewritten.** The form keeps its fields and its save. It moves into a closed section whose header says how the server last answered and whether data is shared, and a table above it says what each receiver gets.
 
-**Tech Stack:** Python (FastAPI, pydantic 2; no new dependency), Vue 3 + Vuetify 3 + TypeScript (Vitest, jsdom; no new package), the device tests, Material for MkDocs. No flow and no state migration changes.
+**Tech Stack:** Python (FastAPI, pydantic 2; no new dependency), Vue 3 + Vuetify 3 + TypeScript (Vitest, jsdom; no new package), the device tests, Material for MkDocs. No state migration. One flow node changes, for Task 7b only (added 2026-12-02).
 
 **Spec:** "What it must do" below. It follows the design for the map area and the location on the Sharing page.
 
@@ -256,6 +256,23 @@ A viewer is covered by each task's own tests: the table without Change, no form,
 - [ ] **Step 5: Run** every off-device check and `mkdocs build --strict`. PASS.
 - [ ] **Step 6: Commit** the device tests, then the docs, then the plan's copy.
 
+### Task 7b: An emptied copy keeps no coordinate in its bytes (#423)
+
+Added 2026-12-02, after the fix wave, on the maintainer's word ("put it in 2b"). The bug is PR 1's (#406) and is only on `dev`; [issue 423](https://github.com/glossyio/traffic-monitor/issues/423) is a sub-issue of #397. This PR closes it too.
+
+**The bug.** "copy database" makes the copy with `VACUUM INTO` on the flows' connection, npm `sqlite3` 6.0.1, which bundles SQLite 3.52.0. SQLite 3.52.0 and 3.53.1 leave earlier row bytes in the unused space of an interior b-tree page after a split (300 rows at 45.52, -122.69: 346 copies of the latitude's double, against 300 with 3.46.1). "write locations into the copy" turns `secure_delete` on before it empties the rows, but that zeroes only what the emptying frees, so a No location copy, or one at the widest size, keeps those 46. `test_an_emptied_copy_holds_no_coordinate_in_its_bytes[none]` and `[approximate-32]` fail under Python 3.12 (SQLite 3.53.1) for this reason and pass under the dev venv's 3.46.1, which hides it. Reproduced off-device on 2026-12-02 with a 3.52.0 shell built from the npm package's own source; not yet seen on a unit.
+
+**Files:**
+- Modify: `container/node-red-tm/data/flows.json` (the node "write locations into the copy", `58c31afcc851a8e0`, only its `func`), `script/tests/test_node_red_flows.py`, and `CLAUDE.md` (the flows bullet's sentence on the writer)
+
+- [ ] **Step 1: A test that fails under any SQLite.** The build tool's SQLite must not decide the result: build the copy as `make_copy_files` does, then write the stored latitude's and longitude's 8-byte doubles into unused space inside the file (between a page's cell pointer array and its cell content area, found from the page header, on an interior page when there is one), check they are there, run the writer for `none` and for `approximate-32`, and assert neither double is anywhere in the file, and that the rows and the other kinds are as before. Seen failing under 3.14 (3.46.1) before Step 2. Keep `test_an_emptied_copy_holds_no_coordinate_in_its_bytes` as it is: it must pass under 3.12 after Step 2.
+- [ ] **Step 2: The fix.** When the writer empties rows (`emptyRows`), run `VACUUM` on the copy after `COMMIT` and before `close()`, so every page is written again from rows that hold no coordinate. Only for the emptied kinds: an exact or approximate copy keeps its rows' locations on purpose. The node's comment says why, in a sentence (SQLite can leave bytes in a page's unused space that `secure_delete` doesn't reach). A failure there goes to "catch database copy" like the others (the copy and its request are removed). Check "copy database first?"'s free-space rule (it leaves room for one copy) against a `VACUUM`, which needs about the copy's size again on the same disk, and say in the hand-off whether it needs more room; change it only with the maintainer's word.
+- [ ] **Step 3: Edit `flows.json` with Python** (`json.load`, change the one `func`, `json.dumps(flows, indent=4, ensure_ascii=False)`, no trailing newline), and confirm the diff touches only that node's `func`.
+- [ ] **Step 4: `CLAUDE.md`:** the flows bullet's writer sentence gains the `VACUUM` of an emptied copy.
+- [ ] **Step 4a: The plan's public copy** (`design/plans/2026-12-01-map-area-default-and-sharing-page.md` on the branch) gains this task, the Tech Stack line, Task 8's item 8, and the PR text's "Closes", as here.
+- [ ] **Step 5: Run** `script/tests/test_node_red_flows.py` under 3.14 and under `~/.local/bin/python3.12` (both pass, the two `[none]`/`[approximate-32]` cases included), `json.tool`, the round trip, and the grep. Check it against the mutants that drop the `VACUUM` and that run it before `COMMIT`.
+- [ ] **Step 6: Commit** ("Rebuild an emptied database copy so no coordinate stays in its bytes"), with the trailer block.
+
 ### Task 8: Pi plan and the PR
 
 - [ ] **Step 1: Pi plan,** as a logged `tmdev check` on a bench unit marked `pii_free`. Frigate's detection stays off; say so in the check. The unit shares with nothing real: its own server is `tb.example.invalid`, with a placeholder token.
@@ -266,12 +283,14 @@ A viewer is covered by each task's own tests: the table without Change, no form,
   5. Untick Share data, save, tick it: the control shows the default with its line. Save: the block's `location` and area are the default's.
   6. The token: the page says "Set."; `GET /sharing`'s `token.ends_with` is null. From the Status page, the token's link opens the section at the token.
   7. A viewer: the table without Change, the header, and no form.
-  8. **Manual, the maintainer's:** on a phone at 375 px, the table, the closed section, and the default's dialog.
+  8. **#423:** download a No location copy and a copy at the widest size. In each, neither the 8-byte double of any stored `deployment` latitude or longitude (read from the unit's `tmdb.sqlite`, read-only, on a `pii_free` unit) is anywhere in the file's bytes; say how many values were looked for. No coordinate goes into the check's text.
+  9. **Manual, the maintainer's:** on a phone at 375 px, the table, the closed section, and the default's dialog.
 - [ ] **Step 2: Every off-device check once more** on the final branch; `git grep` the branch and its messages for the names of other repositories, issue numbers that aren't this repository's, device names, addresses, and any coordinate that isn't allowed.
-- [ ] **Step 3: The PR's text,** the template filled in, "Closes" this PR's issue.
+- [ ] **Step 3: The PR's text,** the template filled in, "Closes" this PR's issue and #423.
   - Title: `map-area PR 2b: A default for the location that leaves, and the Sharing page by who sees what`.
   - First body line: `Series: map-area PR 2b of 5 · stacked on dev · next: PR 2c, how each place shows on the public map · map: #397`.
   - The release note: "The Sharing page starts with **Who can see where this device is**: a default, a copy you download, the server, and the public map. The default is what a download and a newly chosen server start at; it is never the exact location, and changing it doesn't change what a server already receives. The server, its access token, and what the device shares are in one section, **Sharing with a server**, which is closed until you open it and says how the server last answered. The page no longer shows the access token's last four characters."
+  - #423 needs no release note line: the copy it fixes is new in this release. The PR's Summary says what Task 7b fixed and that it was PR 1's bug.
   - Also: the Docs list; the screenshots; the Pi plan's results; the limits (the default changes nothing by itself; the Frigate+ key and Plate Recognizer's token still show their last characters); and the AI-assistance section.
   - The maintainer reads the commit messages and the PR text before any push.
 
