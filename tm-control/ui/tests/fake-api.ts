@@ -436,6 +436,7 @@ export const SHARING_STATE: SharingState = {
   writable: true,
   server: { state: 'off', at: null },
   download: null,
+  default: { location: 'approximate', size: 8 },
 }
 
 export function sharingState(changes: Partial<SharingState> = {}): SharingState {

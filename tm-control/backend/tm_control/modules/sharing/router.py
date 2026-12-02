@@ -43,7 +43,7 @@ from tm_control.modules.location.config import ConfigError, Upload
 from tm_control.modules.location.places import Places
 from tm_control.modules.location.router import NODERED_MESSAGES
 from tm_control.modules.secrets.router import SecretState, secret_state
-from tm_control.modules.sharing import download, follow, sent
+from tm_control.modules.sharing import default, download, follow, sent
 from tm_control.modules.sharing.consents import (
     DATABASE_LEVEL,
     LEGACY_EXACT,
@@ -98,6 +98,18 @@ class LocationOut(BaseModel):
     notice_version: str | None
 
 
+class DefaultLocation(BaseModel):
+    """The device's default location, where the page's controls start. Never exact; `size` is 8 for none."""
+
+    location: Literal["none", "approximate"]
+    size: Size
+
+
+class DefaultIn(BaseModel):
+    location: Literal["none", "approximate"]
+    size: BodySize = DEFAULT_SIZE  # kept only for an approximate location
+
+
 class SharingState(BaseModel):
     enabled: bool  # the upload is on (Share data)
     target: Literal["maintainer", "own"] | None  # None without a host
@@ -117,6 +129,7 @@ class SharingState(BaseModel):
     writable: bool  # the user may save (an admin)
     server: ServerStatus
     download: DownloadFacts | None  # the Download your data card's facts; None for a viewer
+    default: DefaultLocation  # where the page's controls start; for every user
 
 
 class DownloadOut(BaseModel):
@@ -204,6 +217,13 @@ def _report(app_state) -> dict | None:
         return None
 
 
+def _default(app_state) -> DefaultLocation:
+    level = default.read(app_state.state)
+    return DefaultLocation(
+        location=level.location, size=level.size if level.location == "approximate" else DEFAULT_SIZE
+    )
+
+
 def _state(app_state, user: User, report: dict | None) -> SharingState:
     config = load_config(app_state)
     maintainer_host = app_state.manifest.sharing.maintainer_host
@@ -235,6 +255,7 @@ def _state(app_state, user: User, report: dict | None) -> SharingState:
         writable=admin,
         server=server_status(report, time.time()),
         download=download.facts(app_state, report) if admin else None,
+        default=_default(app_state),
     )
 
 
@@ -475,6 +496,22 @@ def save_sharing(body: SharingIn, request: Request, admin: User = Depends(requir
         ):
             changed.append("notice_version")
         Audit(app_state.state).record(admin.id, "sharing.update", ",".join(changed) or None)
+    report = _report(app_state)
+    with app_state.reconcile_lock:
+        return _state(app_state, admin, report)
+
+
+@router.put("/default", response_model=SharingState)
+def save_default(body: DefaultIn, request: Request, admin: User = Depends(require_admin)):
+    """Keep the default location: none, or an approximate one of one of the five sizes (422 for the exact location or
+    any other size). It is only where the page's controls start: nothing is written to config.yml, no consent row is
+    recorded, and what any server receives doesn't change. The audit row's detail is `none` or `approximate size=<n>`."""
+    app_state = request.app.state
+    level = Level("none", None) if body.location == "none" else Level("approximate", body.size)
+    default.write(app_state.state, level)
+    Audit(app_state.state).record(
+        admin.id, "sharing.default", "none" if level.location == "none" else f"approximate size={level.size}"
+    )
     report = _report(app_state)
     with app_state.reconcile_lock:
         return _state(app_state, admin, report)
