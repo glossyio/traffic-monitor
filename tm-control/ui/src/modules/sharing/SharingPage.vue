@@ -123,11 +123,13 @@ function serverStatus(server: SharingState['server']) {
 }
 
 // What the server receives, from the saved choice. The width is the download card's, which only an admin's answer
-// holds; without one it says "Approximate" alone.
+// holds; without one it says "Approximate" alone. An exact choice over http sends the rows as the database stores
+// them and nothing exact (the gate sends the exact location over https only), so it says "Approximate", with no width:
+// no area goes either.
 function locationSent(current: SharingState) {
   const { location, size } = current.location
   if (location === 'none') return 'None'
-  if (location === 'exact') return 'Exact'
+  if (location === 'exact') return current.protocol === 'https' ? 'Exact' : 'Approximate'
   const area = current.download?.areas.find((a) => a.size === size)
   return area ? `Approximate, ${areaWords(area.across_m, savedUnit())}` : 'Approximate'
 }

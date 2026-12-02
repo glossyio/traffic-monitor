@@ -2186,9 +2186,11 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   last answered (in the Status check's words, shorter), and, while sharing is on, which location is sent: "Sharing"
   reads Off or Data, and "Location sent" reads None, Approximate with the width ("Approximate, 0.42 mi (680 m)"), or
   Exact. The width comes from `download.areas`, which only an admin's answer holds, so a viewer's card says
-  "Approximate" alone. Exact has no case of its own for a server reached over http: the form refuses that choice, and
-  the card says the choice that was saved. Viewers see the card and one sentence. After a save that leaves the upload on, the page reads the state again every 5 seconds
-  for up to a minute while the server's answer is `waiting` or `unknown`.
+  "Approximate" alone. An exact choice for a server reached over http (only a hand edit of `protocol` leaves one in
+  force: the form refuses to make it) reads "Approximate", with no width: the gate sends the exact location over https
+  only, so the server gets the rows as the database stores them and nothing else. Viewers see the card and one
+  sentence. After a save that leaves the upload on, the page reads the state again every 5 seconds for up to a minute
+  while the server's answer is `waiting` or `unknown`.
 - **Two Save buttons.** The token has its own (`EnteredSecret`'s `saveText`, "Save token"; it saves the token through
   the secrets API and restarts Node-RED), and the form has "Save" for the server and the choices. The token's form
   also sits in a bordered sheet so the two read as separate.

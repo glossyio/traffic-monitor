@@ -92,10 +92,13 @@ describe('the Sharing page', () => {
       expect((await summary({ location: { ...LOCATION, location: 'approximate', size: 4 } })).sent).toBe('Approximate')
     })
 
-    it('says Exact, over https or http alike', async () => {
+    it('says Exact over https, and Approximate over http, where the exact location is never sent', async () => {
       const exact = { ...LOCATION, location: 'exact' as const, size: 8 as const }
       expect(await summary({ location: exact })).toEqual({ sharing: 'Data', sent: 'Exact' })
-      expect((await summary({ location: exact, protocol: 'http' })).sent).toBe('Exact')
+      expect((await summary({ location: exact, protocol: 'http' })).sent).toBe('Approximate')
+      expect((await summary({ location: exact, protocol: 'http', download: DOWNLOAD_FACTS }, ADMIN)).sent).toBe(
+        'Approximate',
+      )
     })
   })
 
