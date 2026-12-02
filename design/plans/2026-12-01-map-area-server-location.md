@@ -17,11 +17,12 @@
 
 **Repo:** `glossyio/traffic-monitor`, on `feature/map-area-server-location/398` off `dev`. #398 is this PR's issue, a sub-issue of the series' parent, #397; PR 2b's is #413 and PR 2c's is #414. All paths below are relative to the repo root.
 
-**Status:** written 2026-12-01 against `dev` at `42b7daa2` (#406 and its follow-up #412 merged). The state database's last migration on `dev` is 12 (`update_runs`). No public PR is open. Built and not pushed:
-- **data-pack PR 4** (#410): `modules/sharing/download.py` and `router.py` (the download's body gains `pictures` and `looked`), `DownloadCard.vue`, the copy's nodes in `flows.json` (not the gate), `fake.py`, `docs/use/sharing.md`, the API files.
-- **radar-aim PR 3b** (#380): **state migration 13** (three columns of `survey_sensors` renamed), `upload-lists.json`, `examples.ts`, `sharing-form.spec.ts`, `location/router.py`, `flows.json`. This plan adds a state migration too: whichever merges second takes the next number.
-- **tmupdate PR 6** (#409): the installer only. No overlap.
-- Whichever merges second rebases. `flows.json` and the API files are never merged by hand: redo the edits by script and regenerate.
+**Status:** written 2026-12-01 against `dev` at `42b7daa2` (#406 and its follow-up #412 merged), when the state database's last migration on `dev` was 12 (`update_runs`). While this was built, `dev` gained three pull requests, and each was merged into this branch:
+- **radar-aim PR 3b** (#418), which took **state migration 13** (three columns of `survey_sensors` renamed), so this PR's state migration is **14**.
+- **tmupdate PR 6** (#416): the installer only, with no overlap.
+- **data-pack PR 4** (#417): the download's pictures, in the download module and route, `DownloadCard.vue`, three of the copy's nodes in `flows.json` (not the gate), and the docs.
+
+`flows.json` and the API files were never merged by hand: each merge started from `dev`'s `flows.json` and set this branch's two nodes by script, and the API files were regenerated. The pull request is against `dev` with those three merged in.
 
 **Size** (estimates): about 45 files, +2,400 to 2,900 and −450 lines, more than half tests and docs. To maintain afterwards: one more consent with a level; three more keys in the block; a gate that no longer rounds a point of its own; one preview route and the test that holds it to the gate.
 
