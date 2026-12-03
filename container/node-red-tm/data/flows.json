@@ -1326,7 +1326,8 @@
             "befe91e6862c72db",
             "13a061996f9322f3",
             "98571c77b9801a83",
-            "42a095ee9445e33b"
+            "42a095ee9445e33b",
+            "9f7ccc3ff6071de9"
         ],
         "x": 194,
         "y": 1959,
@@ -10109,7 +10110,7 @@
         "order": 1,
         "width": 0,
         "height": 0,
-        "label": "cumulative events by object since 0400",
+        "label": "cumulative events by object since 04:00",
         "chartType": "horizontalBar",
         "legend": "true",
         "xformat": "HH:mm:ss",
@@ -10191,11 +10192,11 @@
         "z": "28627559bebdc324",
         "g": "1bd1f21fa0390c69",
         "group": "7866c2aa313ab8b9",
-        "name": "car speed stats for today, since 0400",
+        "name": "car speed stats for today, since 04:00",
         "order": 2,
         "width": 6,
         "height": 7,
-        "format": "<p class=\"label nr-dashboard-chart-title nr-dashboard-chart-titlel\">car speed stats for today, since 0400</p>\n<table class=\"table\">\n    <tr ng-repeat=\"payload in msg.payload\">\n        <td ng-repeat =\"(key,value) in payload\">{{key}}: </td>\n        <td ng-repeat =\"(key,value) in payload\">{{value}}</td>\n    </tr>\n</table>",
+        "format": "<p class=\"label nr-dashboard-chart-title nr-dashboard-chart-titlel\">car speed stats for today, since 04:00</p>\n<table class=\"table\">\n    <tr ng-repeat=\"payload in msg.payload\">\n        <td ng-repeat =\"(key,value) in payload\">{{key}}: </td>\n        <td ng-repeat =\"(key,value) in payload\">{{value}}</td>\n    </tr>\n</table>",
         "storeOutMessages": true,
         "fwdInMessages": true,
         "resendOnRefresh": true,
@@ -10280,6 +10281,27 @@
         "wires": [
             [
                 "170ddffb726db9e0"
+            ]
+        ]
+    },
+    {
+        "id": "9f7ccc3ff6071de9",
+        "type": "inject",
+        "z": "28627559bebdc324",
+        "g": "453513c49e4b1b60",
+        "name": "start the day at 04:00",
+        "props": [],
+        "repeat": "",
+        "crontab": "00 04 * * *",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 430,
+        "y": 2160,
+        "wires": [
+            [
+                "170ddffb726db9e0",
+                "584504e6c8935eaf"
             ]
         ]
     },
@@ -10581,7 +10603,7 @@
         "z": "28627559bebdc324",
         "g": "453513c49e4b1b60",
         "name": "query events, daily cumulative counts in zone_capture",
-        "func": "//frame_time is already in seconds\n\nconst query = `\nSELECT\n    label,\n    COUNT(*) as count\nFROM\n    events\nWHERE\n    frame_time >= unixepoch(strftime('%Y-%m-%dT04:00','now', 'localtime'),'utc')\n    AND camera = '${flow.get(\"camera_selection\")}'\n    AND entered_zones LIKE '%zone_capture%'\nGROUP BY \n    label\nORDER BY\n    label;\n`;\n\nmsg.topic = query;\nreturn msg;",
+        "func": "//frame_time is already in seconds\n\nconst query = `\nSELECT\n    label,\n    COUNT(*) as count\nFROM\n    events\nWHERE\n    frame_time >= unixepoch('now', 'localtime', '-4 hours', 'start of day', '+4 hours', 'utc')\n    AND camera = '${flow.get(\"camera_selection\")}'\n    AND entered_zones LIKE '%zone_capture%'\nGROUP BY \n    label\nORDER BY\n    label;\n`;\n\nmsg.topic = query;\nreturn msg;",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -10663,7 +10685,7 @@
         "z": "28627559bebdc324",
         "g": "1bd1f21fa0390c69",
         "name": "query events, daily cum car counts in zone_radar with speed_calc",
-        "func": "//frame_time is already in seconds\n//cars with speeds in zone_radar AND zone_capture since 0400 today\n//count_radar and count_frigate say where speed_calc came from; a row from before speed_source counts as the radar's\n\nconst query = `\nWITH results AS (\n  SELECT \n    COUNT(*) AS count,\n    SUM(CASE WHEN speed_source = 'frigate' THEN 0 ELSE 1 END) AS count_radar,\n    SUM(CASE WHEN speed_source = 'frigate' THEN 1 ELSE 0 END) AS count_frigate,\n    AVG(ABS(speed_calc)) AS mean_speed,\n    MAX(CASE WHEN ntile = 5 THEN ABS(speed_calc) ELSE NULL END) AS p25_speed,\n    MAX(CASE WHEN ntile = 10 THEN ABS(speed_calc) ELSE NULL END) AS p50_speed,\n    MAX(CASE WHEN ntile = 15 THEN ABS(speed_calc) ELSE NULL END) AS p75_speed,\n    MAX(CASE WHEN ntile = 17 THEN ABS(speed_calc) ELSE NULL END) AS p85_speed,\n    MAX(ABS(speed_calc)) AS max_speed,\n    SUM(CASE WHEN ABS(speed_calc) > 25 THEN 1 ELSE 0 END) AS count_over_25,\n    JSON_GROUP_ARRAY(speed_calc) AS speeds\n  FROM \n    (SELECT \n       ABS(speed_calc) as speed_calc,\n       speed_source,\n       NTILE(20) OVER (ORDER BY ABS(speed_calc)) AS ntile\n     FROM \n       events\n     WHERE \n       frame_time >= unixepoch(strftime('%Y-%m-%dT04:00','now', 'localtime'),'utc') AND\n       label = 'car' AND\n       entered_zones LIKE '%zone_radar%' AND\n       entered_zones LIKE '%zone_capture%' AND\n       ABS(speed_calc) NOT NULL AND\n       camera = '${flow.get(\"camera_selection\")}'\n    )\n)\nSELECT \n  *, \n  p75_speed + 1.5 * (p75_speed - p25_speed) AS iqr_upper,\n  (SELECT COUNT(*) FROM json_each(results.speeds) WHERE json_each.value > p75_speed + 1.5 * (p75_speed - p25_speed)) AS iqr_upper_freq\nFROM \n  results;\n`;\n\nmsg.topic = query;\nreturn msg;",
+        "func": "//frame_time is already in seconds\n//cars with speeds in zone_radar AND zone_capture in the day that started at 04:00 local time\n//count_radar and count_frigate say where speed_calc came from; a row from before speed_source counts as the radar's\n\nconst query = `\nWITH results AS (\n  SELECT \n    COUNT(*) AS count,\n    SUM(CASE WHEN speed_source = 'frigate' THEN 0 ELSE 1 END) AS count_radar,\n    SUM(CASE WHEN speed_source = 'frigate' THEN 1 ELSE 0 END) AS count_frigate,\n    AVG(ABS(speed_calc)) AS mean_speed,\n    MAX(CASE WHEN ntile = 5 THEN ABS(speed_calc) ELSE NULL END) AS p25_speed,\n    MAX(CASE WHEN ntile = 10 THEN ABS(speed_calc) ELSE NULL END) AS p50_speed,\n    MAX(CASE WHEN ntile = 15 THEN ABS(speed_calc) ELSE NULL END) AS p75_speed,\n    MAX(CASE WHEN ntile = 17 THEN ABS(speed_calc) ELSE NULL END) AS p85_speed,\n    MAX(ABS(speed_calc)) AS max_speed,\n    SUM(CASE WHEN ABS(speed_calc) > 25 THEN 1 ELSE 0 END) AS count_over_25,\n    JSON_GROUP_ARRAY(speed_calc) AS speeds\n  FROM \n    (SELECT \n       ABS(speed_calc) as speed_calc,\n       speed_source,\n       NTILE(20) OVER (ORDER BY ABS(speed_calc)) AS ntile\n     FROM \n       events\n     WHERE \n       frame_time >= unixepoch('now', 'localtime', '-4 hours', 'start of day', '+4 hours', 'utc') AND\n       label = 'car' AND\n       entered_zones LIKE '%zone_radar%' AND\n       entered_zones LIKE '%zone_capture%' AND\n       ABS(speed_calc) NOT NULL AND\n       camera = '${flow.get(\"camera_selection\")}'\n    )\n)\nSELECT \n  *, \n  p75_speed + 1.5 * (p75_speed - p25_speed) AS iqr_upper,\n  (SELECT COUNT(*) FROM json_each(results.speeds) WHERE json_each.value > p75_speed + 1.5 * (p75_speed - p25_speed)) AS iqr_upper_freq\nFROM \n  results;\n`;\n\nmsg.topic = query;\nreturn msg;",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -11756,7 +11778,7 @@
         "type": "link out",
         "z": "28627559bebdc324",
         "g": "1bd1f21fa0390c69",
-        "name": "Car Counts and Speeds, since Midnight",
+        "name": "Car Counts and Speeds, since 04:00",
         "mode": "link",
         "links": [
             "61ce02565677e825"
@@ -11784,7 +11806,7 @@
         "type": "link out",
         "z": "28627559bebdc324",
         "g": "453513c49e4b1b60",
-        "name": "cumulative events by object type since midnight",
+        "name": "cumulative events by object type since 04:00",
         "mode": "link",
         "links": [
             "8c5ad4dc749b0552"
@@ -11901,7 +11923,7 @@
         "type": "link in",
         "z": "0fa19dea799cc41d",
         "g": "dc5a88bd7605f321",
-        "name": "dashboard-2 cumulative observations by type since midnight",
+        "name": "dashboard-2 cumulative observations by type since 04:00",
         "links": [
             "42a095ee9445e33b"
         ],
@@ -11928,7 +11950,7 @@
         "type": "comment",
         "z": "0fa19dea799cc41d",
         "g": "30d5f95b51a19a92",
-        "name": "Today's Car Counts and Speeds, since 0400",
+        "name": "Today's Car Counts and Speeds, since 04:00",
         "info": "",
         "x": 330,
         "y": 414,
@@ -11939,7 +11961,7 @@
         "type": "comment",
         "z": "0fa19dea799cc41d",
         "g": "dc5a88bd7605f321",
-        "name": "Cumulative Observations by Type since Midnight",
+        "name": "Cumulative Observations by Type since 04:00",
         "info": "",
         "x": 340,
         "y": 580,
@@ -12098,8 +12120,8 @@
         "z": "0fa19dea799cc41d",
         "g": "dc5a88bd7605f321",
         "group": "c5b3bbdd72468bc1",
-        "name": "Cumulative Observations by Type since Midnight",
-        "label": "Cumulative Observations by Type since Midnight",
+        "name": "Cumulative Observations by Type since 04:00",
+        "label": "Cumulative Observations by Type since 04:00",
         "order": 1,
         "chartType": "bar",
         "category": "",
@@ -12289,12 +12311,12 @@
         "group": "316f38770e41a119",
         "page": "",
         "ui": "",
-        "name": "Today's Car Counts and Speeds, since 0400",
+        "name": "Today's Car Counts and Speeds, since 04:00",
         "order": 2,
         "width": "3",
         "height": "5",
         "head": "",
-        "format": "<p class=\"section-title\">Today's Car Counts and Speeds, since 0400</p>\n<table class=\"table\" style=\"margin-left:30%;margin-right:30%\">\n    <tr v-for=\"payload in msg.payload\">\n        <td>{{Object.keys(payload)[0]}}</td>\n        <td>{{Object.values(payload)[0]}}</td>\n    </tr>\n</table>",
+        "format": "<p class=\"section-title\">Today's Car Counts and Speeds, since 04:00</p>\n<table class=\"table\" style=\"margin-left:30%;margin-right:30%\">\n    <tr v-for=\"payload in msg.payload\">\n        <td>{{Object.keys(payload)[0]}}</td>\n        <td>{{Object.values(payload)[0]}}</td>\n    </tr>\n</table>",
         "storeOutMessages": true,
         "passthru": true,
         "resendOnRefresh": true,

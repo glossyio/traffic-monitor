@@ -8059,21 +8059,21 @@ SPEED_STATS = "584504e6c8935eaf"  # ui-monitoring: query events, daily cum car c
 
 
 @needs_node
-def test_the_car_speed_statistics_count_each_source():
-    [step] = run_functions([(node_by_id(SPEED_STATS), {"payload": {}})],
-                           flow={"camera_selection": "camera_1_3fa9c2"})["results"]
+def test_the_car_speed_statistics_count_each_source(clock_zone):
+    clock_zone("UTC")
     con = sqlite3.connect(":memory:")
     con.executescript(SCHEMA_SQL.read_text())
-    # 05:00 today, local time: inside "since 04:00 today" whenever the test runs
-    today = datetime.now().replace(hour=5, minute=0, second=0, microsecond=0).timestamp()
+    # 11:00 on the day that started at 04:00; a car at 03:00 belongs to the day before and is left out
+    today = epoch("2026-06-10T11:00:00", "UTC")
     zones = '["zone_capture", "zone_radar"]'
     rows = [("a", 22.0, "radar"), ("b", -31.0, "radar"), ("c", 27.0, None), ("d", 24.5, "frigate"),
             ("e", -19.0, "frigate"), ("f", None, None)]
     con.executemany("INSERT INTO events (id, camera, label, frame_time, entered_zones, speed_calc, speed_source) "
                     "VALUES (?, 'camera_1_3fa9c2', 'car', ?, ?, ?, ?)",
-                    [(name, today, zones, speed, source) for name, speed, source in rows])
+                    [(name, today, zones, speed, source) for name, speed, source in rows]
+                    + [("before 04:00", epoch("2026-06-10T03:00:00", "UTC"), zones, 40.0, "radar")])
     con.row_factory = sqlite3.Row
-    result = dict(con.execute(step["result"]["topic"]).fetchone())
+    result = dict(con.execute(daily_query(SPEED_STATS, "2026-06-10 12:00:00")).fetchone())
     assert list(result)[:3] == ["count", "count_radar", "count_frigate"]
     assert (result["count"], result["count_radar"], result["count_frigate"]) == (5, 3, 2)
     assert result["max_speed"] == 31.0
@@ -9931,3 +9931,100 @@ def test_a_value_that_isnt_a_date_or_a_time_is_ignored(form, warned):
                                                       for key in warned]
     params = step["result"]["params"]
     assert params["$effectiveDateTime"] is not None and "$expirationDateTime" not in params
+
+# One day for the day's numbers: today's counts, the car speed statistics, and the MQTT counts run from 04:00 to
+# 04:00 in the device's time zone, by SQLite's localtime
+
+DAILY_COUNTS = "170ddffb726db9e0"  # ui-monitoring: query events, daily cumulative counts in zone_capture
+DAY_START = "unixepoch('now', 'localtime', '-4 hours', 'start of day', '+4 hours', 'utc')"
+CAMERA = {"camera_selection": "camera_1_3fa9c2"}
+
+
+@pytest.fixture
+def clock_zone(monkeypatch):
+    """clock_zone(zone) sets this process's time zone, which SQLite's localtime reads; put back afterwards."""
+    def set_zone(zone):
+        monkeypatch.setenv("TZ", zone)
+        time.tzset()
+    yield set_zone
+    monkeypatch.undo()
+    time.tzset()
+
+
+def daily_query(node_id, now_utc):
+    """The node's query with the clock stopped: its one 'now' becomes now_utc, 'YYYY-MM-DD HH:MM:SS' in UTC."""
+    [step] = run_functions([(node_by_id(node_id), {"payload": {}})], flow=dict(CAMERA))["results"]
+    topic = step["result"]["topic"]
+    assert topic.count("'now'") == 1 and topic.count(f"frame_time >= {DAY_START}") == 1
+    return topic.replace("'now'", f"'{now_utc}'")
+
+
+def utc_text(local, zone, fold=0):
+    return datetime.fromtimestamp(epoch(local, zone, fold), timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+
+
+@pytest.mark.parametrize("zone, now, fold, start", [
+    ("America/Los_Angeles", "2026-12-03T10:30:00", 0, "2026-12-03T04:00:00"),
+    ("America/Los_Angeles", "2026-12-03T02:30:00", 0, "2026-12-02T04:00:00"),
+    ("America/Los_Angeles", "2026-12-03T03:59:59", 0, "2026-12-02T04:00:00"),
+    ("America/Los_Angeles", "2026-12-03T04:00:00", 0, "2026-12-03T04:00:00"),
+    ("Asia/Kolkata", "2026-12-04T01:15:00", 0, "2026-12-03T04:00:00"),
+    ("America/St_Johns", "2026-07-01T23:45:00", 0, "2026-07-01T04:00:00"),
+    ("Europe/Berlin", "2026-03-29T03:30:00", 0, "2026-03-28T04:00:00"),
+    ("Europe/Berlin", "2026-03-29T05:00:00", 0, "2026-03-29T04:00:00"),
+    ("America/Los_Angeles", "2026-11-01T01:30:00", 1, "2026-10-31T04:00:00"),
+    ("America/Los_Angeles", "2026-11-01T04:30:00", 0, "2026-11-01T04:00:00"),
+], ids=["mid-morning", "before 04:00", "one second before", "at 04:00", "Kolkata after midnight", "half-hour zone",
+        "clocks forward, before", "clocks forward, after", "clocks back, the second 01:30", "clocks back, after"])
+def test_the_day_runs_from_0400_to_0400(clock_zone, zone, now, fold, start):
+    clock_zone(zone)
+    [value] = sqlite3.connect(":memory:").execute("SELECT " + DAY_START.replace("'now'", f"'{utc_text(now, zone, fold)}'")).fetchone()
+    assert value == epoch(start, zone)
+
+
+@needs_node
+def test_todays_counts_hold_the_hours_before_0400(clock_zone):
+    clock_zone("America/Los_Angeles")
+    con = sqlite3.connect(":memory:")
+    con.executescript(SCHEMA_SQL.read_text())
+    rows = [("left out", "2026-12-02T03:59:59"), ("first", "2026-12-02T04:00:00"), ("after midnight", "2026-12-03T01:00:00")]
+    con.executemany("INSERT INTO events (id, camera, label, frame_time, entered_zones) VALUES (?, 'camera_1_3fa9c2', 'car', ?, ?)",
+                    [(name, epoch(at, "America/Los_Angeles"), '["zone_capture"]') for name, at in rows])
+    topic = daily_query(DAILY_COUNTS, utc_text("2026-12-03T02:30:00", "America/Los_Angeles"))
+    assert con.execute(topic).fetchall() == [("car", 2)]
+
+
+def test_every_title_names_the_same_day():
+    flows = json.loads(FLOWS.read_text())
+    for node in flows:
+        shown = " ".join(str(node.get(key, "")) for key in ("name", "label", "format"))
+        assert "since 0400" not in shown and "midnight" not in shown.lower(), node["id"]
+    assert node_by_id("d077a9d3b85203c0")["label"] == "Cumulative Observations by Type since 04:00"
+    assert "Today's Car Counts and Speeds, since 04:00" in node_by_id("c0e4e6adcc7a5782")["format"]
+    assert "car speed stats for today, since 04:00" in node_by_id("5417aae0d14fa661")["format"]
+    assert node_by_id("6d738ed81fefbedc")["label"] == "cumulative events by object since 04:00"
+
+
+def test_the_day_starts_on_a_timer():
+    flows = json.loads(FLOWS.read_text())
+    [inject] = [node for node in flows if node["type"] == "inject" and node.get("crontab") == "00 04 * * *"]
+    counts = node_by_id(DAILY_COUNTS)
+    assert inject["wires"] == [[DAILY_COUNTS, SPEED_STATS]] and (inject["z"], inject["g"]) == (counts["z"], counts["g"])
+    assert inject["id"] in node_by_id(counts["g"])["nodes"] and inject["repeat"] == "" and inject["once"] is False
+
+
+@needs_node
+def test_an_empty_day_breaks_nothing(clock_zone):
+    """The 04:00 run finds nothing: the chart and MQTT functions and the speed table take the empty answers."""
+    clock_zone("UTC")
+    con = sqlite3.connect(":memory:")
+    con.executescript(SCHEMA_SQL.read_text())
+    con.row_factory = sqlite3.Row
+    counts = [dict(row) for row in con.execute(daily_query(DAILY_COUNTS, "2026-06-10 04:00:00"))]
+    speeds = [dict(row) for row in con.execute(daily_query(SPEED_STATS, "2026-06-10 04:00:00"))]
+    assert counts == [] and len(speeds) == 1
+    run = run_functions([(node_by_id("13a061996f9322f3"), {"payload": counts}),
+                         (node_by_id("98571c77b9801a83"), {"payload": counts}),
+                         (node_by_id("6d81c8e3c89b68f6"), {"payload": speeds})], flow={"event_latest": "car"})
+    assert [step["logged"] for step in run["results"]] == [[], [], []]
+    assert run["results"][1]["result"]["payload"] == {"event_latest": "car"}
