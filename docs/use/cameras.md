@@ -51,6 +51,16 @@ A row with no box is in step. A new Frigate camera whose **Frigate detection** i
 
 When Frigate isn't answering, or has stopped itself in safe mode with no cameras, the page says so and can't compare. The settings stay editable, and the other buttons wait until Frigate answers.
 
+### Zone advice for an intersection
+
+A camera whose view is recorded as an intersection has a grey note under its zones. It is there while the camera's **This view takes in an intersection** tick is set, with or without a radar. The tick is set on the [Mounting page](location.md#at-an-intersection): a radar's box there sets it on every camera that names the radar. This page doesn't set it. The note says how to draw the zones so that the radar's speeds belong to one street:
+
+* Draw `zone_near`, `zone_far`, and `zone_radar` on the street the unit points along, one after the other and short of the crossing.
+* Give `zone_radar` the lengths of its sides in Frigate, so Frigate's own speed is recorded beside the radar's.
+* Zones on the crossing's legs, for turning counts, get no radar speed.
+
+**Show the example** opens a picture of such a set of zones inside the note, and **Hide the example** closes it. It is the picture in the [setup guide](../setup-guide.md#at-an-intersection). The note is advice, not a problem, so it doesn't count toward the line above the list.
+
 ## Change a camera's settings
 
 Choose **Settings** on a camera's row. The row opens to its settings. Change them, and choose **Save**; **Cancel** closes the row without changing anything.

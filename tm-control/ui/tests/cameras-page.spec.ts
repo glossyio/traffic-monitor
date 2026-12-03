@@ -153,6 +153,77 @@ describe('Cameras page', () => {
     )
   })
 
+  describe('a camera recorded at an intersection', () => {
+    const LEAD = "This view is recorded as an intersection. For the radar's speeds to belong to one street:"
+    const THREE = [
+      'Draw zone_near, zone_far, and zone_radar on the street the unit points along, one after the other and short of the crossing.',
+      "Give zone_radar the lengths of its sides in Frigate, so Frigate's own speed is recorded beside the radar's.",
+      'Zones on the crossing\'s legs, for turning counts, get no radar speed.',
+    ]
+    const ALT =
+      'Two views of one intersection. From above, the unit stands on one street, set back from the crossing and ' +
+      'aimed about 20 degrees into that street; zone_near, zone_radar, and zone_far follow one another up the ' +
+      'street inside zone_capture, all short of the crossing, and a dashed zone sits on each leg of the crossing. ' +
+      'Below, the same zones as the camera sees them, with the crossing as a thin band near the horizon.'
+
+    it('shows the advice under its zones', async () => {
+      const row = cameraRow({ intersection: true, zone_names: [ZONE_NAMES[0]] })
+      const { wrapper } = await openPage(camerasState({ rows: [row] }))
+      const advice = wrapper.findAll('[data-intersection]')
+      expect(advice).toHaveLength(1)
+      expect(advice[0].text()).toContain(LEAD)
+      expect(advice[0].findAll('li').map((item) => item.text())).toEqual(THREE)
+      expect(advice[0].classes()).not.toContain('text-warning')
+      expect(advice[0].attributes('data-issue')).toBeUndefined()
+      // after the zones line and the other zones, before the buttons
+      const html = wrapper.find('.v-expansion-panel').html()
+      const order = ['Recommended zones present', 'data-other-zones', 'data-intersection', 'data-actions'].map((mark) =>
+        html.indexOf(mark),
+      )
+      expect(order.every((at) => at >= 0)).toBe(true)
+      expect(order).toEqual([...order].sort((a, b) => a - b))
+    })
+
+    it('Show the example opens the picture in place', async () => {
+      const row = cameraRow({ intersection: true })
+      const { wrapper } = await openPage(camerasState({ rows: [row] }))
+      const advice = () => wrapper.find('[data-intersection]')
+      expect(wrapper.find('img').exists()).toBe(false)
+      expect(advice().findAll('button').map((b) => b.text())).toEqual(['Show the example'])
+      expect(advice().find('button').attributes('aria-expanded')).toBe('false')
+      await advice().findAll('button')[0].trigger('click')
+      await flushPromises()
+      expect(advice().find('button').attributes('aria-expanded')).toBe('true')
+      const picture = advice().find('img')
+      expect(picture.exists()).toBe(true)
+      expect(picture.attributes('src')).toMatch(/intersection-zones[^/]*\.svg$/)
+      expect(picture.attributes('alt')).toBe(ALT)
+      expect(advice().findAll('button').map((b) => b.text())).toEqual(['Hide the example'])
+      await advice().findAll('button')[0].trigger('click')
+      await flushPromises()
+      expect(wrapper.find('img').exists()).toBe(false)
+      expect(advice().findAll('button').map((b) => b.text())).toEqual(['Show the example'])
+      expect(advice().find('button').attributes('aria-expanded')).toBe('false')
+    })
+
+    it('a camera that is not shows neither', async () => {
+      const rows = [cameraRow({ intersection: false }), cameraRow({ name: 'camera_2_9d41e0', intersection: null })]
+      const { wrapper } = await openPage(camerasState({ rows }))
+      expect(wrapper.find('[data-intersection]').exists()).toBe(false)
+      expect(wrapper.text()).not.toContain('Show the example')
+      expect(wrapper.text()).not.toContain('recorded as an intersection')
+    })
+
+    it('a row with only the advice below its header still opens', async () => {
+      // No zones line (Frigate down), no issue, no action: the advice is the body's only content
+      const row = cameraRow({ in_frigate: 'unknown', zones_missing: null, zones_off: null, intersection: true })
+      const { wrapper } = await openPage(camerasState({ frigate: 'down', rows: [row] }))
+      expect(wrapper.find('[data-intersection]').text()).toContain(LEAD)
+      expect(wrapper.find('[data-actions]').exists()).toBe(false)
+      expect(wrapper.find('[data-issue]').exists()).toBe(false)
+    })
+  })
+
   it("shows Frigate's name beside a zone key Frigate made up", async () => {
     const row = cameraRow({ zone_names: [ZONE_NAMES[0], MADE_UP_ZONE] })
     const { wrapper } = await openPage(camerasState({ rows: [row] }))

@@ -1,6 +1,7 @@
 // What a camera's row says and the radar choices: pure functions of the API's rows.
 import { describe, expect, it } from 'vitest'
 import {
+  intersectionAdvice,
   issueBoxes,
   otherZonesText,
   pointChoices,
@@ -294,5 +295,24 @@ describe('issueBoxes, zone names', () => {
         link: { href: '/frigate/settings?page=masksAndZones&camera=oak_ave_wide', text: 'Edit its zones in Frigate' },
       },
     ])
+  })
+})
+
+describe('intersectionAdvice', () => {
+  it('is the lead and the three lines for a row recorded at an intersection', () => {
+    expect(intersectionAdvice(cameraRow({ intersection: true }))).toEqual({
+      lead: "This view is recorded as an intersection. For the radar's speeds to belong to one street:",
+      lines: [
+        'Draw zone_near, zone_far, and zone_radar on the street the unit points along, one after the other and short of the crossing.',
+        "Give zone_radar the lengths of its sides in Frigate, so Frigate's own speed is recorded beside the radar's.",
+        "Zones on the crossing's legs, for turning counts, get no radar speed.",
+      ],
+    })
+  })
+
+  it('is nothing for a row that is not, or one that no entry has', () => {
+    expect(intersectionAdvice(cameraRow({ intersection: false }))).toBeNull()
+    expect(intersectionAdvice(cameraRow({ intersection: null }))).toBeNull()
+    expect(intersectionAdvice(newRow('main_st'))).toBeNull()
   })
 })

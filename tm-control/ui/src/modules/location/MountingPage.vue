@@ -2,8 +2,10 @@
   The Mounting page (/location/mounting), for admins only: how the unit is mounted at the place in use, one section per
   sensor (GET /surveys/{id}/mounting). After each change it waits, then sends the whole form as a dry run
   (PUT /surveys/{id}/mounting) and shows what the API worked out: the one of tilt and distance that wasn't measured,
-  what changed, and whether "Did the unit move or turn?" must be answered. Save sends the same form for real. The page
-  works out no mounting value itself; the README's "The Mounting page" has the layout and the reasons.
+  what changed, and whether "Did the unit move or turn?" must be answered. Save sends the same form for real. A radar's
+  section also has its aim (RadarAim.vue), whose effect on speeds is said above Save. The page works out no mounting
+  value itself; the README's "The Mounting page" and "The radar's aim on the Mounting page" have the layout and the
+  reasons.
 -->
 <script setup lang="ts">
 import { mdiArrowLeft } from '@mdi/js'
@@ -13,7 +15,29 @@ import { ApiError, api, messageOf } from '../../api/client'
 import type { components } from '../../api/schema'
 import HeadingDial from './HeadingDial.vue'
 import { both, decimal, savedUnit, saveUnit, shown, typed, type Unit } from './lengths'
+import Marked from './Marked.vue'
+import MarkedLine from './MarkedLine.vue'
+import { useMarks, words } from './marks'
 import MountSideView from './MountSideView.vue'
+import RadarAim from './RadarAim.vue'
+import {
+  AIM_FIELDS_SHOWN,
+  aimWaiting,
+  previousAfter,
+  previousAngle,
+  saveLine,
+  STREET_FIELDS,
+  streetSet,
+  TICK_LABEL,
+  TICK_RECORDS,
+  TICK_SERVED,
+  TICK_ZONES,
+  tickValue,
+  type AimChoice,
+  type AimForm,
+  type AimText,
+  type NumberField,
+} from './radarAim'
 
 type PlacesState = components['schemas']['PlacesState']
 type SurveyOut = components['schemas']['SurveyOut']
@@ -41,18 +65,11 @@ const FIELD_WORDS: Record<string, string> = {
   height_m: 'height',
   view_distance_m: 'distance',
   mount: 'usual mount',
+  road_angle_deg: 'angle into the road',
 }
 
-// A number field: the value the API gets (metres or degrees), the text shown, and whether the text can't be read. The
-// value changes only when someone types a number, so a value nobody touched is sent exactly as it was loaded, and text
-// typed back to what the page last put in the field (`put`) gives that value back: a length saved as 3.00 m reads
-// 9.8 ft, which typed would be 2.99 m.
-interface NumberField {
-  value: number | null
-  text: string
-  bad: boolean
-  put: { text: string; value: number | null }
-}
+// A number field (NumberField, in radarAim.ts): the value the API gets (metres or degrees), the text shown, and whether
+// the text can't be read.
 
 interface Section {
   sensor_type: string
@@ -66,6 +83,9 @@ interface Section {
   distance: NumberField
   measured: Measured
   mount: string | null
+  radar: string | null // on a camera, the enabled radar that serves it
+  intersection: boolean | null // a camera's own tick, which only a camera no radar serves has a box for
+  aim: AimForm | null // a radar's aim; null for any other sensor
 }
 
 const router = useRouter()
@@ -96,6 +116,25 @@ function degrees(value: number | null): NumberField {
   return { value, text, bad: false, put: { text, value } }
 }
 
+// A radar's eleven as loaded. The two typed angles are the pair config.yml holds, and are kept only while typed.
+function aimOf(sensor: SensorMounting): AimForm {
+  const typed = sensor.cosine_typed === true
+  return {
+    road: degrees(sensor.road_angle_deg ?? null),
+    laneDistance: length(sensor.lane_distance_m ?? null),
+    laneWidth: length(sensor.lane_width_m ?? null),
+    lanesInbound: sensor.lanes_inbound ?? null,
+    lanesOutbound: sensor.lanes_outbound ?? null,
+    turnLane: sensor.turn_lane ?? null,
+    inboundSide: sensor.inbound_side ?? null,
+    intersection: sensor.intersection ?? null,
+    typed,
+    inbound: degrees(typed ? (sensor.cosine_inbound_deg ?? null) : null),
+    outbound: degrees(typed ? (sensor.cosine_outbound_deg ?? null) : null),
+    street: streetSet(sensor),
+  }
+}
+
 // The one of tilt and distance that isn't measured holds nothing of its own: the field shows the API's value
 function sectionOf(sensor: SensorMounting): Section {
   const measured = sensor.measured ?? 'pitch'
@@ -111,14 +150,41 @@ function sectionOf(sensor: SensorMounting): Section {
     distance: length(measured === 'distance' ? (sensor.view_distance_m ?? null) : null),
     measured,
     mount: sensor.mount ?? null,
+    radar: sensor.radar ?? null,
+    intersection: sensor.intersection ?? null,
+    aim: sensor.sensor_type === 'radars' ? aimOf(sensor) : null,
   }
 }
 
-// What the API gets for a section: a following radar by name only, a monitor its heading, the rest all of it. The one
-// of tilt and distance that isn't measured is sent empty: the API works it out.
+// A radar's eleven, every time: a field nobody touched as loaded, and the two typed angles only while typed
+function aimSent(aim: AimForm | null) {
+  if (!aim) return {}
+  return {
+    road_angle_deg: aim.road.value,
+    lane_distance_m: aim.laneDistance.value,
+    lane_width_m: aim.laneWidth.value,
+    lanes_inbound: aim.lanesInbound,
+    lanes_outbound: aim.lanesOutbound,
+    turn_lane: aim.turnLane,
+    inbound_side: aim.inboundSide,
+    intersection: aim.intersection,
+    cosine_typed: aim.typed,
+    cosine_inbound_deg: aim.typed ? aim.inbound.value : null,
+    cosine_outbound_deg: aim.typed ? aim.outbound.value : null,
+  }
+}
+
+// A camera's own tick is sent only while no radar serves it: the API ignores a served camera's, which takes its
+// radar's at the save
+function ownTick(section: Section) {
+  return section.sensor_type === 'cameras' && section.radar === null ? { intersection: section.intersection } : {}
+}
+
+// What the API gets for a section: a following radar by name and its aim, a monitor its heading, the rest all of it.
+// The one of tilt and distance that isn't measured is sent empty: the API works it out.
 function sent(section: Section): SensorMountingIn {
   const named = { sensor_type: section.sensor_type, sensor_name: section.sensor_name }
-  if (section.same) return { ...named, same_as_camera: true }
+  if (section.same) return { ...named, same_as_camera: true, ...aimSent(section.aim) }
   if (!mounted(section)) return { ...named, heading_deg: section.heading, same_as_camera: false }
   return {
     ...named,
@@ -129,15 +195,20 @@ function sent(section: Section): SensorMountingIn {
     measured: section.measured,
     mount: section.mount,
     same_as_camera: false,
+    ...ownTick(section),
+    ...aimSent(section.aim),
   }
 }
 
 const body = computed(() => sections.value.map(sent))
 const bodyText = computed(() => JSON.stringify(body.value))
-// Unreadable text holds the form back only in a field that is sent: the height and the measured one
+// Unreadable text holds the form back only in a field that is sent: the height and the measured one, and a radar's
+// angle, the street's two lengths, and the typed angles while they are typed
 function sentFields(section: Section): NumberField[] {
-  if (section.same || !mounted(section)) return []
-  return [section.height, section.measured === 'pitch' ? section.pitch : section.distance]
+  const aim = section.aim
+  const own = aim ? [aim.road, aim.laneDistance, aim.laneWidth, ...(aim.typed ? [aim.inbound, aim.outbound] : [])] : []
+  if (section.same || !mounted(section)) return own
+  return [section.height, section.measured === 'pitch' ? section.pitch : section.distance, ...own]
 }
 
 const anyBad = computed(() => sections.value.some((section) => sentFields(section).some((field) => field.bad)))
@@ -178,7 +249,8 @@ function fieldText(section: Section, field: 'pitch' | 'distance'): string {
 watch(unit, (chosen) => {
   saveUnit(chosen)
   for (const section of sections.value) {
-    for (const field of [section.height, section.distance]) {
+    const lengths = section.aim ? [section.aim.laneDistance, section.aim.laneWidth] : []
+    for (const field of [section.height, section.distance, ...lengths]) {
       if (!field.bad) field.text = shown(field.value, chosen)
       field.put = { text: shown(field.value, chosen), value: field.value }
     }
@@ -203,6 +275,45 @@ function typeDegrees(field: NumberField, text: string) {
   if (text.trim() === '') Object.assign(field, { value: null, bad: false })
   else if (value !== null) Object.assign(field, { value, bad: false })
   else field.bad = true
+}
+
+// A radar's aim as typed or chosen
+function typeAim(aim: AimForm, field: AimText, text: string) {
+  if (field === 'laneDistance' || field === 'laneWidth') typeLength(aim[field], text)
+  else typeDegrees(aim[field], text)
+}
+
+// A tick on a radar or on a camera no radar serves: an unticked box that loaded empty goes back to empty
+function tick(section: Section, on: boolean) {
+  const loaded = loadedValues(section)?.intersection
+  if (section.aim) section.aim.intersection = tickValue(on, loaded)
+  else section.intersection = tickValue(on, loaded)
+}
+
+// A choice in the street; the turning lane is a box, which unticked goes back to what it loaded, as the tick does
+function chooseAim(section: Section, field: AimChoice, value: number | boolean | string | null) {
+  const aim = section.aim
+  if (!aim) return
+  if (field === 'turnLane') aim.turnLane = tickValue(value === true, loadedValues(section)?.turn_lane)
+  else Object.assign(aim, { [field]: value })
+}
+
+// Typed angles start from the pair a save would write for the form as typed (a dry run that is waiting or on its way
+// is let finish first), so the switch alone changes no number. Worked out again, the two are sent as null.
+async function setTyped(section: Section, typed: boolean) {
+  const aim = section.aim
+  if (!aim) return
+  if (typed) {
+    while (pending.value) await checked()
+    if (retry.value && !anyBad.value) await dryRun()
+    const pair = shownValues(section)?.correction
+    aim.inbound = degrees(pair?.cosine_inbound_deg ?? null)
+    aim.outbound = degrees(pair?.cosine_outbound_deg ?? null)
+  } else {
+    aim.inbound = degrees(null)
+    aim.outbound = degrees(null)
+  }
+  aim.typed = typed
 }
 
 // The other of tilt and distance is now measured. It starts from the value the API works out for the form as typed (a
@@ -241,6 +352,17 @@ function startingMount(): string | null {
 function pickMount(choice: string | null) {
   mountChoice.value = choice
   const mount = state.value?.mounts.find((each) => each.key === choice)
+  // every radar's angle into the road, following its camera or not, when the mount has one
+  const road = mount?.road_angle_deg ?? null
+  if (road !== null) for (const section of sections.value) if (section.aim) section.aim.road = degrees(road)
+  // a mount with the tick (the window) ticks each radar's box and each box of a camera no radar serves; a camera a
+  // radar serves gets it through its radar at the save, and a mount without it leaves every box as it is
+  if (mount?.intersection === true) {
+    for (const section of sections.value) {
+      if (section.aim) section.aim.intersection = true
+      else if (section.sensor_type === 'cameras' && section.radar === null) section.intersection = true
+    }
+  }
   for (const section of choosable()) {
     if (choice === OWN) section.mount = null
     else if (mount) {
@@ -281,33 +403,115 @@ function setSame(section: Section, same: boolean | null) {
   mountChoice.value = startingMount()
 }
 
-// Last time's values at this place, offered after a move here
-function previousWords(previous: PreviousMounting) {
+// Whether a following radar's last four are its camera's, so the camera's notice offers them
+const FOUR = ['pitch_deg', 'height_m', 'view_distance_m', 'measured', 'mount'] as const
+
+function fourAlike(section: Section): boolean {
+  const camera = cameraOf(section)?.previous
+  const own = section.previous
+  return !!camera && !!own && FOUR.every((field) => camera[field] === own[field])
+}
+
+// The radars that follow this camera and have an aim from last time waiting
+function waitingFollowers(section: Section): Section[] {
+  if (section.sensor_type !== 'cameras') return []
+  return sections.value.filter(
+    (each) =>
+      each.aim && each.same && each.camera === section.sensor_name && each.previous && aimWaiting(each.previous),
+  )
+}
+
+function aimWords(previous: PreviousMounting): string[] {
+  const angle = previousAngle(previous)
+  return [...(angle === null ? [] : [angle]), ...previousAfter(previous)]
+}
+
+// A camera no radar serves has a tick of its own, which a move removes with the rest; a served camera's is its radar's
+function ownTickWaits(section: Section): boolean {
+  return section.sensor_type === 'cameras' && section.radar === null && section.previous?.intersection === true
+}
+
+// Last time's values at this place, offered after a move here: on a radar its aim too, on a camera no radar serves its
+// tick, and on a following radar whose four are its camera's, its aim alone
+function previousParts(section: Section): string[] {
+  const previous = section.previous
+  if (!previous) return []
   const parts: string[] = []
-  if (previous.height_m !== null) parts.push(`${shown(previous.height_m, unit.value)} ${unit.value} up`)
-  if (previous.pitch_deg !== null) parts.push(`tilted ${previous.pitch_deg}°`)
-  else if (previous.view_distance_m !== null) {
-    parts.push(`${shown(previous.view_distance_m, unit.value)} ${unit.value} to the centre of the view`)
+  const aimOnly = section.same && fourAlike(section)
+  if (!aimOnly) {
+    if (previous.height_m !== null) parts.push(`${shown(previous.height_m, unit.value)} ${unit.value} up`)
+    if (previous.pitch_deg !== null) parts.push(`tilted ${previous.pitch_deg}°`)
+    else if (previous.view_distance_m !== null) {
+      parts.push(`${shown(previous.view_distance_m, unit.value)} ${unit.value} to the centre of the view`)
+    }
   }
-  if (previous.mount !== null) {
+  const angle = section.aim ? previousAngle(previous) : null
+  if (angle !== null) parts.push(angle)
+  if (!aimOnly && previous.mount !== null) {
     const title = mountTitle(previous.mount)
     parts.push(title.charAt(0).toLowerCase() + title.slice(1))
   }
-  return `From last time: ${parts.join(', ')}`
+  if (section.aim) parts.push(...previousAfter(previous))
+  else if (ownTickWaits(section)) parts.push('at an intersection')
+  return parts
 }
 
-// A radar that follows its camera offers its own last values only when they aren't its camera's: the camera's are
-// offered in the camera's section, and one save confirms both
+function previousWords(section: Section) {
+  return `From last time: ${previousParts(section).join(', ')}`
+}
+
+// On a camera's notice, the aim of each radar that follows it, which its Use these values fills too
+function followerWords(section: Section): string[] {
+  return waitingFollowers(section).map(
+    (radar) => `Also ${radar.sensor_name}'s aim: ${aimWords(radar.previous!).join(', ')}.`,
+  )
+}
+
+// A notice is offered only when it has something of its own to name: a served camera's row that holds only its radar's
+// tick has none, and its following radar's own notice offers the radar's aim. A radar that follows its camera offers
+// its own last values when its four aren't its camera's, or when it has an aim waiting: otherwise the camera's are
+// offered in the camera's section, and one save confirms both.
 function offersPrevious(section: Section): boolean {
-  if (!section.previous || !mounted(section)) return false
-  const camera = section.same ? cameraOf(section) : undefined
-  return !camera?.previous || JSON.stringify(camera.previous) !== JSON.stringify(section.previous)
+  if (!section.previous || !mounted(section) || previousParts(section).length === 0) return false
+  if (!section.same) return true
+  return !fourAlike(section) || (!!section.aim && aimWaiting(section.previous))
 }
 
-// Fills the section with last time's values; a following radar is unticked first, so it keeps its camera's heading
+// A radar's aim from last time: the angle, the street, the tick, and the typed angles only if they were typed (a typed
+// pair of 0 and 0 is kept as none); otherwise worked out again, for the range the radar reports now
+function fillAim(section: Section, previous: PreviousMounting) {
+  const aim = section.aim
+  if (!aim) return
+  Object.assign(aim, {
+    road: degrees(previous.road_angle_deg),
+    laneDistance: length(previous.lane_distance_m),
+    laneWidth: length(previous.lane_width_m),
+    lanesInbound: previous.lanes_inbound,
+    lanesOutbound: previous.lanes_outbound,
+    turnLane: previous.turn_lane,
+    inboundSide: previous.inbound_side,
+    intersection: previous.intersection,
+    typed: previous.cosine_typed,
+    inbound: degrees(previous.cosine_typed ? (previous.cosine_inbound_deg ?? 0) : null),
+    outbound: degrees(previous.cosine_typed ? (previous.cosine_outbound_deg ?? 0) : null),
+    street: aim.street || streetSet(previous),
+  })
+}
+
+// Fills the section with last time's values; a following radar is unticked first, so it keeps its camera's heading,
+// unless its four are its camera's, when it stays ticked and takes its aim alone. A camera's fills the aim of each
+// radar that follows it, which would otherwise be saved with an empty aim beside the camera's values, and a camera no
+// radar serves gets its own tick back.
 function usePrevious(section: Section) {
   const previous = section.previous
   if (!previous) return
+  if (section.same && fourAlike(section)) {
+    fillAim(section, previous)
+    return
+  }
+  for (const radar of waitingFollowers(section)) fillAim(radar, radar.previous!)
+  fillAim(section, previous)
+  if (section.sensor_type === 'cameras' && section.radar === null) section.intersection = previous.intersection
   if (section.same) setSame(section, false)
   const measured = previous.measured ?? 'pitch'
   Object.assign(section, {
@@ -326,11 +530,22 @@ function refusedHere(index: number, field: string): string[] {
   return refused && refused.index === index && refused.field === field ? [refused.message] : []
 }
 
-const FIELDS_SHOWN = ['heading_deg', 'height_m', 'pitch_deg', 'view_distance_m']
+const FIELDS_SHOWN = ['heading_deg', 'height_m', 'pitch_deg', 'view_distance_m', 'intersection']
 
+// A radar's aim shows whether or not it follows its camera; its typed angles only while typed
 function hasField(index: number, field: string): boolean {
   const section = sections.value[index]
-  return !!section && !section.same && (mounted(section) ? FIELDS_SHOWN : ['heading_deg']).includes(field)
+  if (!section) return false
+  const aim = section.aim
+  if (aim && (AIM_FIELDS_SHOWN.includes(field) || (aim.typed && field.startsWith('cosine_')))) return true
+  return !section.same && (mounted(section) ? FIELDS_SHOWN : ['heading_deg']).includes(field)
+}
+
+// A refused value goes under its field; a street fact opens the street, so its field is there to show it
+function refuse(index: number, field: string, message: string) {
+  const aim = sections.value[index]?.aim
+  if (aim && (STREET_FIELDS as readonly string[]).includes(field)) aim.street = true
+  refusal.value = { index, field, message }
 }
 
 function refusedInSection(index: number): string {
@@ -391,12 +606,21 @@ function chooseAnswer(value: 'moved' | 'measured' | null) {
   answeredFor = countingKey(answer.value)
 }
 
-function dryRun(): Promise<void> {
-  running = ask()
+// `check`: sent by Check again, whose answer can end a save's wait for the radar
+function dryRun(check = false): Promise<void> {
+  running = ask(check)
   return running
 }
 
-async function ask() {
+// Check again: the form as it stands, now (a dry run that is waiting goes at once). Its answer replaces the form's
+// answer, as any dry run's does; the page isn't loaded again, so nothing typed is lost.
+function checkAgain() {
+  if (!anyBad.value) void dryRun(true)
+}
+
+const canCheck = computed(() => !saving.value && !anyBad.value)
+
+async function ask(check = false) {
   if (!place.value) return
   clearTimeout(timer)
   waiting = false
@@ -414,6 +638,7 @@ async function ask() {
     const found = data as MountingOut
     answer.value = found
     answeredText.value = text
+    if (check) confirmed(found)
     if (!found.ask) {
       choice.value = null
       chosenByPerson = false
@@ -434,7 +659,7 @@ async function ask() {
 async function refused(error: unknown) {
   const detail = error instanceof ApiError ? (error.detail as { field?: string; index?: number } | null) : null
   if (error instanceof ApiError && error.status === 422 && typeof detail?.index === 'number' && detail.field) {
-    refusal.value = { index: detail.index, field: detail.field, message: error.message }
+    refuse(detail.index, detail.field, error.message)
     return
   }
   formError.value = messageOf(error)
@@ -442,11 +667,40 @@ async function refused(error: unknown) {
 }
 
 const dirty = computed(() => bodyText.value !== loadedText.value)
+
+// Above Save: what saving does to each radar whose newest correction says its angles would change. A form as loaded
+// says first that the radar isn't set to these values' correction, since Save is on for it.
+const radarsChanging = computed(() =>
+  sections.value.filter((section) => section.aim && shownValues(section)?.correction?.would_change === true),
+)
+const saveLines = computed(() =>
+  radarsChanging.value.map((section) =>
+    saveLine(section.sensor_name, shownValues(section)!.correction!, !dirty.value),
+  ),
+)
+// Each load is counted, so the lines it brings are marked as nothing changed; a line above Save that is new or
+// changed since the answer before is marked whole for a moment
+const loads = ref(0)
+const saveMarks = useMarks(
+  () => saveLines.value.map(words),
+  () => loads.value,
+)
+// A camera's own line to the Cameras page, one line a section (empty while unticked), marked for a moment when a tick brings it
+const zoneMarks = useMarks(
+  () =>
+    sections.value.map((section) =>
+      section.sensor_type === 'cameras' && section.radar === null && section.intersection === true
+        ? words(TICK_ZONES.join(''))
+        : [],
+    ),
+  () => loads.value,
+)
+
 const canSave = computed(
   () =>
     state.value !== null &&
     state.value.nodered &&
-    dirty.value &&
+    (dirty.value || radarsChanging.value.length > 0) &&
     !anyBad.value &&
     !pending.value &&
     !saving.value &&
@@ -457,7 +711,7 @@ const canSave = computed(
 // What changed, as the question lists it: the value as loaded, then as the dry run has it
 function valueWords(field: string, value: unknown): string {
   if (value === null || value === undefined) return 'not set'
-  if (field === 'heading_deg' || field === 'pitch_deg') return `${value}°`
+  if (field === 'heading_deg' || field === 'pitch_deg' || field === 'road_angle_deg') return `${value}°`
   if (field === 'height_m' || field === 'view_distance_m') return both(value as number, unit.value)
   if (field === 'mount') return mountTitle(String(value))
   return String(value)
@@ -482,9 +736,70 @@ function names(sensors: { sensor_name: string }[]) {
 
 const startsNewFor = computed(() => names((answer.value?.changes ?? []).filter((change) => change.counts)))
 
-// Saving: the same form with dry_run false, and the answer to the question when it is shown
+// Saving: the same form with dry_run false, and the answer to the question when it is shown. A save that changed a
+// radar's angles adds the radar's sentences: whether it has confirmed them (`radar`), and the range they were worked
+// out for (`range`). `radars` are the radars the wait is for: those whose angles the dry run said the save changes, or
+// every radar on the page when it named none.
 const saving = ref(false)
-const result = ref<{ text: string; error: boolean } | null>(null)
+// The radars a save on its way changes the angles of: it waits up to 20 s for them to answer, and the page says so
+const waitingFor = ref(0)
+const waitingWords = computed(() =>
+  waitingFor.value > 1
+    ? 'Waiting for the radars to confirm the new angles…'
+    : 'Waiting for the radar to confirm the new angles…',
+)
+interface Result {
+  text: string
+  error: boolean
+  radar?: 'waiting' | 'confirmed' | 'answered' | null
+  radars?: string[]
+  range?: string | null
+}
+const result = ref<Result | null>(null)
+
+const RADAR_WORDS = {
+  waiting:
+    "The radar hasn't confirmed the new angles yet. That takes about 10 seconds, and longer with more than one " +
+    'radar. Press Check again in a few seconds.',
+  confirmed: 'The radar has confirmed the new angles.',
+  answered: '',
+}
+
+const resultText = computed(() => {
+  const shown = result.value
+  if (!shown) return ''
+  return [shown.text, shown.radar ? RADAR_WORDS[shown.radar] : '', shown.range ?? ''].filter(Boolean).join(' ')
+})
+
+// A Check again answer ends the wait when every radar the save changed has answered and doesn't report other angles
+// than the file's (`differs`, the API's comparison). With `differs` false for each, it has confirmed them; a radar that
+// gave fewer than both angles (`differs` null) has answered without confirming, so the sentence goes and "Saved."
+// stays, and its read-back says what it reported.
+function confirmed(found: MountingOut) {
+  const shown = result.value
+  if (shown?.radar !== 'waiting') return
+  const corrections = (shown.radars ?? []).map(
+    (name) => found.sensors.find((sensor) => key(sensor) === `radars/${name}`)?.correction,
+  )
+  if (!corrections.every((each) => each?.in_force && each.differs !== true)) return
+  shown.radar = corrections.every((each) => each?.differs === false) ? 'confirmed' : 'answered'
+}
+
+// The range sentence, for a radar whose angles the save changed, worked out from the angle while the radar hadn't said
+// its model; the range is the save's answer's
+function rangeWords(saved: MountingOut, changed: Section[]): string | null {
+  for (const section of changed) {
+    if (section.aim?.typed) continue
+    const values = saved.sensors.find((sensor) => key(sensor) === key(section))
+    if (values?.correction?.range_assumed && values.aim) {
+      return (
+        `The angles were worked out for the shorter range (${values.aim.range_m} m). If they change once the radar ` +
+        'reports its model, this page shows a change to save.'
+      )
+    }
+  }
+  return null
+}
 
 function savedWords(saved: MountingOut) {
   if (saved.reloaded === false) {
@@ -501,12 +816,25 @@ async function save() {
   formError.value = ''
   const sending: MountingIn = { sensors: body.value, dry_run: false }
   if (answer.value?.ask) sending.moved = choice.value === 'moved'
+  const changed = radarsChanging.value
+  waitingFor.value = changed.length
   try {
     const { data } = await api.PUT('/api/v1/surveys/{survey_id}/mounting', {
       params: { path: { survey_id: place.value.id } },
       body: sending,
     })
-    result.value = { text: savedWords(data as MountingOut), error: false }
+    const saved = data as MountingOut
+    waitingFor.value = 0 // the radar has answered, or the save stopped waiting
+    // A save that changed a pair the dry run didn't expect (the radar reported its model in between, or another
+    // admin's save landed) names no radar; its wait is then for every radar on the page
+    const waitedFor = changed.length ? changed : sections.value.filter((section) => section.aim)
+    result.value = {
+      text: savedWords(saved),
+      error: false,
+      radar: saved.radar_answered === false ? 'waiting' : null,
+      radars: waitedFor.map((section) => section.sensor_name),
+      range: rangeWords(saved, changed),
+    }
     await load()
   } catch (error) {
     result.value = { text: messageOf(error), error: true }
@@ -516,7 +844,7 @@ async function save() {
       // once: under its field when the page shows that field, else beside Save
       const detail = error.detail as { field?: string; index?: number } | null
       if (typeof detail?.index === 'number' && detail.field && hasField(detail.index, detail.field)) {
-        refusal.value = { index: detail.index, field: detail.field, message: error.message }
+        refuse(detail.index, detail.field, error.message)
         result.value = null
       }
     } else if (error instanceof ApiError && error.status === 409) {
@@ -524,6 +852,7 @@ async function save() {
     }
   } finally {
     saving.value = false
+    waitingFor.value = 0
   }
 }
 
@@ -552,6 +881,7 @@ async function load() {
     choice.value = null
     chosenByPerson = false
     mountChoice.value = startingMount()
+    loads.value += 1
   } catch (error) {
     state.value = null
     loadError.value = messageOf(error)
@@ -632,7 +962,8 @@ onMounted(load)
           @update:model-value="(same) => setSame(section, same)"
         />
         <v-alert v-if="section.previous && offersPrevious(section)" type="info" variant="tonal" class="mb-6">
-          <p class="text-body-1 mb-3">{{ previousWords(section.previous) }}</p>
+          <p class="text-body-1 mb-3">{{ previousWords(section) }}</p>
+          <p v-for="line in followerWords(section)" :key="line" class="text-body-1 mb-3">{{ line }}</p>
           <v-btn variant="outlined" color="primary" min-height="44" :disabled="saving" @click="usePrevious(section)">
             Use these values
           </v-btn>
@@ -641,7 +972,7 @@ onMounted(load)
         <p v-if="section.same" class="text-body-1">Takes {{ section.camera }}'s heading, height, and tilt.</p>
 
         <template v-else>
-          <HeadingDial v-model:heading="section.heading" label="Which way it faces" :disabled="saving" />
+          <HeadingDial v-model:heading="section.heading" label="Which way it faces (heading)" :disabled="saving" />
           <p v-for="message in refusedHere(index, 'heading_deg')" :key="message" class="text-body-2 text-error mt-2">
             {{ message }}
           </p>
@@ -737,6 +1068,49 @@ onMounted(load)
           </template>
         </template>
 
+        <template v-if="section.sensor_type === 'cameras'">
+          <template v-if="section.radar === null">
+            <v-checkbox
+              :model-value="section.intersection === true"
+              :label="TICK_LABEL"
+              hide-details="auto"
+              class="mt-4"
+              :error-messages="refusedHere(index, 'intersection')"
+              :disabled="saving"
+              @update:model-value="(value: boolean | null) => tick(section, value === true)"
+            />
+            <p class="text-body-2 text-secondary mt-1">{{ TICK_RECORDS }}</p>
+            <Marked
+              v-if="section.intersection === true"
+              tag="p"
+              :on="zoneMarks[index]?.[0] === true"
+              class="text-body-2 text-secondary mt-1"
+            >
+              {{ TICK_ZONES[0] }}<router-link to="/cameras" class="text-primary">{{ TICK_ZONES[1] }}</router-link
+              >{{ TICK_ZONES[2] }}
+            </Marked>
+          </template>
+          <p v-else class="text-body-2 text-secondary mt-6">{{ TICK_SERVED }}</p>
+        </template>
+
+        <RadarAim
+          v-if="section.aim"
+          :form="section.aim"
+          :values="shownValues(section)"
+          :unit="unit"
+          :disabled="saving"
+          :can-check="canCheck"
+          :working="pending"
+          :loads="loads"
+          :messages="(field: string) => refusedHere(index, field)"
+          @text="(field, text) => typeAim(section.aim!, field, text)"
+          @choose="(field, value) => chooseAim(section, field, value)"
+          @typed="(typed) => setTyped(section, typed)"
+          @street="(open) => (section.aim!.street = open)"
+          @tick="(on) => tick(section, on)"
+          @check="checkAgain"
+        />
+
         <v-alert v-if="refusedInSection(index)" type="error" class="mt-4">{{ refusedInSection(index) }}</v-alert>
       </section>
 
@@ -760,16 +1134,36 @@ onMounted(load)
         </p>
       </section>
 
-      <div class="d-flex flex-wrap align-center ga-3 border-t pt-6 mt-6">
-        <v-btn color="primary" size="large" :loading="saving" :disabled="!canSave" @click="save">Save</v-btn>
-        <v-btn variant="text" color="primary" size="large" :disabled="saving" @click="cancel">Cancel</v-btn>
-        <p v-if="result && !result.error" role="status" class="text-body-1">{{ result.text }}</p>
+      <div class="border-t pt-6 mt-6">
+        <div v-if="saveLines.length" data-save-lines class="mb-4">
+          <p v-for="(line, index) in saveLines" :key="index" class="text-body-1 text-break">
+            <MarkedLine :line="words(line)" :marks="saveMarks[index]" />
+          </p>
+        </div>
+        <div class="d-flex flex-wrap align-center ga-3">
+          <v-btn color="primary" size="large" :loading="saving" :disabled="!canSave" @click="save">Save</v-btn>
+          <v-btn variant="text" color="primary" size="large" :disabled="saving" @click="cancel">Cancel</v-btn>
+          <p v-if="saving && waitingFor > 0" data-waiting role="status" class="text-body-1">{{ waitingWords }}</p>
+          <div v-if="result && !result.error" data-result class="d-flex flex-wrap align-center ga-3">
+            <p role="status" class="text-body-1">{{ resultText }}</p>
+            <v-btn
+              v-if="result.radar === 'waiting'"
+              variant="text"
+              color="primary"
+              min-height="44"
+              :disabled="!canCheck"
+              @click="checkAgain"
+            >
+              Check again
+            </v-btn>
+          </div>
+        </div>
       </div>
       <v-alert v-if="result?.error" type="error" class="mt-4">{{ result.text }}</v-alert>
       <v-alert v-if="formError" type="error" class="mt-4">
         {{ formError }}
         <template v-if="retry && !anyBad" #append>
-          <v-btn variant="text" @click="dryRun">Try again</v-btn>
+          <v-btn variant="text" @click="dryRun()">Try again</v-btn>
         </template>
       </v-alert>
     </template>

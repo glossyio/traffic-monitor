@@ -319,6 +319,16 @@ for (const step of input.steps) {
     // Each entry records whether a msg came with it: Node-RED gives an error to catch nodes only then
     const log = (level) => (text, msg) => logged.push([level, String(text), msg !== undefined]);
     const node = { error: log("error"), warn: log("warn"), log: log("log"), status: () => {} };
+    // a step that names a time sees the clock stopped there: Date.now() and new Date() answer it
+    if (step.now === null) {
+        context.Date = Date;
+    } else {
+        const now = step.now;
+        context.Date = class extends Date {
+            constructor(...args) { if (args.length === 0) { super(now); } else { super(...args); } }
+            static now() { return now; }
+        };
+    }
     if (step.initialize && !started.has(step.id)) {
         new vm.Script("(function(node) {" + step.initialize + "\n})").runInContext(context)(node);
     }
@@ -344,6 +354,7 @@ process.stdout.write(JSON.stringify({ results, global: store, flow: flowStore })
 def run_functions(steps, env=None, context=None, flow=None, modules=()):
     """Run (node, msg) steps under node; returns each step's return value and log, and the global context after.
 
+    A step may be (node, msg, now): its function then sees the clock stopped at now, in milliseconds.
     modules names what functionGlobalContext holds beyond the context ("fs", "path", "sqlite"): global.get answers
     Node's module for each. A step whose function throws gets the result null and the error's message in its log."""
     payload = {
@@ -351,14 +362,26 @@ def run_functions(steps, env=None, context=None, flow=None, modules=()):
         "env": env or {},
         "global": context or {},
         "flow": flow or {},
-        "steps": [{"id": node["id"], "func": node["func"], "initialize": node.get("initialize", ""), "msg": msg}
-                  for node, msg in steps],
+        "steps": [{"id": node["id"], "func": node["func"], "initialize": node.get("initialize", ""), "msg": msg,
+                   "now": rest[0] if rest else None}
+                  for node, msg, *rest in steps],
     }
     # node:sqlite prints an ExperimentalWarning on stderr under Node 22; the tests read stdout only
     result = subprocess.run(["node", "--disable-warning=ExperimentalWarning", "-e", HARNESS],
                             input=json.dumps(payload), capture_output=True, text=True, timeout=30)
     assert result.returncode == 0, result.stderr
     return json.loads(result.stdout)
+
+
+@needs_node
+def test_the_harness_stops_the_clock_for_a_step_that_names_a_time():
+    """Date.now() and new Date() answer the step's time; new Date(value) still makes that date; a step without a time
+    gets the real clock."""
+    node = {"id": "clock", "func": "return {payload: [Date.now(), new Date().getTime(), new Date(5).getTime()]};"}
+    out = run_functions([(node, {}, SENT_AT), (node, {})])
+    assert out["results"][0]["result"]["payload"] == [SENT_AT, SENT_AT, 5]
+    real_now, real_date, five = out["results"][1]["result"]["payload"]
+    assert real_now > SENT_AT and real_date >= real_now and five == 5
 
 
 def tab_id(flows, label):
@@ -533,6 +556,194 @@ def test_thingsboard_url_nodes_take_the_token_from_the_environment():
         assert (node["field"], node["fieldType"], node["syntax"]) == ("url", "msg", "mustache")
         assert "{{{env.TM_THINGSBOARD_ACCESS_TOKEN}}}" in node["template"]
         assert "{{{global.config.thingsboard.url}}}" in node["template"]
+
+
+# ThingsBoard keeps one value per device, key, and millisecond, so two events in one camera frame (a bicycle and its
+# rider) would keep only the second (#258). "unique ts per key" moves a telemetry item to the next free millisecond.
+TB_TAB, TB_HTTP_GROUP = "f7932be9acc7391c", "43087a735f896849"
+TB_TYPE_SWITCH, TB_TELEMETRY_URL, TB_ATTRIBUTES_URL = "dd3f9ef16332021c", "9c944328e288b2dc", "d739b10ce5fa8f40"
+MINUTE = 60_000
+SENT_AT = 1_780_000_000_000  # the clock when the first message arrives
+
+
+def unique_ts_node():
+    return named(json.loads(FLOWS.read_text()), "unique ts per key")
+
+
+def telemetry(ts, *keys, frame_time=None):
+    """A telemetry message as the upload gate passes it on: {ts, values} with a value for each key."""
+    values = {key: {"frame_time": frame_time if frame_time is not None else ts / 1000} for key in keys}
+    return {"type": "telemetry", "payload": {"ts": ts, "values": values}}
+
+
+def sent_ts(*steps):
+    """Run (msg, now) steps through unique ts per key in turn; returns each message's ts and the run."""
+    node = unique_ts_node()
+    out = run_functions([(node, msg, now) for msg, now in steps])
+    return [step["result"]["payload"]["ts"] for step in out["results"]], out
+
+
+def test_unique_ts_sits_between_the_type_switch_and_the_telemetry_url():
+    """Only telemetry passes it: the switch's output 1 goes through it to the URL, output 2 (attributes) is unchanged."""
+    flows = json.loads(FLOWS.read_text())
+    by_id = {node["id"]: node for node in flows}
+    node = named(flows, "unique ts per key")
+    assert (node["type"], node["z"], node["g"]) == ("function", TB_TAB, TB_HTTP_GROUP)
+    assert node["id"] in by_id[TB_HTTP_GROUP]["nodes"]
+    assert by_id[TB_TYPE_SWITCH]["wires"] == [[node["id"]], [TB_ATTRIBUTES_URL]]
+    assert node["wires"] == [[TB_TELEMETRY_URL]]
+    assert node["outputs"] == 1
+    sources = [other["id"] for other in flows for wire in other.get("wires", []) if TB_TELEMETRY_URL in wire]
+    assert sources == [node["id"]]
+
+
+@needs_node
+def test_unique_ts_gives_each_key_its_own_millisecond():
+    """The issue's expected results, in order."""
+    ts, _ = sent_ts(
+        (telemetry(1000.5, "event"), SENT_AT),
+        (telemetry(1000.5, "event"), SENT_AT),
+        (telemetry(1000.5, "event"), SENT_AT + 1),
+        # an older frame after newer ones keeps its own millisecond
+        (telemetry(999, "event"), SENT_AT + 2),
+        # another key has its own memory
+        (telemetry(1003, "radar"), SENT_AT + 3),
+        # the first millisecond free for both keys: 1002 is the event's, 1003 the radar's
+        (telemetry(1002, "event", "radar"), SENT_AT + 4),
+        # eleven minutes later the earlier ones are forgotten
+        (telemetry(1000, "event"), SENT_AT + 11 * MINUTE),
+    )
+    assert ts == [1000, 1001, 1002, 999, 1003, 1004, 1000]
+
+
+@needs_node
+def test_unique_ts_checks_the_items_keys_and_records_the_ts_for_each():
+    """A ts is taken only when one of the item's own keys sent it, and the ts an item ends on is recorded for every
+    key in it."""
+    ts, _ = sent_ts(
+        (telemetry(1000, "event"), SENT_AT),
+        # the event's 1000 doesn't take the radar's
+        (telemetry(1000, "radar"), SENT_AT),
+        (telemetry(2000, "event", "radar"), SENT_AT),
+        # 2000 was recorded for both keys
+        (telemetry(2000, "radar"), SENT_AT),
+        (telemetry(2000, "event"), SENT_AT),
+    )
+    assert ts == [1000, 1000, 2000, 2001, 2001]
+
+
+@needs_node
+def test_unique_ts_remembers_for_ten_minutes():
+    ts, _ = sent_ts(
+        (telemetry(1000, "event"), SENT_AT),
+        (telemetry(1000, "event"), SENT_AT + 10 * MINUTE),
+        (telemetry(1000, "event"), SENT_AT + 10 * MINUTE + 1),
+    )
+    # the second is ten minutes after the first, which is still remembered; the third comes after the first no longer
+    # counts (the sweep that ran with the second, a millisecond too early, still holds it), but the second's 1001 does
+    assert ts == [1000, 1001, 1000]
+
+
+@needs_node
+def test_unique_ts_forgets_old_entries():
+    """The memory holds what was sent in the last ten minutes, plus at most a minute's worth of older entries, so it
+    doesn't grow with the device's uptime: the sweep runs at most once a minute."""
+    _, out = sent_ts(
+        (telemetry(1000, "event", "radar"), SENT_AT),
+        (telemetry(5000, "radar"), SENT_AT + MINUTE),
+        (telemetry(2000, "event"), SENT_AT + 11 * MINUTE),
+        # within a minute of the last sweep nothing is swept, though 5000 is now older than ten minutes
+        (telemetry(3000, "event"), SENT_AT + 11 * MINUTE + 30_000),
+    )
+    assert out["flow"]["sent_ts"] == {"event": {"2000": SENT_AT + 11 * MINUTE, "3000": SENT_AT + 11 * MINUTE + 30_000},
+                                      "radar": {"5000": SENT_AT + MINUTE}}
+    assert out["flow"]["sent_ts_swept_at"] == SENT_AT + 11 * MINUTE
+
+
+@needs_node
+def test_unique_ts_removes_a_key_whose_entries_are_all_swept():
+    _, out = sent_ts(
+        (telemetry(1000, "radar"), SENT_AT),
+        (telemetry(2000, "event"), SENT_AT + 11 * MINUTE),
+    )
+    assert out["flow"]["sent_ts"] == {"event": {"2000": SENT_AT + 11 * MINUTE}}
+
+
+@needs_node
+def test_unique_ts_keeps_entries_from_after_a_clock_that_went_back():
+    """An entry stamped later than now (the clock was set back) still counts, and is stamped now, so it is kept for
+    ten minutes from now rather than held until the clock is past it again. A clock earlier than the last sweep sweeps
+    at once, which stamps every such entry now, not only the ones the new message checks."""
+    back = SENT_AT - 60 * MINUTE
+    ts, out = sent_ts(
+        (telemetry(1000, "event"), SENT_AT),
+        (telemetry(2000, "event"), SENT_AT),
+        (telemetry(1000, "event"), back),
+    )
+    assert ts == [1000, 2000, 1001]
+    assert out["flow"]["sent_ts"] == {"event": {"1000": back, "2000": back, "1001": back}}
+    assert out["flow"]["sent_ts_swept_at"] == back
+
+
+@needs_node
+def test_unique_ts_keeps_an_entry_from_half_a_second_ahead():
+    """A step back that doesn't reach the last sweep runs no sweep: the entry from after now still counts."""
+    ts, out = sent_ts(
+        (telemetry(2000, "event"), SENT_AT),
+        (telemetry(1000, "event"), SENT_AT + 30_000),
+        (telemetry(1000, "event"), SENT_AT + 29_500),
+    )
+    assert ts == [2000, 1000, 1001]
+    assert out["flow"] == {"sent_ts": {"event": {"2000": SENT_AT, "1000": SENT_AT + 29_500, "1001": SENT_AT + 29_500}},
+                           "sent_ts_swept_at": SENT_AT}
+
+
+@needs_node
+def test_unique_ts_leaves_a_ts_too_large_to_count_on():
+    """A ts whose whole part isn't a safe integer (2**53 and up) is left as it came and not remembered."""
+    ts, out = sent_ts(
+        (telemetry(2**53, "event"), SENT_AT),
+        (telemetry(2**53, "event"), SENT_AT),
+    )
+    assert ts == [2**53, 2**53]
+    assert out["flow"]["sent_ts"] == {}
+
+
+@needs_node
+def test_unique_ts_leaves_a_ts_that_would_move_past_the_largest_safe_integer():
+    """The largest safe integer is kept once; a ts that would have to move past it is left as it came and not
+    remembered."""
+    ts, out = sent_ts(
+        (telemetry(2**53 - 1, "event"), SENT_AT),
+        (telemetry(2**53 - 1, "event"), SENT_AT),
+        (telemetry(2**53 - 1, "event"), SENT_AT),
+        # nothing is recorded for the radar either
+        (telemetry(2**53 - 1, "event", "radar"), SENT_AT),
+    )
+    assert ts == [2**53 - 1] * 4
+    assert out["flow"]["sent_ts"] == {"event": {str(2**53 - 1): SENT_AT}}
+
+
+@needs_node
+def test_unique_ts_changes_only_ts():
+    """frame_time and time stay exact for the server; the message's type and every value pass on as they came."""
+    msg = telemetry(1000.5, "event", frame_time=1.0005)
+    msg["payload"]["values"]["event"]["time"] = 1.0004
+    [step] = run_functions([(unique_ts_node(), msg, SENT_AT)])["results"]
+    assert step["result"] == {"type": "telemetry",
+                              "payload": {"ts": 1000, "values": {"event": {"frame_time": 1.0005, "time": 1.0004}}}}
+    assert step["logged"] == []
+
+
+@needs_node
+def test_unique_ts_moves_each_item_of_a_batch():
+    """The radar's batches are lists of {ts, values}: an item that shares a millisecond with one before it moves, and
+    an item without a ts (ThingsBoard gives it the server's time) or with one that isn't a number is left alone."""
+    batch = [telemetry(1000, "radar")["payload"], telemetry(1000, "radar")["payload"], {"values": {"radar": {}}},
+             {"ts": None, "values": {"radar": {}}}, telemetry(1000.9, "radar")["payload"]]
+    [step] = run_functions([(unique_ts_node(), {"type": "telemetry", "payload": batch}, SENT_AT)])["results"]
+    assert [item.get("ts", "absent") for item in step["result"]["payload"]] == [1000, 1001, "absent", None, 1002]
+    assert step["logged"] == []
 
 
 @needs_node
