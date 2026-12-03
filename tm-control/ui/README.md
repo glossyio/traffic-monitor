@@ -96,8 +96,10 @@ from an existing lockfile without trouble, so the image still builds and tests t
   `pictures.ts`. The
   Mounting page (`MountingPage.vue`) is the place in use's mounting, with the
   heading dial (`HeadingDial.vue`), the side view (`MountSideView.vue`), and the lengths in feet or metres
-  (`lengths.ts`); a radar's section adds its aim (`RadarAim.vue`), with the road from above (`RoadTopView.vue`) and the
-  aim's sentences in `radarAim.ts`. Its `coordinates.ts` shows coordinates,
+  (`lengths.ts`); a radar's section adds its aim (`RadarAim.vue`), with the road from above (`RoadTopView.vue`), the
+  two directions' table (`DirectionsTable.vue`), and the aim's sentences in `radarAim.ts`. The page's help buttons are
+  `FieldHelp.vue`, its rows that fold are `FoldRow.vue`, and `rows.ts` holds which rows are open and what each title
+  shows (see "The help buttons and the rows that fold"). Its `coordinates.ts` shows coordinates,
   checks a pasted pair (`parsePair`) before the form sends it, and measures how far a correction moves a point
   (`distanceKm`). It never rounds: the API sends the stored coordinates already rounded, and its answer wins over the
   form's check. `heading.ts` is the compass rule (`compassPoint`, `pointCentre`, `facing`, `headingChoices`) and
@@ -1280,11 +1282,11 @@ the review, and the correction.
 |       '-------+-------'          |
 |(SW)          (S)          (SE)   |
 | 52°, north-east.                 |  facingWords
-| [Degrees from north 52] [Clear]  |
+| [Degrees from north 52][Clear](?)|  the help button ends the row
 |  Enter a whole number from 0 to  |  only for a number outside 0 to 359
 |  359.                            |
-| North is up on a map. A phone's  |  secondary text
-| compass shows magnetic north ... |
+| North is up on a map. A phone's  |  secondary text, after (?) is
+| compass shows magnetic north ... |  pressed
 +----------------------------------+
 ```
 
@@ -1328,11 +1330,18 @@ column beside it (`v-row` with `v-col cols="12" sm="auto"` and `v-col cols="12" 
   since there is nothing to clear (it was **Not set**, filled while there was no heading, until the bench of
   2026-12-02; see "What the bench changed, 2026-12-02"). With no heading the needle is gone, the hub stays, and the
   field is empty.
-- The help line, under the field in the secondary color and tied to it with `aria-describedby`: "North is up on a
-  map. A phone's compass shows magnetic north unless it is set to true north. If you only know the compass point, tap
-  it."
+- The help is behind a help button at the end of the field's row (`FieldHelp.vue`, see "The help buttons and the rows
+  that fold"), named "Help: Which way it faces (heading)" from the dial's own label. Pressed, it shows a line under
+  the row in the secondary color: "North is up on a map. A phone's compass shows magnetic north unless it is set to
+  true north. If you only know the compass point, tap it." The field keeps `aria-describedby` on that line, which
+  stays in the page while it is hidden, so a screen reader still reads it.
 - The label is a `text-body-1` line above the dial, and the whole dial is a `role="group"` named by it, so a screen
   reader says which sensor's heading a button belongs to.
+- It emits `invalid` while the field holds text that isn't sent (its message is showing) and again when the message
+  goes. A dial that goes away with the message showing (its radar now follows its camera) says false first. The page
+  turns Save off while any dial says true, and marks a folded heading row, since the text sits in the dial and the page
+  can't see it. Leaving the field puts its text back in step with the heading and so ends the message, which is why a
+  folded row's mark mostly shows only while the field keeps the focus.
 - Disabled: the buttons and the field are Vuetify's disabled ones, the SVG is drawn at Vuetify's disabled opacity
   (its `opacity` attribute, 0.38) and ignores the pointer, and `touch-action` is left off, so the page scrolls over
   it. The words stay at full strength, since the heading is still a fact.
@@ -1438,33 +1447,34 @@ is admin-only, like the Location page, and has no menu entry of its own: the Loc
 | Front of the school              |
 | a1b2c3d4-si                      |
 | How the unit is mounted at this  |
-| place. The numbers are stored... |
+| place.                           |
 | (!) Node-RED didn't answer, ...  |  only then
 | Units  (o) Feet  ( ) Metres      |
-| Start from a usual mount         |
-| ( ) Tripod beside the road       |
-| ( ) Pole or sign post            |
-| ( ) Upstairs window over an ...  |
-| ( ) My own measurements          |
+| -------------------------------- |
+| v Usual mount                    |  a row (h2); the mount's title,
+|   Pole or sign post              |  or "My own measurements"
 | -------------------------------- |
 | picam_h265                  (h6) |
 | Camera                           |
 | (i) From last time: 12.0 ft up,  |  only with `previous`
 |     tilted 15°, pole or sign post|
 |     [Use these values]           |
-| Which way it faces (heading)     |
-|   (the heading dial)             |
-| [Height above the road  12.0 ft] |
+| -------------------------------- |
+| v Which way it faces (heading)   |  a row (h3), the dial inside
+|   155°, south-east.              |
+| [Height above the road 12.0 ft]? |  help button (?) in the row
 |  12.0 ft (3.66 m)                |
-|  From the road surface ...       |
 | (o) I measured the tilt          |
 | ( ) I measured the distance      |
-| [Tilt below level          15 °] |
-|  How far the camera points ...   |
-| [Distance to the centre  44.8 ft]|  greyed: the dry run's value
+| [Tilt below level          15 °]?|
+| [Distance to the centre of the   |
+|  view                  44.8 ft]  |  greyed: the dry run's value
 |  44.8 ft (13.66 m)               |
-|  Along the ground, from ...      |
-|   (the side view)                |
+| (?)                              |  under the field: too long for
+|   (the side view)                |  the row
+| Its radar's section says whether |  a camera a radar serves; with no
+| this view takes in an            |  radar it has an Intersection row
+| intersection.                    |
 | -------------------------------- |
 | TM_RADAR_SERIAL_PORT_00     (h6) |
 | Radar                            |
@@ -1485,22 +1495,31 @@ is admin-only, like the Location page, and has no menu entry of its own: the Loc
 +----------------------------------+
 ```
 
+The diagram draws each row folded, which is how it starts (`v` folded, `^` open). "The help buttons and the rows that
+fold" below says when a row opens and what a title shows.
+
 - The order is the order of the work at the roadside. Where it is and what it is for come first, so a person who
   followed a link knows what the numbers will do. The units come before any number, because every length on the page
   is shown in them. The usual mounts come before the sections, because picking one fills every section at once, and a
-  person who starts from one only adjusts after. Then one section per sensor, in the API's order (each camera, its
-  radar under it, the other radars, the rest), titled with the sensor's name, since that is what the deployments list
-  shows. Last the question, then Save: the question is about the save, so it sits where the save is.
-- Inside a section, what the person does in order: which way it faces, then how high, then the tilt or the distance,
-  then the picture that checks it. The notice of last time's values goes at the top of its section, not after the
-  drawing: it offers to fill the fields below it, and on a phone an offer under the drawing would be found only after
-  the fields were typed in.
-- At 375 px a section is one column: the dial (288 px), then each field at 20 rem with its lines under it, then the
-  side view (300 px), all left-aligned. Each field shows its value in the other unit under it ("12.0 ft (3.66 m)",
-  `both`) and its help in the secondary color under that. A section has no card around it: the page is one form, and
-  a top border with the sensor's name as an `h2` separates the sections, as the Location page's sections are separated.
-- The usual mounts are a radio group, not a select, so the three and "My own measurements" are read without a tap.
-  Picking a mount sets, in every camera's and radar's section that isn't following a camera, the height, the tilt, "I
+  person who starts from one only adjusts after; they are one row that folds (see "The help buttons and the rows that
+  fold"), open when the page loads and no sensor has a height yet, folded otherwise. Then one section per sensor,
+  in the API's order (each camera, its radar under it, the other radars, the rest), titled with the sensor's name,
+  since that is what the deployments list shows. Last the question, then Save: the question is about the save, so it
+  sits where the save is.
+- Inside a section, what the person does in order: which way it faces (a row, open only while it isn't set), then how
+  high, then the tilt or the distance, then the picture that checks it, then, for a camera no radar serves, its
+  Intersection row. The notice of last time's values goes at the top of its section, not after the drawing: it offers
+  to fill the fields below it, and on a phone an offer under the drawing would be found only after the fields were
+  typed in. What is entered at every visit (the height, the tilt or the distance, and for a radar the angle) is never
+  folded; what is rarely changed is a row.
+- At 375 px a section is one column: the heading's row, then each field at 20 rem with its lines under it and its help
+  button at the end of its row or under it (see the widths table below), then the side view (300 px), all
+  left-aligned. Each field shows its value in the other unit under it ("12.0 ft (3.66 m)", `both`); its help is
+  behind the button. A section has no card around it: the page is one form, and a top border with the sensor's name as
+  an `h2` separates the sections, as the Location page's sections are separated.
+- The usual mounts are a radio group, not a select, so the three and "My own measurements" are read without a tap,
+  inside the Usual mount row; its title shows the mount chosen (the shared one, else "My own measurements", else
+  nothing). Picking a mount sets, in every camera's and radar's section that isn't following a camera, the height, the tilt, "I
   measured the tilt", and the mount's key; nothing is saved until Save. It also fills the angle into the road of every
   radar, following or not, when the mount has one, and ticks the intersection boxes when the mount has the tick (see
   "The radar's aim on the Mounting page" and "The intersection tick, and the zone advice"); a mount without an angle
@@ -1530,8 +1549,9 @@ is admin-only, like the Location page, and has no menu entry of its own: the Loc
   isn't the newest request's. Every section is sent every time, a following radar as `same_as_camera: true`, because
   a save writes only the sensors it names; a radar's item, following or not, also carries its eleven aim fields
   (see "The radar's aim on the Mounting page"). Save is off until the form differs from what was loaded or a radar's
-  `correction` says `would_change`, while a dry run is waiting or was refused, while a field can't be read, and while
-  Node-RED doesn't answer.
+  `correction` says `would_change`, while a dry run is waiting or was refused, while a field can't be read, while a
+  heading dial's number field holds text that isn't sent (the dial says so with `invalid`; see "The heading dial"), and
+  while Node-RED doesn't answer. A folded row is sent and checked like an open one: its fields stay in the page.
 - "Same as <camera>" is never ticked for the person. It starts ticked only when the API says `same_as_camera`, which
   it does only while the radar's five values equal its camera's; ticking it is always the person's act. Ticked, the
   section hides the dial, the fields, and the side view, and says "Takes <camera>'s heading, height, and tilt."; the
@@ -1575,8 +1595,9 @@ is admin-only, like the Location page, and has no menu entry of its own: the Loc
   is asked.
   The Location page's card and the deploy review's result say the same in one sentence with a **Mounting** button
   (the words await the maintainer's read).
-- A refused value (422 with `detail.index` and `detail.field`) shows the API's sentence under that section's field; a
-  refusal of anything without a field of its own shows in its section, and one with no index under Save. A save's
+- A refused value (422 with `detail.index` and `detail.field`) shows the API's sentence under that section's field and
+  opens the row that holds the field (`ROW_OF_FIELD` in `rows.ts`), so the sentence is seen; a refusal of anything
+  without a field of its own shows in its section, and one with no index under Save. A save's
   refusal shows its sentence once: under its field when the page shows that field, else beside Save. A 409 other
   than `answer_needed` loads the page again. A dry run that fails any other way (no answer from the device, a 500)
   shows its sentence under Save with **Try again**, which sends the same dry run, since nothing else would send one
@@ -1618,6 +1639,115 @@ Defaults rejected for the page:
 - A select for the usual mounts: the titles are long and a person would have to open it to see the choices.
 - A tick that sets itself when the numbers happen to match: following the camera would then be the page's choice, and
   later changes to the camera would move the radar without the person deciding it.
+
+#### The help buttons and the rows that fold
+
+The Mounting page keeps what is entered at every visit in sight (the height, the tilt or the distance, the angle into
+the road, the table, the effect of saving) and folds what is rarely changed. Three places hold a sentence: on the page,
+behind a field's help button, or in the docs only; the docs' "Record how the unit is mounted" is the third. Four new
+files do it, each starting with a comment that says what it is for (summarized here):
+
+- `FieldHelp.vue` is the help button of one field. The default slot holds the field and anything beside it (such as
+  **Clear**); a help button ends the row. While the button is pressed in, the `help` slot's text shows in a paragraph
+  under the row. The paragraph stays in the page while it is hidden, so the field can name it in `aria-describedby`
+  (`helpId`) and a screen reader still reads it. The caller gives its field a `min-width`, which is what makes the
+  button drop under the field when the row is too tight.
+- `FoldRow.vue` is one part that is rarely touched, as a plain row that folds: a line above it, then a heading that
+  holds one button showing the part's title and its value, and under the button the part itself at the page's full
+  width. The heading is an `h2` for the page's own row and an `h3` inside a sensor's section, so the button sits in a
+  heading as a screen reader expects. The part stays in the page while folded, so its fields are still checked and
+  sent. The row holds nothing itself: the parent says whether it is open (`v-model`) and when it opens by itself; the
+  person can always fold it again.
+- `rows.ts` says which rows are open, which row a refused field belongs to, and what each row's title shows while it
+  is folded. It works nothing out: the titles are the form's own values put into words.
+- `DirectionsTable.vue` is the two directions' numbers side by side (see "The radar's aim on the Mounting page").
+
+**The help button.** A 44 px icon button (a question mark in a circle, from `@mdi/js`) at the end of the field's row.
+It is named for its field ("Help: Height above the road"), says whether it is open (`aria-expanded`), and points at
+its paragraph (`aria-controls`). The paragraph is in the page's flow under the row (`text-body-2`, secondary color),
+stays open until it is pressed again or the person leaves the page (a save's reload doesn't close it: the component
+keeps its own state), and is the field's description for a screen reader while it is folded. Sections give each help
+its own id (`useId` once for the page, then the section's place and the field), so two radars never share one.
+
+Where the button lands comes from a width each field asks for, not from a breakpoint: the row is a wrapping flex row,
+the field has a `min-width`, and the button goes on the next line when the field and the button no longer fit. No
+label is cut to make room for it. The widths are the label's natural width at 16 px, plus the 32 px the field keeps
+free, plus room for another font. These are the designed widths; where each button lands, measured in fake
+mode, goes in the last column.
+
+| Field | Label, px | `min-width` | At 375 px (row 343), designed | At 320 px (row 288), designed | Measured at 375 / 320 |
+|---|---|---|---|---|---|
+| Height above the road | 171 | `min(13.5rem, 100%)` | button in the row | in the row | to be measured |
+| Tilt below level | 113 | `min(10rem, 100%)` | in the row | in the row | to be measured |
+| Distance to the centre of the view | 256 | `min(19rem, 100%)` | under the field | under the field | to be measured |
+| Degrees from north, with **Clear** (81 px) | 152 | `min(11.5rem, 100%)` | in the row | under | to be measured |
+| Angle into the road, with **Clear** | 147 | `min(11.5rem, 100%)` | in the row | under | to be measured |
+| Distance to the nearest traffic lane | 264 | `min(19.5rem, 100%)` | under | under | to be measured |
+
+<!-- Task 11 fills the last column from the fake-mode measurement (a button's top equals its field's top when it is in
+the row, and is below it when it is under). -->
+
+**The rows.** Six, and the page's one rule says when each is open. A label and its value share a line when they fit,
+and the value goes under the label when they don't.
+
+| Row | Where | Its title shows | Opens to |
+|---|---|---|---|
+| Usual mount | The page, once | The mount's title, or "My own measurements" | The radio group |
+| Which way it faces (heading) | Each sensor that has a dial and isn't following its camera | "155°, south-east." or "Not set." | The dial, its field, **Clear**, and the help button |
+| The street | A radar | "Not filled in", or the lanes ("1 lane each way", "2 lanes each way and a turning lane", "No lanes yet") | The six fields |
+| Intersection | A radar; a camera no radar serves | "Yes" or "No" | The box and its notes |
+| Speed correction | A radar | "Worked out from the angle", or "Typed:" and the two typed angles | Its two choices, and the two fields while the angles are typed |
+| The radar reports | A radar, once the API has a `correction` | The two angles, or "No answer yet", "Other angles than saved", "No angles" | The whole sentence, **Check again** where it applies, and the radar's facts |
+
+- **Plain rows, not boxed.** A line above, then the title and its value on one button, then the part at the page's
+  full width. The value shares the title's line (inside the button, so a press anywhere on it folds the row) and
+  wraps under the title when it doesn't fit.
+- **When a row is open.** A row starts folded, except: the heading while it is not set; the usual mount while no sensor
+  has a height yet; the Intersection row while its box is ticked; Speed correction while the angles are typed; the
+  radar's report while it gives other angles than the saved ones (`wanted`). The street starts folded even when it is
+  filled in: it replaces the old rule, which opened the street on a page that loaded with any of its six set.
+- **A row opens itself when its reason becomes true** (false before, true now: `opened`), and never closes itself. A
+  person who folds a ticked Intersection row leaves it folded, and its title still says "Yes". The page looks after
+  each change of the form, each dry run's answer, and each load. The usual mount row is set from the first load only.
+- **A save's reload keeps each row as the person left it** (each section keeps its `rows` and `wanted` by the sensor's
+  key) and opens any whose reason became true. Nothing is remembered between visits: Cancel, or leaving the page,
+  drops which rows were open, and the Units choice stays the page's only stored value.
+- **A refused field opens its row**, so its sentence is seen. **Use these values** opens the street, Intersection, and
+  Speed correction rows it fills (the street when last time had any of its six, Intersection when it had the tick,
+  Speed correction when its angles were typed), and not Usual mount, whose title already shows the mount.
+- **A folded row never hides something that needs attention.** While a row is folded and holds a field in error, it
+  shows a warning mark beside its title, named "Needs attention". The mark is a `span` with `role="img"` and that
+  name around the icon, because Vuetify's `v-icon` always renders `aria-hidden="true"` and a screen reader would
+  never hear it. It shows for: the heading (the dial's field holds text that isn't sent, or the API refused it), the
+  street (the answer says it lacks a distance, a width, or a lane, one of its two lengths can't be read, or the API
+  refused a field; a side that isn't known is no warning), Speed correction (a typed angle can't be read or was
+  refused), and Intersection (refused). The radar's report has no mark. The heading's mark mostly shows only while the
+  field keeps the focus, because the dial puts its text back on blur, and folding the row moves the focus.
+- **The person can fold any row again.** A folded row is sent and checked like an open one, and Save waits while a
+  dial's number field holds text that isn't sent, folded or not.
+
+**Looked at, for the bench.** With the field focused and holding "400", the first tap on Save may only blur the field,
+which puts the text back to the heading. The page doesn't try to catch that tap.
+
+Defaults rejected for the help buttons and the rows:
+
+- The field's own hint for the help: the length fields' hints already show the other unit's value ("12.0 ft (3.66 m)"),
+  and a hint of two or three sentences under every field is the length the page is cutting.
+- One panel of help for the whole page: it is far from the field a person is measuring for, and nothing says which
+  sentence belongs to which field.
+- A dialog for a field's help: it covers the field the person is reading about.
+- A tooltip: it needs hover, and nothing depends on hover.
+- The docs alone: the unit's own hotspot has no internet, which is where the page is used.
+- Boxed panels for the rows (Vuetify's expansion panels, as the street used to be): a box leaves 293 px inside at
+  375 px, the heading dial is 288 px, and one of the street's labels was cut inside the box.
+- Every part a row: the height, the tilt or the distance, and the angle are entered at every visit, and a fold would
+  cost a tap to see numbers that are always wanted.
+- Steps, one part at a time: the form is sent and checked as a whole after each change, and the question and Save
+  belong to the whole form.
+- A tab for each sensor: a radar's values may be its camera's ("Same as"), the two sections are read side by side, and
+  a tab would hide a sensor whose field was refused.
+- Save fixed to the screen: it would cover the fields on a 375 px screen. The page ends with Save, with 64 px of room
+  under it for a phone's browser bar (see "What the bench changed, 2026-12-02").
 
 #### The road from above
 
@@ -1757,22 +1887,68 @@ after the line "Takes <camera>'s heading, height, and tilt."
 | [x] Same as picam_h265           |
 | Takes picam_h265's heading,      |
 | height, and tilt.                |
-| [Angle into the road       20 °] |  road_angle_deg
-|  How far the radar points across |  help, secondary text; its last
-|  the road. 0 is straight along   |  sentence says what inbound and
-|  the road, ... The radar calls   |  outbound mean
-|  traffic coming toward the unit  |
-|  inbound, and traffic going away |
-|  outbound.                       |
+| [Angle into the road 20 °][Clear]|  road_angle_deg, with its help
+|                              (?) |  button, under it when too tight
+|  Leave it empty for no           |  stays under the field
+|  correction: speeds stay as the  |
+|  radar reads them. 0 is an angle |
+|  too: with the street filled in, |
+|  it still corrects for lanes ... |
 |  If the aim is 5° off, speeds    |  with an aim: error_percent
 |  are about 3% off.               |
-| +------------------------------+ |
-| | The street (optional)      v | |  closed until opened, or open
-| +------------------------------+ |  when a fact is set
-|   You can leave these out. ...   |  inside, when open
-|   [Distance to the nearest ...]  |  lane_distance_m
+|  This angle is steep: see the    |  only with aim.steep, a link
+|  note below.                     |
+|  Working it out…                 |  only while a dry run is out
+|   (the road from above)          |
+|          Inbound,    Outbound,   |  the table, one column for
+|          toward the  going away  |  each direction
+|          unit                    |
+| Angle           20.4°    20.7°   |
+| Raises speeds   6.7%     6.9%    |
+| In the beam     57.4 ft  60.9 ft |
+| At 30 mph       1.3 s    1.4 s   |
+|  In the inbound lanes, nearest   |  a direction with more than one
+|  first, ...                      |  lane: left_over_percent
+|  Every lane in a direction gets  |  only with the line above
+|  the same correction.            |
+| (!) At this angle the radar's    |  aim.steep
+|     readings of one vehicle ...  |
+| (!) A lane passes outside the    |  aim.outside
+|     strongest part of the ...    |
+| (i) The radar hasn't reported    |  correction.range_assumed
+|     its model, so ...            |
+|  The street isn't drawn yet: it  |  aim.street_missing
+|  needs the width of one lane.    |
+| -------------------------------- |
+| v The street  1 lane each way    |  rows, folded as they start; the
+| -------------------------------- |  value shares the title's line
+| v Intersection                No |  when it fits (h3 each)
+| -------------------------------- |
+| v Speed correction               |  and wraps under the title when
+|   Worked out from the angle      |  it doesn't
+| -------------------------------- |
+| v The radar reports              |
+|   20.4° inbound, 20.7° outbound  |
++----------------------------------+
+| ...                              |
+| TM_RADAR_SERIAL_PORT_00: Saving  |  above Save, for each radar whose
+| raises inbound speeds by 5.7%    |  correction says would_change
+| and outbound speeds by 5.5%,     |
+| from now on.                     |
+| [Save] [Cancel]                  |
++----------------------------------+
+```
+
+Each row opened shows its part under the title, at the page's full width:
+
+```text
+| ^ The street  1 lane each way    |  the street, opened
+|   You can leave these out. They  |
+|   make the correction a little   |
+|   more exact and add the drawing.|
+|   [Distance to the nearest ...]  |  lane_distance_m, its help button
+|   (?)                            |  under it (too long for the row)
 |    3.0 ft (0.91 m)               |
-|    Straight across, from the ... |
 |   [Width of one lane    11.5 ft] |  lane_width_m
 |    11.5 ft (3.51 m)              |
 |   Inbound lanes (coming toward   |  lanes_inbound
@@ -1786,80 +1962,60 @@ after the line "Takes <camera>'s heading, height, and tilt."
 |   Inbound traffic is on          |  inbound_side
 |   (o) the near side              |
 |   ( ) the far side               |
-|   ( ) Don't know (with lanes ... |  chosen while empty; sends null
-| [ ] This view takes in an        |
-|     intersection                 |
-|  Point the unit along one        |  the tick's note, secondary text
-|  street, the one your zones ...  |
-|  At this angle a vehicle ...     |  with an aim: cross_percent
-|   (the road from above)          |
-| Inbound (coming toward the       |  aim.inbound
-| unit): 18.9°. The radar reads    |
-| 5.4% low without the correction, |
-| which raises its speeds by ...   |
-| Outbound (going away from it):   |  aim.outbound
-| 18.6°. ...                       |
-| In the inbound lanes, nearest    |  a direction with more than one
-| first, ...                       |  lane: left_over_percent
-| Every lane in a direction gets   |  always, with an aim
-| the same correction.             |
-| (!) At this angle the radar's    |  aim.steep
-|     readings of one vehicle ...  |
-| (!) A lane passes outside the    |  aim.outside
-|     strongest part of the ...    |
-| (i) The radar hasn't reported    |  correction.range_assumed
-|     its model, so ...            |
-| The street isn't drawn yet: it   |  aim.street_missing
-| needs the width of one lane. ... |
-| Speed correction                 |
-| (o) Worked out from the angle    |
-| ( ) I'll type the angles         |
-| [Inbound angle           18.9 °] |  only while typed
-|  Coming toward the unit          |  its hint
-| [Outbound angle          18.6 °] |
-|  Going away from the unit        |
-| In force on the radar: 18.9°     |  correction.in_force
-| inbound, 18.6° outbound.         |
-| OPS243-A, firmware 1.2.1.        |
-| Slowest speed reported: 5 mph.   |
-| Signal threshold: 20.            |
-+----------------------------------+
-| ...                              |
-| -------------------------------- |
-| TM_RADAR_SERIAL_PORT_00: Saving  |  above Save, for each radar whose
-| raises inbound speeds by 5.7%    |  correction says would_change
-| and outbound speeds by 5.5%,     |
-| from now on.                     |
-| [Save] [Cancel]                  |
-+----------------------------------+
+|   ( ) Don't know, or one shared  |  chosen while empty; sends null
+|       lane (both directions ...  |
+| ^ Intersection                   |  the box, opened
+|   [ ] This view takes in an      |
+|       intersection               |
+|   Point the unit along one       |  the tick's note, secondary text
+|   street, the one your zones ... |
+|   At this angle a vehicle ...    |  with an aim: cross_percent
+| ^ Speed correction               |  the choice, opened
+|   (o) Worked out from the angle  |
+|   ( ) I'll type the angles       |
+|   [Inbound angle         18.9 °] |  only while typed
+|    Coming toward the unit        |  its hint
+|   [Outbound angle        18.6 °] |
+|    Going away from the unit      |
+|   What the typed angles do to    |
+|   speeds is shown just above     |
+|   Save.                          |
+| ^ The radar reports              |  the report, opened
+|   In force on the radar: 18.9°   |  correction.in_force
+|   inbound, 18.6° outbound.       |
+|   OPS243-A, firmware 1.2.1.      |
+|   Slowest speed reported: 5 mph. |
+|   Signal threshold: 20.          |
 ```
 
-- The order follows the work, as the rest of the page does. The angle into the road comes first, because it is the one
-  fact a correction needs, with the height and tilt the radar already has. The street comes next, because it is
-  optional and only refines the angle, then the tick, which is about the site. Then the picture that checks it all,
-  as the side view checks the five, and under it the lines that say what the picture means in numbers, then the notes
-  that warn about this aim. The choice to type the angles comes after them, because it overrides what the person has
-  just read, and a person should see the worked-out angles before choosing to replace them. What the radar reports is
-  last: it is about the radar as it runs now, not about the form, and **Check again** belongs beside it.
-- Never hidden: the angle, the effect of saving (above Save), and what the radar reports. Hidden until asked for: the
-  street, in one `v-expansion-panel` titled "The street (optional)", closed until it is opened, and open when the page
-  loads with any of the six set (any of them not null) or when **Use these values** fills one. The person can close it
-  again; the facts stay and are sent, and the drawing still shows the lanes. The panel goes against the page's rule of
-  no card around a section, by the maintainer's choice (2026-11-30): it is one `v-expansion-panels` with `flat` (no
-  shadow), so it reads as a part of the radar's section that folds, not as a card, as the Location page's precision
-  panel and the Cameras page's rows already do. A panel and not a button that reveals the fields, because its title is
-  the label of what is inside and Vuetify tells a screen reader whether it is open.
+- The order follows the work, as the rest of the page does. The angle into the road comes first, with its help button,
+  because it is the one fact a correction needs, with the height and tilt the radar already has. Under it, the lines
+  that say what a misjudged aim costs and, by a link, where the notes are. Then the picture that checks it all, as the
+  side view checks the five, and under it the table that says what the picture means in numbers, then the notes that
+  warn about this aim. After them the four rows, which are about the site and the radar and are rarely changed: the
+  street (optional, and it only refines the angle), the intersection box, the choice to type the angles (it overrides
+  what the person has just read, and a person should see the worked-out angles before choosing to replace them), and
+  what the radar reports (last: it is about the radar as it runs now, not about the form, and **Check again** belongs
+  beside it). The rule for the rows is in "The help buttons and the rows that fold".
+- Never hidden: the angle and the effect of saving (above Save). The radar's two angles stay in sight in the title of
+  its report row, and the row opens itself when they aren't the saved ones. The street, the intersection box, the
+  speed correction, and the radar's report are rows that fold (`FoldRow.vue`, an `h3` each); the facts in a folded
+  row stay and are sent, and the drawing still shows the lanes. The street's rule of opening on a page that loads with
+  any of its six set is gone: it starts folded, and its title ("Not filled in", or the lanes) says what is in it.
+  Plain rows replace the flat expansion panel the street was in (the maintainer's choice, 2026-11-30, now changed by
+  his answer of 2026-12-02); see "Defaults rejected for the help buttons and the rows".
 - The two directions are inbound and outbound, the radar's own words, in place of toward and away (the maintainer's
   choice, 2026-11-30): what the radar answers (`InboundSensorAngleDegrees`), the `cosine_inbound_deg` and
   `cosine_outbound_deg` keys, `direction_calc` in the flows, and the docs, which already say inbound for toward the
   device and outbound for away from it. In traffic work "inbound" can also mean toward a city centre, so the page says
   what the two words mean in its own terms, "coming toward the unit" and "going away from it". It says so first in the
-  angle into the road's help, which every radar's part shows before anything in it uses the words: the help's last
+  angle into the road's help, which every radar's part shows before anything in it uses the words: the help's third
   sentence is "The radar calls traffic coming toward the unit inbound, and traffic going away outbound." (the
   maintainer's choice, 2026-11-30). It says so again once in each group where a person meets them: the street's lane
   counts ("Inbound lanes (coming toward the unit)", "Outbound lanes (going away from it)"); the lines for each direction
-  ("Inbound (coming toward the unit): 18.9°. ..."); the typed fields' hints ("Coming toward the unit", "Going away from
-  the unit"; the maintainer's choice, 2026-11-30), since with typed angles and no street no line for a direction shows;
+  (the table's headings "Inbound, toward the unit" and "Outbound, going away"); the typed fields' hints ("Coming toward
+  the unit", "Going away from the unit"; the maintainer's choice, 2026-11-30), since with typed angles and no angle
+  into the road no table shows;
   and a "From last time" notice with typed angles, which sits at the top of the section, above the help, so it says it
   in place, by the same rule: "its typed angles: 18.9° inbound (coming toward the unit) and 18.6° outbound (going
   away)".
@@ -1869,11 +2025,13 @@ after the line "Takes <camera>'s heading, height, and tilt."
   and each comes after the angle's help in its radar's part, or, above Save, after every radar's part. The one place the
   words come before the help is a "From last time" notice with typed angles, and it says what they mean itself (above).
 - The fields. The angle (`road_angle_deg`) is a `v-text-field` like the tilt (20 rem, `inputmode="decimal"`, the "°"
-  suffix), read in degrees the same way, with its help under it, whose last sentence says what inbound and outbound mean
-  (see the two directions above), and, with an aim, "If the aim is 5° off, speeds are about 3% off."
-  (`aim.error_percent`) under that. The two lengths of the street (`lane_distance_m`, `lane_width_m`) are the page's
-  length fields, in its unit, each showing the other unit under it (`both`), with the distance's help under it; the
-  width has none. The lane counts (`lanes_inbound`, `lanes_outbound`) are inline radio groups, 0 to 3, so the four
+  suffix), read in degrees the same way, in one row with **Clear** and its help button. The help holds, in order, how
+  far the radar points across the road, how to judge it, what inbound and outbound mean (see the two directions
+  above), and "The numbers below are worked out again after each change." Under the field stay, word for word, the
+  pair that says empty is not 0 ("Leave it empty for no correction: ..."), and, with an aim, "If the aim is 5° off,
+  speeds are about 3% off." (`aim.error_percent`). The two lengths of the street (`lane_distance_m`, `lane_width_m`)
+  are the page's length fields, in its unit, each showing the other unit under it (`both`), with the distance's help
+  behind a button that drops under the field (see the widths table); the width has none. The lane counts (`lanes_inbound`, `lanes_outbound`) are inline radio groups, 0 to 3, so the four
   choices are seen without a tap and nothing else can be entered; a count nobody chose stays unset and is sent as
   loaded. The turning lane (`turn_lane`) is a checkbox; unticked, a box that loaded empty sends empty again, through
   the tick's rule (`tickValue`), so ticking and unticking it changes nothing and leaves Save off. The side (`inbound_side`, `near`, `far`, or empty) is a radio
@@ -1891,26 +2049,41 @@ after the line "Takes <camera>'s heading, height, and tilt."
   `inbound_side` when it is needed).
 - The two directions are a table (`DirectionsTable.vue`, built from `directionRows` in `radarAim.ts`), a compact
   `v-table` with one column for inbound ("Inbound, toward the unit") and one for outbound ("Outbound, going away"), so
-  each number sits beside the other direction's. Its rows: Angle, Raises speeds, In the beam (the length in the page's
-  unit, from `shown`), and At 30 mph (seconds to one decimal, "1.3 s"; the words "30 mph" are fixed, as the API's
-  field is `seconds_at_30_mph`). The two beam rows show when either direction has a stretch, and a direction with none
-  shows a dash in its cell; with neither, both rows are left out. The headings may wrap (`text-wrap`), so the table
-  doesn't scroll sideways at 375 px. The lane-by-lane line is `text-body-2` in the secondary color under the table,
-  and "Every lane in a direction gets the same correction." follows it, shown only with it. "The radar reads 5.4% low"
-  is no longer shown. The steep and outside notes are tonal warnings, and the range note a tonal info alert, each a
-  block of its own; the street note is plain text, because nothing is wrong with leaving the street out. Lengths in the
-  notes are `both` ("47.2 ft (14.40 m)"), the page's one format for a length; the table's cells have the one unit.
-- While the angles are typed, the first row reads "Angle, if worked out" and the Raises speeds row is left out (it
-  describes the worked-out correction, not the typed one, so showing it would describe a correction that isn't being
-  saved); the beam rows stay, and the lane-by-lane line and the sentence after it go. Typed angles with no angle into
-  the road have no `aim`, so there is no drawing and no table: only the two typed fields, and what saving does above
-  Save.
-- The speed correction is a radio group: "Worked out from the angle" (the default) or "I'll type the angles", which
+  each number sits beside the other direction's. It shows the rows it is given and works nothing out. Its rows:
+  - **Angle**, the angle that direction's correction uses (always shown).
+  - **Raises speeds**, what the correction raises that direction's speeds by (left out while the angles are typed).
+  - **In the beam**, the length of the stretch of road in the beam, and **At 30 mph**, the seconds a vehicle is in it
+    ("1.3 s"; the words "30 mph" are fixed, as the API's field is `seconds_at_30_mph`). Both show when at least one
+    direction has a stretch (the API gave both its length and its time); a direction without one shows "—" in its cell.
+    With neither direction having one, both rows are left out.
+  A length in the table has the page's unit only, never the other in brackets, and keeps the page's one format
+  (`shown`: one decimal in feet, two in metres, "17.50 m"); the notes' lengths are `both` ("47.2 ft (14.40 m)"). The
+  headings may wrap (`text-wrap`), so the table doesn't scroll sideways at 375 px.
+- "The radar reads 5.4% low" is no longer shown. It is the same fact as "raises its speeds by 6.7%" seen from the other
+  side (a speed read 6.3% low is raised by about 6.7%), so the table keeps the one that says what the correction does.
+  The API still gives `reads_low_percent`.
+- The lane-by-lane line is `text-body-2` in the secondary color under the table, and "Every lane in a direction gets
+  the same correction." follows it, shown only with it (a direction with more than one lane). The steep and outside
+  notes are tonal warnings, and the range note a tonal info alert, each a block of its own; the street note is plain
+  text, because nothing is wrong with leaving the street out.
+- The highlight marks table cells. A number that reads differently in the same place of the same row from the answer
+  before is highlighted in its cell (`Marked`, bold). A row that is new, or whose label changed, has both its number
+  cells highlighted, since rows are compared by position and a label that moved means a different row. The row's
+  label cell is never highlighted, and a load highlights nothing. The comparison is of the text shown (`useMarks`).
+- While the angles are typed, the first row reads "Angle, if worked out" (in place of the line "Worked out from the
+  angle, they would be 18.9° inbound and 18.6° outbound.") and the Raises speeds row is left out (it describes the
+  worked-out correction, not the typed one, so showing it would describe a correction that isn't being saved); the
+  beam rows stay, and the lane-by-lane line and the sentence after it go. Typed angles with no angle into the road
+  have no `aim`, so there is no drawing and no table: only the two typed fields, and what saving does above Save.
+- The speed correction is a row (title "Worked out from the angle", or "Typed: 18.9° inbound, 18.6° outbound") that
+  opens to a radio group: "Worked out from the angle" (the default) or "I'll type the angles", which
   shows two degree fields under it, "Inbound angle" and "Outbound angle", each with its direction as its hint (the
   maintainer's choice, 2026-11-30; see the two directions above). Choosing to type starts them from
   `correction.cosine_inbound_deg` and `.cosine_outbound_deg`, the pair a save would write, so the switch alone changes
   no number; going back sends the two as `null`.
-- What the radar reports is `correction.in_force`, in plain text, in two parts. The angles: "In force on the radar:
+- What the radar reports is a row (its title is the two angles, or "No answer yet", "Other angles than saved", or "No
+  angles", and it opens itself when the radar gives angles other than the saved ones). It shows `correction.in_force`,
+  in plain text, in two parts. The angles: "In force on the radar:
   18.9° inbound, 18.6° outbound." while they agree with the file; with `differs`, a neutral note in their place (a tonal
   `v-alert` with no `type`, as the Cameras page's zone note), "The radar reports 0.0° inbound and 0.0° outbound, not the
   angles saved. It takes them about 10 seconds after a change. If this still shows after a minute, reboot the device on
@@ -1974,7 +2147,8 @@ after the line "Takes <camera>'s heading, height, and tilt."
   air-quality monitor's carry none of them, except a camera's own tick (see the next section).
 - **Use these values** fills the angle, the street, and the tick; with `previous.cosine_typed` it chooses "I'll type the
   angles" and fills the two, otherwise it chooses "Worked out from the angle" and sends no pair, so the API works the
-  pair out again for the range the radar reports now. The notice names what it fills: "From last time: 12.0 ft up,
+  pair out again for the range the radar reports now. It opens the rows it fills (see "The help buttons and the rows
+  that fold"). The notice names what it fills: "From last time: 12.0 ft up,
   tilted 15°, 30° into the road, pole or sign post, the street's facts, at an intersection", and with typed angles it
   ends "its typed angles: 18.9° inbound (coming toward the unit) and 18.6° outbound (going away)". On a camera it also
   fills the aim of each radar that follows it and has values waiting, and the camera's notice names that radar too. A
@@ -2064,8 +2238,9 @@ Defaults rejected for the radar's aim:
 
 #### The intersection tick, and the zone advice
 
-On the Mounting page the tick is a checkbox in the radar's aim, after the street: "This view takes in an
-intersection", sent as the radar's `intersection`. It sits with the radar because the rule it changes is about the
+On the Mounting page the tick is a checkbox in the radar's Intersection row, after the street's row: "This view takes
+in an intersection", sent as the radar's `intersection`. The row's title says "Yes" or "No", and the row opens itself
+when the box becomes ticked (see "The help buttons and the rows that fold"). It sits with the radar because the rule it changes is about the
 radar's speeds: at an intersection a radar speed goes only to an event that entered `zone_radar` and moved the way the
 radar saw. The API copies a radar's tick to each camera that names it, so one box covers the radar and its cameras.
 The box starts as the API reads the radar, which is ticked when its own block or any enabled camera that names it is.
@@ -2078,8 +2253,8 @@ the save then writes that to the radar and to its cameras.
   wrong speed, and a reading can land on the wrong vehicle. Ticking this records it, so anyone using the data knows."
   With an aim, one more line: "At this angle a vehicle crossing at a right angle reads as 36% of its speed."
   (`aim.cross_percent`).
-- A camera whose `radar` is `null` has a box of its own at the end of its section, after the side view, with the
-  note's last sentence as its help, sent as the camera's `intersection`.
+- A camera whose `radar` is `null` has a box of its own, in an Intersection row at the end of its section after the
+  side view, with the note's last sentence under it, sent as the camera's `intersection`.
 - A camera whose `radar` is set (an enabled radar serves it, whichever camera that radar's `camera` names) has no box,
   sends no `intersection`, and shows the line "Its radar's section says whether this view takes in an
   intersection." The API ignores such a camera's own tick, so a box there would do nothing.
@@ -2147,7 +2322,7 @@ The tick and the advice were checked in fake mode at 375 px and 1280 px wide (th
 the cross-street line; a camera a radar serves; the Cameras page's advice closed and open). The fake device's camera
 has a radar, so a camera's own box and a camera's recorded tick are covered by tests only.
 
-- Looked at and kept: the tick sits right after the street's panel, above the drawing, and its note and the
+- Looked at and kept, before the rows: the tick sits right after the street's panel, above the drawing, and its note and the
   cross-street line read as one block of secondary text under the box at both widths. A served camera's line closes
   its section, under the side view, as a plain secondary sentence.
 - The picture reads on the dark page: it keeps its own light background, so it looks like a card, with the zone names
@@ -2211,11 +2386,11 @@ the unit and the data) is a design of its own, later; these are his specific poi
     compares the text the page shows, line by line and number by number: it changes nothing but a background, works
     out no value, and holds no rule of the API's. With `prefers-reduced-motion` the fade is off: the highlight shows
     and goes, and nothing moves in either case.
-  - Under the angle's help, one line says "The numbers below are worked out again after each change." once the page
-    has an answer with an aim, and "Working it out…" while a dry run waits or is on its way. It isn't a live region:
+  - The angle's help ends with "The numbers below are worked out again after each change.", and under the field
+    "Working it out…" shows while a dry run waits or is on its way. It isn't a live region:
     read out after each key, it would talk over the typing.
   - While the angles are typed, under the two fields: "What the typed angles do to speeds is shown just above Save."
-    The lines for each direction then describe the worked-out angles, which don't follow the typing. The bench's
+    The table's first row then shows the worked-out angles, which don't follow the typing. The bench's
     words ("While the angles are typed, only the line above Save changes with them.") read awkwardly and didn't say
     where to look (the re-bench); the line above Save does change as the angles are typed, before any save.
   - No button to work it out again: the page already does it after every change, and **Check again** is the button
