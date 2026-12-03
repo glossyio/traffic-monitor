@@ -169,7 +169,9 @@ function reload() {
       </v-navigation-drawer>
 
       <v-main>
-        <v-container class="py-6 py-md-8 px-4 px-md-8">
+        <!-- Below md, room under the page's end: a phone browser's bar at the bottom of the screen (Android Firefox's)
+             can cover a page's last button, since the browser may not scroll the page's end above it -->
+        <v-container class="pt-6 pb-16 py-md-8 px-4 px-md-8">
           <v-sheet max-width="760" color="transparent">
             <router-view />
           </v-sheet>
