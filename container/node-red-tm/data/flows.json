@@ -1327,12 +1327,13 @@
             "13a061996f9322f3",
             "98571c77b9801a83",
             "42a095ee9445e33b",
-            "9f7ccc3ff6071de9"
+            "9f7ccc3ff6071de9",
+            "dc4ddd7a01fd63c0"
         ],
         "x": 194,
         "y": 1959,
         "w": 1272,
-        "h": 242
+        "h": 282
     },
     {
         "id": "b334a2375eb8cb42",
@@ -10146,6 +10147,25 @@
         ]
     },
     {
+        "id": "dc4ddd7a01fd63c0",
+        "type": "mqtt out",
+        "z": "28627559bebdc324",
+        "g": "453513c49e4b1b60",
+        "name": "",
+        "topic": "tm/counts/today",
+        "qos": "1",
+        "retain": "true",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "a5d65dd0e3566daa",
+        "x": 1360,
+        "y": 2200,
+        "wires": []
+    },
+    {
         "id": "d856c68660eb2202",
         "type": "mqtt out",
         "z": "28627559bebdc324",
@@ -10663,7 +10683,7 @@
         "type": "function",
         "z": "28627559bebdc324",
         "g": "453513c49e4b1b60",
-        "name": "structure daily object counts for tm/events",
+        "name": "structure daily object counts for tm/counts/today and tm/events",
         "func": "//send as key:value pair for lable:count\n\n//create bicycle_adj to be bicycle+motorcycle\n//create person_adj to be person - bicycle_adj\n\n\n\nconst motorcycleCount = msg.payload.find(item => item.label === 'motorcycle')?.count || 0;\nconst bicycleCount = msg.payload.find(item => item.label === 'bicycle')?.count || 0;\nconst personCount = msg.payload.find(item => item.label === 'person')?.count || 0;\n\nconst formattedData = msg.payload.reduce((acc, curr) => {\n  acc[curr.label] = curr.count;\n\n  if (curr.label === 'bicycle') {\n    acc['bicycle_adj'] = (bicycleCount + motorcycleCount);\n  }\n\n  if (curr.label === 'person') {\n    acc['person_adj'] = (personCount - (bicycleCount + motorcycleCount));\n  }\n\n  return acc;\n}, {});\n\nformattedData['event_latest'] = flow.get(\"event_latest\");\n\nmsg.payload = formattedData;\n\nreturn msg;",
         "outputs": 1,
         "timeout": 0,
@@ -10675,6 +10695,7 @@
         "y": 2120,
         "wires": [
             [
+                "dc4ddd7a01fd63c0",
                 "d856c68660eb2202"
             ]
         ]

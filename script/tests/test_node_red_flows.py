@@ -10028,3 +10028,18 @@ def test_an_empty_day_breaks_nothing(clock_zone):
                          (node_by_id("6d81c8e3c89b68f6"), {"payload": speeds})], flow={"event_latest": "car"})
     assert [step["logged"] for step in run["results"]] == [[], [], []]
     assert run["results"][1]["result"]["payload"] == {"event_latest": "car"}
+
+
+def test_todays_counts_go_out_under_both_names():
+    """tm/counts/today is the topic's name; tm/events is the older one, kept for the subscribers that have it."""
+    flows = json.loads(FLOWS.read_text())
+    by_id = {node["id"]: node for node in flows}
+    [targets] = by_id["98571c77b9801a83"]["wires"]
+    outs = [by_id[target] for target in targets]
+    assert sorted(node["topic"] for node in outs) == ["tm/counts/today", "tm/events"]
+    assert {(node["type"], node["qos"], node["retain"], node["broker"]) for node in outs} == {
+        ("mqtt out", "1", "true", "a5d65dd0e3566daa")}
+    assert by_id["d856c68660eb2202"]["topic"] == "tm/events"
+    assert all(node["id"] in by_id[node["g"]]["nodes"] for node in outs)
+    assert sorted(node["topic"] for node in flows if node["type"] == "mqtt out" and node["topic"].startswith("tm/")) == [
+        "tm/counts/today", "tm/events"]
