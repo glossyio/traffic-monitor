@@ -9464,15 +9464,48 @@ def test_the_writer_turns_secure_delete_on_before_it_empties_rows():
     assert code.count("BEGIN IMMEDIATE") == 1 and code.count("secure_delete") == 1
 
 
-def test_the_writer_rebuilds_an_emptied_copy_without_a_journal():
-    """#423: the VACUUM comes after the transaction, and the throwaway copy's journal is off first, so the rebuild
-    needs one copy's size of room while it runs, not two. A copy that fails is removed, so it needs no journal."""
+REBUILT = "tmdb-rebuilt.sqlite"
+
+
+def test_the_writer_rebuilds_an_emptied_copy_into_a_second_file():
+    """#423: after the transaction, an emptied copy is written again with VACUUM INTO a second file in its snapshot
+    folder, the path a bound parameter; then the connection closes, the first file is removed, and the second is
+    renamed for its kind. VACUUM INTO puts no copy of the data in a journal or a temporary file, so the rebuild needs
+    one more copy's size of room, on the copy's own disk. An in-place VACUUM needs two: Node 24's node:sqlite, Node-RED's, has
+    SQLite's defensive flag on, which ignores PRAGMA journal_mode = OFF."""
     code = writer_node()["func"]
     commit = code.index('db.exec("COMMIT")')
-    journal = code.index('db.exec("PRAGMA journal_mode = OFF")')
-    vacuum = code.index('db.exec("VACUUM")')
-    assert commit < code.index("if (emptyRows) {", commit) < journal < vacuum < code.index("db.close()")
-    assert code.count("journal_mode") == 1 and code.count('"VACUUM"') == 1
+    rebuild = code.index('db.prepare("VACUUM INTO ?").run(rebuilt)')
+    close = code.index("db.close()")
+    assert commit < code.index("if (emptyRows) {", commit) < rebuild < close
+    assert close < code.index("fs.rmSync(file)") < code.index("fs.renameSync(rebuilt, ")
+    assert f'path.join(msg.snapshot, "{REBUILT}")' in code
+    statements = "\n".join(line for line in code.split("\n") if not line.lstrip().startswith("//"))
+    assert statements.count("VACUUM") == 1 and "journal_mode" not in statements
+
+
+@needs_node_sqlite
+@pytest.mark.parametrize("kind", sorted(REQUESTS))
+def test_a_failed_rebuild_goes_to_the_catch_and_leaves_no_copy_for_tar(copy_files, kind):
+    """VACUUM INTO refuses a file that is already there and not empty. For an emptied copy the error goes to "catch
+    database copy" (which removes the folder) with no coordinate in it, and no file is renamed for tar. The other
+    kinds are never rebuilt, so the same file changes nothing for them."""
+    files = copy_files
+    (files["snapshot"] / REBUILT).write_bytes(b"not empty")
+    step, flow = run_writer(files, REQUESTS[kind])
+    names = sorted(path.name for path in files["snapshot"].iterdir())
+    if kind in EMPTIED:
+        assert step["result"] is None
+        [(level, text, with_msg)] = step["logged"]
+        assert (level, with_msg) == ("error", True)
+        for value in ("45.52", "45.5", "122.69", "122.7", "45.53", "2719"):
+            assert value not in json.dumps(step)
+        assert names == [REBUILT, "tmdb.sqlite"]
+    else:
+        assert step["logged"] == [] and step["result"]["copyKind"] == kind
+        assert names == sorted([REBUILT, COPY_NAMES[kind]])
+        assert (files["snapshot"] / REBUILT).read_bytes() == b"not empty"
+    assert flow["copyRequests"] == {}
 
 
 @needs_node_sqlite
