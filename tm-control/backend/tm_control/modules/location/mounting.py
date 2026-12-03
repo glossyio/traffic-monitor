@@ -52,6 +52,8 @@ _COUNTS = ("lanes_inbound", "lanes_outbound")
 TICKS = ("turn_lane", "intersection")  # the two ticks; tmdb and the store keep them as 1 or empty
 COSINE_FIELDS = (COSINE_KEYS["inbound"], COSINE_KEYS["outbound"])  # the radar's two angles, inbound then outbound
 ANGLE_APART_DEG = 0.05  # two cosine angles further apart than this differ
+# Every field a Write can name, in the order it names them
+WRITE_FIELDS = (*FIELDS, "measured", *AIM_FIELDS, "cosine_typed", *COSINE_FIELDS)
 _SIDES = ("near", "far")
 
 # Each number's decimal places, what it must be, and the sentence that says so (the flows' texts).
@@ -140,6 +142,14 @@ class Review(BaseModel):
     ask: bool
     suggested: Literal["moved", "measured"] | None
     new_deployments: list[SensorKey]
+
+
+class Write(BaseModel):
+    """A sensor a save writes, and the fields whose values it changes from the ones the page was given."""
+
+    sensor_type: str
+    sensor_name: str
+    fields: list[str]  # of WRITE_FIELDS, in its order; empty when only the control app's own copy changes
 
 
 def _rounded(value, places: int) -> float | None:
@@ -477,6 +487,24 @@ def written_pair(mounting: Mounting, stored: Mounting | None, part_number: str |
 def pairs_apart(one: tuple[float, float], other: tuple[float, float]) -> bool:
     """Whether two (inbound, outbound) pairs differ: either angle is further apart than ANGLE_APART_DEG."""
     return any(abs(a - b) > ANGLE_APART_DEG for a, b in zip(one, other, strict=True))
+
+
+def changed_fields(
+    before: Mounting, after: Mounting,
+    file_pair: tuple[float, float] | None, pair: tuple[float, float] | None,
+) -> list[str]:
+    """Each of FIELDS, measured, AIM_FIELDS, and cosine_typed (as a bool) whose value on `after` isn't `before`'s, and,
+    with both pairs given (a radar), each cosine key whose angle in `pair` is more than ANGLE_APART_DEG from
+    `file_pair`'s."""
+    fields = [key for key in (*FIELDS, "measured", *AIM_FIELDS) if getattr(after, key) != getattr(before, key)]
+    if bool(after.cosine_typed) != bool(before.cosine_typed):
+        fields.append("cosine_typed")
+    if file_pair is not None and pair is not None:
+        fields += [
+            key for key, written, held in zip(COSINE_FIELDS, pair, file_pair, strict=True)
+            if abs(written - held) > ANGLE_APART_DEG
+        ]
+    return fields
 
 
 def answered_differs(

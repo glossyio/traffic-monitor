@@ -6182,6 +6182,17 @@
               }
             ],
             "title": "Radar Answered"
+          },
+          "writes": {
+            "items": {
+              "$ref": "#/components/schemas/Write"
+            },
+            "type": "array",
+            "title": "Writes"
+          },
+          "would_write": {
+            "type": "boolean",
+            "title": "Would Write"
           }
         },
         "type": "object",
@@ -6193,7 +6204,9 @@
           "suggested",
           "new_deployments",
           "reloaded",
-          "radar_answered"
+          "radar_answered",
+          "writes",
+          "would_write"
         ],
         "title": "MountingOut"
       },
@@ -6216,13 +6229,26 @@
           "nodered": {
             "type": "boolean",
             "title": "Nodered"
+          },
+          "writes": {
+            "items": {
+              "$ref": "#/components/schemas/Write"
+            },
+            "type": "array",
+            "title": "Writes"
+          },
+          "would_write": {
+            "type": "boolean",
+            "title": "Would Write"
           }
         },
         "type": "object",
         "required": [
           "sensors",
           "mounts",
-          "nodered"
+          "nodered",
+          "writes",
+          "would_write"
         ],
         "title": "MountingState"
       },
@@ -10046,6 +10072,33 @@
           "join"
         ],
         "title": "WifiNetworks"
+      },
+      "Write": {
+        "properties": {
+          "sensor_type": {
+            "type": "string",
+            "title": "Sensor Type"
+          },
+          "sensor_name": {
+            "type": "string",
+            "title": "Sensor Name"
+          },
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Fields"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sensor_type",
+          "sensor_name",
+          "fields"
+        ],
+        "title": "Write",
+        "description": "A sensor a save writes, and the fields whose values it changes from the ones the page was given."
       },
       "ZoneFacts": {
         "properties": {

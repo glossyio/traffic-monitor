@@ -2602,6 +2602,10 @@ export interface components {
             reloaded: boolean | null;
             /** Radar Answered */
             radar_answered: boolean | null;
+            /** Writes */
+            writes: components["schemas"]["Write"][];
+            /** Would Write */
+            would_write: boolean;
         };
         /** MountingState */
         MountingState: {
@@ -2611,6 +2615,10 @@ export interface components {
             mounts: components["schemas"]["Mount"][];
             /** Nodered */
             nodered: boolean;
+            /** Writes */
+            writes: components["schemas"]["Write"][];
+            /** Would Write */
+            would_write: boolean;
         };
         /** Nearby */
         Nearby: {
@@ -3661,6 +3669,18 @@ export interface components {
             /** Scanned Seconds Ago */
             scanned_seconds_ago: number | null;
             join: components["schemas"]["JoinState"] | null;
+        };
+        /**
+         * Write
+         * @description A sensor a save writes, and the fields whose values it changes from the ones the page was given.
+         */
+        Write: {
+            /** Sensor Type */
+            sensor_type: string;
+            /** Sensor Name */
+            sensor_name: string;
+            /** Fields */
+            fields: string[];
         };
         /** ZoneFacts */
         ZoneFacts: {

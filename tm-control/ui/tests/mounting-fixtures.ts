@@ -128,7 +128,7 @@ export const NO_AIM = {
 }
 
 export function mounting(sensors: SensorMounting[], changes: Partial<MountingState> = {}): MountingState {
-  return { sensors, mounts: MOUNTS, nodered: true, ...changes }
+  return { sensors, mounts: MOUNTS, nodered: true, writes: [], would_write: false, ...changes }
 }
 
 // A dry run's or a save's answer
@@ -142,6 +142,8 @@ export function out(sensors: SensorMounting[], changes: Partial<MountingOut> = {
     new_deployments: [],
     reloaded: null,
     radar_answered: null,
+    writes: [],
+    would_write: false,
     ...changes,
   }
 }

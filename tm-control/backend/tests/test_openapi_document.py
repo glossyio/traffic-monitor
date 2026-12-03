@@ -66,6 +66,16 @@ def test_surveys_paths_are_declared_with_their_answers(settings):
             assert "$ref" in str(responses[status]["content"]["application/json"]["schema"]), (path, method)
 
 
+def test_the_mounting_answers_say_what_a_save_would_write(settings):
+    """The Mounting page's list above Save is built from these two keys, on the dry run's answer and on the state."""
+    schemas = create_app(settings).openapi()["components"]["schemas"]
+    for name in ("MountingOut", "MountingState"):
+        schema = schemas[name]
+        assert schema["properties"]["writes"]["items"]["$ref"].endswith("/Write"), name
+        assert schema["properties"]["would_write"]["type"] == "boolean", name
+        assert {"writes", "would_write"} <= set(schema["required"]), name
+
+
 def test_the_precision_setting_is_not_in_the_api(settings):
     """The database stores two places or nothing: no path, model, or field of the API sets or reports a precision (a
     row's location_precision is the record of what it was stored at)."""
