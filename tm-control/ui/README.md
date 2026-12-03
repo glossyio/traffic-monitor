@@ -1889,21 +1889,22 @@ after the line "Takes <camera>'s heading, height, and tilt."
   sent hold null, never the word. The lane counts keep 0 to 3 and no **Don't know**, since 0 already means not entered.
   The side is shown with any lane counts, because whether it matters is the API's rule (`street_missing` names
   `inbound_side` when it is needed).
-- The lines at 375 px. Each direction's line is its own `text-body-1` paragraph, about five lines on a phone; the
-  lane-by-lane line and "Every lane in a direction gets the same correction." are `text-body-2` in the secondary color
-  under them, since they qualify the line above. The steep and outside notes are tonal warnings, and the range note a
-  tonal info alert, each a block of its own; the street note is plain text, because nothing is wrong with leaving the
-  street out. Lengths in the lines and notes are `both` ("47.2 ft (14.40 m)"), the page's one format for a length.
-- While the angles are typed, each direction's line keeps its stretch sentence and drops the angle and the percentages
-  ("Inbound (coming toward the unit): a vehicle is in the beam for 47.2 ft (14.40 m), about 1.1 seconds at 30 mph."),
-  the lane-by-lane lines go (they measure the worked-out correction, not the typed one), and one line reads "Worked out
-  from the angle, they would be 18.9° inbound and 18.6° outbound." The `aim` still describes the worked-out geometry, so
-  its percentages aren't the typed correction's, and showing them would describe a correction that isn't being saved. A
-  direction with no stretch then has no line; when the outbound line stands alone, it reads "Outbound (going away from
-  the unit): ...", so "it" never comes without "the unit" before it. "Every lane in a direction gets the same
-  correction." stays, since it is as true of a typed pair. The drawing and the notes don't change. Typed angles with no
-  angle into the road have no `aim`, so there is no drawing, no line for a direction, and no "Worked out from the angle"
-  line: only the two typed fields, and what saving does above Save.
+- The two directions are a table (`DirectionsTable.vue`, built from `directionRows` in `radarAim.ts`), a compact
+  `v-table` with one column for inbound ("Inbound, toward the unit") and one for outbound ("Outbound, going away"), so
+  each number sits beside the other direction's. Its rows: Angle, Raises speeds, In the beam (the length in the page's
+  unit, from `shown`), and At 30 mph (seconds to one decimal, "1.3 s"; the words "30 mph" are fixed, as the API's
+  field is `seconds_at_30_mph`). The two beam rows show when either direction has a stretch, and a direction with none
+  shows a dash in its cell; with neither, both rows are left out. The headings may wrap (`text-wrap`), so the table
+  doesn't scroll sideways at 375 px. The lane-by-lane line is `text-body-2` in the secondary color under the table,
+  and "Every lane in a direction gets the same correction." follows it, shown only with it. "The radar reads 5.4% low"
+  is no longer shown. The steep and outside notes are tonal warnings, and the range note a tonal info alert, each a
+  block of its own; the street note is plain text, because nothing is wrong with leaving the street out. Lengths in the
+  notes are `both` ("47.2 ft (14.40 m)"), the page's one format for a length; the table's cells have the one unit.
+- While the angles are typed, the first row reads "Angle, if worked out" and the Raises speeds row is left out (it
+  describes the worked-out correction, not the typed one, so showing it would describe a correction that isn't being
+  saved); the beam rows stay, and the lane-by-lane line and the sentence after it go. Typed angles with no angle into
+  the road have no `aim`, so there is no drawing and no table: only the two typed fields, and what saving does above
+  Save.
 - The speed correction is a radio group: "Worked out from the angle" (the default) or "I'll type the angles", which
   shows two degree fields under it, "Inbound angle" and "Outbound angle", each with its direction as its hint (the
   maintainer's choice, 2026-11-30; see the two directions above). Choosing to type starts them from
@@ -1993,8 +1994,8 @@ Where each number comes from (the page works none of them out):
 | Shown                                             | From the answer                                              |
 |---------------------------------------------------|--------------------------------------------------------------|
 | "If the aim is 5° off, speeds are about 3% off."  | `aim.error_percent`                                          |
-| A direction's angle, "reads 5.4% low", "by 5.7%"  | `angle_deg`, `reads_low_percent`, `raises_percent` of `aim.inbound` or `.outbound` |
-| "in the beam for 47.2 ft", "about 1.1 seconds"    | the direction's `stretch_m`, `seconds_at_30_mph`             |
+| A direction's angle and "Raises speeds"           | `angle_deg`, `raises_percent` of `aim.inbound` or `.outbound` |
+| "In the beam 47.2 ft", "At 30 mph 1.1 s"          | the direction's `stretch_m`, `seconds_at_30_mph`             |
 | Each lane's left-over                             | `aim.lanes[].left_over_percent`, by the lane's `kind`        |
 | "differ by up to 43%"                             | `aim.spread_percent`                                         |
 | "aim the unit 55°", "set it 9.7 ft (2.95 m)"      | `aim.advice_angle_deg`, `aim.advice_distance_m`              |
@@ -2201,7 +2202,7 @@ the unit and the data) is a design of its own, later; these are his specific poi
   tick, it is highlighted as a changed number is (below), so the eye finds it (the re-bench); a load
   doesn't highlight it.
 - **What changed, and when.** The page works the numbers out again 400 ms after each change, and nothing showed it.
-  - The numbers in each direction's line, and in "If the aim is 5° off …", are bold (`font-weight-bold`), so they
+  - The numbers in the directions table, and in "If the aim is 5° off …", are bold (`font-weight-bold`), so they
     stand out from the words around them.
   - After an answer, a number that reads differently from the answer before is highlighted in the warning color, at
     30%, for 3 s, then fades out over 2 s (1.5 s and 1 s at the bench; at the re-bench the

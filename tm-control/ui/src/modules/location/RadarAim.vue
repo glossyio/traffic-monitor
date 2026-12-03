@@ -1,6 +1,6 @@
 <!--
   A radar's aim on the Mounting page: the angle into the road with its help, the road from above, what the correction
-  does, then four rows that fold: the street, the intersection box, the speed correction (the choice to type the
+  does (the two directions' numbers as a table), then four rows that fold: the street, the intersection box, the speed correction (the choice to type the
   angles), and what the radar reports. The page holds the form (`form`) and which rows are open (`rows`) and sends the
   form; this part shows them, emits what was typed, chosen, or folded, and shows `values`, the newest answer's for this
   radar, as the page shows the side view. It works none of the numbers out. The README's "The radar's aim on the
@@ -10,14 +10,15 @@
 import { computed, useId } from 'vue'
 import type { components } from '../../api/schema'
 import { both, type Unit } from './lengths'
+import DirectionsTable from './DirectionsTable.vue'
 import FieldHelp from './FieldHelp.vue'
 import FoldRow from './FoldRow.vue'
 import Marked from './Marked.vue'
 import MarkedLine from './MarkedLine.vue'
-import { useMarks, words } from './marks'
+import { number, useMarks, words } from './marks'
 import {
   crossNote,
-  directionLines,
+  directionRows,
   errorLine,
   laneLines,
   missingNote,
@@ -65,10 +66,14 @@ const NO_SIDE = 'not_set' // the side's Don't know, which the form holds as null
 
 const aim = computed(() => props.values?.aim ?? null)
 const correction = computed(() => props.values?.correction ?? null)
-const lines = computed(() => (aim.value ? directionLines(aim.value, props.form.typed, props.unit) : []))
-// The 5° line, then each direction's: the numbers that changed since the answer before are marked for a moment
+const directions = computed(() => (aim.value ? directionRows(aim.value, props.unit, props.form.typed) : []))
+// The 5° line, then a line for each row of the table: the numbers that changed since the answer before are marked for a
+// moment
 const marks = useMarks(
-  () => (aim.value ? [errorLine(aim.value), ...lines.value] : []),
+  () =>
+    aim.value
+      ? [errorLine(aim.value), ...directions.value.map((row) => [...words(row.label), number(row.inbound), number(row.outbound)])]
+      : [],
   () => props.loads,
 )
 // The line to the Cameras page, marked for a moment when a tick brings it
@@ -180,11 +185,11 @@ function errors(field: { bad: boolean }, name: string): string[] {
     </div>
 
     <template v-if="aim">
-      <p v-for="(line, index) in lines" :key="index" class="text-body-1 mt-4">
-        <MarkedLine :line="line" :marks="marks[index + 1]" />
-      </p>
+      <DirectionsTable :rows="directions" :marks="marks.slice(1)" class="mt-4" />
       <p v-for="line in leftOver" :key="line" class="text-body-2 text-secondary mt-2">{{ line }}</p>
-      <p class="text-body-2 text-secondary mt-2">Every lane in a direction gets the same correction.</p>
+      <p v-if="leftOver.length" class="text-body-2 text-secondary mt-2">
+        Every lane in a direction gets the same correction.
+      </p>
       <v-alert v-if="aim.steep" :id="steepId" tabindex="-1" type="warning" variant="tonal" class="mt-4">
         {{ steepNote(aim) }}
       </v-alert>

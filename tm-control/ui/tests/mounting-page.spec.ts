@@ -1105,12 +1105,11 @@ describe('the Mounting page', () => {
       'How far the radar points across the road. 0 is straight along the road, 90 is straight across. Stand behind ' +
       'the unit, sight along it, and compare with the kerb. The radar calls traffic coming toward the unit inbound, ' +
       'and traffic going away outbound. The numbers below are worked out again after each change.'
-    const INBOUND_LINE =
-      'Inbound (coming toward the unit): 18.9°. The radar reads 5.4% low without the correction, which raises its ' +
-      'speeds by 5.7%. A vehicle is in the beam for 47.2 ft (14.40 m), about 1.1 seconds at 30 mph.'
-    const OUTBOUND_LINE =
-      'Outbound (going away from it): 18.6°. The radar reads 5.2% low without the correction, which raises its ' +
-      'speeds by 5.5%. A vehicle is in the beam for 61.4 ft (18.72 m), about 1.4 seconds at 30 mph.'
+    // The radar's directions table as rows of cells: the label, then the inbound and the outbound number
+    function tableRows(root: DOMWrapper<Element> | VueWrapper): string[][] {
+      return root.findAll('table tbody tr').map((tr) => tr.findAll('th, td').map((cell) => cell.text()))
+    }
+    const EVERY_LANE = 'Every lane in a direction gets the same correction.'
     const NOT_CONFIRMED =
       "Saved. The radar hasn't confirmed the new angles yet. That takes about 10 seconds, and longer with more than " +
       'one radar. Press Check again in a few seconds.'
@@ -1588,7 +1587,7 @@ describe('the Mounting page', () => {
       )
     })
 
-    it('the direction lines say what the dry run says', async () => {
+    it('the table and the lane lines say what the dry run says', async () => {
       const two = aim({
         inbound: direction({ stretch_m: null, seconds_at_30_mph: null }),
         lanes: [
@@ -1600,26 +1599,25 @@ describe('the Mounting page', () => {
       const { wrapper } = await open(mounting([CAMERA, UNAIMED]), {
         [SAVE]: puts(() => out([CAMERA, { ...AIMED, aim: two }])),
       })
-      expect(radar(wrapper).text()).not.toContain('Inbound (coming toward the unit)')
+      expect(radar(wrapper).text()).not.toContain('Inbound, toward the unit')
       await type(radar(wrapper), ANGLE, '20')
       await pause()
       const text = radar(wrapper).text()
-      expect(text).toContain(
-        'Inbound (coming toward the unit): 18.9°. The radar reads 5.4% low without the correction, which raises its ' +
-          'speeds by 5.7%.',
-      )
-      expect(text).not.toContain('A vehicle is in the beam for 47.2 ft') // no stretch inbound
-      expect(text).toContain(OUTBOUND_LINE)
+      expect(tableRows(radar(wrapper))).toEqual([
+        ['Angle', '18.9°', '18.6°'],
+        ['Raises speeds', '5.7%', '5.5%'],
+        ['In the beam', '\u2014', '61.4 ft'], // no stretch inbound
+        ['At 30 mph', '\u2014', '1.4 s'],
+      ])
       expect(text).toContain('In the inbound lanes, nearest first, corrected speeds come out 0.4% high and 0.3% low.')
       expect(text).not.toContain('In the outbound lanes') // one lane
-      expect(text).toContain('Every lane in a direction gets the same correction.')
+      expect(text).toContain(EVERY_LANE)
     })
 
     it('a lane left over at 0.0 reads exact', async () => {
       const two = aim({ lanes: [lane({ left_over_percent: 0 }), lane({ centre_m: 6.18, left_over_percent: -0.3 })] })
       const { wrapper } = await open(mounting([CAMERA, { ...AIMED, aim: two }]))
       expect(radar(wrapper).text()).toContain('In the inbound lanes, nearest first, corrected speeds come out exact and 0.3% low.')
-      expect(radar(wrapper).text()).toContain(INBOUND_LINE)
     })
 
     it('the steep note shows only when the answer says steep', async () => {
@@ -1754,28 +1752,47 @@ describe('the Mounting page', () => {
       expect(sentRadar(api.sent)).toMatchObject({ cosine_typed: false, cosine_inbound_deg: null, cosine_outbound_deg: null })
     })
 
-    it('while the angles are typed the direction lines give no percentages', async () => {
+    it('while the angles are typed the table says so and leaves the raise out', async () => {
       const typed = { ...AIMED, cosine_typed: true, cosine_inbound_deg: 20, cosine_outbound_deg: 19.5 }
       const { wrapper } = await open(mounting([CAMERA, typed]))
+      expect(tableRows(radar(wrapper))).toEqual([
+        ['Angle, if worked out', '18.9°', '18.6°'],
+        ['In the beam', '47.2 ft', '61.4 ft'],
+        ['At 30 mph', '1.1 s', '1.4 s'],
+      ])
       const text = radar(wrapper).text()
-      expect(text).toContain(
-        'Inbound (coming toward the unit): a vehicle is in the beam for 47.2 ft (14.40 m), about 1.1 seconds at 30 mph.',
-      )
-      expect(text).toContain(
-        'Outbound (going away from it): a vehicle is in the beam for 61.4 ft (18.72 m), about 1.4 seconds at 30 mph.',
-      )
-      expect(text).toContain('Worked out from the angle, they would be 18.9° inbound and 18.6° outbound.')
-      expect(text).toContain('Every lane in a direction gets the same correction.')
-      expect(text).not.toContain('reads 5.4% low')
-      expect(text).not.toContain('Inbound (coming toward the unit): 18.9°')
-      wrapper.unmount()
+      expect(text).not.toContain('Raises speeds')
+      expect(text).not.toContain('Worked out from the angle, they would be')
+      expect(text).not.toMatch(/reads \d/)
+      expect(text).not.toContain(EVERY_LANE) // the lanes' line isn't shown while typed
+    })
 
-      const alone = { ...typed, aim: aim({ inbound: direction({ stretch_m: null, seconds_at_30_mph: null }) }) }
-      const other = await open(mounting([CAMERA, alone]))
-      expect(radar(other.wrapper).text()).toContain(
-        'Outbound (going away from the unit): a vehicle is in the beam for 61.4 ft (18.72 m), about 1.4 seconds at 30 mph.',
-      )
-      expect(radar(other.wrapper).text()).not.toContain('Inbound (coming toward the unit)')
+    it('directionRows gives the four rows in the page\'s unit', async () => {
+      const { wrapper } = await open(mounting([CAMERA, AIMED]))
+      expect(radar(wrapper).findAll('thead th').map((th) => th.text())).toEqual(['Inbound, toward the unit', 'Outbound, going away'])
+      expect(tableRows(radar(wrapper))).toEqual([
+        ['Angle', '18.9°', '18.6°'],
+        ['Raises speeds', '5.7%', '5.5%'],
+        ['In the beam', '47.2 ft', '61.4 ft'],
+        ['At 30 mph', '1.1 s', '1.4 s'],
+      ])
+      expect(wrapper.text()).not.toMatch(/reads \d+\.\d% low/)
+      await pick(wrapper, 'Metres')
+      expect(tableRows(radar(wrapper))[2]).toEqual(['In the beam', '14.40 m', '18.72 m'])
+    })
+
+    it('the table is above the lanes line, and the lanes sentence shows only with it', async () => {
+      const two = aim({ lanes: [lane({ left_over_percent: 0.4 }), lane({ centre_m: 6.18, left_over_percent: -0.3 })] })
+      const withLine = await open(mounting([CAMERA, { ...AIMED, aim: two }]))
+      const text = radar(withLine.wrapper).text()
+      const lanes = text.indexOf('In the inbound lanes, nearest first')
+      expect(text.indexOf('At 30 mph')).toBeLessThan(lanes)
+      expect(lanes).toBeLessThan(text.indexOf(EVERY_LANE))
+      withLine.wrapper.unmount()
+
+      const without = await open(mounting([CAMERA, AIMED])) // one lane each way: no lanes line
+      expect(radar(without.wrapper).text()).not.toContain('In the inbound lanes')
+      expect(radar(without.wrapper).text()).not.toContain(EVERY_LANE)
     })
 
     describe('what changed, and when', () => {
@@ -1783,13 +1800,12 @@ describe('the Mounting page', () => {
         return root.findAll('.tm-mark--on').map((mark) => mark.text())
       }
 
-      it('the numbers in each direction line, and in the 5° line, are bold', async () => {
+      it("the numbers in the directions table, and in the 5° line, are bold", async () => {
         const { wrapper } = await open(mounting([CAMERA, AIMED]))
         const bold = radar(wrapper).findAll('.font-weight-bold').map((b) => b.text())
-        for (const number of ['3%', '18.9°', '5.4%', '5.7%', '47.2 ft (14.40 m)', '1.1', '18.6°', '5.2%', '5.5%']) {
+        for (const number of ['3%', '18.9°', '5.7%', '47.2 ft', '1.1 s', '18.6°', '5.5%', '61.4 ft', '1.4 s']) {
           expect(bold, number).toContain(number)
         }
-        expect(radar(wrapper).text()).toContain(INBOUND_LINE) // the words read as before
       })
 
       it('after an answer, a number that changed is marked for a moment', async () => {
@@ -1805,6 +1821,19 @@ describe('the Mounting page', () => {
         expect(marked(radar(wrapper))).toEqual(['20.1°'])
         await vi.advanceTimersByTimeAsync(1)
         expect(marked(radar(wrapper))).toEqual([])
+      })
+
+      it('a number that changes is highlighted in its cell', async () => {
+        const turned = aim({ inbound: direction({ angle_deg: 20.1 }) })
+        const { wrapper } = await open(mounting([CAMERA, AIMED]), {
+          [SAVE]: puts(() => out([CAMERA, { ...AIMED, road_angle_deg: 21, aim: turned }])),
+        })
+        await type(radar(wrapper), ANGLE, '21')
+        await pause()
+        const cells = radar(wrapper).findAll('table tbody tr')[0].findAll('td')
+        expect(cells[0].find('.tm-mark--on').exists()).toBe(true)
+        expect(cells[1].find('.tm-mark--on').exists()).toBe(false)
+        expect(radar(wrapper).findAll('table .tm-mark--on')).toHaveLength(1)
       })
 
       it('a line that is new is marked whole, above Save too', async () => {
@@ -1832,7 +1861,7 @@ describe('the Mounting page', () => {
         await pause()
         await vi.advanceTimersByTimeAsync(3000)
         await press(wrapper, 'Save')
-        expect(radar(wrapper).text()).toContain('Inbound (coming toward the unit): 20.1°')
+        expect(tableRows(radar(wrapper))[0]).toEqual(['Angle', '20.1°', '18.6°'])
         expect(marked(wrapper)).toEqual([])
       })
 
@@ -2438,7 +2467,7 @@ describe('the Mounting page', () => {
         expect(own.text()).toContain(TICK_NOTE)
         // in the Intersection row, after the drawing and the lines
         const text = own.text()
-        expect(text.indexOf('Inbound (coming toward the unit): 18.9°')).toBeLessThan(text.indexOf(TICK))
+        expect(text.indexOf('Inbound, toward the unit')).toBeLessThan(text.indexOf(TICK))
         expect(text.indexOf('You can leave these out')).toBeLessThan(text.indexOf(TICK))
         await pick(own, TICK)
         await pause()

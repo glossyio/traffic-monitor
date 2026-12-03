@@ -6,7 +6,7 @@
 // it shows with the answer before's, as text, to highlight what changed: `marks.ts`.) The README's "The radar's aim on
 // the Mounting page" has the layout and the reasons.
 import type { components } from '../../api/schema'
-import { both, type Unit } from './lengths'
+import { both, shown, type Unit } from './lengths'
 import { number, type Line, type Part } from './marks'
 
 type Aim = components['schemas']['Aim']
@@ -83,59 +83,52 @@ function word(text: string): Part {
   return { text }
 }
 
-function beam(direction: Direction, unit: Unit): Line | null {
-  if (direction.stretch_m === null || direction.seconds_at_30_mph === null) return null
-  return [
-    word('vehicle is in the beam for '),
-    number(both(direction.stretch_m, unit)),
-    word(', about '),
-    number(direction.seconds_at_30_mph.toFixed(1)),
-    word(' seconds at 30 mph.'),
-  ]
-}
-
 // Under the angle: what a misjudged aim costs
 export function errorLine(aim: Aim): Line {
   return [word('If the aim is 5° off, speeds are about '), number(`${aim.error_percent}%`), word(' off.')]
 }
 
-// The line for each direction, its numbers marked. While the angles are typed, each keeps its stretch and drops the
-// angle and the percentages, which describe the worked-out correction, not the typed one; then one line gives the
-// worked-out angles.
-export function directionLines(aim: Aim, typed: boolean, unit: Unit): Line[] {
+// One row of the table of the two directions: a label, then the inbound and the outbound number as shown
+export interface DirectionRow {
+  label: string
+  inbound: string
+  outbound: string
+}
+
+const NONE = '\u2014' // a direction the answer has no number for
+
+// A direction has a stretch in the beam only when the answer gives both the length and the time
+function inBeam(direction: Direction): boolean {
+  return direction.stretch_m !== null && direction.seconds_at_30_mph !== null
+}
+
+// The rows of the table, each number only formatted. While the angles are typed, the first row says the angles are
+// those they would be worked out as, and the row of the raise (which describes the worked-out correction, not the
+// typed one) is left out. The two rows about the beam are left out when neither direction has a stretch.
+export function directionRows(aim: Aim, unit: Unit, typed: boolean): DirectionRow[] {
+  const rows: DirectionRow[] = [
+    {
+      label: typed ? 'Angle, if worked out' : 'Angle',
+      inbound: angle(aim.inbound.angle_deg),
+      outbound: angle(aim.outbound.angle_deg),
+    },
+  ]
   if (!typed) {
-    const line = (title: string, direction: Direction): Line => {
-      const words = [
-        word(`${title}: `),
-        number(angle(direction.angle_deg)),
-        word('. The radar reads '),
-        number(`${percent(direction.reads_low_percent)}%`),
-        word(' low without the correction, which raises its speeds by '),
-        number(`${percent(direction.raises_percent)}%`),
-        word('.'),
-      ]
-      const stretch = beam(direction, unit)
-      return stretch === null ? words : [...words, word(' A '), ...stretch]
-    }
-    return [line('Inbound (coming toward the unit)', aim.inbound), line('Outbound (going away from it)', aim.outbound)]
+    rows.push({
+      label: 'Raises speeds',
+      inbound: `${percent(aim.inbound.raises_percent)}%`,
+      outbound: `${percent(aim.outbound.raises_percent)}%`,
+    })
   }
-  const lines: Line[] = []
-  const inbound = beam(aim.inbound, unit)
-  if (inbound !== null) lines.push([word('Inbound (coming toward the unit): a '), ...inbound])
-  const outbound = beam(aim.outbound, unit)
-  if (outbound !== null) {
-    // "it" only after "the unit"
-    const title = inbound === null ? 'Outbound (going away from the unit)' : 'Outbound (going away from it)'
-    lines.push([word(`${title}: a `), ...outbound])
+  if (inBeam(aim.inbound) || inBeam(aim.outbound)) {
+    const length = (direction: Direction) =>
+      inBeam(direction) ? `${shown(direction.stretch_m, unit)} ${unit}` : NONE
+    const seconds = (direction: Direction) =>
+      inBeam(direction) ? `${direction.seconds_at_30_mph!.toFixed(1)} s` : NONE
+    rows.push({ label: 'In the beam', inbound: length(aim.inbound), outbound: length(aim.outbound) })
+    rows.push({ label: 'At 30 mph', inbound: seconds(aim.inbound), outbound: seconds(aim.outbound) })
   }
-  lines.push([
-    word('Worked out from the angle, they would be '),
-    number(angle(aim.inbound.angle_deg)),
-    word(' inbound and '),
-    number(angle(aim.outbound.angle_deg)),
-    word(' outbound.'),
-  ])
-  return lines
+  return rows
 }
 
 // The intersection tick: its label, the note under a radar's box, the last sentence of it that a camera's own box has,
