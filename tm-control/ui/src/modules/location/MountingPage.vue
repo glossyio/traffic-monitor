@@ -14,7 +14,9 @@ import { useRouter } from 'vue-router'
 import { ApiError, api, messageOf } from '../../api/client'
 import type { components } from '../../api/schema'
 import FieldHelp from './FieldHelp.vue'
+import FoldRow from './FoldRow.vue'
 import HeadingDial from './HeadingDial.vue'
+import { facingWords } from './heading'
 import { both, decimal, savedUnit, saveUnit, shown, typed, type Unit } from './lengths'
 import Marked from './Marked.vue'
 import MarkedLine from './MarkedLine.vue'
@@ -26,6 +28,7 @@ import {
   aimWaiting,
   previousAfter,
   previousAngle,
+  readBack,
   saveLine,
   STREET_FIELDS,
   streetSet,
@@ -39,6 +42,7 @@ import {
   type AimText,
   type NumberField,
 } from './radarAim'
+import { mountWanted, wanted, type RowsOpen } from './rows'
 
 type PlacesState = components['schemas']['PlacesState']
 type SurveyOut = components['schemas']['SurveyOut']
@@ -87,6 +91,7 @@ interface Section {
   radar: string | null // on a camera, the enabled radar that serves it
   intersection: boolean | null // a camera's own tick, which only a camera no radar serves has a box for
   aim: AimForm | null // a radar's aim; null for any other sensor
+  rows: RowsOpen // which of its rows that fold are open
 }
 
 const router = useRouter()
@@ -143,9 +148,22 @@ function aimOf(sensor: SensorMounting): AimForm {
   }
 }
 
+// The rows a sensor opens with, from what the API loaded: the box a section shows is a radar's own, or a camera's own
+// while no radar serves it
+function rowsOf(sensor: SensorMounting, aim: AimForm | null): RowsOpen {
+  const ownBox = sensor.sensor_type === 'cameras' && (sensor.radar ?? null) === null
+  return wanted({
+    heading: sensor.heading_deg ?? null,
+    intersection: aim ? aim.intersection === true : ownBox && sensor.intersection === true,
+    cosineTyped: aim?.typed ?? false,
+    report: aim && sensor.correction ? readBack(sensor.correction).kind : null,
+  })
+}
+
 // The one of tilt and distance that isn't measured holds nothing of its own: the field shows the API's value
 function sectionOf(sensor: SensorMounting): Section {
   const measured = sensor.measured ?? 'pitch'
+  const aim = sensor.sensor_type === 'radars' ? aimOf(sensor) : null
   return {
     sensor_type: sensor.sensor_type,
     sensor_name: sensor.sensor_name,
@@ -160,7 +178,8 @@ function sectionOf(sensor: SensorMounting): Section {
     mount: sensor.mount ?? null,
     radar: sensor.radar ?? null,
     intersection: sensor.intersection ?? null,
-    aim: sensor.sensor_type === 'radars' ? aimOf(sensor) : null,
+    aim,
+    rows: rowsOf(sensor, aim),
   }
 }
 
@@ -342,6 +361,8 @@ async function measuredChanged(section: Section, measured: Measured) {
 
 // The usual mounts, and "My own measurements"
 const mountChoice = ref<string | null>(null)
+// Whether the page's Usual mount row is open: while no sensor has a height yet
+const mountOpen = ref(false)
 
 function choosable() {
   return sections.value.filter((section) => mounted(section) && !section.same)
@@ -386,6 +407,12 @@ function pickMount(choice: string | null) {
 function mountTitle(mountKey: string) {
   return state.value?.mounts.find((mount) => mount.key === mountKey)?.title ?? mountKey
 }
+
+// The Usual mount row's value: the chosen mount's title, or "My own measurements"; none while nothing is chosen
+const mountValue = computed(() => {
+  if (mountChoice.value === null) return undefined
+  return mountChoice.value === OWN ? 'My own measurements' : mountTitle(mountChoice.value)
+})
 
 // "Same as <camera>": unticked, the radar starts from its camera's values as the form has them. Either way the usual
 // mounts' group shows what the sections that are left now share.
@@ -889,6 +916,7 @@ async function load() {
     choice.value = null
     chosenByPerson = false
     mountChoice.value = startingMount()
+    mountOpen.value = mountWanted(state.value.sensors.map((sensor) => ({ height_m: sensor.height_m ?? null })))
     loads.value += 1
   } catch (error) {
     state.value = null
@@ -938,17 +966,18 @@ onMounted(load)
         <v-radio value="m" label="Metres" />
       </v-radio-group>
 
-      <v-radio-group
-        :model-value="mountChoice"
-        label="Start from a usual mount"
-        hide-details
-        :disabled="saving"
-        class="mb-2"
-        @update:model-value="pickMount"
-      >
-        <v-radio v-for="mount in state.mounts" :key="mount.key" :value="mount.key" :label="mount.title" />
-        <v-radio :value="OWN" label="My own measurements" />
-      </v-radio-group>
+      <FoldRow v-model="mountOpen" name="mount" title="Usual mount" :value="mountValue" :level="2">
+        <v-radio-group
+          :model-value="mountChoice"
+          label="Start from a usual mount"
+          hide-details
+          :disabled="saving"
+          @update:model-value="pickMount"
+        >
+          <v-radio v-for="mount in state.mounts" :key="mount.key" :value="mount.key" :label="mount.title" />
+          <v-radio :value="OWN" label="My own measurements" />
+        </v-radio-group>
+      </FoldRow>
 
       <section
         v-for="(section, index) in sections"
@@ -979,10 +1008,18 @@ onMounted(load)
         <p v-if="section.same" class="text-body-1">Takes {{ section.camera }}'s heading, height, and tilt.</p>
 
         <template v-else>
-          <HeadingDial v-model:heading="section.heading" label="Which way it faces (heading)" :disabled="saving" />
-          <p v-for="message in refusedHere(index, 'heading_deg')" :key="message" class="text-body-2 text-error mt-2">
-            {{ message }}
-          </p>
+          <FoldRow
+            v-model="section.rows.heading"
+            name="heading"
+            title="Which way it faces (heading)"
+            :value="facingWords(section.heading)"
+            :level="3"
+          >
+            <HeadingDial v-model:heading="section.heading" label="Which way it faces (heading)" :disabled="saving" />
+            <p v-for="message in refusedHere(index, 'heading_deg')" :key="message" class="text-body-2 text-error mt-2">
+              {{ message }}
+            </p>
+          </FoldRow>
 
           <template v-if="mounted(section)">
             <div class="mt-6">
@@ -1093,12 +1130,18 @@ onMounted(load)
         </template>
 
         <template v-if="section.sensor_type === 'cameras'">
-          <template v-if="section.radar === null">
+          <FoldRow
+            v-if="section.radar === null"
+            v-model="section.rows.intersection"
+            name="intersection"
+            title="Intersection"
+            :value="section.intersection === true ? 'Yes' : 'No'"
+            :level="3"
+          >
             <v-checkbox
               :model-value="section.intersection === true"
               :label="TICK_LABEL"
               hide-details="auto"
-              class="mt-4"
               :error-messages="refusedHere(index, 'intersection')"
               :disabled="saving"
               @update:model-value="(value: boolean | null) => tick(section, value === true)"
@@ -1113,7 +1156,7 @@ onMounted(load)
               {{ TICK_ZONES[0] }}<router-link to="/cameras" class="text-primary">{{ TICK_ZONES[1] }}</router-link
               >{{ TICK_ZONES[2] }}
             </Marked>
-          </template>
+          </FoldRow>
           <p v-else class="text-body-2 text-secondary mt-6">{{ TICK_SERVED }}</p>
         </template>
 

@@ -122,6 +122,89 @@ describe('the Mounting page', () => {
     }
   })
 
+  describe('the rows that fold', () => {
+    const MOUNT_ROW = '[data-row="mount"]'
+    const rowButton = (row: DOMWrapper<Element>) => row.find('button')
+    const valueOf = (row: DOMWrapper<Element>) => row.find('[data-row-value]')
+
+    it('the usual mount is a row that shows the mount, folded once a sensor has a height', async () => {
+      const { wrapper } = await open(mounting([CAMERA]))
+      const row = wrapper.find(MOUNT_ROW)
+      expect(rowButton(row).attributes('aria-expanded')).toBe('false')
+      expect(valueOf(row).text()).toBe('Pole or sign post')
+      expect(row.find('h2 button').exists()).toBe(true)
+      expect(row.text()).toContain('Start from a usual mount')
+
+      wrapper.unmount()
+      const bare = await open(mounting([BARE]))
+      expect(rowButton(bare.wrapper.find(MOUNT_ROW)).attributes('aria-expanded')).toBe('true')
+
+      bare.wrapper.unmount()
+      const own = await open(mounting([sensor({ mount: null })]))
+      expect(valueOf(own.wrapper.find(MOUNT_ROW)).text()).toBe('My own measurements')
+    })
+
+    it('a heading that is set is a folded row that shows it, and one that is not set is open', async () => {
+      const { wrapper } = await open(mounting([sensor({ heading_deg: 155 })]))
+      const row = section(wrapper, 'picam_h265').find('[data-row="heading"]')
+      expect(rowButton(row).attributes('aria-expanded')).toBe('false')
+      expect(valueOf(row).text()).toBe('155°, south-east.')
+      expect(row.find('h3 button').text()).toContain('Which way it faces (heading)')
+      expect(fieldOf(row, HEADING).isVisible()).toBe(false)
+
+      wrapper.unmount()
+      const unset = await open(mounting([sensor({ heading_deg: null })]))
+      const open_ = section(unset.wrapper, 'picam_h265').find('[data-row="heading"]')
+      expect(rowButton(open_).attributes('aria-expanded')).toBe('true')
+      expect(valueOf(open_).text()).toBe('Not set.')
+    })
+
+    it('a press opens the heading row, and the dial inside works as before', async () => {
+      const { wrapper, api } = await open(mounting([CAMERA]), { [SAVE]: puts(() => out([CAMERA])) })
+      const camera = section(wrapper, 'picam_h265')
+      const row = camera.find('[data-row="heading"]')
+      await rowButton(row).trigger('click')
+      expect(rowButton(row).attributes('aria-expanded')).toBe('true')
+      expect(fieldOf(row, HEADING).isVisible()).toBe(true)
+      expect(row.find('[role="group"]').text()).toContain('Which way it faces (heading)')
+      await type(camera, HEADING, '62')
+      await pause()
+      expect((dryRuns(api.sent)[0].body as MountingIn).sensors[0].heading_deg).toBe(62)
+    })
+
+    it('a camera with no radar has an Intersection row, open while its box is ticked', async () => {
+      const { wrapper } = await open(mounting([CAMERA]))
+      const camera = section(wrapper, 'picam_h265')
+      const row = camera.find('[data-row="intersection"]')
+      expect(row.find('h3 button').text()).toContain('Intersection')
+      expect(rowButton(row).attributes('aria-expanded')).toBe('false')
+      expect(valueOf(row).text()).toBe('No')
+
+      wrapper.unmount()
+      const ticked = await open(mounting([sensor({ intersection: true })]))
+      const tickedRow = section(ticked.wrapper, 'picam_h265').find('[data-row="intersection"]')
+      expect(rowButton(tickedRow).attributes('aria-expanded')).toBe('true')
+      expect(valueOf(tickedRow).text()).toBe('Yes')
+      expect(tickedRow.text()).toContain('Ticking this records it, so anyone using the data knows.')
+      expect(tickedRow.find('[data-part]').isVisible()).toBe(true)
+    })
+
+    it('a camera a radar serves has no Intersection row of its own', async () => {
+      const { wrapper } = await open(mounting([sensor({ radar: 'TM_RADAR_SERIAL_PORT_00' }), RADAR]))
+      expect(section(wrapper, 'picam_h265').find('[data-row="intersection"]').exists()).toBe(false)
+    })
+
+    it('two sensors with a dial have rows that point at their own parts', async () => {
+      const { wrapper } = await open(mounting([CAMERA, OWN_RADAR]))
+      const controls = ['picam_h265', 'TM_RADAR_SERIAL_PORT_00'].map((name) =>
+        rowButton(section(wrapper, name).find('[data-row="heading"]')).attributes('aria-controls'),
+      )
+      expect(controls[0]).toBeTruthy()
+      expect(controls[1]).toBeTruthy()
+      expect(controls[0]).not.toBe(controls[1])
+    })
+  })
+
   it('a place that is not in use shows the reason and no form', async () => {
     const reason = 'Only the place in use has a mounting to read or save. Deploy it first.'
     const { wrapper } = await open(apiError(409, 'not_in_use', reason))
