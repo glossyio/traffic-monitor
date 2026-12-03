@@ -118,10 +118,10 @@ The page shows what you fill in every time, such as the height, the tilt, and a 
 
 * **Which way it faces (heading)** starts open while the heading isn't set. You can fold it.
 * **Usual mount** is open when no sensor has a height yet.
-* **Intersection** opens when you tick its box.
-* **Speed correction** opens when you choose to type the angles.
+* **Intersection** starts open when the box is ticked, and opens when you tick it.
+* **Speed correction** starts open when the angles are typed, and opens when you choose to type them.
 * **The radar reports** opens when the radar reports other angles than the saved ones.
-* A row opens when the page refuses a value inside it, so you see why. **Use these values** opens the **The street**, **Intersection**, and **Speed correction** rows it fills in. It doesn't open **Usual mount**, whose title already names the mount, or the heading row.
+* A row opens when the page refuses a value inside it, so you see why. **Use these values** opens **The street**, **Intersection**, and **Speed correction** rows it fills in. It doesn't open **Usual mount**, whose title already names the mount, or the heading row.
 
 A folded row that holds a value the page can't accept shows a warning mark beside its title, named "Needs attention". The page doesn't remember which rows were open: each visit starts as described above.
 
@@ -229,7 +229,7 @@ The page may add notes:
 
 #### Typing the angles yourself
 
-**Speed correction** is a row. Its title says "Worked out from the angle", or "Typed:" and the two angles you typed, and the row is open while the angles are typed. In it, **Worked out from the angle** is the default. Choose **I'll type the angles** to enter your own, in **Inbound angle** and **Outbound angle**. Use it when you know the angles better than the page does, or for a radar whose angles were set by hand before. The fields start from the pair the page worked out, so choosing it changes no number. The table then keeps its rows about the beam, drops **Raises speeds**, and its first row, **Angle, if worked out**, shows what the worked-out angles would be, such as 20.7° inbound and 20.4° outbound. The line about each lane and the sentence after it go. While the angles are typed, the page says "What the typed angles do to speeds is shown just above Save." Go back to **Worked out from the angle** and the page works the pair out again. A typed angle the page can't read, or the page refuses, shows the warning mark on the row while it is folded.
+**Speed correction** is a row. Its title says "Worked out from the angle", or "Typed:" and the two angles you typed, and the row starts open while the angles are typed, and opens when you choose to type them. In it, **Worked out from the angle** is the default. Choose **I'll type the angles** to enter your own, in **Inbound angle** and **Outbound angle**. Use it when you know the angles better than the page does, or for a radar whose angles were set by hand before. The fields start from the pair the page worked out, so choosing it changes no number. The table then keeps its rows about the beam, drops **Raises speeds**, and its first row, **Angle, if worked out**, shows what the worked-out angles would be, such as 20.7° inbound and 20.4° outbound. The line about each lane and the sentence after it go. While the angles are typed, the page says "What the typed angles do to speeds is shown just above Save." Go back to **Worked out from the angle** and the page works the pair out again. A typed angle the page can't read, or the page refuses, shows the warning mark on the row while it is folded.
 
 #### What saving does
 

@@ -1,10 +1,10 @@
 <!--
   A radar's aim on the Mounting page: the angle into the road with its help, the road from above, what the correction
-  does (the two directions' numbers as a table), then four rows that fold: the street, the intersection box, the speed correction (the choice to type the
-  angles), and what the radar reports. The page holds the form (`form`) and which rows are open (`rows`) and sends the
-  form; this part shows them, emits what was typed, chosen, or folded, and shows `values`, the newest answer's for this
-  radar, as the page shows the side view. It works none of the numbers out. The README's "The radar's aim on the
-  Mounting page" has the layout and the reasons.
+  does (the two directions' numbers as a table), then four rows that fold: the street, the intersection box, the speed
+  correction (the choice to type the angles), and what the radar reports. The page holds the form (`form`) and which
+  rows are open (`rows`) and sends the form; this part shows them, emits what was typed, chosen, or folded, and shows
+  `values`, the newest answer's for this radar, as the page shows the side view. It works none of the numbers out. The
+  README's "The radar's aim on the Mounting page" has the layout and the reasons.
 -->
 <script setup lang="ts">
 import { computed, useId } from 'vue'
@@ -67,12 +67,15 @@ const NO_SIDE = 'not_set' // the side's Don't know, which the form holds as null
 const aim = computed(() => props.values?.aim ?? null)
 const correction = computed(() => props.values?.correction ?? null)
 const directions = computed(() => (aim.value ? directionRows(aim.value, props.unit, props.form.typed) : []))
-// The 5° line, then a line for each row of the table: the numbers that changed since the answer before are marked for a
-// moment
+// The 5° line, then a line for each row of the table: the numbers that changed since the answer before are marked for
+// a moment
 const marks = useMarks(
   () =>
     aim.value
-      ? [errorLine(aim.value), ...directions.value.map((row) => [...words(row.label), number(row.inbound), number(row.outbound)])]
+      ? [
+          errorLine(aim.value),
+          ...directions.value.map((row) => [...words(row.label), number(row.inbound), number(row.outbound)]),
+        ]
       : [],
   () => props.loads,
 )
@@ -139,7 +142,10 @@ function errors(field: { bad: boolean }, name: string): string[] {
   <div class="mt-6">
     <!-- Clear empties the angle: empty is no correction, while 0 is an angle -->
     <FieldHelp label="Angle into the road" :help-id="angleHelpId">
-      <!-- The field's own min-width is a percentage, so it doesn't count toward this div's width; without this the help button lands on Clear -->
+      <!--
+        The field's own min-width is a percentage, so it doesn't count toward this div's width; without this the help
+        button lands on Clear
+      -->
       <div data-field="road_angle_deg" class="d-flex align-start ga-3" style="min-width: min(17.5rem, 100%)">
         <v-text-field
           :model-value="form.road.text"

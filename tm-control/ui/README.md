@@ -1290,8 +1290,9 @@ the review, and the correction.
 +----------------------------------+
 ```
 
-At 1280 px the dial stays on the left at the same size, and the words, the field, Clear, its help button, and the help's paragraph sit in a
-column beside it (`v-row` with `v-col cols="12" sm="auto"` and `v-col cols="12" sm`); below 600 px they stack under it.
+At 1280 px the dial stays on the left at the same size, and the words, the field, Clear, its help button, and the
+help's paragraph sit in a column beside it (`v-row` with `v-col cols="12" sm="auto"` and `v-col cols="12" sm`); below
+600 px they stack under it.
 
 - The dial is 288 px square at every width, which leaves room for a card's padding inside a phone's 343 px: three
   rows of Vuetify utilities (`d-inline-flex flex-column`, each row `d-flex justify-space-between align-center`). The
@@ -1519,14 +1520,14 @@ fold" below says when a row opens and what a title shows.
   an `h2` separates the sections, as the Location page's sections are separated.
 - The usual mounts are a radio group, not a select, so the three and "My own measurements" are read without a tap,
   inside the Usual mount row; its title shows the mount chosen (the shared one, else "My own measurements", else
-  nothing). Picking a mount sets, in every camera's and radar's section that isn't following a camera, the height, the tilt, "I
-  measured the tilt", and the mount's key; nothing is saved until Save. It also fills the angle into the road of every
-  radar, following or not, when the mount has one, and ticks the intersection boxes when the mount has the tick (see
-  "The radar's aim on the Mounting page" and "The intersection tick, and the zone advice"); a mount without an angle
-  or a tick leaves those as they are. "My own measurements" clears the key in those
-  sections and leaves the numbers. The group starts at the key every such section shares, at "My own measurements"
-  when none has a key and one has a number, and at nothing otherwise, and is chosen the same way again after **Use
-  these values** and after "Same as" is ticked or unticked, so it never shows a mount the form won't save.
+  nothing). Picking a mount sets, in every camera's and radar's section that isn't following a camera, the height, the
+  tilt, "I measured the tilt", and the mount's key; nothing is saved until Save. It also fills the angle into the road
+  of every radar, following or not, when the mount has one, and ticks the intersection boxes when the mount has the tick
+  (see "The radar's aim on the Mounting page" and "The intersection tick, and the zone advice"); a mount without an
+  angle or a tick leaves those as they are. "My own measurements" clears the key in those sections and leaves the
+  numbers. The group starts at the key every such section shares, at "My own measurements" when none has a key and one
+  has a number, and at nothing otherwise, and is chosen the same way again after **Use these values** and after "Same
+  as" is ticked or unticked, so it never shows a mount the form won't save.
 - Lengths: each length field keeps the metres it was loaded with until someone types in it, so switching between feet
   and metres, or leaving a field untouched, never sends a value that went through feet and back. Text typed back to
   what the page last put in the field gives that value back too: a height saved as 3.00 m reads "9.8" in feet, which
@@ -1720,13 +1721,13 @@ and the value goes under the label when they don't.
   Speed correction rows it fills (the street when last time had any of its six, Intersection when it had the tick,
   Speed correction when its angles were typed), and not Usual mount, whose title already shows the mount.
 - **A folded row never hides something that needs attention.** While a row is folded and holds a field in error, it
-  shows a warning mark beside its title, named "Needs attention". The mark is a `span` with `role="img"` and that
-  name around the icon, because Vuetify's `v-icon` always renders `aria-hidden="true"` and a screen reader would
-  never hear it. It shows for: the heading (the dial's field holds text that isn't sent, or the API refused it), the
-  street (the answer says it lacks a distance, a width, or a lane, one of its two lengths can't be read, or the API
-  refused a field; a side that isn't known is no warning), Speed correction (a typed angle can't be read or was
-  refused), and Intersection (refused). The radar's report has no mark. The heading's mark mostly shows only while the
-  field keeps the focus, because the dial puts its text back on blur, and folding the row moves the focus.
+  shows a warning mark beside its title, named "Needs attention". The mark is a `span` with `role="img"` and that name
+  around the icon, because Vuetify's `v-icon` renders `aria-hidden="true"` unless it has a click handler, and a screen
+  reader would never hear a plain icon. It shows for: the heading (the dial's field holds text that isn't sent, or the
+  API refused it), the street (the answer says it lacks a distance, a width, or a lane, one of its two lengths can't be
+  read, or the API refused a field; a side that isn't known is no warning), Speed correction (a typed angle can't be
+  read or was refused), and Intersection (refused). The radar's report has no mark. The heading's mark mostly shows only
+  while the field keeps the focus, because the dial puts its text back on blur, and folding the row moves the focus.
 - **The person can fold any row again.** A folded row is sent and checked like an open one, and Save waits while a
   dial's number field holds text that isn't sent, folded or not.
 
@@ -1950,9 +1951,9 @@ Each row opened shows its part under the title, at the page's full width:
 |   You can leave these out. They  |
 |   make the correction a little   |
 |   more exact and add the drawing.|
-|   [Distance to the nearest ...]  |  lane_distance_m, its help button
-|   (?)                            |  under it (too long for the row)
-|    3.0 ft (0.91 m)               |
+|   [Distance to the nearest ...]  |  lane_distance_m, its hint
+|    3.0 ft (0.91 m)               |  under it, then its help button
+|   (?)                            |  (too long for the row to hold it)
 |   [Width of one lane    11.5 ft] |  lane_width_m
 |    11.5 ft (3.51 m)              |
 |   Inbound lanes (coming toward   |  lanes_inbound
@@ -2035,22 +2036,22 @@ Each row opened shows its part under the title, at the page's full width:
   pair that says empty is not 0 ("Leave it empty for no correction: ..."), and, with an aim, "If the aim is 5° off,
   speeds are about 3% off." (`aim.error_percent`). The two lengths of the street (`lane_distance_m`, `lane_width_m`)
   are the page's length fields, in its unit, each showing the other unit under it (`both`), with the distance's help
-  behind a button that drops under the field (see the widths table); the width has none. The lane counts (`lanes_inbound`, `lanes_outbound`) are inline radio groups, 0 to 3, so the four
-  choices are seen without a tap and nothing else can be entered; a count nobody chose stays unset and is sent as
-  loaded. The turning lane (`turn_lane`) is a checkbox; unticked, a box that loaded empty sends empty again, through
-  the tick's rule (`tickValue`), so ticking and unticking it changes nothing and leaves Save off. The side (`inbound_side`, `near`, `far`, or empty) is a radio
-  group of three: "Inbound traffic is on", then "the near side", "the far side", and "Don't know, or one shared lane
-  (both directions use one angle, the angle into the road)" (the third choice the maintainer's, 2026-12-01; its words
-  changed after the bench and the re-bench, see "What the bench changed, 2026-12-02"). The label reads into the first two and no longer into every
-  choice; the third stands on its own. The third choice is there because a group of two has no way
+  behind a button that drops under the field (see the widths table); the width has none. The lane counts
+  (`lanes_inbound`, `lanes_outbound`) are inline radio groups, 0 to 3, so the four choices are seen without a tap and
+  nothing else can be entered; a count nobody chose stays unset and is sent as loaded. The turning lane (`turn_lane`) is
+  a checkbox; unticked, a box that loaded empty sends empty again, through the tick's rule (`tickValue`), so ticking and
+  unticking it changes nothing and leaves Save off. The side (`inbound_side`, `near`, `far`, or empty) is a radio group
+  of three: "Inbound traffic is on", then "the near side", "the far side", and "Don't know, or one shared lane (both
+  directions use one angle, the angle into the road)" (the third choice the maintainer's, 2026-12-01; its words changed
+  after the bench and the re-bench, see "What the bench changed, 2026-12-02"). The label reads into the first two and no
+  longer into every choice; the third stands on its own. The third choice is there because a group of two has no way
   back to nothing once a side is tapped, while a length can be emptied and a count set to 0, which the API reads as not
   entered: after a mis-tap on a side with no street, "The street isn't drawn yet" would stay for good and the side would
-  be recorded. **Don't know** is the one chosen while `inbound_side` is empty, as
-  loaded and after **Use these values** with no side, and choosing it sends `inbound_side` as null. The radio holds a
-  word of the part's own for it, which `RadarAim.vue` turns to null as it emits the choice, so the form and the item
-  sent hold null, never the word. The lane counts keep 0 to 3 and no **Don't know**, since 0 already means not entered.
-  The side is shown with any lane counts, because whether it matters is the API's rule (`street_missing` names
-  `inbound_side` when it is needed).
+  be recorded. **Don't know** is the one chosen while `inbound_side` is empty, as loaded and after **Use these values**
+  with no side, and choosing it sends `inbound_side` as null. The radio holds a word of the part's own for it, which
+  `RadarAim.vue` turns to null as it emits the choice, so the form and the item sent hold null, never the word. The lane
+  counts keep 0 to 3 and no **Don't know**, since 0 already means not entered. The side is shown with any lane counts,
+  because whether it matters is the API's rule (`street_missing` names `inbound_side` when it is needed).
 - The two directions are a table (`DirectionsTable.vue`, built from `directionRows` in `radarAim.ts`), a compact
   `v-table` with one column for inbound ("Inbound, toward the unit") and one for outbound ("Outbound, going away"), so
   each number sits beside the other direction's. It shows the rows it is given and works nothing out. Its rows:
@@ -2244,12 +2245,12 @@ Defaults rejected for the radar's aim:
 
 On the Mounting page the tick is a checkbox in the radar's Intersection row, after the street's row: "This view takes
 in an intersection", sent as the radar's `intersection`. The row's title says "Yes" or "No", and the row opens itself
-when the box becomes ticked (see "The help buttons and the rows that fold"). It sits with the radar because the rule it changes is about the
-radar's speeds: at an intersection a radar speed goes only to an event that entered `zone_radar` and moved the way the
-radar saw. The API copies a radar's tick to each camera that names it, so one box covers the radar and its cameras.
-The box starts as the API reads the radar, which is ticked when its own block or any enabled camera that names it is.
-So a radar ticked only through its camera starts ticked, and unticking it sends the radar's `intersection` as false;
-the save then writes that to the radar and to its cameras.
+when the box becomes ticked (see "The help buttons and the rows that fold"). It sits with the radar because the rule
+it changes is about the radar's speeds: at an intersection a radar speed goes only to an event that entered `zone_radar`
+and moved the way the radar saw. The API copies a radar's tick to each camera that names it, so one box covers the radar
+and its cameras. The box starts as the API reads the radar, which is ticked when its own block or any enabled camera
+that names it is. So a radar ticked only through its camera starts ticked, and unticking it sends the radar's
+`intersection` as false; the save then writes that to the radar and to its cameras.
 
 - The note sits under the box in the secondary color, always, as the box's help, because a person deciding whether to
   tick needs it (the maintainer's choice, 2026-11-30): "Point the unit along one street, the one your zones count, and
@@ -2326,9 +2327,9 @@ The tick and the advice were checked in fake mode at 375 px and 1280 px wide (th
 the cross-street line; a camera a radar serves; the Cameras page's advice closed and open). The fake device's camera
 has a radar, so a camera's own box and a camera's recorded tick are covered by tests only.
 
-- Looked at and kept, before the rows: the tick sits right after the street's panel, above the drawing, and its note and the
-  cross-street line read as one block of secondary text under the box at both widths. A served camera's line closes
-  its section, under the side view, as a plain secondary sentence.
+- Looked at and kept, before the rows: the tick sits right after the street's panel, above the drawing, and its note
+  and the cross-street line read as one block of secondary text under the box at both widths. A served camera's line
+  closes its section, under the side view, as a plain secondary sentence.
 - The picture reads on the dark page: it keeps its own light background, so it looks like a card, with the zone names
   and the beam clear at 1280 px, where it is 600 px wide. At 375 px it is about 270 px wide, and the zone names are
   small (about 6 px); they can be read, and the picture is the docs' own, so a larger text goes into both files if

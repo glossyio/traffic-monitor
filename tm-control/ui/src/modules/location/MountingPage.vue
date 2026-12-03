@@ -91,7 +91,7 @@ interface Section {
   intersection: boolean | null // a camera's own tick, which only a camera no radar serves has a box for
   aim: AimForm | null // a radar's aim; null for any other sensor
   rows: RowsOpen // which of its rows that fold are open
-  wanted: RowsOpen // which rows had a reason to be open when the page last looked (rows.ts `wanted`)
+  wantedBefore: RowsOpen // which rows had a reason to be open when the page last looked (rows.ts `wanted`)
 }
 
 const router = useRouter()
@@ -178,7 +178,7 @@ function sectionOf(sensor: SensorMounting): Section {
     intersection: sensor.intersection ?? null,
     aim,
     rows: { ...FOLDED },
-    wanted: { ...FOLDED },
+    wantedBefore: { ...FOLDED },
   }
 }
 
@@ -294,8 +294,8 @@ function rowsWanted(section: Section): RowsOpen {
 function openRows() {
   for (const section of sections.value) {
     const now = rowsWanted(section)
-    section.rows = opened(section.rows, section.wanted, now)
-    section.wanted = now
+    section.rows = opened(section.rows, section.wantedBefore, now)
+    section.wantedBefore = now
   }
 }
 
@@ -955,7 +955,7 @@ async function load() {
     sections.value = state.value.sensors.map(sectionOf)
     for (const section of sections.value) {
       const kept = before.get(key(section))
-      if (kept) Object.assign(section, { rows: kept.rows, wanted: kept.wanted })
+      if (kept) Object.assign(section, { rows: kept.rows, wantedBefore: kept.wantedBefore })
     }
     answer.value = null
     openRows()

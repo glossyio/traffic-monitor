@@ -1446,22 +1446,20 @@ describe('the Mounting page', () => {
 
     it('the Intersection row is open while the box is ticked, Speed correction while the angles are typed, and the report while the radar gives other angles', async () => {
       const rowOf = (w: VueWrapper, name: string) => radar(w).find(`[data-row="${name}"]`)
-      const states: [string, SensorMounting, string, string][] = [
-        ['intersection', { ...AIMED, intersection: true }, 'intersection', 'Yes'],
+      const states: [SensorMounting, string, string][] = [
+        [{ ...AIMED, intersection: true }, 'intersection', 'Yes'],
         [
-          'cosine',
           { ...AIMED, cosine_typed: true, cosine_inbound_deg: 20.4, cosine_outbound_deg: 20.7 },
           'cosine',
           'Typed: 20.4° inbound, 20.7° outbound',
         ],
         [
-          'report',
           { ...AIMED, correction: correction({ in_force: { ...IN_FORCE, cosine_inbound_deg: 0, cosine_outbound_deg: 0 }, differs: true }) },
           'report',
           'Other angles than saved',
         ],
       ]
-      for (const [, state, name, value] of states) {
+      for (const [state, name, value] of states) {
         const { wrapper } = await open(mounting([CAMERA, state]))
         const row = rowOf(wrapper, name)
         expect(row.find('button').attributes('aria-expanded'), name).toBe('true')

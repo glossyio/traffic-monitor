@@ -74,8 +74,8 @@ export function streetTitle(aim: AimForm): string {
   if (!entered) return 'Not filled in'
   const inbound = aim.lanesInbound ?? 0
   const outbound = aim.lanesOutbound ?? 0
-  let words: string
   if (inbound === 0 && outbound === 0) return 'No lanes yet'
+  let words: string
   if (inbound === outbound) words = `${lanes(inbound)} each way`
   else if (inbound > 0 && outbound > 0) words = `${lanes(inbound)} inbound, ${outbound} outbound`
   else if (inbound > 0) words = `${lanes(inbound)} inbound`
