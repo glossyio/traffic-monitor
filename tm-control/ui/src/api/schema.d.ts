@@ -924,6 +924,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sharing/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Default
+         * @description Keep the default location: none, or an approximate one of one of the five sizes (422 for the exact location or
+         *     any other size). It is only where the page's controls start: nothing is written to config.yml, no consent row is
+         *     recorded, and what any server receives doesn't change. The audit row's detail is `none` or `approximate size=<n>`.
+         */
+        put: operations["save_default_api_v1_sharing_default_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sharing/download": {
         parameters: {
             query?: never;
@@ -2084,6 +2106,36 @@ export interface components {
             username: string;
             /** Password */
             password: string;
+        };
+        /** DefaultIn */
+        DefaultIn: {
+            /**
+             * Location
+             * @enum {string}
+             */
+            location: "none" | "approximate";
+            /**
+             * Size
+             * @default 8
+             * @enum {integer}
+             */
+            size: 1 | 2 | 4 | 8 | 32;
+        };
+        /**
+         * DefaultLocation
+         * @description The device's default location, where the page's controls start. Never exact; `size` is 8 for none.
+         */
+        DefaultLocation: {
+            /**
+             * Location
+             * @enum {string}
+             */
+            location: "none" | "approximate";
+            /**
+             * Size
+             * @enum {integer}
+             */
+            size: 1 | 2 | 4 | 8 | 32;
         };
         /** DeployIn */
         DeployIn: {
@@ -3365,6 +3417,7 @@ export interface components {
             writable: boolean;
             server: components["schemas"]["ServerStatus"];
             download: components["schemas"]["DownloadFacts"] | null;
+            default: components["schemas"]["DefaultLocation"];
         };
         /**
          * SharingSummary
@@ -5140,6 +5193,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NoticeOut"];
+                };
+            };
+        };
+    };
+    save_default_api_v1_sharing_default_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefaultIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharingState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

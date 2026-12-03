@@ -1739,6 +1739,48 @@
         }
       }
     },
+    "/api/v1/sharing/default": {
+      "put": {
+        "tags": [
+          "sharing"
+        ],
+        "summary": "Save Default",
+        "description": "Keep the default location: none, or an approximate one of one of the five sizes (422 for the exact location or\nany other size). It is only where the page's controls start: nothing is written to config.yml, no consent row is\nrecorded, and what any server receives doesn't change. The audit row's detail is `none` or `approximate size=<n>`.",
+        "operationId": "save_default_api_v1_sharing_default_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DefaultIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharingState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sharing/download": {
       "post": {
         "tags": [
@@ -4320,6 +4362,65 @@
           "password"
         ],
         "title": "Credentials"
+      },
+      "DefaultIn": {
+        "properties": {
+          "location": {
+            "type": "string",
+            "enum": [
+              "none",
+              "approximate"
+            ],
+            "title": "Location"
+          },
+          "size": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              4,
+              8,
+              32
+            ],
+            "title": "Size",
+            "default": 8
+          }
+        },
+        "type": "object",
+        "required": [
+          "location"
+        ],
+        "title": "DefaultIn"
+      },
+      "DefaultLocation": {
+        "properties": {
+          "location": {
+            "type": "string",
+            "enum": [
+              "none",
+              "approximate"
+            ],
+            "title": "Location"
+          },
+          "size": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              4,
+              8,
+              32
+            ],
+            "title": "Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "location",
+          "size"
+        ],
+        "title": "DefaultLocation",
+        "description": "The device's default location, where the page's controls start. Never exact; `size` is 8 for none."
       },
       "DeployIn": {
         "properties": {
@@ -8929,6 +9030,9 @@
                 "type": "null"
               }
             ]
+          },
+          "default": {
+            "$ref": "#/components/schemas/DefaultLocation"
           }
         },
         "type": "object",
@@ -8950,7 +9054,8 @@
           "has_location",
           "writable",
           "server",
-          "download"
+          "download",
+          "default"
         ],
         "title": "SharingState"
       },

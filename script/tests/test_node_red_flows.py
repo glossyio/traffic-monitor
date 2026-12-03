@@ -178,7 +178,7 @@ def test_database_copies_in_progress_count_against_free_space():
     by_name, _ = _download_nodes()
     func = by_name["copy database first?"]["func"]
     assert 'const copies = flow.get("databaseCopiesInProgress") || 0;' in func
-    assert "Math.max(copies * size - written, 0) + size + 256 * 1024 * 1024" in func
+    assert "Math.max(copies * size - written, 0) + size * (rebuilt ? 2 : 1) + 256 * 1024 * 1024" in func
     increment = func.index('flow.set("databaseCopiesInProgress", copies + 1);')
     assert func.index("throw new Error(") < increment < func.index("msg.countsAsCopy = true;") < func.index("mkdirSync(msg.snapshot")
 
@@ -226,6 +226,81 @@ def test_free_space_counts_an_earlier_copy_under_any_name(name):
                             input=json.dumps({"func": by_name["copy database first?"]["func"], "name": name}))
     assert result.returncode == 0, result.stderr
     assert result.stdout == "allowed"
+
+
+SPACE_RULE = textwrap.dedent(r"""
+    const vm = require("vm"), path = require("path");
+    const input = JSON.parse(require("fs").readFileSync(0, "utf8"));
+    const GB = 1024 ** 3, size = 3 * GB;
+    // input.written: how much of the earlier copies is on the disk, all under /db/snapshot/earlier
+    const files = { "/db/tmdb.sqlite": size, "/db/snapshot/earlier/tmdb.sqlite": input.written * GB };
+    const fs = {
+        existsSync: (p) => p === "/db/snapshot",
+        readdirSync: () => ["earlier"],
+        statSync: (p) => {
+            if (p === "/db/snapshot/earlier") return { mtimeMs: Date.now() };
+            if (p in files) return { size: files[p] };
+            throw new Error("ENOENT");
+        },
+        statfsSync: () => ({ bavail: (input.free * GB) / 4096, bsize: 4096 }),
+        mkdirSync: () => {},
+        rmSync: () => {},
+    };
+    const flowStore = { databaseCopiesInProgress: input.copies, copyRequests: input.requests };
+    const context = vm.createContext({
+        Date, Math, Object,
+        global: { get: (key) => ({ fs, path })[key] },
+        flow: { get: (key) => flowStore[key], set: (key, value) => { flowStore[key] = value; } },
+    });
+    let outcome = "allowed";
+    try {
+        new vm.Script("(function(msg, node) {" + input.func + "\n})").runInContext(context)(input.msg, {});
+    } catch (err) {
+        outcome = "refused";
+    }
+    process.stdout.write(outcome);
+""")
+
+ROUNDED = {"location": "approximate", "rounded_rows": True, "places": []}
+EMPTIED_ROWS = {"location": "approximate", "rounded_rows": False, "places": []}
+NO_LOCATION = {"location": "none", "rounded_rows": False, "places": []}
+
+
+def space_rule(free, msg, requests, copies=0, written=0):
+    by_name, _ = _download_nodes()
+    result = subprocess.run(["node", "-e", SPACE_RULE], capture_output=True, text=True, timeout=30,
+                            input=json.dumps({"func": by_name["copy database first?"]["func"], "free": free,
+                                              "msg": msg, "requests": requests, "copies": copies,
+                                              "written": written}))
+    assert result.returncode == 0, result.stderr
+    return result.stdout
+
+
+NEW = "/db/snapshot/new"
+
+
+@needs_node
+@pytest.mark.parametrize("request_, outcome", [
+    (None, "allowed"), (ROUNDED, "allowed"), (EMPTIED_ROWS, "refused"), (NO_LOCATION, "refused")],
+    ids=["plain", "rounded", "emptied", "none"])
+def test_a_copy_that_will_be_rebuilt_leaves_room_for_its_vacuum(request_, outcome):
+    """#423: "write locations into the copy" rebuilds a copy whose rows it empties with a VACUUM, which needs about
+    the copy's size again while it runs. A 3 GB database with 5 GB free: room for a copy and 256 MB, not for a
+    second copy's size as well."""
+    msg = {"snapshot": NEW} if request_ is None else {"snapshot": NEW, "copyKind": request_["location"]}
+    requests = {} if request_ is None else {NEW: request_}
+    assert space_rule(5, msg, requests) == outcome
+
+
+@needs_node
+def test_a_rebuilt_copy_still_waiting_leaves_room_for_its_vacuum():
+    """An earlier copy, fully written, will still be rebuilt: a plain download after it leaves room for that VACUUM,
+    and room for one VACUUM is enough, since the writer runs them one at a time."""
+    earlier = {"/db/snapshot/earlier": NO_LOCATION}
+    assert space_rule(5, {"snapshot": NEW}, earlier, copies=1, written=3) == "refused"
+    assert space_rule(6.5, {"snapshot": NEW}, earlier, copies=1, written=3) == "allowed"
+    both = {**earlier, NEW: NO_LOCATION}
+    assert space_rule(6.5, {"snapshot": NEW, "copyKind": "none"}, both, copies=1, written=3) == "allowed"
 
 
 @needs_node
@@ -9545,6 +9620,50 @@ def test_an_emptied_copy_holds_no_coordinate_in_its_bytes(tmp_path, kind):
     assert query(copy, "SELECT COUNT(*) FROM deployment WHERE survey_id = '3f9a1c2e-si'") == [(300,)]
 
 
+def unused_space(data, page):
+    """Where a b-tree page's unused space is in the file: between its cell pointer array and its cell content
+    area, read from the page header (the file format's section 1.6). Returns the page's type and the span."""
+    size = int.from_bytes(data[16:18], "big") or 65536
+    start = (page - 1) * size
+    header = start + (100 if page == 1 else 0)
+    kind = data[header]
+    cells = int.from_bytes(data[header + 3:header + 5], "big")
+    content = int.from_bytes(data[header + 5:header + 7], "big") or 65536
+    pointers = header + (12 if kind in (0x02, 0x05) else 8) + 2 * cells
+    return kind, pointers, start + content
+
+
+@needs_node_sqlite
+@pytest.mark.parametrize("kind", sorted(REQUESTS))
+def test_an_emptied_copy_keeps_nothing_from_a_pages_unused_space(tmp_path, kind):
+    """#423: some SQLite versions (3.52.0, which made the device's copy, and 3.53.1) leave earlier row bytes in an
+    interior page's unused space when VACUUM INTO splits a page, where secure_delete never reaches. The coordinates
+    are put there by hand, so the SQLite that runs the tests can't hide the leftovers. An exact or approximate copy
+    keeps its rows' locations on purpose, and nothing more is asked of it here."""
+    import struct
+    files = make_copy_files(tmp_path, STORED_ROWS)
+    file = files["snapshot"] / "tmdb.sqlite"
+    [(root,)] = query(file, "SELECT rootpage FROM sqlite_master WHERE name = 'deployment'")
+    data = bytearray(file.read_bytes())
+    page_type, gap, content = unused_space(data, root)
+    assert page_type == 0x05 and content - gap >= 32  # an interior table page with room for both doubles
+    lat, lon = struct.pack(">d", 45.52), struct.pack(">d", -122.69)
+    data[gap + 8:gap + 24] = lat + lon
+    file.write_bytes(bytes(data))
+    assert query(file, "PRAGMA integrity_check") == [("ok",)]
+    step, _ = run_writer(files, REQUESTS[kind])
+    assert step["logged"] == []
+    [copy] = list(files["snapshot"].iterdir())
+    after = copy.read_bytes()
+    assert query(copy, "PRAGMA integrity_check") == [("ok",)]
+    assert query(copy, "SELECT COUNT(*) FROM deployment WHERE survey_id = '3f9a1c2e-si'") == [(300,)]
+    if kind in EMPTIED:
+        assert (after.count(lat), after.count(lon)) == (0, 0)
+        assert query(copy, "SELECT COUNT(*) FROM deployment WHERE lat IS NOT NULL OR lon IS NOT NULL") == [(0,)]
+    else:
+        assert query(copy, "SELECT DISTINCT lat, lon FROM deployment") == [(45.52, -122.69)]
+
+
 def test_the_writer_turns_secure_delete_on_before_it_empties_rows():
     """Decision 9: SQLite zeroes what it frees only with secure_delete on, and the setting must be on before the
     transaction that empties the rows."""
@@ -9554,6 +9673,50 @@ def test_the_writer_turns_secure_delete_on_before_it_empties_rows():
     empty = code.index("UPDATE deployment SET lat = NULL, lon = NULL, location_precision = NULL")
     assert secure < begin < empty < code.index('db.exec("COMMIT")')
     assert code.count("BEGIN IMMEDIATE") == 1 and code.count("secure_delete") == 1
+
+
+REBUILT = "tmdb-rebuilt.sqlite"
+
+
+def test_the_writer_rebuilds_an_emptied_copy_into_a_second_file():
+    """#423: after the transaction, an emptied copy is written again with VACUUM INTO a second file in its snapshot
+    folder, the path a bound parameter; then the connection closes, the first file is removed, and the second is
+    renamed for its kind. VACUUM INTO puts no copy of the data in a journal or a temporary file, so the rebuild needs
+    one more copy's size of room, on the copy's own disk. An in-place VACUUM needs two: Node 24's node:sqlite, Node-RED's, has
+    SQLite's defensive flag on, which ignores PRAGMA journal_mode = OFF."""
+    code = writer_node()["func"]
+    commit = code.index('db.exec("COMMIT")')
+    rebuild = code.index('db.prepare("VACUUM INTO ?").run(rebuilt)')
+    close = code.index("db.close()")
+    assert commit < code.index("if (emptyRows) {", commit) < rebuild < close
+    assert close < code.index("fs.rmSync(file)") < code.index("fs.renameSync(rebuilt, ")
+    assert f'path.join(msg.snapshot, "{REBUILT}")' in code
+    statements = "\n".join(line for line in code.split("\n") if not line.lstrip().startswith("//"))
+    assert statements.count("VACUUM") == 1 and "journal_mode" not in statements
+
+
+@needs_node_sqlite
+@pytest.mark.parametrize("kind", sorted(REQUESTS))
+def test_a_failed_rebuild_goes_to_the_catch_and_leaves_no_copy_for_tar(copy_files, kind):
+    """VACUUM INTO refuses a file that is already there and not empty. For an emptied copy the error goes to "catch
+    database copy" (which removes the folder) with no coordinate in it, and no file is renamed for tar. The other
+    kinds are never rebuilt, so the same file changes nothing for them."""
+    files = copy_files
+    (files["snapshot"] / REBUILT).write_bytes(b"not empty")
+    step, flow = run_writer(files, REQUESTS[kind])
+    names = sorted(path.name for path in files["snapshot"].iterdir())
+    if kind in EMPTIED:
+        assert step["result"] is None
+        [(level, text, with_msg)] = step["logged"]
+        assert (level, with_msg) == ("error", True)
+        for value in ("45.52", "45.5", "122.69", "122.7", "45.53", "2719"):
+            assert value not in json.dumps(step)
+        assert names == [REBUILT, "tmdb.sqlite"]
+    else:
+        assert step["logged"] == [] and step["result"]["copyKind"] == kind
+        assert names == sorted([REBUILT, COPY_NAMES[kind]])
+        assert (files["snapshot"] / REBUILT).read_bytes() == b"not empty"
+    assert flow["copyRequests"] == {}
 
 
 @needs_node_sqlite

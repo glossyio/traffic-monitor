@@ -4,16 +4,29 @@
   (`aria-describedby`). The page gives the words that depend on where the control sits: `label`, the radio group's
   name; `noneNote`, the whole note under No location; `areaNote`, `noSizesNote` (with no widths, the note in place of
   the sizes; without it the approximate radio stands alone, for a page that doesn't know why there are none);
-  `exactOff`, the reason the exact choice is off, shown under its own note; and `detailsTitle`. In the default slot goes what the choice sends or
-  holds, which sits in a closed panel under the choices. The size is kept when another choice is picked, so coming
-  back to approximate shows the size that was chosen before.
+  `exactOff`, the reason the exact choice is off, shown under its own note; and `detailsTitle`. In the default slot goes
+  what the choice sends or holds, which sits in a closed panel under the choices; without a `detailsTitle` there is no
+  panel (a dialog that sets a default has nothing to preview). `noExact` leaves the exact choice, its note, and
+  `exactOff` out. The size is kept when another choice is picked, so coming back to approximate shows the size that was
+  chosen before.
+
+  With a `defaultChoice` it works as `TimeZonePick` does for a time zone. It says the value in a line, "{choice}, the
+  same as the default", with one box, named by `differentLabel`, and shows the choices only when the box is ticked.
+  The line compares the value with the default as a choice: no location is the same whatever size is kept beside it,
+  and an approximate location is the same at the same size. Ticking opens the choices, starting at the default.
+  Unticking puts the default back, also from the exact location, so a download or a save that starts next never sends
+  what was chosen behind the box. While the box is unticked the value is always the default, so a new `defaultChoice`
+  moves it; ticked, the control keeps its own value. Whether the box is ticked is decided once, when the control
+  mounts: ticked when the value differs from the default. A parent that starts over (another server, a reset form)
+  gives the control a new `:key`, so it decides again. `disabled` turns the box off too. Without a `defaultChoice`
+  there is no line and no box.
 -->
 <script setup lang="ts">
-import { computed, useId } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import type { components } from '../api/schema'
 import type { Unit } from '../modules/location/lengths'
 import AreaSample from './AreaSample.vue'
-import { areaWords, type Choice, type Size } from './areas'
+import { areaWords, choiceWords, exactness, type Choice, type Size } from './areas'
 
 const choice = defineModel<Choice>({ required: true })
 const detailsOpen = defineModel<boolean>('detailsOpen', { default: false })
@@ -24,10 +37,30 @@ const props = defineProps<{
   areaNote: string
   noSizesNote?: string
   exactOff?: string
-  detailsTitle: string
+  noExact?: boolean
+  detailsTitle?: string
   label: string
   disabled?: boolean
+  defaultChoice?: Choice
+  differentLabel?: string
 }>()
+
+// The box under the line: ticked when the value differs from the default, decided once when the control mounts
+const different = ref(!!props.defaultChoice && exactness(choice.value) !== exactness(props.defaultChoice))
+const showChoices = computed(() => !props.defaultChoice || different.value)
+
+function setDifferent(on: boolean | null) {
+  different.value = !!on
+  if (!on && props.defaultChoice) choice.value = { ...props.defaultChoice }
+}
+
+// Unticked, the value is the default: a default that changes while the page is open moves it
+watch(
+  () => (props.defaultChoice ? `${props.defaultChoice.location}:${props.defaultChoice.size}` : null),
+  () => {
+    if (props.defaultChoice && !different.value) choice.value = { ...props.defaultChoice }
+  },
+)
 
 const sizesLabelId = useId()
 // Each note's id, so a radio can name the notes under it (`aria-describedby`)
@@ -60,7 +93,19 @@ function pickSize(size: Size) {
 
 <template>
   <div>
+    <template v-if="defaultChoice">
+      <p v-if="!different" class="text-body-1">{{ choiceWords(defaultChoice, areas, unit) }}, the same as the default</p>
+      <v-checkbox
+        :model-value="different"
+        :label="differentLabel"
+        color="primary"
+        hide-details
+        :disabled="disabled"
+        @update:model-value="setDifferent"
+      />
+    </template>
     <v-radio-group
+      v-if="showChoices"
       :model-value="choice.location"
       :disabled="disabled"
       :aria-label="label"
@@ -93,16 +138,19 @@ function pickSize(size: Size) {
         </template>
         <p v-else-if="noSizesNote" :id="noSizesNoteId" class="text-body-2 mb-0">{{ noSizesNote }}</p>
       </div>
-      <v-radio
-        value="exact"
-        :disabled="disabled || exactDisabled"
-        label="The exact location"
-        :aria-describedby="exactNoteIds"
-      />
-      <p :id="exactNoteId" class="text-body-2 ml-8 mb-0">Whoever receives it has the device's exact spot.</p>
-      <p v-if="exactOff" :id="exactOffId" class="text-body-2 ml-8 mt-1 mb-0">{{ exactOff }}</p>
+      <template v-if="!noExact">
+        <v-radio
+          value="exact"
+          :disabled="disabled || exactDisabled"
+          label="The exact location"
+          :aria-describedby="exactNoteIds"
+        />
+        <p :id="exactNoteId" class="text-body-2 ml-8 mb-0">Whoever receives it has the device's exact spot.</p>
+        <p v-if="exactOff" :id="exactOffId" class="text-body-2 ml-8 mt-1 mb-0">{{ exactOff }}</p>
+      </template>
     </v-radio-group>
     <v-expansion-panels
+      v-if="detailsTitle"
       flat
       static
       bg-color="transparent"

@@ -6,9 +6,9 @@ description: Download a copy of a Traffic Monitor's data to your own computer or
 
 A Traffic Monitor shares nothing until an administrator turns it on. The control app's **Sharing** page, in its menu, is where an administrator downloads a copy of the device's data to the computer or phone they are using, and where they set what the device uploads to a server and what goes with it. Everyone who is logged in can see what the device shares and how the server last answered. Only the administrator can download the data or change anything.
 
-The **Saved settings** card, under the download, says what is in force: **Sharing** is **Data** or **Off**, then the **Server**, the **Server status**, and, while the device shares, **Location sent**: **None**, **Approximate** with the area's width (such as **Approximate, 0.42 mi (680 m)**), **Approximate** alone when there is no width to show, or **Exact**. An exact choice reads **Approximate** while the server is reached over http, since the exact location is only sent over https.
+The page has four parts, from the top. If the device was found uploading before anyone chose what it shares, a review alert comes first, as described under [After an update](#after-an-update). Then come the **Download your data** card, the table **Who can see where this device is**, and the section **Sharing with a server**, which is closed until you open it. The table says where each receiver of the device's location stands, so you can read it without opening anything. The section holds the form for the server, the access token, and what the device shares, and its header says which server it is, how the server last answered, and whether data is shared, for example "Traffic Monitor's server · Accepted an upload 4 minutes ago · Sharing data". A person who isn't an administrator reads the table and that header, and sees no buttons.
 
-![The Sharing page on a phone: the Download your data card with its Location in this copy choices and Download; the Saved settings card (sharing, server, server status, and the location sent); the choice of server; the access token; What this device shares, with the Share data box, the Location the server receives choices (no location, an approximate location with five area sizes and a street grid that shows the chosen size, or the exact location) and its closed What is sent section, and the public map box; the notice; and Save](../assets/images/sharing-page.png){ width="300" }
+![The Sharing page on a phone: the Download your data card with its Location in this copy line, the box Different for this copy, and Download; the Who can see where this device is table (by default, a copy you download, the server, and the public map, each with what it gets, and Change beside the default); and the closed Sharing with a server section, whose header names the server, how it last answered, and whether data is shared](../assets/images/sharing-page.png){ width="300" }
 
 ## Download your data
 
@@ -18,11 +18,11 @@ The **Download your data** card is the first thing on the page, and only an admi
 
 Choose **Download** and read the question. Its title names the choice: **Download the database without locations?**, **Download the database with approximate locations?**, or **Download the database with exact locations?**. It says what the file holds: everything in the device's database, which is the events, radar readings, and air quality readings it recorded, its deployments, its watch log and setup history, and any comments. It says what location the file carries and what it doesn't, and that the file holds no pictures or video, and no passwords or tokens. With pictures included, it names how many in the title and says "no video" instead, and a paragraph says what the pictures are. The part of those words that changes with your choice is in bold. It ends by saying that the device makes a copy first, so the download can take a few minutes to start. Nothing is asked of the device until you choose **Download** in the question; **Cancel** closes it.
 
-The device then makes a consistent copy of the database, so the download starts after a wait, which can take a few minutes for a large database, and the card says so. The copy needs free space about the size of the database, as the [Data export](../ui/database.md#download-the-database) page's download does. If the device can't make the copy, the browser has already left the Sharing page and shows a plain text page with the reason instead of a file: go back to the Sharing page, and reload it before you try again. Once a download has started, **Download** and the control stay off until you reload the page, so that a second copy isn't started by mistake while the first is still being made. On a phone joined to the unit's hotspot, see [Phones](wifi-hotspot.md#phones) for how downloads save.
+The device then makes a consistent copy of the database, so the download starts after a wait, which can take a few minutes for a large database, and the card says so. The copy needs free space about the size of the database, as the [Data export](../ui/database.md#download-the-database) page's download does. A copy with **No location**, or with the fifth size (3.4 mi, 5.4 km), needs about twice that while it is made, because the device then writes the copy again so that no location stays anywhere in the file. The device's counting pauses while it does, for about as long again as the wait before it. If the device can't make the copy, the browser has already left the Sharing page and shows a plain text page with the reason instead of a file: go back to the Sharing page, and reload it before you try again. Once a download has started, **Download** and the control stay off until you reload the page, so that a second copy isn't started by mistake while the first is still being made. On a phone joined to the unit's hotspot, see [Phones](wifi-hotspot.md#phones) for how downloads save.
 
 ### Choose the location in the copy
 
-The database on the device stores each place's location rounded to about 1 km (0.6 mi), or no location for a place that has none. The control sets what a copy carries, and the device's database is never changed by it. The control starts at **An approximate location**, at the fourth of its five sizes, whenever the page opens, so a copy you take without choosing anything holds the database as it is.
+The database on the device stores each place's location rounded to about 1 km (0.6 mi), or no location for a place that has none. The control sets what a copy carries, and the device's database is never changed by it. Whenever the page opens, the control starts at the [default](#the-default), and shows it as a line above the choices, such as "An approximate location, 0.8 mi (1.4 km), the same as the default". The choices stay hidden until you tick **Different for this copy**, so a copy you take without choosing anything carries the default. Until you change the default, that is the database as it is, an approximate location at the fourth of the five sizes. The box is ticked when the page opens only if the control's value differs from the default. Unticking it puts the default back, even if you had chosen the exact location. The closed section **What this copy holds** is there either way.
 
 * **No location** (under it: "Left out of this copy; this device's database still stores about 1 km, or 0.6 mi."): each place's latitude and longitude are left out. The `lat`, `lon`, and `location_precision` columns of the `deployment` table are empty in every row. Each place's id and time zone stay. The file is named `<hostname>_<time>_tmdb-no-locations.tar.gz` and holds `tmdb-no-locations.sqlite`.
 * **An approximate location**: the database as it is, with the table of areas described under [What the copy adds](#what-the-copy-adds): an area for each place that the device has been at and that has a location. Choose the size of the area under **Area size**. The file is named `<hostname>_<time>_tmdb-approximate-locations.tar.gz` and holds `tmdb-approximate-locations.sqlite`.
@@ -143,24 +143,51 @@ A [correction](location.md#correct-a-wrong-location-or-heading) shows in the cop
 
 The database on the device is unchanged: it never holds either table or view, and the **Download the database** button on the Data export page still saves rounded locations only. The device removes its working copy when the download ends, and a copy that leaves a location out holds no trace of it in the file's free space. The file you saved with an exact location says where the device was, so give it only to people who should know. The `survey_exact_location` table holds what the [`exact_location`](../data-and-payloads/data-overview.md#the-location-in-a-database-copy) attribute holds when the server receives the exact location, and `survey_approximate_location` holds what the `approximate_location` attribute holds for an area.
 
+## Who can see where this device is
+
+The table under the download has one row for each receiver of the device's location, with what that receiver gets:
+
+* **By default** is the [default](#the-default), with a **Change** button for an administrator.
+* **A copy you download** says "The same as the default; chosen again at each download", because the download's control starts at the default each time the page opens and the choice is never saved.
+* **Traffic Monitor's server**, **Your own server**, or **A server** (when none is chosen) says what the server receives:
+    * With sharing off, it says "Not sharing".
+    * With a location chosen for the server, it says the choice, and adds ", the same as the default" when the two are the same choice. When the server's area and the default's are different sizes and the page has no width to show for the server's, it says "An approximate location, a smaller area than the default" or "An approximate location, a larger area than the default". A person who isn't an administrator never sees the widths, and nobody does before a place has a location.
+    * With sharing on and no location chosen for the server, it says "The location as the database stores it; not chosen yet".
+    * For an exact choice on a server reached over http, it says "The location as the database stores it; the exact location goes over https only", because the exact location is sent over https only.
+* **The public map** says "Not live yet" until a release opens the map, and then "Shown" or "Not shown".
+
+Under the table, the page says "A later change doesn't take back what was already sent." The table only reports. Each choice is made where it applies: the download, the form in the section below, and the default's dialog.
+
+### The default
+
+The default is the location the device offers first, wherever a location leaves it. It is one setting for the whole device. It is **No location** or **An approximate location** of one of the five sizes. It is never the exact location: you choose the exact location where it applies, for a download or a server, and nowhere else. It starts as an approximate location at the fourth size, which is the location as the database stores it.
+
+To change it, an administrator chooses **Change** in the table's first row. The dialog **Default location** holds the same choices as the download, without the exact one, and says "A download and a newly chosen server start here. Changing it doesn't change what a server receives now." and "The exact location is never a default: you choose it where it applies."
+
+The default is used in two places. The download's control starts at it whenever the page opens. The server's control in the form starts at it when no location is chosen for the server, such as a new server or an upload turned on again, and goes back to it when you change the server on the form. Nothing else reads it.
+
+Changing the default changes nothing that was already chosen. A server that has a location chosen keeps it, and a server whose choice was the same as the default shows its own choice, without "the same as the default", once the default is different. A device with sharing on and no location chosen for the server keeps sending the location as the database stores it until an administrator saves the form, whatever the default is. While that is so, the form says: "Not chosen yet. Until you save, the server receives the location as the database stores it." A default of **No location** therefore doesn't take the location out of what the server receives: choose No location for the server on the form and save.
+
+A choice coarser than the database's own size, such as No location, isn't kept when the upload is turned off and on again: the server's control comes back at the default. To keep No location when sharing is turned off and on again, make No location the default.
+
 ## Choose the server
 
 | Server | What differs |
 |---|---|
-| **Traffic Monitor's server** | The default. Before you turn sharing on, or add a choice to it, you read the notice that says what is done with the data. The public map choice is offered only for this server. |
+| **Traffic Monitor's server** | Already chosen on a device that has no server yet. Before you turn sharing on, or add a choice to it, you read the notice that says what is done with the data. The public map choice is offered only for this server. |
 | **Your own ThingsBoard server** | You give its host, its protocol (`https` or `http`), and, if it isn't on the standard port, its port. The notice and the public map don't apply to it. Once data leaves the device, it's your responsibility to make that server honour the choices you make on this page. |
 
-Changing the server starts its choices again: the location the server receives goes back to the default, an approximate location at the database's own size, and the public map is turned off. Each choice is given for one server, so make them again for the new one. When the server in use has a location choice or the map on, the page asks first: "Changing the server starts its choices again: what it receives goes back to the default, and the public map is turned off." Changing back to the old server doesn't bring its choices back.
+Changing the server starts its choices again: the location the server receives goes back to the [default](#the-default), and the public map is turned off. Each choice is given for one server, so make them again for the new one. When the server in use has a location choice or the map on, the page asks first: "Changing the server starts its choices again: what it receives goes back to the default, and the public map is turned off." Changing back to the old server doesn't bring its choices back.
 
 ## Set the access token
 
-The server gives each device an access token. Enter it in **Access token** and choose **Save token**. The page says whether a token is set and its last four characters, and never shows it back. A token takes letters, digits, and `. _ ~ -`, and is up to 256 characters long.
+The server gives each device an access token. Open the section **Sharing with a server**, enter the token in **Access token**, and choose **Save token**. The page says "Set." or "Not set." and nothing else about the token: it never shows any part of it back, not even its last characters. A token takes letters, digits, and `. _ ~ -`, and is up to 256 characters long.
 
 Saving the token restarts Node-RED, which takes about thirty seconds. The device counts nothing while it restarts. **Share data** can't be ticked until a token is set.
 
 ## Choose what the device shares
 
-Under **What this device shares** are two boxes, **Share data** and **Show this device on the public map**, and, between them, a control headed **Location the server receives**. Each box starts off, is ticked on its own, and is turned off in the same place: untick it and choose **Save**. **See an example** under a box shows what is sent, with made-up values. The location is one choice for the device, for the server in use, and it never starts at the exact location.
+The form is in the section **Sharing with a server**. Open it by choosing its header, or by following the Status page's link to the token. The section stays open while you work in it and while the page reads the device's answer again after a save. Under **What this device shares** are two boxes, **Share data** and **Show this device on the public map**, and, between them, a control headed **Location the server receives**. Each box starts off, is ticked on its own, and is turned off in the same place: untick it and choose **Save**. **See an example** under a box shows what is sent, with made-up values. The location is one choice for the device, for the server in use, and it never starts at the exact location.
 
 | Choice | What it sends | What it doesn't send |
 |---|---|---|
@@ -174,7 +201,9 @@ For Traffic Monitor's server, the page requires you to read the notice, and to t
 
 ### Choose the location the server receives
 
-The control has the same three choices as the [download](#choose-the-location-in-the-copy), and shows the same widths. It starts at the choice in force for the server, and, with none, at **An approximate location** at the fourth size, which is what the device sends without any choice. Turning **Share data** off, or changing the server, puts it back there. While **Share data** is off, the control is off, with "Turn on Share data first." Under it, when a choice is in force, the page says when: "Chosen 3 minutes ago."
+The control has the same three choices as the [download](#choose-the-location-in-the-copy), and shows the same widths. It starts at the choice in force for the server, and, with none, at the [default](#the-default). When the control's value is the default, it shows a line such as "An approximate location, 0.8 mi (1.4 km), the same as the default" and hides the choices until you tick **Different for this server**. The box is ticked at the start only when the value differs from the default. Turning **Share data** off, or changing the server, puts the control back at the default. While **Share data** is off, the control is off, with "Turn on Share data first." Under it, when a choice is in force, the page says when: "Chosen 3 minutes ago."
+
+With the upload on and no choice in force, the form says "Not chosen yet. Until you save, the server receives the location as the database stores it." The note is hidden while the form's own **Share data** box is unticked.
 
 * **No location** (under it: "Sent without coordinates; this device's database still stores about 1 km, or 0.6 mi."): the latitude, longitude, and location precision of every deployment row are sent empty, and nothing else says where the device is.
 * **An approximate location**: choose the size of the area under **Area size**. The server receives an area of that size for the place in use, and under the sizes the page says: "The server receives an area this size for the place in use. The device is somewhere in it, and can be near its edge. Widths are for this device's latitude." The area is the circle that holds the square the place is in, described under [Area size](#area-size).
@@ -224,7 +253,7 @@ Turning a choice off stops the device sending. What the server already received 
 
 ## Check that the server gets the data
 
-The **Server status** line on the Sharing page, and the **Sharing server** check in the Apps group of the [Status page](device-health.md#the-status-page), say how the server last answered. The device checks again after a save while it waits for the first upload. The control app never contacts the server itself: Node-RED records how each upload went.
+The server's status, which is the middle part of the header of **Sharing with a server**, and the **Sharing server** check in the Apps group of the [Status page](device-health.md#the-status-page), say how the server last answered. The device checks again after a save while it waits for the first upload. The control app never contacts the server itself: Node-RED records how each upload went.
 
 | Status | Meaning and what to do |
 |---|---|

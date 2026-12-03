@@ -510,7 +510,7 @@ def test_set_and_remove_the_thingsboard_token_from_the_control_app(host, address
         states = entered_secret_states(host, codedir, [TOKEN], {TOKEN: TOKEN_PLACEHOLDER})
         assert (states[f"secret {TOKEN}"], states[line]) == ("equal", "equal"), (
             f"after Save, (the file against the placeholder, the env line against the file): {states}")
-        assert token_state(address, cookie) == (True, TOKEN_PLACEHOLDER[-4:]), f"GET {API}/secrets after Save"
+        assert token_state(address, cookie) == (True, None), f"GET {API}/secrets after Save"
         set_token(host, address, cookie, "")
         removed = True
         states = entered_secret_states(host, codedir, [TOKEN], {TOKEN: ""})

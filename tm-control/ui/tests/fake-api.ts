@@ -436,6 +436,7 @@ export const SHARING_STATE: SharingState = {
   writable: true,
   server: { state: 'off', at: null },
   download: null,
+  default: { location: 'approximate', size: 8 },
 }
 
 export function sharingState(changes: Partial<SharingState> = {}): SharingState {
@@ -497,7 +498,7 @@ export const SHARING_ON: SharingState = sharingState({
   enabled: true,
   target: 'maintainer',
   host: 'tb.example.invalid',
-  token: { ...SHARING_STATE.token!, set: true, ends_with: '0001' },
+  token: { ...SHARING_STATE.token!, set: true },
   share_data: { granted: true, at: '2026-11-01T12:00:00+00:00', notice_version: '1' },
   notice_current: true,
   server: { state: 'waiting', at: null },

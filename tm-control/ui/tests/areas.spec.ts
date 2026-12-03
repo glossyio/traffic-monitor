@@ -1,6 +1,7 @@
 // The words for an area's width and for how many homes fit in it, as the location choice shows them.
 import { describe, expect, it } from 'vitest'
-import { areaWords, exactness, homesInside, homesWords, type Choice } from '../src/components/areas'
+import type { components } from '../src/api/schema'
+import { areaWords, choiceWords, exactness, homesInside, homesWords, type Choice } from '../src/components/areas'
 
 // The five widths at the docs' example latitude, in whole metres
 const WIDTHS = [170, 340, 680, 1360, 5438]
@@ -52,5 +53,30 @@ describe('exactness', () => {
   it('ignores the size kept beside a choice that has none', () => {
     expect(exactness(at('none', 1))).toBe(exactness(at('none', 32)))
     expect(exactness(at('exact', 1))).toBe(exactness(at('exact', 32)))
+  })
+})
+
+describe('choiceWords', () => {
+  const areas: components['schemas']['AreaSize'][] = [
+    { size: 4, across_m: 680 },
+    { size: 8, across_m: 1360 },
+  ]
+
+  it('says no location, whatever size is kept beside it', () => {
+    expect(choiceWords({ location: 'none', size: 4 }, areas, 'ft')).toBe('No location')
+  })
+
+  it('says an approximate location with its width, in the remembered unit first', () => {
+    expect(choiceWords({ location: 'approximate', size: 4 }, areas, 'ft')).toBe('An approximate location, 0.42 mi (680 m)')
+    expect(choiceWords({ location: 'approximate', size: 4 }, areas, 'm')).toBe('An approximate location, 680 m (0.42 mi)')
+  })
+
+  it('leaves the width out when there is none for the size', () => {
+    expect(choiceWords({ location: 'approximate', size: 4 }, [], 'ft')).toBe('An approximate location')
+    expect(choiceWords({ location: 'approximate', size: 1 }, areas, 'ft')).toBe('An approximate location')
+  })
+
+  it('says the exact location', () => {
+    expect(choiceWords({ location: 'exact', size: 8 }, areas, 'ft')).toBe('The exact location')
   })
 })

@@ -2,19 +2,26 @@
   The sharing form, for admins: which server the device uploads to, its access token, what the device shares (Share
   data and the public map, each its own box, none ticked until the person ticks it; and the location the server
   receives, one `LocationChoice`), the notice, and Save (PUT /sharing). `state` is what GET /sharing says; the form
-  copies it into its own fields and starts again from it whenever the saved choices change (not when only the token's
-  state or the server's answer does, so typing isn't lost). Emits `saved` with the state the API answers a save with,
-  and `reload` when the page should read /sharing again (the token changed, or config.yml changed under a save). With
-  `firstRun`, the button reads "Save and finish": the first-run steps reuse this form.
+  copies it into its own fields and starts again from it whenever the saved choices or the default change (not when
+  only the token's state or the server's answer does, so typing isn't lost). Emits `saved` with the state the API
+  answers a save with, and `reload` when the page should read /sharing again (the token changed, or config.yml
+  changed under a save). With `firstRun`, the button reads "Save and finish": the first-run steps reuse this form.
+  On the Sharing page the form is the content of the closed section "Sharing with a server", and mounts when it is
+  first opened.
   The location is one choice for the device, for the server in use. It starts at the choice in force, or, with none,
-  at an approximate location of size 8 (the database's own rounding), and never at the exact location: turning Share
-  data off, or changing the server, puts it back there. It is off while Share data is off, and its exact choice is off
-  for an own server over http. The notice is needed when a save turns Share data on or the map on or chooses a more
-  exact level than the one in force, and only while the notice has changed since it was read (or Share data is being
-  turned on); a save that keeps or coarsens never needs it. The control's closed section, "What is sent", asks
-  GET /sharing/preview when it is opened and whenever the choice changes while it is open, and shows what the upload
-  would carry of the location for the choice on the form, from this device's stored rows. A failed read is shown in
-  the section and the rest of the form works. The widths are `state.download.areas`, which only an admin gets.
+  at the device's default (`state.default`, never the exact location): turning Share data off, or changing the
+  server, puts it back there. The control shows its value as a line with a box, "Different for this server"; the
+  choices show when the box is ticked, which is decided when the control appears (so it gets a new `:key` whenever
+  the form starts over or the start value is set again). With the upload on and no choice in force the form says so,
+  while its own Share data box is ticked: the server then receives the location as the database stores it (an
+  approximate location of size 8), which is also the level the notice rule measures a choice against, whatever the
+  default is. The control is off while Share data is off, and its exact choice is off for an own server over http.
+  The notice is needed when a save turns Share data on or the map on or chooses a more exact level than the one in
+  force, and only while the notice has changed since it was read (or Share data is being turned on); a save that
+  keeps or coarsens never needs it. The control's closed section, "What is sent", asks GET /sharing/preview when it
+  is opened and whenever the choice changes while it is open, and shows what the upload would carry of the location
+  for the choice on the form, from this device's stored rows. A failed read is shown in the section and the rest of
+  the form works. The widths are `state.download.areas`, which only an admin gets.
 -->
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
@@ -40,13 +47,15 @@ const props = defineProps<{ state: SharingState; firstRun?: boolean }>()
 const emit = defineEmits<{ saved: [state: SharingState]; reload: [] }>()
 
 const NOT_ON: ConsentOut = { granted: false, at: null, notice_version: null }
-// What the server receives when nothing is chosen: the database's own rounding, as an approximate location of size 8
-const DEFAULT_CHOICE: Choice = { location: 'approximate', size: 8 }
-// The choice in force for the server, or the default when none is (or the upload is off)
+// What the server receives when nothing is chosen: the database's own rounding, as an approximate location of size 8.
+// This is the level the notice rule measures against; the device's default is only where the control starts.
+const DATABASE_CHOICE: Choice = { location: 'approximate', size: 8 }
+const kept = (state: SharingState) => state.enabled && state.location.recorded
+// The choice in force for the server, or the database's level when none is (or the upload is off)
 const choiceOf = (state: SharingState): Choice =>
-  state.enabled && state.location.recorded
-    ? { location: state.location.location, size: state.location.size }
-    : { ...DEFAULT_CHOICE }
+  kept(state) ? { location: state.location.location, size: state.location.size } : { ...DATABASE_CHOICE }
+// Where the control starts: the choice in force, or the device's default when none is
+const startOf = (state: SharingState): Choice => (kept(state) ? choiceOf(state) : { ...state.default })
 const normalize = (host: string | null) => (host ?? '').trim().toLowerCase()
 
 // The form's own fields. They start as the saved state and change as the person edits.
@@ -55,9 +64,16 @@ const host = ref('')
 const protocol = ref<'https' | 'http'>('https')
 const port = ref('')
 const shareData = ref(false)
-const choice = ref<Choice>({ ...DEFAULT_CHOICE })
+const choice = ref<Choice>({ ...DATABASE_CHOICE })
+// A new value makes the control decide again whether its box is ticked: bumped whenever the start value is set again
+const controlKey = ref(0)
 const publicMap = ref(false)
 const noticeRead = ref(false)
+
+function startOver(start: Choice) {
+  choice.value = start
+  controlKey.value += 1
+}
 
 function load(state: SharingState) {
   target.value = state.target ?? 'maintainer'
@@ -65,7 +81,7 @@ function load(state: SharingState) {
   protocol.value = state.protocol
   port.value = state.port === null ? '' : String(state.port)
   shareData.value = state.enabled
-  choice.value = choiceOf(state)
+  startOver(startOf(state))
   publicMap.value = state.enabled && state.public_map.granted
   noticeRead.value = false
 }
@@ -74,7 +90,18 @@ load(props.state)
 // Starts the fields again when the saved choices change, and only then
 const saved = computed(() => {
   const { enabled, target, host, protocol, port, share_data, location, public_map, notice_version } = props.state
-  return JSON.stringify([enabled, target, host, protocol, port, share_data, location, public_map, notice_version])
+  return JSON.stringify([
+    enabled,
+    target,
+    host,
+    protocol,
+    port,
+    share_data,
+    location,
+    public_map,
+    notice_version,
+    props.state.default,
+  ])
 })
 watch(saved, () => load(props.state))
 
@@ -87,14 +114,14 @@ const serverChanged = computed(() => {
 const recorded = (consent: ConsentOut) => (serverChanged.value ? NOT_ON : consent)
 // The choice in force for the server in use: none while the server is being changed, the choices having been made
 // for the old one
-const inForce = computed<Choice>(() => (serverChanged.value ? { ...DEFAULT_CHOICE } : choiceOf(props.state)))
+const inForce = computed<Choice>(() => (serverChanged.value ? { ...DATABASE_CHOICE } : choiceOf(props.state)))
 // When the choice in force was made, for "Chosen ... ago." Not while the server is being changed.
 const chosenAt = computed(() => {
   const { recorded: kept, at } = props.state.location
   return props.state.enabled && kept && at && !serverChanged.value ? at : null
 })
 watch(serverChanged, (changed) => {
-  choice.value = changed ? { ...DEFAULT_CHOICE } : choiceOf(props.state)
+  startOver(changed ? { ...props.state.default } : startOf(props.state))
   publicMap.value = !changed && props.state.enabled && props.state.public_map.granted
 })
 
@@ -109,11 +136,11 @@ const mapReason = computed(() => {
   if (!props.state.public_map_live) return 'Not live yet.'
   return shareData.value ? '' : 'Turn on Share data first.'
 })
-// What the other choices need ends with them: no Share data, no map, and the location goes back to the default
+// What the other choices need ends with them: no Share data, no map, and the location goes back to the device's default
 watch(shareData, (on) => {
   if (on) return
   publicMap.value = false
-  choice.value = { ...DEFAULT_CHOICE }
+  startOver({ ...props.state.default })
 })
 
 // The notice (the maintainer's server only). It is needed when the save adds something to what is shared: Share data
@@ -157,11 +184,9 @@ async function toggleNotice() {
   }
 }
 
-const tokenLine = computed(() => {
-  const token = props.state.token
-  if (!token?.set) return 'Not set.'
-  return token.ends_with ? `Set, ending in ${token.ends_with}.` : 'Set.'
-})
+// No part of the token is drawn, whatever the answer carries
+const tokenLine = computed(() => (props.state.token?.set ? 'Set.' : 'Not set.'))
+const tokenShown = computed(() => (props.state.token ? { ...props.state.token, ends_with: null } : null))
 
 // A port is a whole number from 1 to 65535, or empty
 const portNumber = computed(() => (port.value.trim() === '' ? null : Number(port.value.trim())))
@@ -197,6 +222,12 @@ const NONE_NOTE = "Sent without coordinates; this device's database still stores
 const AREA_NOTE =
   "The server receives an area this size for the place in use. The device is somewhere in it, and can be near its edge. Widths are for this device's latitude."
 const NO_AREA = 'No place this device has been at has a location yet, so no area is sent.'
+const NOT_CHOSEN = 'Not chosen yet. Until you save, the server receives the location as the database stores it.'
+// The upload is on and no choice is in force for the server, which is not being changed on the form. Not while the
+// form's own Share data box is unticked: the note says what happens "until you save", and that save stops the upload.
+const notChosen = computed(
+  () => props.state.enabled && !props.state.location.recorded && !serverChanged.value && shareData.value,
+)
 const NO_PLACE = 'Nothing is sent until the place in use has a location.'
 const ROUNDED = "This place's location rounded to about 1 km (0.6 mi)"
 const detailsOpen = ref(false)
@@ -322,8 +353,8 @@ async function save() {
         The server gives each device a token. Saving it restarts Node-RED, which takes about thirty seconds.
       </p>
       <!-- The token has a Save of its own, apart from the form's: its name and the border keep the two apart -->
-      <v-sheet v-if="state.token" border rounded="lg" color="surface" class="pa-4">
-        <EnteredSecret :secret="state.token" hide-title save-text="Save token" @changed="emit('reload')" />
+      <v-sheet v-if="tokenShown" border rounded="lg" color="surface" class="pa-4">
+        <EnteredSecret :secret="tokenShown" hide-title save-text="Save token" @changed="emit('reload')" />
       </v-sheet>
     </section>
 
@@ -341,7 +372,9 @@ async function save() {
       <div data-part="server-location" class="mt-6">
         <h3 class="text-subtitle-1 font-weight-medium mb-1">Location the server receives</h3>
         <p v-if="locationReason" class="text-body-1 font-weight-medium mb-1">{{ locationReason }}</p>
+        <p v-if="notChosen" class="text-body-1 mb-2">{{ NOT_CHOSEN }}</p>
         <LocationChoice
+          :key="controlKey"
           v-model="choice"
           v-model:details-open="detailsOpen"
           label="Location the server receives"
@@ -352,6 +385,8 @@ async function save() {
           :no-sizes-note="state.download ? NO_AREA : undefined"
           :exact-off="exactOff"
           details-title="What is sent"
+          :default-choice="state.default"
+          different-label="Different for this server"
           :disabled="!!locationReason"
         >
           <v-progress-linear v-if="reading" indeterminate color="primary" aria-label="Reading what is sent" />

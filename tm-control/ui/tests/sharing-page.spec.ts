@@ -1,5 +1,5 @@
 // The Sharing page: what this device shares and with which server, for everyone, and the form for admins.
-import type { VueWrapper } from '@vue/test-utils'
+import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ADMIN,
@@ -12,7 +12,7 @@ import {
   signedIn,
   type SharingState,
 } from './fake-api'
-import { click, field, mountApp } from './mount'
+import { click, clickInDialog, field, mountApp } from './mount'
 
 const SHARING = 'GET /api/v1/sharing'
 const SAVE = 'PUT /api/v1/sharing'
@@ -28,11 +28,20 @@ function menu(wrapper: VueWrapper) {
 // What a viewer is sent: no token, and the host only because it is the maintainer's
 const FOR_VIEWER: SharingState = { ...SHARING_ON, token: null, writable: false }
 
-// The summary card's value for a label
-function fact(wrapper: VueWrapper, label: string) {
-  const labelBox = wrapper.findAll('.v-card .text-body-2').find((d) => d.text() === label)
-  expect(labelBox, `a summary line "${label}"`).toBeDefined()
-  return labelBox!.element.nextElementSibling?.textContent?.trim()
+// The section "Sharing with a server": its header line (closed or open, or plain text for a viewer), and opening it
+const SECTION = '[data-part="server-section"]'
+const line = (wrapper: VueWrapper) => wrapper.get('[data-part="server-line"]').text()
+async function openSection(wrapper: VueWrapper) {
+  const title = wrapper.get(`${SECTION} .v-expansion-panel-title`)
+  if (title.attributes('aria-expanded') !== 'true') await title.trigger('click')
+  await flushPromises()
+}
+const isOpen = (wrapper: VueWrapper) => wrapper.get(`${SECTION} .v-expansion-panel-title`).attributes('aria-expanded') === 'true'
+// The table's value beside a label
+function row(wrapper: VueWrapper, label: string) {
+  const box = wrapper.findAll('[data-row] > .text-body-2').find((d) => d.text() === label)
+  expect(box, `a table row "${label}"`).toBeDefined()
+  return box!.element.nextElementSibling?.textContent?.trim()
 }
 
 describe('the Sharing page', () => {
@@ -53,66 +62,71 @@ describe('the Sharing page', () => {
     const admin = await mountApp('/sharing')
     expect(menu(admin.wrapper)).toContain('Sharing')
     expect(admin.wrapper.text()).not.toContain('An administrator chooses')
+    await openSection(admin.wrapper)
     field(admin.wrapper, 'Share data')
   })
 
-  describe('shows what is shared in the summary', () => {
-    const LOCATION = { recorded: true, at: '2026-11-02T12:00:00+00:00', notice_version: '1' }
-    const summary = async (changes: Partial<SharingState>, as = VIEWER) => {
-      signedIn(as, { [SHARING]: { ...FOR_VIEWER, ...changes } })
+  it('shows the table in place of the saved settings', async () => {
+    signedIn(ADMIN, { [SHARING]: { ...SHARING_ON, download: DOWNLOAD_FACTS } })
+    const { wrapper } = await mountApp('/sharing')
+    const titles = wrapper.findAll('h2').map((h) => h.text())
+    expect(titles).not.toContain('Saved settings')
+    expect(titles.slice(0, 2)).toEqual(['Download your data', 'Who can see where this device is'])
+    expect(titles[2]).toMatch(/^Sharing with a server/)
+    expect(row(wrapper, 'By default')).toBe('An approximate location, 0.8 mi (1.4 km)')
+    expect(row(wrapper, "Traffic Monitor's server")).toBe('The location as the database stores it; not chosen yet')
+    expect(wrapper.findAll('button').some((b) => b.text() === 'Change')).toBe(true)
+  })
+
+  it("keeps the server's section closed until it is opened", async () => {
+    signedIn(ADMIN, { [SHARING]: SHARING_ON })
+    const { wrapper } = await mountApp('/sharing')
+    expect(isOpen(wrapper)).toBe(false)
+    expect(wrapper.findAll('input[type="checkbox"]').length).toBe(0) // nothing of the form is on the page
+    expect(wrapper.findAll('button').some((b) => b.text() === 'Save')).toBe(false)
+    await openSection(wrapper)
+    expect(isOpen(wrapper)).toBe(true)
+    field(wrapper, 'Share data')
+    expect(wrapper.text()).toContain('Access token')
+    expect(wrapper.text()).toContain('The notice')
+    expect(wrapper.findAll('button').some((b) => b.text() === 'Save')).toBe(true)
+  })
+
+  it('shows one "Set." line in the token section', async () => {
+    signedIn(ADMIN, { [SHARING]: SHARING_ON })
+    const { wrapper } = await mountApp('/sharing')
+    await openSection(wrapper)
+    expect(wrapper.get('#token').text().match(/Set\./g)).toHaveLength(1)
+  })
+
+  describe('says the server, how it last answered, and whether data is shared, while closed', () => {
+    it('for a server that answered', async () => {
+      const at = new Date(Date.now() - 240_000).toISOString()
+      signedIn(ADMIN, { [SHARING]: { ...SHARING_ON, server: { state: 'ok', at } } })
       const { wrapper } = await mountApp('/sharing')
-      const facts = {
-        sharing: fact(wrapper, 'Sharing'),
-        sent: changes.enabled === false ? undefined : fact(wrapper, 'Location sent'),
-      }
-      wrapper.unmount()
-      return facts
-    }
-
-    it('says Off, with no location line, when the upload is off', async () => {
-      expect(await summary({ enabled: false })).toEqual({ sharing: 'Off', sent: undefined })
+      expect(line(wrapper)).toBe("Traffic Monitor's server \u00b7 Accepted an upload 4 minutes ago \u00b7 Sharing data")
     })
 
-    it('says None for no location', async () => {
-      expect(await summary({ location: { ...LOCATION, location: 'none', size: 8 } })).toEqual({
-        sharing: 'Data',
-        sent: 'None',
-      })
+    it('for an own server that is not shared with', async () => {
+      signedIn(ADMIN, { [SHARING]: { ...SHARING_ON, target: 'own', enabled: false, server: { state: 'off', at: null } } })
+      expect(line((await mountApp('/sharing')).wrapper)).toBe('Your own server \u00b7 Off \u00b7 Not sharing')
     })
 
-    it('says Approximate with the width for an admin, who has the widths', async () => {
-      const facts = await summary(
-        { location: { ...LOCATION, location: 'approximate', size: 4 }, download: DOWNLOAD_FACTS },
-        ADMIN,
-      )
-      expect(facts).toEqual({ sharing: 'Data', sent: 'Approximate, 0.42 mi (680 m)' })
-    })
-
-    it('says Approximate alone when there is no width to show', async () => {
-      expect((await summary({ location: { ...LOCATION, location: 'approximate', size: 4 } })).sent).toBe('Approximate')
-    })
-
-    it('says Exact over https, and Approximate over http, where the exact location is never sent', async () => {
-      const exact = { ...LOCATION, location: 'exact' as const, size: 8 as const }
-      expect(await summary({ location: exact })).toEqual({ sharing: 'Data', sent: 'Exact' })
-      expect((await summary({ location: exact, protocol: 'http' })).sent).toBe('Approximate')
-      expect((await summary({ location: exact, protocol: 'http', download: DOWNLOAD_FACTS }, ADMIN)).sent).toBe(
-        'Approximate',
-      )
+    it('for a device that was never asked', async () => {
+      signedIn(ADMIN, { [SHARING]: sharingState() })
+      expect(line((await mountApp('/sharing')).wrapper)).toBe('No server chosen \u00b7 Off \u00b7 Not sharing')
     })
   })
 
-  it('names the server in the summary', async () => {
-    signedIn(VIEWER, { [SHARING]: { ...FOR_VIEWER, target: 'own', host: null } })
-    expect(fact((await mountApp('/sharing')).wrapper, 'Server')).toBe('Your own server')
-  })
-
-  it('shows a device that was never asked as off, with no server chosen', async () => {
-    signedIn(VIEWER, { [SHARING]: { ...sharingState(), token: null, writable: false } })
-    const wrapper = (await mountApp('/sharing')).wrapper
-    expect(fact(wrapper, 'Sharing')).toBe('Off')
-    expect(fact(wrapper, 'Server')).toBe('Not chosen')
-    expect(fact(wrapper, 'Server status')).toBe('Off')
+  it('shows a viewer the header as plain text, and no form', async () => {
+    signedIn(VIEWER, { [SHARING]: FOR_VIEWER })
+    const { wrapper } = await mountApp('/sharing')
+    expect(wrapper.find(`${SECTION} .v-expansion-panel-title`).exists()).toBe(false)
+    expect(wrapper.get(SECTION).find('h2').text()).toBe('Sharing with a server')
+    expect(line(wrapper)).toContain("Traffic Monitor's server")
+    expect(wrapper.get(SECTION).text()).toContain('An administrator chooses what this device shares.')
+    expect(wrapper.findAll('button').some((b) => b.text() === 'Change')).toBe(false)
+    expect(row(wrapper, 'By default')).toBe('An approximate location')
   })
 
   it('asks for a review and clears it', async () => {
@@ -131,12 +145,9 @@ describe('the Sharing page', () => {
     expect(wrapper.text()).not.toContain(REVIEW_TEXT)
   })
 
-  it('shows an admin the download card above the saved settings', async () => {
+  it('shows an admin the download card first', async () => {
     signedIn(ADMIN, { [SHARING]: { ...SHARING_ON, download: DOWNLOAD_FACTS } })
     const { wrapper } = await mountApp('/sharing')
-    const titles = wrapper.findAll('h2').map((h) => h.text())
-    expect(titles.indexOf('Download your data')).toBe(0)
-    expect(titles.indexOf('Saved settings')).toBe(1)
     expect(wrapper.text()).toContain('Location in this copy')
     expect(wrapper.text()).not.toContain("Include each place's exact location")
   })
@@ -158,11 +169,137 @@ describe('the Sharing page', () => {
       },
     })
     const { wrapper } = await mountApp('/sharing')
+    await field(wrapper, 'Different for this copy').setValue(true)
     await wrapper.get('[data-size="2"]').trigger('click')
     await click(wrapper, "I've reviewed this")
     expect(wrapper.text()).not.toContain(REVIEW_TEXT) // the state was read again
     expect(wrapper.get('[data-size="2"]').attributes('aria-pressed')).toBe('true')
     expect(wrapper.get('[data-size="8"]').attributes('aria-pressed')).toBe('false')
+  })
+
+  it("starts the card at the device's default", async () => {
+    signedIn(ADMIN, { [SHARING]: { ...SHARING_ON, download: DOWNLOAD_FACTS, default: { location: 'none', size: 8 } } })
+    const { wrapper } = await mountApp('/sharing')
+    const card = wrapper.findAll('.v-card').find((c) => c.find('h2').text() === 'Download your data')!
+    expect(card.text()).toContain('No location, the same as the default')
+    expect(card.find('[role="radiogroup"]').exists()).toBe(false)
+  })
+
+  it('stays open while the page reads the state again', async () => {
+    let reviewed = false
+    signedIn(ADMIN, {
+      [SHARING]: () => json(200, { ...SHARING_ON, review_needed: !reviewed }),
+      [REVIEWED]: () => {
+        reviewed = true
+        return json(204, null)
+      },
+    })
+    const { wrapper } = await mountApp('/sharing')
+    await openSection(wrapper)
+    await field(wrapper, 'Show this device on the public map').setValue(false) // an edit that isn't lost
+    await click(wrapper, "I've reviewed this")
+    expect(wrapper.text()).not.toContain(REVIEW_TEXT) // the state was read again
+    expect(isOpen(wrapper)).toBe(true)
+    field(wrapper, 'Share data')
+  })
+
+  it('stays open after a save', async () => {
+    signedIn(ADMIN, { [SHARING]: SHARING_ON, [SAVE]: json(200, SHARING_ON) })
+    const { wrapper } = await mountApp('/sharing')
+    await openSection(wrapper)
+    await click(wrapper, 'Save')
+    expect(wrapper.text()).toContain('Saved.')
+    expect(isOpen(wrapper)).toBe(true)
+  })
+
+  it('stays closed after the page reads the state again, when the admin left it closed', async () => {
+    let reviewed = false
+    signedIn(ADMIN, {
+      [SHARING]: () => json(200, { ...SHARING_ON, review_needed: !reviewed }),
+      [REVIEWED]: () => {
+        reviewed = true
+        return json(204, null)
+      },
+    })
+    const { wrapper } = await mountApp('/sharing')
+    await click(wrapper, "I've reviewed this")
+    expect(isOpen(wrapper)).toBe(false)
+  })
+
+  describe('opened at #token', () => {
+    afterEach(() => Reflect.deleteProperty(Element.prototype, 'scrollIntoView'))
+
+    it('opens the section and scrolls to the token', async () => {
+      const scrolled = vi.fn()
+      Element.prototype.scrollIntoView = scrolled
+      signedIn(ADMIN, { [SHARING]: SHARING_ON })
+      const { wrapper } = await mountApp('/sharing#token')
+      expect(isOpen(wrapper)).toBe(true)
+      await vi.waitFor(() => expect(scrolled).toHaveBeenCalledTimes(1), { timeout: 2000 }) // after the panel has grown
+      expect((scrolled.mock.instances[0] as Element).id).toBe('token')
+    })
+
+    it('leaves the section closed with no hash', async () => {
+      const scrolled = vi.fn()
+      Element.prototype.scrollIntoView = scrolled
+      signedIn(ADMIN, { [SHARING]: SHARING_ON })
+      const { wrapper } = await mountApp('/sharing')
+      expect(isOpen(wrapper)).toBe(false)
+      expect(scrolled).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('the default', () => {
+    it('shows the new default after it is changed, and the card that follows it', async () => {
+      const none = { ...SHARING_ON, download: DOWNLOAD_FACTS, default: { location: 'none' as const, size: 8 as const } }
+      const api = signedIn(ADMIN, {
+        [SHARING]: { ...SHARING_ON, download: DOWNLOAD_FACTS },
+        'PUT /api/v1/sharing/default': json(200, none),
+      })
+      const { wrapper } = await mountApp('/sharing')
+      const card = () => wrapper.findAll('.v-card').find((c) => c.find('h2').text() === 'Download your data')!
+      expect(row(wrapper, 'By default')).toBe('An approximate location, 0.8 mi (1.4 km)')
+      expect(card().text()).toContain('the same as the default')
+      await click(wrapper, 'Change')
+      const input = document.getElementById(
+        [...document.querySelectorAll('.v-dialog label')].find((l) => l.textContent === 'No location')!.getAttribute('for')!,
+      ) as HTMLInputElement
+      input.checked = true
+      input.dispatchEvent(new Event('input'))
+      input.dispatchEvent(new Event('change'))
+      await clickInDialog('Save')
+      expect(api.sent.some((r) => r.method === 'PUT' && r.path === '/api/v1/sharing/default')).toBe(true)
+      expect(row(wrapper, 'By default')).toBe('No location')
+      expect(card().text()).toContain('No location, the same as the default') // the unticked box follows
+      expect(document.querySelector('.v-overlay--active')).toBeNull() // the dialog closed
+    })
+
+    it.each([
+      ['open', true],
+      ['closed', false],
+    ])('leaves the section %s and starts no checking when it is saved', async (_, opened) => {
+      vi.useFakeTimers()
+      // An upload on and waiting: a save of the form would start checking for the first upload
+      const waiting = { ...SHARING_ON, download: DOWNLOAD_FACTS, server: { state: 'waiting', at: null } }
+      const api = signedIn(ADMIN, {
+        [SHARING]: waiting,
+        'PUT /api/v1/sharing/default': json(200, { ...waiting, default: { location: 'none', size: 8 } }),
+      })
+      const { wrapper } = await mountApp('/sharing')
+      if (opened) await openSection(wrapper)
+      await click(wrapper, 'Change')
+      await clickInDialog('Save')
+      expect(row(wrapper, 'By default')).toBe('No location') // the answer was taken
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(api.sent.filter((r) => r.method === 'GET' && r.path === '/api/v1/sharing')).toHaveLength(1)
+      expect(isOpen(wrapper)).toBe(opened)
+    })
+
+    it('gives a viewer no way to change it', async () => {
+      signedIn(VIEWER, { [SHARING]: FOR_VIEWER })
+      const { wrapper } = await mountApp('/sharing')
+      expect(wrapper.findAll('button').some((b) => b.text() === 'Change')).toBe(false)
+    })
   })
 
   it('shows a viewer the review notice without the button', async () => {
@@ -195,7 +332,7 @@ describe('the Sharing page', () => {
     const at = secondsAgo === null ? null : new Date(Date.now() - secondsAgo * 1000).toISOString()
     signedIn(VIEWER, { [SHARING]: { ...FOR_VIEWER, server: { state, at } } })
     const { wrapper } = await mountApp('/sharing')
-    expect(fact(wrapper, 'Server status')).toBe(words)
+    expect(line(wrapper)).toBe(`Traffic Monitor's server \u00b7 ${words} \u00b7 Sharing data`)
   })
 
   it('checks again after a save until the first upload has an answer', async () => {
@@ -212,12 +349,14 @@ describe('the Sharing page', () => {
     await vi.advanceTimersByTimeAsync(30_000)
     expect(gets()).toBe(1) // nothing was saved, so nothing is checked again
 
+    await openSection(wrapper)
     await click(wrapper, 'Save')
     expect(wrapper.text()).toContain('Saved.')
-    expect(fact(wrapper, 'Server status')).toBe('Waiting for the first upload')
+    expect(line(wrapper)).toContain('Waiting for the first upload')
     await vi.advanceTimersByTimeAsync(5000)
     expect(gets()).toBe(2)
-    expect(fact(wrapper, 'Server status')).toBe('Accepted an upload just now')
+    expect(line(wrapper)).toContain('Accepted an upload just now')
+    expect(isOpen(wrapper)).toBe(true) // the checking never closed the section
     await vi.advanceTimersByTimeAsync(30_000)
     expect(gets()).toBe(2) // an answer came, so the checking stopped
   })
@@ -227,6 +366,7 @@ describe('the Sharing page', () => {
     const waiting = { ...SHARING_ON, server: { state: 'waiting', at: null } }
     const api = signedIn(ADMIN, { [SHARING]: waiting, [SAVE]: json(200, waiting) })
     const { wrapper } = await mountApp('/sharing')
+    await openSection(wrapper)
     await click(wrapper, 'Save')
     await vi.advanceTimersByTimeAsync(120_000)
     const gets = api.sent.filter((r) => r.method === 'GET' && r.path === '/api/v1/sharing').length
@@ -238,6 +378,7 @@ describe('the Sharing page', () => {
     const off = sharingState({ ...SHARING_ON, enabled: false, server: { state: 'off', at: null } })
     const api = signedIn(ADMIN, { [SHARING]: SHARING_ON, [SAVE]: json(200, off) })
     const { wrapper } = await mountApp('/sharing')
+    await openSection(wrapper)
     await field(wrapper, 'Share data').setValue(false)
     await click(wrapper, 'Save')
     await vi.advanceTimersByTimeAsync(30_000)
@@ -249,6 +390,7 @@ describe('the Sharing page', () => {
     const waiting = { ...SHARING_ON, server: { state: 'waiting', at: null } }
     const api = signedIn(ADMIN, { [SHARING]: waiting, [SAVE]: json(200, waiting) })
     const { wrapper } = await mountApp('/sharing')
+    await openSection(wrapper)
     await click(wrapper, 'Save')
     await vi.advanceTimersByTimeAsync(5000)
     const gets = () => api.sent.filter((r) => r.method === 'GET' && r.path === '/api/v1/sharing').length
@@ -267,6 +409,7 @@ describe('the Sharing page', () => {
       [SAVE]: json(200, waiting),
     })
     const { wrapper } = await mountApp('/sharing')
+    await openSection(wrapper)
     await click(wrapper, 'Save')
     await vi.advanceTimersByTimeAsync(5000)
     expect(wrapper.text()).not.toContain('The device answered with an error.')
