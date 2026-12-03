@@ -13468,8 +13468,8 @@
                 "rows": null
             },
             {
-                "label": "Effective TIme",
-                "key": "effectiveTime",
+                "label": "Effective Time",
+                "key": "effective_time",
                 "type": "time",
                 "required": false,
                 "rows": null
@@ -13483,7 +13483,7 @@
             },
             {
                 "label": "Expiration Time",
-                "key": "expirationTime",
+                "key": "expiration_time",
                 "type": "time",
                 "required": false,
                 "rows": null
@@ -13505,9 +13505,9 @@
         ],
         "formValue": {
             "effective_date": "",
-            "effectiveTime": "",
+            "effective_time": "",
             "expiration_date": "",
-            "expirationTime": "",
+            "expiration_time": "",
             "comment": "",
             "name": ""
         },
@@ -14649,7 +14649,7 @@
         "z": "7c7dba965ad4a266",
         "g": "2fedf545ef1a2008",
         "name": "create comment payload",
-        "func": "const newMsg = {};\nnewMsg.payload = {}; // contain everything going into a DB record, single record\n\n//create effectiveDateTime, if no date, use current date, if no time, leave as default\nconst effectiveDateTime = (msg.payload.effective_date) ? new Date(msg.payload.effective_date) : new Date();\nif (msg.payload.effective_time) {\n    const effectiveTime = new Date(msg.payload.effective_time);\n    \n    effectiveDateTime.setTime(effectiveTime.getTime());\n}\n\n//create expirationDateTime, if no date, leave undefined\nconst expirationDateTime = (msg.payload.expiration_date) ? new Date(msg.payload.expiration_date) : undefined;\nif (msg.payload.expiration_time) {\n    const expirationTime = new Date(msg.payload.expiration_time);\n\n    expirationDateTime.setTime(expirationTime.getTime());\n}\n\n//create entryDateTime\nconst entryDateTime = new Date();\n\nnewMsg.payload.id = entryDateTime.getTime() + '-' + Math.floor(Math.random() * 0xFFFFFFFF).toString(16).padStart(8, '0');\nnewMsg.payload.effectiveDateTime = effectiveDateTime;\nnewMsg.payload.expirationDateTime = expirationDateTime;\nnewMsg.payload.entryDateTime = entryDateTime;\nnewMsg.payload.comment = msg.payload.comment;\nnewMsg.payload.commenter_name = msg.payload.name;\n\nconst obj = newMsg.payload;\n\nconst keyedObj = Object.keys(obj).reduce((acc, key) => {\n    acc[`$${key}`] = obj[key];\n    return acc;\n}, {});\n\nnewMsg.params = keyedObj;\n\nreturn newMsg;\n",
+        "func": "const newMsg = {};\nnewMsg.payload = {}; // contain everything going into a DB record, single record\n\n//the form's dates and times are read in the device's time zone: \"<date>T<time>\" with no zone is local time\nconst entryDateTime = new Date();\nconst given = (key, value, pattern, check) => {\n    if (value === undefined || value === null || value === \"\") return null;\n    if (typeof value === \"string\" && pattern.test(value) && !isNaN(new Date(check(value)).getTime())) return value;\n    node.warn(`Comment: ${key} wasn't a date or a time and was ignored.`);\n    return null;\n};\nconst DATE = /^\\d{4}-\\d{2}-\\d{2}$/;\nconst TIME = /^\\d{2}:\\d{2}(:\\d{2})?$/;\nconst effectiveDate = given(\"effective_date\", msg.payload.effective_date, DATE, (date) => `${date}T00:00`);\nconst effectiveTime = given(\"effective_time\", msg.payload.effective_time, TIME, (time) => `2000-01-01T${time}`);\nconst expirationDate = given(\"expiration_date\", msg.payload.expiration_date, DATE, (date) => `${date}T00:00`);\nconst expirationTime = given(\"expiration_time\", msg.payload.expiration_time, TIME, (time) => `2000-01-01T${time}`);\nconst at = (date, time) => new Date(`${date}T${time}`);\n//the device's calendar date of a moment\nconst dayOf = (moment) => [moment.getFullYear(), String(moment.getMonth() + 1).padStart(2, \"0\"),\n                           String(moment.getDate()).padStart(2, \"0\")].join(\"-\");\n\n//create effectiveDateTime: a date with no time is the start of that day, a time with no date is today's\nlet effectiveDateTime = entryDateTime;\nif (effectiveDate) {\n    effectiveDateTime = at(effectiveDate, effectiveTime || \"00:00\");\n} else if (effectiveTime) {\n    effectiveDateTime = at(dayOf(entryDateTime), effectiveTime);\n}\n\n//create expirationDateTime: a date with no time is the end of that day, a time with no date is on the effective\n//time's day, neither is no end\nlet expirationDateTime = undefined;\nif (expirationDate) {\n    expirationDateTime = at(expirationDate, expirationTime || \"23:59:59.999\");\n} else if (expirationTime) {\n    expirationDateTime = at(dayOf(effectiveDateTime), expirationTime);\n}\n\nnewMsg.payload.id = entryDateTime.getTime() + '-' + Math.floor(Math.random() * 0xFFFFFFFF).toString(16).padStart(8, '0');\nnewMsg.payload.effectiveDateTime = effectiveDateTime;\nnewMsg.payload.expirationDateTime = expirationDateTime;\nnewMsg.payload.entryDateTime = entryDateTime;\nnewMsg.payload.comment = msg.payload.comment;\nnewMsg.payload.commenter_name = msg.payload.name;\n\nconst obj = newMsg.payload;\n\nconst keyedObj = Object.keys(obj).reduce((acc, key) => {\n    acc[`$${key}`] = obj[key];\n    return acc;\n}, {});\n\nnewMsg.params = keyedObj;\n\nreturn newMsg;\n",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
