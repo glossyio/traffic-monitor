@@ -3,237 +3,56 @@
 import { flushPromises, type DOMWrapper, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OFFLINE_MESSAGE } from '../src/api/client'
-import type { components } from '../src/api/schema'
 import { ADMIN, apiError, json, signedIn, type Sent } from './fake-api'
 import { mountApp } from './mount'
-
-type PlacesState = components['schemas']['PlacesState']
-type SurveyOut = components['schemas']['SurveyOut']
-type MountingState = components['schemas']['MountingState']
-type SensorMounting = components['schemas']['SensorMounting']
-type MountingOut = components['schemas']['MountingOut']
-type MountingIn = components['schemas']['MountingIn']
-type SensorMountingIn = components['schemas']['SensorMountingIn']
-type Aim = components['schemas']['Aim']
-type Lane = components['schemas']['Lane']
-type Direction = components['schemas']['Direction']
-type Correction = components['schemas']['Correction']
-type RadarInForce = components['schemas']['RadarInForce']
-
-const IN_USE: SurveyOut = {
-  id: 'a1b2c3d4-si',
-  description: 'Front of the school',
-  lat: 45.0,
-  lon: -122.0,
-  status: 'in_use',
-  source: 'ui',
-  created_at: '2026-10-01T12:00:00+00:00',
-  updated_at: '2026-10-01T12:00:00+00:00',
-  headings: [],
-  stored_lat: 45.0,
-  stored_lon: -122.0,
-  first_used: null,
-  last_used: null,
-  open_count: 2,
-  deployment_count: 2,
-  imported: false,
-  pictures: 0,
-  timezone: null,
-  keep_pictures: false,
-}
-
-const PLACES: PlacesState = {
-  in_use: IN_USE.id,
-  sensors: [
-    { sensor_type: 'cameras', sensor_name: 'picam_h265', heading_deg: 40 },
-    { sensor_type: 'radars', sensor_name: 'TM_RADAR_SERIAL_PORT_00', heading_deg: 40 },
-  ],
-  sharing: 'none',
-  surveys: [IN_USE],
-  unassigned: null,
-  reconcile: 'done',
-  nodered: true,
-  map: { style_url: null },
-  clock_timezone: null,
-}
-
-const SURVEYS = 'GET /api/v1/surveys'
-const MOUNTING = 'GET /api/v1/surveys/a1b2c3d4-si/mounting'
-const SAVE = 'PUT /api/v1/surveys/a1b2c3d4-si/mounting'
-
-const MOUNTS = [
-  { key: 'tripod', title: 'Tripod beside the road', height_m: 2.13, pitch_deg: 15, road_angle_deg: 45, intersection: false },
-  { key: 'pole', title: 'Pole or sign post', height_m: 3.66, pitch_deg: 15, road_angle_deg: 30, intersection: false },
-  { key: 'window', title: 'Upstairs window over an intersection', height_m: 4.88, pitch_deg: 15, road_angle_deg: null, intersection: true },
-]
-
-// A camera on a pole, 12 ft up, tilted 15°, facing NE (40°)
-function sensor(changes: Partial<SensorMounting> = {}): SensorMounting {
-  return {
-    sensor_type: 'cameras',
-    sensor_name: 'picam_h265',
-    heading_deg: 40,
-    pitch_deg: 15,
-    height_m: 3.66,
-    view_distance_m: 13.66,
-    measured: 'pitch',
-    mount: 'pole',
-    camera: null,
-    radar: null,
-    same_as_camera: false,
-    deployment_id: '1790000000000-0a1b2c3d-d',
-    recorded: true,
-    previous: null,
-    aim: null,
-    correction: null,
-    ...changes,
-  }
-}
-
-const CAMERA = sensor()
-// Its radar, mounted as the camera is
-const RADAR = sensor({
-  sensor_type: 'radars',
-  sensor_name: 'TM_RADAR_SERIAL_PORT_00',
-  camera: 'picam_h265',
-  same_as_camera: true,
-  deployment_id: '1790000000000-4567cdef-d',
-})
-// The same radar, turned and lower than the camera
-const OWN_RADAR = { ...RADAR, heading_deg: 90, height_m: 2.13, view_distance_m: 7.95, same_as_camera: false }
-const AIR = sensor({
-  sensor_type: 'airquality_monitors',
-  sensor_name: 'sensorname01',
-  heading_deg: null,
-  pitch_deg: null,
-  height_m: null,
-  view_distance_m: null,
-  measured: null,
-  mount: null,
-})
-// A camera with nothing recorded but its heading
-const BARE = sensor({ pitch_deg: null, height_m: null, view_distance_m: null, measured: null, mount: null })
-// What a sensor's `previous` holds with none of a radar's aim saved
-const NO_AIM = {
-  road_angle_deg: null,
-  lane_distance_m: null,
-  lane_width_m: null,
-  lanes_inbound: null,
-  lanes_outbound: null,
-  turn_lane: null,
-  inbound_side: null,
-  intersection: null,
-  cosine_typed: false,
-  cosine_inbound_deg: null,
-  cosine_outbound_deg: null,
-}
-
-function mounting(sensors: SensorMounting[], changes: Partial<MountingState> = {}): MountingState {
-  return { sensors, mounts: MOUNTS, nodered: true, ...changes }
-}
-
-// A dry run's or a save's answer
-function out(sensors: SensorMounting[], changes: Partial<MountingOut> = {}): MountingOut {
-  return {
-    saved: false,
-    sensors,
-    changes: [],
-    ask: false,
-    suggested: null,
-    new_deployments: [],
-    reloaded: null,
-    radar_answered: null,
-    ...changes,
-  }
-}
-
-// Answers PUT with `dry` for a dry run and `save` for a save
-type Answer = Response | object | Promise<Response>
-
-function puts(dry: (body: MountingIn) => Answer, save: (body: MountingIn) => Answer = dry) {
-  return async (request: Request) => {
-    const body = (await request.clone().json()) as MountingIn
-    const answer = await (body.dry_run === false ? save(body) : dry(body))
-    return answer instanceof Response ? answer : json(200, answer)
-  }
-}
-
-function refused(field: string, index: number, message: string) {
-  return json(422, { error: { code: 'validation', message, detail: { field, index } } })
-}
-
-async function open(state: MountingState | Response, answers: Record<string, unknown> = {}) {
-  const api = signedIn(ADMIN, { [SURVEYS]: PLACES, [MOUNTING]: state, ...answers })
-  const app = await mountApp('/location/mounting')
-  return { api, ...app }
-}
-
-// The wait after a change, and what it sends
-async function pause() {
-  await vi.advanceTimersByTimeAsync(400)
-  await flushPromises()
-}
-
-function dryRuns(sent: Sent[]) {
-  return sent.filter((r) => r.method === 'PUT' && (r.body as MountingIn).dry_run !== false)
-}
-
-function saves(sent: Sent[]) {
-  return sent.filter((r) => r.method === 'PUT' && (r.body as MountingIn).dry_run === false)
-}
-
-function section(wrapper: VueWrapper, name: string): DOMWrapper<Element> {
-  const found = wrapper.findAll('[data-sensor]').filter((s) => s.attributes('data-sensor') === name)
-  expect(found.length, `one section for ${name}`).toBe(1)
-  return found[0]
-}
-
-// The input inside `root` whose <label for=...> reads `label`
-function fieldOf(root: DOMWrapper<Element> | VueWrapper, label: string): DOMWrapper<HTMLInputElement> {
-  const ids = new Set(
-    root
-      .findAll('label')
-      .filter((l) => l.text().trim() === label && l.attributes('for'))
-      .map((l) => l.attributes('for')),
-  )
-  expect([...ids].length, `one field labelled "${label}"`).toBe(1)
-  return root.find<HTMLInputElement>(`[id="${[...ids][0]}"]`)
-}
-
-function hasField(root: DOMWrapper<Element>, label: string) {
-  return root.findAll('label').some((l) => l.text().trim() === label)
-}
-
-function buttonOf(root: DOMWrapper<Element> | VueWrapper, text: string) {
-  const found = root.findAll('button').filter((b) => b.text().trim() === text)
-  expect(found.length, `one button reading "${text}"`).toBe(1)
-  return found[0]
-}
-
-async function type(root: DOMWrapper<Element>, label: string, text: string) {
-  await fieldOf(root, label).setValue(text)
-  await flushPromises()
-}
-
-async function pick(root: DOMWrapper<Element> | VueWrapper, label: string) {
-  await fieldOf(root, label).setValue(true)
-  await flushPromises()
-}
-
-async function press(root: DOMWrapper<Element> | VueWrapper, text: string) {
-  await buttonOf(root, text).trigger('click')
-  await flushPromises()
-}
-
-const HEIGHT = 'Height above the road'
-const TILT = 'Tilt below level'
-const DISTANCE = 'Distance to the centre of the view'
-const HEADING = 'Degrees from north'
-const MEASURED_TILT = 'I measured the tilt'
-const MEASURED_DISTANCE = 'I measured the distance'
-const SAME = 'Same as picam_h265'
-const STAYED = 'No, it is where it was. I measured it better.'
-const MOVED = 'Yes, it was moved or turned.'
+import {
+  type SurveyOut,
+  type SensorMounting,
+  type MountingOut,
+  type MountingIn,
+  type SensorMountingIn,
+  type Aim,
+  type Lane,
+  type Direction,
+  type Correction,
+  type RadarInForce,
+  IN_USE,
+  PLACES,
+  SURVEYS,
+  MOUNTING,
+  SAVE,
+  sensor,
+  CAMERA,
+  RADAR,
+  OWN_RADAR,
+  AIR,
+  BARE,
+  NO_AIM,
+  mounting,
+  out,
+  puts,
+  refused,
+  open,
+  pause,
+  dryRuns,
+  saves,
+  section,
+  fieldOf,
+  hasField,
+  buttonOf,
+  type,
+  pick,
+  press,
+  HEIGHT,
+  TILT,
+  DISTANCE,
+  HEADING,
+  MEASURED_TILT,
+  MEASURED_DISTANCE,
+  SAME,
+  STAYED,
+  MOVED,
+} from './mounting-fixtures'
 
 describe('the Mounting page', () => {
   beforeEach(() => {
