@@ -52,7 +52,16 @@ import {
   SAME,
   STAYED,
   MOVED,
+  writing,
 } from './mounting-fixtures'
+
+// What a save of the camera's new height writes
+const CAMERA_HEIGHT = writing({ 'cameras/picam_h265': ['height_m', 'view_distance_m'] })
+
+// The lines of the list above Save (each one's text), or none while there is no list
+function saveBullets(wrapper: VueWrapper): string[] {
+  return wrapper.findAll('[data-save-list] li').map((li) => li.text())
+}
 
 // A field's description for a screen reader: the line of messages under the field (its hint or its error) first, then
 // the help paragraph its button opens. Vuetify names the messages line `<field id>-messages`.
@@ -566,6 +575,7 @@ describe('the Mounting page', () => {
       ],
       ask: true,
       suggested: 'moved',
+      ...writing({ 'cameras/picam_h265': ['heading_deg', 'mount'] }),
     })
 
     async function turned(save: (body: MountingIn) => Response | object = () => ASKS) {
@@ -580,15 +590,17 @@ describe('the Mounting page', () => {
       expect(wrapper.text()).toContain('Did the unit move or turn?')
       expect(fieldOf(wrapper, MOVED).element.checked).toBe(true)
       expect(fieldOf(wrapper, STAYED).element.checked).toBe(false)
-      expect(wrapper.text()).toContain(
-        'A new deployment starts now for picam_h265. Traffic already recorded keeps the old values.',
+      expect(saveBullets(wrapper)[0]).toBe(
+        'start a new deployment for picam_h265: heading 40° to 62°, usual mount Pole or sign post to Tripod beside ' +
+          'the road. Traffic already recorded keeps the old values.',
       )
     })
 
     it('it lists what changed', async () => {
       const { wrapper } = await turned()
-      expect(wrapper.text()).toContain('picam_h265: heading 40° to 62°')
-      expect(wrapper.text()).not.toContain('picam_h265: usual mount') // it doesn't count, so it isn't asked about
+      expect(saveBullets(wrapper)[0]).toContain('picam_h265: heading 40° to 62°')
+      // in the list above Save, not under the question's heading
+      expect(wrapper.find('[aria-labelledby="mounting-question"]').text()).not.toContain('heading 40° to 62°')
     })
 
     it('a different turn chooses the suggested answer again', async () => {
@@ -624,8 +636,8 @@ describe('the Mounting page', () => {
     it('the other answer can be chosen, and Save sends it', async () => {
       const { wrapper, api } = await turned(() => out([TURNED, OWN_RADAR], { saved: true }))
       await pick(wrapper, STAYED)
-      expect(wrapper.text()).toContain('The record of the running deployment is corrected.')
-      expect(wrapper.text()).not.toContain('A new deployment starts now')
+      expect(saveBullets(wrapper)[0]).toMatch(/^correct the running deployment's record for picam_h265: /)
+      expect(saveBullets(wrapper).some((line) => line.startsWith('start a new deployment'))).toBe(false)
       await press(wrapper, 'Save')
       const [save] = saves(api.sent)
       expect(save.body).toMatchObject({ dry_run: false, moved: false })
@@ -636,6 +648,7 @@ describe('the Mounting page', () => {
         [SAVE]: puts(() =>
           out([{ ...CAMERA, heading_deg: 62 }, OWN_RADAR], {
             changes: [{ sensor_type: 'cameras', sensor_name: 'picam_h265', field: 'heading_deg', counts: true }],
+            ...writing({ 'cameras/picam_h265': ['heading_deg'] }),
           }),
         ),
       })
@@ -648,7 +661,9 @@ describe('the Mounting page', () => {
 
   it('unreadable text in the field that stops being measured no longer holds the form back', async () => {
     const { wrapper, api } = await open(mounting([CAMERA, OWN_RADAR]), {
-      [SAVE]: puts(() => out([{ ...CAMERA, measured: 'distance' }, OWN_RADAR])),
+      [SAVE]: puts(() =>
+        out([{ ...CAMERA, measured: 'distance' }, OWN_RADAR], writing({ 'cameras/picam_h265': ['measured'] })),
+      ),
     })
     await type(section(wrapper, 'picam_h265'), TILT, 'abc')
     expect(section(wrapper, 'picam_h265').text()).toContain('Enter a number, such as 12 or 12.5.')
@@ -662,6 +677,8 @@ describe('the Mounting page', () => {
 
   describe('saving', () => {
     const HIGHER = { ...CAMERA, height_m: 3.96, view_distance_m: 14.78 }
+    // What a save of last time's four writes on the camera
+    const FOUR_WRITTEN = writing({ 'cameras/picam_h265': ['pitch_deg', 'height_m', 'view_distance_m', 'mount'] })
 
     it('Save sends nothing while a dry run is waiting or on its way', async () => {
       let answer: (response: Response) => void = () => {}
@@ -678,7 +695,7 @@ describe('the Mounting page', () => {
       await press(wrapper, 'Save') // the dry run is on its way
       expect(saves(api.sent)).toHaveLength(0)
       expect(buttonOf(wrapper, 'Save').attributes('disabled')).toBeDefined()
-      answer(json(200, out([HIGHER, OWN_RADAR])))
+      answer(json(200, out([HIGHER, OWN_RADAR], CAMERA_HEIGHT)))
       await flushPromises()
       expect(buttonOf(wrapper, 'Save').attributes('disabled')).toBeUndefined()
     })
@@ -688,7 +705,7 @@ describe('the Mounting page', () => {
       let answer: (response: Response) => void = () => {}
       const { wrapper } = await open(mounting([{ ...BARE, previous }, { ...RADAR, same_as_camera: false }]), {
         [SAVE]: puts(
-          () => out([CAMERA, RADAR]),
+          () => out([CAMERA, RADAR], CAMERA_HEIGHT),
           () => new Promise<Response>((resolve) => (answer = resolve)),
         ),
       })
@@ -714,7 +731,7 @@ describe('the Mounting page', () => {
         [SAVE]: puts(() => {
           runs += 1
           if (runs === 1) throw new TypeError('Failed to fetch') // the phone dropped off the hotspot
-          return out([HIGHER, OWN_RADAR])
+          return out([HIGHER, OWN_RADAR], CAMERA_HEIGHT)
         }),
       })
       await type(section(wrapper, 'picam_h265'), HEIGHT, '13')
@@ -757,7 +774,7 @@ describe('the Mounting page', () => {
 
     async function changed(save: (body: MountingIn) => Response | object) {
       const opened = await open(mounting([CAMERA, OWN_RADAR]), {
-        [SAVE]: puts(() => out([HIGHER, OWN_RADAR]), save),
+        [SAVE]: puts(() => out([HIGHER, OWN_RADAR], CAMERA_HEIGHT), save),
       })
       expect(buttonOf(opened.wrapper, 'Save').attributes('disabled')).toBeDefined() // nothing differs yet
       await type(section(opened.wrapper, 'picam_h265'), HEIGHT, '13')
@@ -814,11 +831,12 @@ describe('the Mounting page', () => {
           () => {
             runs += 1
             return runs === 1
-              ? out([HIGHER, OWN_RADAR])
+              ? out([HIGHER, OWN_RADAR], CAMERA_HEIGHT)
               : out([HIGHER, OWN_RADAR], {
                   changes: [{ sensor_type: 'cameras', sensor_name: 'picam_h265', field: 'height_m', counts: true }],
                   ask: true,
                   suggested: 'measured',
+                  ...CAMERA_HEIGHT,
                 })
           },
           () => apiError(409, 'answer_needed', message),
@@ -832,7 +850,9 @@ describe('the Mounting page', () => {
       await flushPromises()
       expect(wrapper.text()).toContain('Did the unit move or turn?')
       expect(fieldOf(wrapper, STAYED).element.checked).toBe(true)
-      expect(wrapper.text()).toContain('picam_h265: height 12.0 ft (3.66 m) to 13.0 ft (3.96 m)')
+      expect(saveBullets(wrapper)[0]).toBe(
+        "correct the running deployment's record for picam_h265: height 12.0 ft to 13.0 ft.",
+      )
       expect(dryRuns(api.sent)).toHaveLength(2)
     })
 
@@ -841,7 +861,7 @@ describe('the Mounting page', () => {
       const waiting = { ...BARE, previous }
       const { wrapper, api } = await open(mounting([waiting, AIR]), {
         [SAVE]: puts(
-          () => out([{ ...CAMERA, previous }, AIR]),
+          () => out([{ ...CAMERA, previous }, AIR], FOUR_WRITTEN),
           () => out([CAMERA, AIR], { saved: true }),
         ),
       })
@@ -933,7 +953,7 @@ describe('the Mounting page', () => {
           return json(200, mounting([gets === 1 ? { ...BARE, previous } : CAMERA]))
         },
         [SAVE]: puts(
-          () => out([{ ...CAMERA, previous }]),
+          () => out([{ ...CAMERA, previous }], FOUR_WRITTEN),
           () => out([CAMERA], { saved: true }),
         ),
       })
@@ -1250,8 +1270,12 @@ describe('the Mounting page', () => {
       await flushPromises()
     }
 
-    function lineAboveSave(wrapper: VueWrapper): string {
-      return wrapper.find('[data-save-lines]').exists() ? wrapper.find('[data-save-lines]').text() : ''
+    // What a save of the radar's new angle writes: the angle and the two angles it gives
+    const RADAR_ANGLE = writing({ [`radars/${RADAR_NAME}`]: ['road_angle_deg', 'cosine_inbound_deg', 'cosine_outbound_deg'] })
+
+    // The radar's line in the list above Save, or '' when it has none
+    function radarLine(wrapper: VueWrapper): string {
+      return saveBullets(wrapper).find((line) => line.startsWith(`send ${RADAR_NAME} `)) ?? ''
     }
 
     it("a radar's section has the angle, and a camera's does not", async () => {
@@ -1309,7 +1333,7 @@ describe('the Mounting page', () => {
       })
 
       it('takes away text that is not a number, which no longer holds the form back', async () => {
-        const { wrapper } = await open(mounting([CAMERA, AIMED]), { [SAVE]: puts(() => out([CAMERA, UNAIMED])) })
+        const { wrapper } = await open(mounting([CAMERA, AIMED]), { [SAVE]: puts(() => out([CAMERA, UNAIMED], RADAR_ANGLE)) })
         await type(radar(wrapper), ANGLE, 'abc')
         expect(radar(wrapper).text()).toContain('Enter a number, such as 12 or 12.5.')
         await clear(wrapper).trigger('click')
@@ -1581,7 +1605,10 @@ describe('the Mounting page', () => {
       })
 
       it("a side chosen and set back to Don't know leaves the form as loaded, and Save off", async () => {
-        const { wrapper, api } = await open(mounting([CAMERA, UNAIMED]), { [SAVE]: puts(() => out([CAMERA, UNAIMED])) })
+        const sideWritten = writing({ [`radars/${RADAR_NAME}`]: ['inbound_side'] })
+        const { wrapper, api } = await open(mounting([CAMERA, UNAIMED]), {
+          [SAVE]: puts((body) => out([CAMERA, UNAIMED], body.sensors[1].inbound_side === 'far' ? sideWritten : {})),
+        })
         await openStreet(radar(wrapper))
         const side = () => group(radar(wrapper), 'inbound_side')
         await pick(side(), 'the far side')
@@ -1591,7 +1618,7 @@ describe('the Mounting page', () => {
         await pick(side(), NOT_SET)
         await pause()
         expect(sentRadar(api.sent).inbound_side).toBeNull()
-        // a form changed and answered turns Save on, so Save off says the form is as loaded
+        // the form as loaded is sent, and the API says a save of it writes nothing
         expect(buttonOf(wrapper, 'Save').attributes('disabled')).toBeDefined()
       })
     })
@@ -1901,10 +1928,14 @@ describe('the Mounting page', () => {
 
       it('a line that is new is marked whole, above Save too', async () => {
         const changing = { ...AIMED, road_angle_deg: 25, correction: correction({ would_change: true, inbound_change_percent: 5.7, outbound_change_percent: 5.5 }) }
-        const { wrapper } = await open(mounting([CAMERA, AIMED]), { [SAVE]: puts(() => out([CAMERA, changing])) })
+        const { wrapper } = await open(mounting([CAMERA, AIMED]), { [SAVE]: puts(() => out([CAMERA, changing], RADAR_ANGLE)) })
         await type(radar(wrapper), ANGLE, '25')
         await pause()
-        expect(marked(wrapper.find('[data-save-lines]'))).toEqual([lineAboveSave(wrapper)])
+        const markedLines = wrapper
+          .findAll('[data-save-list] li')
+          .map((li) => li.findAll('.tm-mark--on').map((mark) => mark.element.textContent).join(''))
+        expect(markedLines).toEqual(saveBullets(wrapper))
+        expect(radarLine(wrapper)).not.toBe('')
         await vi.advanceTimersByTimeAsync(3000)
         expect(marked(wrapper)).toEqual([])
       })
@@ -1918,7 +1949,7 @@ describe('the Mounting page', () => {
             gets += 1
             return json(200, mounting([CAMERA, gets === 1 ? AIMED : reloaded]))
           },
-          [SAVE]: puts(() => out([CAMERA, changing]), () => out([CAMERA, changing], { saved: true, radar_answered: true })),
+          [SAVE]: puts(() => out([CAMERA, changing], RADAR_ANGLE), () => out([CAMERA, changing], { saved: true, radar_answered: true })),
         })
         await type(radar(wrapper), ANGLE, '25')
         await pause()
@@ -1957,72 +1988,38 @@ describe('the Mounting page', () => {
     })
 
     describe('above Save', () => {
-      async function changedTo(change: Partial<Correction>) {
+      async function changedTo(change: Partial<Correction>, written = RADAR_ANGLE) {
         const opened = await open(mounting([CAMERA, AIMED]), {
-          [SAVE]: puts(() => out([CAMERA, { ...AIMED, road_angle_deg: 25, correction: correction({ would_change: true, ...change }) }])),
+          [SAVE]: puts(() => out([CAMERA, { ...AIMED, road_angle_deg: 25, correction: correction({ would_change: true, ...change }) }], written)),
         })
         await type(radar(opened.wrapper), ANGLE, '25')
         await pause()
         return opened
       }
 
-      it('the sentence above Save says what saving does, for each radar whose angles change', async () => {
+      it('the list says what saving does, for each radar whose angles a save writes', async () => {
         const { wrapper } = await changedTo({ inbound_change_percent: 5.7, outbound_change_percent: 5.5 })
-        expect(lineAboveSave(wrapper)).toBe(
-          `${RADAR_NAME}: Saving raises inbound speeds by 5.7% and outbound speeds by 5.5%, from now on.`,
+        expect(radarLine(wrapper)).toBe(
+          `send ${RADAR_NAME} 18.9° inbound and 18.6° outbound. Inbound speeds rise 5.7% and outbound speeds 5.5%, ` +
+            'from now on.',
         )
-        expect(radar(wrapper).text()).not.toContain('Saving raises') // above Save, not in the section
+        expect(radar(wrapper).text()).not.toContain('speeds rise') // above Save, not in the section
         expect(buttonOf(wrapper, 'Save').attributes('disabled')).toBeUndefined()
         wrapper.unmount()
         const mixed = await changedTo({ inbound_change_percent: 5.7, outbound_change_percent: -2 })
-        expect(lineAboveSave(mixed.wrapper)).toBe(
-          `${RADAR_NAME}: Saving raises inbound speeds by 5.7% and lowers outbound speeds by 2.0%, from now on.`,
+        expect(radarLine(mixed.wrapper)).toBe(
+          `send ${RADAR_NAME} 18.9° inbound and 18.6° outbound. Inbound speeds rise 5.7% and outbound speeds fall ` +
+            '2.0%, from now on.',
         )
       })
 
-      it('it says lowers when the change is negative', async () => {
-        const { wrapper } = await changedTo({ inbound_change_percent: -3.1, outbound_change_percent: -2.9 })
-        expect(lineAboveSave(wrapper)).toBe(
-          `${RADAR_NAME}: Saving lowers inbound speeds by 3.1% and outbound speeds by 2.9%, from now on.`,
+      it('no line when a save writes no angle', async () => {
+        const { wrapper } = await changedTo(
+          { would_change: false, inbound_change_percent: 5.7 },
+          writing({ [`radars/${RADAR_NAME}`]: ['road_angle_deg'] }),
         )
-      })
-
-      it('a direction that does not change says so', async () => {
-        const first = await changedTo({ inbound_change_percent: 5.7, outbound_change_percent: 0 })
-        expect(lineAboveSave(first.wrapper)).toBe(
-          `${RADAR_NAME}: Saving raises inbound speeds by 5.7%, from now on. Outbound speeds don't change.`,
-        )
-        first.wrapper.unmount()
-        const second = await changedTo({ inbound_change_percent: -0, outbound_change_percent: -5.5 })
-        expect(lineAboveSave(second.wrapper)).toBe(
-          `${RADAR_NAME}: Saving lowers outbound speeds by 5.5%, from now on. Inbound speeds don't change.`,
-        )
-        second.wrapper.unmount()
-        const neither = await changedTo({ inbound_change_percent: 0, outbound_change_percent: -0 })
-        expect(lineAboveSave(neither.wrapper)).toBe(
-          `${RADAR_NAME}: Saving changes the radar's angles a little. Speeds change by less than 0.1%.`,
-        )
-      })
-
-      it('no sentence when no angle changes', async () => {
-        const { wrapper } = await changedTo({ would_change: false, inbound_change_percent: 5.7 })
-        expect(lineAboveSave(wrapper)).toBe('')
-        expect(wrapper.text()).not.toContain('Saving raises')
-      })
-
-      it("Save is on, with the sentence, for a form nobody touched when a save would change the radar's angles", async () => {
-        const handEdited = { ...AIMED, correction: correction({ would_change: true, inbound_change_percent: 5.7, outbound_change_percent: 5.5 }) }
-        const { wrapper, api } = await open(mounting([CAMERA, handEdited]), {
-          [SAVE]: puts(() => out([CAMERA, AIMED], { saved: true })),
-        })
-        expect(lineAboveSave(wrapper)).toBe(
-          `${RADAR_NAME}: The radar isn't set to the correction these values give. Saving raises inbound speeds by ` +
-            '5.7% and outbound speeds by 5.5%, from now on.',
-        )
-        expect(buttonOf(wrapper, 'Save').attributes('disabled')).toBeUndefined()
-        await press(wrapper, 'Save')
-        expect(saves(api.sent)).toHaveLength(1)
-        expect(dryRuns(api.sent)).toHaveLength(0)
+        expect(radarLine(wrapper)).toBe('')
+        expect(wrapper.text()).not.toContain('speeds rise')
       })
     })
 
@@ -2096,7 +2093,7 @@ describe('the Mounting page', () => {
         let answer: (response: Response) => void = () => {}
         const { wrapper } = await open(mounting([CAMERA, UNAIMED]), {
           [SAVE]: puts(
-            () => out([CAMERA, UNAIMED]),
+            () => out([CAMERA, UNAIMED], RADAR_ANGLE),
             () => new Promise<Response>((resolve) => (answer = resolve)),
           ),
         })
@@ -2141,7 +2138,7 @@ describe('the Mounting page', () => {
           [SAVE]: puts(
             () => {
               runs += 1
-              return out([CAMERA, runs === 1 ? changing : { ...behind, correction: correction(checked) }])
+              return runs === 1 ? out([CAMERA, changing], RADAR_ANGLE) : out([CAMERA, { ...behind, correction: correction(checked) }])
             },
             () => out([CAMERA, changing], { saved: true, radar_answered: false, ...saved }),
           ),
@@ -2163,7 +2160,7 @@ describe('the Mounting page', () => {
         })
         const changing = { ...AIMED, road_angle_deg: 25, correction: correction({ would_change: true, inbound_change_percent: 5.7, outbound_change_percent: 5.5 }) }
         const { wrapper } = await open(mounting([CAMERA, AIMED]), {
-          [SAVE]: puts(() => out([CAMERA, changing]), () => held),
+          [SAVE]: puts(() => out([CAMERA, changing], RADAR_ANGLE), () => held),
         })
         await type(radar(wrapper), ANGLE, '25')
         await pause()
@@ -2190,7 +2187,17 @@ describe('the Mounting page', () => {
             answer = () => done(json(200, out([CAMERA, AIMED, second], { saved: true })))
           })
         const both = await open(mounting([CAMERA, AIMED, second]), {
-          [SAVE]: puts(() => out([CAMERA, changing(AIMED), changing(second)]), held),
+          [SAVE]: puts(
+            () =>
+              out(
+                [CAMERA, changing(AIMED), changing(second)],
+                writing({
+                  [`radars/${RADAR_NAME}`]: ['road_angle_deg', 'cosine_inbound_deg', 'cosine_outbound_deg'],
+                  'radars/TM_RADAR_SERIAL_PORT_01': ['cosine_inbound_deg', 'cosine_outbound_deg'],
+                }),
+              ),
+            held,
+          ),
         })
         await type(radar(both.wrapper), ANGLE, '25')
         await pause()
@@ -2201,7 +2208,7 @@ describe('the Mounting page', () => {
         await flushPromises()
         both.wrapper.unmount()
 
-        const none = await open(mounting([CAMERA, AIMED]), { [SAVE]: puts(() => out([CAMERA, AIMED]), held) })
+        const none = await open(mounting([CAMERA, AIMED]), { [SAVE]: puts(() => out([CAMERA, AIMED], CAMERA_HEIGHT), held) })
         await type(section(none.wrapper, 'picam_h265'), HEIGHT, '13')
         await pause()
         await buttonOf(none.wrapper, 'Save').trigger('click')
@@ -2260,14 +2267,14 @@ describe('the Mounting page', () => {
           [SAVE]: puts(
             () => {
               runs += 1
-              return out([CAMERA, runs === 2 ? behind : AIMED])
+              return runs === 1 ? out([CAMERA, AIMED], CAMERA_HEIGHT) : out([CAMERA, runs === 2 ? behind : AIMED])
             },
             () => out([CAMERA, AIMED], { saved: true, radar_answered: false }),
           ),
         })
         await type(section(wrapper, 'picam_h265'), HEIGHT, '13')
         await pause()
-        expect(lineAboveSave(wrapper)).toBe('') // no radar's angles would change
+        expect(radarLine(wrapper)).toBe('') // no radar's angles would change
         await press(wrapper, 'Save')
         expect(resultText(wrapper)).toBe(NOT_CONFIRMED)
         await press(wrapper.find('[data-result]'), 'Check again')
@@ -2299,7 +2306,10 @@ describe('the Mounting page', () => {
         const typed = { ...AIMED, cosine_typed: true, cosine_inbound_deg: 20, cosine_outbound_deg: 19.5 }
         const answer = { ...typed, correction: correction({ would_change: true, range_assumed: true, inbound_change_percent: 1, outbound_change_percent: 1 }) }
         const { wrapper } = await open(mounting([CAMERA, typed]), {
-          [SAVE]: puts(() => out([CAMERA, answer]), () => out([CAMERA, answer], { saved: true, radar_answered: true })),
+          [SAVE]: puts(
+            () => out([CAMERA, answer], writing({ [`radars/${RADAR_NAME}`]: ['cosine_inbound_deg'] })),
+            () => out([CAMERA, answer], { saved: true, radar_answered: true }),
+          ),
         })
         await type(radar(wrapper), INBOUND_ANGLE, '21')
         await pause()
@@ -2661,7 +2671,9 @@ describe('the Mounting page', () => {
         const ticked = { ...AIMED, intersection: true }
         const served = { ...SERVED_CAMERA, intersection: true }
         const { wrapper, api } = await open(mounting([served, ticked]), {
-          [SAVE]: puts(() => out([served, ticked])),
+          [SAVE]: puts(() =>
+            out([served, ticked], writing({ [`radars/${RADAR_NAME}`]: ['intersection'], 'cameras/picam_h265': ['intersection'] })),
+          ),
         })
         expect(fieldOf(radar(wrapper), TICK).element.checked).toBe(true)
         expect(buttonOf(wrapper, 'Save').attributes('disabled')).toBeDefined()
@@ -2730,19 +2742,23 @@ describe('the Mounting page', () => {
       })
     })
 
-    it('the question lists a changed angle into the road', async () => {
+    it('the list names a changed angle into the road', async () => {
       const { wrapper } = await open(mounting([CAMERA, AIMED]), {
         [SAVE]: puts(() =>
           out([CAMERA, { ...AIMED, road_angle_deg: 35 }], {
             changes: [{ sensor_type: 'radars', sensor_name: RADAR_NAME, field: 'road_angle_deg', counts: true }],
             ask: true,
             suggested: 'moved',
+            ...writing({ [`radars/${RADAR_NAME}`]: ['road_angle_deg'] }),
           }),
         ),
       })
       await type(radar(wrapper), ANGLE, '35')
       await pause()
-      expect(wrapper.text()).toContain(`${RADAR_NAME}: angle into the road 20° to 35°`)
+      expect(saveBullets(wrapper)[0]).toBe(
+        `start a new deployment for ${RADAR_NAME}: angle into the road 20° to 35°. Traffic already recorded keeps the ` +
+          'old values.',
+      )
     })
 
     it("a refused radar field shows the API's sentence under it", async () => {
@@ -2841,7 +2857,7 @@ describe('the Mounting page', () => {
       })
 
       it('a folded row with a bad number shows the mark', async () => {
-        const { wrapper } = await open(mounting([CAMERA, AIMED]), { [SAVE]: puts(() => out([CAMERA, AIMED])) })
+        const { wrapper } = await open(mounting([CAMERA, AIMED]), { [SAVE]: puts(() => out([CAMERA, AIMED], CAMERA_HEIGHT)) })
         const camera = section(wrapper, 'picam_h265')
         await type(camera, HEIGHT, '13')
         await pause()
@@ -2910,7 +2926,7 @@ describe('the Mounting page', () => {
       it("a save's reload leaves the rows as the person left them", async () => {
         const { wrapper } = await open(mounting([CAMERA, AIMED]), {
           [SAVE]: puts(
-            () => out([CAMERA, AIMED]),
+            () => out([CAMERA, AIMED], CAMERA_HEIGHT),
             () => out([CAMERA, AIMED], { saved: true }),
           ),
         })

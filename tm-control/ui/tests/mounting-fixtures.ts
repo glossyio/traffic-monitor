@@ -148,6 +148,16 @@ export function out(sensors: SensorMounting[], changes: Partial<MountingOut> = {
   }
 }
 
+// The part of an answer that says a save writes these fields, by sensor as "type/name":
+// writing({ 'cameras/picam_h265': ['height_m'] })
+export function writing(fields: Record<string, string[]>): Pick<MountingOut, 'writes' | 'would_write'> {
+  const writes = Object.entries(fields).map(([sensor, names]) => {
+    const [sensor_type, sensor_name] = sensor.split('/')
+    return { sensor_type, sensor_name, fields: names }
+  })
+  return { writes, would_write: writes.length > 0 }
+}
+
 // Answers PUT with `dry` for a dry run and `save` for a save
 export type Answer = Response | object | Promise<Response>
 
