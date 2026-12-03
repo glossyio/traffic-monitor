@@ -173,7 +173,7 @@ A radar's [aim](#aim-the-radar), the next part, is always its own. Its section s
 
 A radar measures a vehicle's speed along its beam. A vehicle that crosses the beam at an angle is really going faster than the radar reads, by the cosine of that angle. The radar corrects for it when it is told the angle, one for traffic coming toward the unit, which it calls *inbound*, and one for traffic going away from it, which it calls *outbound*. In the radar's section, you say how the radar is aimed at the road. The page works out the two angles, and sends them to the radar when you save.
 
-![A radar's section of the Mounting page on a phone: the angle into the road at 20°, the street opened with one lane each way, the road from above with the beam and a heavier line along each lane, the table of the two directions, and the rows for the street, the intersection, the speed correction, and what the radar reports](../assets/images/location-mounting-radar.png){ width="300" }
+![A radar's section of the Mounting page on a phone: the angle into the road at 20°, the street opened with its button to start from an example street and one lane each way, the road from above with the beam and a heavier line along each lane, the table of the two directions, and the rows for the street, the intersection, the speed correction, and what the radar reports](../assets/images/location-mounting-radar.png){ width="300" }
 
 #### The angle into the road
 
@@ -297,7 +297,11 @@ The page chooses one for you from the size of the change. It chooses the second 
 
 ### What saving does
 
-Between the question and **Save**, the page lists what this save will write, so you read it before you press anything. It starts "Saving will" and has a line for each thing the save does. The control app works the list out after each change, as it works out the question, and a line that is new or has changed since the answer before is highlighted for a moment. The lines come in this order for each sensor, a camera first and its radar after it:
+Between the question and **Save**, the page lists what this save will write, so you read it before you press anything. It starts "Saving will" and has a line for each thing the save does. The control app works the list out after each change, as it works out the question, and a line that is new or has changed since the answer before is highlighted for a moment.
+
+![The end of the Mounting page on a phone: the question "Did the unit move or turn?" with "Yes, it was moved or turned." chosen, then "Saving will" and two lines that each start a new deployment, heading 40° to 62°, one for the camera and one for the radar, then "update this unit's settings.", the row "Show the names", and the Save and Cancel buttons](../assets/images/location-mounting-save.png){ width="300" }
+
+The lines come in this order for each sensor, a camera first and its radar after it:
 
 * **A new deployment:** "start a new deployment for picam_h265: heading 40° to 62°. Traffic already recorded keeps the old values." It shows when you answered "Yes, it was moved or turned." and the sensor has a change that counts.
 * **A correction:** "correct the running deployment's record for picam_h265: height 12.0 ft to 13.0 ft." It shows when the sensor has a running deployment and the save doesn't start a new one.
