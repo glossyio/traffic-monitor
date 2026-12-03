@@ -10013,6 +10013,26 @@ def test_the_day_starts_on_a_timer():
     assert inject["id"] in node_by_id(counts["g"])["nodes"] and inject["repeat"] == "" and inject["once"] is False
 
 
+CAMERA_PICKED = ["c7f00f59861cd00f", "5442ec8b3a493c72"]  # set flow.camera_selection: the legacy dashboard's, Dashboard 2.0's
+
+
+def test_a_camera_selection_runs_the_days_queries_again():
+    """A picker's message holds no event, so it reaches both queries past no switch: "only for zone_capture" passes
+    events only, and the counts and the MQTT message would keep the camera before until the next object."""
+    by_id = {node["id"]: node for node in json.loads(FLOWS.read_text())}
+    for picked in CAMERA_PICKED:
+        assert any((rule["p"], rule["pt"]) == ("camera_selection", "flow") for rule in by_id[picked]["rules"])
+        seen, todo = set(), [picked]
+        while todo:
+            node = by_id[todo.pop()]
+            if node["id"] not in seen:
+                seen.add(node["id"])
+                if node["id"] == picked or node["type"] in ("junction", "link in", "link out"):
+                    todo.extend(target for output in node.get("wires", []) for target in output)
+                    todo.extend(node.get("links", []) if node["type"] == "link out" else [])
+        assert {DAILY_COUNTS, SPEED_STATS} <= seen, picked
+
+
 @needs_node
 def test_an_empty_day_breaks_nothing(clock_zone):
     """The 04:00 run finds nothing: the chart and MQTT functions and the speed table take the empty answers."""
