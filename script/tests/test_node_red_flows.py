@@ -10043,3 +10043,9 @@ def test_todays_counts_go_out_under_both_names():
     assert all(node["id"] in by_id[node["g"]]["nodes"] for node in outs)
     assert sorted(node["topic"] for node in flows if node["type"] == "mqtt out" and node["topic"].startswith("tm/")) == [
         "tm/counts/today", "tm/events"]
+
+
+def test_the_dashboard_opens_on_monitoring():
+    pages = [node for node in json.loads(FLOWS.read_text()) if node["type"] == "ui-page"]
+    assert [(page["name"], page["order"]) for page in sorted(pages, key=lambda page: page["order"])] == [
+        ("Monitoring", 1), ("Movements", 2), ("Database", 3)]
