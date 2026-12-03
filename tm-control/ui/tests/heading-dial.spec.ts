@@ -123,6 +123,24 @@ describe('the heading dial', () => {
     expect(wrapper.text()).not.toContain('Enter a whole number')
   })
 
+  it('it tells the page while its field holds a number that is not sent', async () => {
+    const wrapper = bound(52)
+    const invalid = () => (wrapper.emitted('invalid') ?? []).map((args) => args[0])
+    const input = degrees(wrapper).element
+    input.focus()
+    await typeInto(input, '400')
+    expect(invalid()).toEqual([true])
+    await typeInto(input, '40')
+    expect(invalid()).toEqual([true, false])
+    await typeInto(input, '999')
+    await leave(input) // leaving puts the heading back, so nothing is held any more
+    expect(invalid()).toEqual([true, false, true, false])
+    await typeInto(input, 'ne')
+    point(wrapper, 'W').click() // a point puts its heading in the field
+    await flushPromises()
+    expect(invalid()).toEqual([true, false, true, false, true, false])
+  })
+
   it('leaving the field puts it back in step with the heading', async () => {
     const wrapper = bound(52)
     const input = degrees(wrapper).element

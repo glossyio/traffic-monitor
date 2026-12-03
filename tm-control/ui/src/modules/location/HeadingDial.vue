@@ -2,15 +2,17 @@
   The heading dial: which way a sensor faces, in whole degrees clockwise from true north, 0 to 359, or null for Not
   set. A ring to tap or drag, the eight compass points as buttons around it (each gives its centre), a number field
   for an exact heading, and Clear. It is a plain input: `heading` in, `update:heading` out, nothing sent to the API.
+  `invalid` says whether the field holds a number that isn't sent (its message shows), so the page can hold Save and
+  mark a folded row.
   The README's "The heading dial" has the layout and the reasons.
 -->
 <script setup lang="ts">
-import { computed, ref, useId, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
 import FieldHelp from './FieldHelp.vue'
 import { POINTS, POINT_WORDS, angleAt, centreOf, facingWords, type Point } from './heading'
 
 const props = defineProps<{ heading: number | null; label: string; disabled?: boolean }>()
-const emit = defineEmits<{ 'update:heading': [heading: number | null] }>()
+const emit = defineEmits<{ 'update:heading': [heading: number | null]; invalid: [invalid: boolean] }>()
 
 // The ring's drawing, in the SVG's own units, which are pixels: 200 square
 const SIZE = 200
@@ -64,6 +66,16 @@ const current = ref<number | null>(props.heading)
 const text = ref(props.heading === null ? '' : String(props.heading))
 const message = ref('')
 const typing = ref(false)
+
+// Watches the message: while it shows, the field holds a number that isn't sent, and the page is told when that starts
+// and ends. A dial that goes away (its radar now follows its camera) holds nothing.
+watch(
+  () => message.value !== '',
+  (invalid) => emit('invalid', invalid),
+)
+onBeforeUnmount(() => {
+  if (message.value) emit('invalid', false)
+})
 
 // What the live region says: only after a whole change, never at each step of a drag or while typing
 const announced = ref('')

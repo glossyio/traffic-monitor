@@ -35,7 +35,7 @@ import {
   type AimText,
 } from './radarAim'
 import RoadTopView from './RoadTopView.vue'
-import { cosineTitle, reportTitle, streetTitle, type RowName, type RowsOpen } from './rows'
+import { cosineTitle, reportTitle, ROW_OF_FIELD, streetTitle, type RowName, type RowsOpen } from './rows'
 
 type SensorMounting = components['schemas']['SensorMounting']
 
@@ -85,9 +85,19 @@ const leftOver = computed(() => (aim.value && !props.form.typed ? laneLines(aim.
 const reported = computed(() => (correction.value ? readBack(correction.value) : null))
 const facts = computed(() => (correction.value?.in_force ? radarFacts(correction.value.in_force) : ''))
 
-// The street's row is marked while the answer says the street lacks a distance, a width, or a lane; a side that isn't
-// known is no warning
+// Whether the API refused a field inside a row (rows.ts says which row holds which field)
+function refusedIn(row: RowName): boolean {
+  return Object.entries(ROW_OF_FIELD).some(([field, holder]) => holder === row && props.messages(field).length > 0)
+}
+
+// A folded row is marked while something inside needs a look. The street: the answer says it lacks a distance, a
+// width, or a lane (a side that isn't known is no warning), or one of its fields can't be read or is refused.
 const streetMissing = computed(() => !!aim.value && aim.value.street_missing.some((fact) => fact !== 'inbound_side'))
+const streetAttention = computed(
+  () => streetMissing.value || props.form.laneDistance.bad || props.form.laneWidth.bad || refusedIn('street'),
+)
+// Speed correction: a typed angle can't be read or is refused
+const cosineAttention = computed(() => props.form.inbound.bad || props.form.outbound.bad || refusedIn('cosine'))
 const reportValue = computed(() =>
   reported.value && correction.value
     ? reportTitle(
@@ -207,7 +217,7 @@ function errors(field: { bad: boolean }, name: string): string[] {
         title="The street"
         :value="streetTitle(form)"
         :level="3"
-        :attention="streetMissing"
+        :attention="streetAttention"
         @update:model-value="(isOpen: boolean) => emit('row', 'street', isOpen)"
       >
         <p class="text-body-2 text-secondary mb-4">
@@ -310,6 +320,7 @@ function errors(field: { bad: boolean }, name: string): string[] {
         title="Intersection"
         :value="form.intersection === true ? 'Yes' : 'No'"
         :level="3"
+        :attention="refusedIn('intersection')"
         @update:model-value="(isOpen: boolean) => emit('row', 'intersection', isOpen)"
       >
         <v-checkbox
@@ -339,6 +350,7 @@ function errors(field: { bad: boolean }, name: string): string[] {
         title="Speed correction"
         :value="cosineTitle(form.typed, form.inbound.text, form.outbound.text)"
         :level="3"
+        :attention="cosineAttention"
         @update:model-value="(isOpen: boolean) => emit('row', 'cosine', isOpen)"
       >
         <v-radio-group

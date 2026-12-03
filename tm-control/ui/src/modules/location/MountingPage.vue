@@ -30,7 +30,7 @@ import {
   previousAngle,
   readBack,
   saveLine,
-  STREET_FIELDS,
+  streetSet,
   TICK_LABEL,
   TICK_RECORDS,
   TICK_SERVED,
@@ -41,7 +41,7 @@ import {
   type AimText,
   type NumberField,
 } from './radarAim'
-import { mountWanted, wanted, type RowsOpen } from './rows'
+import { mountWanted, opened, ROW_OF_FIELD, wanted, type RowName, type RowsOpen } from './rows'
 
 type PlacesState = components['schemas']['PlacesState']
 type SurveyOut = components['schemas']['SurveyOut']
@@ -91,6 +91,7 @@ interface Section {
   intersection: boolean | null // a camera's own tick, which only a camera no radar serves has a box for
   aim: AimForm | null // a radar's aim; null for any other sensor
   rows: RowsOpen // which of its rows that fold are open
+  wanted: RowsOpen // which rows had a reason to be open when the page last looked (rows.ts `wanted`)
 }
 
 const router = useRouter()
@@ -146,17 +147,8 @@ function aimOf(sensor: SensorMounting): AimForm {
   }
 }
 
-// The rows a sensor opens with, from what the API loaded: the box a section shows is a radar's own, or a camera's own
-// while no radar serves it
-function rowsOf(sensor: SensorMounting, aim: AimForm | null): RowsOpen {
-  const ownBox = sensor.sensor_type === 'cameras' && (sensor.radar ?? null) === null
-  return wanted({
-    heading: sensor.heading_deg ?? null,
-    intersection: aim ? aim.intersection === true : ownBox && sensor.intersection === true,
-    cosineTyped: aim?.typed ?? false,
-    report: aim && sensor.correction ? readBack(sensor.correction).kind : null,
-  })
-}
+// Every row folded: where a section's rows start before the page first looks (openRows)
+const FOLDED: RowsOpen = { heading: false, street: false, intersection: false, cosine: false, report: false }
 
 // The one of tilt and distance that isn't measured holds nothing of its own: the field shows the API's value
 function sectionOf(sensor: SensorMounting): Section {
@@ -177,7 +169,8 @@ function sectionOf(sensor: SensorMounting): Section {
     radar: sensor.radar ?? null,
     intersection: sensor.intersection ?? null,
     aim,
-    rows: rowsOf(sensor, aim),
+    rows: { ...FOLDED },
+    wanted: { ...FOLDED },
   }
 }
 
@@ -237,6 +230,10 @@ function sentFields(section: Section): NumberField[] {
 }
 
 const anyBad = computed(() => sections.value.some((section) => sentFields(section).some((field) => field.bad)))
+// The heading dials whose number field holds a number that isn't sent (its message shows), by sensor: Save waits for
+// them, and a folded heading row is marked. The dial says when this starts and ends.
+const dialErrors = ref<Record<string, boolean>>({})
+const dialHoldsText = computed(() => Object.values(dialErrors.value).some(Boolean))
 
 // The form as loaded, and the form the newest answer is for
 const loadedText = ref('')
@@ -268,6 +265,30 @@ function fieldText(section: Section, field: 'pitch' | 'distance'): string {
   if (section.measured === field) return section[field].text
   const value = workedOut(section, field)
   return field === 'pitch' ? (value === null ? '' : String(value)) : shown(value, unit.value)
+}
+
+// Which of a section's rows have a reason to be open now, from the form and the newest answer (else as loaded). The box
+// a section shows is a radar's own, or a camera's own while no radar serves it.
+function rowsWanted(section: Section): RowsOpen {
+  const aim = section.aim
+  const correction = aim ? shownValues(section)?.correction : null
+  const ownBox = section.sensor_type === 'cameras' && section.radar === null
+  return wanted({
+    heading: section.heading,
+    intersection: aim ? aim.intersection === true : ownBox && section.intersection === true,
+    cosineTyped: aim?.typed ?? false,
+    report: correction ? readBack(correction).kind : null,
+  })
+}
+
+// Opens each row whose reason has become true since the page last looked; a row the person folded stays folded. Called
+// after each change of the form, each dry run's answer, and each load (a save's answer loads the page again).
+function openRows() {
+  for (const section of sections.value) {
+    const now = rowsWanted(section)
+    section.rows = opened(section.rows, section.wanted, now)
+    section.wanted = now
+  }
 }
 
 // The unit changes only how the lengths read
@@ -528,6 +549,15 @@ function fillAim(section: Section, previous: PreviousMounting) {
     inbound: degrees(previous.cosine_typed ? (previous.cosine_inbound_deg ?? 0) : null),
     outbound: degrees(previous.cosine_typed ? (previous.cosine_outbound_deg ?? 0) : null),
   })
+  openFilled(section, previous)
+}
+
+// Use these values opens the rows it fills: the street when last time had any of its six, Intersection when it had the
+// tick, and Speed correction when its angles were typed. Not the page's Usual mount row, whose title shows the mount.
+function openFilled(section: Section, previous: PreviousMounting) {
+  if (section.aim && streetSet(previous)) section.rows.street = true
+  if (previous.intersection === true) section.rows.intersection = true
+  if (section.aim && previous.cosine_typed) section.rows.cosine = true
 }
 
 // Fills the section with last time's values; a following radar is unticked first, so it keeps its camera's heading,
@@ -543,7 +573,10 @@ function usePrevious(section: Section) {
   }
   for (const radar of waitingFollowers(section)) fillAim(radar, radar.previous!)
   fillAim(section, previous)
-  if (section.sensor_type === 'cameras' && section.radar === null) section.intersection = previous.intersection
+  if (section.sensor_type === 'cameras' && section.radar === null) {
+    section.intersection = previous.intersection
+    openFilled(section, previous)
+  }
   if (section.same) setSame(section, false)
   const measured = previous.measured ?? 'pitch'
   Object.assign(section, {
@@ -573,10 +606,11 @@ function hasField(index: number, field: string): boolean {
   return !section.same && (mounted(section) ? FIELDS_SHOWN : ['heading_deg']).includes(field)
 }
 
-// A refused value goes under its field; a street fact opens the street, so its field is there to show it
+// A refused value goes under its field, and the row that holds the field opens, so the sentence is seen
 function refuse(index: number, field: string, message: string) {
   const section = sections.value[index]
-  if (section?.aim && (STREET_FIELDS as readonly string[]).includes(field)) section.rows.street = true
+  const row: RowName | undefined = ROW_OF_FIELD[field]
+  if (section && row) section.rows[row] = true
   refusal.value = { index, field, message }
 }
 
@@ -595,6 +629,7 @@ let requests = 0
 onBeforeUnmount(() => clearTimeout(timer))
 
 watch([bodyText, anyBad], ([text], [before]) => {
+  openRows() // a change of the form can give a row its reason to be open
   clearTimeout(timer)
   waiting = false
   requests += 1
@@ -670,6 +705,7 @@ async function ask(check = false) {
     const found = data as MountingOut
     answer.value = found
     answeredText.value = text
+    openRows() // the answer can give a row its reason to be open: the radar reports other angles
     if (check) confirmed(found)
     if (!found.ask) {
       choice.value = null
@@ -737,6 +773,7 @@ const canSave = computed(
     !pending.value &&
     !saving.value &&
     refusal.value === null &&
+    !dialHoldsText.value &&
     answeredText.value === bodyText.value,
 )
 
@@ -905,15 +942,25 @@ async function load() {
       params: { path: { survey_id: place.value.id } },
     })
     state.value = mounting.data as MountingState
+    // A load after a save or a refusal keeps each row as the person left it: a row folds only at their press
+    const before = new Map(sections.value.map((section) => [key(section), section]))
     sections.value = state.value.sensors.map(sectionOf)
+    for (const section of sections.value) {
+      const kept = before.get(key(section))
+      if (kept) Object.assign(section, { rows: kept.rows, wanted: kept.wanted })
+    }
     answer.value = null
+    openRows()
     loadedText.value = bodyText.value
     answeredText.value = bodyText.value
     refusal.value = null
     choice.value = null
     chosenByPerson = false
     mountChoice.value = startingMount()
-    mountOpen.value = mountWanted(state.value.sensors.map((sensor) => ({ height_m: sensor.height_m ?? null })))
+    // the first load of the visit; a later one leaves the row as the person left it
+    if (loads.value === 0) {
+      mountOpen.value = mountWanted(state.value.sensors.map((sensor) => ({ height_m: sensor.height_m ?? null })))
+    }
     loads.value += 1
   } catch (error) {
     state.value = null
@@ -1011,8 +1058,14 @@ onMounted(load)
             title="Which way it faces (heading)"
             :value="facingWords(section.heading)"
             :level="3"
+            :attention="dialErrors[key(section)] === true || refusedHere(index, 'heading_deg').length > 0"
           >
-            <HeadingDial v-model:heading="section.heading" label="Which way it faces (heading)" :disabled="saving" />
+            <HeadingDial
+              v-model:heading="section.heading"
+              label="Which way it faces (heading)"
+              :disabled="saving"
+              @invalid="(invalid: boolean) => (dialErrors[key(section)] = invalid)"
+            />
             <p v-for="message in refusedHere(index, 'heading_deg')" :key="message" class="text-body-2 text-error mt-2">
               {{ message }}
             </p>
@@ -1134,6 +1187,7 @@ onMounted(load)
             title="Intersection"
             :value="section.intersection === true ? 'Yes' : 'No'"
             :level="3"
+            :attention="refusedHere(index, 'intersection').length > 0"
           >
             <v-checkbox
               :model-value="section.intersection === true"

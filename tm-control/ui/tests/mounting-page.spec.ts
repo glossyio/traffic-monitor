@@ -2293,8 +2293,8 @@ describe('the Mounting page', () => {
         expect(fieldOf(radar(wrapper), LANE_WIDTH).element.value).toBe('')
         expect(streetRow.find('button').attributes('aria-expanded')).toBe('false')
         await press(radar(wrapper), 'Use these values')
-        // the street stays folded: Use these values doesn't open rows here
-        expect(streetRow.find('button').attributes('aria-expanded')).toBe('false')
+        // Use these values opens the street it fills
+        expect(streetRow.find('button').attributes('aria-expanded')).toBe('true')
         expect(fieldOf(radar(wrapper), ANGLE).element.value).toBe('30')
         expect(fieldOf(radar(wrapper), LANE_WIDTH).element.value).toBe('11.5')
         expect(fieldOf(group(radar(wrapper), 'lanes_inbound'), '1').element.checked).toBe(true)
@@ -2711,6 +2711,170 @@ describe('the Mounting page', () => {
       await pause()
       expect(fieldOf(radar(closed.wrapper), LANE_WIDTH).element.closest('.v-input')?.textContent).toContain(width)
       expect(closed.wrapper.text().split(width).length - 1).toBe(1)
+    })
+
+    describe('rows that open themselves', () => {
+      const TICK = 'This view takes in an intersection'
+      const expanded = (root: DOMWrapper<Element>, name: string) =>
+        root.find(`[data-row="${name}"] button`).attributes('aria-expanded')
+      const marked = (root: DOMWrapper<Element>, name: string) =>
+        root.find(`[data-row="${name}"] button [aria-label="Needs attention"]`).exists()
+      // A press on a row's button: it opens a folded row and folds an open one
+      async function toggle(root: DOMWrapper<Element>, name: string) {
+        await root.find(`[data-row="${name}"] button`).trigger('click')
+        await flushPromises()
+      }
+
+      it('ticking the box by a usual mount opens the Intersection row', async () => {
+        const { wrapper } = await open(mounting([CAMERA, AIMED]), { [SAVE]: puts(() => out([CAMERA, AIMED])) })
+        const camera = section(wrapper, 'picam_h265') // no radar serves it, so it has a box of its own
+        expect(expanded(radar(wrapper), 'intersection')).toBe('false')
+        expect(expanded(camera, 'intersection')).toBe('false')
+        await pick(wrapper, 'Upstairs window over an intersection')
+        expect(fieldOf(radar(wrapper), TICK).element.checked).toBe(true)
+        expect(expanded(radar(wrapper), 'intersection')).toBe('true')
+        expect(expanded(camera, 'intersection')).toBe('true')
+      })
+
+      it('a row the person folded stays folded', async () => {
+        const ticked = { ...AIMED, intersection: true }
+        const { wrapper } = await open(mounting([CAMERA, ticked]), { [SAVE]: puts(() => out([CAMERA, ticked])) })
+        expect(expanded(radar(wrapper), 'intersection')).toBe('true')
+        await toggle(radar(wrapper), 'intersection')
+        await type(radar(wrapper), HEIGHT, '8')
+        await pause()
+        expect(expanded(radar(wrapper), 'intersection')).toBe('false')
+        expect(radar(wrapper).find('[data-row="intersection"] [data-row-value]').text()).toBe('Yes')
+      })
+
+      it('a refused field opens its row', async () => {
+        const width = "lane_width_m isn't a number above 0 and at most 10."
+        const { wrapper } = await open(mounting([CAMERA, AIMED]), { [SAVE]: puts(() => refused('lane_width_m', 1, width)) })
+        const angle = fieldOf(radar(wrapper), ANGLE).element
+        angle.focus()
+        expect(expanded(radar(wrapper), 'street')).toBe('false')
+        await type(radar(wrapper), ANGLE, '21')
+        await pause()
+        expect(expanded(radar(wrapper), 'street')).toBe('true')
+        expect(fieldOf(radar(wrapper), LANE_WIDTH).element.closest('.v-input')?.textContent).toContain(width)
+        expect(document.activeElement).toBe(angle) // the row opens where it is, and the focus stays
+        await toggle(radar(wrapper), 'street')
+        expect(marked(radar(wrapper), 'street')).toBe(true) // folded again, it still says so
+        wrapper.unmount()
+
+        const inbound = "cosine_inbound_deg isn't a number from 0 to 89."
+        const typed = { ...AIMED, cosine_typed: true, cosine_inbound_deg: 20.4, cosine_outbound_deg: 20.7 }
+        const other = await open(mounting([CAMERA, typed]), {
+          [SAVE]: puts(() => refused('cosine_inbound_deg', 1, inbound)),
+        })
+        await toggle(radar(other.wrapper), 'cosine')
+        expect(expanded(radar(other.wrapper), 'cosine')).toBe('false')
+        await type(radar(other.wrapper), INBOUND_ANGLE, '95')
+        await pause()
+        expect(expanded(radar(other.wrapper), 'cosine')).toBe('true')
+        expect(fieldOf(radar(other.wrapper), INBOUND_ANGLE).element.closest('.v-input')?.textContent).toContain(inbound)
+        await toggle(radar(other.wrapper), 'cosine')
+        expect(marked(radar(other.wrapper), 'cosine')).toBe(true)
+      })
+
+      it('a folded row with a bad number shows the mark', async () => {
+        const { wrapper } = await open(mounting([CAMERA, AIMED]), { [SAVE]: puts(() => out([CAMERA, AIMED])) })
+        const camera = section(wrapper, 'picam_h265')
+        await type(camera, HEIGHT, '13')
+        await pause()
+        expect(buttonOf(wrapper, 'Save').attributes('disabled')).toBeUndefined() // a change to save
+        await toggle(camera, 'heading')
+        expect(expanded(camera, 'heading')).toBe('true')
+        await type(camera, HEADING, '400')
+        expect(marked(camera, 'heading')).toBe(false) // open, the field's own message says it
+        await toggle(camera, 'heading')
+        expect(expanded(camera, 'heading')).toBe('false')
+        expect(marked(camera, 'heading')).toBe(true)
+        expect(buttonOf(wrapper, 'Save').attributes('disabled')).toBeDefined()
+      })
+
+      it('the street and Speed correction rows are marked while a field inside holds text that is not a number', async () => {
+        const typed = { ...AIMED, cosine_typed: true, cosine_inbound_deg: 20.4, cosine_outbound_deg: 20.7 }
+        const { wrapper } = await open(mounting([CAMERA, typed]), { [SAVE]: puts(() => out([CAMERA, typed])) })
+        await type(radar(wrapper), LANE_WIDTH, 'abc')
+        await type(radar(wrapper), OUTBOUND_ANGLE, 'abc')
+        await toggle(radar(wrapper), 'cosine')
+        expect(marked(radar(wrapper), 'street')).toBe(true)
+        expect(marked(radar(wrapper), 'cosine')).toBe(true)
+        await type(radar(wrapper), LANE_WIDTH, '12')
+        await type(radar(wrapper), OUTBOUND_ANGLE, '20')
+        expect(marked(radar(wrapper), 'street')).toBe(false)
+        expect(marked(radar(wrapper), 'cosine')).toBe(false)
+      })
+
+      it('Use these values opens the rows it fills', async () => {
+        const four = { pitch_deg: 20, height_m: 2.13, view_distance_m: 5.85, measured: 'pitch' as const, mount: null }
+        const last = { ...four, road_angle_deg: 30, ...STREET, intersection: true, cosine_typed: false, cosine_inbound_deg: 27.5, cosine_outbound_deg: 27.1 }
+        const { wrapper } = await open(mounting([CAMERA, { ...UNAIMED, previous: last }]), {
+          [SAVE]: puts(() => out([CAMERA, AIMED])),
+        })
+        for (const name of ['street', 'intersection', 'cosine']) expect(expanded(radar(wrapper), name), name).toBe('false')
+        await press(radar(wrapper), 'Use these values')
+        expect(expanded(radar(wrapper), 'street')).toBe('true')
+        expect(expanded(radar(wrapper), 'intersection')).toBe('true')
+        expect(expanded(radar(wrapper), 'cosine')).toBe('false') // last time's angles were worked out
+        // not the page's Usual mount row, whose title already shows the mount
+        expect(wrapper.find('[data-row="mount"] button').attributes('aria-expanded')).toBe('false')
+        wrapper.unmount()
+
+        // a box already ticked and folded opens too, and typed angles open Speed correction
+        const typedLast = { ...last, cosine_typed: true, cosine_inbound_deg: 18.9, cosine_outbound_deg: 18.6 }
+        const again = await open(mounting([CAMERA, { ...UNAIMED, intersection: true, previous: typedLast }]), {
+          [SAVE]: puts(() => out([CAMERA, AIMED])),
+        })
+        await toggle(radar(again.wrapper), 'intersection')
+        expect(expanded(radar(again.wrapper), 'intersection')).toBe('false')
+        await press(radar(again.wrapper), 'Use these values')
+        expect(expanded(radar(again.wrapper), 'intersection')).toBe('true')
+        expect(expanded(radar(again.wrapper), 'cosine')).toBe('true')
+      })
+
+      it('the report opens itself when a later answer gives other angles', async () => {
+        const zero = { ...IN_FORCE, cosine_inbound_deg: 0, cosine_outbound_deg: 0 }
+        const behind = { ...UNAIMED, correction: correction({ in_force: zero, differs: true }) }
+        const { wrapper } = await open(mounting([CAMERA, UNAIMED]), { [SAVE]: puts(() => out([CAMERA, behind])) })
+        expect(expanded(radar(wrapper), 'report')).toBe('false')
+        await press(radar(wrapper), 'Check again')
+        expect(expanded(radar(wrapper), 'report')).toBe('true')
+        expect(radar(wrapper).find('[data-row="report"] [data-row-value]').text()).toBe('Other angles than saved')
+      })
+
+      it("a save's reload leaves the rows as the person left them", async () => {
+        const { wrapper } = await open(mounting([CAMERA, AIMED]), {
+          [SAVE]: puts(
+            () => out([CAMERA, AIMED]),
+            () => out([CAMERA, AIMED], { saved: true }),
+          ),
+        })
+        await toggle(radar(wrapper), 'street')
+        await type(section(wrapper, 'picam_h265'), HEIGHT, '13')
+        await pause()
+        await press(wrapper, 'Save')
+        expect(wrapper.find('[data-result]').text()).toContain('Saved.')
+        expect(expanded(radar(wrapper), 'street')).toBe('true')
+      })
+
+      it('Cancel puts the rows back as loaded', async () => {
+        const ticked = { ...AIMED, intersection: true }
+        const { wrapper, router } = await open(mounting([CAMERA, ticked]), { [SAVE]: puts(() => out([CAMERA, ticked])) })
+        await toggle(radar(wrapper), 'intersection')
+        await toggle(radar(wrapper), 'street')
+        await toggle(section(wrapper, 'picam_h265'), 'heading')
+        await press(wrapper, 'Cancel')
+        expect(router.currentRoute.value.path).toBe('/location')
+        const back = router.push('/location/mounting')
+        await vi.advanceTimersByTimeAsync(1000)
+        await back
+        await flushPromises()
+        expect(expanded(radar(wrapper), 'intersection')).toBe('true')
+        expect(expanded(radar(wrapper), 'street')).toBe('false')
+        expect(expanded(section(wrapper, 'picam_h265'), 'heading')).toBe('false')
+      })
     })
   })
 
