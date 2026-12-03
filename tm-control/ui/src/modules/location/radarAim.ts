@@ -202,7 +202,14 @@ const MISSING: Record<StreetFact, string> = {
   inbound_side: 'which side inbound traffic is on',
 }
 
+// With only the side missing the street is a settled state (a shared lane, or a side nobody knows), not a gap
 export function missingNote(aim: Aim): string {
+  if (aim.street_missing.length === 1 && aim.street_missing[0] === 'inbound_side') {
+    return (
+      "With one shared lane, or the side not known, the street isn't drawn and both directions are corrected by the " +
+      'angle into the road.'
+    )
+  }
   return (
     `The street isn't drawn yet: it needs ${list.format(aim.street_missing.map((fact) => MISSING[fact]))}. Until ` +
     'it is, both directions are corrected by the angle into the road.'

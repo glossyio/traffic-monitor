@@ -1220,6 +1220,7 @@ onMounted(load)
           :working="pending"
           :loads="loads"
           :rows="section.rows"
+          :streets="state.streets ?? []"
           :messages="(field: string) => refusedHere(index, field)"
           @text="(field, text) => typeAim(section.aim!, field, text)"
           @choose="(field, value) => chooseAim(section, field, value)"

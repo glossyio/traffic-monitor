@@ -9,6 +9,7 @@ import {
   type SurveyOut,
   type SensorMounting,
   type MountingOut,
+  type MountingState,
   type MountingIn,
   type SensorMountingIn,
   type Aim,
@@ -53,6 +54,7 @@ import {
   STAYED,
   MOVED,
   writing,
+  STREETS,
 } from './mounting-fixtures'
 
 // What a save of the camera's new height writes
@@ -1430,7 +1432,8 @@ describe('the Mounting page', () => {
         .find((b) => b.attributes('aria-label') === `Help: ${LANE_DISTANCE}`)!
       const id = button.attributes('aria-controls')!
       expect(radar(wrapper).find(`[id="${id}"]`).text()).toBe(
-        'Straight across, from the unit to the near edge of the first lane that carries traffic.',
+        'Straight across, from the unit to the near edge of the first lane that carries traffic. ' +
+          'A sidewalk, a strip of grass, and a parking lane in between are part of it.',
       )
       expect(fieldOf(radar(wrapper), LANE_DISTANCE).attributes('aria-describedby')).toContain(id)
     })
@@ -1620,6 +1623,156 @@ describe('the Mounting page', () => {
         expect(sentRadar(api.sent).inbound_side).toBeNull()
         // the form as loaded is sent, and the API says a save of it writes nothing
         expect(buttonOf(wrapper, 'Save').attributes('disabled')).toBeDefined()
+      })
+    })
+
+    describe('the example streets', () => {
+      const NOT_SET = "Don't know, or one shared lane (both directions use one angle, the angle into the road)"
+      const TURN = 'A turning lane in the middle'
+      const EXAMPLE_BUTTON = 'Start from an example street'
+
+      // The radar with no street, the page told the three example streets
+      function withStreets(sensors = [CAMERA, UNAIMED]) {
+        return open(mounting(sensors, { streets: STREETS }), { [SAVE]: puts(() => out(sensors)) })
+      }
+
+      // Open the street's row and choose one example from the menu
+      async function chooseStreet(wrapper: VueWrapper, title: string) {
+        await openStreet(radar(wrapper))
+        await press(radar(wrapper), EXAMPLE_BUTTON)
+        const item = [...document.querySelectorAll<HTMLElement>('.v-overlay-container .v-list-item')].find(
+          (node) => node.querySelector('.v-list-item-title')?.textContent?.trim() === title,
+        )
+        expect(item, `a menu entry for ${title}`).toBeDefined()
+        item!.click()
+        await flushPromises()
+      }
+
+      const side = (wrapper: VueWrapper) => group(radar(wrapper), 'inbound_side')
+
+      it('the button is the first thing in the street row after its first line, with the line under it', async () => {
+        const { wrapper } = await withStreets()
+        await openStreet(radar(wrapper))
+        const part = radar(wrapper).find('[data-row="street"] [data-part]')
+        const children = part.element.children
+        expect(children[0].textContent).toContain('You can leave these out.')
+        expect(children[1].textContent).toContain(EXAMPLE_BUTTON)
+        expect(children[1].textContent).toContain(
+          'Example numbers for this kind of street. Change any you measured.',
+        )
+      })
+
+      it('an example street fills the fields in feet, and the side is left alone', async () => {
+        const { wrapper, api } = await withStreets([CAMERA, { ...UNAIMED, inbound_side: 'near' }])
+        await chooseStreet(wrapper, 'Business street')
+        expect((fieldOf(radar(wrapper), LANE_DISTANCE).element as HTMLInputElement).value).toBe('20.0')
+        expect((fieldOf(radar(wrapper), LANE_WIDTH).element as HTMLInputElement).value).toBe('11.0')
+        expect(fieldOf(group(radar(wrapper), 'lanes_inbound'), '1').element.checked).toBe(true)
+        expect(fieldOf(group(radar(wrapper), 'lanes_outbound'), '1').element.checked).toBe(true)
+        expect(fieldOf(radar(wrapper), TURN).element.checked).toBe(false)
+        expect(fieldOf(side(wrapper), 'the near side').element.checked).toBe(true)
+        await pause()
+        expect(sentRadar(api.sent)).toMatchObject({
+          lane_distance_m: 6.1,
+          lane_width_m: 3.35,
+          lanes_inbound: 1,
+          lanes_outbound: 1,
+          inbound_side: 'near',
+        })
+      })
+
+      it('in metres the same street reads 6.10 and 3.35', async () => {
+        const { wrapper, api } = await withStreets()
+        await pick(wrapper, 'Metres')
+        await chooseStreet(wrapper, 'Business street')
+        expect(fieldOf(radar(wrapper), LANE_DISTANCE).element.value).toBe('6.10')
+        expect(fieldOf(radar(wrapper), LANE_WIDTH).element.value).toBe('3.35')
+        await pause()
+        expect(sentRadar(api.sent)).toMatchObject({ lane_distance_m: 6.1, lane_width_m: 3.35 })
+      })
+
+      it("the shared-lane street sets the side to Don't know", async () => {
+        const { wrapper, api } = await withStreets([CAMERA, { ...UNAIMED, inbound_side: 'far' }])
+        expect(fieldOf(side(wrapper), 'the far side').element.checked).toBe(true)
+        await chooseStreet(wrapper, 'Neighbourhood street')
+        expect(fieldOf(side(wrapper), NOT_SET).element.checked).toBe(true)
+        await pause()
+        expect(sentRadar(api.sent).inbound_side).toBeNull()
+        expect(fieldOf(radar(wrapper), LANE_WIDTH).element.value).toBe('10.0')
+      })
+
+      it('the arterial ticks the turning lane and sets two lanes each way', async () => {
+        const { wrapper, api } = await withStreets()
+        await chooseStreet(wrapper, 'Arterial')
+        expect(fieldOf(radar(wrapper), LANE_DISTANCE).element.value).toBe('12.0')
+        expect(fieldOf(radar(wrapper), LANE_WIDTH).element.value).toBe('12.0')
+        expect(fieldOf(group(radar(wrapper), 'lanes_inbound'), '2').element.checked).toBe(true)
+        expect(fieldOf(group(radar(wrapper), 'lanes_outbound'), '2').element.checked).toBe(true)
+        expect(fieldOf(radar(wrapper), TURN).element.checked).toBe(true)
+        await pause()
+        expect(sentRadar(api.sent)).toMatchObject({ lane_distance_m: 3.66, lane_width_m: 3.66, turn_lane: true })
+      })
+
+      it('a number filled by an example can be corrected', async () => {
+        const { wrapper, api } = await withStreets()
+        await chooseStreet(wrapper, 'Business street')
+        await type(radar(wrapper), LANE_DISTANCE, '18')
+        await pause()
+        expect(sentRadar(api.sent).lane_distance_m).toBe(5.49)
+        expect(sentRadar(api.sent).lane_width_m).toBe(3.35)
+      })
+
+      it('Cancel puts back what was loaded', async () => {
+        const { wrapper, api, router } = await withStreets()
+        await chooseStreet(wrapper, 'Arterial')
+        await pause()
+        await press(wrapper, 'Cancel')
+        await vi.advanceTimersByTimeAsync(1000)
+        expect(router.currentRoute.value.path).toBe('/location')
+        expect(saves(api.sent)).toHaveLength(0)
+        const back = router.push('/location/mounting')
+        await vi.advanceTimersByTimeAsync(1000)
+        await back
+        await flushPromises()
+        await openStreet(radar(wrapper))
+        expect(fieldOf(radar(wrapper), LANE_DISTANCE).element.value).toBe('')
+        expect(fieldOf(radar(wrapper), TURN).element.checked).toBe(false)
+      })
+
+      it('with only the side missing, the line reads as a settled state', async () => {
+        const SETTLED =
+          "With one shared lane, or the side not known, the street isn't drawn and both directions are corrected by " +
+          'the angle into the road.'
+        const sideOnly = { ...UNAIMED, road_angle_deg: 20, aim: aim({ lanes: [], street_missing: ['inbound_side'] }) }
+        const { wrapper } = await open(mounting([CAMERA, sideOnly]))
+        expect(radar(wrapper).text()).toContain(SETTLED)
+        expect(radar(wrapper).text()).not.toContain("The street isn't drawn yet")
+        wrapper.unmount()
+
+        const width = { ...sideOnly, aim: aim({ lanes: [], street_missing: ['lane_width_m'] }) }
+        const other = await open(mounting([CAMERA, width]))
+        expect(radar(other.wrapper).text()).toContain("The street isn't drawn yet: it needs the width of one lane.")
+        expect(radar(other.wrapper).text()).not.toContain(SETTLED)
+      })
+
+      it('an API with no streets shows no button', async () => {
+        const state = mounting([CAMERA, UNAIMED]) as Partial<MountingState>
+        delete state.streets
+        const { wrapper } = await open(state as MountingState)
+        await openStreet(radar(wrapper))
+        expect(radar(wrapper).findAll('button').some((b) => b.text().includes(EXAMPLE_BUTTON))).toBe(false)
+        expect(radar(wrapper).text()).not.toContain('Example numbers')
+      })
+
+      it("the lane distance's help has both sentences", async () => {
+        const { wrapper } = await withStreets([CAMERA, AIMED])
+        const help = radar(wrapper)
+          .findAll('button')
+          .find((b) => b.attributes('aria-label') === `Help: ${LANE_DISTANCE}`)!
+        expect(radar(wrapper).find(`[id="${help.attributes('aria-controls')}"]`).text()).toBe(
+          'Straight across, from the unit to the near edge of the first lane that carries traffic. ' +
+            'A sidewalk, a strip of grass, and a parking lane in between are part of it.',
+        )
       })
     })
 
