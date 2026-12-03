@@ -136,7 +136,8 @@ function errors(field: { bad: boolean }, name: string): string[] {
   <div class="mt-6">
     <!-- Clear empties the angle: empty is no correction, while 0 is an angle -->
     <FieldHelp label="Angle into the road" :help-id="angleHelpId">
-      <div data-field="road_angle_deg" class="d-flex align-start ga-3">
+      <!-- The field's own min-width is a percentage, so it doesn't count toward this div's width; without this the help button lands on Clear -->
+      <div data-field="road_angle_deg" class="d-flex align-start ga-3" style="min-width: min(17.5rem, 100%)">
         <v-text-field
           :model-value="form.road.text"
           label="Angle into the road"
