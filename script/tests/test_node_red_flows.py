@@ -9920,17 +9920,20 @@ def test_a_time_with_no_date_lands_on_the_devices_own_day():
 
 
 @needs_node
-@pytest.mark.parametrize("form, warned", [
-    ({"effective_date": "2026-06-01", "effective_time": "half past two"}, ["effective_time"]),
-    ({"effective_date": "2026-13-45", "expiration_date": "tomorrow"}, ["effective_date", "expiration_date"]),
-    ({"effective_date": "2026-06-01", "effectiveTime": "14:30", "expirationTime": "15:00"}, []),
+@pytest.mark.parametrize("form, warned, effective", [
+    ({"effective_date": "2026-06-01", "effective_time": "half past two"}, ["effective_time"],
+     "2026-06-01T07:00:00.000Z"),
+    ({"effective_date": "2026-13-45", "expiration_date": "tomorrow"}, ["effective_date", "expiration_date"],
+     "2026-12-03T18:00:00.000Z"),
+    ({"effective_date": "2026-06-01", "effectiveTime": "14:30", "expirationTime": "15:00"}, [],
+     "2026-06-01T07:00:00.000Z"),
 ], ids=["a bad time", "bad dates", "old keys"])
-def test_a_value_that_isnt_a_date_or_a_time_is_ignored(form, warned):
+def test_a_value_that_isnt_a_date_or_a_time_is_ignored(form, warned, effective):
     step = save_comment(form)
     assert [entry[1] for entry in step["logged"]] == [f"Comment: {key} wasn't a date or a time and was ignored."
                                                       for key in warned]
     params = step["result"]["params"]
-    assert params["$effectiveDateTime"] is not None and "$expirationDateTime" not in params
+    assert params["$effectiveDateTime"] == effective and "$expirationDateTime" not in params
 
 # One day for the day's numbers: today's counts, the car speed statistics, and the MQTT counts run from 04:00 to
 # 04:00 in the device's time zone, by SQLite's localtime
