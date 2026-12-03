@@ -1290,7 +1290,7 @@ the review, and the correction.
 +----------------------------------+
 ```
 
-At 1280 px the dial stays on the left at the same size, and the words, the field, Clear, and the help line sit in a
+At 1280 px the dial stays on the left at the same size, and the words, the field, Clear, its help button, and the help's paragraph sit in a
 column beside it (`v-row` with `v-col cols="12" sm="auto"` and `v-col cols="12" sm`); below 600 px they stack under it.
 
 - The dial is 288 px square at every width, which leaves room for a card's padding inside a phone's 343 px: three
@@ -1696,7 +1696,7 @@ and the value goes under the label when they don't.
 | Which way it faces (heading) | Each sensor that has a dial and isn't following its camera | "155°, south-east." or "Not set." | The dial, its field, **Clear**, and the help button |
 | The street | A radar | "Not filled in", or the lanes ("1 lane each way", "2 lanes each way and a turning lane", "No lanes yet") | The six fields |
 | Intersection | A radar; a camera no radar serves | "Yes" or "No" | The box and its notes |
-| Speed correction | A radar | "Worked out from the angle", or "Typed:" and the two typed angles | Its two choices, and the two fields while the angles are typed |
+| Speed correction | A radar | "Worked out from the angle", or "Typed:" and the two typed angles ("Typed" while either field is empty) | Its two choices, and the two fields while the angles are typed |
 | The radar reports | A radar, once the API has a `correction` | The two angles, or "No answer yet", "Other angles than saved", "No angles" | The whole sentence, **Check again** where it applies, and the radar's facts |
 
 - **Plain rows, not boxed.** A line above, then the title and its value on one button, then the part at the page's
@@ -2040,8 +2040,8 @@ Each row opened shows its part under the title, at the page's full width:
   changed after the bench and the re-bench, see "What the bench changed, 2026-12-02"). The label reads into the first two and no longer into every
   choice; the third stands on its own. The third choice is there because a group of two has no way
   back to nothing once a side is tapped, while a length can be emptied and a count set to 0, which the API reads as not
-  entered: after a mis-tap on a side with no street, "The street isn't drawn yet" would stay for good, the panel would
-  open on every load, and the side would be recorded. **Don't know** is the one chosen while `inbound_side` is empty, as
+  entered: after a mis-tap on a side with no street, "The street isn't drawn yet" would stay for good and the side would
+  be recorded. **Don't know** is the one chosen while `inbound_side` is empty, as
   loaded and after **Use these values** with no side, and choosing it sends `inbound_side` as null. The radio holds a
   word of the part's own for it, which `RadarAim.vue` turns to null as it emits the choice, so the form and the item
   sent hold null, never the word. The lane counts keep 0 to 3 and no **Don't know**, since 0 already means not entered.

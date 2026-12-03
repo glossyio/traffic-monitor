@@ -116,14 +116,14 @@ The page says in one sentence what it is for: "How the unit is mounted at this p
 
 The page shows what you fill in every time, such as the height, the tilt, and a radar's angle into the road, and folds what is rarely changed into rows: **Usual mount**, **Which way it faces (heading)**, **The street**, **Intersection**, **Speed correction**, and **The radar reports**. A folded row shows its title and, beside or under it, what it holds, such as "155°, south-east." or "1 lane each way". Press the title to open the row, and press it again to fold it. A folded row is still part of the form: what is in it is checked and saved. A row opens by itself when it has something for you, and never folds by itself:
 
-* **Which way it faces (heading)** is open while the heading isn't set.
+* **Which way it faces (heading)** starts open while the heading isn't set. You can fold it.
 * **Usual mount** is open when no sensor has a height yet.
 * **Intersection** opens when you tick its box.
 * **Speed correction** opens when you choose to type the angles.
 * **The radar reports** opens when the radar reports other angles than the saved ones.
-* A row opens when the page refuses a value inside it, so you see why. **Use these values** opens the rows it fills in, but not **Usual mount**, whose title already names the mount.
+* A row opens when the page refuses a value inside it, so you see why. **Use these values** opens the **The street**, **Intersection**, and **Speed correction** rows it fills in. It doesn't open **Usual mount**, whose title already names the mount, or the heading row.
 
-A folded row that holds a value the page can't accept, or a street that lacks a distance, a width, or a lane, shows a warning mark beside its title, named "Needs attention". The page doesn't remember which rows were open: each visit starts as described above.
+A folded row that holds a value the page can't accept shows a warning mark beside its title, named "Needs attention". The page doesn't remember which rows were open: each visit starts as described above.
 
 Many fields have a help button, a question mark in a circle at the end of the field's row (below the field when the row is too narrow). Press it to read how to measure the value, and press it again to close it. It is named for its field, such as "Help: Height above the road". Where this page quotes a help sentence, it is the one behind that button.
 
@@ -139,7 +139,7 @@ Open the **Usual mount** row to pick one. Its title shows the mount you chose, o
 
 ### Which way it faces
 
-Each sensor has a row, **Which way it faces (heading)**, that holds a dial. Its title shows the heading, such as "155°, south-east.", or "Not set.", and the row is open while it isn't set. The heading is in whole degrees clockwise from true north, as in [Which way a sensor faces](#which-way-a-sensor-faces). Set it in any of these ways:
+Each sensor has a row, **Which way it faces (heading)**, that holds a dial. Its title shows the heading, such as "155°, south-east.", or "Not set.", and the row starts open while it isn't set. The heading is in whole degrees clockwise from true north, as in [Which way a sensor faces](#which-way-a-sensor-faces). Set it in any of these ways:
 
 * Tap or drag on the ring. North is at the top. The needle follows your finger, and a drag may leave the ring. Pressing the very centre changes nothing.
 * Tap one of the eight compass points around the ring, which sets the heading to the point's centre. This is fine when the point is all you know.
@@ -185,7 +185,7 @@ The page works the numbers out again after each change, a moment after you stop 
 
 #### The street
 
-**The street** is a row below the table, folded until you open it. Its title says what it holds: **Not filled in**, or the lanes, such as "1 lane each way" or "2 lanes each way and a turning lane". Open it for the facts about the road. You can leave them out: "You can leave these out. They make the correction a little more exact and add the drawing." While the row is folded, it shows the warning mark when the street lacks a distance, a width, or a lane. **Use these values** from [a place used before](#a-place-used-before) opens the row when it fills in any of the street's facts. The help button of **Distance to the nearest traffic lane** says what to measure, as the table does.
+**The street** is a row below the table, folded until you open it. Its title says what it holds: **Not filled in**, or the lanes, such as "1 lane each way" or "2 lanes each way and a turning lane". Open it for the facts about the road. You can leave them out: "You can leave these out. They make the correction a little more exact and add the drawing." While the row is folded, it shows the warning mark when a value in it can't be read or was refused, and, once the page has an angle and part of the street, when the street lacks a distance, a width, or a lane. **Use these values** from [a place used before](#a-place-used-before) opens the row when it fills in any of the street's facts. The help button of **Distance to the nearest traffic lane** says what to measure, as the table does.
 
 | Field | What to enter |
 |---|---|
@@ -219,7 +219,7 @@ Under the drawing, a table says what the correction does to each direction, with
 
 **Angle** is the one the page will send for that direction. It is the average of the angles at which the radar sees that direction's lanes, so the two directions can differ a little, because their lanes are at different distances from the unit. **Raises speeds** is how much the correction raises that direction's speeds. The page doesn't also say how far the radar reads low without the correction. It is the same fact seen from the other side: a radar that reads 6.5% low needs its speeds raised by 6.9% to be right. **In the beam** is how long a stretch of road a vehicle is in the beam for, which is how many readings the radar gets, and **At 30 mph** is the time that takes at 30 mph. Lengths are in the unit you chose. With more than one lane in a direction, the length is the shortest of that direction's lanes. When one direction has no such stretch, its cell shows a dash. When neither has, the two rows are left out.
 
-Under the table, a direction with more than one lane adds a line such as "In the inbound lanes, nearest first, corrected speeds come out 0.4% high and 0.3% low." Every lane in a direction gets the same correction, so the page says so with that line: "Every lane in a direction gets the same correction." A lane at the edge of the beam ends up a little off. The arithmetic takes the road as flat and straight.
+Under the table, a direction with more than one lane adds a line such as "In the inbound lanes, nearest first, corrected speeds come out 0.4% high and 0.3% low." The page adds the sentence "Every lane in a direction gets the same correction." under that line, because a lane at the edge of the beam ends up a little off. The arithmetic takes the road as flat and straight.
 
 The page may add notes:
 
