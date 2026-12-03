@@ -108,7 +108,7 @@ Save with Ctrl+O and leave nano with Ctrl+X. The Traffic Monitor reads the file 
 
 ## 5. Check the counts
 
-Open **Dashboard** from the home page and choose **Monitoring** in the sidebar. [Monitoring](ui/monitoring.md) shows a count a few seconds after each object passes through `zone_capture`, and speed statistics for objects that also passed through `zone_radar`. Today's counts start at 04:00 local time, so between midnight and 04:00 they're empty.
+Open **Dashboard** from the home page. It opens on [Monitoring](ui/monitoring.md), which shows a count a few seconds after each object passes through `zone_capture`, and speed statistics for objects that also passed through `zone_radar`. Today's counts run from 04:00 to 04:00 local time.
 
 ??? question "No counts?"
 
