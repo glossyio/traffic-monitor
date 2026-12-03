@@ -9821,3 +9821,43 @@ def test_a_movements_range_that_isnt_two_numbers_runs_no_query(payload):
     assert step["result"] is None
     assert step["logged"] == [["warn", "Movements: the time range isn't two numbers, so no query was run.", False]]
 
+
+
+
+EXPORT_PAGE = "5b38db870275158e"   # ui-database: Download JSON UI
+EXPORT_RANGE = "dbe100b9e5311dc4"  # ui-database: setup date & time part of SQL query
+DECEMBER = 1796299200000           # 2026-12-03T12:00:00Z, in milliseconds
+
+
+@needs_node
+@pytest.mark.parametrize("zone", ZONES)
+def test_the_export_sends_the_range_in_the_browsers_zone(zone):
+    this = {"start": "2026-07-01T00:00", "end": "2026-12-01T08:30", "selectedLabels": ["car"]}
+    [sent] = run_method(method_body(node_by_id(EXPORT_PAGE), "download() {"), this, tz=zone)
+    assert sent == {"payload": {"events": ["car"], "start": epoch("2026-07-01T00:00", zone),
+                                "end": epoch("2026-12-01T08:30", zone)}}
+
+
+@needs_node
+@pytest.mark.parametrize("zone", ZONES + ["UTC"])
+def test_the_export_range_doesnt_depend_on_the_devices_zone_or_the_date(zone):
+    """A July bound asked for in December was an hour off wherever the clocks change."""
+    msg = {"payload": {"events": ["all"], "start": 1782889200, "end": 1796112000}}
+    run = run_functions([(node_by_id(EXPORT_RANGE), msg, DECEMBER)], tz=zone)
+    assert run["flow"] == {
+        "download_events_date_time_query": " start_time >= 1782889200 AND end_time < 1796112000",
+        "download_radar_date_time_query": " time >= 1782889200 AND time < 1796112000",
+        "download_aq_date_time_query": "entryDateTime >= 1782889200 and entryDateTime < 1796112000",
+    }
+    assert run["results"][0]["result"]["payload"] == msg["payload"]
+
+
+@needs_node
+@pytest.mark.parametrize("payload", [{"start": "2026-07-01T07:00", "end": "2026-12-01T08:00"},
+                                     {"start": 1, "end": "2 OR 1=1"}, {"start": None, "end": 2}, {}])
+def test_a_range_that_isnt_two_numbers_exports_nothing(payload):
+    run = run_functions([(node_by_id(EXPORT_RANGE), {"payload": {"events": ["all"], **payload}})])
+    [step] = run["results"]
+    assert step["result"] is None and run["flow"] == {}
+    assert step["logged"] == [["warn", "Data export: the time range isn't two numbers, so nothing was exported. "
+                                       "Reload the page and try again.", False]]
