@@ -4,8 +4,9 @@
   width. (CollapsePanel on the Network page is a boxed card; a box would take width the dial and the street's fields
   need on a phone.) The heading is an <h2> for the page's own rows and an <h3> inside a sensor's section, so the
   button sits inside a heading as a screen reader expects. The value shares the title's line when it fits and wraps
-  under the title when it doesn't. `attention` puts a small warning mark beside the title while the row is folded, so
-  a folded row never hides something that needs a look. The part stays in the page while folded, so its fields are
+  under the title when it doesn't. `attention` puts a small warning mark beside the title while the row is folded, so a
+  folded row never hides something that needs a look (the icon sits in a span that carries the role and the name,
+  because Vuetify hides a plain icon from screen readers). The part stays in the page while folded, so its fields are
   still checked and sent. The row holds nothing itself: the parent says whether it is open (v-model) and when it
   opens by itself; the person can always fold it again. `name` is only a hook for tests.
 -->
@@ -35,13 +36,9 @@ const partId = useId()
           <span class="d-flex align-center ga-2">
             <v-icon :icon="open ? mdiChevronUp : mdiChevronDown" />
             {{ title }}
-            <v-icon
-              v-if="attention && !open"
-              :icon="mdiAlertCircle"
-              color="warning"
-              role="img"
-              aria-label="Needs attention"
-            />
+            <span v-if="attention && !open" role="img" aria-label="Needs attention">
+              <v-icon :icon="mdiAlertCircle" color="warning" />
+            </span>
           </span>
           <span v-if="value" data-row-value class="text-secondary">{{ value }}</span>
         </span>

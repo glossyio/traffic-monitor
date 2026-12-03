@@ -52,6 +52,16 @@ describe('FoldRow', () => {
     expect(row.find('[aria-label="Needs attention"]').exists()).toBe(false)
   })
 
+  it('a screen reader can reach the mark: nothing from it up to the row is aria-hidden', async () => {
+    await row.setProps({ attention: true })
+    let node: Element | null = row.find('[aria-label="Needs attention"]').element
+    expect(node.getAttribute('role')).toBe('img')
+    while (node && node !== row.element) {
+      expect(node.getAttribute('aria-hidden'), node.outerHTML).not.toBe('true')
+      node = node.parentElement
+    }
+  })
+
   it('two rows have different ids', () => {
     const both = { render: () => h('div', [h(Host, { ...props }), h(Host, { ...props, name: 'heading' })]) }
     const two = mountAlone(both, {})
