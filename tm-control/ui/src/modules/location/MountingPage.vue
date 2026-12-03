@@ -9,10 +9,11 @@
 -->
 <script setup lang="ts">
 import { mdiArrowLeft } from '@mdi/js'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ApiError, api, messageOf } from '../../api/client'
 import type { components } from '../../api/schema'
+import FieldHelp from './FieldHelp.vue'
 import HeadingDial from './HeadingDial.vue'
 import { both, decimal, savedUnit, saveUnit, shown, typed, type Unit } from './lengths'
 import Marked from './Marked.vue'
@@ -104,6 +105,13 @@ function mounted(section: { sensor_type: string }) {
 
 function key(sensor: { sensor_type: string; sensor_name: string }) {
   return `${sensor.sensor_type}/${sensor.sensor_name}`
+}
+
+// The id of the help paragraph of one field of one section: one page-wide id, the section's place in the list, and
+// the field, so no two sections share one
+const helpBase = useId()
+function helpId(index: number, field: 'height' | 'tilt' | 'distance'): string {
+  return `${helpBase}-${index}-${field}`
 }
 
 function length(value: number | null): NumberField {
@@ -906,8 +914,7 @@ onMounted(load)
       <p class="text-body-2 text-secondary mb-4">{{ place.id }}</p>
     </template>
     <p class="text-body-1 mb-6">
-      How the unit is mounted at this place. The numbers are stored with each deployment and help place the recorded
-      paths on a street plan.
+      How the unit is mounted at this place.
     </p>
 
     <v-alert v-if="noPlace" type="warning">
@@ -979,23 +986,27 @@ onMounted(load)
 
           <template v-if="mounted(section)">
             <div class="mt-6">
-              <v-text-field
-                :model-value="section.height.text"
-                label="Height above the road"
-                inputmode="decimal"
-                autocomplete="off"
-                :suffix="unit"
-                max-width="20rem"
-                :hint="both(section.height.value, unit)"
-                persistent-hint
-                hide-details="auto"
-                :error-messages="section.height.bad ? [NOT_A_NUMBER] : refusedHere(index, 'height_m')"
-                :disabled="saving"
-                @update:model-value="(text: string) => typeLength(section.height, text)"
-              />
-              <p class="text-body-2 text-secondary mt-1">
-                From the road surface straight below the camera up to the lens. Use a tape measure.
-              </p>
+              <FieldHelp label="Height above the road" :help-id="helpId(index, 'height')">
+                <v-text-field
+                  :model-value="section.height.text"
+                  label="Height above the road"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  :suffix="unit"
+                  min-width="min(13.5rem, 100%)"
+                  max-width="20rem"
+                  :hint="both(section.height.value, unit)"
+                  persistent-hint
+                  hide-details="auto"
+                  :error-messages="section.height.bad ? [NOT_A_NUMBER] : refusedHere(index, 'height_m')"
+                  :aria-describedby="helpId(index, 'height')"
+                  :disabled="saving"
+                  @update:model-value="(text: string) => typeLength(section.height, text)"
+                />
+                <template #help>
+                  From the road surface straight below the camera up to the lens. Use a tape measure.
+                </template>
+              </FieldHelp>
             </div>
 
             <v-radio-group
@@ -1010,51 +1021,64 @@ onMounted(load)
             </v-radio-group>
 
             <div class="mt-4">
-              <v-text-field
-                :model-value="fieldText(section, 'pitch')"
-                label="Tilt below level"
-                inputmode="decimal"
-                autocomplete="off"
-                suffix="°"
-                max-width="20rem"
-                :error-messages="
-                  section.measured === 'pitch' && section.pitch.bad ? [NOT_A_NUMBER] : refusedHere(index, 'pitch_deg')
-                "
-                hide-details="auto"
-                :disabled="saving || section.measured !== 'pitch'"
-                @update:model-value="(text: string) => typeDegrees(section.pitch, text)"
-              />
-              <p class="text-body-2 text-secondary mt-1">
-                How far the camera points down. 0 is level, 90 is straight down. Hold a phone's level app against the
-                camera.
-              </p>
+              <FieldHelp label="Tilt below level" :help-id="helpId(index, 'tilt')">
+                <v-text-field
+                  :model-value="fieldText(section, 'pitch')"
+                  label="Tilt below level"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  suffix="°"
+                  min-width="min(10rem, 100%)"
+                  max-width="20rem"
+                  :error-messages="
+                    section.measured === 'pitch' && section.pitch.bad
+                      ? [NOT_A_NUMBER]
+                      : refusedHere(index, 'pitch_deg')
+                  "
+                  hide-details="auto"
+                  :aria-describedby="helpId(index, 'tilt')"
+                  :disabled="saving || section.measured !== 'pitch'"
+                  @update:model-value="(text: string) => typeDegrees(section.pitch, text)"
+                />
+                <template #help>
+                  How far the camera points down. 0 is level, 90 is straight down. Hold a phone's level app against
+                  the camera.
+                </template>
+              </FieldHelp>
             </div>
 
             <div class="mt-4">
-              <v-text-field
-                :model-value="fieldText(section, 'distance')"
-                label="Distance to the centre of the view"
-                inputmode="decimal"
-                autocomplete="off"
-                :suffix="unit"
-                max-width="20rem"
-                :hint="
-                  both(section.measured === 'distance' ? section.distance.value : workedOut(section, 'distance'), unit)
-                "
-                persistent-hint
-                hide-details="auto"
-                :error-messages="
-                  section.measured === 'distance' && section.distance.bad
-                    ? [NOT_A_NUMBER]
-                    : refusedHere(index, 'view_distance_m')
-                "
-                :disabled="saving || section.measured !== 'distance'"
-                @update:model-value="(text: string) => typeLength(section.distance, text)"
-              />
-              <p class="text-body-2 text-secondary mt-1">
-                Along the ground, from the spot right below the camera to the spot on the road at the very centre of
-                the picture.
-              </p>
+              <FieldHelp label="Distance to the centre of the view" :help-id="helpId(index, 'distance')">
+                <v-text-field
+                  :model-value="fieldText(section, 'distance')"
+                  label="Distance to the centre of the view"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  :suffix="unit"
+                  min-width="min(19rem, 100%)"
+                  max-width="20rem"
+                  :hint="
+                    both(
+                      section.measured === 'distance' ? section.distance.value : workedOut(section, 'distance'),
+                      unit,
+                    )
+                  "
+                  persistent-hint
+                  hide-details="auto"
+                  :error-messages="
+                    section.measured === 'distance' && section.distance.bad
+                      ? [NOT_A_NUMBER]
+                      : refusedHere(index, 'view_distance_m')
+                  "
+                  :aria-describedby="helpId(index, 'distance')"
+                  :disabled="saving || section.measured !== 'distance'"
+                  @update:model-value="(text: string) => typeLength(section.distance, text)"
+                />
+                <template #help>
+                  Along the ground, from the spot right below the camera to the spot on the road at the very centre of
+                  the picture.
+                </template>
+              </FieldHelp>
             </div>
 
             <div class="mt-6">

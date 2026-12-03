@@ -67,10 +67,7 @@ describe('the Mounting page', () => {
     expect(wrapper.find('h1').text()).toBe('Mounting')
     expect(wrapper.text()).toContain('Front of the school')
     expect(wrapper.text()).toContain('a1b2c3d4-si')
-    expect(wrapper.text()).toContain(
-      'How the unit is mounted at this place. The numbers are stored with each deployment and help place the ' +
-        'recorded paths on a street plan.',
-    )
+    expect(wrapper.text()).toContain('How the unit is mounted at this place.')
     const back = wrapper.find('main').findAll('a').filter((a) => a.text().trim() === 'Location')
     expect(back.map((a) => a.attributes('href'))).toEqual(['/location'])
     expect(wrapper.findAll('[data-sensor]').map((s) => s.attributes('data-sensor'))).toEqual([
@@ -82,6 +79,38 @@ describe('the Mounting page', () => {
     expect(section(wrapper, 'TM_RADAR_SERIAL_PORT_00').find('h2').text()).toBe('TM_RADAR_SERIAL_PORT_00')
     expect(section(wrapper, 'picam_h265').text()).toContain('Which way it faces')
     expect(section(wrapper, 'picam_h265').find('svg[aria-label^="Side view"]').exists()).toBe(true)
+  })
+
+  it('the introduction is one sentence', async () => {
+    const { wrapper } = await open(mounting([CAMERA]))
+    expect(wrapper.text()).toContain('How the unit is mounted at this place.')
+    expect(wrapper.text()).not.toContain('help place the recorded paths')
+  })
+
+  it('each of the height, the tilt, and the distance has a help button, closed, that opens its sentence', async () => {
+    const { wrapper } = await open(mounting([CAMERA]))
+    const camera = section(wrapper, 'picam_h265')
+    const helps: [string, string][] = [
+      [HEIGHT, 'From the road surface straight below the camera up to the lens. Use a tape measure.'],
+      [TILT, "How far the camera points down. 0 is level, 90 is straight down. Hold a phone's level app against the camera."],
+      [
+        DISTANCE,
+        'Along the ground, from the spot right below the camera to the spot on the road at the very centre of the picture.',
+      ],
+    ]
+    for (const [label, sentence] of helps) {
+      const buttons = camera.findAll('button').filter((b) => b.attributes('aria-label') === `Help: ${label}`)
+      expect(buttons.length, `one help button for ${label}`).toBe(1)
+      const button = buttons[0]
+      expect(button.attributes('aria-expanded')).toBe('false')
+      const id = button.attributes('aria-controls')!
+      const paragraph = camera.find(`[id="${id}"]`)
+      expect(paragraph.text()).toBe(sentence)
+      expect(paragraph.isVisible()).toBe(false)
+      expect(fieldOf(camera, label).attributes('aria-describedby')).toContain(id)
+      await button.trigger('click')
+      expect(paragraph.isVisible()).toBe(true)
+    }
   })
 
   it("each dial is labelled with the heading's name, and its button is Clear", async () => {

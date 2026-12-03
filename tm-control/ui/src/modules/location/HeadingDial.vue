@@ -6,6 +6,7 @@
 -->
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
+import FieldHelp from './FieldHelp.vue'
 import { POINTS, POINT_WORDS, angleAt, centreOf, facingWords, type Point } from './heading'
 
 const props = defineProps<{ heading: number | null; label: string; disabled?: boolean }>()
@@ -232,13 +233,14 @@ const describedBy = computed(() => (message.value ? `${fieldId}-messages ${helpI
       </v-col>
       <v-col cols="12" sm>
         <p class="text-body-1 mb-4">{{ facingWords(heading) }}</p>
-        <div class="d-flex flex-wrap align-start ga-3">
+        <FieldHelp :label="label" :help-id="helpId">
           <v-text-field
             :id="fieldId"
             :model-value="text"
             label="Degrees from north"
             inputmode="numeric"
             autocomplete="off"
+            min-width="min(11.5rem, 100%)"
             max-width="12rem"
             hide-details="auto"
             :error-messages="message ? [message] : []"
@@ -258,8 +260,8 @@ const describedBy = computed(() => (message.value ? `${fieldId}-messages ${helpI
           >
             Clear
           </v-btn>
-        </div>
-        <p :id="helpId" class="text-body-2 text-secondary mt-3">{{ HELP }}</p>
+          <template #help>{{ HELP }}</template>
+        </FieldHelp>
         <span class="d-sr-only" aria-live="polite">{{ announced }}</span>
       </v-col>
     </v-row>

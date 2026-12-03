@@ -240,6 +240,22 @@ describe('the heading dial', () => {
     expect(wrapper.find(`#${labelId}`).text()).toBe('Heading')
   })
 
+  it('the help is behind a button named for the dial', async () => {
+    const wrapper = dial({ heading: 90, label: 'Which way it faces (heading)' })
+    const buttons = wrapper
+      .findAll('button')
+      .filter((b) => b.attributes('aria-label') === 'Help: Which way it faces (heading)')
+    expect(buttons.length).toBe(1)
+    const paragraph = wrapper.find(`[id="${buttons[0].attributes('aria-controls')}"]`)
+    expect(paragraph.text()).toBe(
+      "North is up on a map. A phone's compass shows magnetic north unless it is set to true north. " +
+        'If you only know the compass point, tap it.',
+    )
+    expect(paragraph.isVisible()).toBe(false)
+    await buttons[0].trigger('click')
+    expect(paragraph.isVisible()).toBe(true)
+  })
+
   it('the needle and the words follow the heading', async () => {
     const wrapper = dial({ heading: 90 })
     const needle = () => wrapper.find('[data-needle]')
