@@ -118,6 +118,14 @@ const helpBase = useId()
 function helpId(index: number, field: 'height' | 'tilt' | 'distance'): string {
   return `${helpBase}-${index}-${field}`
 }
+// The id of the field itself, so a screen reader can be pointed at the line of messages under it (`<id>-messages`)
+function fieldId(index: number, field: 'height' | 'tilt' | 'distance'): string {
+  return `${helpId(index, field)}-field`
+}
+// What describes a field: its messages line (the hint or the error) first, then its help
+function describedBy(index: number, field: 'height' | 'tilt' | 'distance'): string {
+  return `${fieldId(index, field)}-messages ${helpId(index, field)}`
+}
 
 function length(value: number | null): NumberField {
   const text = shown(value, unit.value)
@@ -1086,7 +1094,8 @@ onMounted(load)
                   persistent-hint
                   hide-details="auto"
                   :error-messages="section.height.bad ? [NOT_A_NUMBER] : refusedHere(index, 'height_m')"
-                  :aria-describedby="helpId(index, 'height')"
+                  :id="fieldId(index, 'height')"
+                  :aria-describedby="describedBy(index, 'height')"
                   :disabled="saving"
                   @update:model-value="(text: string) => typeLength(section.height, text)"
                 />
@@ -1123,7 +1132,8 @@ onMounted(load)
                       : refusedHere(index, 'pitch_deg')
                   "
                   hide-details="auto"
-                  :aria-describedby="helpId(index, 'tilt')"
+                  :id="fieldId(index, 'tilt')"
+                  :aria-describedby="describedBy(index, 'tilt')"
                   :disabled="saving || section.measured !== 'pitch'"
                   @update:model-value="(text: string) => typeDegrees(section.pitch, text)"
                 />
@@ -1157,7 +1167,8 @@ onMounted(load)
                       ? [NOT_A_NUMBER]
                       : refusedHere(index, 'view_distance_m')
                   "
-                  :aria-describedby="helpId(index, 'distance')"
+                  :id="fieldId(index, 'distance')"
+                  :aria-describedby="describedBy(index, 'distance')"
                   :disabled="saving || section.measured !== 'distance'"
                   @update:model-value="(text: string) => typeLength(section.distance, text)"
                 />

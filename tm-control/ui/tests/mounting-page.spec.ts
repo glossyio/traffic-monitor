@@ -54,6 +54,22 @@ import {
   MOVED,
 } from './mounting-fixtures'
 
+// A field's description for a screen reader: the line of messages under the field (its hint or its error) first, then
+// the help paragraph its button opens. Vuetify names the messages line `<field id>-messages`.
+async function checkDescribed(root: DOMWrapper<Element>, label: string, bad: () => Promise<void>) {
+  const field = fieldOf(root, label)
+  const helpId = root
+    .findAll('button')
+    .find((b) => b.attributes('aria-label') === `Help: ${label}`)!
+    .attributes('aria-controls')
+  const fieldId = field.attributes('id')!
+  expect(field.attributes('aria-describedby'), label).toBe(`${fieldId}-messages ${helpId}`)
+  await bad()
+  const messages = root.find(`[id="${fieldId}-messages"]`)
+  expect(messages.exists(), `${label}: the messages line exists while the field is in error`).toBe(true)
+  expect(messages.text(), label).toContain('Enter a number, such as 12 or 12.5.')
+}
+
 describe('the Mounting page', () => {
   beforeEach(() => {
     document.body.replaceChildren()
@@ -111,6 +127,15 @@ describe('the Mounting page', () => {
       await button.trigger('click')
       expect(paragraph.isVisible()).toBe(true)
     }
+  })
+
+  it("the height, tilt, and distance are described by their messages line, then their help", async () => {
+    const { wrapper } = await open(mounting([CAMERA]))
+    const camera = section(wrapper, 'picam_h265')
+    await checkDescribed(camera, HEIGHT, () => type(camera, HEIGHT, 'abc'))
+    await checkDescribed(camera, TILT, () => type(camera, TILT, 'abc'))
+    await pick(camera, MEASURED_DISTANCE)
+    await checkDescribed(camera, DISTANCE, () => type(camera, DISTANCE, 'abc'))
   })
 
   it("each dial is labelled with the heading's name, and its button is Clear", async () => {
@@ -1384,6 +1409,12 @@ describe('the Mounting page', () => {
         'Straight across, from the unit to the near edge of the first lane that carries traffic.',
       )
       expect(fieldOf(radar(wrapper), LANE_DISTANCE).attributes('aria-describedby')).toContain(id)
+    })
+
+    it("the angle and the distance to the lane are described by their messages line, then their help", async () => {
+      const { wrapper } = await open(mounting([CAMERA, AIMED]))
+      await checkDescribed(radar(wrapper), ANGLE, () => type(radar(wrapper), ANGLE, 'abc'))
+      await checkDescribed(radar(wrapper), LANE_DISTANCE, () => type(radar(wrapper), LANE_DISTANCE, 'abc'))
     })
 
     it('the four rows show their values, folded', async () => {

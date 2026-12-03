@@ -108,9 +108,12 @@ const reportValue = computed(() =>
     : '',
 )
 
-// The ids of the two help paragraphs
+// The ids of the two help paragraphs, and of the two fields: a field is described by the line of messages under it
+// (`<id>-messages`, Vuetify's name for it) and then by its help
 const angleHelpId = useId()
 const distanceHelpId = useId()
+const angleFieldId = useId()
+const distanceFieldId = useId()
 
 // The steep and outside notes sit under the drawing; a line by the field leads to each. A press scrolls to the note
 // and moves the focus there, without a change to the address, which the router would read as a new page.
@@ -148,7 +151,8 @@ function errors(field: { bad: boolean }, name: string): string[] {
           max-width="20rem"
           hide-details="auto"
           :error-messages="errors(form.road, 'road_angle_deg')"
-          :aria-describedby="angleHelpId"
+          :id="angleFieldId"
+          :aria-describedby="`${angleFieldId}-messages ${angleHelpId}`"
           :disabled="disabled"
           @update:model-value="(text: string) => emit('text', 'road', text)"
         />
@@ -237,7 +241,8 @@ function errors(field: { bad: boolean }, name: string): string[] {
             persistent-hint
             hide-details="auto"
             :error-messages="errors(form.laneDistance, 'lane_distance_m')"
-            :aria-describedby="distanceHelpId"
+            :id="distanceFieldId"
+            :aria-describedby="`${distanceFieldId}-messages ${distanceHelpId}`"
             :disabled="disabled"
             @update:model-value="(text: string) => emit('text', 'laneDistance', text)"
           />
