@@ -353,7 +353,14 @@ describe('setup', () => {
       await field(wrapper, "I've read the notice").setValue(true)
       await click(wrapper, 'Save and finish')
       const put = api.sent.find((r) => r.method === 'PUT' && r.path === '/api/v1/sharing')
-      expect(put?.body).toMatchObject({ target: 'maintainer', enabled: true, exact_location: false, notice_version: '1' })
+      expect(put?.body).toMatchObject({
+        target: 'maintainer',
+        enabled: true,
+        location: 'approximate',
+        size: 8,
+        public_map: false,
+        notice_version: '1',
+      })
       await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/'))
     })
 

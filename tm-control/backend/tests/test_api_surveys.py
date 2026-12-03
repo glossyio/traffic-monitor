@@ -18,6 +18,7 @@ from tm_control.adapters.nodered import NodeRedError
 from tm_control.core.auth import Users
 from tm_control.core.manifest import MapInfo
 from tm_control.modules.location import region as region_module
+from tm_control.modules.location import square
 from tm_control.modules.location.mounting import AIM_FIELDS, COSINE_KEYS
 from tm_control.modules.location.places import Places
 from tm_control.modules.pictures.store import Pictures
@@ -170,7 +171,7 @@ def test_claim_created_the_first_place_from_the_fixture(admin):
     state = places(admin)
     assert state["reconcile"] == "done"
     assert state["nodered"] is True
-    assert state["sharing"] == "none"
+    assert state["sharing"] == {"kind": "none", "target": "maintainer", "size": None}
     assert state["sensors"] == [heading(CAMERA, 0), heading(RADAR, 0)]
     assert len(state["surveys"]) == 1
     place = state["surveys"][0]
@@ -230,20 +231,108 @@ def test_a_zone_only_the_second_table_lists_gives_its_region(admin):
     assert places(admin)["map"]["region"] == {"lat": 52.37, "lon": 4.9}
 
 
-def test_places_say_what_is_shared(admin):
-    """sharing is none with the upload off, data with it on, and exact with the exact location chosen for its server."""
+def share(client, **changes):
+    """Save the Sharing page for the maintainer's server (the fixture's) with the upload on."""
     from tm_control.core.secrets import THINGSBOARD_ACCESS_TOKEN
 
-    admin.app.state.secrets.entered[THINGSBOARD_ACCESS_TOKEN] = "tb-placeholder-0001"
-    version = admin.app.state.notice.version
-    choice = {"target": "maintainer", "enabled": True, "exact_location": False, "public_map": "none",
-              "notice_version": version}
-    assert places(admin)["sharing"] == "none"
-    assert admin.put("/api/v1/sharing", json=choice, headers=ORIGIN).status_code == 200
-    assert places(admin)["sharing"] == "data"
-    choice["exact_location"] = True
-    assert admin.put("/api/v1/sharing", json=choice, headers=ORIGIN).status_code == 200
-    assert places(admin)["sharing"] == "exact"
+    client.app.state.secrets.entered[THINGSBOARD_ACCESS_TOKEN] = "tb-placeholder-0001"
+    choice = {
+        "target": "maintainer", "enabled": True, "location": "approximate", "size": 8, "public_map": False,
+        "notice_version": client.app.state.notice.version, **changes,
+    }
+    r = client.put("/api/v1/sharing", json=choice, headers=ORIGIN)
+    assert r.status_code == 200, r.text
+
+
+@pytest.mark.parametrize(("changes", "expected"), [
+    ({"enabled": False}, {"kind": "none", "target": "maintainer", "size": None}),
+    ({"location": "none"}, {"kind": "no_location", "target": "maintainer", "size": None}),
+    ({"location": "approximate", "size": 8}, {"kind": "approximate", "target": "maintainer", "size": 8}),
+    ({"location": "approximate", "size": 2}, {"kind": "approximate", "target": "maintainer", "size": 2}),
+    ({"location": "approximate", "size": 32}, {"kind": "approximate", "target": "maintainer", "size": 32}),
+    ({"location": "exact"}, {"kind": "exact", "target": "maintainer", "size": None}),
+])
+def test_places_say_what_the_upload_sends(admin, changes, expected):
+    assert places(admin)["sharing"]["kind"] == "none"
+    share(admin, **changes)
+    assert places(admin)["sharing"] == expected
+
+
+def test_places_say_which_server_an_own_one_is(admin):
+    share(admin, target="own", host="other.example.invalid", location="approximate", size=4)
+    assert places(admin)["sharing"] == {"kind": "approximate", "target": "own", "size": 4}
+
+
+def test_a_place_carries_the_widths_for_its_latitude(admin):
+    first_place(admin)
+    place = create(admin, lat=45.52252, lon=-122.6912)
+    listed = survey(places(admin), place["id"])
+    assert listed["areas"] == [
+        {"size": 1, "across_m": 170}, {"size": 2, "across_m": 340}, {"size": 4, "across_m": 680},
+        {"size": 8, "across_m": 1360}, {"size": 32, "across_m": 5438},
+    ]
+    nowhere = create(admin, description="Nowhere", lat=None, lon=None)
+    assert survey(places(admin), nowhere["id"])["areas"] == []
+
+
+def test_a_deploy_writes_the_new_places_area_in_the_same_save(admin):
+    """Review focus 2: the area that leaves with the new place's rows is the new place's, never the old one's beside
+    the new place's survey id. The file is read straight after the deploy, before any other request follows it."""
+    share(admin, location="approximate", size=4)
+    first_place(admin)
+    found = square.area(45.0, -122.0, 4)
+    place = create(admin, "Elsewhere", lat=45.0, lon=-122.0)
+    deploy(admin, place["id"])
+    sharing = file_data(admin)["sharing"]
+    assert sharing["location"] == "approximate"
+    assert sharing["approximate_location"] == {
+        "survey_id": place["id"], "lat": found.lat, "lon": found.lon, "radius_m": found.radius_m,
+    }
+    # A move to a place with a different point has its own area at once
+    other = create(admin, "Across town", lat=45.52252, lon=-122.6912)
+    moved = square.area(45.52252, -122.6912, 4)
+    deploy(admin, other["id"])
+    sharing = file_data(admin)["sharing"]
+    assert sharing["approximate_location"] == {
+        "survey_id": other["id"], "lat": moved.lat, "lon": moved.lon, "radius_m": moved.radius_m,
+    }
+    # A place with no point leaves no area at all
+    nowhere = create(admin, "Nowhere", lat=None, lon=None)
+    deploy(admin, nowhere["id"])
+    assert file_data(admin)["sharing"]["approximate_location"] is None
+
+
+def test_a_location_correction_moves_the_area_in_the_same_save(admin):
+    share(admin, location="approximate", size=4)
+    place = first_place(admin)
+    r = admin.post(
+        f"/api/v1/surveys/{place}/location", json={"lat": 45.52252, "lon": -122.6912, "reason": "Typo"},
+        headers=ORIGIN,
+    )
+    assert r.status_code == 200, r.text
+    moved = square.area(45.52252, -122.6912, 4)
+    assert file_data(admin)["sharing"]["approximate_location"] == {
+        "survey_id": place, "lat": moved.lat, "lon": moved.lon, "radius_m": moved.radius_m,
+    }
+
+
+def test_a_deploy_on_a_unit_that_does_not_share_writes_no_block(admin):
+    first_place(admin)
+    assert "sharing" not in file_data(admin)
+    place = create(admin, "Elsewhere", lat=45.0, lon=-122.0)
+    deploy(admin, place["id"])
+    assert "sharing" not in file_data(admin)
+
+
+def test_a_deploy_with_the_upload_off_writes_no_area(admin):
+    share(admin, location="approximate", size=4)
+    share(admin, enabled=False)
+    first_place(admin)
+    place = create(admin, "Elsewhere", lat=45.0, lon=-122.0)
+    deploy(admin, place["id"])
+    sharing = file_data(admin)["sharing"]
+    assert sharing["approximate_location"] is None
+    assert sharing["location"] == "approximate" and sharing["rounded_rows"] is True
 
 
 def test_create_a_planned_place_and_list_order(admin):

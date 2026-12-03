@@ -56,8 +56,9 @@ const RECONCILE: Record<string, string> = {
 
 const SHARING_WORDS = {
   none: 'Not sharing',
-  data: 'Sharing: data',
-  exact: 'Sharing: data and the exact location',
+  no_location: 'Data, with no location',
+  approximate: 'Data, with an approximate location',
+  exact: 'Data and the exact location',
 }
 
 const state = ref<PlacesState | null>(null)
@@ -94,7 +95,7 @@ const cardItems = computed(() => {
   return [
     { label: 'Stored in the database', value: stored(place) },
     { label: 'Exact location', value: formatExact(place.lat, place.lon) },
-    { label: 'Sharing', value: SHARING_WORDS[state.value.sharing] },
+    { label: 'Sharing', value: SHARING_WORDS[state.value.sharing.kind] },
     ...state.value.sensors.map((sensor) => ({
       label: `Facing, ${sensor.sensor_name}`,
       value: facing(sensor.heading_deg),

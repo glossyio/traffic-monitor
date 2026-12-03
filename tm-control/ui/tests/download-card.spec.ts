@@ -95,6 +95,12 @@ describe('the Download your data card', () => {
   })
   afterEach(() => vi.restoreAllMocks())
 
+  it('names its control "Location in this copy"', () => {
+    const wrapper = mountCard()
+    expect(wrapper.get('[role="radiogroup"]').attributes('aria-label')).toBe('Location in this copy')
+    expect(wrapper.get('h3').text()).toBe('Location in this copy')
+  })
+
   it("shows the database's size", () => {
     signedIn(ADMIN, answers())
     const wrapper = mountCard()

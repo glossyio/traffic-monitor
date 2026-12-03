@@ -1,11 +1,20 @@
 <!--
-  The sharing form, for admins: which server the device uploads to, its access token, the three choices about what
-  leaves the device (each its own box, none ticked until the person ticks it), the notice, and Save (PUT /sharing).
-  `state` is what GET /sharing says; the form copies it into its own fields and starts again from it whenever the
-  saved choices change (not when only the token's state or the server's answer does, so typing isn't lost). Emits
-  `saved` with the state the API answers a save with, and `reload` when the page should read /sharing again (the token
-  changed, or config.yml changed under a save). With `firstRun`, the button reads "Save and finish": the first-run
-  steps reuse this form.
+  The sharing form, for admins: which server the device uploads to, its access token, what the device shares (Share
+  data and the public map, each its own box, none ticked until the person ticks it; and the location the server
+  receives, one `LocationChoice`), the notice, and Save (PUT /sharing). `state` is what GET /sharing says; the form
+  copies it into its own fields and starts again from it whenever the saved choices change (not when only the token's
+  state or the server's answer does, so typing isn't lost). Emits `saved` with the state the API answers a save with,
+  and `reload` when the page should read /sharing again (the token changed, or config.yml changed under a save). With
+  `firstRun`, the button reads "Save and finish": the first-run steps reuse this form.
+  The location is one choice for the device, for the server in use. It starts at the choice in force, or, with none,
+  at an approximate location of size 8 (the database's own rounding), and never at the exact location: turning Share
+  data off, or changing the server, puts it back there. It is off while Share data is off, and its exact choice is off
+  for an own server over http. The notice is needed when a save turns Share data on or the map on or chooses a more
+  exact level than the one in force, and only while the notice has changed since it was read (or Share data is being
+  turned on); a save that keeps or coarsens never needs it. The control's closed section, "What is sent", asks
+  GET /sharing/preview when it is opened and whenever the choice changes while it is open, and shows what the upload
+  would carry of the location for the choice on the form, from this device's stored rows. A failed read is shown in
+  the section and the rest of the form works. The widths are `state.download.areas`, which only an admin gets.
 -->
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
@@ -15,17 +24,29 @@ import ConfirmDialog from '../../components/ConfirmDialog.vue'
 import EnteredSecret from '../../components/EnteredSecret.vue'
 import EulaText from '../../components/EulaText.vue'
 import ConsentBox from './ConsentBox.vue'
-import { EXACT_LOCATION_EXAMPLE, PUBLIC_MAP_EXAMPLE, SHARE_DATA_EXAMPLE } from './examples'
+import LocationChoice from '../../components/LocationChoice.vue'
+import { agoAt } from '../../components/relative-time'
+import { areaWords, exactness, type Choice } from '../../components/areas'
+import { savedUnit } from '../location/lengths'
+import { PUBLIC_MAP_EXAMPLE, SHARE_DATA_EXAMPLE } from './examples'
 
 type SharingState = components['schemas']['SharingState']
 type ConsentOut = components['schemas']['ConsentOut']
 type Notice = components['schemas']['NoticeOut']
+type SentPreview = components['schemas']['SentPreview']
 type Target = 'maintainer' | 'own'
 
 const props = defineProps<{ state: SharingState; firstRun?: boolean }>()
 const emit = defineEmits<{ saved: [state: SharingState]; reload: [] }>()
 
 const NOT_ON: ConsentOut = { granted: false, at: null, notice_version: null }
+// What the server receives when nothing is chosen: the database's own rounding, as an approximate location of size 8
+const DEFAULT_CHOICE: Choice = { location: 'approximate', size: 8 }
+// The choice in force for the server, or the default when none is (or the upload is off)
+const choiceOf = (state: SharingState): Choice =>
+  state.enabled && state.location.recorded
+    ? { location: state.location.location, size: state.location.size }
+    : { ...DEFAULT_CHOICE }
 const normalize = (host: string | null) => (host ?? '').trim().toLowerCase()
 
 // The form's own fields. They start as the saved state and change as the person edits.
@@ -34,7 +55,7 @@ const host = ref('')
 const protocol = ref<'https' | 'http'>('https')
 const port = ref('')
 const shareData = ref(false)
-const exactLocation = ref(false)
+const choice = ref<Choice>({ ...DEFAULT_CHOICE })
 const publicMap = ref(false)
 const noticeRead = ref(false)
 
@@ -44,7 +65,7 @@ function load(state: SharingState) {
   protocol.value = state.protocol
   port.value = state.port === null ? '' : String(state.port)
   shareData.value = state.enabled
-  exactLocation.value = state.enabled && state.exact_location.granted
+  choice.value = choiceOf(state)
   publicMap.value = state.enabled && state.public_map.granted
   noticeRead.value = false
 }
@@ -52,8 +73,8 @@ load(props.state)
 
 // Starts the fields again when the saved choices change, and only then
 const saved = computed(() => {
-  const { enabled, target, host, protocol, port, share_data, exact_location, public_map, notice_version } = props.state
-  return JSON.stringify([enabled, target, host, protocol, port, share_data, exact_location, public_map, notice_version])
+  const { enabled, target, host, protocol, port, share_data, location, public_map, notice_version } = props.state
+  return JSON.stringify([enabled, target, host, protocol, port, share_data, location, public_map, notice_version])
 })
 watch(saved, () => load(props.state))
 
@@ -64,37 +85,45 @@ const serverChanged = computed(() => {
   return target.value === 'own' && normalize(host.value) !== normalize(props.state.host)
 })
 const recorded = (consent: ConsentOut) => (serverChanged.value ? NOT_ON : consent)
+// The choice in force for the server in use: none while the server is being changed, the choices having been made
+// for the old one
+const inForce = computed<Choice>(() => (serverChanged.value ? { ...DEFAULT_CHOICE } : choiceOf(props.state)))
+// When the choice in force was made, for "Chosen ... ago." Not while the server is being changed.
+const chosenAt = computed(() => {
+  const { recorded: kept, at } = props.state.location
+  return props.state.enabled && kept && at && !serverChanged.value ? at : null
+})
 watch(serverChanged, (changed) => {
-  exactLocation.value = !changed && props.state.enabled && props.state.exact_location.granted
+  choice.value = changed ? { ...DEFAULT_CHOICE } : choiceOf(props.state)
   publicMap.value = !changed && props.state.enabled && props.state.public_map.granted
 })
 
 // Why a box can't be ticked now, or ''. A box that is already ticked stays enabled, so it can always be withdrawn.
 const shareDataReason = computed(() => (props.state.token?.set ? '' : 'Set the access token first.'))
-const exactReason = computed(() => {
-  if (!shareData.value) return 'Turn on Share data first.'
-  if (target.value === 'own' && protocol.value === 'http') return 'The exact location is only sent over https.'
-  return ''
-})
+const locationReason = computed(() => (shareData.value ? '' : 'Turn on Share data first.'))
+// The exact location goes only over https; an own server may be set up for http
+const exactOff = computed(() =>
+  target.value === 'own' && protocol.value === 'http' ? 'The exact location is only sent over https.' : undefined,
+)
 const mapReason = computed(() => {
   if (!props.state.public_map_live) return 'Not live yet.'
   return shareData.value ? '' : 'Turn on Share data first.'
 })
-// What the other boxes need ends with them: no Share data, no exact location and no map
-watch(exactReason, (reason) => {
-  if (reason) exactLocation.value = false
-})
+// What the other choices need ends with them: no Share data, no map, and the location goes back to the default
 watch(shareData, (on) => {
-  if (!on) publicMap.value = false
+  if (on) return
+  publicMap.value = false
+  choice.value = { ...DEFAULT_CHOICE }
 })
 
 // The notice (the maintainer's server only). It is needed when the save adds something to what is shared: Share data
-// turned on, the server just changed to the maintainer's, or a choice newly ticked under a notice that has changed.
-// A save that only keeps or withdraws choices never needs it. It is offered, though not needed, whenever sharing is on
-// under a notice that has changed, so an admin can read it and have the grants recorded under it.
+// turned on, the server just changed to the maintainer's, or a choice added under a notice that has changed (the map
+// turned on, or a location more exact than the one in force). A save that only keeps or coarsens never needs it. It
+// is offered, though not needed, whenever sharing is on under a notice that has changed, so an admin can read it and
+// have the grants recorded under it.
 const addsChoice = computed(
   () =>
-    (exactLocation.value && !props.state.exact_location.granted) || (publicMap.value && !props.state.public_map.granted),
+    exactness(choice.value) > exactness(inForce.value) || (publicMap.value && !props.state.public_map.granted),
 )
 const noticeNeeded = computed(
   () =>
@@ -150,14 +179,70 @@ const confirmOpen = ref(false)
 
 watch(host, () => (hostError.value = ''))
 // "Saved." describes the form as it was saved
-watch([target, host, protocol, port, shareData, exactLocation, publicMap], () => (done.value = false))
+watch([target, host, protocol, port, shareData, choice, publicMap], () => (done.value = false), { deep: true })
 
 function ask() {
-  // The exact location and the public map were given for the server in use; a new server starts without them
-  const given = props.state.exact_location.granted || props.state.public_map.granted
+  // A choice of location and the public map were made for the server in use; a new server starts without them
+  const given = (props.state.enabled && props.state.location.recorded) || props.state.public_map.granted
   if (serverChanged.value && given) confirmOpen.value = true
   else void save()
 }
+
+// The widths the control offers, and the unit they are said in: miles first for feet, metric first for metres. Without
+// the download facts there are no widths and no knowing whether a place has a location, so the control shows no sizes
+// and no note, and keeps the size in force.
+const areas = computed(() => props.state.download?.areas ?? [])
+const unit = savedUnit()
+const NONE_NOTE = "Sent without coordinates; this device's database still stores about 1 km, or 0.6 mi."
+const AREA_NOTE =
+  "The server receives an area this size for the place in use. The device is somewhere in it, and can be near its edge. Widths are for this device's latitude."
+const NO_AREA = 'No place this device has been at has a location yet, so no area is sent.'
+const NO_PLACE = 'Nothing is sent until the place in use has a location.'
+const ROUNDED = "This place's location rounded to about 1 km (0.6 mi)"
+const detailsOpen = ref(false)
+
+// What is sent, in one sentence for the choice. The area is "a {width} area", the width in both units, or "an area"
+// when the form has no width for the size (the download facts are missing).
+function sentence(shown: SentPreview): string {
+  if (!shown.has_location) return 'The place in use has no location, so none is sent.'
+  const { location, size } = choice.value
+  const known = areas.value.find((a) => a.size === size)
+  const area = known ? `a ${areaWords(known.across_m, unit)} area` : 'an area'
+  if (location === 'none') return "This place's data, with no latitude or longitude."
+  if (location === 'exact') return `${ROUNDED}, and its exact location.`
+  if (size === 8) return `${ROUNDED}, as the database stores it.`
+  if (size === 32) return `${area.charAt(0).toUpperCase()}${area.slice(1)} that holds the device, and no rounded location.`
+  return `${ROUNDED}, and ${area} that holds the device.`
+}
+
+// What the upload would carry for the choice. Only the latest answer is kept, so a slow answer to an earlier choice
+// never replaces it.
+const sent = ref<SentPreview | null>(null)
+const sentError = ref('')
+const reading = ref(false)
+let latest = 0
+
+async function readSent() {
+  const mine = ++latest
+  const { location, size } = choice.value
+  sent.value = null
+  sentError.value = ''
+  reading.value = true
+  try {
+    const { data } = await api.GET('/api/v1/sharing/preview', { params: { query: { location, size } } })
+    if (mine === latest && data) sent.value = data
+  } catch (failure) {
+    if (mine === latest) sentError.value = messageOf(failure)
+  } finally {
+    if (mine === latest) reading.value = false
+  }
+}
+
+// Asked when the section opens and when the choice changes while it is open; closed, nothing is asked. The answer is
+// for the choice alone, as Traffic Monitor's server is sent it: the exact choice is off for an own server over http.
+watch([detailsOpen, () => choice.value.location, () => choice.value.size], ([open]) => {
+  if (open) void readSent()
+})
 
 async function save() {
   if (portError.value) return
@@ -172,8 +257,9 @@ async function save() {
     protocol: own ? protocol.value : ('https' as const),
     port: own ? portNumber.value : null,
     enabled: shareData.value,
-    exact_location: shareData.value && exactLocation.value,
-    public_map: target.value === 'maintainer' && shareData.value && publicMap.value ? ('rounded_point' as const) : ('none' as const),
+    location: choice.value.location,
+    size: choice.value.size,
+    public_map: target.value === 'maintainer' && shareData.value && publicMap.value,
     notice_version: noticeOffered.value && noticeRead.value ? props.state.notice_version : null,
   }
   try {
@@ -246,25 +332,40 @@ async function save() {
       <ConsentBox
         v-model="shareData"
         title="Share data"
-        text="Counts, speeds, radar and air-quality readings, and system health, with the location as the database stores it (about 1 km). Turning this off stops all uploads."
+        text="Counts, speeds, radar and air-quality readings, and system health. Turning this off stops all uploads."
         :example="SHARE_DATA_EXAMPLE"
         :disabled="!!shareDataReason && !shareData"
         :disabled-reason="shareDataReason"
         :recorded="state.share_data"
       />
-      <ConsentBox
-        v-model="exactLocation"
-        class="mt-6"
-        title="Share the exact location"
-        text="This device's exact coordinates. Turning this off stops them being sent."
-        :example="EXACT_LOCATION_EXAMPLE"
-        :disabled="!!exactReason && !exactLocation"
-        :disabled-reason="exactReason"
-        :recorded="recorded(state.exact_location)"
-      />
-      <p v-if="!state.has_location" class="text-body-1 ms-10">
-        Nothing is sent until the place in use has a location.
-      </p>
+      <div data-part="server-location" class="mt-6">
+        <h3 class="text-subtitle-1 font-weight-medium mb-1">Location the server receives</h3>
+        <p v-if="locationReason" class="text-body-1 font-weight-medium mb-1">{{ locationReason }}</p>
+        <LocationChoice
+          v-model="choice"
+          v-model:details-open="detailsOpen"
+          label="Location the server receives"
+          :areas="areas"
+          :unit="unit"
+          :none-note="NONE_NOTE"
+          :area-note="AREA_NOTE"
+          :no-sizes-note="state.download ? NO_AREA : undefined"
+          :exact-off="exactOff"
+          details-title="What is sent"
+          :disabled="!!locationReason"
+        >
+          <v-progress-linear v-if="reading" indeterminate color="primary" aria-label="Reading what is sent" />
+          <v-alert v-else-if="sentError" type="error" density="compact">{{ sentError }}</v-alert>
+          <template v-else-if="sent">
+            <p class="text-body-2 mb-3">{{ sentence(sent) }}</p>
+            <v-sheet border rounded="lg" color="surface" class="pa-4 overflow-x-auto">
+              <pre class="text-body-2">{{ JSON.stringify(sent.payload, null, 2) }}</pre>
+            </v-sheet>
+          </template>
+        </LocationChoice>
+        <p v-if="!state.has_location" class="text-body-1 mt-2 mb-0">{{ NO_PLACE }}</p>
+        <p v-if="chosenAt" class="text-body-2 text-secondary mt-2 mb-0">Chosen {{ agoAt(chosenAt) }}.</p>
+      </div>
       <ConsentBox
         v-if="target === 'maintainer'"
         v-model="publicMap"
@@ -320,7 +421,7 @@ async function save() {
     <ConfirmDialog
       v-model="confirmOpen"
       title="Change the server?"
-      text="Changing the server turns off the exact location and the public map. You can turn them on again for the new server."
+      text="Changing the server starts its choices again: what it receives goes back to the default, and the public map is turned off."
       confirm-text="Change the server"
       confirm-color="primary"
       @confirm="save"

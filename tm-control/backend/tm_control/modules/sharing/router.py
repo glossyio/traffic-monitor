@@ -6,11 +6,18 @@ server). A viewer gets no host of an operator's own server and no token state. P
 choices: under app.state.reconcile_lock, the store first follows config.yml (so a hand edit since the page was read
 is what the save is judged against), then config.yml is written (the thingsboard: and sharing: blocks) and the
 consent rows second, so a refused save records nothing; should the rows fail, the follow step writes the file back to
-what the store holds. POST /reviewed clears the review an upload found on asks for. For an admin, GET and PUT also
-carry `download` (the download card's facts). POST /download (admins) takes the location a copy of the database
-carries (none, an approximate area of one of five sizes, or the exact one), hands Node-RED the copy's request under a
-ticket, and answers a one-time link to it; GET /download/preview answers the rows such a copy would hold for a few
-places. Both read the places after the reconcile that GET /surveys runs (download.py).
+what the store holds. The location the server receives is one choice, `location` and its `size` (none, an approximate
+area of one of five sizes, or the exact location), recorded as one `location` row with its level; nothing grants an
+`exact_location` row any more (an old grant is only ever withdrawn), and a unit from before that has a granted one and
+no `location` row reads as exact until its next save. The file's block is built from the choice with
+follow.wanted_block, and the audit row names `location` among the changed fields, never a level or a size.
+POST /reviewed clears the review an upload found on asks for. For an admin, GET and PUT also carry `download` (the
+download card's facts). POST /download (admins) takes the location a copy of the database carries (none, an approximate
+area of one of five sizes, or the exact one), hands Node-RED the copy's request under a ticket, and answers a one-time
+link to it; GET /download/preview answers the rows such a copy would hold for a few places. Both read the places after
+the reconcile that GET /surveys runs (download.py).
+GET /preview (admins) answers what the server would be sent for a location not yet saved, as the upload gate sends it
+(sent.py); like the download preview it is never kept, audited, or logged.
 
 No host, token, or notice version is logged, audited, or put in an error message: audit rows name the fields that
 changed, never a value.
@@ -36,24 +43,30 @@ from tm_control.modules.location.config import ConfigError, Upload
 from tm_control.modules.location.places import Places
 from tm_control.modules.location.router import NODERED_MESSAGES
 from tm_control.modules.secrets.router import SecretState, secret_state
-from tm_control.modules.sharing import download, follow
+from tm_control.modules.sharing import download, follow, sent
 from tm_control.modules.sharing.consents import (
-    CONSENTS,
+    DATABASE_LEVEL,
+    LEGACY_EXACT,
     MAINTAINER,
     OWN_SERVER,
     Consent,
     Consents,
+    Level,
+    exactness,
     normalize_host,
     target_key,
 )
 from tm_control.modules.sharing.download import (
     DEFAULT_SIZE,
+    BodySize,
     CopyPreview,
     DownloadFacts,
     DownloadIn,
     Location,
     QuerySize,
+    Size,
 )
+from tm_control.modules.sharing.sent import SentPreview
 from tm_control.modules.sharing.server import ServerStatus, server_status
 
 router = APIRouter(prefix="/sharing", tags=["sharing"])
@@ -63,13 +76,24 @@ HOST = re.compile(r"[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?")
 # A change made on this page; deliberately not follow.CHANGED_NOTE ("... in config.yml"), which marks a hand edit.
 CHANGED_NOTE = "the server changed"
 # The settings an audit row may name, in the form's order.
-FIELDS = ("target", "host", "protocol", "port", "enabled", "exact_location", "public_map")
+FIELDS = ("target", "host", "protocol", "port", "enabled", "location", "public_map")
 
 
 class ConsentOut(BaseModel):
     """The latest row recorded for a choice and the server the upload goes to; granted false with no row."""
 
     granted: bool
+    at: str | None
+    notice_version: str | None
+
+
+class LocationOut(BaseModel):
+    """The location the server receives, as the form shows it. With none in force it is an approximate location at
+    the database's own size, not recorded."""
+
+    location: Location
+    size: Size  # 8 when the level has none
+    recorded: bool  # a choice is in force for this server
     at: str | None
     notice_version: str | None
 
@@ -83,7 +107,7 @@ class SharingState(BaseModel):
     maintainer_host: str
     token: SecretState | None  # the ThingsBoard access token; None for a viewer
     share_data: ConsentOut
-    exact_location: ConsentOut
+    location: LocationOut
     public_map: ConsentOut
     public_map_live: bool
     notice_version: str  # the current notice's
@@ -110,8 +134,9 @@ class SharingIn(BaseModel):
     protocol: Literal["http", "https"] = "https"
     port: int | None = Field(None, ge=1, le=65535)
     enabled: bool
-    exact_location: bool
-    public_map: Literal["none", "rounded_point"]
+    location: Location
+    size: BodySize = DEFAULT_SIZE  # kept only for an approximate location
+    public_map: bool
     notice_version: str | None = Field(None, max_length=64)
 
 
@@ -134,6 +159,32 @@ def _consent_out(found: Consent | None) -> ConsentOut:
     if found is None:
         return ConsentOut(granted=False, at=None, notice_version=None)
     return ConsentOut(granted=found.granted, at=found.at, notice_version=found.notice_version)
+
+
+def _level_row(latest: dict[str, Consent]) -> Consent | None:
+    """The row the level in force comes from: the newest `location` row, or, with none, the old `exact_location`
+    row (Consents.level reads it as exact)."""
+    return latest.get("location") if "location" in latest else latest.get(LEGACY_EXACT)
+
+
+def _location_out(latest: dict[str, Consent], level: Level | None) -> LocationOut:
+    if level is None:
+        return LocationOut(
+            location=DATABASE_LEVEL.location, size=DATABASE_LEVEL.size, recorded=False, at=None, notice_version=None
+        )
+    row = _level_row(latest)
+    return LocationOut(
+        location=level.location,
+        size=level.size if level.location == "approximate" else DEFAULT_SIZE,
+        recorded=True,
+        at=row.at,
+        notice_version=row.notice_version,
+    )
+
+
+def _effective(level: Level | None) -> Level:
+    """What the server receives for a level in force or, with none, the database's own size."""
+    return DATABASE_LEVEL if level is None else level
 
 
 def _notice_current(target: str | None, latest: dict[str, Consent], version: str) -> bool:
@@ -161,6 +212,7 @@ def _state(app_state, user: User, report: dict | None) -> SharingState:
     target = target_key(host, maintainer_host)
     consents = Consents(app_state.state)
     latest = consents.latest(target) if target is not None else {}
+    level = consents.level(target) if target is not None else None
     admin = user.role == "admin"
     place = config.deployment()  # the place in use, as Node-RED reads it
     notice_version = app_state.notice.version
@@ -173,7 +225,7 @@ def _state(app_state, user: User, report: dict | None) -> SharingState:
         maintainer_host=maintainer_host,
         token=secret_state(app_state, THINGSBOARD_ACCESS_TOKEN) if admin else None,
         share_data=_consent_out(latest.get("share_data")),
-        exact_location=_consent_out(latest.get("exact_location")),
+        location=_location_out(latest, level),
         public_map=_consent_out(latest.get("public_map")),
         public_map_live=app_state.manifest.sharing.public_map_live,
         notice_version=notice_version,
@@ -186,15 +238,16 @@ def _state(app_state, user: User, report: dict | None) -> SharingState:
     )
 
 
-def _settings(upload: Upload, target: str | None, latest: dict[str, Consent]) -> dict:
-    """The file's and the store's settings, by the names in FIELDS, to tell what a save changed."""
+def _settings(upload: Upload, target: str | None, latest: dict[str, Consent], level: Level | None) -> dict:
+    """The file's and the store's settings, by the names in FIELDS, to tell what a save changed. The location is the
+    level the server receives (the database's size with no choice in force), compared and never named."""
     return {
         "target": _kind(target),
         "host": normalize_host(upload.host),
         "protocol": upload.protocol,
         "port": upload.port,
         "enabled": upload.enabled,
-        "exact_location": _granted(latest.get("exact_location")),
+        "location": _effective(level),
         "public_map": _granted(latest.get("public_map")),
     }
 
@@ -222,26 +275,40 @@ def _server_for(body: SharingIn, maintainer_host: str) -> tuple[str, str, Litera
 def _check(app_state, body: SharingIn, target: str, protocol: str) -> None:
     if body.enabled and not app_state.secrets.is_set(THINGSBOARD_ACCESS_TOKEN):
         raise ApiError(409, "no_token", "Set the access token first.")
-    if not body.enabled and body.exact_location:
-        raise _invalid("Turn on Share data first.", "exact_location")
-    if not body.enabled and body.public_map != "none":
+    if not body.enabled and body.location == "exact":
+        raise _invalid("Turn on Share data first.", "location")
+    if not body.enabled and body.public_map:
         raise _invalid("Turn on Share data first.", "public_map")
-    if body.exact_location and protocol == "http":
-        raise _invalid("The exact location is only sent over https.", "exact_location")
-    if body.public_map != "none":
+    if body.location == "exact" and protocol == "http":
+        raise _invalid("The exact location is only sent over https.", "location")
+    if body.public_map:
         if target != MAINTAINER:
             raise ApiError(409, "map_not_live", "The public map is only for Traffic Monitor's server.")
         if not app_state.manifest.sharing.public_map_live:
             raise ApiError(409, "map_not_live", "The public map isn't live yet.")
 
 
+def _wanted_level(body: SharingIn) -> Level | None:
+    """The level the save asks for: None with Share data off. A size is kept for an approximate location only."""
+    if not body.enabled:
+        return None
+    return Level(body.location, body.size if body.location == "approximate" else None)
+
+
 def _check_notice(
-    body: SharingIn, target: str, latest: dict[str, Consent], wanted: dict[str, bool], version: str
+    body: SharingIn,
+    target: str,
+    latest: dict[str, Consent],
+    wanted: dict[str, bool],
+    level: Level | None,
+    in_force: Level | None,
+    version: str,
 ) -> None:
     """The maintainer's server, upload on: the current notice version is needed only when the save turns Share data on
-    or grants a choice that isn't granted yet. A save that leaves the version out and only keeps or withdraws choices
-    passes, whatever notice they were given under (a new notice asks again without pausing sharing; only added data
-    waits). A save that leaves the version out also passes while Share data is granted under the current notice."""
+    or the map on, or chooses a more exact level than the one in force (the database's size when none is). A save
+    that leaves the version out and only keeps or coarsens the choices or withdraws them passes, whatever notice they
+    were given under (a new notice asks again without pausing sharing; only added data waits). A save that leaves
+    the version out also passes while Share data is granted under the current notice."""
     if target != MAINTAINER or not body.enabled:
         return
     if body.notice_version == version:
@@ -249,7 +316,8 @@ def _check_notice(
     if body.notice_version is None:
         if _notice_current(target, latest, version):
             return
-        if not any(wanted[name] and not _granted(latest.get(name)) for name in CONSENTS):
+        more = exactness(level) > exactness(_effective(in_force))
+        if not (more or any(wanted[name] and not _granted(latest.get(name)) for name in ("share_data", "public_map"))):
             return
     raise _invalid("That isn't the current notice. Reload the page to read it.", "notice_version")
 
@@ -259,25 +327,54 @@ def _record(
     target: str,
     latest: dict[str, Consent],
     wanted: dict[str, bool],
+    level: Level | None,
+    in_force: Level | None,
     version: str,
+    kept_version: str | None,
     user_id: int,
     regrant: bool = True,
-) -> None:
+) -> bool:
     """Withdraw every choice for any other server, record each choice for this one that changed, and clear the
     review. A grant records `version`, and with `regrant` a grant under an older notice is recorded again under it;
-    without, a grant that is already on keeps its row. A withdrawal keeps the version of the grant it withdraws, as
-    withdraw_all."""
+    without, a grant that is already on keeps its row. A level that changes without `regrant` is recorded under the
+    notice the choices before it were read under (`kept_version`). A withdrawal keeps the version of the grant it
+    withdraws, as withdraw_all. The level is one `location` row, with its level and size; nothing grants an old
+    `exact_location` row, and one still granted is only ever withdrawn. True when a `location` row was recorded
+    (granted or withdrawn), for the audit row."""
     for other in consents.targets():
         if other != target:
             consents.withdraw_all(other, user_id, CHANGED_NOTE)
-    for name in CONSENTS:
-        found = latest.get(name)
-        if wanted[name]:
-            if not _granted(found) or (regrant and found.notice_version != version):
-                consents.record(target, name, True, version, user_id)
-        elif _granted(found):
-            consents.record(target, name, False, found.notice_version, user_id)
+    found = latest.get("share_data")
+    if wanted["share_data"]:
+        if not _granted(found) or (regrant and found.notice_version != version):
+            consents.record(target, "share_data", True, version, user_id)
+    elif _granted(found):
+        consents.record(target, "share_data", False, found.notice_version, user_id)
+
+    row = _level_row(latest)
+    wrote_location = False
+    if level is not None:
+        # An old exact_location row is no `location` row: a save that keeps it writes the first one.
+        kept = in_force == level and "location" in latest
+        if not kept or (regrant and row.notice_version != version):
+            recorded = version if regrant else (row.notice_version if _granted(row) else kept_version)
+            consents.record(target, "location", True, recorded, user_id, level=level)
+            wrote_location = True
+    elif in_force is not None:
+        consents.record(
+            target, "location", False, row.notice_version, user_id,
+            level=Level(row.level or in_force.location, row.size),
+        )
+        wrote_location = True
+
+    found = latest.get("public_map")
+    if wanted["public_map"]:
+        if not _granted(found) or (regrant and found.notice_version != version):
+            consents.record(target, "public_map", True, version, user_id)
+    elif _granted(found):
+        consents.record(target, "public_map", False, found.notice_version, user_id)
     consents.set_review_needed(False)
+    return wrote_location
 
 
 # Routes
@@ -313,11 +410,8 @@ def save_sharing(body: SharingIn, request: Request, admin: User = Depends(requir
     _check(app_state, body, target, protocol)
     notice_version = app_state.notice.version
     version = notice_version if target == MAINTAINER else OWN_SERVER  # what the rows for this server record
-    wanted = {
-        "share_data": body.enabled,
-        "exact_location": body.exact_location,
-        "public_map": body.public_map != "none",
-    }
+    wanted = {"share_data": body.enabled, "public_map": body.public_map}
+    level = _wanted_level(body)
     consents = Consents(app_state.state)
     with app_state.reconcile_lock:
         # The store first follows the file, so a hand edit since the page was read (the upload turned off, another
@@ -327,14 +421,16 @@ def save_sharing(body: SharingIn, request: Request, admin: User = Depends(requir
         except ConfigError as error:
             raise config_error(error) from None
         latest = consents.latest(target)
-        _check_notice(body, target, latest, wanted, notice_version)
+        in_force = consents.level(target)
+        _check_notice(body, target, latest, wanted, level, in_force, notice_version)
         # Without the version a save keeps the grants as they are, under the notice they were given under
         regrant = target != MAINTAINER or body.notice_version is not None
         config = load_config(app_state)
         upload = config.upload()
         old_target = target_key(upload.host, maintainer_host)
         old_latest = latest if old_target == target else (consents.latest(old_target) if old_target else {})
-        before = _settings(upload, old_target, old_latest)
+        old_level = in_force if old_target == target else (consents.level(old_target) if old_target else None)
+        before = _settings(upload, old_target, old_latest, old_level)
 
         # The file, from the state the rows below will record.
         share = None
@@ -344,7 +440,7 @@ def save_sharing(body: SharingIn, request: Request, admin: User = Depends(requir
             share = Consent(
                 consent="share_data", granted=True, notice_version=share_version, at="", user_id=admin.id, note=None
             )
-        block = follow.wanted_block(target, host, share, wanted["exact_location"], wanted["public_map"])
+        block = follow.wanted_block(target, host, share, level, config.deployment(), wanted["public_map"])
         try:
             config.set_upload(body.enabled, host, protocol, port)
             config.set_sharing(block)
@@ -355,7 +451,10 @@ def save_sharing(body: SharingIn, request: Request, admin: User = Depends(requir
         # The rows. Should recording them fail, the follow step writes the file back to what the store holds, so a
         # choice in the file without its row is undone at once, not at the next GET.
         try:
-            _record(consents, target, latest, wanted, version, admin.id, regrant)
+            wrote_location = _record(
+                consents, target, latest, wanted, level, in_force, version,
+                share.notice_version if share is not None else None, admin.id, regrant,
+            )
         except Exception:
             with contextlib.suppress(Exception):  # the first error is the one to raise
                 follow.run(app_state)
@@ -363,9 +462,13 @@ def save_sharing(body: SharingIn, request: Request, admin: User = Depends(requir
 
         after = {
             "target": _kind(target), "host": normalize_host(host), "protocol": protocol, "port": port,
-            "enabled": body.enabled, **{name: wanted[name] for name in ("exact_location", "public_map")},
+            "enabled": body.enabled, "location": _effective(level), "public_map": wanted["public_map"],
         }
-        changed = [name for name in FIELDS if before[name] != after[name]]
+        # `location` is named when the level the server receives changes and when a `location` row is recorded or
+        # withdrawn (the first save of the default, a legacy exact row written as the first `location` row)
+        changed = [
+            name for name in FIELDS if before[name] != after[name] or (name == "location" and wrote_location)
+        ]
         old_share = old_latest.get("share_data")
         if regrant and old_target == target and before["enabled"] and body.enabled and _granted(old_share) and (
             old_share.notice_version != version
@@ -423,6 +526,33 @@ def preview_download(
         raise ApiError(502, "nodered_error", NODERED_MESSAGES.get(error.code, "Node-RED answered an error.")) from None
     response.headers["Cache-Control"] = "no-store"
     return download.preview(located, in_use, location, size, rows)
+
+
+@router.get("/preview", response_model=SentPreview)
+def preview_sent(
+    request: Request,
+    response: Response,
+    location: Location,
+    size: QuerySize = DEFAULT_SIZE,
+    admin: User = Depends(require_admin),
+):
+    """What the server would be sent for this location, not yet saved: the location parts of the deployments
+    attribute for the place the file names, from the rows the database holds (read from Node-RED) and the block a save
+    would write (sent.py). Nothing is kept, audited, or logged: the answer holds coordinates."""
+    app_state = request.app.state
+    try:
+        reconcile.ensure(app_state, admin.id)
+    except ConfigError as error:
+        raise config_error(error) from None
+    config = load_config(app_state)
+    place = config.deployment()
+    enabled = {(sensor.sensor_type, sensor.sensor_name) for sensor in config.sensors()}
+    try:
+        rows = sent.open_rows(app_state.nodered, place.survey_id, enabled)
+    except NodeRedError as error:
+        raise ApiError(502, "nodered_error", NODERED_MESSAGES.get(error.code, "Node-RED answered an error.")) from None
+    response.headers["Cache-Control"] = "no-store"
+    return sent.preview(place, Level(location, size if location == "approximate" else None), rows)
 
 
 @router.post("/reviewed", status_code=204, response_class=Response)

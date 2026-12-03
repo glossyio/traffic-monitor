@@ -973,6 +973,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sharing/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview Sent
+         * @description What the server would be sent for this location, not yet saved: the location parts of the deployments
+         *     attribute for the place the file names, from the rows the database holds (read from Node-RED) and the block a save
+         *     would write (sent.py). Nothing is kept, audited, or logged: the answer holds coordinates.
+         */
+        get: operations["preview_sent_api_v1_sharing_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sharing/reviewed": {
         parameters: {
             query?: never;
@@ -2478,6 +2500,29 @@ export interface components {
             reason?: string | null;
         };
         /**
+         * LocationOut
+         * @description The location the server receives, as the form shows it. With none in force it is an approximate location at
+         *     the database's own size, not recorded.
+         */
+        LocationOut: {
+            /**
+             * Location
+             * @enum {string}
+             */
+            location: "none" | "approximate" | "exact";
+            /**
+             * Size
+             * @enum {integer}
+             */
+            size: 1 | 2 | 4 | 8 | 32;
+            /** Recorded */
+            recorded: boolean;
+            /** At */
+            at: string | null;
+            /** Notice Version */
+            notice_version: string | null;
+        };
+        /**
          * MapSources
          * @description Where the browser gets the map; null is off (the install's setting is empty or not https).
          */
@@ -2837,11 +2882,7 @@ export interface components {
             in_use: string | null;
             /** Sensors */
             sensors: components["schemas"]["SensorHeading"][];
-            /**
-             * Sharing
-             * @enum {string}
-             */
-            sharing: "none" | "data" | "exact";
+            sharing: components["schemas"]["SharingSummary"];
             /** Surveys */
             surveys: components["schemas"]["SurveyOut"][];
             unassigned: components["schemas"]["Unassigned"] | null;
@@ -3218,6 +3259,15 @@ export interface components {
              */
             same_as_camera: boolean;
         };
+        /** SentPreview */
+        SentPreview: {
+            /** Has Location */
+            has_location: boolean;
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+        };
         /** ServerStatus */
         ServerStatus: {
             /**
@@ -3264,13 +3314,19 @@ export interface components {
             port?: number | null;
             /** Enabled */
             enabled: boolean;
-            /** Exact Location */
-            exact_location: boolean;
             /**
-             * Public Map
+             * Location
              * @enum {string}
              */
-            public_map: "none" | "rounded_point";
+            location: "none" | "approximate" | "exact";
+            /**
+             * Size
+             * @default 8
+             * @enum {integer}
+             */
+            size: 1 | 2 | 4 | 8 | 32;
+            /** Public Map */
+            public_map: boolean;
             /** Notice Version */
             notice_version?: string | null;
         };
@@ -3293,7 +3349,7 @@ export interface components {
             maintainer_host: string;
             token: components["schemas"]["SecretState"] | null;
             share_data: components["schemas"]["ConsentOut"];
-            exact_location: components["schemas"]["ConsentOut"];
+            location: components["schemas"]["LocationOut"];
             public_map: components["schemas"]["ConsentOut"];
             /** Public Map Live */
             public_map_live: boolean;
@@ -3309,6 +3365,21 @@ export interface components {
             writable: boolean;
             server: components["schemas"]["ServerStatus"];
             download: components["schemas"]["DownloadFacts"] | null;
+        };
+        /**
+         * SharingSummary
+         * @description What the upload sends of the location, read as the gate reads config.yml (NodeRedConfig.sharing).
+         */
+        SharingSummary: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "none" | "no_location" | "approximate" | "exact";
+            /** Target */
+            target: ("maintainer" | "own") | null;
+            /** Size */
+            size: (1 | 2 | 4 | 8 | 32) | null;
         };
         /** Side */
         Side: {
@@ -3425,6 +3496,8 @@ export interface components {
             imported: boolean;
             /** Pictures */
             pictures: number;
+            /** Areas */
+            areas: components["schemas"]["AreaSize"][];
         };
         /** SystemInfo */
         SystemInfo: {
@@ -5123,6 +5196,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CopyPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_sent_api_v1_sharing_preview_get: {
+        parameters: {
+            query: {
+                location: "none" | "approximate" | "exact";
+                size?: 1 | 2 | 4 | 8 | 32;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SentPreview"];
                 };
             };
             /** @description Validation Error */

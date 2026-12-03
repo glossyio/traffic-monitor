@@ -1,6 +1,6 @@
 // The words for an area's width and for how many homes fit in it, as the location choice shows them.
 import { describe, expect, it } from 'vitest'
-import { areaWords, homesInside, homesWords } from '../src/components/areas'
+import { areaWords, exactness, homesInside, homesWords, type Choice } from '../src/components/areas'
 
 // The five widths at the docs' example latitude, in whole metres
 const WIDTHS = [170, 340, 680, 1360, 5438]
@@ -36,5 +36,21 @@ describe('homesInside', () => {
 describe('homesWords', () => {
   it('keeps two significant figures and a thousands comma', () => {
     expect([16, 68, 276, 1092, 17596].map(homesWords)).toEqual(['16', '68', '280', '1,100', '18,000'])
+  })
+})
+
+describe('exactness', () => {
+  const at = (location: Choice['location'], size: Choice['size'] = 8): Choice => ({ location, size })
+
+  it('orders none, 32, 8, 4, 2, 1, exact from least to most exact', () => {
+    const order = [at('none'), at('approximate', 32), at('approximate', 8), at('approximate', 4), at('approximate', 2), at('approximate', 1), at('exact')]
+    const ranks = order.map(exactness)
+    expect(ranks).toEqual([...ranks].sort((a, b) => a - b))
+    expect(new Set(ranks).size).toBe(order.length)
+  })
+
+  it('ignores the size kept beside a choice that has none', () => {
+    expect(exactness(at('none', 1))).toBe(exactness(at('none', 32)))
+    expect(exactness(at('exact', 1))).toBe(exactness(at('exact', 32)))
   })
 })

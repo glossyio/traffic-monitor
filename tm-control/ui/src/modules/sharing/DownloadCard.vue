@@ -257,6 +257,7 @@ const more = computed(() => {
     <LocationChoice
       v-model="choice"
       v-model:details-open="detailsOpen"
+      label="Location in this copy"
       :areas="facts.areas"
       :unit="unit"
       :none-note="NONE_NOTE"
