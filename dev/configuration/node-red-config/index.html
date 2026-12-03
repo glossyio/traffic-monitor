@@ -2769,14 +2769,29 @@
 <td>The server the choices were made for. They count only while <code>thingsboard.host</code> is the same server.</td>
 </tr>
 <tr>
-<td><code>exact_location</code></td>
+<td><code>location</code></td>
+<td><code>none</code>, <code>approximate</code>, or <code>exact</code></td>
+<td>The location the server receives: none, an area that holds the device, or the exact location, which goes over <code>https</code> only. It is <code>approximate</code> when no choice is in force.</td>
+</tr>
+<tr>
+<td><code>rounded_rows</code></td>
 <td><code>true</code> or <code>false</code></td>
-<td>Whether the exact location is sent. Only the Sharing page turns it on; the device writes a <code>true</code> that someone set by hand back to <code>false</code>.</td>
+<td>Whether the deployment rows go with their rounded location, as the database stores it. It is <code>false</code> for no location and for the widest area size, which sends the area alone. With <code>location</code> <code>none</code>, the rows go without a location whatever this says.</td>
+</tr>
+<tr>
+<td><code>approximate_location</code></td>
+<td><code>survey_id</code>, <code>lat</code>, <code>lon</code>, and <code>radius_m</code></td>
+<td>The area that holds the place in use, which goes to the server when <code>location</code> is <code>approximate</code>. The control app works it out from the <code>deployment:</code> block below and writes it in the same save as a deploy or a correction. It is empty while the upload is off, when <code>location</code> isn't <code>approximate</code>, and while the place has no location.</td>
 </tr>
 <tr>
 <td><code>public_map</code></td>
-<td><code>none</code> or <code>rounded_point</code></td>
+<td><code>true</code> or <code>false</code></td>
 <td>Whether the device is shown on the public map.</td>
+</tr>
+<tr>
+<td><code>public_places</code></td>
+<td>a mapping, empty for now</td>
+<td>The places shown on the public map, each an area or a block. The control app lists none yet, and the map is <strong>Not live yet</strong>.</td>
 </tr>
 <tr>
 <td><code>notice_version</code></td>
@@ -2785,7 +2800,8 @@
 </tr>
 </tbody>
 </table>
-<p>A missing <code>sharing</code> section means the device shares the rounded location only, with no exact location and no map. When the upload is on, the control app writes the section back with both turned off, even if they were chosen before the section went missing. The installer's <code>-f</code> leaves the section out, which turns every choice off; see <a href="../../use/sharing/#what-the-installers-f-does-to-sharing">What the installer's <code>-f</code> does to sharing</a>.</p>
+<p>The block has these eight keys and no others: <code>exact_location</code>, which an earlier development build wrote, is no longer a key, and the control app removes it. A value that isn't one of a key's own reads as that key's coarser one: <code>location</code> as <code>none</code>, <code>rounded_rows</code> as <code>false</code>, no area, no map, and no place.</p>
+<p>A missing <code>sharing</code> section means the device shares the rounded location only, as the database stores it, and no map. When the upload is on, the control app writes the section back, and withdraws a choice finer than that and the map, even if they were chosen before the section went missing. A section with a missing key reads each missing key as its coarser value. The installer's <code>-f</code> leaves the section out; see <a href="../../use/sharing/#what-the-installers-f-does-to-sharing">What the installer's <code>-f</code> does to sharing</a>.</p>
 <h2 id="deployment">deployment<a class="headerlink" href="#deployment" title="Permanent link">&para;</a></h2>
 <p>Where the device is. Every event and reading is stored with a deployment id that points at these values. The control app's <a href="../../use/location/">Location page</a> writes them when you claim the device, deploy it to a place, or correct a value, so you rarely edit them here. All of them are optional.</p>
 <table>

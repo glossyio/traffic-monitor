@@ -132,7 +132,7 @@ The database on the device never holds an exact location or an area. A copy made
 | `lon`       | REAL              | Longitude of the centre of the area, in decimal degrees                                                  |
 | `radius_m`  | INTEGER           | The area's radius, in whole metres, at the centre's latitude. The device is somewhere inside the circle. |
 
-`deployment_approximate` is the `deployment` table with three more columns after its own, `approximate_lat`, `approximate_lon`, and `approximate_radius_m`, taken from `survey_approximate_location` by `survey_id`. They are empty for a row whose place has no row in the table.
+`deployment_approximate` is the `deployment` table with three more columns after its own, `approximate_lat`, `approximate_lon`, and `approximate_radius_m`, taken from `survey_approximate_location` by `survey_id`. They are empty for a row whose place has no row in the table. The table holds what the `approximate_location` attribute holds when the server [receives an approximate location](https://docs.trafficmonitor.ai/dev/use/sharing/#choose-the-location-the-server-receives): the place's id, the centre of its area as `lat` and `lon`, and `radius_m`.
 
 `survey_exact_location` has one row for each place the device has been at that has a location:
 
@@ -142,7 +142,7 @@ The database on the device never holds an exact location or an area. A copy made
 | `lat`       | REAL              | Latitude in decimal degrees, to five decimal places  |
 | `lon`       | REAL              | Longitude in decimal degrees, to five decimal places |
 
-`deployment_exact` is the `deployment` table with two more columns after its own, `exact_lat` and `exact_lon`, taken from `survey_exact_location` by `survey_id`. They are empty for a row whose place has no row in the table: a place with no location, a place deleted from the Location page, and a deployment from before any place was recorded. A planned place is never in the table. The table holds what the `exact_location` attribute holds when the exact location is [shared](https://docs.trafficmonitor.ai/dev/use/sharing/index.md): a place's id and its coordinates. [Share data](https://docs.trafficmonitor.ai/dev/use/sharing/#what-the-copy-adds) has example queries.
+`deployment_exact` is the `deployment` table with two more columns after its own, `exact_lat` and `exact_lon`, taken from `survey_exact_location` by `survey_id`. They are empty for a row whose place has no row in the table: a place with no location, a place deleted from the Location page, and a deployment from before any place was recorded. A planned place is never in the table. The table holds what the `exact_location` attribute holds when the server [receives the exact location](https://docs.trafficmonitor.ai/dev/use/sharing/#choose-the-location-the-server-receives): a place's id and its coordinates. [Share data](https://docs.trafficmonitor.ai/dev/use/sharing/#what-the-copy-adds) has example queries.
 
 ### Schema versions
 

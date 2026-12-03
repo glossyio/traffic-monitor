@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Download a copy of a Traffic Monitor's data to your own computer or phone, choose whether the device shares its data with a server, which server, and how much of its location goes with it; check that the server gets the data; and what an update or the installer's -f flag does to your choices.">
+        <meta name="description" content="Download a copy of a Traffic Monitor's data to your own computer or phone, choose whether the device shares its data with a server, which server, and which location it receives (none, an area, or the exact one); check that the server gets the data; and what an update or the installer's -f flag does to your choices.">
       
       
       
@@ -1250,6 +1250,40 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Choose what the device shares">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#choose-the-location-the-server-receives" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Choose the location the server receives
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Choose the location the server receives">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-is-sent" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is sent
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -2596,6 +2630,40 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Choose what the device shares">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#choose-the-location-the-server-receives" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Choose the location the server receives
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Choose the location the server receives">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-is-sent" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is sent
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2684,9 +2752,10 @@
   
   
   <h1 id="share-data">Share data<a class="headerlink" href="#share-data" title="Permanent link">&para;</a></h1>
-<p class="tm-description">Download a copy of a Traffic Monitor&#39;s data to your own computer or phone, choose whether the device shares its data with a server, which server, and how much of its location goes with it; check that the server gets the data; and what an update or the installer&#39;s -f flag does to your choices.</p>
+<p class="tm-description">Download a copy of a Traffic Monitor&#39;s data to your own computer or phone, choose whether the device shares its data with a server, which server, and which location it receives (none, an area, or the exact one); check that the server gets the data; and what an update or the installer&#39;s -f flag does to your choices.</p>
 <p>A Traffic Monitor shares nothing until an administrator turns it on. The control app's <strong>Sharing</strong> page, in its menu, is where an administrator downloads a copy of the device's data to the computer or phone they are using, and where they set what the device uploads to a server and what goes with it. Everyone who is logged in can see what the device shares and how the server last answered. Only the administrator can download the data or change anything.</p>
-<p><img alt="The Sharing page on a phone: the Download your data card with its Location in this copy choices (no location, an approximate location with five area sizes and a street grid that shows the chosen size, or the exact location), the closed What this copy holds section, and Download; the saved settings, the choice of server, the access token, the three choices about what the device shares, the notice, and Save" src="../../assets/images/sharing-page.png" width="300" /></p>
+<p>The <strong>Saved settings</strong> card, under the download, says what is in force: <strong>Sharing</strong> is <strong>Data</strong> or <strong>Off</strong>, then the <strong>Server</strong>, the <strong>Server status</strong>, and, while the device shares, <strong>Location sent</strong>: <strong>None</strong>, <strong>Approximate</strong> with the area's width (such as <strong>Approximate, 0.42 mi (680 m)</strong>), <strong>Approximate</strong> alone when there is no width to show, or <strong>Exact</strong>. An exact choice reads <strong>Approximate</strong> while the server is reached over http, since the exact location is only sent over https.</p>
+<p><img alt="The Sharing page on a phone: the Download your data card with its Location in this copy choices and Download; the Saved settings card (sharing, server, server status, and the location sent); the choice of server; the access token; What this device shares, with the Share data box, the Location the server receives choices (no location, an approximate location with five area sizes and a street grid that shows the chosen size, or the exact location) and its closed What is sent section, and the public map box; the notice; and Save" src="../../assets/images/sharing-page.png" width="300" /></p>
 <h2 id="download-your-data">Download your data<a class="headerlink" href="#download-your-data" title="Permanent link">&para;</a></h2>
 <p>The <strong>Download your data</strong> card is the first thing on the page, and only an administrator sees it. It saves a copy of the device's database on the computer or phone you're using. Nothing is uploaded, and the page works the same whether or not <strong>Share data</strong> is on. The card shows the <strong>Database size</strong>, a control headed <strong>Location in this copy</strong> that sets which location the copy carries, the closed section <strong>What this copy holds</strong>, a box <strong>Include reference pictures</strong> with the number of <a href="../location/#reference-pictures">reference pictures</a> the device stores, such as <strong>Include reference pictures (4 stored)</strong>, and one <strong>Download</strong> button. The box is off whenever the page opens. It is off and greyed, with "No reference picture is stored on this device." under it, when the device stores none. The copy holds pictures only when you tick the box and include them, one at a time, as <a href="#include-reference-pictures">Include reference pictures</a> describes. Otherwise the copy holds no pictures, and a picture leaves the device only from its place on the Location page, after you look at it.</p>
 <p><img alt="The Download your data card on a phone: the choice of location, the closed What this copy holds section, the box Include reference pictures (4 stored), ticked, with the line &quot;You choose the pictures, and look at each one, after you press Download.&quot;, and Download" src="../../assets/images/sharing-download-pictures.png" width="300" /></p>
@@ -2853,7 +2922,7 @@
 <li>A deployment from <a href="../location/#the-location-page">before any place was recorded</a>, which names no place.</li>
 </ul>
 <p>A <a href="../location/#correct-a-wrong-location-or-heading">correction</a> shows in the copy as corrected: the place has one point, and a corrected place has the new one, with its rows' rounded location corrected the same way, and its area is the one for the new point. A copy you downloaded earlier keeps the values it had, so two copies of the same device can differ, and the newer one is right. The copy doesn't hold the record of corrections.</p>
-<p>The database on the device is unchanged: it never holds either table or view, and the <strong>Download the database</strong> button on the Data export page still saves rounded locations only. The device removes its working copy when the download ends, and a copy that leaves a location out holds no trace of it in the file's free space. The file you saved with an exact location says where the device was, so give it only to people who should know. The <code>survey_exact_location</code> table holds what the <a href="../../data-and-payloads/data-overview/#the-location-in-a-database-copy"><code>exact_location</code></a> attribute holds when you share the exact location.</p>
+<p>The database on the device is unchanged: it never holds either table or view, and the <strong>Download the database</strong> button on the Data export page still saves rounded locations only. The device removes its working copy when the download ends, and a copy that leaves a location out holds no trace of it in the file's free space. The file you saved with an exact location says where the device was, so give it only to people who should know. The <code>survey_exact_location</code> table holds what the <a href="../../data-and-payloads/data-overview/#the-location-in-a-database-copy"><code>exact_location</code></a> attribute holds when the server receives the exact location, and <code>survey_approximate_location</code> holds what the <code>approximate_location</code> attribute holds for an area.</p>
 <h2 id="choose-the-server">Choose the server<a class="headerlink" href="#choose-the-server" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -2873,12 +2942,12 @@
 </tr>
 </tbody>
 </table>
-<p>Changing the server turns off the exact location and the public map. Each choice is given for one server, so tick them again for the new one.</p>
+<p>Changing the server starts its choices again: the location the server receives goes back to the default, an approximate location at the database's own size, and the public map is turned off. Each choice is given for one server, so make them again for the new one. When the server in use has a location choice or the map on, the page asks first: "Changing the server starts its choices again: what it receives goes back to the default, and the public map is turned off." Changing back to the old server doesn't bring its choices back.</p>
 <h2 id="set-the-access-token">Set the access token<a class="headerlink" href="#set-the-access-token" title="Permanent link">&para;</a></h2>
 <p>The server gives each device an access token. Enter it in <strong>Access token</strong> and choose <strong>Save token</strong>. The page says whether a token is set and its last four characters, and never shows it back. A token takes letters, digits, and <code>. _ ~ -</code>, and is up to 256 characters long.</p>
 <p>Saving the token restarts Node-RED, which takes about thirty seconds. The device counts nothing while it restarts. <strong>Share data</strong> can't be ticked until a token is set.</p>
 <h2 id="choose-what-the-device-shares">Choose what the device shares<a class="headerlink" href="#choose-what-the-device-shares" title="Permanent link">&para;</a></h2>
-<p>Each of the three choices starts off, is ticked on its own, and is turned off in the same place: untick it and choose <strong>Save</strong>. <strong>See an example</strong> under each one shows what is sent, with made-up values.</p>
+<p>Under <strong>What this device shares</strong> are two boxes, <strong>Share data</strong> and <strong>Show this device on the public map</strong>, and, between them, a control headed <strong>Location the server receives</strong>. Each box starts off, is ticked on its own, and is turned off in the same place: untick it and choose <strong>Save</strong>. <strong>See an example</strong> under a box shows what is sent, with made-up values. The location is one choice for the device, for the server in use, and it never starts at the exact location.</p>
 <table>
 <thead>
 <tr>
@@ -2890,12 +2959,12 @@
 <tbody>
 <tr>
 <td><strong>Share data</strong></td>
-<td>Each <a href="../../data-and-payloads/events-payload/">event</a> with its speed and direction, its <a href="../../data-and-payloads/object-paths/">path</a> across the camera's picture, its box, and how long it <a href="../../data-and-payloads/events-payload/#time-stopped-and-time-in-each-zone">stood still and spent in each zone</a>, the <a href="../../data-and-payloads/radar-payload/">radar</a> and <a href="../../data-and-payloads/air-quality-aq-payload/">air quality</a> readings, every five minutes whether each camera and radar was working (the <a href="../../data-and-payloads/watch-log/">watch log</a>), the device's <a href="../../data-and-payloads/setup-history/">setup history</a> whenever it changes (which detection model is running, by its fingerprint, type, and size, and each camera's detection settings, with the shape of every mask and of every zone that is on, and the names you typed for those zones; and each radar's model, firmware version, and the settings it runs with, among them the angles that correct its speeds), and the device's system health: its software versions, name on the network, time zone, serial number, temperature, and disk use. With them goes where the device is, as the database stores it: the place's id, its location rounded to about 1 km, the time zone you set for the place, which is sent also when no location is stored, and how each sensor is mounted: the way it faces and, when you have recorded them, its tilt, height, the distance to the centre of its view, and its usual mount; for a radar, its angle into the road and the lanes and their width; and for a radar or camera, whether the view takes in an intersection. Only the fields on the list of what is shared are sent, so any other column of a deployment stays on the device. Turning this off stops every upload.</td>
+<td>Each <a href="../../data-and-payloads/events-payload/">event</a> with its speed and direction, its <a href="../../data-and-payloads/object-paths/">path</a> across the camera's picture, its box, and how long it <a href="../../data-and-payloads/events-payload/#time-stopped-and-time-in-each-zone">stood still and spent in each zone</a>, the <a href="../../data-and-payloads/radar-payload/">radar</a> and <a href="../../data-and-payloads/air-quality-aq-payload/">air quality</a> readings, every five minutes whether each camera and radar was working (the <a href="../../data-and-payloads/watch-log/">watch log</a>), the device's <a href="../../data-and-payloads/setup-history/">setup history</a> whenever it changes (which detection model is running, by its fingerprint, type, and size, and each camera's detection settings, with the shape of every mask and of every zone that is on, and the names you typed for those zones; and each radar's model, firmware version, and the settings it runs with, among them the angles that correct its speeds), and the device's system health: its software versions, name on the network, time zone, serial number, temperature, and disk use. With them goes the place's id, the time zone you set for the place, which is sent also when no location is stored, and how each sensor is mounted: the way it faces and, when you have recorded them, its tilt, height, the distance to the centre of its view, and its usual mount; for a radar, its angle into the road and the lanes and their width; and for a radar or camera, whether the view takes in an intersection. Where the device is goes only as the location control below says. Only the fields on the list of what is shared are sent, so any other column of a deployment stays on the device. Turning this off stops every upload.</td>
 <td>Images, video, plate reads, the rest of the device's settings, its Wi-Fi details, the descriptions you give places, a detection model's title and file name, and the name of a Frigate profile.</td>
 </tr>
 <tr>
-<td><strong>Share the exact location</strong></td>
-<td>The exact coordinates of the place in use, with its id. For Traffic Monitor's server, the notice says how they are used; for your own server, that is up to whoever runs it. It needs <strong>Share data</strong>, and over your own server it needs <code>https</code>. Nothing is sent until the place in use has a location.</td>
+<td><strong>Location the server receives</strong></td>
+<td>One of three choices for where the device is, described under <a href="#choose-the-location-the-server-receives">Choose the location the server receives</a>. It needs <strong>Share data</strong>.</td>
 <td>Any place but the one in use.</td>
 </tr>
 <tr>
@@ -2905,10 +2974,109 @@
 </tr>
 </tbody>
 </table>
-<p>For Traffic Monitor's server, the page requires you to read the notice, and to tick <strong>I've read the notice</strong>, when a save turns <strong>Share data</strong> on, switches to Traffic Monitor's server, or adds a choice under a notice that has changed. A save that only keeps or turns off choices never requires it. When the notice changes, the device keeps sharing as you set it, and, while <strong>Share data</strong> is on, the page offers <strong>I've read the notice</strong> until someone ticks it and saves. Ticking it and choosing <strong>Save</strong> records your choices under the new version, and the Status page stops asking. A choice you add after the change waits for you to read it.</p>
+<p>The Share data box says: "Counts, speeds, radar and air-quality readings, and system health. Turning this off stops all uploads."</p>
+<p>For Traffic Monitor's server, the page requires you to read the notice, and to tick <strong>I've read the notice</strong>, when a save turns <strong>Share data</strong> on, switches to Traffic Monitor's server, turns the public map on, or chooses a location more exact than the one in force. The order, from the least exact: no location; an approximate location at the fifth, fourth, third, second, and first size; the exact location. With no choice in force, the fourth size counts as the one in force. A save that only keeps, coarsens, or turns off a choice never requires it. When the notice changes, the device keeps sharing as you set it, and, while <strong>Share data</strong> is on, the page offers <strong>I've read the notice</strong> until someone ticks it and saves. Ticking it and choosing <strong>Save</strong> records your choices under the new version, and the Status page stops asking. A choice you make more exact after the change waits for you to read it.</p>
+<h3 id="choose-the-location-the-server-receives">Choose the location the server receives<a class="headerlink" href="#choose-the-location-the-server-receives" title="Permanent link">&para;</a></h3>
+<p>The control has the same three choices as the <a href="#choose-the-location-in-the-copy">download</a>, and shows the same widths. It starts at the choice in force for the server, and, with none, at <strong>An approximate location</strong> at the fourth size, which is what the device sends without any choice. Turning <strong>Share data</strong> off, or changing the server, puts it back there. While <strong>Share data</strong> is off, the control is off, with "Turn on Share data first." Under it, when a choice is in force, the page says when: "Chosen 3 minutes ago."</p>
+<ul>
+<li><strong>No location</strong> (under it: "Sent without coordinates; this device's database still stores about 1 km, or 0.6 mi."): the latitude, longitude, and location precision of every deployment row are sent empty, and nothing else says where the device is.</li>
+<li><strong>An approximate location</strong>: choose the size of the area under <strong>Area size</strong>. The server receives an area of that size for the place in use, and under the sizes the page says: "The server receives an area this size for the place in use. The device is somewhere in it, and can be near its edge. Widths are for this device's latitude." The area is the circle that holds the square the place is in, described under <a href="#area-size">Area size</a>.</li>
+<li><strong>The exact location</strong> (under it: "Whoever receives it has the device's exact spot."): the place in use's exact point, with its id, besides the rounded rows. It goes over <code>https</code> only. For an own server over <code>http</code>, the choice is off, with "The exact location is only sent over https." under it; a device that already has it chosen can still leave it.</li>
+</ul>
+<p>What each choice sends, for a device at 45.52252, -122.69120. A deployment row's <code>lat</code>, <code>lon</code>, and <code>location_precision</code> mean the same in every case: the location rounded to about 1 km (0.6 mi), as the database stores it, or empty. The area is sent as <code>approximate_location</code>, with the place's id, the centre of the area as <code>lat</code> and <code>lon</code>, and <code>radius_m</code>, half its width.</p>
+<table>
+<thead>
+<tr>
+<th>Choice</th>
+<th>The deployment rows</th>
+<th>Sent beside them</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No location</td>
+<td>Empty</td>
+<td>Nothing</td>
+</tr>
+<tr>
+<td>Approximate, first size, 0.11 mi (170 m)</td>
+<td>As the database stores them: 45.52, -122.69</td>
+<td>The area: 45.523125, -122.690625 and 85</td>
+</tr>
+<tr>
+<td>Approximate, second size, 0.21 mi (340 m)</td>
+<td>As stored</td>
+<td>The area: 45.52375, -122.69125 and 170</td>
+</tr>
+<tr>
+<td>Approximate, third size, 0.42 mi (680 m)</td>
+<td>As stored</td>
+<td>The area: 45.5225, -122.6925 and 340</td>
+</tr>
+<tr>
+<td>Approximate, fourth size, 0.8 mi (1.4 km)</td>
+<td>As stored</td>
+<td>The area: 45.52, -122.69 and 680</td>
+</tr>
+<tr>
+<td>Approximate, fifth size, 3.4 mi (5.4 km)</td>
+<td>Empty</td>
+<td>The area: 45.535, -122.695 and 2719</td>
+</tr>
+<tr>
+<td>The exact location</td>
+<td>As stored</td>
+<td>The exact point, to five decimals: 45.52252, -122.6912</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>The fourth size</strong> is the square the database's own rounding names, so the server gets, with the rows as stored, the area that says what the rounding means. It is also what a device sends that never had a choice recorded.</li>
+<li><strong>The first three</strong> are finer than the database's rounding. Give them to a server whose owner may know where the device is that closely.</li>
+<li><strong>The fifth</strong> is wider than the rounding, so the rows go without their location: the area is the only location the server gets.</li>
+<li>Nothing in a choice changes the database on the device.</li>
+</ul>
+<p>Two notes appear under the control when they apply. While the place in use has no location, the page says: "Nothing is sent until the place in use has a location." And when no place the device has been at has a location, in place of the sizes it says: "No place this device has been at has a location yet, so no area is sent." Another place's area or exact point is never sent.</p>
+<h4 id="what-is-sent">What is sent<a class="headerlink" href="#what-is-sent" title="Permanent link">&para;</a></h4>
+<p>The closed section <strong>What is sent</strong>, under the control, shows what the server would be sent of the location for the choice on the form, so you can look before you save. Open it: the device reads the open deployment rows of the place in use and shows a sentence, then the values as JSON, with this device's own numbers. It asks again when you change the choice while it is open, and nothing in it is saved or sent. The sentences are:</p>
+<table>
+<thead>
+<tr>
+<th>Choice</th>
+<th>The sentence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No location</td>
+<td>"This place's data, with no latitude or longitude."</td>
+</tr>
+<tr>
+<td>First, second, or third size</td>
+<td>"This place's location rounded to about 1 km (0.6 mi), and a 0.42 mi (680 m) area that holds the device." (with that size's width)</td>
+</tr>
+<tr>
+<td>Fourth size</td>
+<td>"This place's location rounded to about 1 km (0.6 mi), as the database stores it."</td>
+</tr>
+<tr>
+<td>Fifth size</td>
+<td>"A 3.4 mi (5.4 km) area that holds the device, and no rounded location."</td>
+</tr>
+<tr>
+<td>The exact location</td>
+<td>"This place's location rounded to about 1 km (0.6 mi), and its exact location."</td>
+</tr>
+<tr>
+<td>No location for the place in use</td>
+<td>"The place in use has no location, so none is sent."</td>
+</tr>
+</tbody>
+</table>
+<p>The JSON holds a row for each sensor that is on, by its name, with its <code>lat</code> and <code>lon</code>, and the <code>survey_id</code>; beside them it holds the area, or the exact point. It shows the choice as Traffic Monitor's server would receive it, over <code>https</code>, so the exact point is in it whenever you pick the exact location and the place in use has a location. If the device can't read its rows, the section says why, and the rest of the form works.</p>
 <div class="admonition info">
 <p class="admonition-title">The exact location is for you to give or keep</p>
-<p>The database stores the location rounded, and the <strong>Download the database</strong> button on the <a href="../../ui/database/#download-the-database">Data export</a> page saves it as it is, so that file carries the rounded location only. The download on this page carries what you choose under <strong>Location in this copy</strong>: no location, an area that holds the device, or the exact location, which is in a copy only when you choose it. The exact location leaves the device only under <strong>Share the exact location</strong>, or in what you save yourself: the copy of the database from <a href="#choose-the-location-in-the-copy"><strong>Download your data</strong></a> with <strong>The exact location</strong> chosen, or the file from <a href="../location/#export-the-exact-locations"><strong>Export exact locations</strong></a> on the Location page. You give those yourself, and nothing is sent. The pictures you <a href="#include-reference-pictures">include in a copy</a> show the street whatever location the copy carries.</p>
+<p>The database stores the location rounded, and the <strong>Download the database</strong> button on the <a href="../../ui/database/#download-the-database">Data export</a> page saves it as it is, so that file carries the rounded location only. The download on this page carries what you choose under <strong>Location in this copy</strong>: no location, an area that holds the device, or the exact location, which is in a copy only when you choose it. The exact location leaves the device in four ways, each your choice: the server receiving it, when you choose <strong>The exact location</strong> under <strong>Location the server receives</strong>; the copy of the database from <a href="#choose-the-location-in-the-copy"><strong>Download your data</strong></a> with <strong>The exact location</strong> chosen; the file from <a href="../location/#export-the-exact-locations"><strong>Export exact locations</strong></a> on the Location page; and a <a href="../cameras/#take-a-reference-picture">reference picture</a> with the box <strong>Include this place's exact location</strong> ticked. The first goes to the server you chose, the others to whoever you give the file to. The pictures you <a href="#include-reference-pictures">include in a copy</a> show the street whatever location the copy carries.</p>
 </div>
 <h2 id="what-the-server-already-has">What the server already has<a class="headerlink" href="#what-the-server-already-has" title="Permanent link">&para;</a></h2>
 <p>Turning a choice off stops the device sending. What the server already received stays there. To ask for it to be deleted, use the email address in the notice (for Traffic Monitor's server) or ask the operator of your own server.</p>
@@ -2960,13 +3128,13 @@
 </tr>
 </tbody>
 </table>
-<p>The <strong>Sharing</strong> check, in the Configuration group, says what is shared: <strong>Not sharing</strong>, <strong>Sharing data</strong>, or <strong>Sharing data and the exact location</strong>, and whether the public map is on. It's a warning, with a <strong>Review sharing</strong> link, when the page needs a look: after an <a href="#after-an-update">update</a>, when no one has read the notice yet or it has changed, or when the <a href="../../configuration/node-red-config/#sharing"><code>sharing</code> block</a> in <code>config.yml</code> has a value the device ignores. Opening the Sharing page and choosing <strong>Save</strong> rewrites that block.</p>
+<p>The <strong>Sharing</strong> check, in the Configuration group, says what is shared in one of four sentences: "Not sharing.", "Sharing data, with no location.", "Sharing data, with an approximate location.", or "Sharing data and the exact location.", and adds "The public map is on." when it is. It's a warning, with a <strong>Review sharing</strong> link, when the page needs a look: after an <a href="#after-an-update">update</a>, when no one has read the notice yet or it has changed, or when the <a href="../../configuration/node-red-config/#sharing"><code>sharing</code> block</a> in <code>config.yml</code> has a value the device ignores. Opening the Sharing page and choosing <strong>Save</strong> rewrites that block.</p>
 <h2 id="after-an-update">After an update<a class="headerlink" href="#after-an-update" title="Permanent link">&para;</a></h2>
-<p>A device that already uploaded before it had these choices keeps uploading, with the location as the database stores it. The exact location stops until an administrator turns it on. The first time someone opens the Status, Location, or Sharing page, the control app adds a <code>sharing</code> block to <code>config.yml</code> that records this, with the exact location and the public map both off. Node-RED reloads its settings once when that happens. The Status page shows <strong>Review sharing</strong> until an administrator chooses <strong>I've reviewed this</strong> on the Sharing page or saves the page. Until an administrator ticks <strong>I've read the notice</strong> and saves the page, the Sharing check also says so.</p>
+<p>A device that already uploaded before it had these choices keeps uploading, with the location as the database stores it: in the control's words, an approximate location at the fourth size, though no choice is recorded. Nothing finer is sent until an administrator chooses it. The first time someone opens the Status, Location, or Sharing page, the control app adds a <code>sharing</code> block to <code>config.yml</code> that records this, with the public map off. Node-RED reloads its settings once when that happens. A development build that has an older <code>sharing</code> block, one with an <code>exact_location</code> key and no <code>rounded_rows</code>, is rewritten at that first page load, and until then its rows go without coordinates; no released device has such a block. The Status page shows <strong>Review sharing</strong> until an administrator chooses <strong>I've reviewed this</strong> on the Sharing page or saves the page. Until an administrator ticks <strong>I've read the notice</strong> and saves the page, the Sharing check also says so.</p>
 <p>The device doesn't upload its settings files, and the legacy dashboard has no Backup &amp; Restore section. To keep a copy of your settings, see <a href="../backup/">Back up the device</a>.</p>
 <p>An old <code>config.yml</code> that still has the placeholder server <code>tb.server.com</code>, with the upload off, gets Traffic Monitor's server when the installer runs.</p>
 <h2 id="what-the-installers-f-does-to-sharing">What the installer's <code>-f</code> does to sharing<a class="headerlink" href="#what-the-installers-f-does-to-sharing" title="Permanent link">&para;</a></h2>
-<p>Running the installer with <code>-f</code> writes a fresh <code>config.yml</code> with the upload off and no <code>sharing</code> block, so every choice is turned off, and none is restored afterwards. The access token stays, because the device keeps it with its other secrets. Turning the upload back on by editing the file shares the rounded data only, whether or not anyone opened a page in between: the exact location and the public map are never turned on from the file. The control app then writes the <code>sharing</code> block back with both turned off. Choose them again on this page.</p>
+<p>Running the installer with <code>-f</code> writes a fresh <code>config.yml</code> with the upload off and no <code>sharing</code> block, so every choice is turned off, and none is restored afterwards. The access token stays, because the device keeps it with its other secrets. Turning the upload back on by editing the file shares the rounded location, as the database stores it, and never a finer one, whether or not anyone opened a page in between: the exact location, an area finer than the database's rounding, and the public map are never turned on from the file. The control app then writes the <code>sharing</code> block back with the location at the database's size and the map off. Choose them again on this page.</p>
 <h2 id="where-its-stored">Where it's stored<a class="headerlink" href="#where-its-stored" title="Permanent link">&para;</a></h2>
 <p>The page writes the server and the choices to <a href="../../configuration/node-red-config/#thingsboard"><code>config.yml</code></a>, and keeps a record of each choice, with when it was made and which notice it was under, in the control app's own database. The <code>config.yml</code> copy is what Node-RED reads, so a choice you make by editing the file has no effect.</p>
   
