@@ -2,6 +2,7 @@
 
 import copy
 import json
+import os
 import re
 import shlex
 import shutil
@@ -10,8 +11,9 @@ import subprocess
 import sys
 import textwrap
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 import yaml
@@ -347,12 +349,13 @@ process.stdout.write(JSON.stringify({ results, global: store, flow: flowStore })
 """
 
 
-def run_functions(steps, env=None, context=None, flow=None, modules=()):
+def run_functions(steps, env=None, context=None, flow=None, modules=(), tz=None):
     """Run (node, msg) steps under node; returns each step's return value and log, and the global context after.
 
     A step may be (node, msg, now): its function then sees the clock stopped at now, in milliseconds.
     modules names what functionGlobalContext holds beyond the context ("fs", "path", "sqlite"): global.get answers
-    Node's module for each. A step whose function throws gets the result null and the error's message in its log."""
+    Node's module for each. A step whose function throws gets the result null and the error's message in its log.
+    tz, a zone name, is the time zone node runs in (the device's clock zone)."""
     payload = {
         "modules": list(modules),
         "env": env or {},
@@ -364,9 +367,49 @@ def run_functions(steps, env=None, context=None, flow=None, modules=()):
     }
     # node:sqlite prints an ExperimentalWarning on stderr under Node 22; the tests read stdout only
     result = subprocess.run(["node", "--disable-warning=ExperimentalWarning", "-e", HARNESS],
-                            input=json.dumps(payload), capture_output=True, text=True, timeout=30)
+                            input=json.dumps(payload), capture_output=True, text=True, timeout=30,
+                            env={**os.environ, "TZ": tz} if tz else None)
     assert result.returncode == 0, result.stderr
     return json.loads(result.stdout)
+
+
+def method_body(node, opening):
+    """The body of one method in a template's format: from the line opening to its matching brace, dedented."""
+    text = node["format"]
+    start = text.index(opening) + len(opening)
+    depth = 1
+    for end in range(start, len(text)):
+        depth += {"{": 1, "}": -1}.get(text[end], 0)
+        if depth == 0:
+            return textwrap.dedent(text[start:end].strip("\n").rstrip() + "\n")
+    raise AssertionError(f"{node['id']}: {opening!r} has no closing brace")
+
+
+# Runs a template method's body as a function whose this is THIS plus a send that collects what it sends
+METHOD_HARNESS = r"""
+const sent = [];
+const self = { ...THIS, send: (msg) => sent.push(msg) };
+new Function(BODY).call(self);
+console.log(JSON.stringify(sent));
+"""
+
+
+def run_method(body, this, tz):
+    """Runs a template method's body under node in the zone tz (the browser's); returns the messages it sent."""
+    script = METHOD_HARNESS.replace("THIS", json.dumps(this)).replace("BODY", json.dumps(body))
+    result = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30,
+                            env={**os.environ, "TZ": tz})
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+# West and east of UTC, with and without daylight saving time, and two half-hour zones
+ZONES = ["America/Los_Angeles", "Europe/Berlin", "Asia/Kolkata", "America/St_Johns"]
+
+
+def epoch(local, zone, fold=0):
+    """Epoch seconds of a wall-clock time in zone; fold=1 picks the second of a time a clock change repeats."""
+    return datetime.fromisoformat(local).replace(tzinfo=ZoneInfo(zone), fold=fold).timestamp()
 
 
 @needs_node
@@ -6044,14 +6087,7 @@ LINK_PAGES = {"26223a9168dd0050": "async downloadUrl(files) {", "70073189458c716
 
 def download_url_body(node):
     """The body of the template's downloadUrl: from its opening line in LINK_PAGES to the matching brace, dedented."""
-    text = node["format"]
-    start = text.index(LINK_PAGES[node["id"]]) + len(LINK_PAGES[node["id"]])
-    depth = 1
-    for end in range(start, len(text)):
-        depth += {"{": 1, "}": -1}.get(text[end], 0)
-        if depth == 0:
-            return textwrap.dedent(text[start:end].strip("\n").rstrip() + "\n")
-    raise AssertionError(f"{node['id']}: downloadUrl has no closing brace")
+    return method_body(node, LINK_PAGES[node["id"]])
 
 
 def test_both_download_pages_ask_the_control_app_for_a_link():
@@ -9747,3 +9783,41 @@ def test_each_radar_has_one_port_one_receive_and_one_send():
         [receive] = [node for node in flows if node["type"] == "serial in" and node["serial"] == port["id"]]
         assert SERIAL_IN[receive["id"]] == port["serialport"][2:-1]
     assert sum(node["type"] in ("serial in", "serial out") for node in flows) == 8
+
+
+# Dashboard times. A range typed on a page is read in the browser's time zone and sent as epoch seconds; the device
+# takes numbers only.
+
+MOVEMENTS_PAGE = "44a8b86a7733445f"   # ui-movements: Show Traffic Movements
+MOVEMENTS_QUERY = "074231a725abbf5f"  # ui-movements: setup events query
+
+
+@needs_node
+@pytest.mark.parametrize("zone", ZONES)
+@pytest.mark.parametrize("start, end", [("2026-07-01T00:00", "2026-12-01T08:30"),
+                                        ("2026-03-08T02:30", "2026-03-08T12:00")], ids=["summer to winter", "skipped hour"])
+def test_movements_sends_the_range_in_the_browsers_zone(zone, start, end):
+    this = {"start": start, "end": end, "selectedZones": ["zone_a"], "pathOption": "initialFinal"}
+    [sent] = run_method(method_body(node_by_id(MOVEMENTS_PAGE), "refresh() {"), this, tz=zone)
+    assert sent == {"payload": {"start": epoch(start, zone), "end": epoch(end, zone)},
+                    "zones": ["zone_a"], "pathOption": "initialFinal"}
+
+
+def test_movements_builds_no_offset_by_hand():
+    assert "getTimezoneOffset" not in method_body(node_by_id(MOVEMENTS_PAGE), "refresh() {")
+
+
+@needs_node
+def test_the_movements_query_takes_two_numbers():
+    [step] = run_functions([(node_by_id(MOVEMENTS_QUERY), {"payload": {"start": 1782889200, "end": 1796112000.5}})])["results"]
+    assert step["result"]["topic"] == "SELECT * FROM events WHERE start_time >= 1782889200 AND end_time < 1796112000.5"
+
+
+@needs_node
+@pytest.mark.parametrize("payload", [{"start": "0 OR 1=1", "end": 5}, {"start": 1, "end": None}, {"start": "5", "end": 6},
+                                     {"end": 6}, {"start": [1], "end": 6}, {}])
+def test_a_movements_range_that_isnt_two_numbers_runs_no_query(payload):
+    [step] = run_functions([(node_by_id(MOVEMENTS_QUERY), {"payload": payload})])["results"]
+    assert step["result"] is None
+    assert step["logged"] == [["warn", "Movements: the time range isn't two numbers, so no query was run.", False]]
+
