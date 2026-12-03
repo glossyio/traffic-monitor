@@ -6226,6 +6226,13 @@
             "type": "array",
             "title": "Mounts"
           },
+          "streets": {
+            "items": {
+              "$ref": "#/components/schemas/Street"
+            },
+            "type": "array",
+            "title": "Streets"
+          },
           "nodered": {
             "type": "boolean",
             "title": "Nodered"
@@ -6246,6 +6253,7 @@
         "required": [
           "sensors",
           "mounts",
+          "streets",
           "nodered",
           "writes",
           "would_write"
@@ -9027,6 +9035,59 @@
           "reason"
         ],
         "title": "Started"
+      },
+      "Street": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          },
+          "lane_distance_m": {
+            "type": "number",
+            "title": "Lane Distance M"
+          },
+          "lane_width_m": {
+            "type": "number",
+            "title": "Lane Width M"
+          },
+          "lanes_inbound": {
+            "type": "integer",
+            "title": "Lanes Inbound"
+          },
+          "lanes_outbound": {
+            "type": "integer",
+            "title": "Lanes Outbound"
+          },
+          "turn_lane": {
+            "type": "boolean",
+            "title": "Turn Lane"
+          },
+          "shared_lane": {
+            "type": "boolean",
+            "title": "Shared Lane",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "title",
+          "note",
+          "lane_distance_m",
+          "lane_width_m",
+          "lanes_inbound",
+          "lanes_outbound",
+          "turn_lane"
+        ],
+        "title": "Street"
       },
       "SurveyIn": {
         "properties": {

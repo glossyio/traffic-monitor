@@ -128,7 +128,7 @@ export const NO_AIM = {
 }
 
 export function mounting(sensors: SensorMounting[], changes: Partial<MountingState> = {}): MountingState {
-  return { sensors, mounts: MOUNTS, nodered: true, writes: [], would_write: false, ...changes }
+  return { sensors, mounts: MOUNTS, streets: [], nodered: true, writes: [], would_write: false, ...changes }
 }
 
 // A dry run's or a save's answer

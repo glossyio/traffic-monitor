@@ -89,6 +89,33 @@ MOUNTS = (
 )
 
 
+class Street(BaseModel):
+    key: str
+    title: str
+    note: str
+    lane_distance_m: float
+    lane_width_m: float
+    lanes_inbound: int
+    lanes_outbound: int
+    turn_lane: bool
+    shared_lane: bool = False  # one lane for both directions: the page leaves the near side unsaid
+
+
+# Example streets to start from, not measurements of any street: the page fills a radar's street fields from one and
+# the person changes what differs. Held in metres, as the feet they are usually told in converted (20 ft, 10 ft, 11 ft,
+# 12 ft).
+STREETS = (
+    Street(key="neighbourhood", title="Neighbourhood street",
+           note="No centre line: one shared lane, parking on both sides",
+           lane_distance_m=6.10, lane_width_m=3.05, lanes_inbound=1, lanes_outbound=1, turn_lane=False,
+           shared_lane=True),
+    Street(key="business", title="Business street", note="One lane each way, parking on both sides",
+           lane_distance_m=6.10, lane_width_m=3.35, lanes_inbound=1, lanes_outbound=1, turn_lane=False),
+    Street(key="arterial", title="Arterial", note="Two lanes each way and a turning lane, no parking",
+           lane_distance_m=3.66, lane_width_m=3.66, lanes_inbound=2, lanes_outbound=2, turn_lane=True),
+)
+
+
 class Mounting(BaseModel):
     """One sensor's five facts, and a radar's eight more (a camera's one, `intersection`) and its two typed cosine
     angles, which are the form's own and used only with `cosine_typed`. Strict, so '40' and True are never taken for

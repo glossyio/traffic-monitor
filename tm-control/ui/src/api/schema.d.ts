@@ -2613,6 +2613,8 @@ export interface components {
             sensors: components["schemas"]["SensorMounting"][];
             /** Mounts */
             mounts: components["schemas"]["Mount"][];
+            /** Streets */
+            streets: components["schemas"]["Street"][];
             /** Nodered */
             nodered: boolean;
             /** Writes */
@@ -3379,6 +3381,30 @@ export interface components {
             status: "starting" | "failed";
             /** Reason */
             reason: string | null;
+        };
+        /** Street */
+        Street: {
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+            /** Note */
+            note: string;
+            /** Lane Distance M */
+            lane_distance_m: number;
+            /** Lane Width M */
+            lane_width_m: number;
+            /** Lanes Inbound */
+            lanes_inbound: number;
+            /** Lanes Outbound */
+            lanes_outbound: number;
+            /** Turn Lane */
+            turn_lane: boolean;
+            /**
+             * Shared Lane
+             * @default false
+             */
+            shared_lane: boolean;
         };
         /** SurveyIn */
         SurveyIn: {

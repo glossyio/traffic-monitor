@@ -63,12 +63,14 @@ from tm_control.modules.location.mounting import (
     MOUNTS,
     RADAR_FIELDS,
     STREET_FIELDS,
+    STREETS,
     TICKS,
     Change,
     Mount,
     Mounting,
     MountingError,
     SensorKey,
+    Street,
     Write,
     answered_differs,
     changed_fields,
@@ -293,6 +295,7 @@ class SensorMounting(Mounting):
 class MountingState(BaseModel):
     sensors: list[SensorMounting]  # cameras, each followed by its radar; then other radars; then the rest
     mounts: list[Mount]
+    streets: list[Street]  # the example streets a radar's street fields can start from
     nodered: bool  # whether Node-RED answered
     writes: list[Write]  # what a save of the form as loaded (every sensor sent back as answered) would write
     would_write: bool  # writes isn't empty
@@ -1610,7 +1613,8 @@ def place_mounting(survey_id: str, request: Request, admin: User = Depends(requi
     sensors = _described(found, cameras, served, open_rows, recorded, waiting, radars)
     writes = _form_writes(sensors, found, kept, waiting, cameras, served, radars)
     return MountingState(
-        sensors=sensors, mounts=list(MOUNTS), nodered=nodered, writes=writes, would_write=bool(writes)
+        sensors=sensors, mounts=list(MOUNTS), streets=list(STREETS), nodered=nodered, writes=writes,
+        would_write=bool(writes),
     )
 
 
