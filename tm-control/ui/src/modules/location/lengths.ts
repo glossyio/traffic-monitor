@@ -35,6 +35,11 @@ export function typed(text: string, unit: Unit): number | null {
   return Number(fixed(unit === 'ft' ? value * METRES_PER_FOOT : value, 2)) + 0
 }
 
+// A length in the page's unit only, with the unit: "12.0 ft" or "3.66 m"; nothing for no length
+export function one(metres: number | null, unit: Unit): string {
+  return metres === null ? '' : `${shown(metres, unit)} ${unit}`
+}
+
 // A length in both units, the chosen one first: "7.0 ft (2.13 m)"
 export function both(metres: number | null, unit: Unit): string {
   if (metres === null) return ''

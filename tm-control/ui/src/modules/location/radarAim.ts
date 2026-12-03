@@ -70,12 +70,12 @@ export function angle(value: number): string {
 }
 
 // A percentage shown without its sign, at one decimal
-function percent(value: number): string {
+export function percent(value: number): string {
   return value.toFixed(1).replace(/^-/, '')
 }
 
 // Whether a percentage shows as 0.0 at one decimal (formatting, not a rule)
-function showsZero(value: number): boolean {
+export function showsZero(value: number): boolean {
   return Number(value.toFixed(1)) === 0
 }
 

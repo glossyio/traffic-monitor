@@ -1,7 +1,7 @@
 // Lengths on the Mounting page: stored in metres, shown and typed in feet or metres, the unit remembered in the
 // browser.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { both, savedUnit, saveUnit, shown, typed } from '../src/modules/location/lengths'
+import { both, one, savedUnit, saveUnit, shown, typed } from '../src/modules/location/lengths'
 
 beforeEach(() => localStorage.clear())
 afterEach(() => vi.restoreAllMocks())
@@ -122,5 +122,16 @@ describe('the remembered unit', () => {
       throw new Error('blocked')
     })
     expect(() => saveUnit('m')).not.toThrow()
+  })
+})
+
+describe('one', () => {
+  it('shows a length with its unit', () => {
+    expect(one(3.66, 'ft')).toBe('12.0 ft')
+    expect(one(3.66, 'm')).toBe('3.66 m')
+  })
+
+  it('is empty for no length', () => {
+    expect(one(null, 'ft')).toBe('')
   })
 })
