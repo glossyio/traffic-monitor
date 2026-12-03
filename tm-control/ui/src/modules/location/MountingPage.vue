@@ -31,7 +31,6 @@ import {
   readBack,
   saveLine,
   STREET_FIELDS,
-  streetSet,
   TICK_LABEL,
   TICK_RECORDS,
   TICK_SERVED,
@@ -144,7 +143,6 @@ function aimOf(sensor: SensorMounting): AimForm {
     typed,
     inbound: degrees(typed ? (sensor.cosine_inbound_deg ?? null) : null),
     outbound: degrees(typed ? (sensor.cosine_outbound_deg ?? null) : null),
-    street: streetSet(sensor),
   }
 }
 
@@ -529,7 +527,6 @@ function fillAim(section: Section, previous: PreviousMounting) {
     typed: previous.cosine_typed,
     inbound: degrees(previous.cosine_typed ? (previous.cosine_inbound_deg ?? 0) : null),
     outbound: degrees(previous.cosine_typed ? (previous.cosine_outbound_deg ?? 0) : null),
-    street: aim.street || streetSet(previous),
   })
 }
 
@@ -578,8 +575,8 @@ function hasField(index: number, field: string): boolean {
 
 // A refused value goes under its field; a street fact opens the street, so its field is there to show it
 function refuse(index: number, field: string, message: string) {
-  const aim = sections.value[index]?.aim
-  if (aim && (STREET_FIELDS as readonly string[]).includes(field)) aim.street = true
+  const section = sections.value[index]
+  if (section?.aim && (STREET_FIELDS as readonly string[]).includes(field)) section.rows.street = true
   refusal.value = { index, field, message }
 }
 
@@ -1169,11 +1166,12 @@ onMounted(load)
           :can-check="canCheck"
           :working="pending"
           :loads="loads"
+          :rows="section.rows"
           :messages="(field: string) => refusedHere(index, field)"
           @text="(field, text) => typeAim(section.aim!, field, text)"
           @choose="(field, value) => chooseAim(section, field, value)"
           @typed="(typed) => setTyped(section, typed)"
-          @street="(open) => (section.aim!.street = open)"
+          @row="(name, isOpen) => (section.rows[name] = isOpen)"
           @tick="(on) => tick(section, on)"
           @check="checkAgain"
         />

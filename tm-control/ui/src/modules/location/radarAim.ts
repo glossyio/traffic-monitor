@@ -27,7 +27,7 @@ export interface NumberField {
   put: { text: string; value: number | null }
 }
 
-// A radar's eleven, as the form holds them, and whether its street is open
+// A radar's eleven, as the form holds them
 export interface AimForm {
   road: NumberField // degrees
   laneDistance: NumberField // metres
@@ -40,7 +40,6 @@ export interface AimForm {
   typed: boolean
   inbound: NumberField // degrees, sent only while typed
   outbound: NumberField
-  street: boolean // the street's panel is open
 }
 
 export type AimText = 'road' | 'laneDistance' | 'laneWidth' | 'inbound' | 'outbound'

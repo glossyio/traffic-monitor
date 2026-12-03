@@ -31,7 +31,6 @@ function form(over: Partial<AimForm> = {}): AimForm {
     typed: false,
     inbound: number(null),
     outbound: number(null),
-    street: false,
     ...over,
   }
 }
