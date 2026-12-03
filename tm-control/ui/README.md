@@ -1672,20 +1672,24 @@ its own id (`useId` once for the page, then the section's place and the field), 
 Where the button lands comes from a width each field asks for, not from a breakpoint: the row is a wrapping flex row,
 the field has a `min-width`, and the button goes on the next line when the field and the button no longer fit. No
 label is cut to make room for it. The widths are the label's natural width at 16 px, plus the 32 px the field keeps
-free, plus room for another font. These are the designed widths; where each button lands, measured in fake
-mode, goes in the last column.
+free, plus room for another font. These are the designed widths; the last column is where each button landed,
+measured in fake mode.
 
 | Field | Label, px | `min-width` | At 375 px (row 343), designed | At 320 px (row 288), designed | Measured at 375 / 320 |
 |---|---|---|---|---|---|
-| Height above the road | 171 | `min(13.5rem, 100%)` | button in the row | in the row | to be measured |
-| Tilt below level | 113 | `min(10rem, 100%)` | in the row | in the row | to be measured |
-| Distance to the centre of the view | 256 | `min(19rem, 100%)` | under the field | under the field | to be measured |
-| Degrees from north, with **Clear** (81 px) | 152 | `min(11.5rem, 100%)` | in the row | under | to be measured |
-| Angle into the road, with **Clear** | 147 | `min(11.5rem, 100%)` | in the row | under | to be measured |
-| Distance to the nearest traffic lane | 264 | `min(19.5rem, 100%)` | under | under | to be measured |
+| Height above the road | 171 | `min(13.5rem, 100%)` | in the row | in the row | in the row / in the row |
+| Tilt below level | 113 | `min(10rem, 100%)` | in the row | in the row | in the row / in the row |
+| Distance to the centre of the view | 256 | `min(19rem, 100%)` | under the field | under the field | under the field / under the field |
+| Degrees from north, with **Clear** (81 px) | 152 | `min(11.5rem, 100%)` | in the row | under | in the row / under the field |
+| Angle into the road, with **Clear** | 147 | `min(17.5rem, 100%)` on the div that holds the field and **Clear** | in the row | under | in the row / under the field |
+| Distance to the nearest traffic lane | 264 | `min(19.5rem, 100%)` | under | under | under the field / under the field |
 
-<!-- Task 11 fills the last column from the fake-mode measurement (a button's top equals its field's top when it is in
-the row, and is below it when it is under). -->
+Measured in fake mode in a headless browser (dark theme, every row open): a button is in the row when its top equals its
+field's top, and under the field when it is below it. At 1280 px every button is in the row. The angle's field has no
+`min-width` of its own to rely on: a percentage in `min-width` does not count toward the width of the div that holds the
+field and **Clear**, so that div itself asks for `min(17.5rem, 100%)`. The field and **Clear** need 277 px and
+17.5rem is 280, so with the 12 px gap and the 44 px button the row needs 336 px: it fits at 375 px and not at 320 px.
+Without it the help button landed on **Clear** at every width.
 
 **The rows.** Six, and the page's one rule says when each is open. A label and its value share a line when they fit,
 and the value goes under the label when they don't.
