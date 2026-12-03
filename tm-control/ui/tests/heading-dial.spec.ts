@@ -141,6 +141,16 @@ describe('the heading dial', () => {
     expect(invalid()).toEqual([true, false, true, false, true, false])
   })
 
+  it('a dial that goes away while its field holds a number that is not sent tells the page nothing is held', async () => {
+    // Listening through a prop, because a wrapper that is gone keeps no record of what it emitted
+    const told: boolean[] = []
+    const wrapper = dial({ heading: 52, onInvalid: (invalid: boolean) => told.push(invalid) })
+    await typeInto(degrees(wrapper).element, '400')
+    expect(told).toEqual([true])
+    wrapper.unmount()
+    expect(told).toEqual([true, false])
+  })
+
   it('leaving the field puts it back in step with the heading', async () => {
     const wrapper = bound(52)
     const input = degrees(wrapper).element

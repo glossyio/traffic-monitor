@@ -1798,6 +1798,40 @@ describe('the Mounting page', () => {
       expect(text).not.toContain(EVERY_LANE) // the lanes' line isn't shown while typed
     })
 
+    it('a direction with no stretch shows a dash while the angles are typed, and with neither the beam rows are left out', async () => {
+      const typed = { ...AIMED, cosine_typed: true, cosine_inbound_deg: 20, cosine_outbound_deg: 19.5 }
+      const none = { stretch_m: null, seconds_at_30_mph: null }
+      const states: [string, SensorMounting, string[][]][] = [
+        [
+          'typed, one direction without a stretch',
+          { ...typed, aim: aim({ inbound: direction(none) }) },
+          [
+            ['Angle, if worked out', '18.9°', '18.6°'],
+            ['In the beam', '\u2014', '61.4 ft'],
+            ['At 30 mph', '\u2014', '1.4 s'],
+          ],
+        ],
+        [
+          'typed, neither direction with a stretch',
+          { ...typed, aim: aim({ inbound: direction(none), outbound: direction(none) }) },
+          [['Angle, if worked out', '18.9°', '18.9°']],
+        ],
+        [
+          'worked out, neither direction with a stretch',
+          { ...AIMED, aim: aim({ inbound: direction(none), outbound: direction(none) }) },
+          [
+            ['Angle', '18.9°', '18.9°'],
+            ['Raises speeds', '5.7%', '5.7%'],
+          ],
+        ],
+      ]
+      for (const [name, state, rows] of states) {
+        const { wrapper } = await open(mounting([CAMERA, state]))
+        expect(tableRows(radar(wrapper)), name).toEqual(rows)
+        wrapper.unmount()
+      }
+    })
+
     it('directionRows gives the four rows in the page\'s unit', async () => {
       const { wrapper } = await open(mounting([CAMERA, AIMED]))
       expect(radar(wrapper).findAll('thead th').map((th) => th.text())).toEqual(['Inbound, toward the unit', 'Outbound, going away'])
