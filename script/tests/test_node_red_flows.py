@@ -4341,7 +4341,7 @@ def test_setup_fields_agree():
     # the radar's: the engine's own fact list, what it inserts, and the table, in the table's order
     radar_facts = engine_radar_facts()
     assert radar_facts == RADAR_FACTS
-    radar_columns = ["id", "started", "ended", "radar", *[column for column, _ in radar_facts]]
+    radar_columns = ["id", "started", "ended", "radar", *[column for column, _ in radar_facts], "other_answers"]
     assert radar_columns == SETUP_RADAR_COLUMNS
     [insert] = radar_engine({RADAR: RADAR_ANSWERS}).insert
     assert list(insert["params"]) == ["$" + column for column in radar_columns if column != "ended"]
@@ -4381,7 +4381,7 @@ RADAR_FACTS = [("part_number", "Product"), ("firmware_version", "Version"),
                ("cosine_inbound_deg", "InboundSensorAngleDegrees"),
                ("cosine_outbound_deg", "OutboundSensorAngleDegrees"), ("speed_unit", "Units"),
                ("sampling_rate", "SamplingRate"), ("speed_min", "RequiredMinSpeed"), ("magnitude_min", "MagnitudeMin")]
-SETUP_RADAR_COLUMNS = ["id", "started", "ended", "radar", *[column for column, _ in RADAR_FACTS]]
+SETUP_RADAR_COLUMNS = ["id", "started", "ended", "radar", *[column for column, _ in RADAR_FACTS], "other_answers"]
 # what an OPS243-A on firmware 1.2.1 answers, with a few of its other keys; the serial number is a placeholder
 RADAR_ANSWERS = {
     "Product": "OPS243-A", "Version": "1.2.1", "Units": "mph", "SamplingRate": 20000, "RequiredMinSpeed": 5,
@@ -4459,6 +4459,20 @@ def test_a_first_round_starts_a_row():
     assert set(params) == {"$" + column for column in SETUP_RADAR_COLUMNS if column != "ended"}
     assert re.fullmatch(r"\d{13}-[0-9a-f]{8}-sr", params["$id"])
     assert run.in_time(params["$started"]) and params["$id"].startswith(str(params["$started"]) + "-")
+
+
+@needs_node
+def test_a_row_is_written_with_the_other_answers_column():
+    """The insert node's parameters end with $other_answers, and the row the engine hands the upload ends with
+    other_answers."""
+    sql = sql_text(named(json.loads(FLOWS.read_text()), "insert setup_radar"))
+    match = re.fullmatch(r"INSERT INTO setup_radar \(([^)]*)\) VALUES \(([^)]*)\)", sql)
+    assert match and match[1].split(", ")[-1] == "other_answers" and match[2].split(", ")[-1] == "$other_answers"
+    run = radar_engine({RADAR: RADAR_ANSWERS}, config=UPLOAD_RADAR_CONFIG)
+    [insert] = run.insert
+    assert list(insert["params"])[-1] == "$other_answers"
+    [row] = run.upload["payload"]["radars"]
+    assert list(row)[-1] == "other_answers"
 
 
 @needs_node
@@ -7361,12 +7375,12 @@ def test_gate_cuts_setup_radar_rows_to_their_list():
 
 @needs_node
 def test_every_setup_radar_column_is_on_the_upload_list():
-    """The table's twelve columns are on the list, in the table's order, and the engine's row has no others."""
+    """The table's thirteen columns are on the list, in the table's order, and the engine's row has no others."""
     db = sqlite3.connect(":memory:")
     db.executescript(SCHEMA_SQL.read_text())
     table = [row[1] for row in db.execute("PRAGMA table_info(setup_radar)")]
     db.close()
-    assert len(table) == 12 and upload_lists()["setup_radar"] == table
+    assert len(table) == 13 and upload_lists()["setup_radar"] == table
     run = radar_engine({RADAR: RADAR_ANSWERS}, config=UPLOAD_RADAR_CONFIG)
     [row] = run.upload["payload"]["radars"]
     assert list(row) == table

@@ -152,6 +152,7 @@
         "speed_unit",
         "sampling_rate",
         "speed_min",
-        "magnitude_min"
+        "magnitude_min",
+        "other_answers"
     ]
 }
