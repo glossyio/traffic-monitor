@@ -1082,6 +1082,10 @@ importing places open dialogs from this page, so they move nothing on it.
   is gone, and the page loads the places, which show whether the deploy happened.
 - When the API refuses a save or a deploy because something changed since the page loaded (409), the dialog shows
   its message and the page loads the places again behind it.
+- While the public map is on, the review has a block set apart, "On the public map", after what is shared: the place's
+  `PlaceMapChoice` with the API's start (`map_start`). Deploy sends its value as `map`; with the map off there is no
+  block and no `map`. A deploy refused as `map_off` (409) or as a choice finer than the server receives (422 on `map`)
+  shows the API's message and says to close the review and open it again.
 - The deploy dialog keeps showing its review while it fades out, rather than emptying first, and each opening starts
   a fresh review. Both dialogs are named by their title for screen readers.
 
