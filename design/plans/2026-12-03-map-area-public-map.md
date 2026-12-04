@@ -25,7 +25,7 @@
 - **Open against `dev`: #419** (the AQI page): `flows.json` and a dashboard file. No overlap: this PR doesn't change `flows.json`.
 - Other open work changes `script/update.json`, `CLAUDE.md`, `docs/development/tm-control.md`, and `script/tests/test_node_red_flows.py`. Whichever merges second merges `dev` and keeps both sides. The API files are regenerated, never merged by hand.
 
-Eight rulings were made while it was built:
+Nine rulings were made while it was built and reviewed:
 
 - **R1, the order of a deploy's refusals.** A deploy's `map` is refused in the same order as `PUT /surveys/{id}/map`: 409 `map_off`, then 409 `no_location`, then the 422 with the field `map`.
 - **R2, `off` at a finer size.** `off` at a size finer than the server's level is a 422 on `size`, because `allowed` is `held` unchanged. A page sends `off` at the level's size or larger.
@@ -35,6 +35,7 @@ Eight rulings were made while it was built:
 - **R6, the form's save.** The Sharing form's save sends `confirm_places: false`, because the generated type makes a field with a default required. The form can't yet confirm a `places_change`: that is the next PR.
 - **R7, `place_map` with the map off.** It is a 422 on `place_map` with "Turn on the public map first."
 - **R8, the docs.** The docs table row's third column became "A place you haven't chosen, and the exact location.", and the paragraph on changing the server names the places' choices.
+- **R9, `place_map` names its place (the whole-branch review).** A Sharing save's `place_map` is `{survey_id, display, size}`. A `survey_id` that isn't the place in use, an unknown one included, is 409 `place_changed` ("The place in use changed. Reload the page and try again."), so a choice the page made for one place is never stored on a place deployed since.
 
 **Size** (an estimate, set against how PR 2a and PR 2b ran: each merged at about twice its plan's figure): about 45 files, +2,800 to 3,400 lines, more than half of them tests. To maintain afterwards: two columns on a place and one `device` row; one module of rules; two routes; one list in the block; the test that holds the preview to the gate.
 
@@ -93,7 +94,7 @@ Words in quotes are drafts until Task 1's stop. "The level" is the location leve
    - It is rewritten in the same save by: a deploy; `PUT …/map`; a location correction of a place in use or used; a place's deletion; and a Sharing save.
 7. **The Sharing save** (`PUT /api/v1/sharing`).
    - `public_map: true` is allowed for an own server. "The public map isn't live yet." stays for both servers.
-   - The body takes an optional `place_map` (`{display, size}`): with `public_map` true it sets the display of the place in use in the same save, under item 5's rules but `map_off`. With `public_map` false it is 422 (field `place_map`), and with no place in use 409 `no_place` ("No place is in use."). Left out, no place's display is set, so a map turned on with no choice shows only places that already had one, after the confirmation below.
+   - The body takes an optional `place_map` (`{survey_id, display, size}`): with `public_map` true it sets the display of the place in use in the same save, under item 5's rules but `map_off`. `survey_id` names the place the page showed. The refusals, in order: with `public_map` false 422 (field `place_map`); with no place in use 409 `no_place` ("No place is in use."); with a `survey_id` that isn't the place in use, an unknown one included, 409 `place_changed` ("The place in use changed. Reload the page and try again."); then `no_location` and the 422 as in item 5. Left out, no place's display is set, so a map turned on with no choice shows only places that already had one, after the confirmation below.
    - A save that leaves the map on holds every stored display to the level it saves (item 2) and stores the result.
    - A save that would change what the map lists, other than by its own `place_map`, answers 409 `places_change` ("Saving this changes what the public map shows.") with `detail` `{shown, resized, turned_off}`: places that will be listed and aren't now, areas that take a larger size, and places set to off. Nothing is saved. The same body with `confirm_places: true` saves.
    - A save that leaves the map off changes no display.

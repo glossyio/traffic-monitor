@@ -3123,6 +3123,24 @@ export interface components {
             /** Listed */
             listed: boolean;
         };
+        /**
+         * PlaceMapIn
+         * @description The place in use's display, named by the place it was chosen for (`GET /sharing`'s `map_place.survey_id`).
+         */
+        PlaceMapIn: {
+            /** Survey Id */
+            survey_id: string;
+            /**
+             * Display
+             * @enum {string}
+             */
+            display: "off" | "area" | "exact";
+            /**
+             * Size
+             * @enum {integer}
+             */
+            size: 1 | 2 | 4 | 8 | 32;
+        };
         /** PlacesState */
         PlacesState: {
             /** In Use */
@@ -3577,7 +3595,7 @@ export interface components {
             public_map: boolean;
             /** Notice Version */
             notice_version?: string | null;
-            place_map?: components["schemas"]["MapChoice"] | null;
+            place_map?: components["schemas"]["PlaceMapIn"] | null;
             /**
              * Confirm Places
              * @default false

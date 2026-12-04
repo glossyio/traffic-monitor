@@ -12,9 +12,10 @@ area of one of five sizes, or the exact location), recorded as one `location` ro
 no `location` row reads as exact until its next save. The file's block is built from the choice with
 follow.wanted_block, and the audit row names `location` among the changed fields, never a level or a size. The save
 also sets the public map's places (_plan_places, judged before the file is written): `place_map` is the place in
-use's display, every stored display is held to the level a save that leaves the map on asks for, 409 `places_change`
-asks first when that changes what the map lists, and the displays are stored after the rows; the audit row names
-`places`, never a place, a kind, or a size. GET also carries the map's counts, and for an admin the place in use's
+use's display, named by its id (409 `place_changed` when another place is in use by the save), every stored display
+is held to the level a save that leaves the map on asks for, 409 `places_change` asks first when that changes what
+the map lists, and the displays are stored after the rows; the audit row names `places`, never a place, a kind, or a
+size. GET also carries the map's counts, and for an admin the place in use's
 choice.
 POST /reviewed clears the review an upload found on asks for. For an admin, GET and PUT also carry `download` (the
 download card's facts). POST /download (admins) takes the location a copy of the database carries (none, an approximate
@@ -47,7 +48,7 @@ from tm_control.modules.location.access import config_error, load_config, save_c
 from tm_control.modules.location.areas import BodySize
 from tm_control.modules.location.config import ConfigError, PublicPlace, Upload
 from tm_control.modules.location.places import MapDisplay, Places, Survey
-from tm_control.modules.location.router import NODERED_MESSAGES, MapChoice, require_map_choice
+from tm_control.modules.location.router import NODERED_MESSAGES, MapKind, require_map_choice
 from tm_control.modules.secrets.router import SecretState, secret_state
 from tm_control.modules.sharing import default, download, follow, public_map, sent
 from tm_control.modules.sharing.consents import (
@@ -166,6 +167,14 @@ class NoticeOut(BaseModel):
     markdown: str
 
 
+class PlaceMapIn(BaseModel):
+    """The place in use's display, named by the place it was chosen for (`GET /sharing`'s `map_place.survey_id`)."""
+
+    survey_id: str
+    display: MapKind
+    size: BodySize
+
+
 class SharingIn(BaseModel):
     target: Literal["maintainer", "own"]
     host: str | None = Field(None, max_length=253)
@@ -176,7 +185,7 @@ class SharingIn(BaseModel):
     size: BodySize = DEFAULT_SIZE  # kept only for an approximate location
     public_map: bool
     notice_version: str | None = Field(None, max_length=64)
-    place_map: MapChoice | None = None  # the place in use's display, set in the same save; only with public_map
+    place_map: PlaceMapIn | None = None  # the place in use's display, set in the same save; only with public_map
     confirm_places: bool = False  # save though the public map's list changes (409 places_change otherwise)
 
 
@@ -468,7 +477,8 @@ def _plan_places(
     """Judge a save's effect on the public map's places before anything is written. The places are judged as stored,
     or with every display dropped when they were chosen for another server than this save's (the save clears them).
     `place_map` sets the place in use's display under the level and server this save asks for: 409 `no_place`, 409
-    `no_location`, 422 with the field `place_map`. A save that leaves the map off changes no display. One that leaves
+    `place_changed` when it names another place than the one in use (an id the store doesn't know included: the save
+    isn't addressed to a place, so there is no 404), 409 `no_location`, 422 with the field `place_map`. A save that leaves the map off changes no display. One that leaves
     it on holds every display to the level (public_map.changes) and, unless `confirm_places`, answers 409
     `places_change` when that lists a place not listed now (other than its own), takes a larger area, or turns a place
     off. "Listed now" is what the record lists before the save, which the file holds after the follow step."""
@@ -481,6 +491,8 @@ def _plan_places(
         in_use = next((each for each in judged if each.status == "in_use"), None)
         if in_use is None:
             raise ApiError(409, "no_place", "No place is in use.")
+        if body.place_map.survey_id != in_use.id:
+            raise ApiError(409, "place_changed", "The place in use changed. Reload the page and try again.")
         chosen = MapDisplay(body.place_map.display, body.place_map.size)
         require_map_choice(in_use, chosen, level, target, "place_map")
         own[in_use.id] = chosen

@@ -7630,6 +7630,42 @@
         "title": "PlaceMap",
         "description": "What a place shows on the public map: `display` and `size` are null for none chosen, and `listed` says whether\nthe sharing: block lists the place now."
       },
+      "PlaceMapIn": {
+        "properties": {
+          "survey_id": {
+            "type": "string",
+            "title": "Survey Id"
+          },
+          "display": {
+            "type": "string",
+            "enum": [
+              "off",
+              "area",
+              "exact"
+            ],
+            "title": "Display"
+          },
+          "size": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              4,
+              8,
+              32
+            ],
+            "title": "Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "survey_id",
+          "display",
+          "size"
+        ],
+        "title": "PlaceMapIn",
+        "description": "The place in use's display, named by the place it was chosen for (`GET /sharing`'s `map_place.survey_id`)."
+      },
       "PlacesState": {
         "properties": {
           "in_use": {
@@ -9389,7 +9425,7 @@
           "place_map": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/MapChoice"
+                "$ref": "#/components/schemas/PlaceMapIn"
               },
               {
                 "type": "null"
