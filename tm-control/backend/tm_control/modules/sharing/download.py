@@ -21,7 +21,7 @@ from pydantic import BaseModel, BeforeValidator, Field, StrictBool, StringConstr
 from tm_control.adapters.nodered import NodeRedError
 from tm_control.core.auth import DOWNLOAD_PATH, DOWNLOAD_TOKEN, User
 from tm_control.core.errors import ApiError
-from tm_control.modules.location.areas import AreaSize, BodySize, Size  # BodySize: sharing/router imports it here
+from tm_control.modules.location.areas import AreaSize, BodySize, Size
 from tm_control.modules.location.places import Places, Survey
 from tm_control.modules.location.router import NODERED_MESSAGES
 from tm_control.modules.location.square import SIZES, across_m, area

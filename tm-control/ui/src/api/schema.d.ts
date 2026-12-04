@@ -647,7 +647,9 @@ export interface paths {
         /**
          * Delete Place
          * @description Delete a place, its pictures, and its corrections (409 in_use for the place in use), then every hand-over folder
-         *     that waits for a download. Node-RED's rows keep its id.
+         *     that waits for a download. Node-RED's rows keep its id. While the public map is on, the sharing: block's list is
+         *     made from the places less this one and saved first (when it changed), so a place that is gone is never listed; with
+         *     the map off no file is written.
          */
         delete: operations["delete_place_api_v1_surveys__survey_id__delete"];
         options?: never;
@@ -677,6 +679,12 @@ export interface paths {
          *     and each radar's two cosine keys, so the radar is sent 0, at a place used before as at a new one: the store keeps
          *     the values last saved there, and `previous` names the sensors whose values wait to be confirmed by a mounting
          *     save.
+         *
+         *     The public map: the sharing: block's list is made in the same save from the places as the deploy leaves them (the
+         *     new place first, the one that was in use next), so the new place is listed at once when its display says so. A
+         *     `map` in the body is the place's display, stored after the file is saved: refused before anything is written (409
+         *     `map_off`, 409 `no_location`, 422 with the field `map`); left out, the place's display stays as it is, and a place
+         *     nobody chose for is not shown. A `map` that changes the display also records a `survey.map` audit row.
          *
          *     Node-RED not answering isn't an error: the file is written, and `reloaded` is false. The reconcile runs first (see
          *     _reconciled), so a file tmsetup.sh -f reset gets its id back before the deploy writes the new one beside it.
@@ -796,7 +804,9 @@ export interface paths {
          *     and Node-RED's rows, re-rounded to the precision each was stored at. A 502 means the store and the file changed
          *     and the rows didn't; correcting again with the same pair re-rounds them. The reconcile runs first (see
          *     _reconciled), and for the place in use a file that no longer names it by the time the lock is held is refused (409
-         *     config_changed).
+         *     config_changed). While the public map is on, the sharing: block's list is made from the places with the corrected
+         *     point and saved in the same save as the place in use's own point (or, for a used place, alone, when it changed),
+         *     before the store; with the map off a used place's correction writes no file.
          */
         post: operations["correct_location_api_v1_surveys__survey_id__location_post"];
         delete?: never;
@@ -2170,6 +2180,7 @@ export interface components {
             headings?: components["schemas"]["SensorHeading"][];
             /** Keep Pictures */
             keep_pictures?: boolean | null;
+            map?: components["schemas"]["MapChoice"] | null;
         };
         /** DeployOut */
         DeployOut: {

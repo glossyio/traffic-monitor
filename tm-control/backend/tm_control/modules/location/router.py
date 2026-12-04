@@ -31,10 +31,10 @@ import logging
 import math
 import re
 import time
+from collections.abc import Sequence
 from datetime import datetime, timezone
 from functools import cache
 from time import sleep
-from collections.abc import Sequence
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -236,6 +236,10 @@ class DeployIn(BaseModel):
     headings: list[SensorHeading] = Field(default_factory=list, max_length=32)
     # The place's choice to let the device take and keep reference pictures: true, false, or absent for "as it is".
     keep_pictures: bool | None = None
+    # What the place shows on the public map, as the deploy's review showed it; absent leaves the place's display as
+    # it is. Refused while the map isn't on (409 map_off) and as a place's own choice is (422 field `map`, 409
+    # no_location).
+    map: MapChoice | None = None
 
 
 class PicturesIn(BaseModel):
@@ -534,6 +538,56 @@ def _readable_config(app_state) -> NodeRedConfig | None:
         return NodeRedConfig(app_state.config_path)
     except ConfigError:
         return None
+
+
+def _require_map_on(target: str | None, on: bool) -> str:
+    """The server the public map is on for, or 409 `map_off`."""
+    if not on or target is None:
+        raise ApiError(409, "map_off", "Turn on the public map on the Sharing page first.")
+    return target
+
+
+def _require_map_choice(
+    place: Survey, chosen: MapDisplay, level: Level | None, target: str, field: str | None = None
+) -> None:
+    """A place's own choice and a deploy's are refused the same way: 409 `no_location` for an area or a block at a place
+    with no point, then 422 for a choice finer than the server receives, in `field` when given, else `size` when the
+    kind is allowed but finer and `display` when the kind isn't."""
+    if chosen.display != "off" and (place.lat is None or place.lon is None):
+        raise ApiError(409, "no_location", "This place has no location, so there is nothing to show.")
+    if not public_map.allowed(chosen, level, target):
+        most = public_map.limit(level, target)
+        kind_allowed = chosen.display == "off" or (
+            most is not None and (chosen.display == "area" or most.display == "exact")
+        )
+        raise _invalid(
+            "A place can't show more exactly than the server receives.",
+            field or ("size" if kind_allowed else "display"),
+        )
+
+
+def _with_display(surveys: Sequence[Survey], survey_id: str, chosen: MapDisplay) -> list[Survey]:
+    """The places with one's display set, as the save that stores it will leave them."""
+    return [
+        each.model_copy(update={"map_display": chosen.display, "map_size": chosen.size})
+        if each.id == survey_id else each
+        for each in surveys
+    ]
+
+
+def _with_point(surveys: Sequence[Survey], survey_id: str, lat: float, lon: float) -> list[Survey]:
+    """The places with one's point corrected, as the save that stores it will leave them."""
+    return [each.model_copy(update={"lat": lat, "lon": lon}) if each.id == survey_id else each for each in surveys]
+
+
+def _list_follows(app_state, config: NodeRedConfig | None, surveys: Sequence[Survey]) -> None:
+    """While the public map is on, make `config`'s list of places equal to what `surveys` (the places as the caller's
+    save will leave them) ask for, and save the file when it changed. The map off, or no readable file: nothing is
+    written, and the follow step catches up. The caller holds the reconcile lock."""
+    if config is None or not _map_context(app_state, config)[2]:
+        return
+    if follow.apply(app_state, config, surveys):
+        save_config(app_state, config)
 
 
 def _survey_out(survey: Survey, usage: dict, pictures: dict[str, int], view: _MapView) -> SurveyOut:
@@ -851,12 +905,16 @@ def _clear_handover(app_state) -> None:
 @router.delete("/{survey_id}", status_code=204, response_class=Response)
 def delete_place(survey_id: str, request: Request, admin: User = Depends(require_admin)):
     """Delete a place, its pictures, and its corrections (409 in_use for the place in use), then every hand-over folder
-    that waits for a download. Node-RED's rows keep its id."""
+    that waits for a download. Node-RED's rows keep its id. While the public map is on, the sharing: block's list is
+    made from the places less this one and saved first (when it changed), so a place that is gone is never listed; with
+    the map off no file is written."""
     app_state = request.app.state
     with app_state.reconcile_lock:
         place = _place(app_state, survey_id)
         if place.status == "in_use":
             raise ApiError(409, "in_use", "The place in use can't be deleted. Deploy another place first.")
+        others = [each for each in Places(app_state.state).list() if each.id != place.id]
+        _list_follows(app_state, _readable_config(app_state), others)
         try:
             app_state.pictures.delete_place(place.id)  # its files first, then the place (and with it the rows)
         except OSError as error:  # the place stays; deleting it again finishes the job
@@ -877,6 +935,12 @@ def deploy_place(survey_id: str, body: DeployIn, request: Request, admin: User =
     the values last saved there, and `previous` names the sensors whose values wait to be confirmed by a mounting
     save.
 
+    The public map: the sharing: block's list is made in the same save from the places as the deploy leaves them (the
+    new place first, the one that was in use next), so the new place is listed at once when its display says so. A
+    `map` in the body is the place's display, stored after the file is saved: refused before anything is written (409
+    `map_off`, 409 `no_location`, 422 with the field `map`); left out, the place's display stays as it is, and a place
+    nobody chose for is not shown. A `map` that changes the display also records a `survey.map` audit row.
+
     Node-RED not answering isn't an error: the file is written, and `reloaded` is false. The reconcile runs first (see
     _reconciled), so a file tmsetup.sh -f reset gets its id back before the deploy writes the new one beside it."""
     app_state = request.app.state
@@ -884,6 +948,13 @@ def deploy_place(survey_id: str, body: DeployIn, request: Request, admin: User =
     with app_state.reconcile_lock:
         place = _place(app_state, survey_id)
         config = load_config(app_state)
+        shown = None  # the display this deploy stores, when it changes the place's
+        if body.map is not None:
+            target, level, on = _map_context(app_state, config)
+            target = _require_map_on(target, on)
+            wanted = MapDisplay(body.map.display, body.map.size)
+            _require_map_choice(place, wanted, level, target, "map")
+            shown = None if wanted == place.shown_as else wanted
         enabled = {(s.sensor_type, s.sensor_name): s.heading_deg for s in config.sensors()}
         named = {}
         for item in _headings(body.headings):
@@ -910,10 +981,16 @@ def deploy_place(survey_id: str, body: DeployIn, request: Request, admin: User =
                     config.set_radar_cosine(name, None, None)
                 except KeyError:
                     pass  # an entry that isn't a mapping has no keys
-        follow.apply(app_state, config)  # the new place's area, in this same save
-        save_config(app_state, config)  # the file first: a refused save leaves the store as it was
         places = Places(app_state.state)
+        surveys = places.list()
+        if body.map is not None:
+            surveys = _with_display(surveys, place.id, wanted)
+        # the new place's area and its entry in the list, in this same save: the places as set_in_use leaves them
+        follow.apply(app_state, config, public_map.moved(surveys, place.id))
+        save_config(app_state, config)  # the file first: a refused save leaves the store as it was
         places.set_in_use(place.id)
+        if shown is not None:
+            public_map.store(app_state.state, target, {place.id: shown})
         for (sensor_type, sensor_name), heading in chosen.items():
             places.set_heading(place.id, sensor_type, sensor_name, heading)
         flag_changed = _start_pictures(app_state, places, place, body.keep_pictures, switching, waiting, config)
@@ -923,6 +1000,8 @@ def deploy_place(survey_id: str, body: DeployIn, request: Request, admin: User =
         ] if moving else []
     audit = Audit(app_state.state)
     audit.record(admin.id, "survey.deploy", place.id)
+    if shown is not None:
+        audit.record(admin.id, "survey.map", f"{place.id} display={shown.display} size={shown.size}")
     if flag_changed:  # a deploy deletes no picture, so the row has no count
         audit.record(admin.id, "survey.pictures_on" if body.keep_pictures else "survey.pictures_off", place.id)
     reloaded, rows = _wait_for_rows(app_state.nodered, place.id, waiting, deployed_at)
@@ -1062,32 +1141,18 @@ def set_place_map(survey_id: str, body: MapChoice, request: Request, admin: User
         place = _place(app_state, survey_id)
         config = load_config(app_state)
         target, level, on = _map_context(app_state, config)
-        if not on or target is None:
-            raise ApiError(409, "map_off", "Turn on the public map on the Sharing page first.")
+        target = _require_map_on(target, on)
         if place.status == "planned":
             raise ApiError(409, "not_used", "A planned place is chosen for when you deploy it.")
-        if body.display != "off" and (place.lat is None or place.lon is None):
-            raise ApiError(409, "no_location", "This place has no location, so there is nothing to show.")
         chosen = MapDisplay(body.display, body.size)
-        if not public_map.allowed(chosen, level, target):
-            most = public_map.limit(level, target)
-            kind_allowed = body.display == "off" or (
-                most is not None and (body.display == "area" or most.display == "exact")
-            )
-            raise _invalid(
-                "A place can't show more exactly than the server receives.", "size" if kind_allowed else "display"
-            )
+        _require_map_choice(place, chosen, level, target)
         before = place.shown_as
         if body.display == "exact" and place.status == "used" and (before is None or before.display != "exact"):
             raise ApiError(409, "not_here", "The street block is chosen while the device is at the place.")
         if before == chosen:
             return _one(app_state, place, ask_nodered=False)
         places = Places(app_state.state)
-        surveys = [
-            each.model_copy(update={"map_display": chosen.display, "map_size": chosen.size})
-            if each.id == place.id else each
-            for each in places.list()
-        ]
+        surveys = _with_display(places.list(), place.id, chosen)
         if follow.apply(app_state, config, surveys):
             save_config(app_state, config)  # the file first: a refused save leaves the store as it was
         public_map.store(app_state.state, target, {place.id: chosen})
@@ -1130,7 +1195,9 @@ def correct_location(survey_id: str, body: LocationCorrection, request: Request,
     and Node-RED's rows, re-rounded to the precision each was stored at. A 502 means the store and the file changed
     and the rows didn't; correcting again with the same pair re-rounds them. The reconcile runs first (see
     _reconciled), and for the place in use a file that no longer names it by the time the lock is held is refused (409
-    config_changed)."""
+    config_changed). While the public map is on, the sharing: block's list is made from the places with the corrected
+    point and saved in the same save as the place in use's own point (or, for a used place, alone, when it changed),
+    before the store; with the map off a used place's correction writes no file."""
     app_state = request.app.state
     lat, lon = _pair(body.lat, body.lon)
     _reconciled(app_state, admin)
@@ -1148,8 +1215,13 @@ def correct_location(survey_id: str, body: LocationCorrection, request: Request,
                 # writing the id into that file would start deployments without the place's values
                 raise _not_the_place(config)
             config.set_place(place.id, lat, lon)
-            follow.apply(app_state, config)  # the moved place's area, in this same save
+            # the moved place's area and entry, in this same save
+            follow.apply(app_state, config, _with_point(Places(app_state.state).list(), place.id, lat, lon))
             save_config(app_state, config)  # first, so the follow step never sees the store ahead of the file
+        else:
+            _list_follows(
+                app_state, _readable_config(app_state), _with_point(Places(app_state.state).list(), place.id, lat, lon)
+            )
         places = Places(app_state.state)
         if (place.lat, place.lon) != (lat, lon):
             places.set_point(place.id, lat, lon)

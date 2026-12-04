@@ -39,6 +39,7 @@ from tm_control.modules import Module
 from tm_control.modules.auth.deps import client_ip, current_user, require_admin
 from tm_control.modules.location import reconcile
 from tm_control.modules.location.access import config_error, load_config, save_config
+from tm_control.modules.location.areas import BodySize
 from tm_control.modules.location.config import ConfigError, Upload
 from tm_control.modules.location.places import Places
 from tm_control.modules.location.router import NODERED_MESSAGES
@@ -58,7 +59,6 @@ from tm_control.modules.sharing.consents import (
 )
 from tm_control.modules.sharing.download import (
     DEFAULT_SIZE,
-    BodySize,
     CopyPreview,
     DownloadFacts,
     DownloadIn,
