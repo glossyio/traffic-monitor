@@ -1083,7 +1083,8 @@ importing places open dialogs from this page, so they move nothing on it.
 - When the API refuses a save or a deploy because something changed since the page loaded (409), the dialog shows
   its message and the page loads the places again behind it.
 - While the public map is on, the review has a block set apart, "On the public map", after what is shared: the place's
-  `PlaceMapChoice` with the API's start (`map_start`). Deploy sends its value as `map`; with the map off there is no
+  `PlaceMapChoice` with the API's start (`map_start`), disabled while it deploys, as the review's other controls are.
+  Deploy sends its value as `map`; with the map off there is no
   block and no `map`. A deploy refused as `map_off` (409) or as a choice finer than the server receives (422 on `map`)
   shows the API's message and says to close the review and open it again.
 - While the public map is on, a used place's and the place in use's panel says how it shows there ("Public map: its
@@ -1091,7 +1092,7 @@ importing places open dialogs from this page, so they move nothing on it.
   chose for reads; a place chosen to show that the list leaves out says "chosen, but not listed" with the reason in a
   line under it) and has a **Public map** button after Time zone. It opens `PlaceMapDialog.vue`: the control for a
   place with its choices open, starting at the place's display (No location for a place with none), Save and Cancel.
-  Save is always on, as in the Time zone dialog; the API writes nothing for a choice the place already has. A listed
+  The control is disabled while Save sends it. Save is always on, as in the Time zone dialog; the API writes nothing for a choice the place already has. A listed
   place changing between an area and its street block is asked first in a ConfirmDialog ("Change how it shows?",
   "Change it"); a size change, turning a place off, and showing a place the list leaves out ask nothing. Vuetify
   returns no focus from a dialog opened without an activator, so the dialog puts it back on Save when the question

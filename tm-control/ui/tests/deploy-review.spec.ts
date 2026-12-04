@@ -726,6 +726,15 @@ describe('the public map in the deploy review', () => {
     expect(bodyOf(api)).toMatchObject({ map: { display: 'area', size: 4 } })
   })
 
+  it('disables the map control while it deploys', async () => {
+    fakeApi({ [PLANNED_DEPLOY]: () => new Promise<Response>(() => {}) })
+    const wrapper = mapReview()
+    const box = () => mapBlock(wrapper).get<HTMLInputElement>('input[type="checkbox"]').element
+    expect(box().disabled).toBe(false)
+    await click(wrapper, 'Deploy')
+    expect(box().disabled).toBe(true)
+  })
+
   it('puts the block between the line for the server and the pictures box', () => {
     const wrapper = mapReview()
     const text = wrapper.text()

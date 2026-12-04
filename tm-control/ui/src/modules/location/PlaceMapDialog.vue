@@ -136,6 +136,7 @@ async function send() {
           :target="map.target"
           :unit="unit"
           :used-place="place.status === 'used'"
+          :disabled="saving"
         />
       </v-card-text>
       <div v-if="error" class="px-6 pb-2">

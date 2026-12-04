@@ -136,6 +136,17 @@ describe('the control for a place on the public map', () => {
     expect(noteOf(greyed, NO_EXACT)).toHaveLength(1)
   })
 
+  it('disabled turns off every choice, the sizes, and the fallback sizes', async () => {
+    const open = mountMap({ modelValue: { display: 'exact', size: 4 }, disabled: true })
+    for (const one of radios(open)) expect(one.element.disabled).toBe(true)
+    // The exact choice's fallback sizes
+    for (const one of sizeButtons(open)) expect(one.element.disabled).toBe(true)
+    const area = mountMap({ modelValue: { display: 'area', size: 4 }, disabled: true })
+    for (const one of sizeButtons(area)) expect(one.element.disabled).toBe(true)
+    const started = mountMap({ start: { display: 'area', size: 4, source: 'last_place' }, disabled: true })
+    expect(box(started).element.disabled).toBe(true)
+  })
+
   it('shows no reason when no size is greyed', () => {
     const wrapper = mountMap({ limit: { display: 'exact', size: 1 } })
     expect(noteOf(wrapper, FINER_NOTE)).toHaveLength(0)
