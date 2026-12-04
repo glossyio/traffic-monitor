@@ -1086,6 +1086,19 @@ importing places open dialogs from this page, so they move nothing on it.
   `PlaceMapChoice` with the API's start (`map_start`). Deploy sends its value as `map`; with the map off there is no
   block and no `map`. A deploy refused as `map_off` (409) or as a choice finer than the server receives (422 on `map`)
   shows the API's message and says to close the review and open it again.
+- While the public map is on, a used place's and the place in use's panel says how it shows there ("Public map: its
+  street block", "an approximate location, 0.42 mi (680 m) across", or "not shown", which is also what a place nobody
+  chose for reads; a place chosen to show that the list leaves out says "chosen, but not listed" with the reason in a
+  line under it) and has a **Public map** button after Time zone. It opens `PlaceMapDialog.vue`: the control for a
+  place with its choices open, starting at the place's display (No location for a place with none), Save and Cancel.
+  Save is always on, as in the Time zone dialog; the API writes nothing for a choice the place already has. A listed
+  place changing between an area and its street block is asked first in a ConfirmDialog ("Change how it shows?",
+  "Change it"); a size change, turning a place off, and showing a place the list leaves out ask nothing. Vuetify
+  returns no focus from a dialog opened without an activator, so the dialog puts it back on Save when the question
+  closes. A refusal shows the API's message in the dialog, and any 409 or server failure also asks the page to load
+  again; a 409 `map_off` closes the dialog, because the map is off, and the page shows the message beside the place
+  (the dialog's `refused` event). A saved choice puts the API's answer in the list, so the line follows at once. No
+  button or line shows for a planned place (its choice is made when it is deployed) or while the map is off.
 - The deploy dialog keeps showing its review while it fades out, rather than emptying first, and each opening starts
   a fresh review. Both dialogs are named by their title for screen readers.
 
