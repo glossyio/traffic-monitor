@@ -9852,6 +9852,45 @@ def test_the_export_range_doesnt_depend_on_the_devices_zone_or_the_date(zone):
     assert run["results"][0]["result"]["payload"] == msg["payload"]
 
 
+# Runs a page's validateStart and validateEnd on THIS (the defaults: a week ago to now), the edits in STEPS in order ([field, value]: sets it, then runs
+# that field's validate method, as the input's change does); prints the end's error after each step
+RANGE_CHECK_HARNESS = r"""
+const self = { ...THIS };
+self.validateStart = new Function(START);
+self.validateEnd = new Function(END);
+const errors = [];
+for (const [field, value] of STEPS) {
+    self[field] = value;
+    (field === "start" ? self.validateStart : self.validateEnd).call(self);
+    errors.push(self.endErrorMessage);
+}
+console.log(JSON.stringify(errors));
+"""
+
+
+def end_errors(page, steps):
+    node = node_by_id(page)
+    script = (RANGE_CHECK_HARNESS.replace("THIS", json.dumps({"start": "2026-11-27T06:30", "end": "2026-12-04T06:30",
+                                                         "endErrorMessage": None}))
+              .replace("START", json.dumps(method_body(node, "validateStart() {")))
+              .replace("END", json.dumps(method_body(node, "validateEnd() {")))
+              .replace("STEPS", json.dumps(steps)))
+    result = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+@needs_node
+@pytest.mark.parametrize("page", [EXPORT_PAGE, MOVEMENTS_PAGE], ids=["export", "movements"])
+def test_the_ranges_check_follows_a_change_of_either_end(page):
+    """A date and time input reports each part as it is typed, so an end typed one part at a time can pass at or
+    before the start; moving the start afterwards must clear the error, and moving it past the end must set it."""
+    after = "End date & time must be after start date and time"
+    assert end_errors(page, [["start", "2026-12-04T03:00"], ["end", "2026-12-03T04:00"], ["start", "2026-12-03T01:00"],
+                             ["end", "2026-12-04T04:00"], ["start", "2026-12-04T05:00"],
+                             ["start", "2026-12-04T03:00"]]) == [None, after, None, None, after, None]
+
+
 @needs_node
 @pytest.mark.parametrize("payload", [{"start": "2026-07-01T07:00", "end": "2026-12-01T08:00"},
                                      {"start": 1, "end": "2 OR 1=1"}, {"start": None, "end": 2}, {}])
