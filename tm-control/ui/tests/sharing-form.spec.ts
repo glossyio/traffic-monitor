@@ -1036,6 +1036,25 @@ describe('the sharing form', () => {
       expect(place(wrapper).text()).toContain(MOVED)
     })
 
+    it("drops the note once the place's choice is picked by hand", async () => {
+      fakeApi(answers())
+      const wrapper = ticked()
+      await pickSize(wrapper, 8)
+      expect(place(wrapper).text()).toContain(MOVED)
+      await placeSize(wrapper, 32)
+      expect(wrapper.text()).not.toContain(MOVED)
+    })
+
+    it('keeps the note when a save is answered places_change and cancelled', async () => {
+      fakeApi(answers({ [PUT]: placesChange(1, 0, 0) }))
+      const wrapper = ticked()
+      await pickSize(wrapper, 8)
+      await click(wrapper, 'Save')
+      expect(dialogText()).toContain(TITLE)
+      await clickInDialog('Cancel')
+      expect(place(wrapper).text()).toContain(MOVED)
+    })
+
     it("leaves the place's choice when the server's choice gets finer", async () => {
       fakeApi(answers())
       const wrapper = ticked()

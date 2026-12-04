@@ -208,6 +208,12 @@ watch(mapOpen, (open) => {
   void readPlaces()
 })
 
+// A pick in the place's control: what it says now is the admin's, so the note about a move goes
+function pickPlace(next: MapChoice) {
+  placeChoice.value = next
+  placeMoved.value = false
+}
+
 // A coarser server choice moves the place's choice with it; a finer one leaves it
 watch(limit, (next) => {
   if (!mapOpen.value || !props.state.map_place) return
@@ -445,7 +451,6 @@ async function save(confirm = false) {
   error.value = ''
   hostError.value = ''
   done.value = false
-  placeMoved.value = false
   const own = target.value === 'own'
   const place = mapOpen.value ? props.state.map_place : null
   const body = {
@@ -468,6 +473,7 @@ async function save(confirm = false) {
     emit('saved', data as SharingState)
     await nextTick() // the fields start again from the saved state first, which would clear the note
     done.value = true
+    placeMoved.value = false // the move is saved; a refused or cancelled save keeps saying it
   } catch (failure) {
     if (failure instanceof ApiError && failure.code === 'places_change') {
       const detail = (failure.detail ?? {}) as Record<string, unknown>
@@ -608,7 +614,7 @@ if (mapOpen.value) void readPlaces()
           <h3 class="text-subtitle-1 font-weight-medium text-break mb-2">{{ placeName }}</h3>
           <PlaceMapChoice
             :key="placeKey"
-            v-model="placeChoice"
+            :model-value="placeChoice"
             :place-id="state.map_place.survey_id"
             :areas="placeAreas"
             :limit="limit"
@@ -617,6 +623,7 @@ if (mapOpen.value) void readPlaces()
             :server="choice"
             :server-changing="serverChanged"
             no-server-link
+            @update:model-value="pickPlace"
           />
           <p v-if="placeMoved" role="status" class="text-body-1 mt-3 mb-0">{{ MOVED }}</p>
           <!-- An own server is offered no exact choice, which this sentence describes -->
