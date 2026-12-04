@@ -196,7 +196,9 @@ const serverLine = computed(() => {
       />
 
       <WhoSees :state="state" :admin="session.isAdmin" @change="defaultOpen = true" />
-      <p class="text-body-1 mt-4">A copy of your data can be matched to its place on the public map by its counts.</p>
+      <p v-if="state.public_map_live" class="text-body-1 mt-4">
+        A copy of your data can be matched to its place on the public map by its counts.
+      </p>
       <DefaultDialog v-if="session.isAdmin" v-model="defaultOpen" :state="state" @saved="defaultSaved" />
 
       <section class="mt-6" data-part="server-section">

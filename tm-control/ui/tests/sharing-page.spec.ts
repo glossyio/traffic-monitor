@@ -78,11 +78,23 @@ describe('the Sharing page', () => {
     expect(wrapper.findAll('button').some((b) => b.text() === 'Change')).toBe(true)
   })
 
-  it('says a copy can be matched to its place on the map, under the table', async () => {
-    const SENTENCE = 'A copy of your data can be matched to its place on the public map by its counts.'
+  it('says nothing of a copy and the map while the map is not live', async () => {
     for (const [user, state] of [
       [ADMIN, { ...SHARING_ON, download: DOWNLOAD_FACTS }],
       [VIEWER, FOR_VIEWER],
+    ] as const) {
+      document.body.replaceChildren()
+      signedIn(user, { [SHARING]: state })
+      const { wrapper } = await mountApp('/sharing')
+      expect(wrapper.text()).not.toContain('matched to its place')
+    }
+  })
+
+  it('says a copy can be matched to its place on the map, under the table, while the map is live', async () => {
+    const SENTENCE = 'A copy of your data can be matched to its place on the public map by its counts.'
+    for (const [user, state] of [
+      [ADMIN, { ...SHARING_ON, public_map_live: true, download: DOWNLOAD_FACTS }],
+      [VIEWER, { ...FOR_VIEWER, public_map_live: true }],
     ] as const) {
       document.body.replaceChildren()
       signedIn(user, { [SHARING]: state })
