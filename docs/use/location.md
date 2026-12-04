@@ -253,7 +253,7 @@ The [list above **Save**](#what-saving-does) has a line for each radar whose ang
 
 > send TM_RADAR_SERIAL_PORT_00 20.7° inbound and 20.4° outbound. Inbound speeds rise 6.9% and outbound speeds 6.7%, from now on.
 
-The two angles are the ones the radar is sent. Each direction's speeds rise or fall by the percentage shown, by the sign of the change; a direction that doesn't change reads "Outbound speeds don't change.", and when neither changes, "Speeds change by less than 0.1%." The line is there only when the save changes the angles by more than 0.05°, the smallest difference the page counts.
+The two angles are the ones the radar is sent. Each direction's speeds rise or fall by the percentage shown, by the sign of the change; a direction that doesn't change reads "Outbound speeds don't change.", and when neither changes, "Speeds change by less than 0.1%." The line is there only when the save changes the angles by more than 0.05°, the smallest difference the control app counts.
 
 Nothing reaches the radar until you save. A unit whose angle was written into `config.yml` by hand, or whose angles were saved before the radar reported its model, shows the line when the page opens, with "The radar isn't set to the correction these values give." after the angles, so you see what saving will do before you change anything.
 
@@ -299,7 +299,7 @@ The page chooses one for you from the size of the change. It chooses the second 
 
 ### What saving does
 
-Between the question and **Save**, the page lists what this save will write, so you read it before you press anything. It starts "Saving will" and has a line for each thing the save does. The control app works the list out after each change, as it works out the question, and a line that is new or has changed since the answer before is highlighted for a moment.
+Between the question and **Save**, the page lists what this save will write, so you read it before you press anything. It starts "Saving will" and has a line for each thing the save does. The page builds the list from the control app's answer after each change, as it does the question, and a line that is new or has changed since the answer before is highlighted for a moment.
 
 ![The end of the Mounting page on a phone: the question "Did the unit move or turn?" with "Yes, it was moved or turned." chosen, then "Saving will" and two lines that each start a new deployment, heading 40° to 62°, one for the camera and one for the radar, then "update this unit's settings.", the row "Show the names", and the Save and Cancel buttons](../assets/images/location-mounting-save.png){ width="300" }
 
@@ -319,9 +319,11 @@ A line shows only when the save writes what it names. A form where only the cont
 
 When there is nothing to write, the list is one line, "Nothing to save: these are the saved values.", and **Save** is off. The page doesn't compare anything to decide this. The control app answers whether a save would write something, for the form exactly as you see it, and **Save** follows that answer. So a form you haven't touched can still be saved, when what it would write isn't what the unit has now. While the page waits for the control app's answer after a change, the list stays as it was. It goes when the check fails or a field holds text the page can't read, because the last answer is then for another form.
 
+While Node-RED doesn't answer there is no list. The page says so at the top, "Node-RED didn't answer, so changes can't be saved now.", and **Save** is off.
+
 Under the lines, **Show the names** is a row that folds, closed each time the page loads. Open it for the exact files and tables a save reaches:
 
-* "Settings file: config.yml, under each sensor:" and the keys the save writes, such as `height_m` and `view_distance_m`. A radar's two angles are the keys `cosine_inbound_deg` and `cosine_outbound_deg`.
+* "Settings file: config.yml, under each sensor:" and the keys the save writes, such as `height_m` and `view_distance_m`. When the tilt is the measured value, a new height also works the distance out again, so the distance is written with the height. A radar's two angles are the keys `cosine_inbound_deg` and `cosine_outbound_deg`.
 * "Database: tmdb.sqlite, the deployment table", when a line changes a deployment's record, and "setup_radar once the radar answers" when a radar's angles are sent, because the radar's answer is recorded there.
 * "The control app's own copy: state.sqlite, survey_sensors", always. This is what lets the page offer your values again when the unit comes back to this place.
 * With the upload on (the [Sharing page](sharing.md)): that the deployment's record goes to the server with these values, and that what the radar then reports, its two angles among it, goes to the server too. Nothing is sent when the upload is off.
