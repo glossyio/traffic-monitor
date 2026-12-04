@@ -6609,7 +6609,9 @@ SETUP_SENT_RADAR = {**dict.fromkeys(sent_columns(SETUP_RADAR_COLUMNS)),
                     "id": "100-cccccccc-sr", "started": 100, "ended": None, "radar": "TM_RADAR_SERIAL_PORT_00",
                     "part_number": "OPS243-A", "firmware_version": "1.2.1", "cosine_inbound_deg": 0.0,
                     "cosine_outbound_deg": 0.0, "speed_unit": "mph", "sampling_rate": 20000, "speed_min": 5.0,
-                    "magnitude_min": 20.0}
+                    "magnitude_min": 20.0,
+                    "other_answers": {key: RADAR_ROW_OTHER[key] for key in ("hardware_revision", "fft_size",
+                                                                             "clock_timezone")}}
 SETUP_VALUE = {"device": [SETUP_SENT_DEVICE], "cameras": [SETUP_SENT_CAMERA]}
 GATE_TELEMETRY = {
     "event": {"id": "1761800000.0-abc", "label": "car", "camera": "picam_h265", "frame_time": 1761800000.0},
@@ -7471,9 +7473,12 @@ def test_the_gate_holds_no_list_of_its_own():
     {**upload_lists(), "setup_camera": ["id", 7]},
     {key: names for key, names in upload_lists().items() if key != "setup_radar"},
     {**upload_lists(), "setup_radar": ["id", 7]},
+    {key: names for key, names in upload_lists().items() if key != "setup_radar_other_answers"},
+    {**upload_lists(), "setup_radar_other_answers": ["clock", 7]},
 ], ids=["missing", "empty", "list", "text", "no-event-list", "telemetry-not-a-list", "a-name-that-is-not-text",
         "no-watch-camera-list", "watch-radar-name-not-text", "no-deployment-list", "deployment-name-not-text",
-        "no-setup-device-list", "setup-camera-name-not-text", "no-setup-radar-list", "setup-radar-name-not-text"])
+        "no-setup-device-list", "setup-camera-name-not-text", "no-setup-radar-list", "setup-radar-name-not-text",
+        "no-setup-radar-other-answers-list", "setup-radar-other-answers-name-not-text"])
 def test_gate_sends_nothing_without_readable_lists(lists):
     msgs = [{"type": "telemetry", "payload": {"ts": TS, "values": {"event": GATE_TELEMETRY["event"]}}},
             {"type": "attributes", "payload": {"sysinfo_tmVersion": "0.9.0"}}]
@@ -7653,6 +7658,63 @@ def test_gate_cuts_setup_radar_rows_to_their_list():
     # beside the other lists, in one message
     out, _ = gate(setup_item({**SETUP_VALUE, "radars": [SETUP_SENT_RADAR]}))
     assert out["payload"]["values"]["setup"] == {**SETUP_VALUE, "radars": [SETUP_SENT_RADAR]}
+
+
+OTHER_NOT_A_MAPPING = "ThingsBoard upload: left out a radar's other answers that aren't a mapping."
+OTHER_VALUE = "ThingsBoard upload: left out one of a radar's other answers that isn't text or a number."
+
+
+def radar_setup_item(other):
+    return setup_item({"radars": [{**SETUP_SENT_RADAR, "other_answers": other}]})
+
+
+def sent_radar(step):
+    [row] = step["result"]["payload"]["values"]["setup"]["radars"]
+    return row
+
+
+@needs_node
+def test_gate_keeps_only_the_listed_other_answers():
+    other = {**SETUP_SENT_RADAR["other_answers"], "serial_number": "SN-PLACEHOLDER", "Surprise": 1}
+    run = gate_run([radar_setup_item(other), radar_setup_item(other)])
+    for step in run["results"]:
+        assert sent_radar(step) == SETUP_SENT_RADAR
+    warnings = [text for step in run["results"] for _, text, _ in step["logged"]]
+    assert sorted(warnings) == sorted(
+        f"ThingsBoard upload: left out setup_radar_other_answers.{key}, which isn't on the list of what is shared."
+        for key in ("serial_number", "Surprise"))
+    assert "SN-PLACEHOLDER" not in json.dumps(run["results"]) + json.dumps(run["global"])
+
+
+@needs_node
+@pytest.mark.parametrize("other, warning", [
+    ("text", OTHER_NOT_A_MAPPING), (["a"], OTHER_NOT_A_MAPPING), (7, OTHER_NOT_A_MAPPING), (True, OTHER_NOT_A_MAPPING),
+    ({}, None), ({"Surprise": 1},
+                 "ThingsBoard upload: left out setup_radar_other_answers.Surprise, which isn't on the list of what is "
+                 "shared."),
+], ids=["text", "list", "number", "true", "empty", "nothing-listed"])
+def test_gate_leaves_out_other_answers_it_cannot_read(other, warning):
+    out, logged = gate(radar_setup_item(other))
+    [row] = out["payload"]["values"]["setup"]["radars"]
+    assert row == {**SETUP_SENT_RADAR, "other_answers": None}
+    assert [text for _, text, _ in logged] == ([] if warning is None else [warning])
+
+
+@needs_node
+@pytest.mark.parametrize("value", [{"a": 1}, [1], None, True], ids=["mapping", "list", "null", "true"])
+def test_gate_leaves_out_an_other_answer_that_is_not_text_or_a_number(value):
+    other = {"fft_size": 1024, "build": value}
+    run = gate_run([radar_setup_item(other), radar_setup_item(other)])
+    for step in run["results"]:
+        assert sent_radar(step)["other_answers"] == {"fft_size": 1024}
+    assert [text for step in run["results"] for _, text, _ in step["logged"]] == [OTHER_VALUE]
+
+
+@needs_node
+def test_gate_passes_a_radar_row_without_other_answers():
+    out, logged = gate(radar_setup_item(None))
+    assert out["payload"]["values"]["setup"]["radars"] == [{**SETUP_SENT_RADAR, "other_answers": None}]
+    assert logged == []
 
 
 @needs_node
