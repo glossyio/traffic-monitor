@@ -27,7 +27,7 @@ Node-RED hosts an MQTT broker on the device at port `1883`. Frigate, the air qua
 
 A JSON object with the same counts as **Today's counts** on the [Monitoring](../ui/monitoring.md) dashboard: events that passed through `zone_capture`, for the camera selected on the legacy dashboard at `http://<device>/ui/`, in a day that runs from 04:00 to 04:00 in the device's time zone.
 
-The message is published each time an object is counted, when the camera selection changes, and at 04:00, when the day starts. An object type that hasn't been counted today has no key, so read a missing key as zero: the 04:00 message holds at most `event_latest`.
+The message is published each time an object is counted, when a sensor is picked on either dashboard, when Node-RED starts or reloads [`config.yml`](../configuration/node-red-config.md), and at 04:00, when the day starts, so the same counts can arrive more than once. An object type that hasn't been counted today has no key, so read a missing key as zero: the 04:00 message holds at most `event_latest`, and a message sent after Node-RED restarts has no `event_latest` until the next object is counted.
 
 | Key | Meaning |
 |---|---|
