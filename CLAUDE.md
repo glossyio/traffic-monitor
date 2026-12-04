@@ -48,6 +48,7 @@ podman run --rm -v "$PWD/tm-control/ui:/ui:Z" -w /ui docker.io/library/node:22.2
 # Fake mode: the whole app on a laptop (test manifest, fixed secrets, fake jobs; state in ./.tm-control-fake/)
 TM_CONTROL_FAKE=1 PYTHONPATH=tm-control/backend python -m tm_control fake-reset   # unclaimed again; prints the setup code
 TM_CONTROL_FAKE=1 PYTHONPATH=tm-control/backend python -m tm_control serve        # 127.0.0.1:8090; restart after fake-reset
+TM_CONTROL_FAKE=1 TM_CONTROL_FAKE_MAP_LIVE=1 PYTHONPATH=tm-control/backend python -m tm_control serve   # the same, with the public map live (for the map's pages)
 (cd tm-control/ui && npm ci && npm run dev)                                       # UI on :5173, proxies /api and /logout
 ```
 

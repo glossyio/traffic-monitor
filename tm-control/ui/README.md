@@ -40,6 +40,9 @@ backend with `TM_CONTROL_FAKE_RADAR=late` (the radar keeps the answer it gave at
 so a save waits and says the radar hasn't confirmed yet), `silent` (no answer at all), or `no_angles` (an answer
 without the two angles). Any other value stops the backend at start.
 
+To see the Sharing and Location pages' public map choices, which the test manifest keeps "Not live yet", start the
+backend with `TM_CONTROL_FAKE_MAP_LIVE=1`. It is ignored outside fake mode.
+
 To try the home button that nginx adds to each app's page, open `http://localhost:5173/home-button-demo.html` while
 `npm run dev` runs. It's a stand-in app page with the button on it; add `?app=nr` (or `dashboard`, `ui`, `feeds`) to
 try another app's spot. Drag it to either side, drop it at an edge to tuck it, and reload to see that it stays where
