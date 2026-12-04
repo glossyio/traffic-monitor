@@ -66,7 +66,7 @@ def test_0013_adds_the_table_and_rewrites_nothing(tmp_path):
     assert tables(db_path) == set(before_tables) | {"setup_radar"}
     assert "setup_radar" in ALL_TABLES
     info = query(db_path, "PRAGMA table_info(setup_radar)")
-    assert [(row[1], row[2]) for row in info] == list(SETUP_RADAR.items())
+    assert [(row[1], row[2]) for row in info][:12] == list(SETUP_RADAR.items())  # later migrations may add columns after these
     assert [row[1] for row in info if row[5]] == ["id"]
     assert {row[1] for row in info if row[3]} == {"started", "radar"}
     for name, expected in before_tables.items():
@@ -85,7 +85,7 @@ def test_0013_the_view_keeps_its_columns_and_adds_the_radars(tmp_path):
     assert migrate("--db", db_path, "--backup-dir", tmp_path / "backup") == 0
     after = columns(db_path, "events_with_setup")
     assert after[:len(before)] == before
-    assert after[len(before):] == RADAR_VIEW_COLUMNS
+    assert after[len(before):][:9] == RADAR_VIEW_COLUMNS  # later migrations may add columns after these
     assert [name[len("radar_"):] for name in RADAR_VIEW_COLUMNS[1:]] == list(SETUP_RADAR)[4:]
 
 
@@ -123,5 +123,7 @@ def test_0013_applies_to_a_legacy_shaped_database(tmp_path):
     assert migrate("--db", db_path, "--backup-dir", tmp_path / "backup") == 0
     assert user_version(db_path) == LATEST_VERSION
     assert "setup_radar" in tables(db_path)
-    assert columns(db_path, "events_with_setup")[-9:] == RADAR_VIEW_COLUMNS
+    names = columns(db_path, "events_with_setup")
+    start = names.index("setup_radar_id")
+    assert names[start:start + 9] == RADAR_VIEW_COLUMNS
     assert query(db_path, "SELECT * FROM events_with_setup LIMIT 0") == []
