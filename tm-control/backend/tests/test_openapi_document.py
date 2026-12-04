@@ -75,6 +75,7 @@ def test_surveys_paths_are_declared_with_their_answers(settings):
         ("/api/v1/surveys/{survey_id}/deployments/{deployment_id}/heading", "post"): "200",
         ("/api/v1/surveys/{survey_id}/mounting", "get"): "200",
         ("/api/v1/surveys/{survey_id}/mounting", "put"): "200",
+        ("/api/v1/surveys/{survey_id}/map", "put"): "200",
     }
     for (path, method), status in expected.items():
         responses = paths[path][method]["responses"]
@@ -148,3 +149,16 @@ def test_the_download_body_takes_the_pictures_and_that_they_were_looked_at(setti
     assert body["looked"]["type"] == "boolean"
     # no default in the description: the typed client keeps both keys optional, as a client from before has them
     assert "default" not in body["pictures"] and "default" not in body["looked"]
+
+
+def test_the_public_map_models_are_declared(settings):
+    """The Location page is typed from them: a place's map and where a deploy's choice starts, the state's limit, and
+    the body of PUT /surveys/{id}/map."""
+    schemas = create_app(settings).openapi()["components"]["schemas"]
+    for name in ("MapChoice", "PlaceMap", "MapStart", "MapLimit", "MapState"):
+        assert name in schemas, name
+    assert set(schemas["MapChoice"]["required"]) == {"display", "size"}
+    assert {"map", "map_start"} <= set(schemas["SurveyOut"]["properties"])
+    assert "public_map" in schemas["PlacesState"]["properties"]
+    for name in ("map_mode", "map_display", "map_size"):  # the stored record, not the API's answer
+        assert name not in schemas["SurveyOut"]["properties"]

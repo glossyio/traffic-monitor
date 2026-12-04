@@ -2,7 +2,18 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { components } from '../src/api/schema'
-import { ADMIN, VIEWER, apiError, json, pictureOut, referenceOut, signedIn, waitingOut } from './fake-api'
+import {
+  ADMIN,
+  VIEWER,
+  apiError,
+  json,
+  pictureOut,
+  referenceOut,
+  signedIn,
+  waitingOut,
+  PLACE_MAP_NONE,
+  PUBLIC_MAP_OFF,
+} from './fake-api'
 import * as download from '../src/components/download'
 import CorrectDialog from '../src/modules/location/CorrectDialog.vue'
 import PlaceForm from '../src/modules/location/PlaceForm.vue'
@@ -36,6 +47,8 @@ function place(changes: Partial<SurveyOut>): SurveyOut {
     imported: false,
     pictures: 0,
     areas: [],
+    map: PLACE_MAP_NONE,
+    map_start: null,
     ...changes,
   }
 }
@@ -87,6 +100,7 @@ const PLACES: PlacesState = {
   reconcile: 'done',
   nodered: true,
   map: { style_url: 'https://tiles.example.invalid/style' },
+  public_map: PUBLIC_MAP_OFF,
   clock_timezone: null,
 }
 

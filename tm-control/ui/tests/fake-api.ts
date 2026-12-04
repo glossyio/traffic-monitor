@@ -402,6 +402,17 @@ export function joinState(changes: Partial<JoinState>): JoinState {
 // GET /sharing: a new device that has never been asked, with a place in use that has a location and a maintainer's
 // server it could upload to. An admin sees the token's state; a viewer's `token` is null (see viewerSharing).
 export type SharingState = components['schemas']['SharingState']
+
+// GET /surveys with the public map off: no place has a display or a start, and nothing is shown
+export const PLACE_MAP_NONE: components['schemas']['PlaceMap'] = { display: null, size: null, listed: false }
+export const PUBLIC_MAP_OFF: components['schemas']['MapState'] = {
+  live: false,
+  on: false,
+  target: null,
+  limit: { display: 'off', size: null },
+  shown: 0,
+  left_out: 0,
+}
 export const SHARING_NONE = { granted: false, at: null, notice_version: null }
 // The location the server receives with no choice in force: an approximate location at the database's own size
 export const LOCATION_DEFAULT: SharingState['location'] = {

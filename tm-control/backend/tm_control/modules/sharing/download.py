@@ -21,7 +21,7 @@ from pydantic import BaseModel, BeforeValidator, Field, StrictBool, StringConstr
 from tm_control.adapters.nodered import NodeRedError
 from tm_control.core.auth import DOWNLOAD_PATH, DOWNLOAD_TOKEN, User
 from tm_control.core.errors import ApiError
-from tm_control.modules.location.areas import AreaSize, Size
+from tm_control.modules.location.areas import AreaSize, BodySize, Size  # BodySize: sharing/router imports it here
 from tm_control.modules.location.places import Places, Survey
 from tm_control.modules.location.router import NODERED_MESSAGES
 from tm_control.modules.location.square import SIZES, across_m, area
@@ -45,16 +45,7 @@ def _one_of_the_sizes(value):
     return value
 
 
-def _not_a_boolean_or_a_fraction(value):
-    """A body's size is a number already. JSON `true` would read as 1 and `8.0` as 8, so neither is a size as
-    written: the wrong value is refused, not taken for the nearest one."""
-    if isinstance(value, (bool, float)):
-        raise ValueError("size is one of the sizes, as a whole number")
-    return value
-
-
 QuerySize = Annotated[Size, BeforeValidator(_one_of_the_sizes)]  # Size, from a query string
-BodySize = Annotated[Size, BeforeValidator(_not_a_boolean_or_a_fraction)]  # Size, from a body
 DEFAULT_SIZE = 8  # the size the database's own rounding names, which the card starts at
 PictureId = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{16}$")]  # a stored picture's id
 

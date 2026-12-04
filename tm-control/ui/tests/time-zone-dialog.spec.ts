@@ -4,7 +4,7 @@ import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { components } from '../src/api/schema'
 import TimeZoneDialog from '../src/modules/location/TimeZoneDialog.vue'
-import { apiError, fakeApi } from './fake-api'
+import { apiError, fakeApi, PLACE_MAP_NONE } from './fake-api'
 import { clickInDialog, dialogButtons, dialogText, mountAlone } from './mount'
 
 type SurveyOut = components['schemas']['SurveyOut']
@@ -31,6 +31,8 @@ function place(changes: Partial<SurveyOut> = {}): SurveyOut {
     imported: false,
     pictures: 0,
     areas: [],
+    map: PLACE_MAP_NONE,
+    map_start: null,
     ...changes,
   }
 }

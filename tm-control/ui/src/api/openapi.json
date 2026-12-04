@@ -1308,6 +1308,59 @@
         }
       }
     },
+    "/api/v1/surveys/{survey_id}/map": {
+      "put": {
+        "tags": [
+          "location"
+        ],
+        "summary": "Set Place Map",
+        "description": "Choose what the place shows on the public map: off, an area of the size (and no finer than the server\nreceives), or its street block (`exact`, at the place in use or a place already shown that way). The refusals, in\norder: 404, 409 `map_off` (the map isn't on), 409 `not_used` (a planned place is chosen at its deploy), 409\n`no_location` (an area or block for a place with no point), 422 (finer than the server receives: field `size` for a\nsize, `display` for a kind that isn't allowed), and 409 `not_here` (a block for a used place that isn't one\nalready). The sharing: block's list is written first, then the place and the server it was chosen for in one\ntransaction, then an audit row (`survey.map`: the place's id, the kind, and the size). A choice the place already\nhas writes nothing.",
+        "operationId": "set_place_map_api_v1_surveys__survey_id__map_put",
+        "parameters": [
+          {
+            "name": "survey_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Survey Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MapChoice"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/surveys/{survey_id}/deployments": {
       "get": {
         "tags": [
@@ -5965,6 +6018,74 @@
         "title": "LocationOut",
         "description": "The location the server receives, as the form shows it. With none in force it is an approximate location at\nthe database's own size, not recorded."
       },
+      "MapChoice": {
+        "properties": {
+          "display": {
+            "type": "string",
+            "enum": [
+              "off",
+              "area",
+              "exact"
+            ],
+            "title": "Display"
+          },
+          "size": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              4,
+              8,
+              32
+            ],
+            "title": "Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "display",
+          "size"
+        ],
+        "title": "MapChoice"
+      },
+      "MapLimit": {
+        "properties": {
+          "display": {
+            "type": "string",
+            "enum": [
+              "off",
+              "area",
+              "exact"
+            ],
+            "title": "Display"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "enum": [
+                  1,
+                  2,
+                  4,
+                  8,
+                  32
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "display",
+          "size"
+        ],
+        "title": "MapLimit",
+        "description": "The most exact display the server may receive: `off` with no size under no location."
+      },
       "MapSources": {
         "properties": {
           "style_url": {
@@ -5995,6 +6116,96 @@
         ],
         "title": "MapSources",
         "description": "Where the browser gets the map; null is off (the install's setting is empty or not https)."
+      },
+      "MapStart": {
+        "properties": {
+          "display": {
+            "type": "string",
+            "enum": [
+              "off",
+              "area",
+              "exact"
+            ],
+            "title": "Display"
+          },
+          "size": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              4,
+              8,
+              32
+            ],
+            "title": "Size"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "own",
+              "last_place",
+              "default"
+            ],
+            "title": "Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "display",
+          "size",
+          "source"
+        ],
+        "title": "MapStart",
+        "description": "Where a deploy's choice for the place would start, and from what: its own display, the display of the place in\nuse, or the device's default. Null on a place while the map is off."
+      },
+      "MapState": {
+        "properties": {
+          "live": {
+            "type": "boolean",
+            "title": "Live"
+          },
+          "on": {
+            "type": "boolean",
+            "title": "On"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "maintainer",
+                  "own"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "limit": {
+            "$ref": "#/components/schemas/MapLimit"
+          },
+          "shown": {
+            "type": "integer",
+            "title": "Shown"
+          },
+          "left_out": {
+            "type": "integer",
+            "title": "Left Out"
+          }
+        },
+        "type": "object",
+        "required": [
+          "live",
+          "on",
+          "target",
+          "limit",
+          "shown",
+          "left_out"
+        ],
+        "title": "MapState",
+        "description": "The public map as the places see it: whether it is live and on, for whose server, what it allows, how many\nplaces are chosen to show, and how many of those the list doesn't hold."
       },
       "Memory": {
         "properties": {
@@ -7158,6 +7369,56 @@
         ],
         "title": "PicturesState"
       },
+      "PlaceMap": {
+        "properties": {
+          "display": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "off",
+                  "area",
+                  "exact"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "enum": [
+                  1,
+                  2,
+                  4,
+                  8,
+                  32
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
+          },
+          "listed": {
+            "type": "boolean",
+            "title": "Listed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "display",
+          "size",
+          "listed"
+        ],
+        "title": "PlaceMap",
+        "description": "What a place shows on the public map: `display` and `size` are null for none chosen, and `listed` says whether\nthe sharing: block lists the place now."
+      },
       "PlacesState": {
         "properties": {
           "in_use": {
@@ -7214,6 +7475,9 @@
           "map": {
             "$ref": "#/components/schemas/MapSources"
           },
+          "public_map": {
+            "$ref": "#/components/schemas/MapState"
+          },
           "clock_timezone": {
             "anyOf": [
               {
@@ -7236,6 +7500,7 @@
           "reconcile",
           "nodered",
           "map",
+          "public_map",
           "clock_timezone"
         ],
         "title": "PlacesState"
@@ -9516,6 +9781,19 @@
             },
             "type": "array",
             "title": "Areas"
+          },
+          "map": {
+            "$ref": "#/components/schemas/PlaceMap"
+          },
+          "map_start": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MapStart"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -9539,7 +9817,9 @@
           "deployment_count",
           "imported",
           "pictures",
-          "areas"
+          "areas",
+          "map",
+          "map_start"
         ],
         "title": "SurveyOut"
       },

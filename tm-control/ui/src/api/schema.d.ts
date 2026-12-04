@@ -714,6 +714,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/surveys/{survey_id}/map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Place Map
+         * @description Choose what the place shows on the public map: off, an area of the size (and no finer than the server
+         *     receives), or its street block (`exact`, at the place in use or a place already shown that way). The refusals, in
+         *     order: 404, 409 `map_off` (the map isn't on), 409 `not_used` (a planned place is chosen at its deploy), 409
+         *     `no_location` (an area or block for a place with no point), 422 (finer than the server receives: field `size` for a
+         *     size, `display` for a kind that isn't allowed), and 409 `not_here` (a block for a used place that isn't one
+         *     already). The sharing: block's list is written first, then the place and the server it was chosen for in one
+         *     transaction, then an audit row (`survey.map`: the place's id, the kind, and the size). A choice the place already
+         *     has writes nothing.
+         */
+        put: operations["set_place_map_api_v1_surveys__survey_id__map_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/surveys/{survey_id}/deployments": {
         parameters: {
             query?: never;
@@ -2574,6 +2601,32 @@ export interface components {
             /** Notice Version */
             notice_version: string | null;
         };
+        /** MapChoice */
+        MapChoice: {
+            /**
+             * Display
+             * @enum {string}
+             */
+            display: "off" | "area" | "exact";
+            /**
+             * Size
+             * @enum {integer}
+             */
+            size: 1 | 2 | 4 | 8 | 32;
+        };
+        /**
+         * MapLimit
+         * @description The most exact display the server may receive: `off` with no size under no location.
+         */
+        MapLimit: {
+            /**
+             * Display
+             * @enum {string}
+             */
+            display: "off" | "area" | "exact";
+            /** Size */
+            size: (1 | 2 | 4 | 8 | 32) | null;
+        };
         /**
          * MapSources
          * @description Where the browser gets the map; null is off (the install's setting is empty or not https).
@@ -2582,6 +2635,46 @@ export interface components {
             /** Style Url */
             style_url: string | null;
             region?: components["schemas"]["LatLon"] | null;
+        };
+        /**
+         * MapStart
+         * @description Where a deploy's choice for the place would start, and from what: its own display, the display of the place in
+         *     use, or the device's default. Null on a place while the map is off.
+         */
+        MapStart: {
+            /**
+             * Display
+             * @enum {string}
+             */
+            display: "off" | "area" | "exact";
+            /**
+             * Size
+             * @enum {integer}
+             */
+            size: 1 | 2 | 4 | 8 | 32;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "own" | "last_place" | "default";
+        };
+        /**
+         * MapState
+         * @description The public map as the places see it: whether it is live and on, for whose server, what it allows, how many
+         *     places are chosen to show, and how many of those the list doesn't hold.
+         */
+        MapState: {
+            /** Live */
+            live: boolean;
+            /** On */
+            on: boolean;
+            /** Target */
+            target: ("maintainer" | "own") | null;
+            limit: components["schemas"]["MapLimit"];
+            /** Shown */
+            shown: number;
+            /** Left Out */
+            left_out: number;
         };
         /** Memory */
         Memory: {
@@ -2928,6 +3021,19 @@ export interface components {
             /** Waiting */
             waiting: components["schemas"]["WaitingOut"][];
         };
+        /**
+         * PlaceMap
+         * @description What a place shows on the public map: `display` and `size` are null for none chosen, and `listed` says whether
+         *     the sharing: block lists the place now.
+         */
+        PlaceMap: {
+            /** Display */
+            display: ("off" | "area" | "exact") | null;
+            /** Size */
+            size: (1 | 2 | 4 | 8 | 32) | null;
+            /** Listed */
+            listed: boolean;
+        };
         /** PlacesState */
         PlacesState: {
             /** In Use */
@@ -2946,6 +3052,7 @@ export interface components {
             /** Nodered */
             nodered: boolean;
             map: components["schemas"]["MapSources"];
+            public_map: components["schemas"]["MapState"];
             /** Clock Timezone */
             clock_timezone: string | null;
         };
@@ -3551,6 +3658,8 @@ export interface components {
             pictures: number;
             /** Areas */
             areas: components["schemas"]["AreaSize"][];
+            map: components["schemas"]["PlaceMap"];
+            map_start: components["schemas"]["MapStart"] | null;
         };
         /** SystemInfo */
         SystemInfo: {
@@ -4867,6 +4976,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PicturesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_place_map_api_v1_surveys__survey_id__map_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                survey_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MapChoice"];
             };
         };
         responses: {
