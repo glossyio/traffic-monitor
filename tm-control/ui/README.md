@@ -2884,10 +2884,11 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   never read the same when they differ. The map's row is "Not live yet", "Not shown", "On; no place is shown yet",
   "1 place shown", or "[n] places shown", with ", [k] not listed" when the list leaves some out (`map_places`, which a
   viewer's answer holds too, so the row reads the same to everyone; its `shown` counts every place chosen to show, the
-  ones left out among them, so the row's count is `shown` less `left_out`). While the map is live a smaller line under it says
-  "Each place is set on the Location page."; before that there is nothing to set, so it says nothing. One sentence under
-  the table, for everyone, says "A copy of your data can be matched to its place on the public map by its counts."
-  (`SharingPage.vue`), because a copy's counts are what links it to a place on the map, whatever location the copy carries.
+  ones left out among them, so the row's count is `shown` less `left_out`). While the map is live a smaller line under
+  it says "Each place is set on the Location page."; before that there is nothing to set, so it says nothing. While the
+  map is live (`public_map_live`), one sentence under the table, for everyone, says "A copy of your data can be matched
+  to its place on the public map by its counts." (`SharingPage.vue`), because a copy's counts are what links it to a
+  place on the map, whatever location the copy carries; before that there is no map to match a copy to.
 - **The default is a starting value, compared, never followed.** A spot's line, "{choice}, the same as the default",
   shows when its value equals the default. Changing the default changes nothing already saved: a server's choice that
   followed the default live would let a change of the default send the server a finer area with no notice read. So
