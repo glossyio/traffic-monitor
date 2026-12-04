@@ -26,7 +26,11 @@
   `finest` disables the sizes finer than it (a disabled button, so neither a click nor the keyboard picks it), and
   `finestNote` is shown under the sizes while any is disabled, each disabled size naming it with `aria-describedby`;
   the slot `finest-link` follows that note. `exactNote` replaces the exact choice's own note, the slot `exact-off-link`
-  follows `exactOff`, and the slot `exact` goes under them while the exact choice is the one on.
+  follows `exactOff`, and the slot `exact` goes under them while the exact choice is the one on. `approximateOff` does
+  for the approximate choice what `exactOff` does for the exact one: the radio is disabled unless it is the choice
+  that is on, the reason shows under it and the radio names it with `aria-describedby`, and the slot
+  `approximate-off-link` follows it. A slot's wrapper is drawn only when the slot is given, so a parent that fills
+  none of them gets the control as it was.
 -->
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
@@ -44,6 +48,7 @@ const props = defineProps<{
   areaNote: string
   noSizesNote?: string
   exactOff?: string
+  approximateOff?: string
   exactNote?: string
   finest?: Size
   finestNote?: string
@@ -80,10 +85,15 @@ const noSizesNoteId = useId()
 const exactNoteId = useId()
 const exactOffId = useId()
 const finestNoteId = useId()
+const approximateOffId = useId()
 const approximateNoteId = computed(() => {
-  if (choice.value.location !== 'approximate') return undefined
-  if (props.areas.length) return areaNoteId
-  return props.noSizesNote ? noSizesNoteId : undefined
+  const ids: string[] = []
+  if (choice.value.location === 'approximate') {
+    if (props.areas.length) ids.push(areaNoteId)
+    else if (props.noSizesNote) ids.push(noSizesNoteId)
+  }
+  if (props.approximateOff) ids.push(approximateOffId)
+  return ids.length ? ids.join(' ') : undefined
 })
 const exactNoteIds = computed(() => (props.exactOff ? `${exactNoteId} ${exactOffId}` : exactNoteId))
 // A size finer than `finest` can't be chosen; the note and its link show while there is one
@@ -93,6 +103,7 @@ const chosen = computed(() => props.areas.find((area) => area.size === choice.va
 // A chosen exact location stays usable when it can't be chosen again, so it is still a radio that is on, not a
 // disabled one that traps the choice
 const exactDisabled = computed(() => !!props.exactOff && choice.value.location !== 'exact')
+const approximateDisabled = computed(() => !!props.approximateOff && choice.value.location !== 'approximate')
 
 function pickLocation(location: string | null) {
   if (location === 'none' || location === 'approximate' || location === 'exact') {
@@ -130,7 +141,16 @@ function pickSize(size: Size) {
     >
       <v-radio value="none" label="No location" :aria-describedby="noneNoteId" />
       <p :id="noneNoteId" class="text-body-2 ml-8 mb-2">{{ noneNote }}</p>
-      <v-radio value="approximate" label="An approximate location" :aria-describedby="approximateNoteId" />
+      <v-radio
+        value="approximate"
+        :disabled="disabled || approximateDisabled"
+        label="An approximate location"
+        :aria-describedby="approximateNoteId"
+      />
+      <template v-if="approximateOff">
+        <p :id="approximateOffId" class="text-body-2 ml-8 mt-1 mb-2">{{ approximateOff }}</p>
+        <div v-if="$slots['approximate-off-link']" class="ml-8"><slot name="approximate-off-link" /></div>
+      </template>
       <div v-if="choice.location === 'approximate'" class="ml-8 mb-2">
         <template v-if="areas.length">
           <div :id="sizesLabelId" class="text-body-2 mb-2">Area size</div>
@@ -171,9 +191,9 @@ function pickSize(size: Size) {
         </p>
         <template v-if="exactOff">
           <p :id="exactOffId" class="text-body-2 ml-8 mt-1 mb-0">{{ exactOff }}</p>
-          <div class="ml-8"><slot name="exact-off-link" /></div>
+          <div v-if="$slots['exact-off-link']" class="ml-8"><slot name="exact-off-link" /></div>
         </template>
-        <div v-if="choice.location === 'exact'" class="ml-8"><slot name="exact" /></div>
+        <div v-if="choice.location === 'exact' && $slots.exact" class="ml-8"><slot name="exact" /></div>
       </template>
     </v-radio-group>
     <v-expansion-panels

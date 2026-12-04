@@ -359,6 +359,11 @@ describe('the location choice', () => {
       expect(wrapper.find('[data-part="exact-off-link"]').exists()).toBe(false)
     })
 
+    it('draws no wrapper for the exact slots when none is given', async () => {
+      const wrapper = mountChoice({ exactOff: NO_EXACT, modelValue: { location: 'exact', size: 8 } })
+      expect(wrapper.findAll('div.ml-8')).toHaveLength(0)
+    })
+
     it('the exact slot shows only while exact is chosen', async () => {
       const wrapper = mountChoice({}, { exact: '<p data-part="under-exact">If no block can be shown</p>' })
       expect(wrapper.find('[data-part="under-exact"]').exists()).toBe(false)
@@ -367,6 +372,46 @@ describe('the location choice', () => {
       expect(before(wrapper.get(`#${radioFor(wrapper, EXACT).attributes('aria-describedby')}`).element, slot)).toBe(true)
       await pick(wrapper, NONE)
       expect(wrapper.find('[data-part="under-exact"]').exists()).toBe(false)
+    })
+
+    describe('approximateOff', () => {
+      const NO_APPROXIMATE = 'No approximate location here.'
+      const approximateOff = (props: Record<string, unknown> = {}, slots: Record<string, string> = {}) =>
+        mountChoice({ modelValue: { location: 'none', size: 8 }, approximateOff: NO_APPROXIMATE, ...props }, slots)
+
+      it('turns the approximate choice off with its reason, tied to the radio', () => {
+        const wrapper = approximateOff()
+        expect(radioFor(wrapper, APPROXIMATE).element.disabled).toBe(true)
+        expect(radioFor(wrapper, NONE).element.disabled).toBe(false)
+        expect(radioFor(wrapper, EXACT).element.disabled).toBe(false)
+        const reason = own(wrapper, NO_APPROXIMATE)
+        expect(reason).toHaveLength(1)
+        expect(radioFor(wrapper, APPROXIMATE).attributes('aria-describedby')).toBe(reason[0].attributes('id'))
+      })
+
+      it('keeps a chosen approximate location usable, so it can be left, and names the reason after its note', async () => {
+        const wrapper = approximateOff({ modelValue: { location: 'approximate', size: 8 } })
+        expect(radioFor(wrapper, APPROXIMATE).element.disabled).toBe(false)
+        const ids = radioFor(wrapper, APPROXIMATE).attributes('aria-describedby')!.split(' ')
+        expect(ids.map((id) => wrapper.get(`#${id}`).text())).toEqual([AREA_NOTE, NO_APPROXIMATE])
+        await pick(wrapper, NONE)
+        expect(radioFor(wrapper, APPROXIMATE).element.disabled).toBe(true)
+      })
+
+      it('puts its link slot after the reason, and draws nothing for a slot it is not given', () => {
+        const linked = approximateOff({}, { 'approximate-off-link': '<a data-part="approx-link" href="#a">Change it</a>' })
+        expect(before(own(linked, NO_APPROXIMATE)[0].element, linked.get('[data-part="approx-link"]').element)).toBe(true)
+        const bare = approximateOff()
+        expect(bare.find('[data-part="approx-link"]').exists()).toBe(false)
+        // Without the slots, no wrapper is drawn for them
+        expect(bare.findAll('div.ml-8')).toHaveLength(0)
+      })
+
+      it('shows nothing without it', () => {
+        const wrapper = mountChoice({ modelValue: { location: 'none', size: 8 } })
+        expect(radioFor(wrapper, APPROXIMATE).element.disabled).toBe(false)
+        expect(radioFor(wrapper, APPROXIMATE).attributes('aria-describedby')).toBeUndefined()
+      })
     })
 
     describe('with a line slot', () => {

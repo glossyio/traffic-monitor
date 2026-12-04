@@ -7,7 +7,8 @@
   sentence and no choices, and a value of `off` at a size the limit allows, which it puts in the model itself);
   `limit`, what the server receives, as the API answers it, or `limitFor` for a server choice a form hasn't saved
   (sizes finer than it are greyed with their reason and a link to the Sharing page, never hidden; the exact choice is
-  greyed the same way; `off` as the limit leaves only No location); `target`, `own` for an operator's own server, which
+  greyed the same way; `off` as the limit, a server that receives no location, greys both the approximate and the exact
+  choice with "The server doesn't receive a location." and the same link, and leaves No location); `target`, `own` for an operator's own server, which
   is never offered the exact choice; and `unit`.
 
   `start` is where a deploy's choice starts (`MapStart`). With it, the control says what the place will show as, where
@@ -39,7 +40,7 @@ const props = defineProps<{
   areas: components['schemas']['AreaSize'][]
   limit: MapLimit
   unit: Unit
-  target?: 'maintainer' | 'own' | null
+  target?: components['schemas']['MapState']['target']
   start?: MapStart
   usedPlace?: boolean
   server?: Choice
@@ -53,6 +54,7 @@ const EXACT_NOTE =
 const FALLBACK = 'If no block can be shown:'
 const FINER_NOTE = "The server receives a larger area, so the map can't show a smaller one."
 const NO_EXACT = "The server doesn't receive the exact location."
+const NO_LOCATION_AT_ALL = "The server doesn't receive a location."
 const USED_EXACT_NOTE =
   "The street block is chosen while the device is at the place. If you change it here, it can't be chosen again."
 const NO_LOCATION = 'This place has no location, so there is nothing to show.'
@@ -63,7 +65,6 @@ const SAVE_FIRST = 'Save the new server first to see what the public map is give
 const finest = computed<Size | undefined>(() =>
   props.limit.display !== 'off' && props.limit.size !== null ? props.limit.size : undefined,
 )
-const tooFine = (size: Size) => finest.value !== undefined && size < finest.value
 
 // What the control may hold, as the API would take it: never below the limit's size, and nothing but off under no
 // location
@@ -88,7 +89,10 @@ const shownExactAtMount = model.value.display === 'exact'
 const noExact = computed(() => props.target === 'own' || (!!props.usedPlace && !shownExactAtMount))
 const lockedExact = !!props.usedPlace && shownExactAtMount
 const exactNote = computed(() => (lockedExact && model.value.display === 'exact' ? USED_EXACT_NOTE : EXACT_NOTE))
+const noLocationAllowed = computed(() => props.limit.display === 'off')
+const approximateOff = computed(() => (noLocationAllowed.value ? NO_LOCATION_AT_ALL : undefined))
 const exactOff = computed(() => {
+  if (noLocationAllowed.value) return NO_LOCATION_AT_ALL
   if (props.limit.display !== 'exact') return NO_EXACT
   return lockedExact && model.value.display !== 'exact' ? USED_EXACT_NOTE : undefined
 })
@@ -105,6 +109,9 @@ watch(
 )
 
 const sizesLabelId = useId()
+// No size is greyed here: the exact choice is on offer only where the limit is the street block, whose size is 1, so
+// none is finer than it. (A used place's exact choice left on under a server that no longer receives it is refused
+// whatever its size, with the reason shown under the choice.)
 function pickFallback(size: Size) {
   model.value = { display: 'exact', size }
 }
@@ -185,6 +192,7 @@ const entry = computed<[string, string][] | null>(() => {
       :area-note="AREA_NOTE"
       :exact-note="exactNote"
       :exact-off="exactOff"
+      :approximate-off="approximateOff"
       :no-exact="noExact"
       :finest="finest"
       :finest-note="FINER_NOTE"
@@ -199,10 +207,11 @@ const entry = computed<[string, string][] | null>(() => {
       <template #finest-link>
         <v-btn variant="text" color="primary" min-height="44" class="px-0" to="/sharing">Change what the server receives</v-btn>
       </template>
-      <template #exact-off-link>
-        <v-btn v-if="limit.display !== 'exact'" variant="text" color="primary" min-height="44" class="px-0" to="/sharing">
-          Change what the server receives
-        </v-btn>
+      <template v-if="limit.display !== 'exact'" #exact-off-link>
+        <v-btn variant="text" color="primary" min-height="44" class="px-0" to="/sharing">Change what the server receives</v-btn>
+      </template>
+      <template v-if="noLocationAllowed" #approximate-off-link>
+        <v-btn variant="text" color="primary" min-height="44" class="px-0" to="/sharing">Change what the server receives</v-btn>
       </template>
       <template #exact>
         <p :id="sizesLabelId" class="text-body-2 mt-2 mb-2">{{ FALLBACK }}</p>
@@ -215,7 +224,6 @@ const entry = computed<[string, string][] | null>(() => {
             :variant="area.size === model.size ? 'flat' : 'outlined'"
             color="primary"
             height="44"
-            :disabled="tooFine(area.size)"
             @click="pickFallback(area.size)"
           >
             {{ areaWords(area.across_m, unit) }}
