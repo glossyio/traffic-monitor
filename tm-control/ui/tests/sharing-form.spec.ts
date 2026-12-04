@@ -617,6 +617,7 @@ describe('the sharing form', () => {
       'sampling_rate',
       'speed_min',
       'magnitude_min',
+      'other_answers',
     ])
     expect(radar).not.toHaveProperty('serial_number')
     expect(camera.zones).toHaveLength(1)
@@ -624,6 +625,13 @@ describe('the sharing form', () => {
     for (const typed of ['model_title', 'model_file', 'profile', 'friendly_name']) {
       expect(wrapper.find('pre').text()).not.toContain(typed)
     }
+  })
+
+  it("shows a radar's other answers in the Share data example", async () => {
+    const wrapper = mountForm(SHARING_ON)
+    const examples = wrapper.findAll('button').filter((b) => b.text() === 'See an example')
+    await examples[0].trigger('click')
+    expect(wrapper.find('pre').text()).toContain('other_answers')
   })
 
   it("shows the radar's aim in the Share data example's deployment row", async () => {
