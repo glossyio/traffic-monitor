@@ -3014,7 +3014,12 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   button, so a click or a key doesn't pick it), and `finestNote` shows under the sizes while any is disabled, each
   disabled size naming it with `aria-describedby`; `exactNote` replaces the exact choice's own note; the slots
   `finest-link` and `exact-off-link` follow the two reasons, and `exact` goes under the exact choice while it is on (the
-  size to fall back on when no street block can be shown). A used place is offered the exact choice only while it is
+  size to fall back on when no street block can be shown; none is greyed there, because the exact choice is on offer
+  only where the limit is the street block, whose size is 1). `approximateOff` is `exactOff` for the approximate
+  choice (the radio is greyed unless it is the one on, the reason shows under it and the radio names it, and the slot
+  `approximate-off-link` follows), which the place's control uses when the server receives no location: both choices
+  are greyed with "The server doesn't receive a location." and the link to the Sharing page, and only No location is
+  left. A slot's wrapper is drawn only when the slot is given. A used place is offered the exact choice only while it is
   shown that way when the control mounts, with a warning in place of the note; once the value moves away the radio is
   greyed with that warning as its reason, by the control's `exactOff`, which keeps a chosen exact radio live.
 

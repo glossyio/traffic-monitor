@@ -145,11 +145,41 @@ describe('the control for a place on the public map', () => {
     expect(wrapper.text()).not.toContain(EXACT_NOTE)
   })
 
-  it('a server that receives no location offers nothing but no location', async () => {
-    const wrapper = mountMap({ limit: { display: 'off', size: null }, modelValue: { display: 'off', size: 8 } })
-    expect(radioFor(wrapper, EXACT).element.disabled).toBe(true)
-    await pick(wrapper, APPROXIMATE)
-    expect(value(wrapper).display).toBe('off')
+  describe('a server that receives no location', () => {
+    const NO_LOCATION_AT_ALL = "The server doesn't receive a location."
+    const none = () => mountMap({ limit: { display: 'off', size: null }, modelValue: { display: 'off', size: 8 } })
+    const reasonsOf = (wrapper: VueWrapper, label: string) =>
+      (radioFor(wrapper, label).attributes('aria-describedby') ?? '')
+        .split(' ')
+        .filter(Boolean)
+        .map((id) => wrapper.get(`#${id}`).text())
+
+    it('greys both the approximate and the exact choice with its reason', () => {
+      const wrapper = none()
+      expect(radioFor(wrapper, NONE).element.disabled).toBe(false)
+      expect(radioFor(wrapper, NONE).element.checked).toBe(true)
+      for (const label of [APPROXIMATE, EXACT]) {
+        expect(radioFor(wrapper, label).element.disabled, label).toBe(true)
+        expect(reasonsOf(wrapper, label), label).toContain(NO_LOCATION_AT_ALL)
+      }
+      expect(noteOf(wrapper, NO_LOCATION_AT_ALL)).toHaveLength(2)
+      expect(noteOf(wrapper, NO_EXACT)).toHaveLength(0)
+    })
+
+    it('links each reason to the Sharing page', () => {
+      const found = links(none())
+      expect(found).toHaveLength(2)
+      for (const link of found) expect(link.attributes('href')).toBe('/sharing')
+    })
+
+    it('keeps the value off, at a size the limit does not lower', async () => {
+      const wrapper = none()
+      await radioFor(wrapper, APPROXIMATE).setValue(true)
+      await radioFor(wrapper, EXACT).setValue(true)
+      await pick(wrapper, NONE)
+      expect(value(wrapper)).toEqual({ display: 'off', size: 8 })
+      for (const [next] of wrapper.emitted('update:modelValue') ?? []) expect((next as MapChoice).display).toBe('off')
+    })
   })
 
   it("never lets a size under the limit's be kept beside no location", async () => {
@@ -230,6 +260,11 @@ describe('the control for a place on the public map', () => {
       await sizeButton(wrapper, 2).trigger('click')
       expect(value(wrapper)).toEqual({ display: 'exact', size: 2 })
       expect(sizeButton(wrapper, 2).attributes('aria-pressed')).toBe('true')
+    })
+
+    it('greys no fallback size, because the exact choice is on offer only where none is finer', () => {
+      const wrapper = mountMap({ modelValue: { display: 'exact', size: 8 }, limit: { display: 'exact', size: 1 } })
+      expect(sizeButtons(wrapper).map((b) => b.element.disabled)).toEqual([false, false, false, false, false])
     })
 
     it('shows no fallback while another choice is on', async () => {
