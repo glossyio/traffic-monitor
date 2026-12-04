@@ -13,6 +13,11 @@
   viewer's rows say "An approximate location" with no width, as an admin's do while no place has a location. Then a
   server's approximate choice of another size than the default says "a smaller area" or "a larger area than the
   default", so that the two rows never read the same when they differ.
+  The public map's row says "Not live yet" until a release opens the map, "Not shown" while it is live and the
+  upload or the map's choice is off, and once the map is on how many places it shows (`map_places`, which every
+  user's answer holds, a viewer's too, so the row reads the same to all): "On; no place is shown yet", "1 place
+  shown", or "[n] places shown", with ", [k] not listed" when the list leaves some out. While the map is live a smaller
+  line under it says where each place is set; before that there is nothing to set, so it says nothing.
 -->
 <script setup lang="ts">
 import { computed } from 'vue'
@@ -49,15 +54,24 @@ const server = computed(() => {
 })
 
 const map = computed(() => {
-  if (!props.state.public_map_live) return 'Not live yet'
-  return props.state.enabled && props.state.public_map.granted ? 'Shown' : 'Not shown'
+  const { public_map_live: live, enabled, public_map, map_places: places } = props.state
+  if (!live) return 'Not live yet'
+  if (!(enabled && public_map.granted)) return 'Not shown'
+  const shown =
+    places.shown === 0 ? 'On; no place is shown yet' : `${places.shown} ${places.shown === 1 ? 'place' : 'places'} shown`
+  return places.left_out > 0 ? `${shown}, ${places.left_out} not listed` : shown
 })
 
 const rows = computed(() => [
   { key: 'default', label: 'By default', value: words(props.state.default) },
   { key: 'copy', label: 'A copy you download', value: 'The same as the default; chosen again at each download' },
   { key: 'server', label: props.state.target ? SERVER_NAMES[props.state.target] : 'A server', value: server.value },
-  { key: 'map', label: 'The public map', value: map.value },
+  {
+    key: 'map',
+    label: 'The public map',
+    value: map.value,
+    note: props.state.public_map_live ? 'Each place is set on the Location page.' : null,
+  },
 ])
 </script>
 
@@ -69,7 +83,10 @@ const rows = computed(() => [
     <v-card-text class="mt-2">
       <v-row v-for="row in rows" :key="row.key" dense data-row class="align-center mb-3 mb-sm-1">
         <v-col class="text-body-2 text-secondary" cols="12" sm="4">{{ row.label }}</v-col>
-        <v-col class="text-body-1 text-break" cols="12" sm>{{ row.value }}</v-col>
+        <v-col class="text-body-1 text-break" cols="12" sm>
+          <div>{{ row.value }}</div>
+          <div v-if="row.note" class="text-body-2 text-secondary" data-part="note">{{ row.note }}</div>
+        </v-col>
         <v-col v-if="admin && row.key === 'default'" cols="12" sm="auto">
           <v-btn
             variant="text"
