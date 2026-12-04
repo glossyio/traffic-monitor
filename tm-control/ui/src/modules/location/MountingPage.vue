@@ -779,7 +779,11 @@ const saveNames = computed(() => (saveInput.value ? writtenNames(saveInput.value
 // waiting or on its way (Save is off then). After a dry run that failed or was refused, or with text that can't be
 // read, there is no list: the last answer is for another form.
 const listShown = computed(
-  () => !!state.value?.nodered && saveInput.value !== null && (pending.value || answeredText.value === bodyText.value),
+  () =>
+    !!state.value?.nodered &&
+    saveInput.value !== null &&
+    !anyBad.value &&
+    (pending.value || answeredText.value === bodyText.value),
 )
 
 const canSave = computed(

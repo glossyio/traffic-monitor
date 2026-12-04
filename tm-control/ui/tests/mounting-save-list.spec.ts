@@ -196,6 +196,30 @@ describe('the list of what a save writes', () => {
     expect(wrapper.text()).not.toContain('to 14.0 ft')
   })
 
+  it('text in a field that can\'t be read hides the list, and Save is off', async () => {
+    const { wrapper } = await open(mounting([CAMERA, OWN_RADAR], { would_write: false }))
+    expect(list(wrapper).text()).toBe(NOTHING)
+    await type(section(wrapper, 'picam_h265'), HEIGHT, '12.0x')
+    await pause()
+    expect(list(wrapper).exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Saving will')
+    expect(wrapper.text()).not.toContain(NOTHING)
+    expect(saveOff(wrapper)).toBe(true)
+  })
+
+  it('the list stays as it was while a dry run waits, and follows the new answer', async () => {
+    const { wrapper } = await typedHeight('13', (body) => {
+      const height = (body as { sensors: { height_m: number }[] }).sensors[0].height_m
+      return raised(height > 4 ? HIGHEST : HIGHER)
+    })
+    await type(section(wrapper, 'picam_h265'), HEIGHT, '14') // the pause hasn't passed: no new answer yet
+    expect(bullets(wrapper)).toEqual([CORRECTED, SETTINGS])
+    expect(saveOff(wrapper)).toBe(true)
+    await pause()
+    expect(bullets(wrapper)[0]).toBe("correct the running deployment's record for picam_h265: height 12.0 ft to 14.0 ft.")
+    expect(saveOff(wrapper)).toBe(false)
+  })
+
   it('an answer from an older API, with no writes or would_write, leaves the page working', async () => {
     const state: Partial<MountingState> = mounting([CAMERA, OWN_RADAR])
     delete state.writes
