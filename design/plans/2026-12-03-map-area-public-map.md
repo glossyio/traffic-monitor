@@ -23,11 +23,7 @@
 
 - **This PR adds state migration 15** and sets `state_schema` to 15 in `script/update.json`. No other open work added a state migration when it was written, so the number didn't depend on merge order. If one lands first, this takes the next number and `update.json` follows.
 - **Open against `dev`: #419** (the AQI page): `flows.json` and a dashboard file. No overlap: this PR doesn't change `flows.json`.
-- **Built and not yet open:**
-  - **rider-link PR 1** (#425): tmdb migration 0016, and `script/update.json` (`tmdb_schema` 16). Both PRs change that small file, on neighbouring lines: whichever merges second keeps both numbers. It also adds tests to `script/tests/test_node_red_flows.py`, where this PR adds one test beside PR 2a's `test_what_is_sent_is_what_the_gate_sends`.
-  - **mounting-ux PR 1** (#431): the Mounting page's files, `docs/use/location.md` (its Mounting sections), `docs/development/tm-control.md`, `tm-control/ui/README.md`. This PR changes `tm-control.md` in the Sharing and Location API sections only, and neither of the other two.
-  - **dashboard-time** (#247): `flows.json`, `CLAUDE.md`, `docs/data-and-payloads/data-overview.md` and `integrations.md`, `test_node_red_flows.py`. This PR changes other paragraphs of `CLAUDE.md`.
-- Whichever merges second rebases or merges `dev`. The API files are regenerated, never merged by hand.
+- Other open work changes `script/update.json`, `CLAUDE.md`, `docs/development/tm-control.md`, and `script/tests/test_node_red_flows.py`. Whichever merges second merges `dev` and keeps both sides. The API files are regenerated, never merged by hand.
 
 Eight rulings were made while it was built:
 
@@ -42,7 +38,7 @@ Eight rulings were made while it was built:
 
 **Size** (an estimate, set against how PR 2a and PR 2b ran: each merged at about twice its plan's figure): about 45 files, +2,800 to 3,400 lines, more than half of them tests. To maintain afterwards: two columns on a place and one `device` row; one module of rules; two routes; one list in the block; the test that holds the preview to the gate.
 
-**Decisions.** The maintainer's are marked; he took the plan's thirteen recommendations on 2026-12-03. The rest are calls made while writing this, open to change.
+**Decisions.** The maintainer's are marked; the maintainer took the plan's thirteen recommendations on 2026-12-03. The rest are calls made while writing this, open to change.
 
 1. **Each place has its own display, and a new place takes the last place's (maintainer, the design).** The exact location carries over this way and no other way: as where the deploy review's choice starts, shown before the deploy is confirmed.
 2. **A place can be left off the map, and places used before the map was turned on start off (maintainer, the design).**
@@ -162,13 +158,13 @@ A viewer is covered by each task's own tests: every new route answers 403, and `
 
 ### Task 1: The words
 
-**Files:** none (the plan's "What it must do" takes his edits).
+**Files:** none (the plan's "What it must do" takes the maintainer's edits).
 
 - [ ] **Step 1: Show the maintainer, and stop:**
   - the box's sentence (item 11) and the docs' table row that follows it;
   - the seven error messages: `map_off`, the 422, `no_location`, `not_used`, `not_here`, `no_place`, `places_change`;
   - the audit row's shape (Decision 18).
-- [ ] **Step 2: Take his edits** into "What it must do". Nothing is built before this.
+- [ ] **Step 2: Take the maintainer's edits** into "What it must do". Nothing is built before this.
 
 ### Task 2: The record
 
@@ -453,7 +449,7 @@ Marked tricky: one save writes the file, the consent rows, and the places' displ
   11. A viewer: the new routes answer 403, and `GET /sharing` gives counts and no place.
   12. In **Download diagnostics**: no coordinate of any place and no area's centre.
   13. Put back: the map turned off, then the manifest's flag to false and the service restarted; the state says `live` false and the list is empty.
-  14. **Manual, the maintainer's (optional):** with a unit sharing the exact location over https with his own token and the map set live, a place set to `exact` is listed with `mode: block`.
+  14. **Manual, the maintainer's (optional):** with a unit sharing the exact location over https with their own token and the map set live, a place set to `exact` is listed with `mode: block`.
 - [ ] **Step 2: Every off-device check once more** on the final branch; `git grep` the branch and its messages for issue numbers that aren't this repository's, device names, addresses, the catcher's address, and any coordinate that isn't allowed.
 - [ ] **Step 3: The PR's text,** the template filled in, "Closes #414".
   - Title: `map-area PR 2c: A place's display on the public map, in the record and the API`.
