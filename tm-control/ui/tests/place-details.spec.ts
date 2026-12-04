@@ -32,6 +32,7 @@ const PLACE: SurveyOut = {
   deployment_count: 4,
   imported: false,
   pictures: 0,
+  areas: [],
 }
 
 function row(id: string, started: number | null, ended: number | null, type: string, name: string): DeploymentOut {

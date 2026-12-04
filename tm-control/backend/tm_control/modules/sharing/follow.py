@@ -1,30 +1,44 @@
-"""Keep config.yml's sharing: block equal to the consents recorded in state.sqlite.
+"""Keep config.yml's sharing: block equal to the record in state.sqlite and to the place the file names.
 
 Node-RED reads the block, never state.sqlite, so the block is how a recorded choice reaches the upload; a hand edit of
-it never grants anything. Each run, for the target the upload goes to (the thingsboard: block's host):
+it never grants anything. The record is the share_data and public_map consents and the location level (Consents.level:
+none, an approximate size, or exact; none in force reads as the database's own size). The block's area is worked out
+from the file's own deployment place with the square, only while sharing data is granted and the level is approximate.
+Each run, for the target the upload goes to (the thingsboard: block's host):
 
-1. The upload is off: every choice granted for the target is withdrawn, and a review the Status page asks for is
-   cleared, since nothing is shared.
+1. The upload is off: every choice granted for the target (the level too) is withdrawn, and a review the Status page
+   asks for is cleared, since nothing is shared.
 2. The upload is on and sharing data isn't granted for the target (a unit upgraded with the upload on, or one turned
    on by hand): it is recorded as granted before consent was recorded (pre-consent, no user), and an admin is asked to
-   review it. Nothing else is granted.
-3. Every choice granted for any other target is withdrawn: the server changed in the file (whether or not the block
-   changed with it), and choices are kept for one target at a time, so switching back never revives old ones. With no
-   host in the upload, that is every target.
-4. A file with no block (one replaced by tmsetup.sh -f, or a block deleted by hand) means the rounded location only:
-   a save writes the block before its rows, so a grant of the exact location or the public map next to no block is
-   withdrawn, never restored. Then the block is written to what the store asks for (wanted_block) when the file has
-   one that means something else, or has none while the upload is on (an upgraded unit gets one at its first run);
-   then Node-RED is told. With the upload off, or no host in it, a missing block stays missing.
+   review it. Nothing else is granted, so no level is in force and the block says the database's size.
+3. Every choice granted for any other target is withdrawn, the level too: the server changed in the file (whether or
+   not the block changed with it), and choices are kept for one target at a time, so switching back never revives old
+   ones. With no host in the upload, that is every target.
+4. A file with no block (one replaced by tmsetup.sh -f, or a block deleted by hand) means the database's size and
+   nothing beside it: a save writes the block before its rows, so a grant of the public map, of a level finer than the
+   database's, or of an old exact_location row next to no block is withdrawn, never restored. A coarser level stays.
+   Then the block is written to what the record asks for (wanted_block) when the file has one that means something
+   else, or has none while the upload is on (an upgraded unit gets one at its first run); then Node-RED is told. With
+   the upload off, or no host in it, a missing block stays missing.
+
+`apply` is the last step on its own: it makes a NodeRedConfig's block equal to what the record and that config's own
+upload and place ask for, and records and saves nothing. The Location routes call it before they save a deploy or a
+location correction, so the area that goes with a new place is written in the same save.
 
 Runs from reconcile.ensure and reconcile.for_status_report, under app_state.reconcile_lock. Nothing here logs a host,
-a notice version, or a note: only counts and exception class names.
+a coordinate, an area, a notice version, or a note: only counts and exception class names.
 """
 
 import logging
 
-from tm_control.modules.location.config import ConfigError, NodeRedConfig, SharingBlock
-from tm_control.modules.sharing.consents import MAINTAINER, PRE_CONSENT, Consent, Consents, normalize_host, target_key
+from tm_control.modules.location import square
+from tm_control.modules.location.config import (
+    ConfigError, Deployment, NodeRedConfig, PlaceArea, SharingBlock,
+)
+from tm_control.modules.sharing.consents import (
+    DATABASE_LEVEL, LEGACY_EXACT, MAINTAINER, PRE_CONSENT, Consent, Consents, Level, exactness, normalize_host,
+    target_key,
+)
 
 log = logging.getLogger(__name__)
 
@@ -35,19 +49,69 @@ NO_BLOCK_NOTE = "config.yml had no sharing block"
 
 
 def wanted_block(
-    target: str | None, host: str | None, share_data: Consent | None, exact_location: bool, public_map: bool
+    target: str | None,
+    host: str | None,
+    share_data: Consent | None,
+    level: Level | None,
+    place: Deployment,
+    public_map: bool,
 ) -> SharingBlock:
     """The sharing: block for these choices. target is the target key ('maintainer', 'own:<host>', or None), host the
     upload's; share_data the latest share_data row for the target (None when there is none), whose notice version the
-    block carries while it is granted."""
+    block carries while it is granted; level the location level in force (None is the database's size); place the
+    file's deployment, whose point the area is worked out from. public_places is empty until a place lists itself."""
     kind = None if target is None else ("maintainer" if target == MAINTAINER else "own")
+    sharing = share_data is not None and share_data.granted
+    level = DATABASE_LEVEL if level is None else level
+    rounded_rows = level.location == "exact" or (level.location == "approximate" and level.size != 32)
+    area = _area(place, level.size) if sharing and level.location == "approximate" else None
     return SharingBlock(
         target=kind,
         host=normalize_host(host),
-        exact_location=exact_location,
-        public_map="rounded_point" if public_map else "none",
-        notice_version=share_data.notice_version if share_data is not None and share_data.granted else None,
+        location=level.location,
+        rounded_rows=rounded_rows,
+        approximate_location=area,
+        public_map=public_map,
+        notice_version=share_data.notice_version if sharing else None,
     )
+
+
+def _area(place: Deployment, size: int) -> PlaceArea | None:
+    """The area of `size` that holds the place in use, or None without a survey id and a point."""
+    if place.survey_id is None or place.coordinates_invalid or place.lat is None or place.lon is None:
+        return None
+    try:
+        found = square.area(place.lat, place.lon, size)
+    except ValueError:  # a point the square can't take: no area, as for no point
+        return None
+    return PlaceArea(survey_id=place.survey_id, lat=found.lat, lon=found.lon, radius_m=found.radius_m)
+
+
+def apply(app_state, config: NodeRedConfig) -> bool:
+    """Set `config`'s sharing: block to what the record and `config`'s own upload and place ask for, when the file has
+    a block that means something else, or none while the upload is on and has a host. Records nothing and saves
+    nothing; True when it changed `config`. The caller holds app_state.reconcile_lock."""
+    consents = Consents(app_state.state)
+    upload = config.upload()
+    host = normalize_host(upload.host)
+    target = target_key(host, app_state.manifest.sharing.maintainer_host)
+    current = config.sharing_block()
+    if current is None and (target is None or not upload.enabled):
+        return False  # a missing block stays missing
+    if target is None or not upload.enabled:
+        # Nothing is shared: whatever the record still grants (a hand edit not yet followed by run) goes no further
+        # than the database's size, with no area, no notice and no map.
+        wanted = wanted_block(target, host, None, None, config.deployment(), False)
+    else:
+        latest = consents.latest(target)
+        wanted = wanted_block(
+            target, host, latest.get("share_data"), consents.level(target), config.deployment(),
+            _granted(latest.get("public_map")),
+        )
+    if current == wanted:
+        return False
+    config.set_sharing(wanted)
+    return True
 
 
 def run(app_state) -> bool:
@@ -84,29 +148,31 @@ def run(app_state) -> bool:
     if changed:
         log.info("sharing: %d choices withdrawn, as the server changed", changed)
 
-    latest = consents.latest(target) if target is not None else {}
-    if current is None:
-        if target is None:
-            return False
+    if current is None and target is not None:
         # Rule 4: nothing is restored into a missing block
+        latest = consents.latest(target)
         withdrawn = 0
-        for name in ("exact_location", "public_map"):
-            found = latest.get(name)
-            if _granted(found):
-                consents.record(target, name, False, found.notice_version, None, note=NO_BLOCK_NOTE)
-                withdrawn += 1
+        found = latest.get("location")
+        if found is not None and found.granted and exactness(Level(found.level, found.size)) > exactness(
+            DATABASE_LEVEL
+        ):
+            consents.record(
+                target, "location", False, found.notice_version, None, note=NO_BLOCK_NOTE,
+                level=Level(found.level, found.size),
+            )
+            withdrawn += 1
+        old = latest.get(LEGACY_EXACT)
+        if found is None and _granted(old):
+            consents.record(target, LEGACY_EXACT, False, old.notice_version, None, note=NO_BLOCK_NOTE)
+            withdrawn += 1
+        found = latest.get("public_map")
+        if _granted(found):
+            consents.record(target, "public_map", False, found.notice_version, None, note=NO_BLOCK_NOTE)
+            withdrawn += 1
         if withdrawn:
             log.info("sharing: %d choices withdrawn, as the block was missing", withdrawn)
-            latest = consents.latest(target)
-        if not upload.enabled:
-            return False
-    share_data = latest.get("share_data")
-    wanted = wanted_block(
-        target, host, share_data, _granted(latest.get("exact_location")), _granted(latest.get("public_map"))
-    )
-    if current == wanted:
+    if not apply(app_state, config):
         return False
-    config.set_sharing(wanted)
     if not config.save():
         return False
     app_state.nodered.after_config_write()

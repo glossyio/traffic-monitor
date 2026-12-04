@@ -44,7 +44,7 @@ ENTERED: dict[str, EnteredSecret] = {
     THINGSBOARD_ACCESS_TOKEN: EnteredSecret(
         title="ThingsBoard access token",
         pattern=re.compile(VALUE_PATTERNS[THINGSBOARD_ACCESS_TOKEN]),
-        shows_ending=True,
+        shows_ending=False,  # no part of it, on any page (maintainer, 2026-11-29)
         message="A ThingsBoard access token is 1 to 256 letters, digits, dots, dashes, underscores, or tildes.",
         restarts=("node-red-tm.service",),
         option=None,

@@ -403,6 +403,14 @@ export function joinState(changes: Partial<JoinState>): JoinState {
 // server it could upload to. An admin sees the token's state; a viewer's `token` is null (see viewerSharing).
 export type SharingState = components['schemas']['SharingState']
 export const SHARING_NONE = { granted: false, at: null, notice_version: null }
+// The location the server receives with no choice in force: an approximate location at the database's own size
+export const LOCATION_DEFAULT: SharingState['location'] = {
+  location: 'approximate',
+  size: 8,
+  recorded: false,
+  at: null,
+  notice_version: null,
+}
 export const SHARING_STATE: SharingState = {
   enabled: false,
   target: null,
@@ -418,7 +426,7 @@ export const SHARING_STATE: SharingState = {
     restarts: ['node-red-tm.service'],
   },
   share_data: SHARING_NONE,
-  exact_location: SHARING_NONE,
+  location: LOCATION_DEFAULT,
   public_map: SHARING_NONE,
   public_map_live: false,
   notice_version: '1',
@@ -428,6 +436,7 @@ export const SHARING_STATE: SharingState = {
   writable: true,
   server: { state: 'off', at: null },
   download: null,
+  default: { location: 'approximate', size: 8 },
 }
 
 export function sharingState(changes: Partial<SharingState> = {}): SharingState {
@@ -466,12 +475,30 @@ export const COPY_PREVIEW: components['schemas']['CopyPreview'] = {
   more_places: 0,
 }
 
+// What GET /sharing/preview answers for each choice, for the place at 45.5225, -122.6925 with one radar's open row,
+// at the widths DOWNLOAD_FACTS lists (a radius is half the width)
+export type SentPreview = components['schemas']['SentPreview']
+export const SENT_PLACE = '3f9a1c2e-si'
+export function sentFor(location: 'none' | 'approximate' | 'exact', size: 1 | 2 | 4 | 8 | 32 = 8): SentPreview {
+  const emptied = location === 'none' || (location === 'approximate' && size === 32)
+  const row = emptied ? { lat: null, lon: null } : { lat: 45.52, lon: -122.69 }
+  const payload: SentPreview['payload'] = {
+    deployments: { radar_1: row, deploymentTopLevel: { survey_id: SENT_PLACE } },
+  }
+  if (location === 'approximate') {
+    const area = DOWNLOAD_FACTS.areas.find((a) => a.size === size)!
+    payload.approximate_location = { survey_id: SENT_PLACE, lat: 45.5225, lon: -122.6925, radius_m: area.across_m / 2 }
+  }
+  if (location === 'exact') payload.exact_location = { survey_id: SENT_PLACE, lat: 45.52252, lon: -122.6912 }
+  return { has_location: true, payload }
+}
+
 // A device sharing data with the maintainer's server under the current notice, with the token set
 export const SHARING_ON: SharingState = sharingState({
   enabled: true,
   target: 'maintainer',
   host: 'tb.example.invalid',
-  token: { ...SHARING_STATE.token!, set: true, ends_with: '0001' },
+  token: { ...SHARING_STATE.token!, set: true },
   share_data: { granted: true, at: '2026-11-01T12:00:00+00:00', notice_version: '1' },
   notice_current: true,
   server: { state: 'waiting', at: null },

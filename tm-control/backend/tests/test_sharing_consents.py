@@ -4,10 +4,14 @@ from tm_control.core.auth import Users
 from tm_control.core.state import State
 from tm_control.modules.sharing.consents import (
     CONSENTS,
+    DATABASE_LEVEL,
+    LEGACY_EXACT,
     MAINTAINER,
     OWN_SERVER,
     PRE_CONSENT,
     Consents,
+    Level,
+    exactness,
     normalize_host,
     target_key,
 )
@@ -44,7 +48,9 @@ def consents(state):
 
 
 def test_constants():
-    assert CONSENTS == ("share_data", "exact_location", "public_map")
+    assert CONSENTS == ("share_data", "location", "public_map")
+    assert LEGACY_EXACT == "exact_location"
+    assert DATABASE_LEVEL == Level("approximate", 8)
     assert (MAINTAINER, OWN_SERVER, PRE_CONSENT) == ("maintainer", "own-server", "pre-consent")
 
 
@@ -106,10 +112,91 @@ def test_withdraw_all_writes_a_row_only_for_what_is_granted(consents, state):
     rows_after = state.connect().execute("SELECT count(*) FROM sharing_consents").fetchone()[0]
     assert rows_after == rows_before + 2
     latest = consents.latest(MAINTAINER)
-    assert [latest[name].granted for name in CONSENTS] == [False, False, False]
+    assert [latest[name].granted for name in ("share_data", "exact_location", "public_map")] == [False] * 3
     assert latest["share_data"].note == "host changed"
     assert latest["share_data"].at == "1970-01-01T00:33:20+00:00"
     assert consents.withdraw_all(MAINTAINER, None, "again", now=3000) == []
+
+
+def test_the_level_in_force_is_the_newest_granted_location_row(consents):
+    assert consents.level(MAINTAINER) is None
+    consents.record(MAINTAINER, "location", True, "v1", None, now=1000, level=Level("approximate", 4))
+    assert consents.level(MAINTAINER) == Level("approximate", 4)
+    consents.record(MAINTAINER, "location", True, "v1", None, now=1100, level=Level("none", None))
+    assert consents.level(MAINTAINER) == Level("none", None)
+    consents.record("own:" + HOST, "location", True, "own-server", None, now=1200, level=Level("exact", None))
+    assert consents.level(MAINTAINER) == Level("none", None)  # another target's rows don't count
+    assert consents.level("own:" + HOST) == Level("exact", None)
+    assert consents.latest(MAINTAINER)["location"].level == "none"
+    assert consents.latest(MAINTAINER)["location"].size is None
+
+
+def test_an_old_exact_location_row_reads_as_exact_until_a_location_row_exists(consents):
+    consents.record(MAINTAINER, LEGACY_EXACT, True, "v1", None, now=1000)
+    assert consents.level(MAINTAINER) == Level("exact", None)
+    consents.record(MAINTAINER, LEGACY_EXACT, False, "v1", None, now=1100)
+    assert consents.level(MAINTAINER) is None
+    consents.record(MAINTAINER, LEGACY_EXACT, True, "v1", None, now=1200)
+    consents.record(MAINTAINER, "location", True, "v1", None, now=1300, level=Level("approximate", 2))
+    assert consents.level(MAINTAINER) == Level("approximate", 2)
+    consents.record(MAINTAINER, "location", False, "v1", None, now=1400, level=Level("approximate", 2))
+    assert consents.level(MAINTAINER) is None  # the old row is ignored once a location row exists
+
+
+def test_a_withdrawn_level_is_no_level(consents):
+    consents.record(MAINTAINER, "location", True, "v1", None, now=1000, level=Level("exact", None))
+    consents.record(MAINTAINER, "location", False, "v1", None, now=1100, level=Level("exact", None))
+    assert consents.level(MAINTAINER) is None
+
+
+def test_withdraw_all_withdraws_the_level_and_keeps_what_it_was(consents):
+    consents.record(MAINTAINER, "share_data", True, "v1", None, now=1000)
+    consents.record(MAINTAINER, "location", True, "v1", None, now=1000, level=Level("approximate", 4))
+    assert sorted(consents.withdraw_all(MAINTAINER, None, "off", now=2000)) == ["location", "share_data"]
+    found = consents.latest(MAINTAINER)["location"]
+    assert (found.granted, found.level, found.size, found.notice_version) == (False, "approximate", 4, "v1")
+    assert consents.level(MAINTAINER) is None
+
+
+def test_withdraw_all_withdraws_an_old_exact_row_only_while_no_location_row_exists(consents):
+    consents.record(MAINTAINER, LEGACY_EXACT, True, "v1", None, now=1000)
+    assert consents.withdraw_all(MAINTAINER, None, "off", now=2000) == [LEGACY_EXACT]
+    assert consents.latest(MAINTAINER)[LEGACY_EXACT].granted is False
+
+    consents.record("own:" + HOST, LEGACY_EXACT, True, "own-server", None, now=1000)
+    consents.record("own:" + HOST, "location", False, "own-server", None, now=1100, level=Level("none", None))
+    assert consents.withdraw_all("own:" + HOST, None, "off", now=2000) == []
+    assert consents.latest("own:" + HOST)[LEGACY_EXACT].granted is True  # history, left alone
+
+
+def test_exactness_orders_the_levels():
+    levels = [
+        Level("none", None),
+        Level("approximate", 32),
+        Level("approximate", 8),
+        Level("approximate", 4),
+        Level("approximate", 2),
+        Level("approximate", 1),
+        Level("exact", None),
+    ]
+    assert [exactness(level) for level in levels] == [0, 1, 2, 3, 4, 5, 6]
+
+
+def test_record_refuses_a_level_on_another_consent_and_a_location_without_one(consents, state):
+    with pytest.raises(ValueError):
+        consents.record(MAINTAINER, "location", True, "v1", None)
+    with pytest.raises(ValueError):
+        consents.record(MAINTAINER, "share_data", True, "v1", None, level=Level("none", None))
+    with pytest.raises(ValueError):
+        consents.record(MAINTAINER, LEGACY_EXACT, True, "v1", None, level=Level("none", None))
+    assert state.connect().execute("SELECT count(*) FROM sharing_consents").fetchone()[0] == 0
+
+
+def test_a_level_stores_its_size_for_approximate_only(consents, state):
+    consents.record(MAINTAINER, "location", True, "v1", None, level=Level("exact", 8))
+    consents.record(MAINTAINER, "location", True, "v1", None, level=Level("none", 4))
+    rows = state.connect().execute("SELECT level, size FROM sharing_consents ORDER BY id").fetchall()
+    assert [tuple(row) for row in rows] == [("exact", None), ("none", None)]
 
 
 def test_a_deleted_user_leaves_the_row_with_no_user(consents, state):

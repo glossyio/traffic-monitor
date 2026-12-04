@@ -24,7 +24,7 @@ def _add_user(con, username, role="admin"):
 def test_fresh_database_gets_every_migration(tmp_path):
     state = State(tmp_path / "state.sqlite")
     assert state.version() == 0
-    assert state.migrate() == len(MIGRATIONS) == state.version() == 13
+    assert state.migrate() == len(MIGRATIONS) == state.version() == 14
 
 
 def test_migrate_twice_changes_nothing(tmp_path):
@@ -111,7 +111,7 @@ def test_migration_3_creates_the_survey_tables(tmp_path):
 def test_migration_four_creates_the_consents_table(tmp_path):
     con = _migrated(tmp_path).connect()
     columns = [row["name"] for row in con.execute("PRAGMA table_info(sharing_consents)")]
-    assert columns == ["id", "target", "consent", "granted", "notice_version", "at", "user_id", "note"]
+    assert columns == ["id", "target", "consent", "granted", "notice_version", "at", "user_id", "note", "level", "size"]
     with pytest.raises(sqlite3.IntegrityError):
         with con:
             con.execute(
@@ -503,7 +503,7 @@ def test_migration_13_renames_the_streets_columns_and_keeps_the_values(tmp_path,
         )
     con.close()
 
-    monkeypatch.setattr("tm_control.core.state.MIGRATIONS", MIGRATIONS)
+    monkeypatch.setattr("tm_control.core.state.MIGRATIONS", MIGRATIONS[:13])
     assert state.migrate() == 13
     con = state.connect()
     row = con.execute("SELECT lanes_inbound, lanes_outbound, inbound_side FROM survey_sensors").fetchone()
@@ -512,3 +512,93 @@ def test_migration_13_renames_the_streets_columns_and_keeps_the_values(tmp_path,
         con.execute("UPDATE survey_sensors SET inbound_side = 'left'")
     with pytest.raises(sqlite3.OperationalError):
         con.execute("SELECT toward_side FROM survey_sensors")
+
+
+def _at_migration_13(tmp_path, monkeypatch):
+    monkeypatch.setattr("tm_control.core.state.MIGRATIONS", MIGRATIONS[:13])
+    state = _migrated(tmp_path)
+    monkeypatch.setattr("tm_control.core.state.MIGRATIONS", MIGRATIONS)
+    return state
+
+
+def test_the_location_migration_keeps_every_consent_row(tmp_path, monkeypatch):
+    state = _at_migration_13(tmp_path, monkeypatch)
+    con = state.connect()
+    _add_user(con, "gone")
+    user_id = con.execute("SELECT id FROM users WHERE username = 'gone'").fetchone()[0]
+    with con:
+        con.execute(
+            "INSERT INTO sharing_consents (target, consent, granted, notice_version, at) "
+            "VALUES ('maintainer', 'exact_location', 1, '2026-11', ?)",
+            (NOW,),
+        )
+        con.execute(
+            "INSERT INTO sharing_consents (target, consent, granted, notice_version, at, user_id) "
+            "VALUES ('maintainer', 'share_data', 1, '2026-11', ?, ?)",
+            (NOW, user_id),
+        )
+        con.execute(
+            "INSERT INTO sharing_consents (target, consent, granted, notice_version, at, note) "
+            "VALUES ('own:tb.example.invalid', 'public_map', 0, 'own-server', ?, 'host changed')",
+            (NOW,),
+        )
+        con.execute("DELETE FROM users WHERE id = ?", (user_id,))  # the row stays, with no user
+    columns = "id, target, consent, granted, notice_version, at, user_id, note"
+    before = [tuple(row) for row in con.execute(f"SELECT {columns} FROM sharing_consents ORDER BY id")]
+    con.close()
+    assert len(before) == 3 and before[1][6] is None
+
+    assert state.migrate() == 14
+    con = state.connect()
+    after = [tuple(row) for row in con.execute(f"SELECT {columns}, level, size FROM sharing_consents ORDER BY id")]
+    assert [row[:8] for row in after] == before
+    assert [row[8:] for row in after] == [(None, None)] * 3
+
+
+def test_the_location_migration_removes_the_unread_precision_row(tmp_path, monkeypatch):
+    state = _at_migration_13(tmp_path, monkeypatch)
+    con = state.connect()
+    with con:
+        con.execute("INSERT INTO device (key, value) VALUES ('database_precision', '1')")
+        con.execute("INSERT INTO device (key, value) VALUES ('sharing_review_needed', '1')")
+    con.close()
+    assert state.migrate() == 14
+    rows = dict(tuple(row) for row in state.connect().execute("SELECT key, value FROM device"))
+    assert "database_precision" not in rows
+    assert rows["sharing_review_needed"] == "1"
+
+
+def _consent(con, consent, level=None, size=None):
+    with con:
+        con.execute(
+            "INSERT INTO sharing_consents (target, consent, granted, notice_version, at, level, size) "
+            "VALUES ('maintainer', ?, 1, '2026-12', ?, ?, ?)",
+            (consent, NOW, level, size),
+        )
+
+
+def test_a_location_row_needs_a_level_and_only_it_has_one(tmp_path):
+    con = _migrated(tmp_path).connect()
+    _consent(con, "location", "none")
+    _consent(con, "share_data")
+    with pytest.raises(sqlite3.IntegrityError):
+        _consent(con, "location")
+    with pytest.raises(sqlite3.IntegrityError):
+        _consent(con, "share_data", "none")
+    with pytest.raises(sqlite3.IntegrityError):
+        _consent(con, "location", "wide")
+
+
+def test_a_size_goes_with_an_approximate_level_only(tmp_path):
+    con = _migrated(tmp_path).connect()
+    for size in (1, 2, 4, 8, 32):
+        _consent(con, "location", "approximate", size)
+    _consent(con, "location", "exact")
+    with pytest.raises(sqlite3.IntegrityError):
+        _consent(con, "location", "approximate")
+    with pytest.raises(sqlite3.IntegrityError):
+        _consent(con, "location", "exact", 8)
+    with pytest.raises(sqlite3.IntegrityError):
+        _consent(con, "location", "none", 8)
+    with pytest.raises(sqlite3.IntegrityError):
+        _consent(con, "location", "approximate", 3)

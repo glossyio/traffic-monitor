@@ -2,14 +2,15 @@
 // coordinates are an example, not a place this device is); the shapes are the ones the upload uses.
 
 // Share data: an event with its speed, its path across the picture, its box, and how long it stood still and spent in
-// each zone (stationary_time, stops, zone_times), a deployment row whose location is rounded to the stored precision
-// and which says how the sensor is mounted (heading_deg, pitch_deg, height_m, view_distance_m, mount), the place's
-// time zone (timezone), and, for a radar, where it points across the road and the lanes entered (road_angle_deg,
+// each zone (stationary_time, stops, zone_times), a deployment row whose location goes as chosen under it and which
+// says how the sensor is mounted (heading_deg, pitch_deg, height_m, view_distance_m, mount), the place's time zone
+// (timezone), and, for a radar, where it points across the road and the lanes entered (road_angle_deg,
 // lane_distance_m, lane_width_m, lanes_inbound, lanes_outbound, turn_lane, inbound_side), and for a radar or camera
-// whether the view takes in an intersection (intersection; a camera's row sends null for the seven radar ones), the watch log, which every five minutes says whether each camera and radar was working, and the setup history: a row for the
-// device, a row for each camera, and a row for each radar, sent when one opens or closes, with the model's fingerprint, the
-// versions, each camera's detection settings, the zones that are on, and masks (never a model's title or file name, or
-// a profile's key), and each radar's model, firmware, and settings (never its serial number)
+// whether the view takes in an intersection (intersection; a camera's row sends null for the seven radar ones), the
+// watch log, which every five minutes says whether each camera and radar was working, and the setup history: a row for the
+// device, a row for each camera, and a row for each radar, sent when one opens or closes, with the model's
+// fingerprint, the versions, each camera's detection settings, the zones that are on, and masks (never a model's
+// title or file name, or a profile's key), and each radar's model, firmware, and settings (never its serial number)
 export const SHARE_DATA_EXAMPLE = JSON.stringify(
   {
     event: {
@@ -162,16 +163,10 @@ export const SHARE_DATA_EXAMPLE = JSON.stringify(
   2,
 )
 
-// Share the exact location: the coordinates as the place stores them, nothing rounded
-export const EXACT_LOCATION_EXAMPLE = JSON.stringify(
-  { survey_id: '3f9a1c2e-si', lat: 45.52252, lon: -122.6912 },
-  null,
-  2,
-)
-
-// The public map: one point, rounded to about 100 m
+// The public map: one area, as the map would show it. The location the server receives has no example here: its
+// closed section, "What is sent", shows this device's own values.
 export const PUBLIC_MAP_EXAMPLE = JSON.stringify(
-  { survey_id: '3f9a1c2e-si', mode: 'rounded_point', lat: 45.523, lon: -122.691 },
+  { public_map: { places: { '3f9a1c2e-si': { mode: 'area', lat: 45.5225, lon: -122.6925, radius_m: 340 } } } },
   null,
   2,
 )

@@ -26,7 +26,11 @@ from tm_control.modules.location.coordinates import read_heading  # noqa: E402
 from tm_control.modules.location.zones import read_zone  # noqa: E402
 from tm_control.adapters.nodered import NodeRedError  # noqa: E402
 from tm_control.fake import FakeNodeRed  # noqa: E402
+from tm_control.modules.location.config import Deployment  # noqa: E402
 from tm_control.modules.location.places import Survey  # noqa: E402
+from tm_control.modules.sharing import sent as what_is_sent  # noqa: E402
+from tm_control.modules.sharing.consents import Consent, Level  # noqa: E402
+from tm_control.modules.sharing.follow import wanted_block  # noqa: E402
 from tm_control.modules.sharing.download import (  # noqa: E402
     APPROXIMATE_TABLE,
     EXACT_TABLE,
@@ -174,7 +178,7 @@ def test_database_copies_in_progress_count_against_free_space():
     by_name, _ = _download_nodes()
     func = by_name["copy database first?"]["func"]
     assert 'const copies = flow.get("databaseCopiesInProgress") || 0;' in func
-    assert "Math.max(copies * size - written, 0) + size + 256 * 1024 * 1024" in func
+    assert "Math.max(copies * size - written, 0) + size * (rebuilt ? 2 : 1) + 256 * 1024 * 1024" in func
     increment = func.index('flow.set("databaseCopiesInProgress", copies + 1);')
     assert func.index("throw new Error(") < increment < func.index("msg.countsAsCopy = true;") < func.index("mkdirSync(msg.snapshot")
 
@@ -222,6 +226,81 @@ def test_free_space_counts_an_earlier_copy_under_any_name(name):
                             input=json.dumps({"func": by_name["copy database first?"]["func"], "name": name}))
     assert result.returncode == 0, result.stderr
     assert result.stdout == "allowed"
+
+
+SPACE_RULE = textwrap.dedent(r"""
+    const vm = require("vm"), path = require("path");
+    const input = JSON.parse(require("fs").readFileSync(0, "utf8"));
+    const GB = 1024 ** 3, size = 3 * GB;
+    // input.written: how much of the earlier copies is on the disk, all under /db/snapshot/earlier
+    const files = { "/db/tmdb.sqlite": size, "/db/snapshot/earlier/tmdb.sqlite": input.written * GB };
+    const fs = {
+        existsSync: (p) => p === "/db/snapshot",
+        readdirSync: () => ["earlier"],
+        statSync: (p) => {
+            if (p === "/db/snapshot/earlier") return { mtimeMs: Date.now() };
+            if (p in files) return { size: files[p] };
+            throw new Error("ENOENT");
+        },
+        statfsSync: () => ({ bavail: (input.free * GB) / 4096, bsize: 4096 }),
+        mkdirSync: () => {},
+        rmSync: () => {},
+    };
+    const flowStore = { databaseCopiesInProgress: input.copies, copyRequests: input.requests };
+    const context = vm.createContext({
+        Date, Math, Object,
+        global: { get: (key) => ({ fs, path })[key] },
+        flow: { get: (key) => flowStore[key], set: (key, value) => { flowStore[key] = value; } },
+    });
+    let outcome = "allowed";
+    try {
+        new vm.Script("(function(msg, node) {" + input.func + "\n})").runInContext(context)(input.msg, {});
+    } catch (err) {
+        outcome = "refused";
+    }
+    process.stdout.write(outcome);
+""")
+
+ROUNDED = {"location": "approximate", "rounded_rows": True, "places": []}
+EMPTIED_ROWS = {"location": "approximate", "rounded_rows": False, "places": []}
+NO_LOCATION = {"location": "none", "rounded_rows": False, "places": []}
+
+
+def space_rule(free, msg, requests, copies=0, written=0):
+    by_name, _ = _download_nodes()
+    result = subprocess.run(["node", "-e", SPACE_RULE], capture_output=True, text=True, timeout=30,
+                            input=json.dumps({"func": by_name["copy database first?"]["func"], "free": free,
+                                              "msg": msg, "requests": requests, "copies": copies,
+                                              "written": written}))
+    assert result.returncode == 0, result.stderr
+    return result.stdout
+
+
+NEW = "/db/snapshot/new"
+
+
+@needs_node
+@pytest.mark.parametrize("request_, outcome", [
+    (None, "allowed"), (ROUNDED, "allowed"), (EMPTIED_ROWS, "refused"), (NO_LOCATION, "refused")],
+    ids=["plain", "rounded", "emptied", "none"])
+def test_a_copy_that_will_be_rebuilt_leaves_room_for_its_vacuum(request_, outcome):
+    """#423: "write locations into the copy" rebuilds a copy whose rows it empties with a VACUUM, which needs about
+    the copy's size again while it runs. A 3 GB database with 5 GB free: room for a copy and 256 MB, not for a
+    second copy's size as well."""
+    msg = {"snapshot": NEW} if request_ is None else {"snapshot": NEW, "copyKind": request_["location"]}
+    requests = {} if request_ is None else {NEW: request_}
+    assert space_rule(5, msg, requests) == outcome
+
+
+@needs_node
+def test_a_rebuilt_copy_still_waiting_leaves_room_for_its_vacuum():
+    """An earlier copy, fully written, will still be rebuilt: a plain download after it leaves room for that VACUUM,
+    and room for one VACUUM is enough, since the writer runs them one at a time."""
+    earlier = {"/db/snapshot/earlier": NO_LOCATION}
+    assert space_rule(5, {"snapshot": NEW}, earlier, copies=1, written=3) == "refused"
+    assert space_rule(6.5, {"snapshot": NEW}, earlier, copies=1, written=3) == "allowed"
+    both = {**earlier, NEW: NO_LOCATION}
+    assert space_rule(6.5, {"snapshot": NEW, "copyKind": "none"}, both, copies=1, written=3) == "allowed"
 
 
 @needs_node
@@ -1803,11 +1882,12 @@ def test_the_deployments_attribute_has_no_precision():
     assert "precision" not in top
 
 
-def render_deployments_template(rows):
+def render_deployments_template(rows, survey_id="s"):
     """What the template renders for these rows: Mustache's two forms the template uses, a section over a list and
-    a variable (a missing or null value is empty text, a number its digits)."""
+    a variable (a missing or null value is empty text, a number its digits). `survey_id` is the file's, None for
+    none."""
     template = {node["id"]: node for node in json.loads(FLOWS.read_text())}["9b0f7197fe82bbfa"]["template"]
-    template = template.replace("{{global.config.deployment.survey_id}}", "s")
+    template = template.replace("{{global.config.deployment.survey_id}}", survey_id or "")
 
     def section(match):
         return "".join(variables(match.group(1), row) for row in rows)
@@ -6127,9 +6207,21 @@ RATE_LIMIT = "21944450ecc08385"  # thingsboard: the rate limit after thingsboard
 PROTOCOL_SWITCH = "9b8c2bcc16a637fd"  # thingsboard: tb protocol?
 TB_CATCH = "695200d405f2d323"  # thingsboard: the tab's catch node
 CONFIG_LOADED = "2b50b0bfb900ff09"  # init-config: tm-internal: config loaded
-SHARING_OFF = {"target": None, "host": None, "exact_location": False, "public_map": "none", "notice_version": None}
-SHARING_ON = {"target": "maintainer", "host": "tb.example.invalid", "exact_location": True,
-              "public_map": "rounded_point", "notice_version": "2026-11"}
+SHARING_OFF = {"target": None, "host": None, "location": "none", "rounded_rows": False, "approximate_location": None,
+               "public_map": False, "public_places": {}, "notice_version": None}
+# The docs' example place, 45.52252, -122.69120 (GATE_PLACE), and its areas at each size: the square's fixed cases
+# (tm-control/backend/tests/fixtures/square_cases.json). Node-RED works none of them out; the control app writes them.
+DOCS_AREAS = {1: (45.523125, -122.690625, 85), 2: (45.52375, -122.69125, 170), 4: (45.5225, -122.6925, 340),
+              8: (45.52, -122.69, 680), 32: (45.535, -122.695, 2719)}
+AREA = {"survey_id": "3f9a1c2e-si", "lat": 45.5225, "lon": -122.6925, "radius_m": 340}  # size 4
+MAP_AREA_PLACE = {"mode": "area", "lat": 45.5225, "lon": -122.6925, "radius_m": 340}
+MAP_BLOCK_PLACE = {"mode": "block", "lat": 45.0025, "lon": -122.0025, "radius_m": 341}
+OTHER_SURVEY = "7c41d09b-si"
+SHARING_ON = {"target": "maintainer", "host": "tb.example.invalid", "location": "exact", "rounded_rows": True,
+              "approximate_location": None, "public_map": True,
+              "public_places": {"3f9a1c2e-si": MAP_AREA_PLACE, OTHER_SURVEY: MAP_BLOCK_PLACE}, "notice_version": "2026-12"}
+SHARING_AREA = {**SHARING_ON, "location": "approximate", "rounded_rows": True, "approximate_location": AREA,
+                "public_map": False, "public_places": {}}
 # The host rule, shared with tm-control: trim, lower-case, drop a leading http:// or https://, drop one trailing /.
 SHARING_HOST_CASES = [
     ("tb.example.invalid", "tb.example.invalid"),
@@ -6146,8 +6238,9 @@ SHARING_HOST_CASES = [
 ]
 GATE_PLACE = {"survey_id": "3f9a1c2e-si", "lat": 45.52252, "lon": -122.69120}
 GATE_THINGSBOARD = {"host": "tb.example.invalid", "url": "https://tb.example.invalid"}
-GATE_ADDED = {"consents", "exact_location", "public_map"}
-CONSENTS_OFF = {"share_data": True, "exact_location": False, "public_map": "none", "notice_version": None,
+GATE_ADDED = {"consents", "approximate_location", "exact_location", "public_map"}
+# what consents says for a server the block wasn't made for: the rows as stored, and nothing beside them
+CONSENTS_OFF = {"share_data": True, "location": "approximate", "public_map": False, "notice_version": None,
                 "target": None}
 UPLOAD_LISTS = FLOWS.parent / "upload-lists.json"
 EVENT_COLUMNS = [
@@ -6248,23 +6341,45 @@ GATE_ATTRIBUTES = {
 }
 
 
+# A block in the shape the control app wrote before the location choice (a development unit's)
+OLD_SHARING = {"target": "maintainer", "host": "tb.example.invalid", "exact_location": True,
+               "public_map": "rounded_point", "notice_version": "2026-11"}
+
+
 @needs_node
 @pytest.mark.parametrize("given, expected", [
     (MISSING, SHARING_OFF),
     ({**SHARING_ON, "host": "HTTPS://TB.Example.invalid/"}, SHARING_ON),
-    ({"exact_location": "true"}, SHARING_OFF),
+    (SHARING_AREA, SHARING_AREA),
+    ({"location": "approximate"}, {**SHARING_OFF, "location": "approximate"}),
+    ({"location": "Exact"}, SHARING_OFF),
+    ({"location": True}, SHARING_OFF),
+    ({"rounded_rows": "true"}, SHARING_OFF),
+    ({"rounded_rows": 1}, SHARING_OFF),
+    ({"public_map": "rounded_point"}, SHARING_OFF),
     ({"public_map": "block"}, SHARING_OFF),
+    ({"approximate_location": [AREA]}, SHARING_OFF),
+    ({"approximate_location": "3f9a1c2e-si"}, SHARING_OFF),
+    ({"approximate_location": {**AREA, "radius_m": 0}},
+     {**SHARING_OFF, "approximate_location": {**AREA, "radius_m": 0}}),
+    ({"public_places": [MAP_AREA_PLACE]}, SHARING_OFF),
+    ({"public_places": None}, SHARING_OFF),
+    ({"public_places": {"x": "y"}}, {**SHARING_OFF, "public_places": {"x": "y"}}),
+    (OLD_SHARING, {**SHARING_OFF, "target": "maintainer", "host": "tb.example.invalid", "notice_version": "2026-11"}),
     (["maintainer"], SHARING_OFF),
     (None, SHARING_OFF),
     ({"target": "own"}, {**SHARING_OFF, "target": "own"}),
     ({"target": "everyone"}, SHARING_OFF),
     ({"notice_version": 3}, SHARING_OFF),
 ] + [({"host": given}, {**SHARING_OFF, "host": expected}) for given, expected in SHARING_HOST_CASES],
-    ids=["missing", "all-on", "exact-location-string", "public-map-block", "list", "empty", "target-own",
-         "target-unknown", "notice-version-number"] + [f"host-{index}" for index in range(len(SHARING_HOST_CASES))])
+    ids=["missing", "all-on", "area", "approximate", "location-capitalised", "location-bool", "rounded-rows-string",
+         "rounded-rows-number", "public-map-old-value", "public-map-block", "area-a-list", "area-text",
+         "area-shape-left-to-the-gate", "places-a-list", "places-empty", "places-left-to-the-gate", "old-shape",
+         "list", "empty", "target-own", "target-unknown", "notice-version-number"]
+    + [f"host-{index}" for index in range(len(SHARING_HOST_CASES))])
 def test_init_config_defaults_sharing(given, expected):
-    """sharing: always has all five keys; anything that isn't one of a key's values is that key's off value, and a
-    missing block logs nothing."""
+    """sharing: always has all eight keys; anything that isn't one of a key's values is that key's coarser value (an
+    area or the places only by type: the gate checks their shape), and a missing block logs nothing."""
     config = new_device_config()
     config.pop("sharing", None)
     if given is not MISSING:
@@ -6462,10 +6577,43 @@ def test_gate_re_rounds_the_deployments_attribute(given, expected):
     assert sent["deploymentTopLevel"] == rows["deploymentTopLevel"]
 
 
+def deployments_telemetry(**kwargs):
+    """The two lists of deployment rows the gate sends of GATE_TELEMETRY's, with this config."""
+    payload = {"ts": TS, "values": {"deployments": GATE_TELEMETRY["deployments"]}}
+    out, _ = gate({"type": "telemetry", "payload": payload}, **kwargs)
+    return out["payload"]["values"]["deployments"]
+
+
+def assert_rows_emptied(attribute, telemetry):
+    """The attribute's rows (text) have lat and lon ''; the telemetry's rows (numbers) have lat, lon, and
+    location_precision null; every other field is as it was."""
+    stored = GATE_ATTRIBUTES["deployments"]
+    assert attribute["deployments"]["picam_h265"] == {**stored["picam_h265"], "lat": "", "lon": ""}
+    assert attribute["deployments"]["deploymentTopLevel"] == stored["deploymentTopLevel"]
+    for key, rows in GATE_TELEMETRY["deployments"].items():
+        assert telemetry[key] == [{**row, "lat": None, "lon": None, "location_precision": None} for row in rows], key
+
+
+def assert_rows_as_stored(attribute, telemetry):
+    assert attribute["deployments"] == GATE_ATTRIBUTES["deployments"]
+    assert telemetry == GATE_TELEMETRY["deployments"]
+
+
+def area_of(size, survey_id="3f9a1c2e-si"):
+    lat, lon, radius_m = DOCS_AREAS[size]
+    return {"survey_id": survey_id, "lat": lat, "lon": lon, "radius_m": radius_m}
+
+
+def warnings_of(logged):
+    return [text for level, text, _ in logged if level == "warn"]
+
+
 @needs_node
-def test_gate_adds_the_three_attributes_to_the_deployments_attribute():
+def test_gate_adds_the_attributes_to_the_deployments_attribute():
     sent = deployments_attribute()
+    assert set(sent) == {"deployments"} | GATE_ADDED
     assert sent["consents"] == CONSENTS_OFF
+    assert sent["approximate_location"] == {}
     assert sent["exact_location"] == {}
     assert sent["public_map"] == {}
     for key in GATE_ATTRIBUTES:
@@ -6473,19 +6621,247 @@ def test_gate_adds_the_three_attributes_to_the_deployments_attribute():
             assert set(attributes({key: GATE_ATTRIBUTES[key]})) == {key}
 
 
+# What the Sharing page shows as sent is what the gate sends: the same block, through "init config defaults", and the
+# same rows, as the template renders them, through the gate, against sent.preview (the control app's answer).
+SENT_CHOICES = [Level("none", None), *(Level("approximate", size) for size in (1, 2, 4, 8, 32)),
+                Level("exact", None)]
+# The open rows of the place in use: (sensorName, lat, lon, location_precision). Each holds no more digits than its
+# precision, as stored rows do (the deployment engine stores both together, and migration 0002 rounded the older rows):
+# so the gate's two-place re-round of the attribute's rows, which carry no precision, and the preview's smaller of the
+# row's precision and two coincide.
+SENT_DATABASES = {
+    "stored": [("picam", 45.52, -122.69, 2)],
+    "no-location": [("picam", None, None, None)],
+    "one-place": [("picam", 45.5, -122.7, 1)],
+    "no-sensor": [],
+}
+SENT_PLACES = {
+    "docs-point": Deployment(survey_id="3f9a1c2e-si", lat=45.52252, lon=-122.6912, survey_id_invalid=False,
+                             coordinates_invalid=False, timezone=None),
+    "no-location": Deployment(survey_id="3f9a1c2e-si", lat=None, lon=None, survey_id_invalid=False,
+                              coordinates_invalid=False, timezone=None),
+    "no-survey": Deployment(survey_id=None, lat=45.52252, lon=-122.6912, survey_id_invalid=False,
+                            coordinates_invalid=False, timezone=None),
+}
+SENT_SHARE = Consent(consent="share_data", granted=True, notice_version="2026-12", at="", user_id=None, note=None)
+
+
+def sent_by_the_gate(place, level, rows):
+    """The gate's deployments attribute for the block `level` asks for, kept to what the preview answers: each sensor's
+    lat and lon (text to a number, '' to None), deploymentTopLevel, and the area and the exact point when they aren't {}.
+    The upload goes over https, as the preview takes it to."""
+    block = wanted_block("maintainer", "tb.example.invalid", SENT_SHARE, level, place, False)
+    config = new_device_config()
+    config["sharing"] = block.model_dump()
+    config["thingsboard"] = {"enabled": True, "host": "tb.example.invalid", "protocol": "https"}
+    config["deployment"] = {"survey_id": place.survey_id, "lat": place.lat, "lon": place.lon}
+    [step] = run_functions([(node_by_id(INIT_DEFAULTS), {"payload": config})],
+                           env={"TM_THINGSBOARD_ACCESS_TOKEN": "tb-placeholder-0001"})["results"]
+    loaded = step["result"]["payload"]
+    assert loaded["thingsboard"]["enabled"] is True
+    assert loaded["thingsboard"]["url"] == "https://tb.example.invalid"
+    # the rows as the deployment engine hands them to the template: the precision is not among them
+    current = [{"sensorName": name, "sensorType": "cameras", "lat": lat, "lon": lon, "heading_deg": 0, "id": f"{name}-d"}
+               for name, lat, lon, _ in rows]
+    rendered = render_deployments_template(current, place.survey_id)
+    sent = attributes({"deployments": rendered}, sharing=loaded["sharing"], thingsboard=loaded["thingsboard"],
+                      deployment=loaded["deployment"])
+
+    def number(text):
+        return None if text in ("", None) else float(text)
+
+    kept = {name: {"lat": number(row["lat"]), "lon": number(row["lon"])}
+            for name, row in sent["deployments"].items() if name != "deploymentTopLevel"}
+    kept["deploymentTopLevel"] = sent["deployments"]["deploymentTopLevel"]
+    answer = {"deployments": kept}
+    for key in ("approximate_location", "exact_location"):
+        if sent[key] != {}:
+            answer[key] = sent[key]
+    return answer
+
+
+def shown_as_sent(place, level, rows):
+    return what_is_sent.preview(
+        place, level,
+        [{"sensorName": name, "lat": lat, "lon": lon, "location_precision": precision, "entryEndDateTime": None}
+         for name, lat, lon, precision in rows],
+    ).payload
+
+
 @needs_node
-def test_gate_sends_the_exact_location_with_consent_a_matching_host_and_https():
-    sent = deployments_attribute(sharing=SHARING_ON)
-    assert sent["consents"] == {"share_data": True, "exact_location": True, "public_map": "rounded_point",
+@pytest.mark.parametrize("level", SENT_CHOICES, ids=lambda level: f"{level.location}-{level.size}")
+@pytest.mark.parametrize("database", SENT_DATABASES)
+@pytest.mark.parametrize("place", SENT_PLACES)
+def test_what_is_sent_is_what_the_gate_sends(place, database, level):
+    rows = SENT_DATABASES[database]
+    assert shown_as_sent(SENT_PLACES[place], level, rows) == sent_by_the_gate(SENT_PLACES[place], level, rows)
+
+
+SHARING_NONE = {**SHARING_ON, "location": "none", "rounded_rows": False, "public_map": False, "public_places": {}}
+
+
+@needs_node
+@pytest.mark.parametrize("sharing", [
+    SHARING_NONE,
+    {**SHARING_AREA, "rounded_rows": False, "approximate_location": area_of(32)},
+], ids=["none", "size-32"])
+def test_gate_empties_the_rows_when_the_choice_says_so(sharing):
+    """No location and size 32 send no rounded location: each row's own types say how it is emptied."""
+    assert_rows_emptied(deployments_attribute(sharing=sharing), deployments_telemetry(sharing=sharing))
+
+
+@needs_node
+def test_gate_empties_the_rows_for_no_location_whatever_rounded_rows_says():
+    """A hand edit that pairs `location: none` with `rounded_rows: true` sends no coordinates: No location empties the
+    rows whatever `rounded_rows` says. Every other field goes as it was, and nothing goes beside the rows."""
+    config = new_device_config()
+    config["sharing"] = {**SHARING_NONE, "rounded_rows": True}
+    [step] = run_functions([(node_by_id(INIT_DEFAULTS), {"payload": config})])["results"]
+    sharing = step["result"]["payload"]["sharing"]
+    assert (sharing["location"], sharing["rounded_rows"]) == ("none", True)
+    sent = deployments_attribute(sharing=sharing)
+    assert_rows_emptied(sent, deployments_telemetry(sharing=sharing))
+    assert sent["consents"]["location"] == "none"
+    assert (sent["approximate_location"], sent["exact_location"], sent["public_map"]) == ({}, {}, {})
+
+
+@needs_node
+@pytest.mark.parametrize("sharing", [
+    *[{**SHARING_AREA, "approximate_location": area_of(size)} for size in (1, 2, 4, 8)],
+    SHARING_ON,
+], ids=["size-1", "size-2", "size-4", "size-8", "exact"])
+def test_gate_sends_the_rows_as_stored_for_the_finer_choices(sharing):
+    assert_rows_as_stored(deployments_attribute(sharing=sharing), deployments_telemetry(sharing=sharing))
+
+
+@needs_node
+def test_gate_sends_the_rows_as_stored_without_a_block():
+    """A unit with no sharing: block (init config defaults gives it no host) sends what it sent before the choice."""
+    sent = deployments_attribute(sharing=SHARING_OFF)
+    assert_rows_as_stored(sent, deployments_telemetry(sharing=SHARING_OFF))
+    assert sent["consents"] == CONSENTS_OFF
+    assert (sent["approximate_location"], sent["exact_location"], sent["public_map"]) == ({}, {}, {})
+
+
+@needs_node
+def test_gate_sends_the_rows_as_stored_with_a_block_for_another_server():
+    sharing = {**SHARING_NONE, "host": "other.example.invalid"}
+    sent = deployments_attribute(sharing=sharing)
+    assert_rows_as_stored(sent, deployments_telemetry(sharing=sharing))
+    assert sent["consents"] == CONSENTS_OFF
+    assert (sent["approximate_location"], sent["exact_location"], sent["public_map"]) == ({}, {}, {})
+
+
+@needs_node
+def test_gate_empties_the_rows_of_an_old_block_made_for_this_server():
+    """Review Focus 1: new flows meet the old block (exact_location: true, no location, no rounded_rows). Nothing
+    exact goes, and the rows go out emptied until the control app rewrites the block."""
+    config = new_device_config()
+    config["sharing"] = OLD_SHARING
+    [step] = run_functions([(node_by_id(INIT_DEFAULTS), {"payload": config})])["results"]
+    sharing = step["result"]["payload"]["sharing"]
+    sent = deployments_attribute(sharing=sharing)
+    assert_rows_emptied(sent, deployments_telemetry(sharing=sharing))
+    assert sent["consents"] == {"share_data": True, "location": "none", "public_map": False,
                                 "notice_version": "2026-11", "target": "maintainer"}
+    assert (sent["approximate_location"], sent["exact_location"], sent["public_map"]) == ({}, {}, {})
+
+
+@needs_node
+@pytest.mark.parametrize("value", [MISSING, "true", 1], ids=["missing", "string", "number"])
+def test_gate_empties_the_rows_when_rounded_rows_is_missing_or_not_true(value):
+    sharing = {key: item for key, item in SHARING_AREA.items() if key != "rounded_rows"}
+    if value is not MISSING:
+        sharing["rounded_rows"] = value
+    assert_rows_emptied(deployments_attribute(sharing=sharing), deployments_telemetry(sharing=sharing))
+
+
+@needs_node
+def test_gate_sends_the_area_as_given():
+    sent, logged = gate({"type": "attributes", "payload": {"deployments": GATE_ATTRIBUTES["deployments"]}},
+                        sharing=SHARING_AREA)
+    assert sent["payload"]["approximate_location"] == AREA
+    assert sent["payload"]["consents"]["location"] == "approximate"
+    assert sent["payload"]["exact_location"] == {}
+    assert logged == []
+    # only the four keys go, a whole number written as 340.0 among them (YAML's float is JS's 340)
+    sent = deployments_attribute(sharing={**SHARING_AREA, "approximate_location": {**AREA, "note": "x"}})
+    assert sent["approximate_location"] == AREA
+
+
+@needs_node
+@pytest.mark.parametrize("area", [
+    {**AREA, "radius_m": 0},
+    {**AREA, "radius_m": 5001},
+    {**AREA, "radius_m": 1.5},
+    {**AREA, "radius_m": "340"},
+    {**AREA, "radius_m": True},
+    {**AREA, "lat": 91},
+    {**AREA, "lon": -181},
+    {**AREA, "lon": "-122.6925"},
+    {**AREA, "survey_id": "3F9A1C2E-si"},
+    {**AREA, "survey_id": "3f9a1c2e"},
+    {key: value for key, value in AREA.items() if key != "lat"},
+    [AREA],
+    "3f9a1c2e-si",
+], ids=["radius-0", "radius-5001", "radius-fraction", "radius-text", "radius-bool", "lat-91", "lon-181", "lon-text",
+        "survey-upper-case", "survey-other-form", "no-lat", "a-list", "text"])
+def test_gate_leaves_out_an_area_it_cannot_trust(area):
+    sent, logged = gate({"type": "attributes", "payload": {"deployments": GATE_ATTRIBUTES["deployments"]}},
+                        sharing={**SHARING_AREA, "approximate_location": area})
+    assert sent["payload"]["approximate_location"] == {}
+    [warning] = warnings_of(logged)
+    assert "approximate location" in warning
+    for value in ("45.5225", "122.6925", "340", "3f9a1c2e", "3F9A1C2E", "tb.example.invalid"):
+        assert value not in json.dumps(logged)
+
+
+@needs_node
+def test_gate_leaves_out_an_area_for_another_survey():
+    """Review Focus 2: an area that names another place than the file's never goes beside this place's rows."""
+    sent, logged = gate({"type": "attributes", "payload": {"deployments": GATE_ATTRIBUTES["deployments"]}},
+                        sharing={**SHARING_AREA, "approximate_location": {**AREA, "survey_id": OTHER_SURVEY}})
+    assert sent["payload"]["approximate_location"] == {}
+    [warning] = warnings_of(logged)
+    assert OTHER_SURVEY not in warning and "3f9a1c2e-si" not in warning and "340" not in warning
+    sent = deployments_attribute(sharing=SHARING_AREA, deployment={**GATE_PLACE, "survey_id": None})
+    assert sent["approximate_location"] == {}
+
+
+@needs_node
+@pytest.mark.parametrize("location", ["none", "exact"])
+def test_gate_sends_no_area_unless_the_location_is_approximate(location):
+    sent = deployments_attribute(sharing={**SHARING_AREA, "location": location})
+    assert sent["approximate_location"] == {}
+    assert sent["consents"]["location"] == location
+
+
+@needs_node
+def test_gate_sends_no_area_and_no_warning_when_the_block_has_none():
+    """The place in use has no location: the control app writes no area, which is no fault."""
+    for empty in (None, {}):
+        sent, logged = gate({"type": "attributes", "payload": {"deployments": GATE_ATTRIBUTES["deployments"]}},
+                            sharing={**SHARING_AREA, "approximate_location": empty})
+        assert sent["payload"]["approximate_location"] == {} and logged == []
+
+
+@needs_node
+def test_gate_sends_the_exact_location_only_for_the_exact_choice():
+    sent = deployments_attribute(sharing=SHARING_ON)
+    assert sent["consents"] == {"share_data": True, "location": "exact", "public_map": True,
+                                "notice_version": "2026-12", "target": "maintainer"}
     assert sent["exact_location"] == {"survey_id": "3f9a1c2e-si", "lat": 45.52252, "lon": -122.6912}
+    assert sent["approximate_location"] == {}
     sent = deployments_attribute(sharing=SHARING_ON,
                                  thingsboard={**GATE_THINGSBOARD, "url": "http://tb.example.invalid"})
     assert sent["exact_location"] == {}
-    assert sent["consents"]["exact_location"] is True
+    assert sent["consents"]["location"] == "exact"
     sent = deployments_attribute(sharing=SHARING_ON,
                                  thingsboard={**GATE_THINGSBOARD, "url": "HTTPS://tb.example.invalid"})
     assert sent["exact_location"] == {"survey_id": "3f9a1c2e-si", "lat": 45.52252, "lon": -122.6912}
+    for location in ("approximate", "none", "Exact"):
+        sent = deployments_attribute(sharing={**SHARING_ON, "location": location})
+        assert sent["exact_location"] == {}, location
 
 
 @needs_node
@@ -6494,11 +6870,11 @@ def test_gate_sends_no_exact_location_to_a_host_the_choice_was_not_made_for():
                                                                   "url": "https://other.example.invalid"})
     assert sent["exact_location"] == {}
     assert sent["public_map"] == {}
-    assert sent["consents"]["exact_location"] is False
-    assert sent["consents"]["public_map"] == "none"
+    assert sent["consents"]["location"] == "approximate"
+    assert sent["consents"]["public_map"] is False
     sent = deployments_attribute(sharing={**SHARING_ON, "host": None},
                                  thingsboard={"url": "https://tb.example.invalid"})
-    assert (sent["consents"]["exact_location"], sent["exact_location"]) == (False, {})
+    assert (sent["consents"]["location"], sent["exact_location"]) == ("approximate", {})
 
 
 @needs_node
@@ -6511,15 +6887,13 @@ def test_gate_names_no_target_or_notice_for_a_server_the_choice_was_not_made_for
     """The consents attribute describes the server it is sent to: the block's target and notice version go only to
     the host the block was made for."""
     sent = deployments_attribute(sharing=sharing, thingsboard=thingsboard)
-    assert sent["consents"] == {"share_data": True, "exact_location": False, "public_map": "none",
-                                "notice_version": None, "target": None}
+    assert sent["consents"] == CONSENTS_OFF
 
 
 @needs_node
 def test_gate_names_the_target_and_notice_for_the_server_the_choice_was_made_for():
-    sent = deployments_attribute(sharing={**SHARING_ON, "target": "own", "exact_location": False,
-                                          "public_map": "none"})
-    assert (sent["consents"]["target"], sent["consents"]["notice_version"]) == ("own", "2026-11")
+    sent = deployments_attribute(sharing={**SHARING_NONE, "target": "own"})
+    assert (sent["consents"]["target"], sent["consents"]["notice_version"]) == ("own", "2026-12")
 
 
 @needs_node
@@ -6528,13 +6902,13 @@ def test_gate_names_the_target_and_notice_for_the_server_the_choice_was_made_for
 def test_gate_compares_hosts_by_the_shared_rule(given, expected):
     """thingsboard.host is normalised by the same rule as sharing.host before the two are compared."""
     sent = deployments_attribute(sharing=SHARING_ON, thingsboard={"host": given, "url": "https://tb.example.invalid"})
-    assert sent["consents"]["exact_location"] is (expected == "tb.example.invalid")
+    assert sent["consents"]["location"] == ("exact" if expected == "tb.example.invalid" else "approximate")
 
 
 @needs_node
 def test_gate_exact_location_needs_a_point_and_reads_quoted_numbers():
     sent = deployments_attribute(sharing=SHARING_ON, deployment={**GATE_PLACE, "lat": ""})
-    assert sent["exact_location"] == {} and sent["public_map"] == {}
+    assert sent["exact_location"] == {}
     sent = deployments_attribute(sharing=SHARING_ON, deployment={**GATE_PLACE, "lat": "45.522520", "lon": "-122.69120"})
     assert sent["exact_location"] == {"survey_id": "3f9a1c2e-si", "lat": 45.52252, "lon": -122.6912}
     sent = deployments_attribute(sharing=SHARING_ON, deployment={**GATE_PLACE, "survey_id": None})
@@ -6542,17 +6916,101 @@ def test_gate_exact_location_needs_a_point_and_reads_quoted_numbers():
 
 
 @needs_node
-def test_gate_public_map_is_a_rounded_point_for_the_maintainer_target_only():
-    sent = deployments_attribute(sharing=SHARING_ON)
-    assert sent["public_map"] == {"survey_id": "3f9a1c2e-si", "mode": "rounded_point", "lat": 45.523, "lon": -122.691}
-    sent = deployments_attribute(sharing={**SHARING_ON, "target": "own"})
-    assert sent["public_map"] == {}
-    sent = deployments_attribute(sharing={**SHARING_ON, "public_map": "none"})
-    assert sent["public_map"] == {} and sent["consents"]["public_map"] == "none"
+def test_gate_public_map_lists_the_places():
+    def public_map(sharing, thingsboard=None):
+        out, logged = gate({"type": "attributes", "payload": {"deployments": GATE_ATTRIBUTES["deployments"]}},
+                           sharing=sharing, thingsboard=thingsboard)
+        return out["payload"], warnings_of(logged)
+
+    both = {"places": {"3f9a1c2e-si": MAP_AREA_PLACE, OTHER_SURVEY: MAP_BLOCK_PLACE}}
+    area_only = {"places": {"3f9a1c2e-si": MAP_AREA_PLACE}}
+    sent, warnings = public_map(SHARING_ON)
+    assert (sent["public_map"], sent["consents"]["public_map"], warnings) == (both, True, [])
+    # an own target sends the places as the maintainer's does
+    assert public_map({**SHARING_ON, "target": "own"})[0]["public_map"] == both
+    # a block goes only with the exact location over https
+    for sharing, thingsboard in [({**SHARING_ON, "location": "approximate"}, None),
+                                 ({**SHARING_ON, "location": "none"}, None),
+                                 (SHARING_ON, {**GATE_THINGSBOARD, "url": "http://tb.example.invalid"})]:
+        sent, warnings = public_map(sharing, thingsboard)
+        assert sent["public_map"] == area_only
+        [warning] = warnings
+        assert "block" in warning and OTHER_SURVEY not in warning and "45.0025" not in warning
+    sent, warnings = public_map({**SHARING_ON, "public_map": False})
+    assert (sent["public_map"], sent["consents"]["public_map"], warnings) == ({}, False, [])
+    sent, warnings = public_map({**SHARING_ON, "public_map": "true"})
+    assert (sent["public_map"], sent["consents"]["public_map"]) == ({}, False)
+    sent, warnings = public_map({**SHARING_ON, "public_places": {}})
+    assert (sent["public_map"], warnings) == ({"places": {}}, [])
+    # only the four keys of a place go
+    sent, _ = public_map({**SHARING_ON, "public_places": {"3f9a1c2e-si": {**MAP_AREA_PLACE, "note": "x"}}})
+    assert sent["public_map"] == area_only
 
 
 @needs_node
-@pytest.mark.parametrize("given, expected", [("2026-11", "2026-11"), ("", None), (3, None), (None, None)])
+@pytest.mark.parametrize("places", [
+    {"3f9a1c2e-si": {**MAP_AREA_PLACE, "mode": "point"}},
+    {"3f9a1c2e-si": {**MAP_AREA_PLACE, "mode": None}},
+    {"not-a-survey": MAP_AREA_PLACE},
+    {"3f9a1c2e-si": {**MAP_AREA_PLACE, "radius_m": 0}},
+    {"3f9a1c2e-si": {**MAP_AREA_PLACE, "lat": 91}},
+    {"3f9a1c2e-si": {**MAP_AREA_PLACE, "lon": "-122.6925"}},
+    {"3f9a1c2e-si": [MAP_AREA_PLACE]},
+    [MAP_AREA_PLACE],
+], ids=["mode-point", "no-mode", "key-not-a-survey", "radius-0", "lat-91", "lon-text", "place-a-list",
+        "places-a-list"])
+def test_gate_leaves_out_a_public_place_it_cannot_trust(places):
+    out, logged = gate({"type": "attributes", "payload": {"deployments": GATE_ATTRIBUTES["deployments"]}},
+                       sharing={**SHARING_ON, "public_places": places})
+    assert out["payload"]["public_map"] == {"places": {}}
+    [warning] = warnings_of(logged)
+    for value in ("45.5225", "122.6925", "340", "3f9a1c2e", "not-a-survey"):
+        assert value not in warning
+
+
+@needs_node
+def test_gate_never_turns_a_block_into_an_area():
+    for location in ("approximate", "none"):
+        sharing = {**SHARING_ON, "location": location, "approximate_location": None}
+        sent = deployments_attribute(sharing=sharing)
+        assert OTHER_SURVEY not in sent["public_map"]["places"]
+        assert OTHER_SURVEY not in json.dumps(sent)
+        assert sent["approximate_location"] == {}
+
+
+@needs_node
+def test_gate_judges_a_waiting_message_by_the_config_it_is_sent_under():
+    """Review Focus 5: a message that waited in the rate limit while the choice was made No location leaves emptied."""
+    msg = {"type": "attributes", "payload": {"deployments": GATE_ATTRIBUTES["deployments"]}}
+    telemetry = {"type": "telemetry", "payload": {"ts": TS, "values": {"deployments": GATE_TELEMETRY["deployments"]}}}
+    config = {"sharing": SHARING_AREA, "thingsboard": {"enabled": True, **GATE_THINGSBOARD}, "deployment": GATE_PLACE}
+    change = {"id": "change-the-config", "func": "global.set('config', msg.config); return null;"}
+    run = run_functions([(gate_node(), msg), (gate_node(), telemetry),
+                         (change, {"config": {**config, "sharing": SHARING_NONE}}),
+                         (gate_node(), msg), (gate_node(), telemetry)],
+                        context={"config": config, "tm_warned": {}, "upload_lists": upload_lists()})
+    before, before_telemetry, changed, after, after_telemetry = [step["result"] for step in run["results"]]
+    assert changed is None
+    before, before_telemetry = before["payload"], before_telemetry["payload"]
+    after, after_telemetry = after["payload"], after_telemetry["payload"]
+    assert_rows_as_stored(before, before_telemetry["values"]["deployments"])
+    assert before["approximate_location"] == AREA
+    assert_rows_emptied(after, after_telemetry["values"]["deployments"])
+    assert after["approximate_location"] == {} and after["consents"]["location"] == "none"
+
+
+def test_the_gate_holds_no_rule_for_the_square():
+    """Node-RED does no geometry: the control app works out every area, and the gate passes it on."""
+    flows = json.loads(FLOWS.read_text())
+    for node_id in ("ae3349867027d005", INIT_DEFAULTS):
+        func = node_by_id(node_id)["func"]
+        for word in ("1250", "0.00125", "111320", "111_320", "Math.cos"):
+            assert word not in func, (node_id, word)
+    assert named(flows, "upload gate")["id"] == "ae3349867027d005"
+
+
+@needs_node
+@pytest.mark.parametrize("given, expected", [("2026-12", "2026-12"), ("", None), (3, None), (None, None)])
 def test_gate_reads_notice_version_as_init_config_defaults_does(given, expected):
     sent = deployments_attribute(sharing={**SHARING_ON, "notice_version": given})
     assert sent["consents"]["notice_version"] == expected
@@ -9162,6 +9620,50 @@ def test_an_emptied_copy_holds_no_coordinate_in_its_bytes(tmp_path, kind):
     assert query(copy, "SELECT COUNT(*) FROM deployment WHERE survey_id = '3f9a1c2e-si'") == [(300,)]
 
 
+def unused_space(data, page):
+    """Where a b-tree page's unused space is in the file: between its cell pointer array and its cell content
+    area, read from the page header (the file format's section 1.6). Returns the page's type and the span."""
+    size = int.from_bytes(data[16:18], "big") or 65536
+    start = (page - 1) * size
+    header = start + (100 if page == 1 else 0)
+    kind = data[header]
+    cells = int.from_bytes(data[header + 3:header + 5], "big")
+    content = int.from_bytes(data[header + 5:header + 7], "big") or 65536
+    pointers = header + (12 if kind in (0x02, 0x05) else 8) + 2 * cells
+    return kind, pointers, start + content
+
+
+@needs_node_sqlite
+@pytest.mark.parametrize("kind", sorted(REQUESTS))
+def test_an_emptied_copy_keeps_nothing_from_a_pages_unused_space(tmp_path, kind):
+    """#423: some SQLite versions (3.52.0, which made the device's copy, and 3.53.1) leave earlier row bytes in an
+    interior page's unused space when VACUUM INTO splits a page, where secure_delete never reaches. The coordinates
+    are put there by hand, so the SQLite that runs the tests can't hide the leftovers. An exact or approximate copy
+    keeps its rows' locations on purpose, and nothing more is asked of it here."""
+    import struct
+    files = make_copy_files(tmp_path, STORED_ROWS)
+    file = files["snapshot"] / "tmdb.sqlite"
+    [(root,)] = query(file, "SELECT rootpage FROM sqlite_master WHERE name = 'deployment'")
+    data = bytearray(file.read_bytes())
+    page_type, gap, content = unused_space(data, root)
+    assert page_type == 0x05 and content - gap >= 32  # an interior table page with room for both doubles
+    lat, lon = struct.pack(">d", 45.52), struct.pack(">d", -122.69)
+    data[gap + 8:gap + 24] = lat + lon
+    file.write_bytes(bytes(data))
+    assert query(file, "PRAGMA integrity_check") == [("ok",)]
+    step, _ = run_writer(files, REQUESTS[kind])
+    assert step["logged"] == []
+    [copy] = list(files["snapshot"].iterdir())
+    after = copy.read_bytes()
+    assert query(copy, "PRAGMA integrity_check") == [("ok",)]
+    assert query(copy, "SELECT COUNT(*) FROM deployment WHERE survey_id = '3f9a1c2e-si'") == [(300,)]
+    if kind in EMPTIED:
+        assert (after.count(lat), after.count(lon)) == (0, 0)
+        assert query(copy, "SELECT COUNT(*) FROM deployment WHERE lat IS NOT NULL OR lon IS NOT NULL") == [(0,)]
+    else:
+        assert query(copy, "SELECT DISTINCT lat, lon FROM deployment") == [(45.52, -122.69)]
+
+
 def test_the_writer_turns_secure_delete_on_before_it_empties_rows():
     """Decision 9: SQLite zeroes what it frees only with secure_delete on, and the setting must be on before the
     transaction that empties the rows."""
@@ -9171,6 +9673,50 @@ def test_the_writer_turns_secure_delete_on_before_it_empties_rows():
     empty = code.index("UPDATE deployment SET lat = NULL, lon = NULL, location_precision = NULL")
     assert secure < begin < empty < code.index('db.exec("COMMIT")')
     assert code.count("BEGIN IMMEDIATE") == 1 and code.count("secure_delete") == 1
+
+
+REBUILT = "tmdb-rebuilt.sqlite"
+
+
+def test_the_writer_rebuilds_an_emptied_copy_into_a_second_file():
+    """#423: after the transaction, an emptied copy is written again with VACUUM INTO a second file in its snapshot
+    folder, the path a bound parameter; then the connection closes, the first file is removed, and the second is
+    renamed for its kind. VACUUM INTO puts no copy of the data in a journal or a temporary file, so the rebuild needs
+    one more copy's size of room, on the copy's own disk. An in-place VACUUM needs two: Node 24's node:sqlite, Node-RED's, has
+    SQLite's defensive flag on, which ignores PRAGMA journal_mode = OFF."""
+    code = writer_node()["func"]
+    commit = code.index('db.exec("COMMIT")')
+    rebuild = code.index('db.prepare("VACUUM INTO ?").run(rebuilt)')
+    close = code.index("db.close()")
+    assert commit < code.index("if (emptyRows) {", commit) < rebuild < close
+    assert close < code.index("fs.rmSync(file)") < code.index("fs.renameSync(rebuilt, ")
+    assert f'path.join(msg.snapshot, "{REBUILT}")' in code
+    statements = "\n".join(line for line in code.split("\n") if not line.lstrip().startswith("//"))
+    assert statements.count("VACUUM") == 1 and "journal_mode" not in statements
+
+
+@needs_node_sqlite
+@pytest.mark.parametrize("kind", sorted(REQUESTS))
+def test_a_failed_rebuild_goes_to_the_catch_and_leaves_no_copy_for_tar(copy_files, kind):
+    """VACUUM INTO refuses a file that is already there and not empty. For an emptied copy the error goes to "catch
+    database copy" (which removes the folder) with no coordinate in it, and no file is renamed for tar. The other
+    kinds are never rebuilt, so the same file changes nothing for them."""
+    files = copy_files
+    (files["snapshot"] / REBUILT).write_bytes(b"not empty")
+    step, flow = run_writer(files, REQUESTS[kind])
+    names = sorted(path.name for path in files["snapshot"].iterdir())
+    if kind in EMPTIED:
+        assert step["result"] is None
+        [(level, text, with_msg)] = step["logged"]
+        assert (level, with_msg) == ("error", True)
+        for value in ("45.52", "45.5", "122.69", "122.7", "45.53", "2719"):
+            assert value not in json.dumps(step)
+        assert names == [REBUILT, "tmdb.sqlite"]
+    else:
+        assert step["logged"] == [] and step["result"]["copyKind"] == kind
+        assert names == sorted([REBUILT, COPY_NAMES[kind]])
+        assert (files["snapshot"] / REBUILT).read_bytes() == b"not empty"
+    assert flow["copyRequests"] == {}
 
 
 @needs_node_sqlite

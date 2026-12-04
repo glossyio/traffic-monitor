@@ -19,6 +19,7 @@ from ruamel.yaml import YAML
 from tm_control.adapters.nodered import NodeRedError
 from tm_control.core.auth import Users
 from tm_control.core.secrets import THINGSBOARD_ACCESS_TOKEN
+from tm_control.modules.location import square
 from tm_control.modules.sharing import follow
 from tm_control.modules.sharing.consents import MAINTAINER, OWN_SERVER, Consents
 
@@ -69,7 +70,7 @@ def body(client, **changes) -> dict:
     """A valid save for the maintainer's server with the upload on, changed by `changes`."""
     base = {
         "target": "maintainer", "host": None, "protocol": "https", "port": None, "enabled": True,
-        "exact_location": False, "public_map": "none", "notice_version": notice(client),
+        "location": "approximate", "size": 8, "public_map": False, "notice_version": notice(client),
     }
     return {**base, **changes}
 
@@ -89,6 +90,27 @@ def rows(client) -> list[tuple]:
     try:
         return [tuple(row) for row in con.execute(
             "SELECT target, consent, granted, notice_version, user_id, note FROM sharing_consents ORDER BY id"
+        )]
+    finally:
+        con.close()
+
+
+def levels(client) -> list[tuple]:
+    """The `location` rows, as (level, size, granted), oldest first."""
+    con = client.app.state.state.connect()
+    try:
+        return [tuple(row) for row in con.execute(
+            "SELECT level, size, granted FROM sharing_consents WHERE consent = 'location' ORDER BY id"
+        )]
+    finally:
+        con.close()
+
+
+def old_exact_rows(client) -> list[tuple]:
+    con = client.app.state.state.connect()
+    try:
+        return [tuple(row) for row in con.execute(
+            "SELECT target, granted FROM sharing_consents WHERE consent = 'exact_location' ORDER BY id"
         )]
     finally:
         con.close()
@@ -172,6 +194,19 @@ def test_a_viewer_never_sees_an_own_servers_host(admin, viewer_login, login):
     assert TOKEN not in r.text
 
 
+def test_a_viewer_sees_the_level_and_no_token(admin, viewer_login, login):
+    set_token(admin)
+    assert put(admin, location="approximate", size=2).status_code == 200
+    viewer_login()
+    state = get(admin)
+    assert state["location"]["location"] == "approximate"
+    assert state["location"]["size"] == 2
+    assert state["location"]["recorded"] is True
+    assert state["token"] is None
+    assert state["download"] is None
+    login(admin, *ADMIN)
+
+
 def test_the_notice_is_served(admin):
     r = admin.get("/api/v1/sharing/notice")
     assert r.status_code == 200
@@ -185,8 +220,12 @@ def test_a_new_unit_shares_nothing(admin):
     state = get(admin)
     assert state["enabled"] is False
     assert state["target"] == "maintainer"  # the fixture's host is the manifest's maintainer_host
-    for name in ("share_data", "exact_location", "public_map"):
+    for name in ("share_data", "public_map"):
         assert state[name] == {"granted": False, "at": None, "notice_version": None}
+    assert state["location"] == {
+        "location": "approximate", "size": 8, "recorded": False, "at": None, "notice_version": None,
+    }
+    assert "exact_location" not in state
     assert state["notice_version"] == notice(admin)
     assert state["notice_current"] is False
     assert state["review_needed"] is False
@@ -222,76 +261,149 @@ def test_turning_on_records_share_data_under_the_notice_version(admin):
     assert state["share_data"]["notice_version"] == notice(admin)
     assert state["notice_current"] is True
     assert state["token"]["set"] is True
-    assert rows(admin) == [(MAINTAINER, "share_data", 1, notice(admin), admin_id(admin), None)]
+    assert rows(admin) == [
+        (MAINTAINER, "share_data", 1, notice(admin), admin_id(admin), None),
+        (MAINTAINER, "location", 1, notice(admin), admin_id(admin), None),  # the form's own start, now chosen
+    ]
+    assert levels(admin) == [("approximate", 8, 1)]
+    assert state["location"]["recorded"] is True
     data = file_data(admin)
     assert data["thingsboard"]["enabled"] is True
     assert data["thingsboard"]["host"] == MAINTAINER_HOST
     assert data["thingsboard"]["protocol"] == "https"
     assert "port" not in data["thingsboard"]
     assert data["sharing"] == {
-        "target": "maintainer", "host": MAINTAINER_HOST, "exact_location": False, "public_map": "none",
-        "notice_version": notice(admin),
+        "target": "maintainer", "host": MAINTAINER_HOST, "location": "approximate", "rounded_rows": True,
+        "approximate_location": None, "public_map": False, "public_places": {}, "notice_version": notice(admin),
     }
 
 
 def test_turning_off_withdraws_share_data_and_needs_no_notice(admin):
     set_token(admin)
-    assert put(admin, exact_location=True).status_code == 200
-    r = put(admin, enabled=False, exact_location=False, notice_version=None)
+    assert put(admin, location="exact").status_code == 200
+    r = put(admin, enabled=False, location="approximate", notice_version=None)
     assert r.status_code == 200, r.text
     state = r.json()
     assert state["enabled"] is False
     assert state["share_data"]["granted"] is False
-    assert state["exact_location"]["granted"] is False
+    assert state["location"]["recorded"] is False
     assert rows(admin)[-2:] == [
         (MAINTAINER, "share_data", 0, notice(admin), admin_id(admin), None),
-        (MAINTAINER, "exact_location", 0, notice(admin), admin_id(admin), None),
+        (MAINTAINER, "location", 0, notice(admin), admin_id(admin), None),
     ]
     data = file_data(admin)
     assert data["thingsboard"]["enabled"] is False
-    assert data["sharing"]["exact_location"] is False
+    assert data["sharing"]["location"] == "approximate"
     assert data["sharing"]["notice_version"] is None
 
 
-def test_the_exact_location_needs_https_and_the_upload_on(admin):
+def test_the_exact_location_needs_share_data_and_https(admin):
     set_token(admin)
-    found = error(put(admin, target="own", host=OTHER, protocol="http", exact_location=True), 422, "validation")
+    found = error(put(admin, target="own", host=OTHER, protocol="http", location="exact"), 422, "validation")
     assert found["message"] == "The exact location is only sent over https."
-    assert found["detail"] == {"field": "exact_location"}
-    found = error(put(admin, enabled=False, exact_location=True), 422, "validation")
-    assert found["detail"] == {"field": "exact_location"}
-    found = error(put(admin, enabled=False, public_map="rounded_point"), 422, "validation")
+    assert found["detail"] == {"field": "location"}
+    found = error(put(admin, enabled=False, location="exact"), 422, "validation")
+    assert found["message"] == "Turn on Share data first."
+    assert found["detail"] == {"field": "location"}
+    found = error(put(admin, enabled=False, public_map=True), 422, "validation")
     assert found["detail"] == {"field": "public_map"}
     assert rows(admin) == []
 
 
-def test_exact_location_is_recorded_and_written(admin):
-    set_token(admin)
-    r = put(admin, exact_location=True)
-    assert r.status_code == 200, r.text
-    assert r.json()["exact_location"]["granted"] is True
-    assert (MAINTAINER, "exact_location", 1, notice(admin), admin_id(admin), None) in rows(admin)
-    assert file_data(admin)["sharing"]["exact_location"] is True
+SEVEN = [
+    ({"location": "none"}, ("none", None), ("none", False)),
+    ({"location": "approximate", "size": 32}, ("approximate", 32), ("approximate", False)),
+    ({"location": "approximate", "size": 8}, ("approximate", 8), ("approximate", True)),
+    ({"location": "approximate", "size": 4}, ("approximate", 4), ("approximate", True)),
+    ({"location": "approximate", "size": 2}, ("approximate", 2), ("approximate", True)),
+    ({"location": "approximate", "size": 1}, ("approximate", 1), ("approximate", True)),
+    ({"location": "exact"}, ("exact", None), ("exact", True)),
+]
 
-    r = put(admin, exact_location=False)
+
+@pytest.mark.parametrize(("choice", "stored", "block"), SEVEN)
+def test_saving_a_level_records_it_and_writes_the_block(admin, choice, stored, block):
+    set_token(admin)
+    assert admin.get("/api/v1/surveys").status_code == 200  # the reconcile gives the file's place its survey id
+    r = put(admin, **choice)
     assert r.status_code == 200, r.text
-    assert r.json()["exact_location"]["granted"] is False
-    assert rows(admin)[-1] == (MAINTAINER, "exact_location", 0, notice(admin), admin_id(admin), None)
-    assert file_data(admin)["sharing"]["exact_location"] is False
+    assert levels(admin) == [(*stored, 1)]
+    assert [row for row in rows(admin) if row[1] == "location"] == [
+        (MAINTAINER, "location", 1, notice(admin), admin_id(admin), None)
+    ]
+    state = r.json()["location"]
+    assert (state["location"], state["size"] if stored[1] else 8) == (stored[0], stored[1] or 8)
+    assert state["recorded"] is True and state["at"] is not None and state["notice_version"] == notice(admin)
+    sharing = file_data(admin)["sharing"]
+    assert (sharing["location"], sharing["rounded_rows"]) == block
+    area = sharing["approximate_location"]
+    if stored[0] == "approximate":
+        found = square.area(45.0, -122.0, stored[1])
+        assert area == {
+            "survey_id": file_data(admin)["deployment"]["survey_id"],
+            "lat": found.lat, "lon": found.lon, "radius_m": found.radius_m,
+        }
+    else:
+        assert area is None
+    assert old_exact_rows(admin) == []
+    # Saving the same again records nothing
+    count = len(rows(admin))
+    assert put(admin, notice_version=None, **choice).status_code == 200
+    assert rows(admin)[count:] == []
+
+
+def test_an_unchanged_level_records_nothing(admin):
+    set_token(admin)
+    assert put(admin, location="approximate", size=4).status_code == 200
+    count = len(rows(admin))
+    assert put(admin, location="approximate", size=4, notice_version=None).status_code == 200
+    assert put(admin, location="approximate", size=4).status_code == 200
+    assert rows(admin)[count:] == []
+    assert put(admin, location="approximate", size=2).status_code == 200
+    assert levels(admin) == [("approximate", 4, 1), ("approximate", 2, 1)]
+
+
+def test_a_size_is_kept_only_for_an_approximate_location(admin):
+    set_token(admin)
+    assert put(admin, location="exact", size=4).status_code == 200
+    assert levels(admin) == [("exact", None, 1)]
+    assert get(admin)["location"]["size"] == 8
+    assert put(admin, location="none", size=2).status_code == 200
+    assert levels(admin)[-1] == ("none", None, 1)
+    state = get(admin)["location"]
+    assert (state["location"], state["size"], state["recorded"]) == ("none", 8, True)
+
+
+@pytest.mark.parametrize("size", [3, 0, 16, "8", 8.0, True, None])
+def test_a_size_that_is_not_one_of_the_five_is_refused(admin, size):
+    set_token(admin)
+    assert put(admin, location="approximate", size=size).status_code == 422
+    assert rows(admin) == []
+
+
+def test_a_body_with_the_old_keys_is_refused(admin):
+    set_token(admin)
+    old = body(admin)
+    del old["location"], old["size"]
+    old["exact_location"] = True
+    assert admin.put("/api/v1/sharing", json=old, headers=ORIGIN).status_code == 422
+    assert admin.put("/api/v1/sharing", json={**body(admin), "public_map": "rounded_point"}, headers=ORIGIN
+                     ).status_code == 422
+    assert rows(admin) == []
 
 
 def test_the_map_is_refused_until_it_is_live(admin):
     set_token(admin)
-    error(put(admin, public_map="rounded_point"), 409, "map_not_live")
+    error(put(admin, public_map=True), 409, "map_not_live")
     assert rows(admin) == []
     map_live(admin)
-    r = put(admin, public_map="rounded_point")
+    r = put(admin, public_map=True)
     assert r.status_code == 200, r.text
     assert r.json()["public_map"]["granted"] is True
     assert r.json()["public_map_live"] is True
     assert (MAINTAINER, "public_map", 1, notice(admin), admin_id(admin), None) in rows(admin)
-    assert file_data(admin)["sharing"]["public_map"] == "rounded_point"
-    error(put(admin, target="own", host=OTHER, public_map="rounded_point"), 409, "map_not_live")
+    assert file_data(admin)["sharing"]["public_map"] is True
+    error(put(admin, target="own", host=OTHER, public_map=True), 409, "map_not_live")
 
 
 def test_an_old_notice_version_is_refused(admin):
@@ -308,26 +420,28 @@ def test_a_current_grant_needs_no_notice_version_again(admin):
     """With the notice read and the upload on, a later save (the exact location) may leave the version out."""
     set_token(admin)
     assert put(admin).status_code == 200
-    r = put(admin, exact_location=True, notice_version=None)
+    r = put(admin, location="exact", notice_version=None)
     assert r.status_code == 200, r.text
-    assert rows(admin)[-1] == (MAINTAINER, "exact_location", 1, notice(admin), admin_id(admin), None)
+    assert rows(admin)[-1] == (MAINTAINER, "location", 1, notice(admin), admin_id(admin), None)
+    assert levels(admin)[-1] == ("exact", None, 1)
 
 
 def test_a_new_notice_is_recorded_again(admin):
     set_token(admin)
-    assert put(admin, exact_location=True).status_code == 200
+    assert put(admin, location="exact").status_code == 200
     old = notice(admin)
     admin.app.state.notice = dataclasses.replace(admin.app.state.notice, version="2099-01")
     state = get(admin)
     assert state["notice_current"] is False
     assert state["notice_version"] == "2099-01"
-    r = put(admin, exact_location=True)
+    r = put(admin, location="exact")
     assert r.status_code == 200, r.text
     assert r.json()["notice_current"] is True
     assert rows(admin)[-2:] == [
         (MAINTAINER, "share_data", 1, "2099-01", admin_id(admin), None),
-        (MAINTAINER, "exact_location", 1, "2099-01", admin_id(admin), None),
+        (MAINTAINER, "location", 1, "2099-01", admin_id(admin), None),
     ]
+    assert levels(admin)[-1] == ("exact", None, 1)
     assert old != "2099-01"
     assert file_data(admin)["sharing"]["notice_version"] == "2099-01"
 
@@ -336,7 +450,7 @@ def stale_notice(admin) -> str:
     """Share data and the exact location granted under the current notice, then a new notice published; returns the
     version they were granted under."""
     set_token(admin)
-    assert put(admin, exact_location=True).status_code == 200
+    assert put(admin, location="exact").status_code == 200
     old = notice(admin)
     admin.app.state.notice = dataclasses.replace(admin.app.state.notice, version="2099-01")
     assert get(admin)["notice_current"] is False
@@ -348,12 +462,15 @@ def test_withdrawing_under_a_stale_notice_needs_no_version_and_keeps_the_other_g
     version, records only the withdrawal, and leaves Share data under the notice it was given under."""
     old = stale_notice(admin)
     count = len(rows(admin))
-    r = put(admin, exact_location=False, notice_version=None)
+    r = put(admin, location="approximate", notice_version=None)
     assert r.status_code == 200, r.text
-    assert rows(admin)[count:] == [(MAINTAINER, "exact_location", 0, old, admin_id(admin), None)]
+    # A coarser level, taken without the version, is recorded under the notice the grant before it was read under
+    assert rows(admin)[count:] == [(MAINTAINER, "location", 1, old, admin_id(admin), None)]
+    assert levels(admin)[-1] == ("approximate", 8, 1)
     state = r.json()
     assert state["enabled"] is True
-    assert state["exact_location"]["granted"] is False
+    assert state["location"]["location"] == "approximate"
+    assert state["location"]["notice_version"] == old
     assert state["share_data"]["notice_version"] == old
     assert state["notice_current"] is False
     assert file_data(admin)["sharing"]["notice_version"] == old
@@ -362,7 +479,7 @@ def test_withdrawing_under_a_stale_notice_needs_no_version_and_keeps_the_other_g
 def test_keeping_the_choices_under_a_stale_notice_records_nothing(admin):
     old = stale_notice(admin)
     count = len(rows(admin))
-    r = put(admin, exact_location=True, notice_version=None)
+    r = put(admin, location="exact", notice_version=None)
     assert r.status_code == 200, r.text
     assert rows(admin)[count:] == []
     assert r.json()["share_data"]["notice_version"] == old
@@ -371,41 +488,162 @@ def test_keeping_the_choices_under_a_stale_notice_records_nothing(admin):
 
 def test_granting_more_under_a_stale_notice_needs_the_current_version(admin):
     stale_notice(admin)
-    assert put(admin, exact_location=False, notice_version=None).status_code == 200
+    assert put(admin, location="approximate", notice_version=None).status_code == 200
     count = len(rows(admin))
-    found = error(put(admin, exact_location=True, notice_version=None), 422, "validation")
+    found = error(put(admin, location="exact", notice_version=None), 422, "validation")
     assert found["detail"] == {"field": "notice_version"}
     assert rows(admin)[count:] == []
     # With the current version the grants are recorded again under it, as before
-    assert put(admin, exact_location=True).status_code == 200
+    assert put(admin, location="exact").status_code == 200
     assert rows(admin)[-2:] == [
         (MAINTAINER, "share_data", 1, "2099-01", admin_id(admin), None),
-        (MAINTAINER, "exact_location", 1, "2099-01", admin_id(admin), None),
+        (MAINTAINER, "location", 1, "2099-01", admin_id(admin), None),
     ]
 
 
-def test_changing_the_server_withdraws_the_other_choices(admin):
+def test_changing_the_server_withdraws_the_level(admin):
     set_token(admin)
-    assert put(admin, exact_location=True).status_code == 200
+    assert put(admin, location="exact").status_code == 200
     r = put(admin, target="own", host=OTHER, notice_version=None)
     assert r.status_code == 200, r.text
     state = r.json()
     assert state["target"] == "own"
     assert state["host"] == OTHER
-    assert state["exact_location"]["granted"] is False
+    # The new server starts at the form's own start (the database's size), not at the old server's exact location
+    assert (state["location"]["location"], state["location"]["size"]) == ("approximate", 8)
     assert state["share_data"] == {"granted": True, "at": state["share_data"]["at"], "notice_version": OWN_SERVER}
     assert state["notice_current"] is True
     found = rows(admin)
     me = admin_id(admin)
     assert (MAINTAINER, "share_data", 0, notice(admin), me, CHANGED_NOTE) in found
-    assert (MAINTAINER, "exact_location", 0, notice(admin), me, CHANGED_NOTE) in found
-    assert found[-1] == (f"own:{OTHER}", "share_data", 1, OWN_SERVER, me, None)
-    assert not Consents(admin.app.state.state).granted(MAINTAINER, "exact_location")
+    assert (MAINTAINER, "location", 0, notice(admin), me, CHANGED_NOTE) in found
+    assert found[-2:] == [
+        (f"own:{OTHER}", "share_data", 1, OWN_SERVER, me, None),
+        (f"own:{OTHER}", "location", 1, OWN_SERVER, me, None),
+    ]
+    assert Consents(admin.app.state.state).level(MAINTAINER) is None
+    assert Consents(admin.app.state.state).level(f"own:{OTHER}") == ("approximate", 8)
     data = file_data(admin)
     assert data["thingsboard"]["host"] == OTHER
     assert data["sharing"] == {
-        "target": "own", "host": OTHER, "exact_location": False, "public_map": "none", "notice_version": OWN_SERVER,
+        "target": "own", "host": OTHER, "location": "approximate", "rounded_rows": True, "approximate_location": None,
+        "public_map": False, "public_places": {}, "notice_version": OWN_SERVER,
     }
+
+
+def test_switching_back_to_a_server_never_revives_its_level(admin):
+    set_token(admin)
+    assert put(admin, location="approximate", size=1).status_code == 200
+    assert put(admin, target="own", host=OTHER, notice_version=None).status_code == 200
+    consents = Consents(admin.app.state.state)
+    assert consents.level(MAINTAINER) is None
+    count = len(levels(admin))
+    # Back to the maintainer's, asking for what it had: a fresh choice, recorded, not the old row found in force
+    r = put(admin, location="approximate", size=1)
+    assert r.status_code == 200, r.text
+    assert levels(admin)[count:] == [("approximate", 8, 0), ("approximate", 1, 1)]
+    assert r.json()["location"]["size"] == 1
+    # Back and forth with no say about the size: the maintainer's size 1 is not what it comes back to
+    assert put(admin, target="own", host=OTHER, notice_version=None).status_code == 200
+    assert get(admin)["location"]["size"] == 8
+    r = put(admin)
+    assert r.status_code == 200, r.text
+    assert (r.json()["location"]["location"], r.json()["location"]["size"]) == ("approximate", 8)
+    assert consents.level(MAINTAINER) == ("approximate", 8)
+
+
+def test_turning_sharing_off_withdraws_the_level(admin):
+    set_token(admin)
+    assert put(admin, location="exact").status_code == 200
+    assert get(admin)["location"]["location"] == "exact"
+    assert put(admin, enabled=False, notice_version=None).status_code == 200
+    state = get(admin)
+    assert state["location"] == {
+        "location": "approximate", "size": 8, "recorded": False, "at": None, "notice_version": None,
+    }
+    assert levels(admin) == [("exact", None, 1), ("exact", None, 0)]  # a withdrawal keeps the level it withdraws
+    assert file_data(admin)["sharing"]["location"] == "approximate"
+
+
+def test_turning_sharing_off_and_on_starts_at_the_databases_size(admin):
+    """Review focus 4: the exact location never comes back by itself. After exact, off, on, the form's start is
+    approximate at 8, and saving what the form shows records size 8."""
+    set_token(admin)
+    assert put(admin, location="exact").status_code == 200
+    assert put(admin, enabled=False, notice_version=None).status_code == 200
+    state = get(admin)
+    assert (state["location"]["location"], state["location"]["size"], state["location"]["recorded"]) == (
+        "approximate", 8, False
+    )
+    assert put(admin, location=state["location"]["location"], size=state["location"]["size"]).status_code == 200
+    assert levels(admin)[-1] == ("approximate", 8, 1)
+    assert get(admin)["location"]["location"] == "approximate"
+    assert file_data(admin)["sharing"]["location"] == "approximate"
+
+
+def test_a_unit_from_before_reads_its_old_exact_row(admin):
+    """A granted `exact_location` row and no `location` row reads as exact; a save that keeps it writes a `location`
+    row, and nothing writes an `exact_location` row any more."""
+    set_token(admin)
+    assert put(admin).status_code == 200
+    con = admin.app.state.state.connect()
+    try:
+        con.execute("DELETE FROM sharing_consents WHERE consent = 'location'")
+        con.commit()
+    finally:
+        con.close()
+    Consents(admin.app.state.state).record(MAINTAINER, "exact_location", True, notice(admin), admin_id(admin))
+    assert levels(admin) == []
+    assert get(admin)["location"]["location"] == "exact"
+    assert put(admin, location="exact", notice_version=None).status_code == 200
+    assert levels(admin) == [("exact", None, 1)]
+    assert len(old_exact_rows(admin)) == 1  # the old row stays as history
+    assert get(admin)["location"]["location"] == "exact"
+    # Leaving it for no location withdraws through a `location` row too
+    assert put(admin, location="none", notice_version=None).status_code == 200
+    assert levels(admin)[-1] == ("none", None, 1)
+
+
+@pytest.mark.parametrize(("start", "end"), [
+    ({"location": "approximate", "size": 8}, {"location": "approximate", "size": 2}),
+    ({"location": "approximate", "size": 2}, {"location": "exact"}),
+    ({"location": "none"}, {"location": "approximate", "size": 32}),
+    ({"location": "none"}, {"location": "approximate", "size": 1}),
+])
+def test_a_more_exact_level_needs_the_notice_only_when_it_has_changed(admin, start, end):
+    from tm_control.modules.sharing.consents import Level, exactness
+
+    def level(choice):
+        return Level(choice["location"], choice.get("size"))
+
+    set_token(admin)
+    assert put(admin, **start).status_code == 200
+    more = exactness(level(end)) > exactness(level(start))
+    # Under the current notice, no version is needed
+    assert put(admin, notice_version=None, **end).status_code == 200
+    assert levels(admin)[-1][:2] == (end["location"], end.get("size"))
+    # Under an older notice, a finer level needs the version, and a coarser one or the same needs none
+    assert put(admin, **start).status_code == 200
+    admin.app.state.notice = dataclasses.replace(admin.app.state.notice, version="2099-01")
+    r = put(admin, notice_version=None, **end)
+    if more:
+        assert error(r, 422, "validation")["detail"] == {"field": "notice_version"}
+        assert put(admin, **end).status_code == 200
+    else:
+        assert r.status_code == 200, r.text
+
+
+@pytest.mark.parametrize(("start", "end"), [
+    ({"location": "approximate", "size": 2}, {"location": "approximate", "size": 32}),
+    ({"location": "exact"}, {"location": "none"}),
+    ({"location": "exact"}, {"location": "approximate", "size": 4}),
+])
+def test_a_coarser_level_needs_no_version_under_any_notice(admin, start, end):
+    set_token(admin)
+    assert put(admin, **start).status_code == 200
+    admin.app.state.notice = dataclasses.replace(admin.app.state.notice, version="2099-01")
+    assert put(admin, notice_version=None, **end).status_code == 200
+    assert levels(admin)[-1][:2] == (end["location"], end.get("size"))
 
 
 @pytest.mark.parametrize(("host", "target"), [
@@ -439,7 +677,7 @@ def test_an_own_server_host_is_validated(admin, host, target):
         assert (state["protocol"], state["port"]) == ("https", None)
         assert (data["host"], data["protocol"]) == (MAINTAINER_HOST, "https")
         assert "port" not in data
-        assert rows(admin)[-1][:4] == (MAINTAINER, "share_data", 1, notice(admin))
+        assert rows(admin)[-2][:4] == (MAINTAINER, "share_data", 1, notice(admin))
 
 
 def test_a_host_message_says_the_port_has_its_own_field(admin):
@@ -463,15 +701,15 @@ def test_a_host_written_with_http_reads_as_http_and_a_save_keeps_it(admin, schem
     assert (state["target"], state["host"], state["protocol"], state["port"]) == ("own", OTHER, "http", 8080)
 
     found = error(put(admin, target="own", host=state["host"], protocol=state["protocol"], port=8080,
-                      exact_location=True), 422, "validation")
-    assert found["detail"] == {"field": "exact_location"}
+                      location="exact"), 422, "validation")
+    assert found["detail"] == {"field": "location"}
 
     r = put(admin, target="own", host=state["host"], protocol=state["protocol"], port=state["port"])
     assert r.status_code == 200, r.text
     data = file_data(admin)["thingsboard"]
     assert (data["host"], data["protocol"], data["port"]) == (OTHER, "http", 8080)
     assert get(admin)["protocol"] == "http"
-    assert file_data(admin)["sharing"]["exact_location"] is False
+    assert file_data(admin)["sharing"]["location"] == "approximate"
 
 
 def edit_file(client, old, new):
@@ -495,7 +733,10 @@ def test_a_hand_edit_before_the_save_needs_the_notice_again(admin):
     count = len(rows(admin))
     found = error(put(admin, notice_version=None), 422, "validation")
     assert found["detail"] == {"field": "notice_version"}
-    assert rows(admin)[count:] == [(MAINTAINER, "share_data", 0, notice(admin), None, OFF_NOTE)]
+    assert rows(admin)[count:] == [  # the level, which the first save recorded, goes with it
+        (MAINTAINER, "share_data", 0, notice(admin), None, OFF_NOTE),
+        (MAINTAINER, "location", 0, notice(admin), None, OFF_NOTE),
+    ]
     assert file_data(admin)["thingsboard"]["enabled"] is False
 
 
@@ -503,13 +744,13 @@ def test_a_hand_switch_to_another_server_needs_the_notice_again(admin):
     """thingsboard.host edited by hand to another server: the maintainer's grant is withdrawn before the save is
     judged, so a save for the maintainer's server that leaves the notice version out doesn't revive it."""
     set_token(admin)
-    assert put(admin, exact_location=True).status_code == 200
+    assert put(admin, location="exact").status_code == 200
     edit_file(admin, f"    host: {MAINTAINER_HOST}\n    protocol: https\n", f"    host: {OTHER}\n    protocol: https\n")
     count = len(rows(admin))
     error(put(admin, notice_version=None), 422, "validation")
     found = rows(admin)[count:]
     assert (MAINTAINER, "share_data", 0, notice(admin), None, "the server changed in config.yml") in found
-    assert (MAINTAINER, "exact_location", 0, notice(admin), None, "the server changed in config.yml") in found
+    assert (MAINTAINER, "location", 0, notice(admin), None, "the server changed in config.yml") in found
     # The follow step records the upload it found on for the other server (no user); nothing is granted for the
     # maintainer's, and nothing in the admin's name.
     assert all(row[0] != MAINTAINER and row[4] is None for row in grants_since(admin, count))
@@ -527,23 +768,23 @@ def test_a_grant_whose_record_failed_is_written_back(admin, monkeypatch):
 
     monkeypatch.setattr(Consents, "record", fails)
     client = TestClient(admin.app, base_url=BASE, raise_server_exceptions=False, cookies=dict(admin.cookies))
-    r = client.put("/api/v1/sharing", json=body(admin, exact_location=True), headers=ORIGIN)
+    r = client.put("/api/v1/sharing", json=body(admin, location="exact"), headers=ORIGIN)
     assert r.status_code == 500
     assert r.json()["error"]["code"] == "internal"
     assert rows(admin)[count:] == []
-    assert file_data(admin)["sharing"]["exact_location"] is False  # written back by the follow step
+    assert file_data(admin)["sharing"]["location"] == "approximate"  # written back by the follow step
     assert file_data(admin)["thingsboard"]["enabled"] is True  # Share data is still recorded
 
 
 def test_a_withdrawal_keeps_the_version_of_its_grant(admin):
     set_token(admin)
-    assert put(admin, exact_location=True).status_code == 200
+    assert put(admin, location="exact").status_code == 200
     old = notice(admin)
     admin.app.state.notice = dataclasses.replace(admin.app.state.notice, version="2099-01")
     assert put(admin, enabled=False, notice_version=None).status_code == 200
     assert rows(admin)[-2:] == [
         (MAINTAINER, "share_data", 0, old, admin_id(admin), None),
-        (MAINTAINER, "exact_location", 0, old, admin_id(admin), None),
+        (MAINTAINER, "location", 0, old, admin_id(admin), None),
     ]
 
 
@@ -562,17 +803,17 @@ def test_a_changed_file_records_no_consent(admin, monkeypatch):
         return config
 
     monkeypatch.setattr(sharing_router, "load_config", load_then_edit)
-    error(put(admin, exact_location=True), 409, "config_changed")
+    error(put(admin, location="exact"), 409, "config_changed")
     assert rows(admin)[count:] == []
     assert Consents(admin.app.state.state).review_needed() is True
     assert audit_rows(admin) == []
-    assert file_data(admin)["sharing"]["exact_location"] is False
+    assert file_data(admin)["sharing"]["location"] == "approximate"
 
 
 def test_a_save_leaves_nothing_for_the_follow_step_to_rewrite(admin):
     set_token(admin)
     app_state = admin.app.state
-    for changes in ({}, {"exact_location": True}, {"enabled": False, "notice_version": None}):
+    for changes in ({}, {"location": "exact"}, {"enabled": False, "notice_version": None}):
         assert put(admin, **changes).status_code == 200
         before_rows, before_backups = rows(admin), backups(admin)
         with app_state.reconcile_lock:
@@ -594,9 +835,9 @@ def assert_a_save_without_the_version_leaves_nothing_to_rewrite(admin, **changes
 
 def test_a_save_without_the_version_under_an_older_notice_leaves_nothing_to_rewrite(admin):
     set_token(admin)
-    assert put(admin, exact_location=True).status_code == 200
+    assert put(admin, location="exact").status_code == 200
     admin.app.state.notice = dataclasses.replace(admin.app.state.notice, version="2099-01")  # the notice changed
-    assert_a_save_without_the_version_leaves_nothing_to_rewrite(admin, exact_location=True)
+    assert_a_save_without_the_version_leaves_nothing_to_rewrite(admin, location="exact")
 
 
 def test_a_save_without_the_version_for_an_upload_found_on_leaves_nothing_to_rewrite(admin):
@@ -707,16 +948,70 @@ def test_get_sharing_reports_the_server_and_survives_node_red_being_down(admin, 
 def test_the_audit_row_names_fields_only(admin):
     set_token(admin)
     assert put(admin).status_code == 200
-    assert put(admin, exact_location=True).status_code == 200
+    assert put(admin, location="exact").status_code == 200
     assert put(admin, target="own", host=OTHER, notice_version=None).status_code == 200
     found = audit_rows(admin)
     assert found == [
-        ("sharing.update", "protocol,enabled"),  # the fixture's upload was http
-        ("sharing.update", "exact_location"),
-        ("sharing.update", "target,host,exact_location"),
+        # the fixture's upload was http; the first save also records the default level as a `location` row
+        ("sharing.update", "protocol,enabled,location"),
+        ("sharing.update", "location"),
+        ("sharing.update", "target,host,location"),
     ]
     for _, detail in found:
         assert OTHER not in detail and MAINTAINER_HOST not in detail and notice(admin) not in detail
+
+
+def test_the_audit_row_names_location_when_a_row_is_recorded_though_the_level_is_the_same(admin):
+    """The first save of the default with no level in force, a kept legacy exact row written as the first `location`
+    row, and sharing turned off while the level in force is the default: each records or withdraws a `location` row,
+    so each names `location`, though the level the server receives didn't change."""
+    set_token(admin)
+    assert put(admin).status_code == 200  # no level in force, the default saved
+    assert audit_rows(admin)[-1] == ("sharing.update", "protocol,enabled,location")
+    assert levels(admin) == [("approximate", 8, 1)]
+
+    assert put(admin, enabled=False, notice_version=None).status_code == 200  # the default level withdrawn
+    assert levels(admin)[-1] == ("approximate", 8, 0)
+    assert audit_rows(admin)[-1] == ("sharing.update", "enabled,location")
+
+    # A legacy exact row, kept by a save: written as the first `location` row, the level exact before and after
+    con = admin.app.state.state.connect()
+    try:
+        con.execute("DELETE FROM sharing_consents WHERE consent = 'location'")
+        con.commit()
+    finally:
+        con.close()
+    assert put(admin).status_code == 200
+    con = admin.app.state.state.connect()
+    try:
+        con.execute("DELETE FROM sharing_consents WHERE consent = 'location'")
+        con.commit()
+    finally:
+        con.close()
+    Consents(admin.app.state.state).record(MAINTAINER, "exact_location", True, notice(admin), admin_id(admin))
+    assert get(admin)["location"]["location"] == "exact"
+    before = len(audit_rows(admin))
+    assert put(admin, location="exact", notice_version=None).status_code == 200
+    assert audit_rows(admin)[before:] == [("sharing.update", "location")]
+    assert levels(admin) == [("exact", None, 1)]
+    # Saved again unchanged: no row is recorded, so nothing is named
+    assert put(admin, location="exact", notice_version=None).status_code == 200
+    assert audit_rows(admin)[-1] == ("sharing.update", None)
+
+
+def test_the_audit_row_names_location_and_never_a_level(admin):
+    set_token(admin)
+    assert put(admin).status_code == 200
+    for choice in ({"location": "approximate", "size": 1}, {"location": "approximate", "size": 4},
+                   {"location": "exact"}, {"location": "none"}):
+        assert put(admin, notice_version=None, **choice).status_code == 200
+    found = [detail for action, detail in audit_rows(admin) if action == "sharing.update"]
+    assert found == ["protocol,enabled,location", "location", "location", "location", "location"]
+    for detail in found:
+        assert not any(word in detail for word in ("exact", "approximate", "none", "size", "1", "4"))
+    # A save of a size alone changes what the server receives, and is named the same
+    assert put(admin, location="approximate", size=8).status_code == 200
+    assert audit_rows(admin)[-1] == ("sharing.update", "location")
 
 
 def test_no_host_or_token_in_any_log_line(admin, caplog, monkeypatch):
@@ -724,8 +1019,8 @@ def test_no_host_or_token_in_any_log_line(admin, caplog, monkeypatch):
     put(admin)  # no token yet
     set_token(admin)
     put(admin, target="own", host="https://" + OTHER)
-    put(admin, target="own", host=OTHER, protocol="http", exact_location=True)
-    put(admin, exact_location=True)
+    put(admin, target="own", host=OTHER, protocol="http", location="exact")
+    put(admin, location="exact")
     put(admin, target="own", host=OTHER, notice_version=None)
     get(admin)
 

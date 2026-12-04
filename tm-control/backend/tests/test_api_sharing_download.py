@@ -174,7 +174,7 @@ def test_the_put_answers_with_the_facts_too(admin):
     locate_in_use(admin)
     body = {
         "target": "maintainer", "host": None, "protocol": "https", "port": None, "enabled": False,
-        "exact_location": False, "public_map": "none", "notice_version": None,
+        "location": "approximate", "size": 8, "public_map": False, "notice_version": None,
     }
     r = admin.put("/api/v1/sharing", json=body, headers=ORIGIN)
     assert r.status_code == 200, r.text

@@ -1,0 +1,89 @@
+<!--
+  "Who can see where this device is": four rows, one for each receiver of the device's location (the default, a copy
+  you download, the server, the public map), each saying in words what that receiver gets. It only reports, from the
+  saved state (GET /sharing); every choice is made where it applies (the download card, the form, and the default's
+  dialog, which the admin's Change button asks for with `change`). It is a list of rows, label above value on a phone
+  as `StatusCard`'s are, not a data table: four rows need no sorting and no column headers.
+  The server's row compares its saved choice with the default as choices (no location is the same whatever size is
+  kept beside it): "the same as the default" says they are equal now, nothing more, because a changed default doesn't
+  change what the server receives. With the upload on and no choice in force the server receives the location as the
+  database stores it, whatever the default is, and the row says so. An exact choice over http is the same: the gate
+  sends the rows as stored and nothing exact. The widths come from `download.areas`, which only an admin's answer
+  holds (never a viewer's: they are for the device's latitude, so they would say roughly how far north it is), so a
+  viewer's rows say "An approximate location" with no width, as an admin's do while no place has a location. Then a
+  server's approximate choice of another size than the default says "a smaller area" or "a larger area than the
+  default", so that the two rows never read the same when they differ.
+-->
+<script setup lang="ts">
+import { computed } from 'vue'
+import type { components } from '../../api/schema'
+import { choiceWords, exactness, type Choice } from '../../components/areas'
+import { savedUnit } from '../location/lengths'
+import { SERVER_NAMES } from './words'
+
+type SharingState = components['schemas']['SharingState']
+
+const props = defineProps<{ state: SharingState; admin: boolean }>()
+defineEmits<{ change: [] }>()
+
+const unit = savedUnit()
+const areas = computed(() => props.state.download?.areas ?? [])
+const words = (choice: Choice) => choiceWords(choice, areas.value, unit)
+
+const AS_STORED = 'The location as the database stores it'
+
+const server = computed(() => {
+  const { enabled, location, protocol, default: theDefault } = props.state
+  if (!enabled) return 'Not sharing'
+  if (!location.recorded) return `${AS_STORED}; not chosen yet`
+  if (location.location === 'exact' && protocol !== 'https')
+    return `${AS_STORED}; the exact location goes over https only`
+  const choice = { location: location.location, size: location.size }
+  const [mine, others] = [exactness(choice), exactness(theDefault)]
+  if (mine === others) return `${words(choice)}, the same as the default`
+  // Both approximate with no width for the server's size: the words alone would read the same as the default's
+  const unsized = !areas.value.some((area) => area.size === choice.size)
+  if (choice.location === 'approximate' && theDefault.location === 'approximate' && unsized)
+    return `An approximate location, a ${mine > others ? 'smaller' : 'larger'} area than the default`
+  return words(choice)
+})
+
+const map = computed(() => {
+  if (!props.state.public_map_live) return 'Not live yet'
+  return props.state.enabled && props.state.public_map.granted ? 'Shown' : 'Not shown'
+})
+
+const rows = computed(() => [
+  { key: 'default', label: 'By default', value: words(props.state.default) },
+  { key: 'copy', label: 'A copy you download', value: 'The same as the default; chosen again at each download' },
+  { key: 'server', label: props.state.target ? SERVER_NAMES[props.state.target] : 'A server', value: server.value },
+  { key: 'map', label: 'The public map', value: map.value },
+])
+</script>
+
+<template>
+  <v-card color="surface" variant="flat" rounded="lg" class="pa-2">
+    <v-card-item>
+      <h2 class="text-h5 text-sm-h4 font-weight-medium text-break">Who can see where this device is</h2>
+    </v-card-item>
+    <v-card-text class="mt-2">
+      <v-row v-for="row in rows" :key="row.key" dense data-row class="align-center mb-3 mb-sm-1">
+        <v-col class="text-body-2 text-secondary" cols="12" sm="4">{{ row.label }}</v-col>
+        <v-col class="text-body-1 text-break" cols="12" sm>{{ row.value }}</v-col>
+        <v-col v-if="admin && row.key === 'default'" cols="12" sm="auto">
+          <v-btn
+            variant="text"
+            color="primary"
+            size="large"
+            height="44"
+            class="ms-n5 ms-sm-0"
+            @click="$emit('change')"
+          >
+            Change
+          </v-btn>
+        </v-col>
+      </v-row>
+      <p class="text-body-2 text-secondary mt-3">A later change doesn't take back what was already sent.</p>
+    </v-card-text>
+  </v-card>
+</template>

@@ -59,7 +59,7 @@ def test_the_eula_and_the_sharing_notice_load_with_their_own_markers(client, set
     assert client.app.state.eula.version == "1"
     notice = client.app.state.notice
     assert notice == load_notice() == load_versioned(NOTICE_PATH, "notice")
-    assert notice.version == "2026-11" and notice.markdown.startswith("# Sharing with Traffic Monitor's server")
+    assert notice.version == "2026-12" and notice.markdown.startswith("# Sharing with Traffic Monitor's server")
     with pytest.raises(ValueError, match="notice-version"):
         load_versioned(settings.eula_path, "notice")  # the EULA's marker isn't the notice's
     with pytest.raises(ValueError, match="eula-version"):

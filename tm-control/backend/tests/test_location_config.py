@@ -7,11 +7,17 @@ import yaml
 from tm_control.adapters.yamlfile import read_config
 from tm_control.core import migrate
 from tm_control.modules.location.config import (
+    SHARING_KEYS,
     ConfigError,
     NodeRedConfig,
+    PlaceArea,
+    PublicPlace,
     SharingBlock,
+    Upload,
     read_deployment,
     sends_public_map,
+    sharing_ignored,
+    sharing_kind,
 )
 from tm_control.modules.location.mounting import Mounting
 from tm_control.modules.location.places import SensorHeading
@@ -220,12 +226,6 @@ def test_a_top_level_heading_that_is_not_one_makes_no_sensor_blank(path):
     )
     assert NodeRedConfig(path).blank_headings() == []
     assert NodeRedConfig(path).sensors()[0].heading_deg is None
-
-
-def test_sharing_reads_thingsboard_enabled(path):
-    assert NodeRedConfig(path).sharing() == "none"
-    path.write_text(path.read_text().replace("enabled: false\n    host", "enabled: true\n    host", 1))
-    assert NodeRedConfig(path).sharing() == "data"
 
 
 def test_set_place_writes_the_id_and_coordinates_and_keeps_comments(path):
@@ -453,8 +453,21 @@ def test_coordinates_invalid_flags_a_pair_that_isnt_one(path, block, invalid):
 HOST = "tb.example.invalid"
 OTHER_HOST = "other.example.invalid"
 CHOSEN = SharingBlock(
-    target="own", host=HOST, exact_location=True, public_map="rounded_point", notice_version="own-server"
+    target="own", host=HOST, location="exact", rounded_rows=True, public_map=True, notice_version="own-server"
 )
+AREA = PlaceArea(survey_id=SURVEY, lat=45.5225, lon=-122.6925, radius_m=340)
+DOCS_BLOCK = SharingBlock(
+    target="maintainer", host=HOST, location="approximate", rounded_rows=True, approximate_location=AREA,
+    public_map=False, public_places={}, notice_version="2026-12",
+)
+TWO_PLACES = DOCS_BLOCK.model_copy(update={
+    "public_map": True,
+    "public_places": {
+        SURVEY: PublicPlace(mode="area", lat=45.5225, lon=-122.6925, radius_m=340),
+        "a1b2c3d4-si": PublicPlace(mode="block", lat=45.0, lon=-122.0, radius_m=50),
+    },
+})
+OFF_BLOCK = SharingBlock(target=None, host=None, location="approximate", rounded_rows=True, notice_version=None)
 
 
 def between(text, first, second):
@@ -573,11 +586,32 @@ def test_sharing_block_is_none_without_the_key_and_all_off_for_a_non_mapping(pat
         assert NodeRedConfig(path).sharing_block() == SharingBlock()
 
 
-@pytest.mark.parametrize("block, expected", [
-    ({"exact_location": "true"}, SharingBlock()),
-    ({"exact_location": True}, SharingBlock(exact_location=True)),
-    ({"public_map": "block"}, SharingBlock()),
-    ({"public_map": "rounded_point"}, SharingBlock(public_map="rounded_point")),
+DOCS_RAW = {
+    "target": "maintainer", "host": HOST, "location": "approximate", "rounded_rows": True,
+    "approximate_location": {"survey_id": SURVEY, "lat": 45.5225, "lon": -122.6925, "radius_m": 340},
+    "public_map": False, "public_places": {}, "notice_version": "2026-12",
+}
+GOOD_AREA = DOCS_RAW["approximate_location"]
+
+
+def with_area(**changes):
+    return SharingBlock(approximate_location=AREA.model_copy(update=changes))
+
+
+GOOD_PLACE = {"mode": "block", "lat": 45.0, "lon": -122.0, "radius_m": 50}
+
+
+@pytest.mark.parametrize("given, expected", [
+    (DOCS_RAW, DOCS_BLOCK),
+    ({"location": "none"}, SharingBlock(location="none")),
+    ({"location": "exact"}, SharingBlock(location="exact")),
+    ({"location": "Exact"}, SharingBlock()),
+    ({"location": True}, SharingBlock()),
+    ({"rounded_rows": "true"}, SharingBlock()),
+    ({"rounded_rows": 1}, SharingBlock()),
+    ({"public_map": 1}, SharingBlock()),
+    ({"public_map": "true"}, SharingBlock()),
+    ({"public_map": True}, SharingBlock(public_map=True)),
     ({"target": "everyone"}, SharingBlock()),
     ({"target": "maintainer"}, SharingBlock(target="maintainer")),
     ({"notice_version": 3}, SharingBlock()),
@@ -586,10 +620,100 @@ def test_sharing_block_is_none_without_the_key_and_all_off_for_a_non_mapping(pat
     ({"host": "HTTPS://TB.Example.invalid/"}, SharingBlock(host=HOST)),
     ({"host": 42}, SharingBlock()),
     ({"host": "   "}, SharingBlock()),
+    ({"approximate_location": GOOD_AREA | {"radius_m": 1}}, with_area(radius_m=1)),
+    ({"approximate_location": GOOD_AREA | {"radius_m": 5000}}, with_area(radius_m=5000)),
+    ({"approximate_location": GOOD_AREA | {"lat": 90, "lon": -180}}, with_area(lat=90, lon=-180)),
+    ({"approximate_location": GOOD_AREA | {"radius_m": 0}}, SharingBlock()),
+    ({"approximate_location": GOOD_AREA | {"radius_m": 5001}}, SharingBlock()),
+    ({"approximate_location": GOOD_AREA | {"radius_m": 1.5}}, SharingBlock()),
+    ({"approximate_location": GOOD_AREA | {"radius_m": 10**400}}, SharingBlock()),
+    ({"approximate_location": GOOD_AREA | {"lat": 10**400}}, SharingBlock()),
+    ({"approximate_location": GOOD_AREA | {"lon": float("nan")}}, SharingBlock()),
+    ({"approximate_location": GOOD_AREA | {"radius_m": float("inf")}}, SharingBlock()),
+    ({"approximate_location": GOOD_AREA | {"radius_m": "340"}}, SharingBlock()),
+    ({"approximate_location": GOOD_AREA | {"radius_m": True}}, SharingBlock()),
+    ({"approximate_location": GOOD_AREA | {"lat": 91}}, SharingBlock()),
+    ({"approximate_location": GOOD_AREA | {"lon": 180.5}}, SharingBlock()),
+    ({"approximate_location": GOOD_AREA | {"lat": "45.0"}}, SharingBlock()),
+    ({"approximate_location": GOOD_AREA | {"lon": True}}, SharingBlock()),
+    ({"approximate_location": GOOD_AREA | {"survey_id": "nope"}}, SharingBlock()),
+    ({"approximate_location": GOOD_AREA | {"survey_id": "3F9A1C2E-si"}}, SharingBlock()),
+    ({"approximate_location": {k: v for k, v in GOOD_AREA.items() if k != "lon"}}, SharingBlock()),
+    ({"approximate_location": "somewhere"}, SharingBlock()),
+    ({"public_places": {SURVEY: GOOD_PLACE | {"mode": "area"}}},
+     SharingBlock(public_places={SURVEY: PublicPlace(mode="area", lat=45.0, lon=-122.0, radius_m=50)})),
+    ({"public_places": {SURVEY: GOOD_PLACE}},
+     SharingBlock(public_places={SURVEY: PublicPlace(mode="block", lat=45.0, lon=-122.0, radius_m=50)})),
+    ({"public_places": {SURVEY: GOOD_PLACE | {"mode": "point"}}}, SharingBlock()),
+    ({"public_places": {SURVEY: GOOD_PLACE | {"radius_m": 5001}}}, SharingBlock()),
+    ({"public_places": {"nope": GOOD_PLACE}}, SharingBlock()),
+    ({"public_places": {SURVEY: "here"}}, SharingBlock()),
+    ({"public_places": [GOOD_PLACE]}, SharingBlock()),
+    ({"public_places": {SURVEY: GOOD_PLACE | {"mode": "point"}, "a1b2c3d4-si": GOOD_PLACE}},
+     SharingBlock(public_places={"a1b2c3d4-si": PublicPlace(mode="block", lat=45.0, lon=-122.0, radius_m=50)})),
 ])
-def test_sharing_block_reads_as_node_red_does(path, block, expected):
-    path.write_text(yaml.safe_dump({"sharing": block}))
+def test_the_sharing_block_is_read_as_node_red_reads_it(path, given, expected):
+    path.write_text(yaml.safe_dump({"sharing": given}))
     assert NodeRedConfig(path).sharing_block() == expected
+
+
+def test_a_whole_number_written_with_a_point_is_a_whole_number(path):
+    """YAML's 340.0 is the number 340 to Node-RED, which cannot tell the two apart."""
+    path.write_text(
+        "sharing:\n    approximate_location: {survey_id: 3f9a1c2e-si, lat: 45, lon: -122, radius_m: 340.0}\n"
+    )
+    area = NodeRedConfig(path).sharing_block().approximate_location
+    assert area == PlaceArea(survey_id=SURVEY, lat=45, lon=-122, radius_m=340)
+    assert type(area.radius_m) is int
+
+
+def test_a_block_in_the_old_shape_reads_as_no_location(path):
+    old = {"target": "maintainer", "host": HOST, "exact_location": True, "public_map": "rounded_point",
+           "notice_version": "2026-11"}
+    path.write_text(yaml.safe_dump({"sharing": old}))
+    config = NodeRedConfig(path)
+    block = config.sharing_block()
+    assert (block.location, block.rounded_rows, block.public_map, block.public_places) == ("none", False, False, {})
+    assert block.approximate_location is None
+    assert block.target == "maintainer" and block.notice_version == "2026-11"
+    assert sharing_ignored(read_config(path).data) is True
+
+
+def test_the_eight_keys_are_item_five_in_order():
+    assert SHARING_KEYS == (
+        "target", "host", "location", "rounded_rows", "approximate_location", "public_map", "public_places",
+        "notice_version",
+    )
+
+
+@pytest.mark.parametrize("given, ignored", [
+    (DOCS_RAW, False),
+    ({}, False),
+    (None, False),
+    ({"location": None, "rounded_rows": None, "approximate_location": None, "public_places": None}, False),
+    ({"approximate_location": None, "public_places": {}}, False),
+    ({"exact_location": False}, True),
+    ({"unknown": 1}, True),
+    ({"location": "Exact"}, True),
+    ({"location": 3}, True),
+    ({"rounded_rows": "true"}, True),
+    ({"public_map": 1}, True),
+    ({"public_map": "none"}, True),
+    ({"approximate_location": GOOD_AREA | {"radius_m": 5001}}, True),
+    ({"approximate_location": "here"}, True),
+    ({"public_places": {SURVEY: GOOD_PLACE | {"mode": "point"}}}, True),
+    ({"public_places": {SURVEY: GOOD_PLACE}}, False),
+    ({"public_places": {SURVEY: GOOD_PLACE, "nope": GOOD_PLACE}}, True),
+    ({"public_places": [GOOD_PLACE]}, True),
+    ({"target": "everyone"}, True),
+    ([], True),
+])
+def test_sharing_ignored_flags_what_the_device_does_not_read(given, ignored):
+    assert sharing_ignored({"sharing": given}) is ignored
+
+
+def test_sharing_ignored_is_false_without_a_block():
+    assert sharing_ignored({}) is False
 
 
 def test_set_sharing_creates_the_block_after_thingsboard_and_keeps_the_blank_lines(path):
@@ -604,8 +728,11 @@ def test_set_sharing_creates_the_block_after_thingsboard_and_keeps_the_blank_lin
         "    # Written by the control app's Sharing page. A choice made here isn't recorded: use the page.\n"
         "    target: own\n"
         "    host: tb.example.invalid\n"
-        "    exact_location: true\n"
-        "    public_map: rounded_point\n"
+        "    location: exact\n"
+        "    rounded_rows: true\n"
+        "    approximate_location:\n"
+        "    public_map: true\n"
+        "    public_places: {}\n"
         "    notice_version: 'own-server'\n"
         "\n"
     )
@@ -617,9 +744,13 @@ def test_set_sharing_writes_none_as_empty_keys(path):
     config.set_sharing(SharingBlock())
     config.save()
     text = path.read_text()
-    assert "    target:\n    host:\n    exact_location: false\n    public_map: none\n    notice_version:\n\ndeployment:" in text
+    assert (
+        "    target:\n    host:\n    location: none\n    rounded_rows: false\n    approximate_location:\n"
+        "    public_map: false\n    public_places: {}\n    notice_version:\n\ndeployment:"
+    ) in text
     assert read_config(path).data["sharing"] == {
-        "target": None, "host": None, "exact_location": False, "public_map": "none", "notice_version": None
+        "target": None, "host": None, "location": "none", "rounded_rows": False, "approximate_location": None,
+        "public_map": False, "public_places": {}, "notice_version": None,
     }
     assert NodeRedConfig(path).sharing_block() == SharingBlock()
 
@@ -670,22 +801,19 @@ def test_set_sharing_twice_changes_only_values(path):
     assert path.read_text() == written
 
     change = NodeRedConfig(path)
-    change.set_sharing(CHOSEN.model_copy(update={"exact_location": False, "public_map": "none"}))
+    change.set_sharing(CHOSEN.model_copy(update={"location": "none", "public_map": False}))
     assert change.save() is True
-    assert path.read_text() == written.replace("exact_location: true", "exact_location: false").replace(
-        "public_map: rounded_point", "public_map: none"
+    assert path.read_text() == written.replace("location: exact", "location: none").replace(
+        "public_map: true", "public_map: false"
     )
 
 
-SHARING_KEYS = ["target", "host", "exact_location", "public_map", "notice_version"]
-
-
 @pytest.mark.parametrize("text", [
-    "    exact_location: true\n",
+    "    location: exact\n",
     "    notice_version: old\n    target: maintainer\n",
-    "    public_map: none\n    notice_version: old\n    exact_location: false\n    host: x.example.invalid\n"
+    "    public_map: false\n    notice_version: old\n    location: none\n    host: x.example.invalid\n"
     "    target: own\n",
-    "    notice_version: old\n    public_map: rounded_point  # kept\n    unknown: 1\n",
+    "    notice_version: old\n    public_map: true  # kept\n    unknown: 1\n",
 ], ids=["partial", "shuffled-two", "reversed", "with-extra-key"])
 def test_set_sharing_puts_the_keys_in_order_whatever_the_block_had(path, text):
     path.write_text("thingsboard:\n    enabled: false\n\nsharing:\n    # my note\n" + text + "\ndeployment:\n    lat: 45.0\n")
@@ -693,14 +821,14 @@ def test_set_sharing_puts_the_keys_in_order_whatever_the_block_had(path, text):
     config.set_sharing(CHOSEN)
     assert config.save() is True
     loaded = read_config(path).data
-    assert list(loaded["sharing"])[:5] == SHARING_KEYS
+    assert list(loaded["sharing"])[:8] == list(SHARING_KEYS)
     assert loaded["deployment"] == {"lat": 45.0}
     assert NodeRedConfig(path).sharing_block() == CHOSEN
     written = path.read_text()
     assert "    # my note\n    target:" in written
     assert "\n\ndeployment:\n" in written
     if "# kept" in text:
-        assert any(line.startswith("    public_map: rounded_point") and "# kept" in line for line in written.splitlines())
+        assert any(line.startswith("    public_map: true") and "# kept" in line for line in written.splitlines())
     again = NodeRedConfig(path)
     again.set_sharing(CHOSEN)
     assert again.save() is False
@@ -715,7 +843,7 @@ def test_set_sharing_replaces_a_value_that_is_not_a_mapping(path, value):
     assert config.save() is True
     loaded = read_config(path).data
     assert list(loaded) == ["thingsboard", "sharing", "deployment"]
-    assert list(loaded["sharing"]) == SHARING_KEYS
+    assert list(loaded["sharing"]) == list(SHARING_KEYS)
     assert NodeRedConfig(path).sharing_block() == CHOSEN
     assert "notice_version: 'own-server'\n\ndeployment:\n" in path.read_text()
 
@@ -732,16 +860,47 @@ def test_set_sharing_keeps_a_comment_a_person_added(path):
     first = NodeRedConfig(path)
     first.set_sharing(CHOSEN)
     first.save()
-    path.write_text(path.read_text().replace("public_map: rounded_point", "public_map: rounded_point  # on"))
+    path.write_text(path.read_text().replace("public_map: true", "public_map: true  # on"))
     config = NodeRedConfig(path)
     config.set_sharing(CHOSEN.model_copy(update={"host": OTHER_HOST}))
     config.save()
     text = path.read_text()
-    assert "    public_map: rounded_point  # on\n" in text
+    assert "    public_map: true  # on\n" in text
     assert f"    host: {OTHER_HOST}\n" in text
 
 
-def test_sharing_is_exact_only_for_the_host_the_choice_was_made_for(path):
+def upload(enabled=True, host=HOST, protocol="https"):
+    return Upload(enabled=enabled, host=host, protocol=protocol, port=None, host_has_scheme=False)
+
+
+def kind(block, **upload_values):
+    return sharing_kind(upload(**upload_values), block)
+
+
+@pytest.mark.parametrize("case, block, upload_values, expected", [
+    ("off", CHOSEN, {"enabled": False}, "none"),
+    ("exact", CHOSEN, {}, "exact"),
+    ("exact, host as the file writes it", CHOSEN, {"host": "HTTPS://TB.Example.invalid/"}, "exact"),
+    ("exact over http reads as the rows' own choice", CHOSEN, {"protocol": "http"}, "approximate"),
+    ("exact over http with the rows emptied", CHOSEN.model_copy(update={"rounded_rows": False}),
+     {"protocol": "http"}, "no_location"),
+    ("approximate", DOCS_BLOCK, {}, "approximate"),
+    ("approximate with the rows emptied (size 32)", DOCS_BLOCK.model_copy(update={"rounded_rows": False}), {},
+     "approximate"),
+    ("no location", SharingBlock(target="own", host=HOST, location="none"), {}, "no_location"),
+    ("a location of none that says to round the rows (a hand edit: none empties them all the same)",
+     SharingBlock(target="own", host=HOST, location="none", rounded_rows=True), {}, "no_location"),
+    ("another host", CHOSEN, {"host": OTHER_HOST}, "approximate"),
+    ("another host, no location", SharingBlock(host=HOST, location="none"), {"host": OTHER_HOST}, "approximate"),
+    ("no host in the block", CHOSEN.model_copy(update={"host": None}), {}, "approximate"),
+    ("no block", None, {}, "approximate"),
+    ("a block in the old shape", SharingBlock(target="own", host=HOST), {}, "no_location"),
+])
+def test_sharing_kind_reads_as_the_gate_does(case, block, upload_values, expected):
+    assert kind(block, **upload_values) == expected
+
+
+def test_sharing_reads_the_saved_file_as_the_gate_does(path):
     def make(enabled, upload_host, block):
         config = NodeRedConfig(path)
         config.set_upload(enabled, upload_host, "https", None)
@@ -751,42 +910,43 @@ def test_sharing_is_exact_only_for_the_host_the_choice_was_made_for(path):
 
     assert make(False, HOST, CHOSEN) == "none"
     assert make(True, HOST, CHOSEN) == "exact"
-    assert make(True, "HTTPS://TB.Example.invalid/", CHOSEN) == "exact"
-    assert make(True, OTHER_HOST, CHOSEN) == "data"
-    assert make(True, HOST, CHOSEN.model_copy(update={"exact_location": False})) == "data"
-    assert make(True, HOST, CHOSEN.model_copy(update={"host": None})) == "data"
-    # the exact location goes only over https: a protocol of http, or a host written with http://, withholds it
-    assert make(True, "http://tb.example.invalid", CHOSEN) == "data"
-    assert make(True, "HTTP://tb.example.invalid", CHOSEN) == "data"
+    assert make(True, OTHER_HOST, CHOSEN) == "approximate"
+    assert make(True, HOST, DOCS_BLOCK) == "approximate"
+    assert make(True, "http://tb.example.invalid", CHOSEN) == "approximate"
 
 
-MAP = CHOSEN.model_copy(update={"target": "maintainer", "exact_location": False})
-
-
-def test_the_public_map_is_sent_only_for_the_maintainers_host_the_choice_was_made_for(path):
+def test_the_public_map_is_sent_for_any_server_the_choice_was_made_for(path):
     def make(enabled, upload_host, block):
         config = NodeRedConfig(path)
         config.set_upload(enabled, upload_host, "https", None)
         config.save()
-        upload = NodeRedConfig(path).upload()
-        return sends_public_map(upload, block)
+        return sends_public_map(NodeRedConfig(path).upload(), block)
 
+    assert make(True, HOST, CHOSEN) is True  # an own server too: the target no longer matters
     assert make(True, HOST, MAP) is True
     assert make(True, "HTTPS://TB.Example.invalid/", MAP) is True
     assert make(True, HOST, None) is False
     assert make(False, HOST, MAP) is False
-    assert make(True, HOST, MAP.model_copy(update={"public_map": "none"})) is False
-    assert make(True, HOST, MAP.model_copy(update={"target": "own"})) is False
-    assert make(True, HOST, MAP.model_copy(update={"target": None})) is False
+    assert make(True, HOST, MAP.model_copy(update={"public_map": False})) is False
+    assert make(True, HOST, MAP.model_copy(update={"target": None})) is True
     assert make(True, OTHER_HOST, MAP) is False  # chosen for another server
     assert make(True, HOST, MAP.model_copy(update={"host": None})) is False
 
 
-def test_sharing_is_data_when_the_file_has_no_sharing_block(path):
+MAP = CHOSEN.model_copy(update={"target": "maintainer", "location": "approximate"})
+
+
+def test_the_sharing_kind_is_approximate_when_the_file_has_no_sharing_block(path):
     config = NodeRedConfig(path)
     config.set_upload(True, HOST, "https", None)
     config.save()
-    assert NodeRedConfig(path).sharing() == "data"
+    assert NodeRedConfig(path).sharing() == "approximate"
+
+
+def test_the_sharing_kind_of_a_file_whose_upload_is_on(path):
+    assert NodeRedConfig(path).sharing() == "none"
+    path.write_text(path.read_text().replace("enabled: false\n    host", "enabled: true\n    host", 1))
+    assert NodeRedConfig(path).sharing() == "approximate"
 
 
 def test_the_saved_file_loads_as_node_red_would(path):
@@ -798,12 +958,122 @@ def test_the_saved_file_loads_as_node_red_would(path):
     assert loaded["sharing"] == {
         "target": "own",
         "host": HOST,
-        "exact_location": True,
-        "public_map": "rounded_point",
+        "location": "exact",
+        "rounded_rows": True,
+        "approximate_location": None,
+        "public_map": True,
+        "public_places": {},
         "notice_version": "own-server",
     }
     assert loaded["thingsboard"]["enabled"] is True
     assert loaded["deployment"]["lat"] == 45.0
+
+
+def test_set_sharing_writes_the_eight_keys_in_order(path):
+    config = NodeRedConfig(path)
+    config.set_sharing(DOCS_BLOCK)
+    config.save()
+    text = path.read_text()
+    assert between(text, "sharing:", "deployment:") == (
+        "sharing:\n"
+        "    # Written by the control app's Sharing page. A choice made here isn't recorded: use the page.\n"
+        "    target: maintainer\n"
+        "    host: tb.example.invalid\n"
+        "    location: approximate\n"
+        "    rounded_rows: true\n"
+        "    approximate_location: {survey_id: 3f9a1c2e-si, lat: 45.5225, lon: -122.6925, radius_m: 340}\n"
+        "    public_map: false\n"
+        "    public_places: {}\n"
+        "    notice_version: '2026-12'\n"
+        "\n"
+    )
+    assert list(read_config(path).data["sharing"]) == list(SHARING_KEYS)
+
+
+def test_an_area_is_written_on_one_line(path):
+    config = NodeRedConfig(path)
+    config.set_sharing(DOCS_BLOCK)
+    config.save()
+    assert (
+        "    approximate_location: {survey_id: 3f9a1c2e-si, lat: 45.5225, lon: -122.6925, radius_m: 340}\n"
+        in path.read_text()
+    )
+
+
+def test_public_places_are_written_one_to_a_line(path):
+    config = NodeRedConfig(path)
+    config.set_sharing(TWO_PLACES)
+    config.save()
+    assert between(path.read_text(), "    public_places:", "    notice_version") == (
+        "    public_places:\n"
+        "        3f9a1c2e-si: {mode: area, lat: 45.5225, lon: -122.6925, radius_m: 340}\n"
+        "        a1b2c3d4-si: {mode: block, lat: 45.0, lon: -122.0, radius_m: 50}\n"
+    )
+
+
+OLD_BLOCK = (
+    "thingsboard:\n    enabled: false\n\nsharing:\n    # my note\n    target: maintainer  # the maintainer's\n"
+    "    host: tb.example.invalid\n    exact_location: true  # old\n    public_map: rounded_point\n"
+    "    notice_version: '2026-11'\n    extra: kept\n\ndeployment:\n    lat: 45.0\n"
+)
+
+
+def test_set_sharing_removes_the_old_exact_location_key_and_keeps_the_comments(path):
+    path.write_text(OLD_BLOCK)
+    config = NodeRedConfig(path)
+    config.set_sharing(DOCS_BLOCK)
+    assert config.save() is True
+    written = path.read_text()
+    loaded = read_config(path).data
+    assert "exact_location" not in loaded["sharing"]
+    assert "exact_location" not in written
+    assert list(loaded["sharing"]) == [*SHARING_KEYS, "extra"]  # another unknown key stays, after the eight
+    assert loaded["sharing"]["extra"] == "kept"
+    assert "    # my note\n    target: maintainer  # the maintainer's\n" in written
+    assert "    notice_version: '2026-12'\n" in written  # the quoting stays
+    assert "\n\ndeployment:\n" in written
+    assert NodeRedConfig(path).sharing_block() == DOCS_BLOCK
+    assert sharing_ignored(loaded) is True  # the unknown key
+    again = NodeRedConfig(path)
+    again.set_sharing(DOCS_BLOCK)
+    assert again.save() is False
+    assert path.read_text() == written
+
+
+def test_set_sharing_replaces_an_area_and_keeps_its_comment(path):
+    first = NodeRedConfig(path)
+    first.set_sharing(DOCS_BLOCK)
+    first.save()
+    path.write_text(path.read_text().replace("radius_m: 340}", "radius_m: 340}  # the area"))
+    moved = DOCS_BLOCK.model_copy(update={"approximate_location": AREA.model_copy(update={"radius_m": 680})})
+    config = NodeRedConfig(path)
+    config.set_sharing(moved)
+    assert config.save() is True
+    assert "radius_m: 680}  # the area\n" in path.read_text()
+    assert NodeRedConfig(path).sharing_block() == moved
+    config = NodeRedConfig(path)
+    config.set_sharing(DOCS_BLOCK.model_copy(update={"approximate_location": None}))
+    config.save()
+    assert NodeRedConfig(path).sharing_block().approximate_location is None
+
+
+@pytest.mark.parametrize("block", [DOCS_BLOCK, OFF_BLOCK, TWO_PLACES, CHOSEN], ids=["docs", "off", "places", "exact"])
+def test_set_sharing_round_trips(path, block):
+    config = NodeRedConfig(path)
+    config.set_sharing(block)
+    config.save()
+    assert NodeRedConfig(path).sharing_block() == block
+    assert sharing_ignored(read_config(path).data) is False
+    text = path.read_text()
+    again = NodeRedConfig(path)
+    again.set_sharing(block)
+    assert again.save() is False
+    assert path.read_text() == text
+    # the places can go, and the area can come back
+    other = NodeRedConfig(path)
+    other.set_sharing(TWO_PLACES if block is not TWO_PLACES else DOCS_BLOCK)
+    other.save()
+    assert NodeRedConfig(path).sharing_block() == (TWO_PLACES if block is not TWO_PLACES else DOCS_BLOCK)
 
 
 def mounting(name="picam_h265", sensor_type="cameras", **values):

@@ -1,12 +1,24 @@
 // Words and numbers for the five area sizes. The widths come from the API (GET /sharing's download.areas); nothing here
 // works out an area, only how one is said and drawn.
+import type { components } from '../api/schema'
 import type { Unit } from '../modules/location/lengths'
 
-export type AreaSize = 1 | 2 | 4 | 8 | 32
+// The five widths' names. The API's object that holds a size and its width is `components['schemas']['AreaSize']`.
+export type Size = 1 | 2 | 4 | 8 | 32
 
 // What the control asks: which location leaves the device, and, for an approximate one, the size. The size is kept
 // when another location is chosen, so coming back to approximate shows the same size.
-export type Choice = { location: 'none' | 'approximate' | 'exact'; size: AreaSize }
+export type Choice = { location: 'none' | 'approximate' | 'exact'; size: Size }
+
+// How much of the location a choice sends, for putting two choices in order: a bigger number is more exact. None is
+// 0, then the sizes from the widest (32) to the narrowest (1), then the exact location. A size kept beside none or the
+// exact location counts for nothing.
+const SIZE_RANK: Record<Size, number> = { 32: 1, 8: 2, 4: 3, 2: 4, 1: 5 }
+export function exactness(choice: Choice): number {
+  if (choice.location === 'none') return 0
+  if (choice.location === 'exact') return SIZE_RANK[1] + 1
+  return SIZE_RANK[choice.size]
+}
 
 const METRES_PER_MILE = 1609.344
 
@@ -29,6 +41,16 @@ function metric(acrossM: number): string {
 // An area's width in both units, the remembered one first: "0.42 mi (680 m)" or "680 m (0.42 mi)"
 export function areaWords(acrossM: number, unit: Unit): string {
   return unit === 'ft' ? `${miles(acrossM)} (${metric(acrossM)})` : `${metric(acrossM)} (${miles(acrossM)})`
+}
+
+// A choice in words, for a line that names it: "No location", "An approximate location, 0.8 mi (1.4 km)" (without the
+// width when `areas` has none for the size), or "The exact location". A size kept beside none or the exact location
+// isn't said.
+export function choiceWords(choice: Choice, areas: components['schemas']['AreaSize'][], unit: Unit): string {
+  if (choice.location === 'none') return 'No location'
+  if (choice.location === 'exact') return 'The exact location'
+  const area = areas.find((one) => one.size === choice.size)
+  return area ? `An approximate location, ${areaWords(area.across_m, unit)}` : 'An approximate location'
 }
 
 // How many lots of the sample grid have their centre within half of `acrossM` of the centre of a block

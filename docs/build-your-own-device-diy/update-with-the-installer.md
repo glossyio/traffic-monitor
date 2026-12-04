@@ -104,7 +104,7 @@ A dashboard or script that read `bearing`, from the database or from ThingsBoard
 
 ## Sharing after an update
 
-A device that was already uploading to ThingsBoard keeps uploading after an update, with the location as the database stores it, about 1 km. The exact location stops until an administrator turns it on. Open the control app's [Sharing page](../use/sharing.md), check the choices, and choose **I've reviewed this** or **Save**; until then the Status page shows **Review sharing**. A device that doesn't upload isn't affected. An old placeholder server address in `config.yml` (`tb.server.com`) changes to Traffic Monitor's server, and only while the upload is off.
+A device that was already uploading to ThingsBoard keeps uploading after an update, with the location as the database stores it, about 1 km. Nothing finer is sent, and the exact location stops until an administrator chooses it under **Location the server receives**. Open the control app's [Sharing page](../use/sharing.md), check the choices, and choose **I've reviewed this** or **Save**; until then the Status page shows **Review sharing**. A device that doesn't upload isn't affected. An old placeholder server address in `config.yml` (`tb.server.com`) changes to Traffic Monitor's server, and only while the upload is off.
 
 The device doesn't upload its settings files, and the legacy dashboard has no Backup & Restore section. To keep a copy of your settings, see [Back up the device](../use/backup.md).
 
