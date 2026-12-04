@@ -1,10 +1,10 @@
-// A radar's aim on the Mounting page: the form's fields, and the sentences the page builds from the API's answer. Every
-// number comes from the answer and is only formatted here: one decimal shown, a length in both units. Nothing is
-// worked out. Two answered numbers are compared in two places only, and neither makes
-// a number: the list above Save (`saveList.ts`) reads the two changes' signs to choose "rise" or "fall", and the page's
-// `fourAlike` compares a following radar's last four with its camera's to choose which notice offers them. (The page
-// also compares the lines it shows with the answer before's, as text, to highlight what changed: `marks.ts`.) The
-// README's "The radar's aim on the Mounting page" has the layout and the reasons.
+// A radar's aim on the Mounting page: the form's fields, and the sentences the page builds from the API's answer.
+// Every number comes from the answer and is only formatted here: one decimal shown, a length in both units. Nothing
+// is worked out. Two answered numbers are compared in two places only, and neither makes a number: the list above
+// Save (`saveList.ts`) reads the two changes' signs to choose "rise" or "fall", and the page's `fourAlike` compares a
+// following radar's last four with its camera's to choose which notice offers them. (The page also compares the lines
+// it shows with the answer before's, as text, to highlight what changed: `marks.ts`.) The README's "The radar's aim
+// on the Mounting page" has the layout and the reasons.
 import type { components } from '../../api/schema'
 import { both, shown, type Unit } from './lengths'
 import { number, type Line, type Part } from './marks'

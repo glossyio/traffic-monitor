@@ -42,7 +42,7 @@ import {
 } from './radarAim'
 import { mountWanted, opened, ROW_OF_FIELD, wanted, type RowName, type RowsOpen } from './rows'
 import SaveList from './SaveList.vue'
-import { names as writtenNames, saveItems, type SaveInput } from './saveList'
+import { names as keyNames, saveItems, type SaveInput } from './saveList'
 
 type PlacesState = components['schemas']['PlacesState']
 type SurveyOut = components['schemas']['SurveyOut']
@@ -754,17 +754,17 @@ const zoneMarks = useMarks(
 // What a save writes, from the newest answer, else from the state as loaded, which describes a save of the form as
 // loaded. The answer is for the form it was asked about (`answeredText`). An API from before `writes` and
 // `would_write` says neither, and then a save writes when the form differs from what was loaded, as before.
-const found = computed(() => answer.value ?? state.value)
+const described = computed(() => answer.value ?? state.value)
 const answeredLoaded = computed(() => answeredText.value === loadedText.value)
-const wouldWrite = computed(() => found.value?.would_write ?? !answeredLoaded.value)
+const wouldWrite = computed(() => described.value?.would_write ?? !answeredLoaded.value)
 
 const saveInput = computed<SaveInput | null>(() => {
-  if (!state.value || !found.value) return null
+  if (!state.value || !described.value) return null
   return {
     loaded: state.value.sensors,
-    sensors: found.value.sensors,
+    sensors: described.value.sensors,
     changes: answer.value?.changes ?? [],
-    writes: found.value.writes ?? [],
+    writes: described.value.writes ?? [],
     wouldWrite: wouldWrite.value,
     ask: answer.value?.ask ?? false,
     moved: choice.value === null ? null : choice.value === 'moved',
@@ -774,7 +774,7 @@ const saveInput = computed<SaveInput | null>(() => {
   }
 })
 const saveList = computed(() => (saveInput.value ? saveItems(saveInput.value) : []))
-const saveNames = computed(() => (saveInput.value ? writtenNames(saveInput.value) : []))
+const saveNames = computed(() => (saveInput.value ? keyNames(saveInput.value) : []))
 // The list shows while Node-RED answers and the newest answer is for the form as it stands, or while a dry run is
 // waiting or on its way (Save is off then). After a dry run that failed or was refused, or with text that can't be
 // read, there is no list: the last answer is for another form.
@@ -801,7 +801,7 @@ const canSave = computed(
 
 const list = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' })
 
-function names(sensors: { sensor_name: string }[]) {
+function sensorList(sensors: { sensor_name: string }[]) {
   return list.format([...new Set(sensors.map((sensor) => sensor.sensor_name))])
 }
 
@@ -874,7 +874,7 @@ function savedWords(saved: MountingOut) {
   if (saved.reloaded === false) {
     return "Saved. Node-RED hasn't loaded the settings yet; the new deployment appears once it does. Don't save again."
   }
-  if (saved.new_deployments.length) return `Saved. A new deployment started for ${names(saved.new_deployments)}.`
+  if (saved.new_deployments.length) return `Saved. A new deployment started for ${sensorList(saved.new_deployments)}.`
   return 'Saved.'
 }
 

@@ -1573,7 +1573,8 @@ def _written(
 def _writes(written: list[Mounting], before: dict, radars: _Radars) -> list[Write]:
     """What the answer says of each sensor in `written`: the fields whose values it changes from config.yml's
     (`before`, the values the page was given), and for a radar each of its two angles that the pair it writes moves by
-    more than ANGLE_APART_DEG from the file's (mounting.changed_fields)."""
+    more than ANGLE_APART_DEG from the file's (mounting.changed_fields). A sensor's `fields` can be empty and its block
+    still rewritten: a typed angle that moves 0.05 degrees or less, a tick copied from one block to another."""
     found = []
     for each in written:
         pairs = (radars.file(each.sensor_name), radars.pair(each)) if each.sensor_type == "radars" else (None, None)
@@ -1724,8 +1725,8 @@ def save_mounting(survey_id: str, body: MountingIn, request: Request, admin: Use
         before = {_key(each): each for each in old}
         named = {_key(item) for item in body.sensors}
         written, tick_only = _written(new, before, kept, waiting, named, ticked, radar_of, radars)
-        writes = _writes(written, before, radars)  # what the save writes, as the dry run says it
-        answer.update(writes=writes, would_write=bool(writes))
+        write_list = _writes(written, before, radars)  # what the save writes, as the dry run says it
+        answer.update(writes=write_list, would_write=bool(write_list))
         pairs = {each.sensor_name: radars.pair(each) for each in written if each.sensor_type == "radars"}
         radars.shown = {**files, **pairs}  # the keys as the save leaves them
         if body.dry_run:

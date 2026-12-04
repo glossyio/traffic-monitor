@@ -176,7 +176,9 @@ class Write(BaseModel):
 
     sensor_type: str
     sensor_name: str
-    fields: list[str]  # of WRITE_FIELDS, in its order; empty when only the control app's own copy changes
+    # of WRITE_FIELDS, in its order. Empty when only the control app's own copy changes, when a typed angle moves
+    # 0.05 degrees or less, and when a hand-written tick is copied to another block (config.yml is still rewritten)
+    fields: list[str]
 
 
 def _rounded(value, places: int) -> float | None:
