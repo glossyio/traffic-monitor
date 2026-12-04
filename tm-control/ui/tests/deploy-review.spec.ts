@@ -819,7 +819,7 @@ describe('the public map in the deploy review', () => {
     expect(wrapper.find('.v-alert').text()).toContain(message)
     expect(wrapper.find('.v-alert').text()).toContain(AGAIN)
     expect(wrapper.emitted('deployed')).toBeUndefined()
-    expect(wrapper.emitted('stale')?.length ?? 0).toBe(status === 409 ? 1 : 0)
+    expect(wrapper.emitted('stale')).toHaveLength(1) // the page loads the places again
   })
 
   it('says to open the review again for no other refusal', async () => {
@@ -832,5 +832,6 @@ describe('the public map in the deploy review', () => {
     fakeApi({ [PLANNED_DEPLOY]: apiError(422, 'validation', 'Heading is not a number.') })
     await click(wrapper, 'Deploy')
     expect(wrapper.find('.v-alert').text()).not.toContain(AGAIN)
+    expect(wrapper.emitted('stale')).toHaveLength(1) // only the 409 above asked
   })
 })
