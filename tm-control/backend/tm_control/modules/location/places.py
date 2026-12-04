@@ -119,6 +119,31 @@ def _surveys(con, where: str = "", args: tuple = ()) -> list[Survey]:
     return [Survey(**dict(row), headings=headings.get(row["id"], [])) for row in rows]
 
 
+def check_maps(displays: dict[str, MapDisplay | None]) -> None:
+    """ValueError when a display or size is outside the lists; nothing is written."""
+    for shown in displays.values():
+        if shown is not None and (
+            shown.display not in MAP_DISPLAYS or type(shown.size) is not int or shown.size not in SIZES
+        ):
+            raise ValueError("unknown map display")
+
+
+def write_maps(con, displays: dict[str, MapDisplay | None]) -> None:
+    """Set the displays on an open write transaction; `check_maps` first."""
+    for survey_id, shown in displays.items():
+        con.execute(
+            "UPDATE surveys SET map_display = ?, map_size = ? WHERE id = ?",
+            (None, None, survey_id) if shown is None else (shown.display, shown.size, survey_id),
+        )
+
+
+def clear_maps_in(con) -> int:
+    """Clear every display on an open write transaction; the number of places that had one."""
+    return con.execute(
+        "UPDATE surveys SET map_display = NULL, map_size = NULL WHERE map_display IS NOT NULL"
+    ).rowcount
+
+
 # `list` is a method of Places, so inside the class body the name no longer means the builtin; before Python 3.14
 # evaluates annotations lazily, `list[SensorHeading]` or `list[Mounting]` in a signature below it would fail.
 _HeadingList = list[SensorHeading]
@@ -256,24 +281,14 @@ class Places:
         """Set each named place's display on the public map in one transaction (None clears it). It leaves updated_at
         alone: a display is a choice about the map, not a change to where the unit stood. A display or size outside
         the lists is a ValueError, raised before anything is written."""
-        for shown in displays.values():
-            if shown is not None and (
-                shown.display not in MAP_DISPLAYS or type(shown.size) is not int or shown.size not in SIZES
-            ):
-                raise ValueError("unknown map display")
+        check_maps(displays)
         with _writing(self.state) as con:
-            for survey_id, shown in displays.items():
-                con.execute(
-                    "UPDATE surveys SET map_display = ?, map_size = ? WHERE id = ?",
-                    (None, None, survey_id) if shown is None else (shown.display, shown.size, survey_id),
-                )
+            write_maps(con, displays)
 
     def clear_maps(self) -> int:
         """Clear every place's display on the public map; the number of places that had one."""
         with _writing(self.state) as con:
-            return con.execute(
-                "UPDATE surveys SET map_display = NULL, map_size = NULL WHERE map_display IS NOT NULL"
-            ).rowcount
+            return clear_maps_in(con)
 
     def affirm(self, survey_id: str, boot_id: str) -> None:
         """Record the power-on of the last deploy, opt-in, or mounting save here (never part of a place's answer)."""

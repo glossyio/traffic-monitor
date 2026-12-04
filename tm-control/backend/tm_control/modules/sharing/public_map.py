@@ -32,7 +32,7 @@ from tm_control.core.auth import _reading, _writing
 from tm_control.core.state import State
 from tm_control.modules.location import square
 from tm_control.modules.location.config import PublicPlace
-from tm_control.modules.location.places import MapDisplay, Places, Survey
+from tm_control.modules.location.places import MapDisplay, Survey, check_maps, clear_maps_in, write_maps
 from tm_control.modules.sharing.consents import DATABASE_LEVEL, MAINTAINER, Consents, Level
 
 MOST = 200  # the most places the list holds
@@ -159,20 +159,27 @@ def forget_other(state: State, target: str | None) -> int:
     of displays cleared; 0 for the same server, for no row, and for no target."""
     if target is None:
         return 0
-    chosen = chosen_for(state)
-    if chosen is None or chosen == target:
-        return 0
-    cleared = Places(state).clear_maps()
     with _writing(state) as con:
-        con.execute("DELETE FROM device WHERE key = ?", (KEY,))
+        return _forget_other(con, target)
+
+
+def _forget_other(con, target: str) -> int:
+    row = con.execute("SELECT value FROM device WHERE key = ?", (KEY,)).fetchone()
+    if row is None or row["value"] == target:
+        return 0
+    cleared = clear_maps_in(con)
+    con.execute("DELETE FROM device WHERE key = ?", (KEY,))
     return cleared
 
 
 def store(state: State, target: str, displays: dict[str, MapDisplay | None]) -> None:
-    """Store `displays` as chosen for `target`: another server's choices are cleared first."""
-    forget_other(state, target)
-    Places(state).set_maps(displays)
+    """Store `displays` as chosen for `target`: another server's choices are cleared first. Every display is checked
+    before anything is written, and the clearing, the displays, and the row go in one transaction, so a failure leaves
+    the store as it was."""
+    check_maps(displays)
     with _writing(state) as con:
+        _forget_other(con, target)
+        write_maps(con, displays)
         con.execute("INSERT OR REPLACE INTO device (key, value) VALUES (?, ?)", (KEY, target))
 
 

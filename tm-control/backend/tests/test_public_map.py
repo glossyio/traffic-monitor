@@ -63,6 +63,8 @@ def test_the_limit_for_each_level(level, target, expected):
         (MapDisplay("exact", 2), EXACT, OWN, MapDisplay("off", 2)),
         (MapDisplay("area", 1), EXACT, OWN, MapDisplay("area", 1)),
         (MapDisplay("area", 2), None, MAINTAINER, MapDisplay("area", 8)),
+        (MapDisplay("area", 32), Level("approximate", 8), MAINTAINER, MapDisplay("area", 32)),
+        (MapDisplay("off", 1), Level("approximate", 32), MAINTAINER, MapDisplay("off", 32)),
     ],
 )
 def test_held_makes_a_choice_no_finer_than_the_level(chosen, level, target, expected):
@@ -189,6 +191,35 @@ def test_store_records_the_server_and_forgets_another_servers_choices(state):
     assert places.get("a").shown_as is None
     assert places.get("b").shown_as == MapDisplay("area", 8)
     assert public_map.chosen_for(state) == OWN
+
+
+def test_a_bad_display_leaves_the_store_as_it_was(state):
+    places = Places(state)
+    for survey_id in ("a", "b"):
+        places.create(survey_id, None, DOCS_LAT, DOCS_LON, [], "ui", "used", None)
+    public_map.store(state, MAINTAINER, {"a": MapDisplay("area", 4)})
+    with pytest.raises(ValueError):
+        public_map.store(state, OWN, {"b": MapDisplay("area", 3)})
+    with pytest.raises(ValueError):
+        public_map.store(state, OWN, {"b": MapDisplay("sideways", 4)})
+    assert public_map.chosen_for(state) == MAINTAINER
+    assert places.get("a").shown_as == MapDisplay("area", 4)
+    assert places.get("b").shown_as is None
+
+
+def test_a_failed_write_rolls_the_clearing_back_too(state, monkeypatch):
+    places = Places(state)
+    places.create("a", None, DOCS_LAT, DOCS_LON, [], "ui", "used", None)
+    public_map.store(state, MAINTAINER, {"a": MapDisplay("area", 4)})
+
+    def fail(con, displays):
+        raise RuntimeError("disk")
+
+    monkeypatch.setattr(public_map, "write_maps", fail)
+    with pytest.raises(RuntimeError):
+        public_map.store(state, OWN, {"a": MapDisplay("area", 8)})
+    assert public_map.chosen_for(state) == MAINTAINER
+    assert places.get("a").shown_as == MapDisplay("area", 4)
 
 
 def test_forget_other_leaves_the_same_servers_choices_and_no_target_alone(state):
