@@ -942,6 +942,53 @@ describe('the sharing form', () => {
       expect(wrapper.emitted('saved')).toBeUndefined()
     })
 
+    it('reads the places again for a new place in use, and keeps only the latest answer', async () => {
+      const NEW_ID = 'beef0001-si'
+      const later = (id: string, description: string) => ({
+        ...MAP_ON,
+        in_use: id,
+        surveys: [...MAP_ON.surveys, { ...MAP_ON.surveys[0], id, description }],
+      })
+      const slow: ((response: Response) => void)[] = []
+      let reads = 0
+      const api = fakeApi(
+        answers({
+          [SURVEYS]: () => (++reads === 1 ? Promise.resolve(json(200, MAP_ON)) : new Promise<Response>((r) => slow.push(r))),
+          [PUT]: apiError(409, 'place_changed', PLACE_CHANGED),
+        }),
+      )
+      const wrapper = ticked()
+      await flushPromises()
+      expect(place(wrapper).text()).toContain('Front of the school')
+      await click(wrapper, 'Save')
+      // The page read GET /sharing again: another place is in use, one the first read doesn't list
+      await wrapper.setProps({ state: { ...SHARING_LIVE, public_map: granted, map_place: { ...SHARING_LIVE.map_place!, survey_id: NEW_ID } } })
+      await flushPromises()
+      expect(asked(api)).toHaveLength(2)
+      expect(place(wrapper).text()).not.toContain('No description')
+      slow[0](json(200, later(NEW_ID, 'The new corner')))
+      await flushPromises()
+      expect(place(wrapper).text()).toContain('The new corner')
+      expect(place(wrapper).text()).not.toContain('Front of the school')
+    })
+
+    it('does not let a slow read for the old place land after the new one', async () => {
+      const NEW_ID = 'beef0002-si'
+      const slow: ((response: Response) => void)[] = []
+      const api = fakeApi(answers({ [SURVEYS]: () => new Promise<Response>((r) => slow.push(r)) }))
+      const wrapper = ticked()
+      await wrapper.setProps({ state: { ...SHARING_LIVE, public_map: granted, map_place: { ...SHARING_LIVE.map_place!, survey_id: NEW_ID } } })
+      await flushPromises()
+      expect(asked(api)).toHaveLength(2)
+      const placed = (id: string, description: string) => ({ ...MAP_ON, surveys: [{ ...MAP_ON.surveys[0], id, description }] })
+      slow[1](json(200, placed(NEW_ID, 'The new corner')))
+      await flushPromises()
+      slow[0](json(200, placed(MAP_IN_USE_ID, 'The old place')))
+      await flushPromises()
+      expect(place(wrapper).text()).toContain('The new corner')
+      expect(place(wrapper).text()).not.toContain('The old place')
+    })
+
     it("moves the place's choice to a coarser server choice, and says so", async () => {
       const api = fakeApi(answers())
       const wrapper = ticked()
