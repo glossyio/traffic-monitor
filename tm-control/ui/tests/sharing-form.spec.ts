@@ -716,6 +716,44 @@ describe('the sharing form', () => {
     expect(body(api)).toMatchObject({ target: 'own', host: OWN, enabled: true, location: 'approximate', size: 8, public_map: false })
   })
 
+  it('puts the focus back on Save when the server question closes, cancelled or confirmed', async () => {
+    fakeApi({ [PUT]: json(200, SHARING_ON) })
+    const wrapper = mountForm({ ...SHARING_ON, location: inForce('exact') })
+    await field(wrapper, 'Your own ThingsBoard server').setValue()
+    await typeInto(field(wrapper, 'Host').element, OWN)
+    await click(wrapper, 'Save')
+    expect(dialogText()).toContain(CHANGE_SERVER)
+    await clickInDialog('Cancel')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    await flushPromises()
+    expect(document.activeElement).toBe(button(wrapper, 'Save').element)
+
+    await click(wrapper, 'Save')
+    await clickInDialog('Change the server')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    await flushPromises()
+    expect(document.activeElement).toBe(button(wrapper, 'Save').element)
+  })
+
+  it('leaves the focus in the public map question when the confirmed server change is answered places_change', async () => {
+    fakeApi({ [PUT]: placesChange(0, 0, 1) })
+    const wrapper = mountForm({ ...SHARING_ON, location: inForce('exact') })
+    await field(wrapper, 'Your own ThingsBoard server').setValue()
+    await typeInto(field(wrapper, 'Host').element, OWN)
+    await click(wrapper, 'Save')
+    await clickInDialog('Change the server')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    await flushPromises()
+    const question = [...document.querySelectorAll('.v-overlay-container .v-dialog')].at(-1)!
+    expect(question.textContent).toContain('This changes what the public map shows')
+    expect(document.activeElement).not.toBe(button(wrapper, 'Save').element)
+    const cancel = [...question.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Cancel')!
+    cancel.click()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    await flushPromises()
+    expect(document.activeElement).toBe(button(wrapper, 'Save').element)
+  })
+
   it('asks when only the public map is on, and not when nothing was chosen', async () => {
     const api = fakeApi({ [PUT]: json(200, SHARING_ON) })
     const map = mountForm({ ...SHARING_ON, public_map: { granted: true, at: '2026-11-02T12:00:00+00:00', notice_version: '1' } })
