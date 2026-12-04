@@ -3039,7 +3039,8 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   - **The control for a place on the public map (`modules/location/PlaceMapChoice.vue`).** One control. A place's choice
   for the public map uses `LocationChoice`, the same control as the server's choice, because it is the same decision:
   how much of the location leaves the device. Sizes finer than the server receives are greyed with their reason and a
-  link to the Sharing page, never hidden, so the admin sees why. The wrapper holds the place's words, turns the API's
+  link to the Sharing page, never hidden, so the admin sees why. In the Sharing form (`noServerLink`) the reasons have
+  no link: the server's choice is the control just above, and the link would lead to the page it is on. The wrapper holds the place's words, turns the API's
   `MapChoice` (`display` off, area, or exact) into the control's names and back (`placeMap.ts`), and has the closed panel
   "What the public map is given", which asks `GET /surveys/{id}/map/preview` for the choice as it stands (and for the
   Sharing form's unsaved server choice, as `location` and `location_size`) and shows the place's entry, or "Nothing

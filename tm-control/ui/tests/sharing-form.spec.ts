@@ -1054,6 +1054,16 @@ describe('the sharing form', () => {
       expect(place(wrapper).text()).toContain('Save the new server first to see what the public map is given.')
     })
 
+    it("gives the place's greyed choices no link, since the server's choice is the control above", async () => {
+      fakeApi(answers())
+      for (const location of [inForce('approximate', 4), inForce('none')]) {
+        const wrapper = ticked({ location })
+        await flushPromises()
+        expect(place(wrapper).text()).toMatch(/The server (receives a larger area|doesn't receive a location)/)
+        expect(place(wrapper).text()).not.toContain('Change what the server receives')
+      }
+    })
+
     it('starts at no location when the default is none', async () => {
       fakeApi(answers())
       const wrapper = ticked({ default: { location: 'none', size: 8 } })

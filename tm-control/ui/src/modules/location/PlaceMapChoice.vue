@@ -20,7 +20,9 @@
 
   `server` is the server's choice a form hasn't saved: it goes to the preview as `location` and `location_size`, and
   `serverChanging` says that the server itself is not the saved one, which the preview can't be asked about, so the
-  panel says to save it first and asks nothing. The panel, "What the public map is given", is closed until opened; it
+  panel says to save it first and asks nothing. `noServerLink` leaves out the reasons' link to the Sharing page, for
+  the Sharing form, where the server's choice is the control just above and the link would lead to the page it is on.
+  The panel, "What the public map is given", is closed until opened; it
   asks the API when it opens and when the choice changes while it is open, and only the latest answer is kept. It shows
   the place's entry of the answer, or "Nothing about this place.", or the API's message when the answer was a refusal.
   The answer holds a coordinate; nothing here keeps, logs, or sends it anywhere.
@@ -45,6 +47,7 @@ const props = defineProps<{
   usedPlace?: boolean
   server?: Choice
   serverChanging?: boolean
+  noServerLink?: boolean
 }>()
 
 const NONE_NOTE = "This place isn't on the public map. The server still receives what you chose for it."
@@ -204,13 +207,13 @@ const entry = computed<[string, string][] | null>(() => {
         <p class="text-body-1 mb-0">{{ lineWords(model, areas, unit) }}</p>
         <p v-if="!different && start" class="text-body-2 mt-1 mb-0">{{ startWords(start.source) }}</p>
       </template>
-      <template #finest-link>
+      <template v-if="!noServerLink" #finest-link>
         <v-btn variant="text" color="primary" min-height="44" class="px-0" to="/sharing">Change what the server receives</v-btn>
       </template>
-      <template v-if="limit.display !== 'exact'" #exact-off-link>
+      <template v-if="limit.display !== 'exact' && !noServerLink" #exact-off-link>
         <v-btn variant="text" color="primary" min-height="44" class="px-0" to="/sharing">Change what the server receives</v-btn>
       </template>
-      <template v-if="noLocationAllowed" #approximate-off-link>
+      <template v-if="noLocationAllowed && !noServerLink" #approximate-off-link>
         <v-btn variant="text" color="primary" min-height="44" class="px-0" to="/sharing">Change what the server receives</v-btn>
       </template>
       <template #exact>
