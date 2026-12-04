@@ -1977,7 +1977,7 @@ def open_row(sensor_type, sensor_name, heading, survey_id=ENGINE_SURVEY, lat=45.
     """An open deployment row as the open-rows SELECT returns it."""
     return {"id": row_id or f"{started}-{sensor_name}-d",
             "entryStartDateTime": started, "lat": lat, "lon": lon, "heading_deg": heading, "sensorType": sensor_type,
-            "sensorName": sensor_name, "deviceName": "serial-1", "survey_id": survey_id,
+            "sensorName": sensor_name, "deviceName": "id-1", "survey_id": survey_id,
             "location_precision": precision, "pitch_deg": pitch_deg, "height_m": height_m,
             "view_distance_m": view_distance_m, "mount": mount, "timezone": timezone,
             "road_angle_deg": road_angle_deg, "lane_distance_m": lane_distance_m, "lane_width_m": lane_width_m,
@@ -2015,7 +2015,7 @@ class EngineRun:
 def engine(sensors, open_rows, deployment, env=None):
     flows = json.loads(FLOWS.read_text())
     out = run_functions([(named(flows, "deployment engine"), {"sensors": sensors, "sqlActiveDeployments": open_rows})],
-                        env={"TM_RPI_SN": "serial-1", **(env or {})},
+                        env={"TM_DEVICE_ID": "id-1", **(env or {})},
                         context={"config": {"deployment": deployment, "sensors": sensors}})
     return EngineRun(out)
 
@@ -2036,7 +2036,7 @@ def test_engine_inserts_a_row_per_enabled_sensor_on_a_fresh_database():
         assert {key: row[key] for key in ("$survey_id", "$lat", "$lon", "$location_precision", "$deviceName",
                                           "$heading_deg", "$sensorType")} == {
             "$survey_id": ENGINE_SURVEY, "$lat": 45.52, "$lon": -122.69, "$location_precision": 2,
-            "$deviceName": "serial-1", "$heading_deg": heading, "$sensorType": sensor_type}
+            "$deviceName": "id-1", "$heading_deg": heading, "$sensorType": sensor_type}
         assert re.fullmatch(r"\d{13}-[0-9a-f]{8}-d", row["$id"])
         assert isinstance(row["$started"], int)
     current = run.payload["currentDeployment"]
@@ -2046,6 +2046,42 @@ def test_engine_inserts_a_row_per_enabled_sensor_on_a_fresh_database():
                                    "TM_RADAR_SERIAL_PORT_00": params["TM_RADAR_SERIAL_PORT_00"]["$id"],
                                    "TM_RADAR_SERIAL_PORT_01": None}
     assert run.global_context["tm_status"]["deployments"] == current
+
+
+@needs_node
+def test_the_engine_writes_the_device_id_and_never_the_serial():
+    run = engine(engine_sensors(), [], ENGINE_PLACE,
+                 env={"TM_DEVICE_ID": "tm-1abebab24d3db63d", "TM_RPI_SN": "1000000089abcdef"})
+    assert len(run.insert) == 2
+    assert {message["params"]["$deviceName"] for message in run.insert} == {"tm-1abebab24d3db63d"}
+
+
+@needs_node
+@pytest.mark.parametrize("device_id", ["", None], ids=["empty", "none"])
+def test_the_engine_writes_no_device_name_without_the_id(device_id):
+    """An env file without the id (an installer run that stopped between its steps) gives new rows no device name,
+    never the serial."""
+    run = engine(engine_sensors(), [], ENGINE_PLACE,
+                 env={"TM_DEVICE_ID": device_id, "TM_RPI_SN": "1000000089abcdef"})
+    assert len(run.insert) == 2
+    assert [message["params"]["$deviceName"] for message in run.insert] == [None, None]
+
+
+def test_no_node_reads_the_serial():
+    assert "TM_RPI_SN" not in FLOWS.read_text()
+
+
+def test_the_old_dashboards_device_line_shows_the_id():
+    flows = json.loads(FLOWS.read_text())
+    [node] = [node for node in flows if node["id"] == "0dccfc4a6467f7f4"]
+    assert node["rules"][0] == {"t": "set", "p": "deviceAttributes.deviceName", "pt": "global",
+                                "to": "TM_DEVICE_ID", "tot": "env"}
+
+
+def test_the_flows_hold_no_sample_serial():
+    """A sample row in a node's code shows a made-up device id as its deviceName, never a serial number."""
+    samples = set(re.findall(r'\\"deviceName\\": \\"([^"\\]*)\\"', FLOWS.read_text()))
+    assert samples == {"tm-1abebab24d3db63d"}
 
 
 @needs_node
