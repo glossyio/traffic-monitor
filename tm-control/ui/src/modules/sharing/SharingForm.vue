@@ -613,6 +613,7 @@ if (mapOpen.value) void readPlaces()
             :target="target"
             :server="choice"
             :server-changing="serverChanged"
+            no-server-link
           />
           <p v-if="placeMoved" role="status" class="text-body-1 mt-3 mb-0">{{ MOVED }}</p>
           <p class="text-body-2 mt-3 mb-0">{{ KINDS }}</p>

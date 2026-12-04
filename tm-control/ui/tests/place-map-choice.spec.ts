@@ -122,6 +122,20 @@ describe('the control for a place on the public map', () => {
     for (const link of found) expect(link.attributes('href')).toBe('/sharing')
   })
 
+  it('in the Sharing form, where the server\'s choice is just above, the reasons stand without a link', () => {
+    for (const limit of [
+      { display: 'area', size: 4 },
+      { display: 'off', size: null },
+    ] as const) {
+      const wrapper = mountMap({ limit, modelValue: { display: 'off', size: 8 }, noServerLink: true })
+      expect(links(wrapper), limit.display).toHaveLength(0)
+      expect(wrapper.text()).not.toContain(CHANGE)
+    }
+    const greyed = mountMap({ limit: { display: 'area', size: 4 }, noServerLink: true })
+    expect(noteOf(greyed, FINER_NOTE)).toHaveLength(1)
+    expect(noteOf(greyed, NO_EXACT)).toHaveLength(1)
+  })
+
   it('shows no reason when no size is greyed', () => {
     const wrapper = mountMap({ limit: { display: 'exact', size: 1 } })
     expect(noteOf(wrapper, FINER_NOTE)).toHaveLength(0)

@@ -265,11 +265,11 @@ Under the box, the form opens the choice for the place in use, headed with the p
 
 Beside the choices the form says: "An approximate location shows this place's counts and no street. The exact location names the street, shows the road's details such as its speed limit, and is what a neighbour looking for their street will find." With no place in use it says "No place is in use, so nothing shows yet. You choose each place when you deploy it."
 
-A place can't show more exactly than the server receives, and the form shows why instead of hiding the choices:
+A place can't show more exactly than the server receives, and the form shows why instead of hiding the choices. What the server receives is the control just above, so here the reasons stand on their own; on the Location page the same reasons carry a link, **Change what the server receives**, to this page.
 
-* A size finer than the area the server receives is greyed, with "The server receives a larger area, so the map can't show a smaller one." and a link, **Change what the server receives**, to the control above it.
-* The exact choice is greyed, with "The server doesn't receive the exact location." and the same link, unless the server receives the exact location.
-* When the server receives no location, both the approximate and the exact choice are greyed, with "The server doesn't receive a location." and the link. Only **No location** is left.
+* A size finer than the area the server receives is greyed, with "The server receives a larger area, so the map can't show a smaller one."
+* The exact choice is greyed, with "The server doesn't receive the exact location.", unless the server receives the exact location.
+* When the server receives no location, both the approximate and the exact choice are greyed, with "The server doesn't receive a location." Only **No location** is left.
 
 The control follows the server's choice as the form has it, saved or not. If you change the server's choice to a coarser one, the place's choice moves with it and the form says so: "The place's choice changed to match what the server receives." Making the server's choice finer leaves the place's choice where it was. A place's choice starts where the device says it should: the choice the place had, or, after the server has been changed, the [default](#the-default) held to what the server receives. It never starts at the exact location unless the place was shown that way before.
 
