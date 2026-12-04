@@ -44,6 +44,9 @@ def test_the_sharing_body_asks_for_a_location_and_not_the_old_exact_box(settings
     assert "exact_location" not in body["properties"]
     assert "location" in body["required"] and "size" not in body["required"]
     assert body["properties"]["public_map"]["type"] == "boolean"
+    assert "place_map" in body["properties"] and "place_map" not in body["required"]
+    assert body["properties"]["confirm_places"]["type"] == "boolean"
+    assert "confirm_places" not in body["required"]
     state = schemas["SharingState"]["properties"]
     assert "location" in state and "exact_location" not in state
     assert "areas" in schemas["SurveyOut"]["properties"]

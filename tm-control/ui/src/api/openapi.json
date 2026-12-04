@@ -1735,7 +1735,7 @@
           "sharing"
         ],
         "summary": "Save Sharing",
-        "description": "Save the server and the choices: config.yml first, the consent rows second. Changing the server withdraws\nevery choice recorded for any other one.",
+        "description": "Save the server and the choices, and the public map's places: config.yml first, the consent rows second, the\nplaces' displays third. Changing the server withdraws every choice recorded for any other one and clears every\nplace's display. Everything is judged before the file is written (_plan_places), so a refused save, the 409\n`places_change` included, saves nothing; should the rows or the displays fail, the follow step writes the file\nback to what the store holds.",
         "operationId": "save_sharing_api_v1_sharing_put",
         "requestBody": {
           "content": {
@@ -6096,6 +6096,76 @@
         "title": "MapLimit",
         "description": "The most exact display the server may receive: `off` with no size under no location."
       },
+      "MapPlace": {
+        "properties": {
+          "survey_id": {
+            "type": "string",
+            "title": "Survey Id"
+          },
+          "display": {
+            "type": "string",
+            "enum": [
+              "off",
+              "area",
+              "exact"
+            ],
+            "title": "Display"
+          },
+          "size": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              4,
+              8,
+              32
+            ],
+            "title": "Size"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "own",
+              "last_place",
+              "default"
+            ],
+            "title": "Source"
+          },
+          "has_location": {
+            "type": "boolean",
+            "title": "Has Location"
+          }
+        },
+        "type": "object",
+        "required": [
+          "survey_id",
+          "display",
+          "size",
+          "source",
+          "has_location"
+        ],
+        "title": "MapPlace",
+        "description": "The place in use and where its choice for the public map starts: its own display, the device default (there is\nno other place in use to copy), held to the level in force."
+      },
+      "MapPlaces": {
+        "properties": {
+          "shown": {
+            "type": "integer",
+            "title": "Shown"
+          },
+          "left_out": {
+            "type": "integer",
+            "title": "Left Out"
+          }
+        },
+        "type": "object",
+        "required": [
+          "shown",
+          "left_out"
+        ],
+        "title": "MapPlaces",
+        "description": "How many places are chosen to show on the public map, and how many of those the list doesn't hold."
+      },
       "MapSources": {
         "properties": {
           "style_url": {
@@ -9184,6 +9254,21 @@
               }
             ],
             "title": "Notice Version"
+          },
+          "place_map": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MapChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "confirm_places": {
+            "type": "boolean",
+            "title": "Confirm Places",
+            "default": false
           }
         },
         "type": "object",
@@ -9308,6 +9393,19 @@
           },
           "default": {
             "$ref": "#/components/schemas/DefaultLocation"
+          },
+          "map_places": {
+            "$ref": "#/components/schemas/MapPlaces"
+          },
+          "map_place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MapPlace"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -9330,7 +9428,9 @@
           "writable",
           "server",
           "download",
-          "default"
+          "default",
+          "map_places",
+          "map_place"
         ],
         "title": "SharingState"
       },

@@ -10,7 +10,12 @@ what the store holds. The location the server receives is one choice, `location`
 area of one of five sizes, or the exact location), recorded as one `location` row with its level; nothing grants an
 `exact_location` row any more (an old grant is only ever withdrawn), and a unit from before that has a granted one and
 no `location` row reads as exact until its next save. The file's block is built from the choice with
-follow.wanted_block, and the audit row names `location` among the changed fields, never a level or a size.
+follow.wanted_block, and the audit row names `location` among the changed fields, never a level or a size. The save
+also sets the public map's places (_plan_places, judged before the file is written): `place_map` is the place in
+use's display, every stored display is held to the level a save that leaves the map on asks for, 409 `places_change`
+asks first when that changes what the map lists, and the displays are stored after the rows; the audit row names
+`places`, never a place, a kind, or a size. GET also carries the map's counts, and for an admin the place in use's
+choice.
 POST /reviewed clears the review an upload found on asks for. For an admin, GET and PUT also carry `download` (the
 download card's facts). POST /download (admins) takes the location a copy of the database carries (none, an approximate
 area of one of five sizes, or the exact one), hands Node-RED the copy's request under a ticket, and answers a one-time
@@ -26,7 +31,7 @@ changed, never a value.
 import contextlib
 import re
 import time
-from typing import Literal
+from typing import Literal, NamedTuple
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
@@ -40,11 +45,11 @@ from tm_control.modules.auth.deps import client_ip, current_user, require_admin
 from tm_control.modules.location import reconcile
 from tm_control.modules.location.access import config_error, load_config, save_config
 from tm_control.modules.location.areas import BodySize
-from tm_control.modules.location.config import ConfigError, Upload
-from tm_control.modules.location.places import Places
-from tm_control.modules.location.router import NODERED_MESSAGES
+from tm_control.modules.location.config import ConfigError, PublicPlace, Upload
+from tm_control.modules.location.places import MapDisplay, Places, Survey
+from tm_control.modules.location.router import NODERED_MESSAGES, MapChoice, _require_map_choice
 from tm_control.modules.secrets.router import SecretState, secret_state
-from tm_control.modules.sharing import default, download, follow, sent
+from tm_control.modules.sharing import default, download, follow, public_map, sent
 from tm_control.modules.sharing.consents import (
     DATABASE_LEVEL,
     LEGACY_EXACT,
@@ -110,6 +115,24 @@ class DefaultIn(BaseModel):
     size: BodySize = DEFAULT_SIZE  # kept only for an approximate location
 
 
+class MapPlaces(BaseModel):
+    """How many places are chosen to show on the public map, and how many of those the list doesn't hold."""
+
+    shown: int
+    left_out: int
+
+
+class MapPlace(BaseModel):
+    """The place in use and where its choice for the public map starts: its own display, the device default (there is
+    no other place in use to copy), held to the level in force."""
+
+    survey_id: str
+    display: Literal["off", "area", "exact"]
+    size: Size
+    source: Literal["own", "last_place", "default"]
+    has_location: bool  # the place has a point
+
+
 class SharingState(BaseModel):
     enabled: bool  # the upload is on (Share data)
     target: Literal["maintainer", "own"] | None  # None without a host
@@ -130,6 +153,8 @@ class SharingState(BaseModel):
     server: ServerStatus
     download: DownloadFacts | None  # the Download your data card's facts; None for a viewer
     default: DefaultLocation  # where the page's controls start; for every user
+    map_places: MapPlaces  # for every user
+    map_place: MapPlace | None  # the place in use's choice for the map; None for a viewer and with no place in use
 
 
 class DownloadOut(BaseModel):
@@ -151,6 +176,8 @@ class SharingIn(BaseModel):
     size: BodySize = DEFAULT_SIZE  # kept only for an approximate location
     public_map: bool
     notice_version: str | None = Field(None, max_length=64)
+    place_map: MapChoice | None = None  # the place in use's display, set in the same save; only with public_map
+    confirm_places: bool = False  # save though the public map's list changes (409 places_change otherwise)
 
 
 def _invalid(message: str, field: str) -> ApiError:
@@ -224,6 +251,28 @@ def _default(app_state) -> DefaultLocation:
     )
 
 
+def _map_facts(
+    app_state, target: str | None, level: Level | None, on: bool, admin: bool
+) -> tuple[MapPlaces, MapPlace | None]:
+    """The map's counts, from the places the record chooses to show while the map is on, and for an admin the place
+    in use's choice (public_map.start, with no other place in use to copy)."""
+    places = Places(app_state.state)
+    surveys = places.list()
+    listing = public_map.entries(surveys, level, target) if on else public_map.NOTHING
+    counts = MapPlaces(shown=listing.shown, left_out=listing.left_out)
+    in_use = next((each for each in surveys if each.status == "in_use"), None)
+    if not admin or in_use is None:
+        return counts, None
+    found, source = public_map.start(in_use.shown_as, None, default.read(app_state.state), level, target)
+    return counts, MapPlace(
+        survey_id=in_use.id,
+        display=found.display,
+        size=found.size,
+        source=source,
+        has_location=in_use.lat is not None and in_use.lon is not None,
+    )
+
+
 def _state(app_state, user: User, report: dict | None) -> SharingState:
     config = load_config(app_state)
     maintainer_host = app_state.manifest.sharing.maintainer_host
@@ -236,6 +285,8 @@ def _state(app_state, user: User, report: dict | None) -> SharingState:
     admin = user.role == "admin"
     place = config.deployment()  # the place in use, as Node-RED reads it
     notice_version = app_state.notice.version
+    on = target is not None and upload.enabled and public_map.on(consents, target)
+    map_places, map_place = _map_facts(app_state, target, level, on, admin)
     return SharingState(
         enabled=upload.enabled,
         target=_kind(target),
@@ -256,6 +307,8 @@ def _state(app_state, user: User, report: dict | None) -> SharingState:
         server=server_status(report, time.time()),
         download=download.facts(app_state, report) if admin else None,
         default=_default(app_state),
+        map_places=map_places,
+        map_place=map_place,
     )
 
 
@@ -302,11 +355,10 @@ def _check(app_state, body: SharingIn, target: str, protocol: str) -> None:
         raise _invalid("Turn on Share data first.", "public_map")
     if body.location == "exact" and protocol == "http":
         raise _invalid("The exact location is only sent over https.", "location")
-    if body.public_map:
-        if target != MAINTAINER:
-            raise ApiError(409, "map_not_live", "The public map is only for Traffic Monitor's server.")
-        if not app_state.manifest.sharing.public_map_live:
-            raise ApiError(409, "map_not_live", "The public map isn't live yet.")
+    if body.public_map and not app_state.manifest.sharing.public_map_live:
+        raise ApiError(409, "map_not_live", "The public map isn't live yet.")
+    if body.place_map is not None and not body.public_map:
+        raise _invalid("Turn on the public map first.", "place_map")
 
 
 def _wanted_level(body: SharingIn) -> Level | None:
@@ -398,6 +450,59 @@ def _record(
     return wrote_location
 
 
+class _PlacesPlan(NamedTuple):
+    """What a save does to the public map's places: the block's list (None when the save leaves the map off) and the
+    displays to store, each one the store doesn't hold already."""
+
+    listing: dict[str, PublicPlace] | None
+    store: dict[str, MapDisplay]
+
+
+def _unchosen(surveys: list[Survey]) -> list[Survey]:
+    return [each.model_copy(update={"map_display": None, "map_size": None}) for each in surveys]
+
+
+def _plan_places(
+    app_state, body: SharingIn, target: str, level: Level | None, upload: Upload, old_target: str | None
+) -> _PlacesPlan:
+    """Judge a save's effect on the public map's places before anything is written. The places are judged as stored,
+    or with every display dropped when they were chosen for another server than this save's (the save clears them).
+    `place_map` sets the place in use's display under the level and server this save asks for: 409 `no_place`, 409
+    `no_location`, 422 with the field `place_map`. A save that leaves the map off changes no display. One that leaves
+    it on holds every display to the level (public_map.changes) and, unless `confirm_places`, answers 409
+    `places_change` when that lists a place not listed now (other than its own), takes a larger area, or turns a place
+    off. "Listed now" is what the record lists before the save, which the file holds after the follow step."""
+    state = app_state.state
+    surveys = Places(state).list()
+    chosen_for = public_map.chosen_for(state)
+    judged = _unchosen(surveys) if chosen_for is not None and chosen_for != target else surveys
+    own: dict[str, MapDisplay] = {}
+    if body.place_map is not None:
+        in_use = next((each for each in judged if each.status == "in_use"), None)
+        if in_use is None:
+            raise ApiError(409, "no_place", "No place is in use.")
+        chosen = MapDisplay(body.place_map.display, body.place_map.size)
+        _require_map_choice(in_use, chosen, level, target, "place_map")
+        own[in_use.id] = chosen
+    if not body.public_map:
+        return _PlacesPlan(None, {})
+    consents = Consents(state)
+    listed_now: dict[str, PublicPlace] = {}
+    if old_target is not None and upload.enabled and public_map.on(consents, old_target):
+        listed_now = public_map.entries(surveys, consents.level(old_target), old_target).places
+    found = public_map.changes(judged, listed_now, level, target, own)
+    if not body.confirm_places and (found.shown or found.resized or found.turned_off):
+        raise ApiError(
+            409, "places_change", "Saving this changes what the public map shows.",
+            detail={"shown": found.shown, "resized": found.resized, "turned_off": found.turned_off},
+        )
+    stored = {each.id: each.shown_as for each in judged}
+    return _PlacesPlan(
+        found.listing.places,
+        {survey_id: shown for survey_id, shown in found.displays.items() if stored.get(survey_id) != shown},
+    )
+
+
 # Routes
 
 
@@ -423,8 +528,11 @@ def get_notice(request: Request, user: User = Depends(current_user)):
 
 @router.put("", response_model=SharingState)
 def save_sharing(body: SharingIn, request: Request, admin: User = Depends(require_admin)):
-    """Save the server and the choices: config.yml first, the consent rows second. Changing the server withdraws
-    every choice recorded for any other one."""
+    """Save the server and the choices, and the public map's places: config.yml first, the consent rows second, the
+    places' displays third. Changing the server withdraws every choice recorded for any other one and clears every
+    place's display. Everything is judged before the file is written (_plan_places), so a refused save, the 409
+    `places_change` included, saves nothing; should the rows or the displays fail, the follow step writes the file
+    back to what the store holds."""
     app_state = request.app.state
     maintainer_host = app_state.manifest.sharing.maintainer_host
     target, host, protocol, port = _server_for(body, maintainer_host)
@@ -452,6 +560,7 @@ def save_sharing(body: SharingIn, request: Request, admin: User = Depends(requir
         old_latest = latest if old_target == target else (consents.latest(old_target) if old_target else {})
         old_level = in_force if old_target == target else (consents.level(old_target) if old_target else None)
         before = _settings(upload, old_target, old_latest, old_level)
+        plan = _plan_places(app_state, body, target, level, upload, old_target)
 
         # The file, from the state the rows below will record.
         share = None
@@ -461,7 +570,9 @@ def save_sharing(body: SharingIn, request: Request, admin: User = Depends(requir
             share = Consent(
                 consent="share_data", granted=True, notice_version=share_version, at="", user_id=admin.id, note=None
             )
-        block = follow.wanted_block(target, host, share, level, config.deployment(), wanted["public_map"])
+        block = follow.wanted_block(
+            target, host, share, level, config.deployment(), wanted["public_map"], plan.listing
+        )
         try:
             config.set_upload(body.enabled, host, protocol, port)
             config.set_sharing(block)
@@ -469,13 +580,17 @@ def save_sharing(body: SharingIn, request: Request, admin: User = Depends(requir
             raise config_error(error) from None
         save_config(app_state, config)
 
-        # The rows. Should recording them fail, the follow step writes the file back to what the store holds, so a
-        # choice in the file without its row is undone at once, not at the next GET.
+        # The rows, then the displays: another server's cleared, then this save's stored. Should either fail, the
+        # follow step writes the file back to what the store holds, so a choice in the file without its row or its
+        # display is undone at once, not at the next GET.
         try:
             wrote_location = _record(
                 consents, target, latest, wanted, level, in_force, version,
                 share.notice_version if share is not None else None, admin.id, regrant,
             )
+            cleared = public_map.forget_other(app_state.state, target)
+            if plan.store:
+                public_map.store(app_state.state, target, plan.store)
         except Exception:
             with contextlib.suppress(Exception):  # the first error is the one to raise
                 follow.run(app_state)
@@ -490,6 +605,8 @@ def save_sharing(body: SharingIn, request: Request, admin: User = Depends(requir
         changed = [
             name for name in FIELDS if before[name] != after[name] or (name == "location" and wrote_location)
         ]
+        if cleared or plan.store:
+            changed.append("places")  # never a place, a kind, or a size
         old_share = old_latest.get("share_data")
         if regrant and old_target == target and before["enabled"] and body.enabled and _granted(old_share) and (
             old_share.notice_version != version

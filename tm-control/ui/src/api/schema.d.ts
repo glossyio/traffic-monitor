@@ -933,8 +933,11 @@ export interface paths {
         get: operations["get_sharing_api_v1_sharing_get"];
         /**
          * Save Sharing
-         * @description Save the server and the choices: config.yml first, the consent rows second. Changing the server withdraws
-         *     every choice recorded for any other one.
+         * @description Save the server and the choices, and the public map's places: config.yml first, the consent rows second, the
+         *     places' displays third. Changing the server withdraws every choice recorded for any other one and clears every
+         *     place's display. Everything is judged before the file is written (_plan_places), so a refused save, the 409
+         *     `places_change` included, saves nothing; should the rows or the displays fail, the follow step writes the file
+         *     back to what the store holds.
          */
         put: operations["save_sharing_api_v1_sharing_put"];
         post?: never;
@@ -2639,6 +2642,42 @@ export interface components {
             size: (1 | 2 | 4 | 8 | 32) | null;
         };
         /**
+         * MapPlace
+         * @description The place in use and where its choice for the public map starts: its own display, the device default (there is
+         *     no other place in use to copy), held to the level in force.
+         */
+        MapPlace: {
+            /** Survey Id */
+            survey_id: string;
+            /**
+             * Display
+             * @enum {string}
+             */
+            display: "off" | "area" | "exact";
+            /**
+             * Size
+             * @enum {integer}
+             */
+            size: 1 | 2 | 4 | 8 | 32;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "own" | "last_place" | "default";
+            /** Has Location */
+            has_location: boolean;
+        };
+        /**
+         * MapPlaces
+         * @description How many places are chosen to show on the public map, and how many of those the list doesn't hold.
+         */
+        MapPlaces: {
+            /** Shown */
+            shown: number;
+            /** Left Out */
+            left_out: number;
+        };
+        /**
          * MapSources
          * @description Where the browser gets the map; null is off (the install's setting is empty or not https).
          */
@@ -3499,6 +3538,12 @@ export interface components {
             public_map: boolean;
             /** Notice Version */
             notice_version?: string | null;
+            place_map?: components["schemas"]["MapChoice"] | null;
+            /**
+             * Confirm Places
+             * @default false
+             */
+            confirm_places: boolean;
         };
         /** SharingState */
         SharingState: {
@@ -3536,6 +3581,8 @@ export interface components {
             server: components["schemas"]["ServerStatus"];
             download: components["schemas"]["DownloadFacts"] | null;
             default: components["schemas"]["DefaultLocation"];
+            map_places: components["schemas"]["MapPlaces"];
+            map_place: components["schemas"]["MapPlace"] | null;
         };
         /**
          * SharingSummary
