@@ -38,7 +38,7 @@ Ten rulings were made while it was built and reviewed:
 
 **Size** (an estimate, set against how PR 2a and PR 2b ran): about 35 files, +3,000 to 3,600 lines, about half of them tests. To maintain afterwards: one wrapper component and one dialog; one helper file with the mirrored rule; the three spots' lines.
 
-**Decisions.** The maintainer's are marked (PR 2c's plan has his answers of 2026-12-03). The rest are calls made while writing this, open to change at Task 1's stop.
+**Decisions.** The maintainer's are marked (on 2026-12-03 he took the recommendations of PR 2c's plan). The rest are calls made while writing this, open to change at Task 1's stop.
 
 1. **The control in the deploy review and a dialog on the place, not in the place form (maintainer).**
 2. **The deploy review's line is set apart and names the kind in full (the design),** also when the choice is only carried over and the box under it is unticked. A unit moved from a count site to a home carries the exact location over, and this line is where the operator sees it.
@@ -67,12 +67,12 @@ Words in quotes are drafts until Task 1's stop, where the maintainer also sees a
    - No location is sent at the size of the start or of the limit, never smaller: the API refuses `off` below the level's size (PR 2c's R2).
    - The preview has no server parameter. While the Sharing form is changing the server, the panel says "Save the new server first to see what the public map is given." and asks nothing (maintainer, Task 1's stop).
 2. **The deploy review,** while the map is on: a block set apart from the review's other lines, headed "On the public map".
-   - Its line names the kind in full (the width is an example): "This place will show as its street block, from the exact location.", "This place will show as an approximate location, 0.9 mi (1.4 km) across.", or "This place won't be on the public map."
+   - Its line names the kind in full (the width is an example): "This place will show as its street block, from the exact location.", "This place will show as an approximate location, 0.8 mi (1.4 km) across.", or "This place won't be on the public map."
    - Under it, where the choice came from: "The same as your last place.", "As you chose for this place before.", or "The same as the default."
    - Under that, one box, "Show this place differently", which opens the control. Unticking it puts the starting choice back.
    - Deploy sends the choice. A refused deploy (`map_off`, the 422) shows the API's message beside the button, the unit hasn't moved, and the review says "Close this and open it again to see what changed."
 3. **A place's panel on the Location page,** while the map is on, for the place in use and used places:
-   - a line (the width is an example): "Public map: its street block", "Public map: an approximate location, 0.9 mi (1.4 km) across", "Public map: not shown", or, for a place chosen to show that the list leaves out (`map.listed` false), "Public map: chosen, but not listed" with the reason ("this place has no usable location" when the place's `areas` is empty, which the API answers both for no point and for a point the square can't take; else "the map lists 200 places at most");
+   - a line (the width is an example): "Public map: its street block", "Public map: an approximate location, 0.8 mi (1.4 km) across", "Public map: not shown", or, for a place chosen to show that the list leaves out (`map.listed` false), "Public map: chosen, but not listed" with the reason ("this place has no usable location" when the place's `areas` is empty, which the API answers both for no point and for a point the square can't take; else "the map lists 200 places at most");
    - a button "Public map", which opens the dialog.
 4. **The dialog** ("Public map: <the place's name>"): the control with its choices open, starting at the place's display, or at No location for a place with none. Save and Cancel.
    - At a used place the exact choice is offered only when the place is shown that way already, with "The street block is chosen while the device is at the place. If you change it here, it can't be chosen again." The choice stays live, with the warning, until the dialog saves.
@@ -179,7 +179,7 @@ A viewer is covered by Task 7's tests: the table's row and nothing else.
   - `type MapChoice = components['schemas']['MapChoice']`, `MapLimit`, `MapStart`, `MapState` likewise.
   - `toChoice(map: { display: MapChoice['display']; size: Size }): Choice` (`off` → `none`, `area` → `approximate`) and `toMap(choice: Choice): MapChoice`.
   - `limitFor(server: Choice, target: 'maintainer' | 'own' | null): MapLimit` and `held(chosen: MapChoice, limit: MapLimit): MapChoice`: the API's rule, for a server choice a form hasn't saved.
-  - `kindWords(chosen: MapChoice, areas: AreaSize[], unit: Unit): string`: "its street block", "an approximate location, 0.9 mi (1.4 km) across" (the width is an example), "not shown".
+  - `kindWords(chosen: MapChoice, areas: AreaSize[], unit: Unit): string`: "its street block", "an approximate location, 0.8 mi (1.4 km) across" (the width is an example), "not shown".
   - `startWords(source: MapStart['source']): string`: item 2's three.
 - Produces, `PlaceMapChoice.vue`: `v-model` a `MapChoice`; props `placeId: string`, `areas: AreaSize[]` (empty for a place with no location), `limit: MapLimit`, `unit: Unit`, `start?: MapStart` (with it, the line and the box "Show this place differently"; without, the choices open), `usedPlace?: boolean` (the exact choice only while the value is `exact`), `server?: Choice` (the server's choice to preview by, when a form hasn't saved it). It asks `GET /surveys/{placeId}/map/preview` when the panel opens and when the choice changes while it is open, and shows the answer's place entry as lines, or "Nothing about this place."
 - `fake-api.ts` gains a places state with the map on (`MAP_ON`: a place in use `area 4` listed, a planned place whose `map_start` is `last_place`, a used place set `off`, a used place with none) and a preview answer.
