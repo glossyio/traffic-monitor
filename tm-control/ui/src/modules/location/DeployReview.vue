@@ -264,6 +264,7 @@ async function copy(id: string) {
             :target="publicMap.target"
             :unit="mapUnit"
             :start="mapStart ?? undefined"
+            :disabled="deploying"
           />
         </v-sheet>
         <v-checkbox

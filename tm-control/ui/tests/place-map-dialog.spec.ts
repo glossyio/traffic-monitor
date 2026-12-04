@@ -217,6 +217,17 @@ describe('the Public map dialog', () => {
     expect([...dialog().querySelectorAll('.v-radio .v-label')].map((l) => l.textContent)).toEqual([NONE, APPROXIMATE])
   })
 
+  it('disables the control while it saves', async () => {
+    fakeApi({ [SET]: () => new Promise<Response>(() => {}) })
+    mountDialog(listedArea)
+    await flushPromises()
+    expect(radio(NONE).disabled).toBe(false)
+    await pickSize(8)
+    await clickInDialog('Save')
+    for (const label of [NONE, APPROXIMATE]) expect(radio(label).disabled, label).toBe(true)
+    for (const one of dialog().querySelectorAll<HTMLButtonElement>('[data-size]')) expect(one.disabled).toBe(true)
+  })
+
   it("a choice finer than the server receives shows the API's message, stays open, and asks the page to load again", async () => {
     // The control never sends one from a current page: the server's choice changed elsewhere
     fakeApi({ [SET]: apiError(422, 'validation', "A place can't show more exactly than the server receives.") })

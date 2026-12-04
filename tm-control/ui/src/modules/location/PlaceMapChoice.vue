@@ -22,6 +22,7 @@
   `serverChanging` says that the server itself is not the saved one, which the preview can't be asked about, so the
   panel says to save it first and asks nothing. `noServerLink` leaves out the reasons' link to the Sharing page, for
   the Sharing form, where the server's choice is the control just above and the link would lead to the page it is on.
+  `disabled` turns every choice off, the fallback sizes too, while the parent sends what it holds.
   The panel, "What the public map is given", is closed until opened; it
   asks the API when it opens and when the choice changes while it is open, and only the latest answer is kept. It shows
   the place's entry of the answer, or "Nothing about this place.", or the API's message when the answer was a refusal.
@@ -48,6 +49,7 @@ const props = defineProps<{
   server?: Choice
   serverChanging?: boolean
   noServerLink?: boolean
+  disabled?: boolean
 }>()
 
 const NONE_NOTE = "This place isn't on the public map. The server still receives what you chose for it."
@@ -191,6 +193,7 @@ const entry = computed<[string, string][] | null>(() => {
       :finest="finest"
       :finest-note="FINER_NOTE"
       :default-choice="defaultChoice"
+      :disabled="disabled"
       different-label="Show this place differently"
       details-title="What the public map is given"
     >
@@ -218,6 +221,7 @@ const entry = computed<[string, string][] | null>(() => {
             :variant="area.size === model.size ? 'flat' : 'outlined'"
             color="primary"
             height="44"
+            :disabled="disabled"
             @click="pickFallback(area.size)"
           >
             {{ areaWords(area.across_m, unit) }}
