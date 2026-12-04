@@ -3046,8 +3046,8 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   "What the public map is given", which asks `GET /surveys/{id}/map/preview` for the choice as it stands (and for the
   Sharing form's unsaved server choice, as `location` and `location_size`) and shows the place's entry, or "Nothing
   about this place." What a server's choice allows is the API's (`limit` in `GET /surveys`'s `public_map`); `limitFor`
-  and `held` in `placeMap.ts` repeat its rule only for a server choice a form hasn't saved, and their spec is the
-  backend's own table of cases. A choice is never held below the limit's size, even `off`, which the API refuses.
+  and `held` in `placeMap.ts` repeat its rule for a server choice a form hasn't saved, and their spec is the backend's
+  own table of cases; the control holds each pick to the limit with the same `held`, so the rule is written once. A choice is never held below the limit's size, even `off`, which the API refuses.
   - **The deploy review's block is set apart.** It names the kind in full even while its box is unticked: a choice
   carried over from the last place can be the street block, and the review is where the admin sees that before it is
   stored. That is why `LocationChoice` has a scoped slot `line` (slot props `{ different }`), which replaces the "the
