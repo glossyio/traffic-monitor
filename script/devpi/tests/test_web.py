@@ -2500,7 +2500,8 @@ def test_sharing_matches_config_yml(address, admin_session, usable_host, expect,
     (it can write what the file says into the consent rows), so config.yml is read after it. A block has the eight keys
     and no `exact_location`, its `location` is the level GET /sharing says the server receives, `rounded_rows` is
     false exactly for no location and for the widest size, and an area, when there is one, names the file's own
-    `deployment.survey_id`. Only keys, booleans, level names, and the survey id's equality are kept: the file holds the
+    `deployment.survey_id`. `public_places` has as many entries as GET /sharing's `map_places` says are shown and
+    listed. Only keys, booleans, level names, counts, and the survey id's equality are kept: the file holds the
     server's host and the place's coordinates."""
     require_pii_free(expect)
     status, state = sharing_answer(address, admin_session)
@@ -2533,6 +2534,18 @@ def test_sharing_matches_config_yml(address, admin_session, usable_host, expect,
             wanted = str((config.get("deployment") or {}).get("survey_id") or "").lower()
             assert str(area.get("survey_id") or "").lower() == wanted, (
                 "the survey id of config.yml's approximate_location is not the file's deployment.survey_id")
+        # The public map's list is a copy of the record: GET /sharing counts the places chosen to show and those the
+        # list leaves out, and the file holds the difference. Counts only; the entries hold coordinates.
+        counts = state.get("map_places") or {}
+        shown, left_out = counts.get("shown"), counts.get("left_out")
+        assert isinstance(shown, int) and isinstance(left_out, int), (
+            f"map_places in GET {API}/sharing (shown, left_out): {type(shown).__name__}, {type(left_out).__name__}")
+        listed = block["public_places"]
+        assert isinstance(listed, dict) or not listed, (
+            f"public_places in config.yml's sharing: block is a {type(listed).__name__}")
+        assert len(listed or {}) == shown - left_out, (
+            f"entries in config.yml's public_places, and map_places.shown - map_places.left_out from GET {API}/sharing: "
+            f"{len(listed or {})} and {shown} - {left_out}")
     del config
 
 
@@ -2551,6 +2564,100 @@ def test_places_carry_their_widths(address, admin_session):
         assert all(isinstance(width, int) and not isinstance(width, bool) and width > 0 for width in widths), (
             f"GET {API}/surveys: a width of place {index} isn't a whole number of metres above 0")
         assert widths == sorted(set(widths)), f"GET {API}/surveys: the widths of place {index} don't grow"
+
+
+MAP_DISPLAY_KEYS = {"display", "size", "listed"}
+
+
+def place_in_use(state):
+    """The place in use from a places state, or a failure that names the route and no coordinate."""
+    place = next((one for one in state["surveys"] if one.get("id") == state.get("in_use")), None)
+    assert place is not None, f"GET {API}/surveys lists no place in use"
+    return place
+
+
+def test_a_places_map_is_for_admins(address, admin_session, viewer_session):
+    """A place's display on the public map is set and previewed by admins: a viewer's PUT /surveys/<id>/map and
+    GET .../map/preview get require_admin's 403. The viewer's PUT sends the display `off` at the database's own size,
+    which no unit refuses for a reason of its own, so were the refusal to regress the answer would still change
+    nothing a map shows (an unchanged choice writes nothing). The admin's preview answers 200 with `listed` a boolean
+    and `payload.public_map.places` a mapping, whatever the unit's map state: it judges for a place that isn't
+    chosen yet. Statuses, messages, and types only: the payload holds coordinates."""
+    place_id = place_in_use(places_state(address, admin_session))["id"]
+    path = f"/surveys/{place_id}/map"
+    refused = request_from_this_machine(address, f"{API}{path}", "PUT", viewer_session, {"display": "off", "size": 8})
+    assert admin_refusal(refused) == (403, ADMIN_ONLY), f"PUT {API}/surveys/<place in use>/map with a viewer session"
+    query = "display=off&size=8"
+    refused = request_from_this_machine(address, f"{API}{path}/preview?{query}", cookie=viewer_session)
+    assert admin_refusal(refused) == (403, ADMIN_ONLY), (
+        f"GET {API}/surveys/<place in use>/map/preview with a viewer session")
+    answer = request_from_this_machine(address, f"{API}{path}/preview?{query}", cookie=admin_session)
+    assert answer.status == 200, f"GET {API}/surveys/<place in use>/map/preview with the admin session: {answer.status}"
+    found = answer.json()
+    assert isinstance(found, dict) and isinstance(found.get("listed"), bool), (
+        f"listed in the map preview: {type((found or {}).get('listed')).__name__ if isinstance(found, dict) else None}")
+    places = ((found.get("payload") or {}).get("public_map") or {}).get("places")
+    assert isinstance(places, dict), f"payload.public_map.places in the map preview is a {type(places).__name__}"
+
+
+def test_places_carry_their_map_display(address, admin_session):
+    """Each place in GET /surveys has `map` (display, size, listed), and the state has `public_map` with its six keys.
+    On a unit where the map isn't live, it isn't on, no place is listed, and no place has a `map_start`, which is
+    given only while the map is on. Key names, booleans, and nulls only: a place's display says nothing of where it
+    is, but nothing here needs a value."""
+    state = places_state(address, admin_session)
+    summary = state.get("public_map")
+    assert isinstance(summary, dict), f"public_map in GET {API}/surveys is a {type(summary).__name__}"
+    assert set(summary) == {"live", "on", "target", "limit", "shown", "left_out"}, (
+        f"the keys of public_map in GET {API}/surveys: {sorted(summary)}")
+    wrong = [index for index, place in enumerate(state["surveys"])
+             if not isinstance(place.get("map"), dict) or set(place["map"]) != MAP_DISPLAY_KEYS
+             or not isinstance(place["map"].get("listed"), bool) or "map_start" not in place]
+    assert not wrong, f"GET {API}/surveys: places without a well-formed map or a map_start key, by position: {wrong}"
+    if summary.get("live") is not False:
+        return
+    assert summary.get("on") is False, "GET /surveys says the public map is on while it isn't live"
+    listed = [index for index, place in enumerate(state["surveys"]) if place["map"]["listed"]]
+    started = [index for index, place in enumerate(state["surveys"]) if place["map_start"] is not None]
+    assert not listed, f"GET {API}/surveys: places listed while the map isn't live, by position: {listed}"
+    assert not started, f"GET {API}/surveys: places with a map_start while the map isn't live, by position: {started}"
+
+
+def test_the_map_cannot_be_turned_on_while_it_is_not_live(address, admin_session):
+    """On a unit whose manifest says the public map isn't live, a save that repeats the state with the public map on
+    is refused (409 `map_not_live`; 422 on a unit that doesn't share, whose Share data box comes first), the state
+    read after it is the one read before, and PUT /surveys/<id>/map is 409 `map_off`, since a place can't be chosen
+    for a map that isn't on. Skipped on a unit where the map is live. The place in use is sent `off` at the database's
+    own size, so nothing would change were the refusal to regress."""
+    status, state = sharing_answer(address, admin_session)
+    assert status == 200 and state is not None, f"GET {API}/sharing with the admin session: HTTP {status}"
+    if state.get("public_map_live") is True:
+        pytest.skip("the unit's manifest says the public map is live")
+    chosen = state.get("location") or {}
+    body = {"target": state.get("target") or "maintainer", "protocol": state.get("protocol") or "https",
+            "enabled": state.get("enabled") is True, "location": chosen.get("location") or "approximate",
+            "size": chosen.get("size") or 8, "public_map": True}
+    if body["target"] == "own":
+        body.update(host=state.get("host"), port=state.get("port"))
+    refused = request_from_this_machine(address, f"{API}/sharing", "PUT", admin_session, body)
+    found = refused.json()
+    error = found.get("error") if isinstance(found, dict) else None
+    code = error.get("code") if isinstance(error, dict) else None
+    expected = (409, "map_not_live") if body["enabled"] else (422, "validation")
+    assert (refused.status, code) == expected, f"PUT {API}/sharing with the public map on: {(refused.status, code)}"
+    after_status, after = sharing_answer(address, admin_session)
+    assert after_status == 200 and after is not None, f"GET {API}/sharing after the refused PUT: HTTP {after_status}"
+    assert sharing_snapshot(after) == sharing_snapshot(state), (
+        f"(enabled, target, share_data and public_map granted, location, size) before and after the refused PUT: "
+        f"{sharing_snapshot(state)} and {sharing_snapshot(after)}")
+    place_id = place_in_use(places_state(address, admin_session))["id"]
+    refused = request_from_this_machine(address, f"{API}/surveys/{place_id}/map", "PUT", admin_session,
+                                        {"display": "off", "size": 8})
+    found = refused.json()
+    error = found.get("error") if isinstance(found, dict) else None
+    code = error.get("code") if isinstance(error, dict) else None
+    assert (refused.status, code) == (409, "map_off"), (
+        f"PUT {API}/surveys/<place in use>/map while the map isn't on: {(refused.status, code)}")
 
 
 # Last in the module: it leaves this machine's address backing off for a few seconds.
