@@ -16,6 +16,16 @@
   while its own Share data box is ticked: the server then receives the location as the database stores it (an
   approximate location of size 8), which is also the level the notice rule measures a choice against, whatever the
   default is. The control is off while Share data is off, and its exact choice is off for an own server over http.
+  The public map box is offered for both servers (an own server's gets only approximate locations, in its own
+  words). Once the map is live and the box is ticked, the form shows the control for the place in use under it
+  (`PlaceMapChoice`, headed with the place's name, which the form reads once from `GET /surveys` along with the place's
+  widths; a failed read is shown and the control works with `state.download.areas`). The control starts at
+  `state.map_place` (or, after the server is changed, at the device's default) held to the limit of the server's choice
+  as the form has it, saved or not (`limitFor`, `held`), and a coarser server choice moves it, with a sentence that says
+  so. Ticking the box again, or any new start, gives the control a new `:key`. The save's `place_map` names the place
+  (`map_place.survey_id`) and is sent only while the box is ticked and a place is in use; a 409 `places_change` opens
+  a dialog with the counts of other places the save changes, whose Save sends the same body with `confirm_places`, and a
+  409 `place_changed` shows its message and asks the page to read the state again.
   The notice is needed when a save turns Share data on or the map on or chooses a more exact level than the one in
   force, and only while the notice has changed since it was read (or Share data is being turned on); a save that
   keeps or coarsens never needs it. The control's closed section, "What is sent", asks GET /sharing/preview when it
@@ -32,6 +42,8 @@ import EnteredSecret from '../../components/EnteredSecret.vue'
 import EulaText from '../../components/EulaText.vue'
 import ConsentBox from './ConsentBox.vue'
 import LocationChoice from '../../components/LocationChoice.vue'
+import PlaceMapChoice from '../location/PlaceMapChoice.vue'
+import { held, limitFor, type MapChoice } from '../location/placeMap'
 import { agoAt } from '../../components/relative-time'
 import { areaWords, exactness, type Choice } from '../../components/areas'
 import { savedUnit } from '../location/lengths'
@@ -42,6 +54,7 @@ type ConsentOut = components['schemas']['ConsentOut']
 type Notice = components['schemas']['NoticeOut']
 type SentPreview = components['schemas']['SentPreview']
 type Target = 'maintainer' | 'own'
+type PlacesState = components['schemas']['PlacesState']
 
 const props = defineProps<{ state: SharingState; firstRun?: boolean }>()
 const emit = defineEmits<{ saved: [state: SharingState]; reload: [] }>()
@@ -69,6 +82,10 @@ const choice = ref<Choice>({ ...DATABASE_CHOICE })
 const controlKey = ref(0)
 const publicMap = ref(false)
 const noticeRead = ref(false)
+// The place in use's choice for the public map, and what restarts the control for it
+const placeChoice = ref<MapChoice>({ display: 'off', size: 8 })
+const placeKey = ref(0)
+const placeMoved = ref(false)
 
 function startOver(start: Choice) {
   choice.value = start
@@ -101,9 +118,13 @@ const saved = computed(() => {
     public_map,
     notice_version,
     props.state.default,
+    props.state.map_place,
   ])
 })
-watch(saved, () => load(props.state))
+watch(saved, () => {
+  load(props.state)
+  startPlace()
+})
 
 // Changing the server (the maintainer's, or an own server's host) ends the choices made for the old one
 const serverChanged = computed(() => {
@@ -123,6 +144,72 @@ const chosenAt = computed(() => {
 watch(serverChanged, (changed) => {
   startOver(changed ? { ...props.state.default } : startOf(props.state))
   publicMap.value = !changed && props.state.enabled && props.state.public_map.granted
+})
+
+// The public map's control is open while the map is live and its box is ticked, which needs Share data
+const mapOpen = computed(() => props.state.public_map_live && shareData.value && publicMap.value)
+// What the server's choice, as the form has it, lets the map show
+const limit = computed(() => limitFor(choice.value, target.value))
+
+// Where the place's choice starts: its own display, or the device's default after the server is changed, held to the
+// limit; a place with no location shows nothing
+function startPlace() {
+  placeKey.value += 1
+  placeMoved.value = false
+  const place = props.state.map_place
+  if (!place) return
+  let chosen: MapChoice = { display: place.display, size: place.size }
+  if (serverChanged.value) {
+    const { location, size } = props.state.default
+    chosen = location === 'approximate' ? { display: 'area', size } : { display: 'off', size: 8 }
+  }
+  if (!place.has_location) chosen = { display: 'off', size: chosen.size }
+  placeChoice.value = held(chosen, limit.value)
+}
+
+// The place's name and widths come from the places, read once, when the control first opens
+const places = ref<PlacesState | null>(null)
+const placesError = ref('')
+let placesReading = false
+
+async function readPlaces() {
+  if (places.value || placesReading || !props.state.map_place) return
+  placesReading = true
+  placesError.value = ''
+  try {
+    const { data } = await api.GET('/api/v1/surveys')
+    places.value = (data as PlacesState | undefined) ?? null
+  } catch (failure) {
+    placesError.value = messageOf(failure)
+  } finally {
+    placesReading = false
+  }
+}
+
+watch(mapOpen, (open) => {
+  if (!open) return
+  startPlace()
+  void readPlaces()
+})
+
+// A coarser server choice moves the place's choice with it; a finer one leaves it
+watch(limit, (next) => {
+  if (!mapOpen.value || !props.state.map_place) return
+  const kept = held(placeChoice.value, next)
+  if (kept.display === placeChoice.value.display && kept.size === placeChoice.value.size) return
+  placeChoice.value = kept
+  placeMoved.value = true
+})
+
+const inUse = computed(() => places.value?.surveys.find((one) => one.id === props.state.map_place?.survey_id))
+const placeName = computed(() => {
+  if (!places.value && !placesError.value) return 'The place in use'
+  return inUse.value?.description ?? 'No description'
+})
+// A place with no location has no widths, which is how the control knows it has nothing to show
+const placeAreas = computed(() => {
+  if (!props.state.map_place?.has_location) return []
+  return inUse.value?.areas ?? props.state.download?.areas ?? []
 })
 
 // Why a box can't be ticked now, or ''. A box that is already ticked stays enabled, so it can always be withdrawn.
@@ -208,7 +295,10 @@ watch([target, host, protocol, port, shareData, choice, publicMap], () => (done.
 
 function ask() {
   // A choice of location and the public map were made for the server in use; a new server starts without them
-  const given = (props.state.enabled && props.state.location.recorded) || props.state.public_map.granted
+  const given =
+    (props.state.enabled && props.state.location.recorded) ||
+    props.state.public_map.granted ||
+    props.state.map_places.shown > 0
   if (serverChanged.value && given) confirmOpen.value = true
   else void save()
 }
@@ -229,6 +319,13 @@ const notChosen = computed(
   () => props.state.enabled && !props.state.location.recorded && !serverChanged.value && shareData.value,
 )
 const NO_PLACE = 'Nothing is sent until the place in use has a location.'
+const MAP_TEXT =
+  'Each place you choose, as an approximate location or as its street block. You choose them on the Location page.'
+const OWN_MAP_TEXT = 'Each place you choose, as an approximate location. What your server does with it is up to you.'
+const NO_PLACE_IN_USE = 'No place is in use, so nothing shows yet. You choose each place when you deploy it.'
+const KINDS =
+  "An approximate location shows this place's counts and no street. The exact location names the street, shows the road's details such as its speed limit, and is what a neighbour looking for their street will find."
+const MOVED = "The place's choice changed to match what the server receives."
 const ROUNDED = "This place's location rounded to about 1 km (0.6 mi)"
 const detailsOpen = ref(false)
 
@@ -275,13 +372,56 @@ watch([detailsOpen, () => choice.value.location, () => choice.value.size], ([ope
   if (open) void readSent()
 })
 
-async function save() {
+// Other places a save would change, which the API answers with 409 `places_change`
+const placesOpen = ref(false)
+const counts = ref({ shown: 0, resized: 0, turned_off: 0 })
+const saveButton = ref<{ $el: HTMLElement } | null>(null)
+let focusAfterSave = false
+
+function focusSave() {
+  void nextTick(() => saveButton.value?.$el.focus())
+}
+// The dialog took the focus; Save gets it back when the dialog closes, or after the save it started
+watch(placesOpen, (open) => {
+  if (open) return
+  if (saving.value) focusAfterSave = true
+  else focusSave()
+})
+
+const placesLines = computed(() => {
+  const { shown, resized, turned_off } = counts.value
+  const known = areas.value.find((a) => a.size === choice.value.size)
+  const size = known ? `${areaWords(known.across_m, unit)} across` : 'that size'
+  const lines: string[] = []
+  if (shown > 0) {
+    lines.push(shown === 1 ? '1 place you chose before will show again.' : `${shown} places you chose before will show again.`)
+  }
+  if (resized > 0) {
+    lines.push(
+      resized === 1
+        ? `1 place's area becomes ${size}, the size the server receives.`
+        : `${resized} places' areas become ${size}, the size the server receives.`,
+    )
+  }
+  if (turned_off > 0) {
+    lines.push(
+      turned_off === 1
+        ? "1 place shown as its street block is turned off, because the server won't receive the exact location."
+        : `${turned_off} places shown as their street block are turned off, because the server won't receive the exact location.`,
+    )
+  }
+  return lines
+})
+
+async function save(confirm = false) {
   if (portError.value) return
   saving.value = true
   error.value = ''
   hostError.value = ''
   done.value = false
+  placeMoved.value = false
   const own = target.value === 'own'
+  const place = mapOpen.value ? props.state.map_place : null
   const body = {
     target: target.value,
     host: own ? host.value.trim() : null,
@@ -290,9 +430,12 @@ async function save() {
     enabled: shareData.value,
     location: choice.value.location,
     size: choice.value.size,
-    public_map: target.value === 'maintainer' && shareData.value && publicMap.value,
+    public_map: shareData.value && publicMap.value,
     notice_version: noticeOffered.value && noticeRead.value ? props.state.notice_version : null,
-    confirm_places: false,
+    confirm_places: confirm,
+    ...(place
+      ? { place_map: { survey_id: place.survey_id, display: placeChoice.value.display, size: placeChoice.value.size } }
+      : {}),
   }
   try {
     const { data } = await api.PUT('/api/v1/sharing', { body })
@@ -300,15 +443,34 @@ async function save() {
     await nextTick() // the fields start again from the saved state first, which would clear the note
     done.value = true
   } catch (failure) {
+    if (failure instanceof ApiError && failure.code === 'places_change') {
+      const detail = (failure.detail ?? {}) as Record<string, unknown>
+      counts.value = {
+        shown: Number(detail.shown) || 0,
+        resized: Number(detail.resized) || 0,
+        turned_off: Number(detail.turned_off) || 0,
+      }
+      placesOpen.value = true
+      return
+    }
     const field = failure instanceof ApiError ? (failure.detail as { field?: string } | null)?.field : undefined
     if (field === 'host') hostError.value = messageOf(failure)
     else error.value = messageOf(failure)
-    // The file was edited by hand while this page was open: show what it says now
-    if (failure instanceof ApiError && failure.code === 'config_changed') emit('reload')
+    // The file was edited by hand, or the place in use changed, while this page was open: show what it says now
+    if (failure instanceof ApiError && (failure.code === 'config_changed' || failure.code === 'place_changed')) {
+      emit('reload')
+    }
   } finally {
     saving.value = false
+    if (focusAfterSave) {
+      focusAfterSave = false
+      focusSave()
+    }
   }
 }
+
+startPlace()
+if (mapOpen.value) void readPlaces()
 </script>
 
 <template>
@@ -403,16 +565,36 @@ async function save() {
         <p v-if="chosenAt" class="text-body-2 text-secondary mt-2 mb-0">Chosen {{ agoAt(chosenAt) }}.</p>
       </div>
       <ConsentBox
-        v-if="target === 'maintainer'"
         v-model="publicMap"
         class="mt-6"
         title="Show this device on the public map"
-        text="Each place you choose, as an approximate location or as its street block. You choose them on the Location page."
+        :text="target === 'maintainer' ? MAP_TEXT : OWN_MAP_TEXT"
         :example="PUBLIC_MAP_EXAMPLE"
         :disabled="!!mapReason && !publicMap"
         :disabled-reason="mapReason"
         :recorded="recorded(state.public_map)"
       />
+      <!-- Indented by the checkbox's width, as the box's own sentences are -->
+      <div v-if="mapOpen" class="ms-10">
+        <p v-if="!state.map_place" class="text-body-1 mb-0">{{ NO_PLACE_IN_USE }}</p>
+        <div v-else data-part="public-map-place">
+          <v-alert v-if="placesError" type="error" density="compact" class="mb-3">{{ placesError }}</v-alert>
+          <h3 class="text-subtitle-1 font-weight-medium text-break mb-2">{{ placeName }}</h3>
+          <PlaceMapChoice
+            :key="placeKey"
+            v-model="placeChoice"
+            :place-id="state.map_place.survey_id"
+            :areas="placeAreas"
+            :limit="limit"
+            :unit="unit"
+            :target="target"
+            :server="choice"
+            :server-changing="serverChanged"
+          />
+          <p v-if="placeMoved" role="status" class="text-body-1 mt-3 mb-0">{{ MOVED }}</p>
+          <p class="text-body-2 mt-3 mb-0">{{ KINDS }}</p>
+        </div>
+      </div>
     </section>
 
     <section v-if="target === 'maintainer'" class="mt-10">
@@ -443,6 +625,7 @@ async function save() {
     <v-alert v-if="error" type="error" class="mt-6">{{ error }}</v-alert>
     <div class="mt-8 d-flex flex-wrap align-center ga-4">
       <v-btn
+        ref="saveButton"
         color="primary"
         size="large"
         :loading="saving"
@@ -457,10 +640,18 @@ async function save() {
     <ConfirmDialog
       v-model="confirmOpen"
       title="Change the server?"
-      text="Changing the server starts its choices again: what it receives goes back to the default, and the public map is turned off."
+      text="Changing the server starts its choices again, and each place's choice for the public map."
       confirm-text="Change the server"
       confirm-color="primary"
-      @confirm="save"
+      @confirm="save()"
+    />
+    <ConfirmDialog
+      v-model="placesOpen"
+      title="This changes what the public map shows"
+      :paragraphs="placesLines"
+      confirm-text="Save"
+      confirm-color="primary"
+      @confirm="save(true)"
     />
   </div>
 </template>

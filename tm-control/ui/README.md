@@ -2809,8 +2809,24 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   line under it ("Set the access token first.", "Turn on Share data first.", "Not live yet."). A box that is already
   ticked is never disabled, so a choice can always be withdrawn where it was given: untick it and save. Unticking
   Share data unticks the map and puts the location back at its default. Changing the server does the same for the map
-  and the location (the choices were made for the old server) and asks first, in a dialog, when a location was chosen
-  or the map was on.
+  and the location (the choices were made for the old server) and asks first, in a dialog, when a location was chosen,
+  the map was on, or a place is shown ("Changing the server starts its choices again, and each place's choice for the
+  public map.").
+- **The public map's box and the place in use's choice, in `SharingForm` too.** The box is offered for both servers,
+  an own server's in its own words (it gets approximate locations only, so its control has no exact choice). Once the
+  map is live and the box is ticked, the control for the place in use (`PlaceMapChoice`) opens under it, headed with the
+  place's name, which the form reads once from `GET /surveys` together with the place's widths (a failed read shows the
+  API's message and the control goes on with `download.areas`; a place with no location has no widths, so the control
+  says so and the save sends `off`). The choice starts at `map_place`, or at the device's default after the server was
+  changed, held to what the server receives as the form has it (`limitFor` and `held`, the mirror of the API's rule,
+  because the form's server choice isn't saved yet); a coarser server choice moves it and the form says so, a finer one
+  leaves it. Ticking the box again gives the control a new `:key`, so it starts again. The body's `place_map` names the
+  place (`map_place.survey_id`) and is left out, not null, while the box is unticked, the map isn't live, or no place is
+  in use ("No place is in use, so nothing shows yet."). A 409 `places_change` opens a dialog with a line for each count
+  above zero; its Save sends the same body with `confirm_places: true`, and Cancel leaves the form as it was and sends
+  nothing. Focus returns to the form's Save button when the dialog closes, because the dialog has no activator for
+  Vuetify to give it back to. A 409 `place_changed` shows the API's message and asks the page to read `GET /sharing`
+  again; `map_place` is part of what makes the form start from the state again.
 - **What the server receives.** Under "What this device shares", the exact-location box became a `LocationChoice`
   labelled "Location the server receives": the control the Download your data card uses, because both answer one
   question, what location leaves the device, and every place a location leaves should read the same way. Each use
