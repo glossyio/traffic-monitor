@@ -293,7 +293,7 @@ A viewer is covered by Task 7's tests: the table's row and nothing else.
 
 **Files:**
 - Modify: `docs/use/sharing.md`, `docs/use/location.md`, `docs/development/tm-control.md`, `tm-control/ui/README.md`, `CLAUDE.md`
-- Modify or create: the screenshots in `docs/assets/images/` that show a changed spot (`sharing-page.png`, `location-deploy-review.png`, `location-page.png`), taken in fake mode with the map live
+- Modify or create: the screenshots in `docs/assets/images/` that show a changed spot (`sharing-page.png`, `location-deploy-review.png`, `location-page.png`, and, added after the whole-branch review, `sharing-public-map-place.png` for the Sharing form's control), taken in fake mode with the map live
 - Create: `design/plans/2026-12-03-map-area-public-map-pages.md`
 
 - [ ] **Step 1: The docs.**
