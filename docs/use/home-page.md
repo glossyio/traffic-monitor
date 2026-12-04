@@ -10,7 +10,7 @@ The home page is the device's [control app](control-app.md). A new device first 
 
 | Link | Path | What it is | Who can open it |
 |---|---|---|---|
-| Dashboard | `/dashboard/` | The Traffic Monitor dashboards: [Monitoring](../ui/monitoring.md), [Movements](../ui/movements.md), and [Data export](../ui/database.md), which opens first. Switch pages in the sidebar. | Any user. The Data export downloads need an administrator. |
+| Dashboard | `/dashboard/` | The Traffic Monitor dashboards: [Monitoring](../ui/monitoring.md), which opens first, [Movements](../ui/movements.md), and [Data export](../ui/database.md). Switch pages in the sidebar. | Any user. The Data export downloads need an administrator. |
 | Frigate | `/frigate/` | Object detection: live view, detections with snapshots and clips, zones, masks, and the Frigate settings. See [Tune object detection](../configuration/frigate-config.md). | Any user. Frigate's settings need an administrator. |
 | Legacy Dashboard | `/ui/` | The older dashboard, with the same counts and speed statistics as Monitoring. It's the only dashboard that shows [air quality](../add-ons/air-quality.md) readings, and the Monitoring dashboard's counts follow its camera and radar selection. Its System Settings tab shows the device's name, time zone, and software versions. | Any user |
 | Node-RED editor | `/nr/` | The flow editor, for developers. See [Dev environment](../development/dev-environment.md). | Administrators |
