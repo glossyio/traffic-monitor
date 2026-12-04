@@ -62,3 +62,13 @@ def test_the_id_is_set_right_after_the_serial_on_every_run():
 
 def test_fake_modes_pair_follows_the_rule():
     assert json.loads(FIXTURE_MANIFEST.read_text())["device_id"] == reference(FAKE_SERIAL)
+
+
+def test_the_docs_example_follows_the_rule():
+    """Data and privacy shows how to work the id out by hand: its label, serial, id, and the 16 characters its command
+    prints agree with the rule."""
+    text = (REPO / "docs" / "data-and-payloads" / "data-overview.md").read_text(encoding="utf-8")
+    assert f"`{LABEL}`" in text
+    assert f"printf '%s' '{LABEL}1000000089abcdef' | sha256sum | cut -c1-16" in text
+    assert ("1000000089abcdef", "tm-1abebab24d3db63d") in PAIRS
+    assert "prints `1abebab24d3db63d`, so the ID is `tm-1abebab24d3db63d`" in text

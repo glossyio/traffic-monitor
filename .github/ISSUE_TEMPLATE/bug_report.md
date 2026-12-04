@@ -38,7 +38,7 @@ What happens if this is never fixed? For example: data is wrong or lost, the dev
 - How you installed it (on the Pi, or from another computer with `-H`):
 
 ## Diagnostics
-If the control app is running, sign in as an administrator, open the **Device** page, choose **Copy** under **Diagnostics**, and paste the text below. Passwords, keys, and tokens are already replaced. The text still holds the device's name and serial number, the names of its Wi-Fi network and hotspot, and the user name it was installed under; replace any you don't want public.
+If the control app is running, sign in as an administrator, open the **Device** page, choose **Copy** under **Diagnostics**, and paste the text below. Passwords, keys, and tokens are already replaced, and so is the Raspberry Pi's serial number. The text still holds the device's name and device ID, the names of its Wi-Fi network and hotspot, and the user name it was installed under; replace any you don't want public.
 
 <details><summary>Diagnostics</summary>
 
