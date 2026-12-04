@@ -1159,9 +1159,29 @@ describe('the Location page', () => {
       expect(wrapper.text()).not.toContain('Public map:')
     })
 
-    it("opens at the place's choice, and a saved choice updates the place's line", async () => {
-      const saved = { ...MAP_ON.surveys[0], map: { display: 'area', size: 8, listed: true } }
-      const api = signedIn(ADMIN, { [SURVEYS]: MAP_NAMED, [SET_MAP]: saved, ...noDetails })
+    it("opens at the place's choice, and a saved choice loads the places again for the place's line", async () => {
+      // The route answers without asking Node-RED, so its place has no usage facts; the page must not show that answer
+      const answered = {
+        ...MAP_ON.surveys[0],
+        first_used: null,
+        last_used: null,
+        open_count: 0,
+        deployment_count: 0,
+        map: { display: 'area', size: 8, listed: true },
+      }
+      const used = { first_used: Date.now() - 3 * DAY, open_count: 1, deployment_count: 1 }
+      const inUse = (changes: Partial<SurveyOut>): PlacesState => ({
+        ...MAP_NAMED,
+        surveys: MAP_NAMED.surveys.map((one) => (one.id === 'a1b2c3d4-si' ? { ...one, ...used, ...changes } : one)),
+      })
+      const before = inUse({})
+      const after = inUse({ map: { display: 'area', size: 8, listed: true } })
+      let reads = 0
+      const api = signedIn(ADMIN, {
+        [SURVEYS]: () => json(200, (reads += 1) === 1 ? before : after),
+        [SET_MAP]: answered,
+        ...noDetails,
+      })
       const { wrapper } = await mountApp('/location')
       await expand(wrapper, 'Front of the school')
       expect(wrapper.text()).toContain('Public map: an approximate location, 0.42 mi (680 m) across')
@@ -1173,8 +1193,10 @@ describe('the Location page', () => {
       expect(api.sent.filter((r) => r.method === 'PUT').map((r) => [r.path, r.body])).toEqual([
         ['/api/v1/surveys/a1b2c3d4-si/map', { display: 'area', size: 8 }],
       ])
+      expect(api.sent.filter((r) => r.method === 'GET' && r.path === '/api/v1/surveys')).toHaveLength(2)
       expect(wrapper.text()).toContain('Public map: an approximate location, 0.8 mi (1.4 km) across')
       expect(wrapper.text()).not.toContain('0.42 mi (680 m) across')
+      expect(wrapper.text()).not.toContain('Not used yet.')
     })
 
     it('a save refused as map_off closes the dialog, shows the message on the place, and loads again', async () => {
