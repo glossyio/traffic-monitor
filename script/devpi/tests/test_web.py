@@ -2625,10 +2625,11 @@ def test_places_carry_their_map_display(address, admin_session):
 
 def test_the_map_cannot_be_turned_on_while_it_is_not_live(address, admin_session):
     """On a unit whose manifest says the public map isn't live, a save that repeats the state with the public map on
-    is refused (409 `map_not_live`; 422 on a unit that doesn't share, whose Share data box comes first), the state
-    read after it is the one read before, and PUT /surveys/<id>/map is 409 `map_off`, since a place can't be chosen
-    for a map that isn't on. Skipped on a unit where the map is live. The place in use is sent `off` at the database's
-    own size, so nothing would change were the refusal to regress."""
+    is refused (409 `map_not_live`; 422 on a unit that doesn't share, whose Share data box comes first; 409 `no_token`
+    on one that shares with no access token set, as a `pii_free` unit keeps it, since the token is checked first),
+    the state read after it is the one read before, and PUT /surveys/<id>/map is 409 `map_off`, since a place can't
+    be chosen for a map that isn't on. Skipped on a unit where the map is live. The place in use is sent `off` at the
+    database's own size, so nothing would change were the refusal to regress."""
     status, state = sharing_answer(address, admin_session)
     assert status == 200 and state is not None, f"GET {API}/sharing with the admin session: HTTP {status}"
     if state.get("public_map_live") is True:
@@ -2643,7 +2644,12 @@ def test_the_map_cannot_be_turned_on_while_it_is_not_live(address, admin_session
     found = refused.json()
     error = found.get("error") if isinstance(found, dict) else None
     code = error.get("code") if isinstance(error, dict) else None
-    expected = (409, "map_not_live") if body["enabled"] else (422, "validation")
+    if not body["enabled"]:
+        expected = (422, "validation")
+    elif (state.get("token") or {}).get("set") is not True:
+        expected = (409, "no_token")
+    else:
+        expected = (409, "map_not_live")
     assert (refused.status, code) == expected, f"PUT {API}/sharing with the public map on: {(refused.status, code)}"
     after_status, after = sharing_answer(address, admin_session)
     assert after_status == 200 and after is not None, f"GET {API}/sharing after the refused PUT: HTTP {after_status}"
