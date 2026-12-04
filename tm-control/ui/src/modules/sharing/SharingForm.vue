@@ -219,7 +219,8 @@ watch(limit, (next) => {
 
 const inUse = computed(() => places.value?.surveys.find((one) => one.id === props.state.map_place?.survey_id))
 const placeName = computed(() => {
-  if (!places.value && !placesError.value) return 'The place in use'
+  // Until the places are read, or when the read failed, the name isn't known: that isn't a place with no description
+  if (!places.value) return 'The place in use'
   return inUse.value?.description ?? 'No description'
 })
 // A place with no location has no widths, which is how the control knows it has nothing to show
@@ -307,7 +308,9 @@ const confirmOpen = ref(false)
 
 watch(host, () => (hostError.value = ''))
 // "Saved." describes the form as it was saved
-watch([target, host, protocol, port, shareData, choice, publicMap], () => (done.value = false), { deep: true })
+watch([target, host, protocol, port, shareData, choice, publicMap, placeChoice], () => (done.value = false), {
+  deep: true,
+})
 
 function ask() {
   // A choice of location and the public map were made for the server in use; a new server starts without them
