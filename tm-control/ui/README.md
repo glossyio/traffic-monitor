@@ -2826,7 +2826,8 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   leaves it. Ticking the box again gives the control a new `:key`, so it starts again. The body's `place_map` names the
   place (`map_place.survey_id`) and is left out, not null, while the box is unticked, the map isn't live, or no place is
   in use ("No place is in use, so nothing shows yet."). A 409 `places_change` opens a dialog with a line for each count
-  above zero; its Save sends the same body with `confirm_places: true`, and Cancel leaves the form as it was and sends
+  above zero (`turned_off` is street blocks unless the form's server choice is No location, when every shown place
+  goes and the line says so); its Save sends the same body with `confirm_places: true`, and Cancel leaves the form as it was and sends
   nothing. Focus returns to the form's Save button when the dialog closes, because the dialog has no activator for
   Vuetify to give it back to. A 409 `place_changed` shows the API's message and asks the page to read `GET /sharing`
   again; `map_place` is part of what makes the form start from the state again.

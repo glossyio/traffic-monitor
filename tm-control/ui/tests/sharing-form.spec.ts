@@ -1096,6 +1096,21 @@ describe('the sharing form', () => {
       expect(dialogText()).not.toContain('area')
     })
 
+    it('says places are turned off because the server won\'t receive a location, when the choice is No location', async () => {
+      fakeApi(answers({ [PUT]: placesChange(0, 0, 3) }))
+      const wrapper = ticked({ location: inForce('none') })
+      await click(wrapper, 'Save')
+      expect(dialogText()).toContain("3 places are turned off, because the server won't receive a location.")
+      expect(dialogText()).not.toContain('street block')
+      document.body.replaceChildren()
+
+      fakeApi(answers({ [PUT]: placesChange(0, 0, 1) }))
+      const one = ticked({ location: inForce('none') })
+      await click(one, 'Save')
+      expect(dialogText()).toContain("1 place is turned off, because the server won't receive a location.")
+      expect(dialogText()).not.toContain('street block')
+    })
+
     it('saves again with the confirmation when Save is pressed in the dialog', async () => {
       let tries = 0
       const api = fakeApi(answers({ [PUT]: () => (++tries === 1 ? placesChange(1, 0, 0) : json(200, SHARING_LIVE)) }))
