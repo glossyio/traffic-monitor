@@ -7505,6 +7505,11 @@ def test_upload_lists_file():
     assert all(line.count('"') <= 2 for line in UPLOAD_LISTS.read_text().splitlines())
 
 
+def test_the_lists_readme_names_every_list():
+    readme = (UPLOAD_LISTS.parent / "README.md").read_text()
+    assert [key for key in upload_lists() if f"`{key}`" not in readme] == []
+
+
 def test_the_gate_holds_no_list_of_its_own():
     func = gate_node()["func"]
     assert 'global.get("upload_lists")' in func
