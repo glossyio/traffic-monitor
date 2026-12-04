@@ -105,6 +105,7 @@ describe('the table of who can see where the device is', () => {
     const MAP = 'The public map'
     const live = { public_map_live: true }
     const granted = { ...live, public_map: { ...CHOICE, granted: true } }
+    // The API's `shown` counts every place chosen to show, the ones the list leaves out among them
     const places = (shown: number, left_out = 0) => on({ ...granted, map_places: { shown, left_out } })
 
     it('says the map is not live yet, or live and not shown', () => {
@@ -118,9 +119,9 @@ describe('the table of who can see where the device is', () => {
       ['no place is shown yet', places(0), 'On; no place is shown yet'],
       ['one place', places(1), '1 place shown'],
       ['three places', places(3), '3 places shown'],
-      ['three places and one left out', places(3, 1), '3 places shown, 1 not listed'],
-      ['one place and two left out', places(1, 2), '1 place shown, 2 not listed'],
-      ['none shown and one left out', places(0, 1), 'On; no place is shown yet, 1 not listed'],
+      ['three chosen and one left out', places(3, 1), '2 places shown, 1 not listed'],
+      ['three chosen and two left out', places(3, 2), '1 place shown, 2 not listed'],
+      ['one chosen and left out', places(1, 1), 'On; no place is shown yet, 1 not listed'],
     ])('says the map is on with %s', (_name, state, words) => {
       expect(row(mountTable(state), MAP)).toBe(words)
     })
@@ -137,7 +138,7 @@ describe('the table of who can see where the device is', () => {
     it('shows a viewer the same row and sentence', () => {
       const state = { ...places(3, 1), download: null }
       const viewer = mountTable(state, false)
-      expect(row(viewer, MAP)).toBe('3 places shown, 1 not listed')
+      expect(row(viewer, MAP)).toBe('2 places shown, 1 not listed')
       expect(note(viewer, MAP)).toBe('Each place is set on the Location page.')
       expect(row(mountTable(state, true), MAP)).toBe(row(viewer, MAP))
     })

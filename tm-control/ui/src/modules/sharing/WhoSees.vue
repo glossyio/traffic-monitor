@@ -57,8 +57,9 @@ const map = computed(() => {
   const { public_map_live: live, enabled, public_map, map_places: places } = props.state
   if (!live) return 'Not live yet'
   if (!(enabled && public_map.granted)) return 'Not shown'
-  const shown =
-    places.shown === 0 ? 'On; no place is shown yet' : `${places.shown} ${places.shown === 1 ? 'place' : 'places'} shown`
+  // The API's `shown` counts every place chosen to show, the ones the list leaves out among them
+  const listed = places.shown - places.left_out
+  const shown = listed === 0 ? 'On; no place is shown yet' : `${listed} ${listed === 1 ? 'place' : 'places'} shown`
   return places.left_out > 0 ? `${shown}, ${places.left_out} not listed` : shown
 })
 

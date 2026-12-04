@@ -289,7 +289,7 @@ Changing what the server receives, or turning the map on, can change what the ma
 
 #### How many places the map shows
 
-The map lists at most 200 places, the place in use first and then the places the device has used, the ones changed most recently first. A place chosen to show that the list leaves out stays chosen, and the table's row says how many: "12 places shown, 2 not listed". A place with no location, or one the map can't use, is never listed. The [Location page](location.md#how-a-place-shows-on-the-public-map) says so beside the place.
+The map lists at most 200 places, the place in use first and then the places the device has used, the ones changed most recently first. A place chosen to show that the list leaves out stays chosen, and the table's row says how many: with 14 places chosen and 2 of them left out, it reads "12 places shown, 2 not listed". A place with no location, or one the map can't use, is never listed. The [Location page](location.md#how-a-place-shows-on-the-public-map) says so beside the place.
 
 ## What the server already has
 
