@@ -119,7 +119,7 @@ Two limits:
 
 !!! note "Older copies hold the serial number"
 
-    Before version 0.8.0, `deviceName` held the Raspberry Pi's serial number. Each time Node-RED starts, the device puts the ID in its place in every row that holds its own serial number, so a database you put back from an older copy is converted too. A copy made before the update still holds the serial number, and so does the backup an update makes in `db/backup/`. A row that holds another device's serial number is left as it is.
+    Before version 0.8.0, `deviceName` held the Raspberry Pi's serial number. Each time Node-RED starts, the device puts the ID in its place in every row that holds its own serial number, so a database you put back from an older copy is converted too. A copy made before the update still holds the serial number, and so does the backup an update makes in `db/backup/`. A row that holds another device's serial number is left as it is in the database, and is [uploaded](integrations.md) without its `deviceName`.
 
 ??? info "Match older records to a device ID"
 
