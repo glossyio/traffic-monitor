@@ -203,9 +203,12 @@ describe('the Public map dialog', () => {
     await flushPromises()
     expect(radio(EXACT).checked).toBe(true)
     expect(dialogText()).toContain(USED_EXACT_NOTE)
-    // Once left, the exact choice is greyed
+    // Leaving it to look at another choice doesn't lock it; only a save does
     await pick(NONE)
-    expect(radio(EXACT).disabled).toBe(true)
+    expect(radio(EXACT).disabled).toBe(false)
+    expect(dialogText()).toContain(USED_EXACT_NOTE)
+    await pick(EXACT)
+    expect(radio(EXACT).checked).toBe(true)
   })
 
   it('a used place that is not shown as its street block is not offered it', async () => {

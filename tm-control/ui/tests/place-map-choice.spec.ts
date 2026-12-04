@@ -322,7 +322,7 @@ describe('the control for a place on the public map', () => {
       expect(wrapper.text()).not.toContain(EXACT)
     })
 
-    it('is offered the exact choice only while it is shown that way', async () => {
+    it('is offered the exact choice while it is shown that way, with its warning, until a save', async () => {
       const wrapper = mountMap({ usedPlace: true, modelValue: { display: 'exact', size: 4 } })
       expect(radios(wrapper)).toHaveLength(3)
       expect(radioFor(wrapper, EXACT).element.checked).toBe(true)
@@ -330,13 +330,12 @@ describe('the control for a place on the public map', () => {
       // Its note says it can't be chosen again, in place of the choice's own
       expect(noteOf(wrapper, USED_EXACT_NOTE)).toHaveLength(1)
       expect(noteOf(wrapper, EXACT_NOTE)).toHaveLength(0)
+      // Looking at another choice doesn't lock it: the API takes the block back until the save
       await pick(wrapper, NONE)
-      expect(radioFor(wrapper, EXACT).element.disabled).toBe(true)
-      // The warning is the reason it is off, tied to the radio
-      const reasons = (radioFor(wrapper, EXACT).attributes('aria-describedby') ?? '')
-        .split(' ')
-        .map((id) => wrapper.get(`#${id}`).text())
-      expect(reasons).toContain(USED_EXACT_NOTE)
+      expect(radioFor(wrapper, EXACT).element.disabled).toBe(false)
+      expect(noteOf(wrapper, USED_EXACT_NOTE)).toHaveLength(1)
+      await pick(wrapper, EXACT)
+      expect(value(wrapper)).toEqual({ display: 'exact', size: 4 })
       expect(wrapper.text()).not.toContain(CHANGE)
     })
 

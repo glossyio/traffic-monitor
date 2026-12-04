@@ -3065,8 +3065,9 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   `approximate-off-link` follows), which the place's control uses when the server receives no location: both choices
   are greyed with "The server doesn't receive a location." and the link to the Sharing page, and only No location is
   left. A slot's wrapper is drawn only when the slot is given. A used place is offered the exact choice only while it is
-  shown that way when the control mounts, with a warning in place of the note; once the value moves away the radio is
-  greyed with that warning as its reason, by the control's `exactOff`, which keeps a chosen exact radio live.
+  shown that way when the control mounts, with a warning in place of the note. The radio stays live after the value moves
+  away, until the parent saves: the API takes the block back until then, so a click to look at another choice gives
+  nothing up, and the dialog's "Change how it shows?" question still stands between the click and the save.
 
 #### What the screenshot review changed
 

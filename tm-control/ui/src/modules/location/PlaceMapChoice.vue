@@ -15,8 +15,8 @@
   that came from while the box is unticked ("Show this place differently"), and opens the choices only when it is
   ticked; unticking puts the start back. Without it the choices are open. `usedPlace` is a place that is no longer in
   use or planned: its street block is chosen while the device is at the place, so it is offered the exact choice only
-  when it was shown that way when the control mounted, and once the value moves away the choice is greyed with that
-  warning. A parent that starts over gives the control a new `:key`.
+  when it was shown that way when the control mounted, with that warning in place of the choice's own note; the
+  choice stays live until the parent saves, because the API takes the block back until then. A parent that starts over gives the control a new `:key`.
 
   `server` is the server's choice a form hasn't saved: it goes to the preview as `location` and `location_size`, and
   `serverChanging` says that the server itself is not the saved one, which the preview can't be asked about, so the
@@ -86,18 +86,17 @@ const choice = computed<Choice>({
 })
 const defaultChoice = computed(() => (props.start ? toChoice(props.start) : undefined))
 
-// The exact choice of a used place: only while it was shown that way when the control mounted, and then it can't come
-// back once left
+// The exact choice of a used place: only while it was shown that way when the control mounted. It stays choosable, with
+// its warning, until the parent saves: the API takes the block back until then, and only a save gives it up
 const shownExactAtMount = model.value.display === 'exact'
 const noExact = computed(() => props.target === 'own' || (!!props.usedPlace && !shownExactAtMount))
 const lockedExact = !!props.usedPlace && shownExactAtMount
-const exactNote = computed(() => (lockedExact && model.value.display === 'exact' ? USED_EXACT_NOTE : EXACT_NOTE))
+const exactNote = computed(() => (lockedExact ? USED_EXACT_NOTE : EXACT_NOTE))
 const noLocationAllowed = computed(() => props.limit.display === 'off')
 const approximateOff = computed(() => (noLocationAllowed.value ? NO_LOCATION_AT_ALL : undefined))
 const exactOff = computed(() => {
   if (noLocationAllowed.value) return NO_LOCATION_AT_ALL
-  if (props.limit.display !== 'exact') return NO_EXACT
-  return lockedExact && model.value.display !== 'exact' ? USED_EXACT_NOTE : undefined
+  return props.limit.display !== 'exact' ? NO_EXACT : undefined
 })
 
 // A place with no location shows nothing, at a size the limit allows
