@@ -903,6 +903,29 @@ describe('the sharing form', () => {
       await tick(failed)
       expect(failed.text()).toContain("Node-RED didn't answer.")
       expect(placeSizes(failed)).toEqual(['4']) // the control works with the widths of GET /sharing
+      // The read failed, so the place's name isn't known: it isn't a place with no description
+      expect(place(failed).text()).toContain('The place in use')
+      expect(place(failed).text()).not.toContain('No description')
+    })
+
+    it("clears Saved. when the place's choice changes, and not when the page passes the saved state back", async () => {
+      const after = {
+        ...SHARING_LIVE,
+        public_map: granted,
+        map_places: { shown: 1, left_out: 0 },
+        map_place: { ...SHARING_LIVE.map_place!, size: 8 as const },
+      }
+      fakeApi(answers({ [PUT]: json(200, after) }))
+      let wrapper: ReturnType<typeof mountForm> | null = null
+      wrapper = mountForm(
+        { ...SHARING_LIVE, public_map: granted, map_places: { shown: 1, left_out: 0 } },
+        { onSaved: (state: typeof SHARING_LIVE) => wrapper!.setProps({ state }) },
+      )
+      await placeSize(wrapper, 8)
+      await click(wrapper, 'Save')
+      expect(wrapper.text()).toContain('Saved.')
+      await placeSize(wrapper, 32)
+      expect(wrapper.text()).not.toContain('Saved.')
     })
 
     it("sends the place's choice with the place's id", async () => {
