@@ -137,6 +137,7 @@ const GB = 2 ** 30
 export const SYSTEM_INFO: components['schemas']['SystemInfo'] = {
   hostname: 'tm-fake',
   serial: '0000000012345678',
+  device_id: 'tm-63a7708f7d308c94',
   model: 'Raspberry Pi 5 Model B Rev 1.0',
   os: 'Debian GNU/Linux 13 (trixie)',
   kernel: '6.12.47+rpt-rpi-2712',

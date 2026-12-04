@@ -486,6 +486,7 @@ Device:
 | | Raspberry Pi 5 Model B Rev   | |
 | | 1.0, 8 GB memory             | |
 | | Traffic Monitor 0.8.0        | |
+| | Device ID                    | |
 | | Serial number                | |
 | | Running for                  | |
 | | Storage                      | |

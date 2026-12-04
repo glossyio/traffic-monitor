@@ -49,6 +49,22 @@ describe('the Device page', () => {
     expect(wrapper.text()).toContain('53 °C')
   })
 
+  it('shows the device ID above the serial number', async () => {
+    signedIn(VIEWER, { [INFO]: SYSTEM_INFO })
+    const { wrapper } = await mountApp('/device')
+    const text = wrapper.text()
+    expect(text).toContain('tm-63a7708f7d308c94')
+    expect(text.indexOf('Device ID')).toBeGreaterThan(-1)
+    expect(text.indexOf('Device ID')).toBeLessThan(text.indexOf('Serial number'))
+  })
+
+  it('shows Unknown when the device has no ID', async () => {
+    signedIn(VIEWER, { [INFO]: { ...SYSTEM_INFO, device_id: null } })
+    const { wrapper } = await mountApp('/device')
+    const text = wrapper.text()
+    expect(text).toMatch(/Device ID\s*Unknown/)
+  })
+
   it('adds a line per connected link and a link to the Network page', async () => {
     signedIn(VIEWER, { [INFO]: SYSTEM_INFO, 'GET /api/v1/network': NETWORK_STATE })
     const { wrapper } = await mountApp('/device')

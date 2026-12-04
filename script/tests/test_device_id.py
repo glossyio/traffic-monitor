@@ -4,8 +4,15 @@ The installer is the only place that works the id out (tasks/set_vars.yml); Node
 """
 
 import hashlib
+import json
+import sys
 
-from tmsetup_render import evaluate, load_role_yaml
+from tmsetup_render import REPO, evaluate, load_role_yaml
+
+sys.path.insert(0, str(REPO / "tm-control" / "backend"))
+from tm_control.modules.system.router import FAKE_SERIAL  # noqa: E402
+
+FIXTURE_MANIFEST = REPO / "tm-control" / "backend" / "tests" / "fixtures" / "manifest.json"
 
 LABEL = "traffic-monitor device id v1:"
 # Made-up serials only. The first is fake mode's serial.
@@ -51,3 +58,7 @@ def test_the_id_is_set_right_after_the_serial_on_every_run():
     assert names.index(ID_FACT) == names.index(SERIAL_FACT) + 1
     task = id_task()
     assert "when" not in task and "tags" not in task
+
+
+def test_fake_modes_pair_follows_the_rule():
+    assert json.loads(FIXTURE_MANIFEST.read_text())["device_id"] == reference(FAKE_SERIAL)

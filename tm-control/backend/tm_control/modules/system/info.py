@@ -39,6 +39,7 @@ class Throttled(BaseModel):
 class SystemInfo(BaseModel):
     hostname: str
     serial: str
+    device_id: str | None  # from the manifest; null when unknown
     model: str | None
     os: str | None
     kernel: str | None
@@ -77,6 +78,7 @@ def system_info(app_state, hostname: str, serial: str) -> SystemInfo:
     return SystemInfo(
         hostname=hostname,
         serial=serial,
+        device_id=manifest.device_id or None,
         tm=TmInstall(
             version=manifest.tm_version,
             commit=manifest.git.commit,

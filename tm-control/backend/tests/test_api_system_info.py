@@ -1,4 +1,5 @@
 import importlib
+import json
 import re
 import socket
 import sqlite3
@@ -12,6 +13,7 @@ from ruamel.yaml import YAML
 from tm_control.adapters import command, frigate, sysinfo, systemd
 from tm_control.adapters.command import CommandResult
 from tm_control.adapters.redact import redact
+from tm_control.core.manifest import load_manifest
 from tm_control.core.secrets import DEVICE_SECRETS, ENTERED_SECRETS, GENERATED_SECRETS, NAMES
 from tm_control.modules import MODULES
 from tm_control.modules.services.units import units_for
@@ -25,6 +27,8 @@ REPO = Path(__file__).resolve().parents[3]
 GIB = 2**30
 MIB = 2**20
 SERIAL = "10000000abcdef01"
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+MISSING_KEY = object()
 THROTTLED = sysinfo.throttled  # the real reader, before the host fixture replaces it
 SYSTEM_ROUTER = importlib.import_module("tm_control.modules.system.router")  # the package's `router` is the APIRouter
 INSTALLED = [
@@ -152,6 +156,7 @@ def test_system_info_for_a_viewer(device_client, login, host):
     assert r.json() == {
         "hostname": socket.gethostname(),
         "serial": SERIAL,
+        "device_id": "tm-63a7708f7d308c94",
         "model": "Raspberry Pi 5 Model B Rev 1.0",
         "os": "Debian GNU/Linux 13 (trixie)",
         "kernel": "6.12.47+rpt-rpi-2712",
@@ -178,6 +183,28 @@ def test_system_info_for_a_viewer(device_client, login, host):
         "soc_temperature_c": 52.5,
         "throttled": {"raw": "0x0", "now": [], "since_boot": []},
     }
+
+
+@pytest.mark.parametrize("value", [MISSING_KEY, "", 12, "XYZ", "tm-1ABEBAB24D3DB63D",
+                                   "tm-1abebab24d3db63", "1abebab24d3db63d"],
+                         ids=["missing", "empty", "number", "word", "upper-case", "15", "no-prefix"])
+def test_a_manifest_without_a_usable_device_id_loads(device_client, login, tmp_path, value):
+    """A manifest from before the id, or one whose device_id isn't tm- and 16 hex characters, still loads: the control
+    app starts and the page says Unknown. A serial number can never be shown as an id."""
+    data = json.loads((FIXTURES / "manifest.json").read_text())
+    if value is MISSING_KEY:
+        del data["device_id"]
+    else:
+        data["device_id"] = value
+    path = tmp_path / "manifest.json"
+    path.write_text(json.dumps(data))
+    manifest = load_manifest(path)
+    assert manifest.device_id == ""
+    device_client.app.state.manifest = manifest.model_copy(update={"codedir": device_client.app.state.manifest.codedir})
+    login(device_client, *VIEWER)
+    r = device_client.get("/api/v1/system/info")
+    assert r.status_code == 200, r.text
+    assert r.json()["device_id"] is None
 
 
 def test_system_info_says_when_the_installed_tree_was_modified(device_client, login):
@@ -209,6 +236,7 @@ def test_system_info_in_fake_mode(claimed_client, login, monkeypatch):
     body = r.json()
     assert body["hostname"] == "tm-fake" != socket.gethostname()
     assert body["serial"] == "0000000012345678"
+    assert body["device_id"] == "tm-63a7708f7d308c94"
     assert body["model"].startswith("Raspberry Pi 5")
     assert [d["path"] for d in body["disks"]] == ["/", "/opt/traffic-monitor"]
     assert body["throttled"]["raw"] == "0x0"
@@ -598,6 +626,25 @@ def test_diagnostics_redacts_an_entered_secret(device_client, login, host):
     text = diagnostics(device_client).text
     assert "pr-placeholder-345" not in text
     assert "plate read with <redacted> refused" in text
+
+
+def test_the_diagnostics_replace_the_serial_and_keep_the_device_id(device_client, login, host):
+    host.journal = lambda unit, lines: [f"board {SERIAL} up"]
+    login(device_client, *ADMIN)
+    text = diagnostics(device_client).text
+    assert SERIAL not in text
+    assert '"serial": "<redacted>"' in text
+    assert '"device_id": "tm-63a7708f7d308c94"' in text
+    assert "So is the Raspberry Pi's serial number." in text.split("\n\n", 1)[0]
+
+
+def test_the_diagnostics_leave_the_word_unknown_alone(device_client, login, host, monkeypatch):
+    monkeypatch.setattr(SYSTEM_ROUTER, "read_serial", lambda: "unknown")
+    host.journal = lambda unit, lines: ["state unknown"]
+    login(device_client, *ADMIN)
+    text = diagnostics(device_client).text
+    assert '"serial": "unknown"' in text
+    assert "state unknown" in text
 
 
 def test_diagnostics_replace_frigates_camera_names(device_client, login, host, tmp_path, monkeypatch):
@@ -1016,7 +1063,8 @@ def test_openapi_declares_the_system_models(client):
         queued = paths[path]["post"]["responses"]["202"]["content"]["application/json"]["schema"]
         assert queued["$ref"].startswith("#/components/schemas/")
     assert set(document["components"]["schemas"]["SystemInfo"]["properties"]) == {
-        "hostname", "serial", "model", "os", "kernel", "uptime_seconds", "memory", "disks", "tm", "components",
+        "hostname", "serial", "device_id", "model", "os", "kernel", "uptime_seconds", "memory", "disks", "tm",
+        "components",
         "soc_temperature_c", "throttled",
     }
 

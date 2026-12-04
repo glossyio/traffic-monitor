@@ -73,6 +73,7 @@ def test_manifest_renders_valid_json_with_the_fields_tm_control_reads():
     defaults, role_vars = load_role_yaml("defaults/main.yml"), load_role_yaml("vars/main.yml")
     assert manifest.manifest_version == 1
     assert manifest.tm_version == role_vars["tmsetup_tm_version"]
+    assert manifest.device_id == "tm-1abebab24d3db63d"
     assert (manifest.git.commit, manifest.git.branch) == ("0123456789abcdef0123456789abcdef01234567", "dev")
     assert manifest.git.modified is False
     assert (manifest.installing_user, manifest.codeowner, manifest.codedir) == ("pi", "tmadmin", "/opt/traffic-monitor")

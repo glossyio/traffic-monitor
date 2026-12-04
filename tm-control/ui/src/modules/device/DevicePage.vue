@@ -126,7 +126,7 @@ const subtitle = computed(() => {
 
 const facts = computed(() => {
   if (!info.value) return []
-  const { serial, uptime_seconds, disks, soc_temperature_c, throttled } = info.value
+  const { device_id, serial, uptime_seconds, disks, soc_temperature_c, throttled } = info.value
   // The API reads / and the code directory. On the same card they report the same size, so show each size once.
   const storage = []
   const sizes = new Set<number>()
@@ -140,6 +140,7 @@ const facts = computed(() => {
     })
   }
   return [
+    { label: 'Device ID', value: device_id ?? 'Unknown' },
     { label: 'Serial number', value: serial },
     { label: 'Running for', value: uptime_seconds === null ? 'Unknown' : duration(uptime_seconds) },
     ...storage,
