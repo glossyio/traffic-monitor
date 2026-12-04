@@ -8,8 +8,8 @@
   so. A used place or the place in use can have its location, or an ended deployment's heading, corrected in
   CorrectDialog. "Time zone" on a used place or the place in use opens TimeZoneDialog
   (PUT /surveys/{id}/timezone). While the public map is on (`public_map.on`), the same two also show how they show on
-  it (PlaceDetails) and have "Public map", which opens PlaceMapDialog (PUT /surveys/{id}/map); a saved choice replaces
-  the place in the list with the API's answer, and a refusal because the map was turned off since shows its message
+  it (PlaceDetails) and have "Public map", which opens PlaceMapDialog (PUT /surveys/{id}/map); a saved choice loads
+  the page's state again, and a refusal because the map was turned off since shows its message
   beside the place and loads the page's state again. "Import places" adds
   planned places from a CSV in ImportPlaces. A planned or used place can be deleted (DELETE /surveys/{id}) after a
   confirmation; the place in use can't. "Exact locations" saves the places' exact locations as a CSV (GET /surveys/export)
@@ -301,8 +301,9 @@ function openTimeZone(place: SurveyOut) {
 }
 
 // Changing how a place shows on the public map in PlaceMapDialog, for a used place or the place in use while the map is
-// on. `mapping` keeps the place after the dialog closes, as `timeZoning` does. A saved choice puts the API's answer in
-// the list; a refusal because the map was turned off since is shown beside the place, which the dialog can't, closed.
+// on. `mapping` keeps the place after the dialog closes, as `timeZoning` does. A saved choice loads the places again, as
+// a time zone does: the save's answer has no usage facts, and the other places' starts and the map's counts follow the
+// change. A refusal because the map was turned off since is shown beside the place, which the dialog can't, closed.
 const mapOpen = ref(false)
 const mapping = ref<SurveyOut | null>(null)
 const mapOn = computed(() => state.value?.public_map.on === true)
@@ -313,9 +314,8 @@ function openMap(place: SurveyOut) {
 }
 
 function mapSaved(saved: SurveyOut) {
-  if (!state.value) return
   placeErrors[saved.id] = ''
-  state.value = { ...state.value, surveys: state.value.surveys.map((place) => (place.id === saved.id ? saved : place)) }
+  void load()
 }
 
 function mapRefused(message: string) {

@@ -1097,7 +1097,8 @@ importing places open dialogs from this page, so they move nothing on it.
   returns no focus from a dialog opened without an activator, so the dialog puts it back on Save when the question
   closes. A refusal shows the API's message in the dialog, and any 409 or server failure also asks the page to load
   again; a 409 `map_off` closes the dialog, because the map is off, and the page shows the message beside the place
-  (the dialog's `refused` event). A saved choice puts the API's answer in the list, so the line follows at once. No
+  (the dialog's `refused` event). A saved choice loads the page's places again, as a time zone does: the save's answer carries no usage
+  facts, and the other places' starts and the map's counts follow the change. No
   button or line shows for a planned place (its choice is made when it is deployed) or while the map is off.
 - The deploy dialog keeps showing its review while it fades out, rather than emptying first, and each opening starts
   a fresh review. Both dialogs are named by their title for screen readers.
