@@ -768,7 +768,6 @@
             "0abd83310c35db9a",
             "59d61701c38da429",
             "9e95f569494a21dc",
-            "50c56047654010ea",
             "8c434de19f88fefc",
             "7eb7b4b61d38b789",
             "3e9d121913d7feae",
@@ -1543,9 +1542,7 @@
         },
         "nodes": [
             "d367cb76b239682f",
-            "e507fdc9cbf67095",
-            "66bace5cf805a4fb",
-            "22f397ac5c294b6e"
+            "e507fdc9cbf67095"
         ],
         "x": 134,
         "y": 1079,
@@ -6037,7 +6034,6 @@
         "wires": [
             [
                 "9e95f569494a21dc",
-                "50c56047654010ea",
                 "3b7d2f9c1e5a4086"
             ]
         ]
@@ -6069,26 +6065,12 @@
         ]
     },
     {
-        "id": "50c56047654010ea",
-        "type": "link out",
-        "z": "1c71c8f26f5b7b19",
-        "g": "805c5feafbb3610b",
-        "name": "radarInfo link out",
-        "mode": "link",
-        "links": [
-            "66bace5cf805a4fb"
-        ],
-        "x": 1275,
-        "y": 540,
-        "wires": []
-    },
-    {
         "id": "8c434de19f88fefc",
         "type": "function",
         "z": "1c71c8f26f5b7b19",
         "g": "805c5feafbb3610b",
         "name": "init: query radar settings, ~4.5-sec each",
-        "func": "//send parameters to query, start with PI (idle) and end with PA (active)\n// required as a long string of these commands will sometimes not report back\n// clear buffer between each command with ctr+c (hex \\x03)\n\nmsg.complete = false;\n\nconst myRadars = global.get('config.sensors.radars');\n\nfor (let radarName in myRadars) {\n    if (myRadars.hasOwnProperty(radarName)) {\n        const radarConfig = myRadars[radarName];\n        \n        // Skip disabled radars\n        if (!radarConfig.enabled) continue;\n        \n        // Keep attribute_array as-is (no api_commands included)\n        const attribute_array = [\"PI\", \"?P\", \"?N\", \"?D\", \"?V\", \"?B\", \"??\", \n            \"U?\", \"u?\", \"F?\", \"O?\", \"?F\", \"t?\", \"s?\", \"^?\", \"PA\"];\n\n        // send each, clear it with ctr+c which is hex code 0x03\n        const hexCode = '\\x03'; // 0x03 hex code\n        const delay = 200; // in ms\n        const delay_short = 50;\n        // 200+50 = 250 ms per attribute\n\n        node.send({ topic: radarName, payload: hexCode });\n        await new Promise(resolve => setTimeout(resolve, delay_short));\n\n        for (let i = 0; i < attribute_array.length; i++) {\n            node.send({ topic: radarName, payload: attribute_array[i] });\n            await new Promise(resolve => setTimeout(resolve, delay));\n            node.send({ topic: radarName, payload: hexCode });\n            await new Promise(resolve => setTimeout(resolve, delay_short));\n        }\n    }\n}\n\nmsg.complete = true;\nnode.done();\nreturn msg;\n",
+        "func": "//send parameters to query, start with PI (idle) and end with PA (active)\n// required as a long string of these commands will sometimes not report back\n// clear buffer between each command with ctr+c (hex \\x03)\n\nmsg.complete = false;\n\nconst myRadars = global.get('config.sensors.radars');\n\nfor (let radarName in myRadars) {\n    if (myRadars.hasOwnProperty(radarName)) {\n        const radarConfig = myRadars[radarName];\n        \n        // Skip disabled radars\n        if (!radarConfig.enabled) continue;\n        \n        // Keep attribute_array as-is (no api_commands included)\n        const attribute_array = [\"PI\", \"?P\", \"?D\", \"?V\", \"?B\", \"??\", \n            \"U?\", \"u?\", \"F?\", \"O?\", \"?F\", \"t?\", \"s?\", \"^?\", \"PA\"];\n\n        // send each, clear it with ctr+c which is hex code 0x03\n        const hexCode = '\\x03'; // 0x03 hex code\n        const delay = 200; // in ms\n        const delay_short = 50;\n        // 200+50 = 250 ms per attribute\n\n        node.send({ topic: radarName, payload: hexCode });\n        await new Promise(resolve => setTimeout(resolve, delay_short));\n\n        for (let i = 0; i < attribute_array.length; i++) {\n            node.send({ topic: radarName, payload: attribute_array[i] });\n            await new Promise(resolve => setTimeout(resolve, delay));\n            node.send({ topic: radarName, payload: hexCode });\n            await new Promise(resolve => setTimeout(resolve, delay_short));\n        }\n    }\n}\n\nmsg.complete = true;\nnode.done();\nreturn msg;\n",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -8467,44 +8449,6 @@
         "x": 320,
         "y": 1040,
         "wires": []
-    },
-    {
-        "id": "66bace5cf805a4fb",
-        "type": "link in",
-        "z": "f7932be9acc7391c",
-        "g": "f034ca2ecdf9a2f6",
-        "name": "radarInfo device attributes link in",
-        "links": [
-            "50c56047654010ea"
-        ],
-        "x": 175,
-        "y": 1240,
-        "wires": [
-            [
-                "22f397ac5c294b6e"
-            ]
-        ]
-    },
-    {
-        "id": "22f397ac5c294b6e",
-        "type": "function",
-        "z": "f7932be9acc7391c",
-        "g": "f034ca2ecdf9a2f6",
-        "name": "format radar info client-side attributes",
-        "func": "const newPayload = {\n    radarinfo: msg.payload,\n}\n\nmsg.payload = newPayload;\n\nreturn msg;",
-        "outputs": 1,
-        "timeout": 0,
-        "noerr": 0,
-        "initialize": "",
-        "finalize": "",
-        "libs": [],
-        "x": 410,
-        "y": 1240,
-        "wires": [
-            [
-                "75f7976086cc9838"
-            ]
-        ]
     },
     {
         "id": "87d3892038bb3e5f",

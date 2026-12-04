@@ -10,7 +10,6 @@
     ],
     "attributes": [
         "deployments",
-        "radarinfo",
         "sysinfo_tmVersion",
         "sysinfo_osHostname",
         "sysinfo_osRelease",

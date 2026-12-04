@@ -5106,8 +5106,32 @@ def test_status_carries_each_radars_answers():
 
 
 RADAR_INFO_PAYLOAD = "59d61701c38da429"  # capture-radar: create radarInfo payload
-RADAR_INFO_GLOBAL, RADAR_INFO_LINK = "9e95f569494a21dc", "50c56047654010ea"
+RADAR_INFO_GLOBAL = "9e95f569494a21dc"
 RADAR_INFO_GROUP = "805c5feafbb3610b"  # collect radarInfo, initialize
+# the radarinfo attribute's nodes, removed: the link out on capture-radar, and the link in and its function on
+# thingsboard
+RADARINFO_NODES = ("50c56047654010ea", "66bace5cf805a4fb", "22f397ac5c294b6e")
+RADAR_QUERY = "8c434de19f88fefc"  # init: query radar settings, ~4.5-sec each
+
+
+def test_nothing_makes_a_radarinfo_attribute():
+    text = FLOWS.read_text()
+    assert "radarinfo" not in text
+    flows = json.loads(text)
+    ids = {node["id"] for node in flows}
+    assert not ids & set(RADARINFO_NODES)
+    for node in flows:
+        assert not set(RADARINFO_NODES) & {target for output in node.get("wires") or [] for target in output}
+        assert not set(RADARINFO_NODES) & set(node.get("links") or [])
+        assert not set(RADARINFO_NODES) & set(node.get("nodes") or [])
+    assert {node["id"]: node for node in flows}[RADAR_INFO_PAYLOAD]["wires"] == [[RADAR_INFO_GLOBAL,
+                                                                                  "3b7d2f9c1e5a4086"]]
+
+
+def test_the_round_does_not_ask_for_the_serial_number():
+    func = {node["id"]: node for node in json.loads(FLOWS.read_text())}[RADAR_QUERY]["func"]
+    questions = re.findall(r'"([^"]*)"', re.search(r"const attribute_array = \[(.*?)\];", func, re.DOTALL)[1])
+    assert questions == ["PI", "?P", "?D", "?V", "?B", "??", "U?", "u?", "F?", "O?", "?F", "t?", "s?", "^?", "PA"]
 
 
 def test_the_radar_chain_is_wired():
@@ -5115,10 +5139,9 @@ def test_the_radar_chain_is_wired():
     by_id = {node["id"]: node for node in flows}
     tab = tab_id(flows, "capture-radar")
     [targets] = by_id[RADAR_INFO_PAYLOAD]["wires"]
-    assert RADAR_INFO_GLOBAL in targets and RADAR_INFO_LINK in targets and len(targets) == 3
+    assert RADAR_INFO_GLOBAL in targets and len(targets) == 2
     assert by_id[RADAR_INFO_GLOBAL]["rules"][0]["p"] == "deviceAttributes.radarInfo"
-    assert by_id[RADAR_INFO_LINK]["type"] == "link out" and by_id[RADAR_INFO_LINK]["links"]
-    [keep_id] = [target for target in targets if target not in (RADAR_INFO_GLOBAL, RADAR_INFO_LINK)]
+    [keep_id] = [target for target in targets if target != RADAR_INFO_GLOBAL]
     keep = by_id[keep_id]
     assert (keep["type"], keep["name"]) == ("change", "keep the radar's answers")
     assert [(rule["t"], rule["p"], rule["pt"], rule["to"], rule["tot"]) for rule in keep["rules"]] == [
@@ -6628,7 +6651,6 @@ GATE_ATTRIBUTES = {
                        "id": "1761800000000-0a1b2c3d-d"},
         "deploymentTopLevel": {"survey_id": "3f9a1c2e-si"},
     },
-    "radarinfo": {"TM_RADAR_SERIAL_PORT_00": {"Product": "OPS243-C", "SamplingRate": "20000"}},
     "sysinfo_tmVersion": "0.9.0",
     "sysinfo_osHostname": "traffic-monitor",
     "sysinfo_osRelease": "13",
@@ -7439,7 +7461,7 @@ def test_upload_lists_file():
     assert list(lists) == ["telemetry", "attributes", "event", "deployment", "watch_camera", "watch_radar",
                            "setup_device", "setup_camera", "setup_radar", "setup_radar_other_answers"]
     assert lists["telemetry"] == ["event", "radar", "airquality", "system_metrics", "deployments", "watch", "setup"]
-    assert lists["attributes"] == ["deployments", "radarinfo", "sysinfo_tmVersion", "sysinfo_osHostname",
+    assert lists["attributes"] == ["deployments", "sysinfo_tmVersion", "sysinfo_osHostname",
                                    "sysinfo_osRelease", "sysinfo_osTimeZone", "sysinfo_deviceName",
                                    "sysinfo_frigateVersion"]
     assert lists["event"] == [name for name in EVENT_COLUMNS if name not in KEPT_ON_THE_UNIT]
@@ -7671,6 +7693,15 @@ def radar_setup_item(other):
 def sent_radar(step):
     [row] = step["result"]["payload"]["values"]["setup"]["radars"]
     return row
+
+
+@needs_node
+def test_gate_leaves_out_a_radarinfo_attribute():
+    out, logged = gate({"type": "attributes",
+                        "payload": {"radarinfo": {RADAR: {"Product": "OPS243-C", "SerialNumber": "SN-PLACEHOLDER"}}}})
+    assert out is None
+    assert [text for _, text, _ in logged] == [
+        "ThingsBoard upload: left out radarinfo, which isn't on the list of what is shared."]
 
 
 @needs_node
