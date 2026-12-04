@@ -406,8 +406,9 @@ let focusAfterSave = false
 function focusSave() {
   void nextTick(() => saveButton.value?.$el.focus())
 }
-// The dialog took the focus; Save gets it back when the dialog closes, or after the save it started
-watch(placesOpen, (open) => {
+// A dialog took the focus; Save gets it back when the dialog closes, or after the save it started
+watch([placesOpen, confirmOpen], ([places, server]) => {
+  const open = places || server
   if (open) return
   if (saving.value) focusAfterSave = true
   else focusSave()
@@ -496,7 +497,8 @@ async function save(confirm = false) {
     saving.value = false
     if (focusAfterSave) {
       focusAfterSave = false
-      focusSave()
+      // A save answered places_change opened that question, which has the focus until it closes
+      if (!placesOpen.value) focusSave()
     }
   }
 }
