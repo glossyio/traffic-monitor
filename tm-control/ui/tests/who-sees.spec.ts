@@ -23,7 +23,12 @@ function mountTable(state: SharingState, admin = true) {
 // The value beside a row's label, or undefined when there is no such row
 function row(wrapper: VueWrapper, label: string) {
   const box = wrapper.findAll('.text-body-2').find((d) => d.text() === label)
-  return box?.element.nextElementSibling?.textContent?.trim()
+  return box?.element.nextElementSibling?.firstElementChild?.textContent?.trim()
+}
+// The smaller line under a row's value, or undefined when it has none
+function note(wrapper: VueWrapper, label: string) {
+  const box = wrapper.findAll('.text-body-2').find((d) => d.text() === label)
+  return box?.element.nextElementSibling?.querySelector('[data-part="note"]')?.textContent?.trim()
 }
 const labels = (wrapper: VueWrapper) => wrapper.findAll('[data-row] > .text-body-2').map((d) => d.text())
 
@@ -96,13 +101,50 @@ describe('the table of who can see where the device is', () => {
     expect(labels(mountTable(sharing({ target }))).slice(2, 3)).toEqual([name])
   })
 
-  it('says the public map is not live yet, shown, or not shown', () => {
-    expect(row(mountTable(on()), 'The public map')).toBe('Not live yet')
+  describe("the public map's row", () => {
+    const MAP = 'The public map'
     const live = { public_map_live: true }
-    expect(row(mountTable(on({ ...live })), 'The public map')).toBe('Not shown')
     const granted = { ...live, public_map: { ...CHOICE, granted: true } }
-    expect(row(mountTable(on(granted)), 'The public map')).toBe('Shown')
-    expect(row(mountTable(on({ ...granted, enabled: false })), 'The public map')).toBe('Not shown')
+    const places = (shown: number, left_out = 0) => on({ ...granted, map_places: { shown, left_out } })
+
+    it('says the map is not live yet, or live and not shown', () => {
+      expect(row(mountTable(on()), MAP)).toBe('Not live yet')
+      expect(row(mountTable(on({ ...live })), MAP)).toBe('Not shown')
+      // Live, with the upload off: the map's choice stands but nothing is sent
+      expect(row(mountTable(on({ ...granted, enabled: false })), MAP)).toBe('Not shown')
+    })
+
+    it.each([
+      ['no place is shown yet', places(0), 'On; no place is shown yet'],
+      ['one place', places(1), '1 place shown'],
+      ['three places', places(3), '3 places shown'],
+      ['three places and one left out', places(3, 1), '3 places shown, 1 not listed'],
+      ['one place and two left out', places(1, 2), '1 place shown, 2 not listed'],
+      ['none shown and one left out', places(0, 1), 'On; no place is shown yet, 1 not listed'],
+    ])('says the map is on with %s', (_name, state, words) => {
+      expect(row(mountTable(state), MAP)).toBe(words)
+    })
+
+    it('says where each place is set, only while the map is live', () => {
+      const where = 'Each place is set on the Location page.'
+      expect(note(mountTable(on()), MAP)).toBeUndefined()
+      expect(note(mountTable(on({ ...live })), MAP)).toBe(where)
+      expect(note(mountTable(places(2)), MAP)).toBe(where)
+      expect(note(mountTable(on({ ...granted, enabled: false })), MAP)).toBe(where)
+      expect(mountTable(on()).text()).not.toContain('Each place is set')
+    })
+
+    it('shows a viewer the same row and sentence', () => {
+      const state = { ...places(3, 1), download: null }
+      const viewer = mountTable(state, false)
+      expect(row(viewer, MAP)).toBe('3 places shown, 1 not listed')
+      expect(note(viewer, MAP)).toBe('Each place is set on the Location page.')
+      expect(row(mountTable(state, true), MAP)).toBe(row(viewer, MAP))
+    })
+
+    it('says nothing of places in the other rows', () => {
+      expect(note(mountTable(places(2)), 'By default')).toBeUndefined()
+    })
   })
 
   it('has no width for a viewer, who has no widths', () => {
