@@ -34,7 +34,7 @@ import type { components } from '../../api/schema'
 import LocationChoice from '../../components/LocationChoice.vue'
 import { areaWords, type Choice, type Size } from '../../components/areas'
 import type { Unit } from './lengths'
-import { lineWords, startWords, toChoice, toMap, type MapChoice, type MapLimit, type MapStart } from './placeMap'
+import { held, lineWords, startWords, toChoice, toMap, type MapChoice, type MapLimit, type MapStart } from './placeMap'
 
 const model = defineModel<MapChoice>({ required: true })
 const props = defineProps<{
@@ -69,19 +69,11 @@ const finest = computed<Size | undefined>(() =>
   props.limit.display !== 'off' && props.limit.size !== null ? props.limit.size : undefined,
 )
 
-// What the control may hold, as the API would take it: never below the limit's size, and nothing but off under no
-// location
-function settle(chosen: MapChoice): MapChoice {
-  if (props.limit.display === 'off' || props.limit.size === null) {
-    return { display: 'off', size: chosen.size }
-  }
-  return { display: chosen.display, size: Math.max(chosen.size, props.limit.size) as Size }
-}
-
 const choice = computed<Choice>({
   get: () => toChoice(model.value),
   set: (next) => {
-    model.value = settle(toMap(next))
+    // What the control may hold, as the API would take it: the rule is placeMap.ts's, restated nowhere else
+    model.value = held(toMap(next), props.limit)
   },
 })
 const defaultChoice = computed(() => (props.start ? toChoice(props.start) : undefined))
