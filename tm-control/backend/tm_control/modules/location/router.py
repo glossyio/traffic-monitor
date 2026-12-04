@@ -53,7 +53,7 @@ from tm_control.modules.location.access import config_error, load_config, save_c
 from tm_control.modules.location.aim import (
     Aim, change_percent, range_assumed, range_for, street_missing, street_of, work_out,
 )
-from tm_control.modules.location.areas import AreaSize, BodySize, Size
+from tm_control.modules.location.areas import DEFAULT_SIZE, AreaSize, BodySize, Location, QuerySize, Size
 from tm_control.modules.location.config import SENSOR_TYPES, ConfigError, NodeRedConfig
 from tm_control.modules.location.coordinates import (
     DEPLOYMENT_ID,
@@ -547,14 +547,19 @@ def _require_map_on(target: str | None, on: bool) -> str:
     return target
 
 
-def _require_map_choice(
+def require_map_choice(
     place: Survey, chosen: MapDisplay, level: Level | None, target: str, field: str | None = None
 ) -> None:
     """A place's own choice and a deploy's are refused the same way: 409 `no_location` for an area or a block at a place
-    with no point, then 422 for a choice finer than the server receives, in `field` when given, else `size` when the
-    kind is allowed but finer and `display` when the kind isn't."""
+    with no point, then 422 for a choice finer than the server receives (see `require_map_allowed`)."""
     if chosen.display != "off" and (place.lat is None or place.lon is None):
         raise ApiError(409, "no_location", "This place has no location, so there is nothing to show.")
+    require_map_allowed(chosen, level, target, field)
+
+
+def require_map_allowed(chosen: MapDisplay, level: Level | None, target: str, field: str | None = None) -> None:
+    """422 for a choice finer than the server receives: in `field` when given, else `size` when the kind is allowed
+    but finer and `display` when the kind isn't."""
     if not public_map.allowed(chosen, level, target):
         most = public_map.limit(level, target)
         kind_allowed = chosen.display == "off" or (
@@ -953,7 +958,7 @@ def deploy_place(survey_id: str, body: DeployIn, request: Request, admin: User =
             target, level, on = _map_context(app_state, config)
             target = _require_map_on(target, on)
             wanted = MapDisplay(body.map.display, body.map.size)
-            _require_map_choice(place, wanted, level, target, "map")
+            require_map_choice(place, wanted, level, target, "map")
             shown = None if wanted == place.shown_as else wanted
         enabled = {(s.sensor_type, s.sensor_name): s.heading_deg for s in config.sensors()}
         named = {}
@@ -1145,7 +1150,7 @@ def set_place_map(survey_id: str, body: MapChoice, request: Request, admin: User
         if place.status == "planned":
             raise ApiError(409, "not_used", "A planned place is chosen for when you deploy it.")
         chosen = MapDisplay(body.display, body.size)
-        _require_map_choice(place, chosen, level, target)
+        require_map_choice(place, chosen, level, target)
         before = place.shown_as
         if body.display == "exact" and place.status == "used" and (before is None or before.display != "exact"):
             raise ApiError(409, "not_here", "The street block is chosen while the device is at the place.")
@@ -1159,6 +1164,40 @@ def set_place_map(survey_id: str, body: MapChoice, request: Request, admin: User
         found = places.get(place.id)
     Audit(app_state.state).record(admin.id, "survey.map", f"{place.id} display={chosen.display} size={chosen.size}")
     return _one(app_state, found, ask_nodered=False)
+
+
+@router.get("/{survey_id}/map/preview", response_model=public_map.MapPreview)
+def preview_place_map(
+    survey_id: str,
+    request: Request,
+    response: Response,
+    display: MapKind,
+    size: QuerySize,
+    location: Location | None = None,
+    location_size: QuerySize = DEFAULT_SIZE,
+    admin: User = Depends(require_admin),
+):
+    """What the public map would be given for this place and this choice, as the upload gate sends it for the place
+    alone (`public_map.preview`), for the deploy review and the Sharing form, which ask before the choice is saved or
+    the map is on: a planned place and a map that is off are answered. The level is the query's `location` (and
+    `location_size`, for an approximate one) when given, else the one in force; the server is the one the upload goes
+    to, else Traffic Monitor's, so a first deploy still gets an answer. 404 for an unknown place; 422 for a choice finer
+    than that level receives (field `size` or `display`); a place with no location is no refusal: it lists nothing.
+    The answer holds coordinates: `no-store`, and nothing is kept, audited, or logged."""
+    app_state = request.app.state
+    place = _place(app_state, survey_id)
+    config = _readable_config(app_state)
+    target, level, _ = _map_context(app_state, config)
+    if target is None:
+        target = MAINTAINER
+        level = Consents(app_state.state).level(MAINTAINER)
+    if location is not None:
+        level = Level(location, location_size if location == "approximate" else None)
+    chosen = MapDisplay(display, size)
+    require_map_allowed(chosen, level, target)
+    https = config is None or config.upload().protocol == "https"
+    response.headers["Cache-Control"] = "no-store"
+    return public_map.preview(place, chosen, level, target, https)
 
 
 @router.get("/{survey_id}/deployments", response_model=DeploymentsOut)

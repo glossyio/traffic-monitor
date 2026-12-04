@@ -47,7 +47,7 @@ from tm_control.modules.location.access import config_error, load_config, save_c
 from tm_control.modules.location.areas import BodySize
 from tm_control.modules.location.config import ConfigError, PublicPlace, Upload
 from tm_control.modules.location.places import MapDisplay, Places, Survey
-from tm_control.modules.location.router import NODERED_MESSAGES, MapChoice, _require_map_choice
+from tm_control.modules.location.router import NODERED_MESSAGES, MapChoice, require_map_choice
 from tm_control.modules.secrets.router import SecretState, secret_state
 from tm_control.modules.sharing import default, download, follow, public_map, sent
 from tm_control.modules.sharing.consents import (
@@ -482,7 +482,7 @@ def _plan_places(
         if in_use is None:
             raise ApiError(409, "no_place", "No place is in use.")
         chosen = MapDisplay(body.place_map.display, body.place_map.size)
-        _require_map_choice(in_use, chosen, level, target, "place_map")
+        require_map_choice(in_use, chosen, level, target, "place_map")
         own[in_use.id] = chosen
     if not body.public_map:
         return _PlacesPlan(None, {})

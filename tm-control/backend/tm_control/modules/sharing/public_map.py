@@ -28,6 +28,8 @@ Nothing in this module logs; it handles coordinates, so it puts none in an error
 from collections.abc import Collection, Sequence
 from typing import NamedTuple
 
+from pydantic import BaseModel
+
 from tm_control.core.auth import _reading, _writing
 from tm_control.core.state import State
 from tm_control.modules.location import square
@@ -122,6 +124,29 @@ def entries(surveys: Sequence[Survey], level: Level | None, target: str | None) 
             mode="area" if chosen.display == "area" else "block", lat=area.lat, lon=area.lon, radius_m=area.radius_m
         )
     return Listing(places, shown, left_out)
+
+
+class MapPreview(BaseModel):
+    """What the public map would be given for one place and one choice: whether the place is on the list, and the
+    attribute the upload gate would send (`{"public_map": {"places": {…}}}`, the place alone or no place)."""
+
+    listed: bool
+    payload: dict[str, object]
+
+
+def preview(survey: Survey, chosen: MapDisplay, level: Level | None, target: str | None, https: bool) -> MapPreview:
+    """The public map's attribute for this place alone, read as in use and with `chosen` as its display, held to the
+    level as the list holds it. A block is left out when the upload isn't over https, as the gate leaves it. The answer
+    holds a coordinate: the caller keeps it, logs it, and audits it nowhere."""
+    alone = survey.model_copy(update={"status": "in_use", "map_display": chosen.display, "map_size": chosen.size})
+    places = {
+        place_id: place for place_id, place in entries([alone], level, target).places.items()
+        if https or place.mode != "block"
+    }
+    return MapPreview(
+        listed=bool(places),
+        payload={"public_map": {"places": {place_id: place.model_dump() for place_id, place in places.items()}}},
+    )
 
 
 def moved(surveys: Sequence[Survey], survey_id: str) -> list[Survey]:

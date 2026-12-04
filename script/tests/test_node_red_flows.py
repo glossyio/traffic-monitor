@@ -27,7 +27,8 @@ from tm_control.modules.location.zones import read_zone  # noqa: E402
 from tm_control.adapters.nodered import NodeRedError  # noqa: E402
 from tm_control.fake import FakeNodeRed  # noqa: E402
 from tm_control.modules.location.config import Deployment  # noqa: E402
-from tm_control.modules.location.places import Survey  # noqa: E402
+from tm_control.modules.location.places import MapDisplay, Survey  # noqa: E402
+from tm_control.modules.sharing import public_map as the_public_map  # noqa: E402
 from tm_control.modules.sharing import sent as what_is_sent  # noqa: E402
 from tm_control.modules.sharing.consents import Consent, Level  # noqa: E402
 from tm_control.modules.sharing.follow import wanted_block  # noqa: E402
@@ -6695,6 +6696,43 @@ def shown_as_sent(place, level, rows):
 def test_what_is_sent_is_what_the_gate_sends(place, database, level):
     rows = SENT_DATABASES[database]
     assert shown_as_sent(SENT_PLACES[place], level, rows) == sent_by_the_gate(SENT_PLACES[place], level, rows)
+
+
+# What the public map is given is what the gate sends: the list the follow step writes for the place (public_map.entries,
+# through wanted_block and "init config defaults"), sent by the gate under the level and the upload's protocol, against
+# public_map.preview (the control app's answer for the deploy review and the Sharing form).
+MAP_CHOICES = [("off", 8), *(("area", size) for size in (1, 2, 4, 8, 32)), ("exact", 4)]
+MAP_CASES = [(display, size, level, protocol)
+             for display, size in MAP_CHOICES
+             for level in SENT_CHOICES
+             if the_public_map.allowed(MapDisplay(display, size), level, "maintainer")
+             for protocol in ("https", "http")]
+
+
+@needs_node
+@pytest.mark.parametrize("display, size, level, protocol", MAP_CASES,
+                         ids=[f"{display}-{size}-{level.location}-{level.size}-{protocol}"
+                              for display, size, level, protocol in MAP_CASES])
+def test_the_public_map_preview_is_what_the_gate_sends(display, size, level, protocol):
+    place = Survey(id="3f9a1c2e-si", description=None, lat=45.52252, lon=-122.6912, status="used", source="ui",
+                   created_at="", updated_at="", headings=[], timezone=None, keep_pictures=False,
+                   map_display=display, map_size=size)
+    deployment = SENT_PLACES["docs-point"]
+    block = wanted_block("maintainer", "tb.example.invalid", SENT_SHARE, level, deployment, True,
+                         the_public_map.entries([place], level, "maintainer").places)
+    config = new_device_config()
+    config["sharing"] = block.model_dump()
+    config["thingsboard"] = {"enabled": True, "host": "tb.example.invalid", "protocol": protocol}
+    config["deployment"] = {"survey_id": deployment.survey_id, "lat": deployment.lat, "lon": deployment.lon}
+    [step] = run_functions([(node_by_id(INIT_DEFAULTS), {"payload": config})],
+                           env={"TM_THINGSBOARD_ACCESS_TOKEN": "tb-placeholder-0001"})["results"]
+    loaded = step["result"]["payload"]
+    assert loaded["thingsboard"]["url"] == f"{protocol}://tb.example.invalid"
+    sent = attributes({"deployments": GATE_ATTRIBUTES["deployments"]}, sharing=loaded["sharing"],
+                      thingsboard=loaded["thingsboard"], deployment=loaded["deployment"])
+    asked = the_public_map.preview(place, MapDisplay(display, size), level, "maintainer", protocol == "https")
+    assert sent["public_map"] == asked.payload["public_map"]
+    assert asked.listed == bool(sent["public_map"]["places"])
 
 
 SHARING_NONE = {**SHARING_ON, "location": "none", "rounded_rows": False, "public_map": False, "public_places": {}}

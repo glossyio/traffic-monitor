@@ -1361,6 +1361,117 @@
         }
       }
     },
+    "/api/v1/surveys/{survey_id}/map/preview": {
+      "get": {
+        "tags": [
+          "location"
+        ],
+        "summary": "Preview Place Map",
+        "description": "What the public map would be given for this place and this choice, as the upload gate sends it for the place\nalone (`public_map.preview`), for the deploy review and the Sharing form, which ask before the choice is saved or\nthe map is on: a planned place and a map that is off are answered. The level is the query's `location` (and\n`location_size`, for an approximate one) when given, else the one in force; the server is the one the upload goes\nto, else Traffic Monitor's, so a first deploy still gets an answer. 404 for an unknown place; 422 for a choice finer\nthan that level receives (field `size` or `display`); a place with no location is no refusal: it lists nothing.\nThe answer holds coordinates: `no-store`, and nothing is kept, audited, or logged.",
+        "operationId": "preview_place_map_api_v1_surveys__survey_id__map_preview_get",
+        "parameters": [
+          {
+            "name": "survey_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Survey Id"
+            }
+          },
+          {
+            "name": "display",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "off",
+                "area",
+                "exact"
+              ],
+              "type": "string",
+              "title": "Display"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                1,
+                2,
+                4,
+                8,
+                32
+              ],
+              "type": "integer",
+              "title": "Size"
+            }
+          },
+          {
+            "name": "location",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "none",
+                    "approximate",
+                    "exact"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Location"
+            }
+          },
+          {
+            "name": "location_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                1,
+                2,
+                4,
+                8,
+                32
+              ],
+              "type": "integer",
+              "default": 8,
+              "title": "Location Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/surveys/{survey_id}/deployments": {
       "get": {
         "tags": [
@@ -6165,6 +6276,26 @@
         ],
         "title": "MapPlaces",
         "description": "How many places are chosen to show on the public map, and how many of those the list doesn't hold."
+      },
+      "MapPreview": {
+        "properties": {
+          "listed": {
+            "type": "boolean",
+            "title": "Listed"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Payload"
+          }
+        },
+        "type": "object",
+        "required": [
+          "listed",
+          "payload"
+        ],
+        "title": "MapPreview",
+        "description": "What the public map would be given for one place and one choice: whether the place is on the list, and the\nattribute the upload gate would send (`{\"public_map\": {\"places\": {\u2026}}}`, the place alone or no place)."
       },
       "MapSources": {
         "properties": {

@@ -749,6 +749,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/surveys/{survey_id}/map/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview Place Map
+         * @description What the public map would be given for this place and this choice, as the upload gate sends it for the place
+         *     alone (`public_map.preview`), for the deploy review and the Sharing form, which ask before the choice is saved or
+         *     the map is on: a planned place and a map that is off are answered. The level is the query's `location` (and
+         *     `location_size`, for an approximate one) when given, else the one in force; the server is the one the upload goes
+         *     to, else Traffic Monitor's, so a first deploy still gets an answer. 404 for an unknown place; 422 for a choice finer
+         *     than that level receives (field `size` or `display`); a place with no location is no refusal: it lists nothing.
+         *     The answer holds coordinates: `no-store`, and nothing is kept, audited, or logged.
+         */
+        get: operations["preview_place_map_api_v1_surveys__survey_id__map_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/surveys/{survey_id}/deployments": {
         parameters: {
             query?: never;
@@ -2676,6 +2702,19 @@ export interface components {
             shown: number;
             /** Left Out */
             left_out: number;
+        };
+        /**
+         * MapPreview
+         * @description What the public map would be given for one place and one choice: whether the place is on the list, and the
+         *     attribute the upload gate would send (`{"public_map": {"places": {…}}}`, the place alone or no place).
+         */
+        MapPreview: {
+            /** Listed */
+            listed: boolean;
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
         };
         /**
          * MapSources
@@ -5079,6 +5118,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SurveyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_place_map_api_v1_surveys__survey_id__map_preview_get: {
+        parameters: {
+            query: {
+                display: "off" | "area" | "exact";
+                size: 1 | 2 | 4 | 8 | 32;
+                location?: ("none" | "approximate" | "exact") | null;
+                location_size?: 1 | 2 | 4 | 8 | 32;
+            };
+            header?: never;
+            path: {
+                survey_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapPreview"];
                 };
             };
             /** @description Validation Error */

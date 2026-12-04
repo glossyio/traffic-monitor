@@ -2610,3 +2610,112 @@ def test_deleting_a_place_with_the_map_off_writes_no_file(admin):
     assert admin.delete(f"/api/v1/surveys/{old}", headers=JSON_HEADERS).status_code == 204
     assert backups(admin) == files
     assert admin.app.state.config_path.read_text() == text
+
+
+# What the public map would be given for one place and one choice (GET /surveys/{id}/map/preview)
+
+DOCS_CENTRES = {
+    1: (45.523125, -122.690625, 85), 2: (45.52375, -122.69125, 170), 4: (45.5225, -122.6925, 340),
+    8: (45.52, -122.69, 680), 32: (45.535, -122.695, 2719),
+}
+
+
+def map_preview(client, survey_id, display, size, **query):
+    return client.get(f"/api/v1/surveys/{survey_id}/map/preview", params={"display": display, "size": size, **query})
+
+
+def preview_places(r) -> dict:
+    assert r.status_code == 200, r.text
+    return r.json()["payload"]["public_map"]["places"]
+
+
+@pytest.mark.parametrize(("display", "size", "expected"), [
+    ("off", 4, None),
+    *[("area", size, ("area", *DOCS_CENTRES[size])) for size in (1, 2, 4, 8, 32)],
+    ("exact", 4, ("block", *DOCS_CENTRES[4])),
+])
+def test_the_map_preview_shows_each_choice(admin, display, size, expected):
+    share(admin, location="exact")
+    here = used_at_the_docs_point(admin)
+    r = map_preview(admin, here, display, size)
+    assert r.status_code == 200, r.text
+    found = r.json()
+    if expected is None:
+        assert found == {"listed": False, "payload": {"public_map": {"places": {}}}}
+        return
+    mode, lat, lon, radius = expected
+    assert found["listed"] is True
+    assert found["payload"] == {"public_map": {"places": {here: {"mode": mode, "lat": lat, "lon": lon, "radius_m": radius}}}}
+
+
+def test_the_map_preview_works_for_a_planned_place_and_while_the_map_is_off(admin):
+    share(admin, location="exact")
+    assert places(admin)["public_map"]["on"] is False
+    planned = create(admin)["id"]
+    assert survey(places(admin), planned)["status"] == "planned"
+    assert preview_places(map_preview(admin, planned, "area", 8)) == {
+        planned: {"mode": "area", "lat": 45.52, "lon": -122.69, "radius_m": 680}
+    }
+    assert Places(admin.app.state.state).get(planned).shown_as is None
+
+
+def test_the_map_preview_judges_by_the_level_it_is_given(admin):
+    share(admin, location="exact")
+    here = used_at_the_docs_point(admin)
+    found = refused(
+        map_preview(admin, here, "area", 2, location="approximate", location_size=4), 422, "validation", "size"
+    )
+    assert found["message"] == "A place can't show more exactly than the server receives."
+    assert preview_places(map_preview(admin, here, "area", 2, location="approximate", location_size=2))[here][
+        "radius_m"
+    ] == 170
+    # whatever is in force: the level given beats the exact one saved above
+    refused(map_preview(admin, here, "exact", 4, location="approximate", location_size=2), 422, "validation", "display")
+    assert preview_places(map_preview(admin, here, "exact", 4))[here]["mode"] == "block"
+    # no location: nothing may be shown but off
+    refused(map_preview(admin, here, "area", 32, location="none"), 422, "validation", "display")
+    assert preview_places(map_preview(admin, here, "off", 8, location="none")) == {}
+    # a location or size outside the lists
+    assert map_preview(admin, here, "area", 8, location="everywhere").status_code == 422
+    assert map_preview(admin, here, "area", 8, location="approximate", location_size=3).status_code == 422
+    assert map_preview(admin, here, "area", 3).status_code == 422
+    assert map_preview(admin, here, "wide", 8).status_code == 422
+
+
+def test_the_map_preview_judges_by_the_maintainers_server_when_no_server_is_set(admin):
+    here = used_at_the_docs_point(admin)  # no upload is set up: no server, no level in force
+    assert preview_places(map_preview(admin, here, "area", 8))[here]["radius_m"] == 680
+    # the installed file's upload is over http, where the gate sends no block
+    assert preview_places(map_preview(admin, here, "exact", 4, location="exact")) == {}
+
+
+def test_the_map_preview_of_a_place_with_no_location_lists_nothing(admin):
+    share(admin, location="exact")
+    nowhere = create(admin, description="Nowhere", lat=None, lon=None)["id"]
+    deploy(admin, nowhere)
+    assert map_preview(admin, nowhere, "area", 8).json() == {
+        "listed": False, "payload": {"public_map": {"places": {}}}
+    }
+
+
+def test_the_map_preview_of_an_unknown_place_is_404(admin):
+    assert map_preview(admin, "00000000-si", "off", 8).status_code == 404
+
+
+def test_the_map_preview_is_for_admins_and_is_not_kept(admin, claimed_client, login, caplog):
+    share(admin, location="exact")
+    here = used_at_the_docs_point(admin)
+    rows_before, files, text = all_audit_rows(admin), backups(admin), admin.app.state.config_path.read_text()
+    with caplog.at_level(logging.DEBUG):
+        r = map_preview(admin, here, "area", 4)
+    assert r.status_code == 200 and r.headers["Cache-Control"] == "no-store"
+    ours = "\n".join(record.getMessage() for record in caplog.records if record.name.startswith("tm_control"))
+    assert "45.52" not in ours and "122.69" not in ours and here not in ours
+    assert all_audit_rows(admin) == rows_before
+    assert (backups(admin), admin.app.state.config_path.read_text()) == (files, text)
+    assert Places(admin.app.state.state).get(here).shown_as is None
+    Users(claimed_client.app.state.state).create(*VIEWER, "viewer")
+    admin.cookies.clear()
+    assert map_preview(admin, here, "area", 4).status_code == 401
+    login(claimed_client, *VIEWER)
+    assert map_preview(claimed_client, here, "area", 4).status_code == 403

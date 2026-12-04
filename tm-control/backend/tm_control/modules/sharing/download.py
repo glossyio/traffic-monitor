@@ -14,14 +14,14 @@ ticket, or a link.
 import math
 import secrets
 import time
-from typing import Annotated, Literal
+from typing import Annotated
 
-from pydantic import BaseModel, BeforeValidator, Field, StrictBool, StringConstraints, model_validator
+from pydantic import BaseModel, Field, StrictBool, StringConstraints, model_validator
 
 from tm_control.adapters.nodered import NodeRedError
 from tm_control.core.auth import DOWNLOAD_PATH, DOWNLOAD_TOKEN, User
 from tm_control.core.errors import ApiError
-from tm_control.modules.location.areas import AreaSize, BodySize, Size
+from tm_control.modules.location.areas import DEFAULT_SIZE, AreaSize, BodySize, Location, QuerySize, Size
 from tm_control.modules.location.places import Places, Survey
 from tm_control.modules.location.router import NODERED_MESSAGES
 from tm_control.modules.location.square import SIZES, across_m, area
@@ -33,20 +33,6 @@ APPROXIMATE_TABLE = "survey_approximate_location"
 EXACT_TABLE = "survey_exact_location"
 PREVIEW_PLACES = 3  # how many places the preview shows rows for
 
-Location = Literal["none", "approximate", "exact"]
-
-
-def _one_of_the_sizes(value):
-    """A query string's size arrives as text, and only the five sizes written as they are (so not `08`, nor `8.0`)
-    are a size; anything else is left as it is, for Size to refuse."""
-    for size in SIZES:
-        if value == str(size):
-            return size
-    return value
-
-
-QuerySize = Annotated[Size, BeforeValidator(_one_of_the_sizes)]  # Size, from a query string
-DEFAULT_SIZE = 8  # the size the database's own rounding names, which the card starts at
 PictureId = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{16}$")]  # a stored picture's id
 
 

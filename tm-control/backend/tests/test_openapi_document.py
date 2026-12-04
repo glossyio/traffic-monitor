@@ -79,6 +79,7 @@ def test_surveys_paths_are_declared_with_their_answers(settings):
         ("/api/v1/surveys/{survey_id}/mounting", "get"): "200",
         ("/api/v1/surveys/{survey_id}/mounting", "put"): "200",
         ("/api/v1/surveys/{survey_id}/map", "put"): "200",
+        ("/api/v1/surveys/{survey_id}/map/preview", "get"): "200",
     }
     for (path, method), status in expected.items():
         responses = paths[path][method]["responses"]
