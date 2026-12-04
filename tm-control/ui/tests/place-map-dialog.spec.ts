@@ -214,7 +214,8 @@ describe('the Public map dialog', () => {
     expect([...dialog().querySelectorAll('.v-radio .v-label')].map((l) => l.textContent)).toEqual([NONE, APPROXIMATE])
   })
 
-  it("a refusal shows the API's message and the dialog stays open", async () => {
+  it("a choice finer than the server receives shows the API's message, stays open, and asks the page to load again", async () => {
+    // The control never sends one from a current page: the server's choice changed elsewhere
     fakeApi({ [SET]: apiError(422, 'validation', "A place can't show more exactly than the server receives.") })
     const wrapper = mountDialog(listedArea)
     await flushPromises()
@@ -223,7 +224,8 @@ describe('the Public map dialog', () => {
     expect(dialogText()).toContain("A place can't show more exactly than the server receives.")
     expect(wrapper.emitted('update:open')).toBeUndefined()
     expect(wrapper.emitted('saved')).toBeUndefined()
-    expect(wrapper.emitted('stale')).toBeUndefined()
+    expect(wrapper.emitted('stale')).toHaveLength(1)
+    expect(wrapper.emitted('refused')).toBeUndefined()
     // Save works again
     expect(dialogButtons('Save')[0].disabled).toBe(false)
   })

@@ -10,7 +10,8 @@
   the focus back on Save. Changing a size, turning a place off, and showing a place that isn't listed ask nothing.
   The dialog starts over each time it opens (a new key for the control). Emits `saved` with the place the API answered
   with, then closes. A refusal stays in the dialog, in the API's words. `stale` is emitted when the page is out of date
-  (any 409, or a failure of the server, which can leave part of the save), so the page loads its state again; a 409
+  (any 409, a 422 for a choice finer than the server receives, which means the server's choice changed elsewhere, or a
+  failure of the server, which can leave part of the save), so the page loads its state again; a 409
   `map_off` (the map was turned off since the page loaded) also closes the dialog, so it emits `refused` with the
   message first, for the page to show beside the place.
 -->
@@ -108,7 +109,10 @@ async function send() {
       open.value = false
     } else {
       error.value = messageOf(failure)
-      if (failure instanceof ApiError && (failure.status === 409 || failure.status >= 500)) emit('stale')
+      // A 409, a 422 (a choice finer than the server receives, which a current page never sends: the server's choice
+      // changed elsewhere), and a server failure all mean the page may be out of date
+      if (failure instanceof ApiError && (failure.status === 409 || failure.status === 422 || failure.status >= 500))
+        emit('stale')
     }
   } finally {
     saving.value = false
