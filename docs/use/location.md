@@ -112,9 +112,22 @@ A move usually also needs the camera's zones adjusted; see [First-time setup](..
 
 The **Mounting** page records how each sensor is mounted at the place in use. Open it from the **Mounting** button in the place in use's panel in the list, from the **Mounting** link on a running deployment, from the button the deploy leaves, or from the card at the top while the place has [values from last time](#a-place-used-before) to confirm. Only the administrator sees it. It works on the unit's own [hotspot](wifi-hotspot.md), because it needs no internet.
 
-![The Mounting page on a phone: the units and the usual mounts, a section for the camera with its dial, height, tilt, distance, and side view, a radar that takes its camera's values, and the question "Did the unit move or turn?" above Save](../assets/images/location-mounting.png){ width="300" }
+![The Mounting page on a phone: the units and the usual mount row, a section for the camera with its heading row, height, tilt, distance, and side view, a radar that takes its camera's values, and the question "Did the unit move or turn?" above Save](../assets/images/location-mounting.png){ width="300" }
 
-The page says what the numbers are for: they are stored with each deployment and help place the recorded paths on a street plan. Under the title are the **Units**, **Feet** or **Metres**, and **Start from a usual mount**. Then comes a section for each sensor, with a camera first and its radar under it. A radar's section also records how the radar is aimed at the road, which the page uses to [correct the radar's speeds](#aim-the-radar). If Node-RED doesn't answer, the page warns that changes can't be saved, and **Save** stays off.
+The page says in one sentence what it is for: "How the unit is mounted at this place." The numbers are stored with each deployment and help place the recorded paths on a street plan. Under the title are the **Units**, **Feet** or **Metres**, and the **Usual mount** row. Then comes a section for each sensor, with a camera first and its radar under it. A radar's section also records how the radar is aimed at the road, which the page uses to [correct the radar's speeds](#aim-the-radar). If Node-RED doesn't answer, the page warns that changes can't be saved, and **Save** stays off.
+
+The page shows what you fill in every time, such as the height, the tilt, and a radar's angle into the road, and folds what is rarely changed into rows: **Usual mount**, **Which way it faces (heading)**, **The street**, **Intersection**, **Speed correction**, and **The radar reports**. A folded row shows its title and, beside or under it, what it holds, such as "155°, south-east." or "1 lane each way". Press the title to open the row, and press it again to fold it. A folded row is still part of the form: what is in it is checked and saved. A row opens by itself when it has something for you, and never folds by itself:
+
+* **Which way it faces (heading)** starts open while the heading isn't set. You can fold it.
+* **Usual mount** is open when no sensor has a height yet.
+* **Intersection** starts open when the box is ticked, and opens when you tick it.
+* **Speed correction** starts open when the angles are typed, and opens when you choose to type them.
+* **The radar reports** opens when the radar reports other angles than the saved ones.
+* A row opens when the page refuses a value inside it, so you see why. **Use these values** opens **The street**, **Intersection**, and **Speed correction** rows it fills in. It doesn't open **Usual mount**, whose title already names the mount, or the heading row.
+
+A folded row that holds a value the page can't accept shows a warning mark beside its title, named "Needs attention". The page doesn't remember which rows were open: each visit starts as described above.
+
+Many fields have a help button, a question mark in a circle at the end of the field's row (below the field when the row is too narrow). Press it to read how to measure the value, and press it again to close it. It is named for its field, such as "Help: Height above the road". Where this page quotes a help sentence, it is the one behind that button.
 
 Everything is optional. Record what you know, and leave the rest empty. Use **Save** when you are done: nothing is recorded until then, and **Cancel** goes back to the Location page.
 
@@ -124,21 +137,21 @@ Everything is optional. Record what you know, and leave the rest empty. Use **Sa
 
 ### Start from a usual mount
 
-Picking a usual mount fills in a typical height and tilt for every camera and radar section, chooses **I measured the tilt**, and records the mount's name. It also fills in each radar's [angle into the road](#the-angle-into-the-road) when the mount has one, and for the window ticks [**This view takes in an intersection**](#at-an-intersection). It changes nothing else. Change the numbers afterwards to what you measured, or choose **My own measurements** to keep the numbers and drop the name of the mount. Nothing is saved until you choose **Save**. The three mounts are in [Usual mounts](../deployment-and-mounting-guide.md#usual-mounts).
+Open the **Usual mount** row to pick one. Its title shows the mount you chose, or **My own measurements**. Picking a mount fills in a height and tilt for that mount in every camera and radar section, chooses **I measured the tilt**, and records the mount's name. It also fills in each radar's [angle into the road](#the-angle-into-the-road) when the mount has one, and for the window ticks [**This view takes in an intersection**](#at-an-intersection). It changes nothing else. Change the numbers afterwards to what you measured, or choose **My own measurements** to keep the numbers and drop the name of the mount. Nothing is saved until you choose **Save**. The three mounts are in [Usual mounts](../deployment-and-mounting-guide.md#usual-mounts).
 
 ### Which way it faces
 
-Each sensor has a dial labelled **Which way it faces (heading)**. The heading is in whole degrees clockwise from true north, as in [Which way a sensor faces](#which-way-a-sensor-faces). Set it in any of these ways:
+Each sensor has a row, **Which way it faces (heading)**, that holds a dial. Its title shows the heading, such as "155°, south-east.", or "Not set.", and the row starts open while it isn't set. The heading is in whole degrees clockwise from true north, as in [Which way a sensor faces](#which-way-a-sensor-faces). Set it in any of these ways:
 
 * Tap or drag on the ring. North is at the top. The needle follows your finger, and a drag may leave the ring. Pressing the very centre changes nothing.
 * Tap one of the eight compass points around the ring, which sets the heading to the point's centre. This is fine when the point is all you know.
 * Type a number in **Degrees from north**. A number that isn't a whole number from 0 to 359 gets the message **Enter a whole number from 0 to 359.** An empty field changes nothing: use **Clear** to clear the heading.
 
-The dial also says the heading in words, for example, "52°, north-east." A line of help says: "North is up on a map. A phone's compass shows magnetic north unless it is set to true north. If you only know the compass point, tap it."
+The dial also says the heading in words, for example, "52°, north-east." The help button beside **Clear** says: "North is up on a map. A phone's compass shows magnetic north unless it is set to true north. If you only know the compass point, tap it." While the number field holds text the page can't send, **Save** stays off until you fix it or leave the field.
 
 ### Height, tilt, and distance
 
-For each camera and radar that isn't following its camera (see [Radar](#a-radar-with-its-camera)), three values describe how it is aimed.
+For each camera and radar that isn't following its camera (see [Radar](#a-radar-with-its-camera)), three values describe how it is aimed. Each has a help button that says how to measure it, in the words of the last column.
 
 | Field | What it is | How to measure it |
 |---|---|---|
@@ -156,25 +169,25 @@ The page records no roll, so level the camera from side to side when you mount i
 
 A radar that a camera names has a checkbox, **Same as** and the camera's name. Tick it for a radar that sits in the same case as its camera: the section then reads "Takes picam_h265's heading, height, and tilt.", with your camera's name in place of `picam_h265`, and records the camera's values. Untick it to give the radar values of its own, which start as the camera's. The page never ticks the box for you, but it shows it ticked when the radar's values already equal the camera's. An air-quality monitor has the dial only, because it has no height or tilt to record.
 
-A radar's [aim](#aim-the-radar), the next part, is always its own. Its section shows the angle into the road, the street, and the intersection box whether or not **Same as** is ticked.
+A radar's [aim](#aim-the-radar), the next part, is always its own. Its section shows the angle into the road, the street, the intersection box, and the speed correction whether or not **Same as** is ticked.
 
 ### Aim the radar
 
 A radar measures a vehicle's speed along its beam. A vehicle that crosses the beam at an angle is really going faster than the radar reads, by the cosine of that angle. The radar corrects for it when it is told the angle, one for traffic coming toward the unit, which it calls *inbound*, and one for traffic going away from it, which it calls *outbound*. In the radar's section, you say how the radar is aimed at the road. The page works out the two angles, and sends them to the radar when you save.
 
-![A radar's section of the Mounting page on a phone: the angle into the road at 20°, the street opened with one lane each way, the road from above with the beam and a heavier line along each lane, a line for each direction, the choice to work out or type the angles, and what the radar reports](../assets/images/location-mounting-radar.png){ width="300" }
+![A radar's section of the Mounting page on a phone: the angle into the road at 20°, the street opened with one lane each way, the road from above with the beam and a heavier line along each lane, the table of the two directions, and the rows for the street, the intersection, the speed correction, and what the radar reports](../assets/images/location-mounting-radar.png){ width="300" }
 
 #### The angle into the road
 
-**Angle into the road** is how far the radar points across the road, in degrees. 0 is straight along the road, and 90 is straight across; the page takes 0 to 89. Leave it empty, with **Clear** beside the field, for no correction: the radar's speeds stay as it reads them. 0 is not the same as empty. It is an angle, and with the street filled in it still corrects, because the lanes are off to the side of the unit. To judge it, stand behind the unit, sight along it, and compare with the kerb. The tripod and the pole [usual mounts](../deployment-and-mounting-guide.md#usual-mounts) start from 45° and 30°. Aim as shallow as the site allows; see [Radar considerations](../deployment-and-mounting-guide.md#radar-considerations).
+**Angle into the road** is how far the radar points across the road, in degrees. 0 is straight along the road, and 90 is straight across; the page takes 0 to 89. The field's help button says so, and adds how to judge it ("Stand behind the unit, sight along it, and compare with the kerb.") and what inbound and outbound mean ("The radar calls traffic coming toward the unit inbound, and traffic going away outbound."). Under the field, the page says: "Leave it empty for no correction: speeds stay as the radar reads them. 0 is an angle too: with the street filled in, it still corrects for lanes off to the side." Use **Clear** beside the field to empty it. 0 is not the same as empty. The tripod and the pole [usual mounts](../deployment-and-mounting-guide.md#usual-mounts) start from 45° and 30°. Aim as shallow as the site allows; see [Radar considerations](../deployment-and-mounting-guide.md#radar-considerations).
 
 The angle matters because the correction depends on it. Under the field, the page says how much a misjudged aim costs, such as "If the aim is 5° off, speeds are about 3% off." The page works that number out for your angle, and it grows as the angle does. When the aim is steep, or a lane is outside the beam, a line under it in orange says so and leads to the note further down the page: "This angle is steep: see the note below." or "A lane is outside the beam: see the note below."
 
-The page works the numbers out again after each change, a moment after you stop typing. Under the field it says "The numbers below are worked out again after each change.", and "Working it out…" while it does. The numbers in the lines below are in bold, and a number that changed is highlighted for a few seconds, so you can see what a change did.
+The page works the numbers out again after each change, a moment after you stop typing. The help button says "The numbers below are worked out again after each change.", and under the field the page says "Working it out…" while it does. The numbers in the table below are in bold, and a number that changed is highlighted for a few seconds, so you can see what a change did.
 
 #### The street
 
-**The street (optional)** opens the facts about the road. You can leave them out. They make the correction a little more exact and add the drawing below them.
+**The street** is a row below the table, folded until you open it. Its title says what it holds: **Not filled in**, or the lanes, such as "1 lane each way" or "2 lanes each way and a turning lane". Open it for the facts about the road. You can leave them out: "You can leave these out. They make the correction a little more exact and add the drawing." While the row is folded, it shows the warning mark when a value in it can't be read or was refused, and, once the page has an angle and part of the street, when the street lacks a distance, a width, or a lane. **Use these values** from [a place used before](#a-place-used-before) opens the row when it fills in any of the street's facts. The help button of **Distance to the nearest traffic lane** says what to measure, as the table does.
 
 | Field | What to enter |
 |---|---|
@@ -197,11 +210,18 @@ Without an angle, the page says "Enter the angle into the road to see the road f
 
 #### What the correction does
 
-Under the drawing, a line for each direction says what the correction does to it:
+Under the drawing, a table says what the correction does to each direction, with one column for inbound traffic ("Inbound, toward the unit") and one for outbound ("Outbound, going away"):
 
-> Inbound (coming toward the unit): 20.7°. The radar reads 6.5% low without the correction, which raises its speeds by 6.9%. A vehicle is in the beam for 38.2 ft (11.65 m), about 0.9 seconds at 30 mph.
+| | Inbound, toward the unit | Outbound, going away |
+|---|---|---|
+| **Angle** | 20.7° | 20.4° |
+| **Raises speeds** | 6.9% | 6.7% |
+| **In the beam** | 38.2 ft | 38.9 ft |
+| **At 30 mph** | 0.9 s | 0.9 s |
 
-The angle is the one the page will send for that direction. It is the average of the angles at which the radar sees that direction's lanes, so the two directions can differ a little, because their lanes are at different distances from the unit. The last sentence tells you how long a vehicle is in the beam, which is how many readings the radar gets. With more than one lane in a direction, the length is the shortest of that direction's lanes. A direction with more than one lane adds a line such as "In the inbound lanes, nearest first, corrected speeds come out 0.4% high and 0.3% low." Every lane in a direction gets the same correction, so a lane at the edge of the beam ends up a little off. The arithmetic takes the road as flat and straight.
+**Angle** is the one the page will send for that direction. It is the average of the angles at which the radar sees that direction's lanes, so the two directions can differ a little, because their lanes are at different distances from the unit. **Raises speeds** is how much the correction raises that direction's speeds. The page doesn't also say how far the radar reads low without the correction. It is the same fact seen from the other side: a radar that reads 6.5% low needs its speeds raised by 6.9% to be right. **In the beam** is how long a stretch of road a vehicle is in the beam for, which is how many readings the radar gets, and **At 30 mph** is the time that takes at 30 mph. Lengths are in the unit you chose. With more than one lane in a direction, the length is the shortest of that direction's lanes. When one direction has no such stretch, its cell shows a dash. When neither has, the two rows are left out.
+
+Under the table, a direction with more than one lane adds a line such as "In the inbound lanes, nearest first, corrected speeds come out 0.4% high and 0.3% low." The page adds the sentence "Every lane in a direction gets the same correction." under that line, because a lane at the edge of the beam ends up a little off. The arithmetic takes the road as flat and straight.
 
 The page may add notes:
 
@@ -211,7 +231,7 @@ The page may add notes:
 
 #### Typing the angles yourself
 
-Under **Speed correction**, **Worked out from the angle** is the default. Choose **I'll type the angles** to enter your own, in **Inbound angle** and **Outbound angle**. Use it when you know the angles better than the page does, or for a radar whose angles were set by hand before. The fields start from the pair the page worked out, so choosing it changes no number. The lines for each direction then show only how long a vehicle is in the beam, and one more line says what the worked-out angles would be: "Worked out from the angle, they would be 20.7° inbound and 20.4° outbound." While the angles are typed, the page says "What the typed angles do to speeds is shown just above Save." Go back to **Worked out from the angle** and the page works the pair out again.
+**Speed correction** is a row. Its title says "Worked out from the angle", or "Typed:" and the two angles you typed, and the row starts open while the angles are typed, and opens when you choose to type them. In it, **Worked out from the angle** is the default. Choose **I'll type the angles** to enter your own, in **Inbound angle** and **Outbound angle**. Use it when you know the angles better than the page does, or for a radar whose angles were set by hand before. The fields start from the pair the page worked out, so choosing it changes no number. The table then keeps its rows about the beam, drops **Raises speeds**, and its first row, **Angle, if worked out**, shows what the worked-out angles would be, such as 20.7° inbound and 20.4° outbound. The line about each lane and the sentence after it go. While the angles are typed, the page says "What the typed angles do to speeds is shown just above Save." Go back to **Worked out from the angle** and the page works the pair out again. A typed angle the page can't read, or the page refuses, shows the warning mark on the row while it is folded.
 
 #### What saving does
 
@@ -225,13 +245,13 @@ Speeds recorded before a save keep the correction the radar had when it measured
 
 #### What the radar reports
 
-Under the choice of angles, the page shows what the radar says it is running: "In force on the radar: 20.7° inbound, 20.4° outbound.", then its model, firmware, slowest speed reported, and signal threshold. The radar takes about 10 seconds to take a change, and longer with more than one radar. A save that changes the angles waits up to 20 seconds for the radar, and says "Waiting for the radar to confirm the new angles…" beside **Save** meanwhile, so it usually ends at "Saved." with the new angles in force. Only when the radar hasn't confirmed them by the end of that wait does the page say "Saved. The radar hasn't confirmed the new angles yet." and offer **Check again**. **Check again** reads what the radar last reported, asks the radar nothing, and changes nothing you typed. When the radar agrees, the page says "Saved. The radar has confirmed the new angles."
+**The radar reports** is the last row of a radar's section. Its title shows the two angles the radar says it is running, such as "20.7° inbound, 20.4° outbound", or **No answer yet**, **Other angles than saved**, or **No angles**, and it opens by itself when the radar reports other angles than the saved ones. Open it to see what the radar says it is running: "In force on the radar: 20.7° inbound, 20.4° outbound.", then its model, firmware, slowest speed reported, and signal threshold. The radar takes about 10 seconds to take a change, and longer with more than one radar. A save that changes the angles waits up to 20 seconds for the radar, and says "Waiting for the radar to confirm the new angles…" beside **Save** meanwhile, so it usually ends at "Saved." with the new angles in force. Only when the radar hasn't confirmed them by the end of that wait does the page say "Saved. The radar hasn't confirmed the new angles yet." and offer **Check again**. **Check again** reads what the radar last reported, asks the radar nothing, and changes nothing you typed. When the radar agrees, the page says "Saved. The radar has confirmed the new angles."
 
 When the radar reports angles other than the saved ones, the page says "The radar reports 0.0° inbound and 0.0° outbound, not the angles saved." Right after a save, this lasts only a few seconds. If it still shows after a minute, reboot the device on the [Device page](device-health.md#reboot-or-shut-down): the radar is set up again when it starts. Saving again wouldn't help: the angles are already saved, so there is nothing to save, and the radar is set up again only when the settings change or the device starts. A radar that doesn't report its angles at all, because its firmware is older than the speed correction, says so, and then there is nothing to compare. A radar that hasn't answered shows "The radar hasn't answered yet." with **Check again**.
 
 ### At an intersection
 
-Tick **This view takes in an intersection** when the camera's view takes in a crossing, so that anyone using the data knows. The box is in the radar's section, after the street, and it covers the radar and every enabled camera that names it. A camera with no radar has a box of its own, at the end of its section. A camera that a radar serves has none, and says "Its radar's section says whether this view takes in an intersection."
+Tick **This view takes in an intersection** when the camera's view takes in a crossing, so that anyone using the data knows. The box is in the **Intersection** row, which is in the radar's section after the street, and it covers the radar and every enabled camera that names it. The row's title says **Yes** or **No**, and the row opens when you tick the box. A camera with no radar has a row and a box of its own, at the end of its section. A camera that a radar serves has none, and says "Its radar's section says whether this view takes in an intersection."
 
 The tick is recorded with the deployment. It also changes which speeds the device keeps. At an intersection a radar can't tell one street from the other, so a radar speed goes only to an event that entered `zone_radar` and moved the way the radar saw. An event that never entered `zone_radar` gets no radar speed. Point the unit along one street, the one your zones count, and enter that street's angle and lanes. [At an intersection](../setup-guide.md#at-an-intersection) explains how to draw the zones, and the [Cameras page](cameras.md#zone-advice-for-an-intersection) shows that advice under the camera's zones while the box is ticked. Once you tick it, the Mounting page says so under the box, with a link: "Once saved, the Cameras page shows how to draw the zones at an intersection." With an angle, the page also says what a vehicle on the cross street reads as: "At this angle a vehicle crossing at a right angle reads as 36% of its speed."
 

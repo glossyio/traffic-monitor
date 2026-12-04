@@ -123,6 +123,34 @@ describe('the heading dial', () => {
     expect(wrapper.text()).not.toContain('Enter a whole number')
   })
 
+  it('it tells the page while its field holds a number that is not sent', async () => {
+    const wrapper = bound(52)
+    const invalid = () => (wrapper.emitted('invalid') ?? []).map((args) => args[0])
+    const input = degrees(wrapper).element
+    input.focus()
+    await typeInto(input, '400')
+    expect(invalid()).toEqual([true])
+    await typeInto(input, '40')
+    expect(invalid()).toEqual([true, false])
+    await typeInto(input, '999')
+    await leave(input) // leaving puts the heading back, so nothing is held any more
+    expect(invalid()).toEqual([true, false, true, false])
+    await typeInto(input, 'ne')
+    point(wrapper, 'W').click() // a point puts its heading in the field
+    await flushPromises()
+    expect(invalid()).toEqual([true, false, true, false, true, false])
+  })
+
+  it('a dial that goes away while its field holds a number that is not sent tells the page nothing is held', async () => {
+    // Listening through a prop, because a wrapper that is gone keeps no record of what it emitted
+    const told: boolean[] = []
+    const wrapper = dial({ heading: 52, onInvalid: (invalid: boolean) => told.push(invalid) })
+    await typeInto(degrees(wrapper).element, '400')
+    expect(told).toEqual([true])
+    wrapper.unmount()
+    expect(told).toEqual([true, false])
+  })
+
   it('leaving the field puts it back in step with the heading', async () => {
     const wrapper = bound(52)
     const input = degrees(wrapper).element
@@ -238,6 +266,22 @@ describe('the heading dial', () => {
     const group = wrapper.find('[role="group"]')
     const labelId = group.attributes('aria-labelledby')!
     expect(wrapper.find(`#${labelId}`).text()).toBe('Heading')
+  })
+
+  it('the help is behind a button named for the dial', async () => {
+    const wrapper = dial({ heading: 90, label: 'Which way it faces (heading)' })
+    const buttons = wrapper
+      .findAll('button')
+      .filter((b) => b.attributes('aria-label') === 'Help: Which way it faces (heading)')
+    expect(buttons.length).toBe(1)
+    const paragraph = wrapper.find(`[id="${buttons[0].attributes('aria-controls')}"]`)
+    expect(paragraph.text()).toBe(
+      "North is up on a map. A phone's compass shows magnetic north unless it is set to true north. " +
+        'If you only know the compass point, tap it.',
+    )
+    expect(paragraph.isVisible()).toBe(false)
+    await buttons[0].trigger('click')
+    expect(paragraph.isVisible()).toBe(true)
   })
 
   it('the needle and the words follow the heading', async () => {

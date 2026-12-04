@@ -2,14 +2,17 @@
   The heading dial: which way a sensor faces, in whole degrees clockwise from true north, 0 to 359, or null for Not
   set. A ring to tap or drag, the eight compass points as buttons around it (each gives its centre), a number field
   for an exact heading, and Clear. It is a plain input: `heading` in, `update:heading` out, nothing sent to the API.
+  `invalid` says whether the field holds a number that isn't sent (its message shows), so the page can hold Save and
+  mark a folded row.
   The README's "The heading dial" has the layout and the reasons.
 -->
 <script setup lang="ts">
-import { computed, ref, useId, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
+import FieldHelp from './FieldHelp.vue'
 import { POINTS, POINT_WORDS, angleAt, centreOf, facingWords, type Point } from './heading'
 
 const props = defineProps<{ heading: number | null; label: string; disabled?: boolean }>()
-const emit = defineEmits<{ 'update:heading': [heading: number | null] }>()
+const emit = defineEmits<{ 'update:heading': [heading: number | null]; invalid: [invalid: boolean] }>()
 
 // The ring's drawing, in the SVG's own units, which are pixels: 200 square
 const SIZE = 200
@@ -63,6 +66,16 @@ const current = ref<number | null>(props.heading)
 const text = ref(props.heading === null ? '' : String(props.heading))
 const message = ref('')
 const typing = ref(false)
+
+// Watches the message: while it shows, the field holds a number that isn't sent, and the page is told when that starts
+// and ends. A dial that goes away (its radar now follows its camera) holds nothing.
+watch(
+  () => message.value !== '',
+  (invalid) => emit('invalid', invalid),
+)
+onBeforeUnmount(() => {
+  if (message.value) emit('invalid', false)
+})
 
 // What the live region says: only after a whole change, never at each step of a drag or while typing
 const announced = ref('')
@@ -232,13 +245,14 @@ const describedBy = computed(() => (message.value ? `${fieldId}-messages ${helpI
       </v-col>
       <v-col cols="12" sm>
         <p class="text-body-1 mb-4">{{ facingWords(heading) }}</p>
-        <div class="d-flex flex-wrap align-start ga-3">
+        <FieldHelp :label="label" :help-id="helpId">
           <v-text-field
             :id="fieldId"
             :model-value="text"
             label="Degrees from north"
             inputmode="numeric"
             autocomplete="off"
+            min-width="min(11.5rem, 100%)"
             max-width="12rem"
             hide-details="auto"
             :error-messages="message ? [message] : []"
@@ -258,8 +272,8 @@ const describedBy = computed(() => (message.value ? `${fieldId}-messages ${helpI
           >
             Clear
           </v-btn>
-        </div>
-        <p :id="helpId" class="text-body-2 text-secondary mt-3">{{ HELP }}</p>
+          <template #help>{{ HELP }}</template>
+        </FieldHelp>
         <span class="d-sr-only" aria-live="polite">{{ announced }}</span>
       </v-col>
     </v-row>
