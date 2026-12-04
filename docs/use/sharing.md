@@ -284,6 +284,7 @@ Changing what the server receives, or turning the map on, can change what the ma
 * "[n] places you chose before will show again."
 * "[n] places' areas become [size], the size the server receives." The size is its width in both units, such as "3.4 mi (5.4 km) across".
 * "[n] places shown as their street block are turned off, because the server won't receive the exact location."
+* "[n] places are turned off, because the server won't receive a location.", in place of the line above when you choose **No location** for the server, because then every place shown goes, areas too.
 
 **Save** makes the change, and **Cancel** leaves the form as it was and saves nothing. A save that turns the map off changes no place's choice, so turning it on again brings them back as they were, unless the server was changed in between, which starts every choice again.
 

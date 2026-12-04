@@ -419,7 +419,14 @@ const placesLines = computed(() => {
         : `${resized} places' areas become ${size}, the size the server receives.`,
     )
   }
-  if (turned_off > 0) {
+  // With No location every shown place goes, areas too; otherwise only the street blocks do
+  if (turned_off > 0 && choice.value.location === 'none') {
+    lines.push(
+      turned_off === 1
+        ? "1 place is turned off, because the server won't receive a location."
+        : `${turned_off} places are turned off, because the server won't receive a location.`,
+    )
+  } else if (turned_off > 0) {
     lines.push(
       turned_off === 1
         ? "1 place shown as its street block is turned off, because the server won't receive the exact location."
