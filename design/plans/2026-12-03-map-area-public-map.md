@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Series:** `map-area` PR 2c of 6 planned. PR 1 (#406), PR 2a (#422), and PR 2b (#433) are merged. **PR 2c** is this plan. PR 2d = the pages that choose a place's display (#435; its own plan, `design/plans/2026-12-03-map-area-public-map-pages.md`). PR 3 = the map choices in a downloaded copy, and sharing by file (#399).
+**Series:** `map-area` PR 2c of 6 planned. PR 1 (#406), PR 2a (#422), and PR 2b (#433) are merged. **PR 2c** is this plan. PR 2d = the pages that choose a place's display (#435; its own plan). PR 3 = the map choices in a downloaded copy, and sharing by file (#399).
 
 **Goal:** Each place has its own display on the public map: off, an approximate location of a size, or its street block from the exact location. A place gets one only by an administrator's choice, it is never more exact than the server receives, and the control app lists the shown places in `config.yml`, where the upload gate already reads them. No page chooses one yet (PR 2d), and the public map stays "Not live yet".
 
