@@ -127,6 +127,26 @@ def audit_rows(client) -> list[tuple]:
         con.close()
 
 
+def all_audit_rows(client) -> list[tuple]:
+    """The `sharing.*` and `survey.map` rows, as (action, detail), oldest first."""
+    con = client.app.state.state.connect()
+    try:
+        return [tuple(row) for row in con.execute(
+            "SELECT action, detail FROM audit WHERE action LIKE 'sharing.%' OR action = 'survey.map' ORDER BY id"
+        )]
+    finally:
+        con.close()
+
+
+def map_audit_rows(client) -> list[str]:
+    """The `survey.map` rows' details, oldest first."""
+    con = client.app.state.state.connect()
+    try:
+        return [row["detail"] for row in con.execute("SELECT detail FROM audit WHERE action = 'survey.map' ORDER BY id")]
+    finally:
+        con.close()
+
+
 def file_data(client) -> dict:
     return YAML(typ="safe", pure=True).load(client.app.state.config_path.read_text())
 
@@ -666,17 +686,51 @@ def test_a_failed_save_of_the_displays_puts_the_file_back(admin, monkeypatch):
 
 
 def test_the_audit_row_names_places_and_never_a_display(admin):
+    """`sharing.update` names `places` only; a `survey.map` row after it names each display the save stored."""
     map_on(admin)
     here = place(admin)
-    before = len(audit_rows(admin))
+    before = len(all_audit_rows(admin))
     chosen = {"survey_id": here, "display": "area", "size": 32}
     assert put(admin, public_map=True, place_map=chosen).status_code == 200
     assert put(admin, public_map=True, place_map=chosen).status_code == 200  # unchanged
     assert put(admin, public_map=True, location="approximate", size=32).status_code == 200  # nothing held
-    found = audit_rows(admin)[before:]
-    assert found == [("sharing.update", "places"), ("sharing.update", None), ("sharing.update", "location")]
-    for _, detail in found:
-        assert not any(word in (detail or "") for word in (here, "area", "exact", "off", "32", "size"))
+    found = all_audit_rows(admin)[before:]
+    assert found == [
+        ("sharing.update", "places"), ("survey.map", f"{here} display=area size=32"),
+        ("sharing.update", None),
+        ("sharing.update", "location"),
+    ]
+    for action, detail in found:
+        if action == "sharing.update":
+            assert not any(word in (detail or "") for word in (here, "area", "exact", "off", "32", "size"))
+
+
+def test_a_confirmed_hold_writes_a_row_for_each_place_it_changed(admin):
+    map_on(admin, location="exact")
+    first = place(admin, "area", 2)
+    second = place(admin, "exact", 1, status="used")
+    place(admin, "area", 8, status="used")  # already coarse enough: no row
+    get(admin)
+    before = len(map_audit_rows(admin))
+    r = put(admin, public_map=True, location="approximate", size=4, confirm_places=True)
+    assert r.status_code == 200, r.text
+    order = [each.id for each in Places(admin.app.state.state).list() if each.id in (first, second)]
+    wanted = {first: f"{first} display=area size=4", second: f"{second} display=off size=4"}
+    assert map_audit_rows(admin)[before:] == [wanted[survey_id] for survey_id in order]
+
+
+def test_displays_a_server_change_clears_get_no_row(admin):
+    map_on(admin)
+    here = place(admin, "area", 8)
+    place(admin, "area", 32, status="used")
+    get(admin)
+    before = len(map_audit_rows(admin))
+    r = put(admin, target="own", host=OTHER, public_map=True, notice_version=None,
+            place_map={"survey_id": here, "display": "area", "size": 32})
+    assert r.status_code == 200, r.text
+    assert map_audit_rows(admin)[before:] == [f"{here} display=area size=32"]
+    updated = [detail for action, detail in all_audit_rows(admin) if action == "sharing.update"][-1]
+    assert {"target", "host", "places"} <= set(updated.split(","))
 
 
 def test_the_state_carries_the_map_counts_for_everyone_and_the_place_for_admins(admin, viewer_login, login):

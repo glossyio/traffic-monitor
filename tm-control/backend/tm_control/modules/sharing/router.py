@@ -14,8 +14,9 @@ follow.wanted_block, and the audit row names `location` among the changed fields
 also sets the public map's places (_plan_places, judged before the file is written): `place_map` is the place in
 use's display, named by its id (409 `place_changed` when another place is in use by the save), every stored display
 is held to the level a save that leaves the map on asks for, 409 `places_change` asks first when that changes what
-the map lists, and the displays are stored after the rows; the audit row names `places`, never a place, a kind, or a
-size. GET also carries the map's counts, and for an admin the place in use's
+the map lists, and the displays are stored after the rows; the `sharing.update` audit row names `places`, never a
+place, a kind, or a size, and a `survey.map` row after it names each display stored (the place's id, the kind, and the
+size). GET also carries the map's counts, and for an admin the place in use's
 choice.
 POST /reviewed clears the review an upload found on asks for. For an admin, GET and PUT also carry `download` (the
 download card's facts). POST /download (admins) takes the location a copy of the database carries (none, an approximate
@@ -624,7 +625,12 @@ def save_sharing(body: SharingIn, request: Request, admin: User = Depends(requir
             old_share.notice_version != version
         ):
             changed.append("notice_version")
-        Audit(app_state.state).record(admin.id, "sharing.update", ",".join(changed) or None)
+        audit = Audit(app_state.state)
+        audit.record(admin.id, "sharing.update", ",".join(changed) or None)
+        # Then one `survey.map` row for each display stored, as a deploy and PUT /surveys/{id}/map write it. Displays
+        # cleared because the server changed get none: `sharing.update` names `target` or `host` beside `places`.
+        for survey_id, shown in plan.store.items():
+            audit.record(admin.id, "survey.map", f"{survey_id} display={shown.display} size={shown.size}")
     report = _report(app_state)
     with app_state.reconcile_lock:
         return _state(app_state, admin, report)

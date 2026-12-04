@@ -25,7 +25,7 @@
 - **Open against `dev`: #419** (the AQI page): `flows.json` and a dashboard file. No overlap: this PR doesn't change `flows.json`.
 - Other open work changes `script/update.json`, `CLAUDE.md`, `docs/development/tm-control.md`, and `script/tests/test_node_red_flows.py`. Whichever merges second merges `dev` and keeps both sides. The API files are regenerated, never merged by hand.
 
-Nine rulings were made while it was built and reviewed:
+Ten rulings were made while it was built and reviewed:
 
 - **R1, the order of a deploy's refusals.** A deploy's `map` is refused in the same order as `PUT /surveys/{id}/map`: 409 `map_off`, then 409 `no_location`, then the 422 with the field `map`.
 - **R2, `off` at a finer size.** `off` at a size finer than the server's level is a 422 on `size`, because `allowed` is `held` unchanged. A page sends `off` at the level's size or larger.
@@ -36,6 +36,7 @@ Nine rulings were made while it was built and reviewed:
 - **R7, `place_map` with the map off.** It is a 422 on `place_map` with "Turn on the public map first."
 - **R8, the docs.** The docs table row's third column became "A place you haven't chosen, and the exact location.", and the paragraph on changing the server names the places' choices.
 - **R9, `place_map` names its place (the whole-branch review).** A Sharing save's `place_map` is `{survey_id, display, size}`. A `survey_id` that isn't the place in use, an unknown one included, is 409 `place_changed` ("The place in use changed. Reload the page and try again."), so a choice the page made for one place is never stored on a place deployed since.
+- **R10, a Sharing save's audit rows name the places (the whole-branch review).** After its `sharing.update` row, which still names `places` and no place, kind, or size, the save writes one `survey.map` row (`<id> display=<kind> size=<n>`, Decision 18) for each display it stores: its `place_map`'s and each one the hold changed. Displays cleared because the server changed get no row each.
 
 **Size** (an estimate, set against how PR 2a and PR 2b ran: each merged at about twice its plan's figure): about 45 files, +2,800 to 3,400 lines, more than half of them tests. To maintain afterwards: two columns on a place and one `device` row; one module of rules; two routes; one list in the block; the test that holds the preview to the gate.
 
@@ -98,7 +99,7 @@ Words in quotes are drafts until Task 1's stop. "The level" is the location leve
    - A save that leaves the map on holds every stored display to the level it saves (item 2) and stores the result.
    - A save that would change what the map lists, other than by its own `place_map`, answers 409 `places_change` ("Saving this changes what the public map shows.") with `detail` `{shown, resized, turned_off}`: places that will be listed and aren't now, areas that take a larger size, and places set to off. Nothing is saved. The same body with `confirm_places: true` saves.
    - A save that leaves the map off changes no display.
-   - The audit row's field list gains `places` when a display was stored or cleared.
+   - The audit row's field list gains `places` when a display was stored or cleared. A `survey.map` row follows it for each display stored (R10).
 8. **Changing the server** clears every place's display: in the Sharing save, and in the follow step when the server changed in the file (Decision 15). It asks nothing, as the other choices start again today.
 9. **What the API answers.**
    - `GET /surveys`: each place gains `map` (`{display, size, listed}`; display and size null for none chosen) and `map_start` (`{display, size, source}`, `source` one of `own`, `last_place`, `default`; null while the map is off). The state gains `public_map`: `{live, on, target, limit, shown, left_out}`, where `limit` is the most exact display item 2 allows now (`{display, size}`; `off` with a null size under No location), `shown` the places chosen to show, and `left_out` those of them the list doesn't hold.
