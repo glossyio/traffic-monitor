@@ -18,7 +18,7 @@
   default is. The control is off while Share data is off, and its exact choice is off for an own server over http.
   The public map box is offered for both servers (an own server's gets only approximate locations, in its own
   words). Once the map is live and the box is ticked, the form shows the control for the place in use under it
-  (`PlaceMapChoice`, headed with the place's name, which the form reads once from `GET /surveys` along with the place's
+  (`PlaceMapChoice`, headed with the place's name, which the form reads from `GET /surveys` once for each place in use, along with the place's
   widths; a failed read is shown and the control works with `state.download.areas`). The control starts at
   `state.map_place` (or, after the server is changed, at the device's default) held to the limit of the server's choice
   as the form has it, saved or not (`limitFor`, `held`), and a coarser server choice moves it, with a sentence that says
@@ -167,24 +167,40 @@ function startPlace() {
   placeChoice.value = held(chosen, limit.value)
 }
 
-// The place's name and widths come from the places, read once, when the control first opens
+// The place's name and widths come from the places, read once for each place in use, when the control first opens: a
+// new place in use (the page read the state again after a 409 `place_changed`) is read again, and only the latest
+// read is kept
 const places = ref<PlacesState | null>(null)
 const placesError = ref('')
-let placesReading = false
+let readingFor: string | null = null
+let reads = 0
 
 async function readPlaces() {
-  if (places.value || placesReading || !props.state.map_place) return
-  placesReading = true
+  const id = props.state.map_place?.survey_id
+  if (!id || places.value || readingFor === id) return
+  readingFor = id
+  const mine = ++reads
   placesError.value = ''
   try {
     const { data } = await api.GET('/api/v1/surveys')
-    places.value = (data as PlacesState | undefined) ?? null
+    if (mine === reads) places.value = (data as PlacesState | undefined) ?? null
   } catch (failure) {
-    placesError.value = messageOf(failure)
+    if (mine === reads) placesError.value = messageOf(failure)
   } finally {
-    placesReading = false
+    if (mine === reads) readingFor = null
   }
 }
+
+watch(
+  () => props.state.map_place?.survey_id,
+  () => {
+    reads += 1
+    readingFor = null
+    places.value = null
+    placesError.value = ''
+    if (mapOpen.value) void readPlaces()
+  },
+)
 
 watch(mapOpen, (open) => {
   if (!open) return

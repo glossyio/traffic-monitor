@@ -2815,7 +2815,8 @@ so the Status page's "Check the token" link doesn't land under the app bar).
 - **The public map's box and the place in use's choice, in `SharingForm` too.** The box is offered for both servers,
   an own server's in its own words (it gets approximate locations only, so its control has no exact choice). Once the
   map is live and the box is ticked, the control for the place in use (`PlaceMapChoice`) opens under it, headed with the
-  place's name, which the form reads once from `GET /surveys` together with the place's widths (a failed read shows the
+  place's name, which the form reads from `GET /surveys` once for each place in use (again when `map_place` names another
+  place, keeping only the latest answer), together with the place's widths (a failed read shows the
   API's message and the control goes on with `download.areas`; a place with no location has no widths, so the control
   says so and the save sends `off`). The choice starts at `map_place`, or at the device's default after the server was
   changed, held to what the server receives as the form has it (`limitFor` and `held`, the mirror of the API's rule,
