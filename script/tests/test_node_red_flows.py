@@ -4434,7 +4434,7 @@ RADAR_OTHER = [
     ("q2_count", "Q2COUNT", "leading"),
 ]
 # those the device sets at every setup or that move by themselves: kept with the row, never a reason to start one
-RADAR_STORED_ONLY = ["power_mode", "clock", "clock_timezone", "q2_count"]
+RADAR_STORED_ONLY = ["frequency_ghz", "power_mode", "clock", "clock_timezone", "q2_count"]
 # what a radar says that isn't kept: the serial number, a question it didn't know, the question echoed, the flow's own
 # deployment id, and the answers the recorded rounds hold that neither list names
 RADAR_KEYS_LEFT_OUT = {"SerialNumber", "UnknownCommand", "OutputFeature", "deployment_id", "INFO", "OperationMode",
@@ -4613,6 +4613,7 @@ def test_each_compared_other_answer_alone_starts_a_row(key, answer, reader):
 
 
 STORED_ONLY_CHANGES = {  # the radar's key, another answer, and how the engine keeps it
+    "frequency_ghz": ("Frequency_GHz", 24.327, 24.327),
     "power_mode": ("PowerMode", "Idle", "Idle"),
     "clock": ("Clock", 1796500000, 1796500000),
     "clock_timezone": ("TZ", "GMT+0100", "GMT+0100"),
@@ -4736,6 +4737,33 @@ def test_the_recorded_rounds_make_one_row():
     first, second = RADAR_ROUNDS
     [insert] = radar_engine({RADAR: first}).insert
     assert radar_engine({RADAR: second}, [as_open_row(insert)]).written() == []
+
+
+@needs_node
+def test_one_count_step_with_its_frequency_writes_nothing():
+    """The radar works its frequency out from the count it measures, so one step of the count moves both."""
+    first = RADAR_ROUNDS[0]
+    [insert] = radar_engine({RADAR: first}).insert
+    second = {**first, "Q2COUNT": "1160 (~23200 counts/sec) @t=1796411202.309", "Frequency_GHz": 24.327}
+    assert radar_engine({RADAR: second}, [as_open_row(insert)]).written() == []
+
+
+def test_the_recorded_frequency_follows_from_the_count():
+    for answers in RADAR_ROUNDS:
+        count = int(re.match(r"\d+", answers["Q2COUNT"])[0])
+        assert round(count * 20 * 2**20 / 1e9, 3) == answers["Frequency_GHz"]
+
+
+def test_the_docs_list_the_other_answers():
+    """The docs' table of the radar's other answers names the engine's keys in its order, and marks No exactly the
+    keys that never start a row."""
+    text = (REPO / "docs" / "data-and-payloads" / "setup-history.md").read_text()
+    section = text.split("### The radar's other answers", 1)[1].split("\n#", 1)[0]
+    rows = [[cell.strip() for cell in line.strip().strip("|").split("|")]
+            for line in section.splitlines() if line.startswith("| `")]
+    assert [(key.strip("`"), answer.strip("`")) for key, answer, *_ in rows] == [
+        (key, answer) for key, answer, _ in RADAR_OTHER]
+    assert {row[0].strip("`") for row in rows if row[-1] == "No"} == set(RADAR_STORED_ONLY)
 
 
 def test_every_recorded_key_is_accounted_for():

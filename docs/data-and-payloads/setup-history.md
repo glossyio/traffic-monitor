@@ -161,7 +161,7 @@ The two angle columns say what the radar was using, which can differ from what `
 | `features` | `features` | The connections the board has, as it names them | Yes |
 | `build` | `Build` | The firmware's build | Yes |
 | `manufacture_date` | `MfgDate` | When the radar was made, as the radar writes it | Yes |
-| `frequency_ghz` | `Frequency_GHz` | The frequency the radar transmits on, in GHz | Yes |
+| `frequency_ghz` | `Frequency_GHz` | The frequency the radar transmits on, in GHz, as the radar measures it | No |
 | `power` | `Power` | The radar's transmit power setting | Yes |
 | `speed_max` | `RequiredMaxSpeed` | The highest speed the radar reports, in `speed_unit`. Left out while the radar has no maximum speed. | Yes |
 | `magnitude_max` | `MagnitudeMax` | The highest signal strength the radar reports | Yes |
@@ -191,7 +191,7 @@ The two angle columns say what the radar was using, which can differ from what `
 | `clock_timezone` | `TZ` | The time zone the radar's clock is set to | No |
 | `q2_count` | `Q2COUNT` | A count the radar measures and reports when asked: the number its answer starts with | No |
 
-The device sets the radar's clock and its time zone at every setup and puts the radar idle while it asks, and `q2_count` is a measurement that changes by itself, so the four keys marked **No** are kept as they were when the row started and never start a row. Each `output_` key holds the radar's own word, `enabled` or `disabled` for all but `output_interval_report`. A key is left out when the radar didn't give its answer, so a radar of another model or firmware can have fewer.
+The device sets the radar's clock and its time zone at every setup and puts the radar idle while it asks, and `q2_count` and `frequency_ghz` are measurements that change by themselves (the radar works its frequency out from that count), so the five keys marked **No** are kept as they were when the row started and never start a row. Each `output_` key holds the radar's own word, `enabled` or `disabled` for all but `output_interval_report`. A key is left out when the radar didn't give its answer, so a radar of another model or firmware can have fewer.
 
 Read a key with SQLite's `json_extract`:
 
