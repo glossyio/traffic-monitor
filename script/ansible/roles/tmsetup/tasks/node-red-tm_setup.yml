@@ -161,6 +161,17 @@
     line: 'TM_VERSION={{ tmsetup_tm_version }}'
   notify: Restart node-red-tm.service
 
+# TM_DEVICE_ID is the device's id, which the flows write on each new deployment row (set_vars.yml works it out).
+# It is set on every run for the same reason. It isn't a secret.
+- name: TMSetup - Node-RED-TM Setup - Refresh TM_DEVICE_ID in node-red-tm.env
+  become: true
+  when: tmsetup_node_red_env_stat_register.stat.exists
+  ansible.builtin.lineinfile:
+    path: '{{ tmsetup_codedir }}/node-red-tm/node-red-tm.env'
+    regexp: '^TM_DEVICE_ID='
+    line: 'TM_DEVICE_ID={{ tmsetup_device_id }}'
+  notify: Restart node-red-tm.service
+
 # And for the entered secrets the flows read, so a value set on the Device page reaches an older env file.
 # An empty secret file writes an empty value.
 - name: TMSetup - Node-RED-TM Setup - Add the ThingsBoard access token to node-red-tm.env

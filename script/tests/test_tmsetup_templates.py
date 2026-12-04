@@ -927,7 +927,7 @@ def render_node_red_env(login):
     return render(
         "container/node-red-tm/node-red-tm.env.j2",
         ansible_facts={"hostname": "tm-test"}, tmsetup_raspberry_pi_serial="0000", tmsetup_tm_version="0.0.0",
-        tmsetup_mqtt_broker_login=login,
+        tmsetup_device_id="tm-1abebab24d3db63d", tmsetup_mqtt_broker_login=login,
         tmsetup_secrets={"node_red_token_key": "placeholder-token-key",
                          "node_red_internal_token": "placeholder-internal-token", **ENTERED_SECRETS},
     )
@@ -945,6 +945,11 @@ def frigate_env(login):
         tmsetup_frigate_version="0.18.1", tmsetup_go2rtc_rtsp_user="frigate", tmsetup_secrets=SECRETS,
         tmsetup_mqtt_broker_login=login,
     ))
+
+
+def test_node_red_env_template_carries_the_device_id_beside_the_serial():
+    lines = render_node_red_env(NO_LOGIN).splitlines()
+    assert lines.index("TM_RPI_SN=0000") < lines.index("TM_DEVICE_ID=tm-1abebab24d3db63d")
 
 
 def test_env_templates_render_the_broker_login():

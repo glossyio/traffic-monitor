@@ -732,6 +732,29 @@ def test_node_red_env_refreshes_tm_version_on_every_run():
     assert "tmsetup_tm_version" in load_role_yaml("vars/main.yml")
 
 
+def test_node_red_env_gets_the_device_id_on_every_run():
+    """The flows write TM_DEVICE_ID on each new deployment row, and an existing node-red-tm.env isn't rewritten
+    without -f, so the line is set on every run, as TM_VERSION is. The id isn't a secret, so the task logs."""
+    tasks = load_role_yaml("tasks/node-red-tm_setup.yml")
+    names = [task["name"] for task in tasks]
+    (device_id,) = [task for task in tasks
+                    if task["name"] == "TMSetup - Node-RED-TM Setup - Refresh TM_DEVICE_ID in node-red-tm.env"]
+    stat = tasks[names.index("TMSetup - Node-RED-TM Setup - Check for node-red-tm.env")]
+    assert device_id["when"] == f"{stat['register']}.stat.exists"
+    assert device_id["become"] is True
+    assert "no_log" not in device_id
+    assert device_id["notify"] == "Restart node-red-tm.service"
+    assert device_id["ansible.builtin.lineinfile"] == {
+        "path": "{{ tmsetup_codedir }}/node-red-tm/node-red-tm.env",
+        "regexp": "^TM_DEVICE_ID=",
+        "line": "TM_DEVICE_ID={{ tmsetup_device_id }}",
+    }
+    assert "loop" not in device_id and "tags" not in device_id
+    quadlets = names.index("TMSetup - Node-RED-TM Setup - Create Podman container and build Quadlets for tm-node-red")
+    version = names.index("TMSetup - Node-RED-TM Setup - Refresh TM_VERSION in node-red-tm.env")
+    assert version < names.index(device_id["name"]) < quadlets
+
+
 def test_installer_says_when_an_update_closes_mqtt_to_the_network():
     tasks = mqtt_broker_tasks()
     stat = tasks["TMSetup - MQTT Broker - Check for the installed pod unit"]
