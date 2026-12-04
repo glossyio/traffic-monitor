@@ -661,6 +661,17 @@ def test_a_place_map_for_another_place_is_refused(admin):
     assert listed(admin) == set()
 
 
+def test_place_changed_comes_after_the_map_and_before_the_location(admin):
+    set_token(admin)
+    map_live(admin)
+    place(admin, lat=None, lon=None)  # in use, with no location
+    elsewhere = {"survey_id": "ffffffff-si", "display": "area", "size": 8}
+    found = error(put(admin, place_map=elsewhere), 422, "validation")
+    assert found["detail"] == {"field": "place_map"}
+    error(put(admin, public_map=True, place_map=elsewhere), 409, "place_changed")
+    assert rows(admin) == []
+
+
 def test_a_failed_save_of_the_displays_puts_the_file_back(admin, monkeypatch):
     map_on(admin)
     first = place(admin, "area", 8)
@@ -717,6 +728,19 @@ def test_a_confirmed_hold_writes_a_row_for_each_place_it_changed(admin):
     order = [each.id for each in Places(admin.app.state.state).list() if each.id in (first, second)]
     wanted = {first: f"{first} display=area size=4", second: f"{second} display=off size=4"}
     assert map_audit_rows(admin)[before:] == [wanted[survey_id] for survey_id in order]
+
+
+def test_a_place_map_beside_a_hold_is_audited_after_the_holds_rows(admin):
+    """The rows follow the order the displays are stored: the hold's, then the `place_map`'s new one."""
+    map_on(admin, location="exact")
+    here = place(admin)
+    there = place(admin, "area", 2, status="used")
+    get(admin)
+    before = len(map_audit_rows(admin))
+    r = put(admin, public_map=True, location="approximate", size=4, confirm_places=True,
+            place_map={"survey_id": here, "display": "area", "size": 8})
+    assert r.status_code == 200, r.text
+    assert map_audit_rows(admin)[before:] == [f"{there} display=area size=4", f"{here} display=area size=8"]
 
 
 def test_displays_a_server_change_clears_get_no_row(admin):

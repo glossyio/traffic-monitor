@@ -479,10 +479,10 @@ def _plan_places(
     or with every display dropped when they were chosen for another server than this save's (the save clears them).
     `place_map` sets the place in use's display under the level and server this save asks for: 409 `no_place`, 409
     `place_changed` when it names another place than the one in use (an id the store doesn't know included: the save
-    isn't addressed to a place, so there is no 404), 409 `no_location`, 422 with the field `place_map`. A save that leaves the map off changes no display. One that leaves
-    it on holds every display to the level (public_map.changes) and, unless `confirm_places`, answers 409
-    `places_change` when that lists a place not listed now (other than its own), takes a larger area, or turns a place
-    off. "Listed now" is what the record lists before the save, which the file holds after the follow step."""
+    isn't addressed to a place, so there is no 404), 409 `no_location`, 422 with the field `place_map`. A save that
+    leaves the map off changes no display. One that leaves it on holds every display to the level (public_map.changes)
+    and, unless `confirm_places`, answers 409 `places_change` when that lists a place not listed now (other than its
+    own), takes a larger area, or turns a place off. "Listed now" is what the record lists before the save, which the file holds after the follow step."""
     state = app_state.state
     surveys = Places(state).list()
     chosen_for = public_map.chosen_for(state)
