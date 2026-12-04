@@ -5,18 +5,22 @@ This is the exact history (design section 5): coordinates, descriptions and reas
 and nowhere else but config.yml. Nothing in this module logs, audits or puts any of them in an error message.
 """
 
-from typing import Annotated
+from typing import Annotated, NamedTuple
 
 from pydantic import BaseModel, Field
 
 from tm_control.core.auth import _reading, _timestamp, _writing
 from tm_control.core.state import State
 from tm_control.modules.location.mounting import AIM_FIELDS, COSINE_FIELDS, TICKS, Mounting
+from tm_control.modules.location.square import SIZES
 
 STATUSES = ("planned", "in_use", "used")
 SOURCES = ("ui", "csv", "default", "imported_config", "imported_backup")
+MAP_DISPLAYS = ("off", "area", "exact")
 
-_SURVEY_COLUMNS = "id, description, lat, lon, status, source, created_at, updated_at, timezone, keep_pictures"
+_SURVEY_COLUMNS = (
+    "id, description, lat, lon, status, source, created_at, updated_at, timezone, keep_pictures, map_display, map_size"
+)
 _MOUNTING_COLUMNS = ("pitch_deg", "height_m", "view_distance_m", "measured", "mount")  # beside heading_deg
 # The two cosine angles the place's last save wrote for a radar, typed or worked out (NULL for 0 and 0): a reset of
 # config.yml gets them back as they are. cosine_typed says whether a person typed them.
@@ -48,6 +52,12 @@ class SensorHeading(BaseModel):
     heading_deg: Annotated[int, Field(strict=True)] | None
 
 
+class MapDisplay(NamedTuple):
+    """What a place shows on the public map: `display` is off, area, or exact, and `size` one of square.SIZES."""
+    display: str
+    size: int
+
+
 class Survey(BaseModel):
     id: str
     description: str | None
@@ -60,6 +70,17 @@ class Survey(BaseModel):
     headings: list[SensorHeading]
     timezone: str | None  # an IANA name as picked, or None; never taken from the device's clock
     keep_pictures: bool  # an administrator allows the device to take and keep reference pictures here on its own
+    # What the place shows on the public map: off, area, or exact, and the area's size; both None for none chosen. They
+    # are the stored record, not the API's answer (a later task answers `map`), so a dump leaves them out.
+    map_display: str | None = Field(default=None, exclude=True)
+    map_size: int | None = Field(default=None, exclude=True)
+
+    @property
+    def shown_as(self) -> MapDisplay | None:
+        """The place's display on the public map, or None when none is chosen."""
+        if self.map_display is None or self.map_size is None:
+            return None
+        return MapDisplay(self.map_display, self.map_size)
 
 
 def _insert_headings(con, survey_id: str, headings: list[SensorHeading]) -> None:
@@ -230,6 +251,29 @@ class Places:
         change to where the unit stood."""
         with _writing(self.state) as con:
             con.execute("UPDATE surveys SET keep_pictures = ? WHERE id = ?", (1 if keep else 0, survey_id))
+
+    def set_maps(self, displays: dict[str, MapDisplay | None]) -> None:
+        """Set each named place's display on the public map in one transaction (None clears it). It leaves updated_at
+        alone: a display is a choice about the map, not a change to where the unit stood. A display or size outside
+        the lists is a ValueError, raised before anything is written."""
+        for shown in displays.values():
+            if shown is not None and (
+                shown.display not in MAP_DISPLAYS or type(shown.size) is not int or shown.size not in SIZES
+            ):
+                raise ValueError("unknown map display")
+        with _writing(self.state) as con:
+            for survey_id, shown in displays.items():
+                con.execute(
+                    "UPDATE surveys SET map_display = ?, map_size = ? WHERE id = ?",
+                    (None, None, survey_id) if shown is None else (shown.display, shown.size, survey_id),
+                )
+
+    def clear_maps(self) -> int:
+        """Clear every place's display on the public map; the number of places that had one."""
+        with _writing(self.state) as con:
+            return con.execute(
+                "UPDATE surveys SET map_display = NULL, map_size = NULL WHERE map_display IS NOT NULL"
+            ).rowcount
 
     def affirm(self, survey_id: str, boot_id: str) -> None:
         """Record the power-on of the last deploy, opt-in, or mounting save here (never part of a place's answer)."""
