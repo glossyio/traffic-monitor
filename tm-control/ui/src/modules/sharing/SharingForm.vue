@@ -619,7 +619,8 @@ if (mapOpen.value) void readPlaces()
             no-server-link
           />
           <p v-if="placeMoved" role="status" class="text-body-1 mt-3 mb-0">{{ MOVED }}</p>
-          <p class="text-body-2 mt-3 mb-0">{{ KINDS }}</p>
+          <!-- An own server is offered no exact choice, which this sentence describes -->
+          <p v-if="target !== 'own'" class="text-body-2 mt-3 mb-0">{{ KINDS }}</p>
         </div>
       </div>
     </section>

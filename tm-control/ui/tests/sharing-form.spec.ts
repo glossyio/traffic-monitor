@@ -863,6 +863,8 @@ describe('the sharing form', () => {
       const labels = place(wrapper).findAll('label').map((l) => l.text())
       expect(labels).toContain(APPROXIMATE)
       expect(labels).not.toContain(EXACT)
+      // The sentence on the two kinds describes a choice an own server doesn't have
+      expect(place(wrapper).text()).not.toContain(KINDS)
     })
 
     it("opens the control for the place in use when the box is ticked, headed with its name, at the API's start", async () => {
