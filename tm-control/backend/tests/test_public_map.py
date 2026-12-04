@@ -4,7 +4,7 @@ import pytest
 
 from tm_control.core.state import State
 from tm_control.modules.location.config import PublicPlace
-from tm_control.modules.location.places import MapDisplay, Places, Survey
+from tm_control.modules.location.places import MapDisplay, Places, Survey, write_maps
 from tm_control.modules.sharing import public_map
 from tm_control.modules.sharing.consents import DATABASE_LEVEL, MAINTAINER, Consents, Level
 
@@ -233,6 +233,34 @@ def test_forget_other_leaves_the_same_servers_choices_and_no_target_alone(state)
     assert public_map.chosen_for(state) is None
     assert places.get("a").shown_as is None
     assert public_map.forget_other(state, OWN) == 0
+
+
+def _unclaimed(state, displays):
+    """Store displays with no `public_map_target` row saying whose they are, as no route does."""
+    con = state.connect()
+    try:
+        with con:
+            write_maps(con, displays)
+    finally:
+        con.close()
+
+
+def test_displays_no_row_claims_are_cleared(state):
+    places = Places(state)
+    for survey_id in ("a", "b"):
+        places.create(survey_id, None, DOCS_LAT, DOCS_LON, [], "ui", "used", None)
+    _unclaimed(state, {"a": MapDisplay("area", 4)})
+    assert public_map.chosen_for(state) is None
+    assert public_map.forget_other(state, None) == 0  # no target: nothing is judged
+    assert public_map.forget_other(state, MAINTAINER) == 1
+    assert places.get("a").shown_as is None
+    assert public_map.forget_other(state, MAINTAINER) == 0
+
+    _unclaimed(state, {"a": MapDisplay("area", 4)})
+    public_map.store(state, MAINTAINER, {"b": MapDisplay("area", 8)})
+    assert places.get("a").shown_as is None
+    assert places.get("b").shown_as == MapDisplay("area", 8)
+    assert public_map.chosen_for(state) == MAINTAINER
 
 
 def test_on_needs_share_data_and_the_public_map_for_the_target(state):

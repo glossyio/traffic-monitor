@@ -180,8 +180,8 @@ def chosen_for(state: State) -> str | None:
 
 
 def forget_other(state: State, target: str | None) -> int:
-    """When the stored displays were chosen for another server than `target`, clear them all and the row. The number
-    of displays cleared; 0 for the same server, for no row, and for no target."""
+    """When the stored displays were chosen for another server than `target`, or no row says whose they are, clear
+    them all and the row. The number of displays cleared; 0 for the same server and for no target."""
     if target is None:
         return 0
     with _writing(state) as con:
@@ -190,10 +190,11 @@ def forget_other(state: State, target: str | None) -> int:
 
 def _forget_other(con, target: str) -> int:
     row = con.execute("SELECT value FROM device WHERE key = ?", (KEY,)).fetchone()
-    if row is None or row["value"] == target:
+    if row is not None and row["value"] == target:
         return 0
-    cleared = clear_maps_in(con)
-    con.execute("DELETE FROM device WHERE key = ?", (KEY,))
+    cleared = clear_maps_in(con)  # a display no row claims was chosen for no server this one can know
+    if row is not None:
+        con.execute("DELETE FROM device WHERE key = ?", (KEY,))
     return cleared
 
 

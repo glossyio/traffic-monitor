@@ -129,7 +129,9 @@ def check_maps(displays: dict[str, MapDisplay | None]) -> None:
 
 
 def write_maps(con, displays: dict[str, MapDisplay | None]) -> None:
-    """Set the displays on an open write transaction; `check_maps` first."""
+    """Set the displays on an open write transaction; `check_maps` first. It leaves updated_at alone: a display is a
+    choice about the map, not a change to where the unit stood. The one writer is `public_map.store`, which records
+    the server the displays were chosen for in the same transaction."""
     for survey_id, shown in displays.items():
         con.execute(
             "UPDATE surveys SET map_display = ?, map_size = ? WHERE id = ?",
@@ -276,19 +278,6 @@ class Places:
         change to where the unit stood."""
         with _writing(self.state) as con:
             con.execute("UPDATE surveys SET keep_pictures = ? WHERE id = ?", (1 if keep else 0, survey_id))
-
-    def set_maps(self, displays: dict[str, MapDisplay | None]) -> None:
-        """Set each named place's display on the public map in one transaction (None clears it). It leaves updated_at
-        alone: a display is a choice about the map, not a change to where the unit stood. A display or size outside
-        the lists is a ValueError, raised before anything is written."""
-        check_maps(displays)
-        with _writing(self.state) as con:
-            write_maps(con, displays)
-
-    def clear_maps(self) -> int:
-        """Clear every place's display on the public map; the number of places that had one."""
-        with _writing(self.state) as con:
-            return clear_maps_in(con)
 
     def affirm(self, survey_id: str, boot_id: str) -> None:
         """Record the power-on of the last deploy, opt-in, or mounting save here (never part of a place's answer)."""

@@ -14,9 +14,9 @@ Each run, for the target the upload goes to (the thingsboard: block's host):
 3. Every choice granted for any other target is withdrawn, the level too: the server changed in the file (whether or
    not the block changed with it), and choices are kept for one target at a time, so switching back never revives old
    ones. With no host in the upload, that is every target. Then every place's public map display is cleared when it
-   was chosen for another server than this one (public_map.forget_other), whatever the upload's state: a host edited
-   while the upload was off has no choice left to withdraw, and its displays go all the same. A place's display is
-   never otherwise changed here.
+   was chosen for another server than this one, or no row says whose it is (public_map.forget_other), whatever the
+   upload's state: a host edited while the upload was off has no choice left to withdraw, and its displays go all the
+   same. A place's display is never otherwise changed here.
 4. A file with no block (one replaced by tmsetup.sh -f, or a block deleted by hand) means the database's size and
    nothing beside it: a save writes the block before its rows, so a grant of the public map, of a level finer than the
    database's, or of an old exact_location row next to no block is withdrawn, never restored. A coarser level stays.
