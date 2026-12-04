@@ -1,5 +1,6 @@
 """The tm-control web app: the FastAPI app behind nginx on 127.0.0.1:8090 (`tm-control serve`)."""
 
+import dataclasses
 import os
 import threading
 
@@ -50,6 +51,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         for name in NAMES:
             secrets.read(name)
     manifest = load_manifest(settings.manifest_path)
+    if settings.fake and os.environ.get("TM_CONTROL_FAKE_MAP_LIVE") == "1":
+        # The test manifest keeps the public map not live; this lets its pages be looked at on a laptop.
+        manifest = manifest.model_copy(
+            update={"sharing": dataclasses.replace(manifest.sharing, public_map_live=True)}
+        )
     eula = load_eula(settings.eula_path)
     notice = load_notice()
 

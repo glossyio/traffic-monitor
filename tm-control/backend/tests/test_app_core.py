@@ -142,3 +142,38 @@ def test_the_fake_nodered_keeps_the_setup_it_is_posted(settings):
     nodered.post_setup({"complete": False})
     assert nodered.report()["setup"]["complete"] is False
     assert nodered.setup == {"complete": False}
+
+
+@pytest.fixture
+def map_switch_on(monkeypatch):
+    monkeypatch.setenv("TM_CONTROL_FAKE_MAP_LIVE", "1")
+
+
+def _sharing_says_map_live(client, login) -> bool:
+    login(client, "admin", "correct horse 1")
+    r = client.get("/api/v1/sharing")
+    assert r.status_code == 200, r.text
+    return r.json()["public_map_live"]
+
+
+def test_fake_mode_starts_with_the_map_not_live(claimed_client, login, monkeypatch):
+    # Only exactly "1" turns it on.
+    for value in (None, "", "0", "true", "yes"):
+        if value is None:
+            monkeypatch.delenv("TM_CONTROL_FAKE_MAP_LIVE", raising=False)
+        else:
+            monkeypatch.setenv("TM_CONTROL_FAKE_MAP_LIVE", value)
+        app = create_app(claimed_client.app.state.settings)
+        assert app.state.manifest.sharing.public_map_live is False, value
+    monkeypatch.delenv("TM_CONTROL_FAKE_MAP_LIVE", raising=False)
+    assert _sharing_says_map_live(claimed_client, login) is False
+
+
+def test_fake_mode_can_start_with_the_map_live(map_switch_on, claimed_client, login):
+    assert claimed_client.app.state.manifest.sharing.public_map_live is True
+    assert _sharing_says_map_live(claimed_client, login) is True
+
+
+def test_the_map_switch_does_nothing_outside_fake_mode(map_switch_on, device_client):
+    assert device_client.app.state.settings.fake is False
+    assert device_client.app.state.manifest.sharing.public_map_live is False
