@@ -9822,8 +9822,6 @@ def test_a_movements_range_that_isnt_two_numbers_runs_no_query(payload):
     assert step["logged"] == [["warn", "Movements: the time range isn't two numbers, so no query was run.", False]]
 
 
-
-
 EXPORT_PAGE = "5b38db870275158e"   # ui-database: Download JSON UI
 EXPORT_RANGE = "dbe100b9e5311dc4"  # ui-database: setup date & time part of SQL query
 DECEMBER = 1796299200000           # 2026-12-03T12:00:00Z, in milliseconds
@@ -9852,8 +9850,9 @@ def test_the_export_range_doesnt_depend_on_the_devices_zone_or_the_date(zone):
     assert run["results"][0]["result"]["payload"] == msg["payload"]
 
 
-# Runs a page's validateStart and validateEnd on THIS (the defaults: a week ago to now), the edits in STEPS in order ([field, value]: sets it, then runs
-# that field's validate method, as the input's change does); prints the end's error after each step
+# Runs a page's validateStart and validateEnd on THIS (the defaults: a week ago to now), the edits in STEPS in order
+# ([field, value]: sets it, then runs that field's validate method, as the input's change does); prints the end's
+# error after each step
 RANGE_CHECK_HARNESS = r"""
 const self = { ...THIS };
 self.validateStart = new Function(START);
@@ -9973,6 +9972,7 @@ def test_a_value_that_isnt_a_date_or_a_time_is_ignored(form, warned, effective):
                                                       for key in warned]
     params = step["result"]["params"]
     assert params["$effectiveDateTime"] == effective and "$expirationDateTime" not in params
+
 
 # One day for the day's numbers: today's counts, the car speed statistics, and the MQTT counts run from 04:00 to
 # 04:00 in the device's time zone, by SQLite's localtime
