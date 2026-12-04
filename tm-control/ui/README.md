@@ -2993,6 +2993,30 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   `defaultChoice` moves it; ticked, the control keeps its own value. `noExact` leaves out the exact radio and its notes
   (the default's dialog), a missing `detailsTitle` leaves out the closed panel, and `disabled` turns the box off too.
   Without a default there is no line and no box, and the control reads as before.
+  - **The control for a place on the public map (`modules/location/PlaceMapChoice.vue`).** One control. A place's choice
+  for the public map uses `LocationChoice`, the same control as the server's choice, because it is the same decision:
+  how much of the location leaves the device. Sizes finer than the server receives are greyed with their reason and a
+  link to the Sharing page, never hidden, so the admin sees why. The wrapper holds the place's words, turns the API's
+  `MapChoice` (`display` off, area, or exact) into the control's names and back (`placeMap.ts`), and has the closed panel
+  "What the public map is given", which asks `GET /surveys/{id}/map/preview` for the choice as it stands (and for the
+  Sharing form's unsaved server choice, as `location` and `location_size`) and shows the place's entry, or "Nothing
+  about this place." What a server's choice allows is the API's (`limit` in `GET /surveys`'s `public_map`); `limitFor`
+  and `held` in `placeMap.ts` repeat its rule only for a server choice a form hasn't saved, and their spec is the
+  backend's own table of cases. A choice is never held below the limit's size, even `off`, which the API refuses.
+  - **The deploy review's block is set apart.** It names the kind in full even while its box is unticked: a choice
+  carried over from the last place can be the street block, and the review is where the admin sees that before it is
+  stored. That is why `LocationChoice` has a scoped slot `line` (slot props `{ different }`), which replaces the "the
+  same as the default" paragraph and shows whether or not the box is ticked, and why the sentence belongs to the
+  wrapper (`lineWords` in `placeMap.ts`), not to the control.
+  - **Nothing about the public map shows on the Location page or in the deploy review while the map isn't live or isn't
+  on.** A pointer to the Sharing page would be the only trace there of a feature that isn't live.
+  - **What `LocationChoice` gained for a place, all optional.** `finest` disables the sizes finer than it (a disabled
+  button, so a click or a key doesn't pick it), and `finestNote` shows under the sizes while any is disabled, each
+  disabled size naming it with `aria-describedby`; `exactNote` replaces the exact choice's own note; the slots
+  `finest-link` and `exact-off-link` follow the two reasons, and `exact` goes under the exact choice while it is on (the
+  size to fall back on when no street block can be shown). A used place is offered the exact choice only while it is
+  shown that way when the control mounts, with a warning in place of the note; once the value moves away the radio is
+  greyed with that warning as its reason, by the control's `exactOff`, which keeps a chosen exact radio live.
 
 #### What the screenshot review changed
 

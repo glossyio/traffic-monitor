@@ -25,7 +25,7 @@ const AREA_NOTE =
 const NO_SIZES = 'No place this device has been at has a location yet, so the copy holds the database as it is.'
 const NO_EXACT = 'No place this device has been at has an exact location yet.'
 
-function mountChoice(props: Record<string, unknown> = {}) {
+function mountChoice(props: Record<string, unknown> = {}, slots: Record<string, string> = {}) {
   const wrapper: VueWrapper = mountAlone(LocationChoice, {
     modelValue: { location: 'approximate', size: 8 } satisfies Choice,
     'onUpdate:modelValue': (value: Choice) => wrapper.setProps({ modelValue: value }),
@@ -39,7 +39,7 @@ function mountChoice(props: Record<string, unknown> = {}) {
     detailsTitle: 'What this copy holds',
     label: 'Location in this copy',
     ...props,
-  })
+  }, slots)
   return wrapper
 }
 
@@ -292,6 +292,106 @@ describe('the location choice', () => {
     for (const radio of radios(wrapper)) expect(radio.element.disabled).toBe(true)
     for (const button of sizeButtons(wrapper)) expect(button.element.hasAttribute('disabled')).toBe(true)
   })
+  describe('for a place', () => {
+    const FINER_NOTE = "The server receives a larger area, so the map can't show a smaller one."
+    const own = (wrapper: VueWrapper, text: string) => wrapper.findAll('p').filter((p) => p.text() === text)
+
+    it('without the new props the control is as before', () => {
+      const wrapper = mountChoice()
+      expect(sizeButtons(wrapper).every((b) => !b.element.hasAttribute('disabled'))).toBe(true)
+      expect(wrapper.text()).toContain(EXACT_NOTE)
+      expect(wrapper.find('a').exists()).toBe(false)
+    })
+
+    it('sizes finer than finest are disabled and name the note', () => {
+      const wrapper = mountChoice({ finest: 4, finestNote: FINER_NOTE })
+      expect(sizeButtons(wrapper).map((b) => b.element.hasAttribute('disabled'))).toEqual([true, true, false, false, false])
+      const notes = own(wrapper, FINER_NOTE)
+      expect(notes).toHaveLength(1)
+      const id = notes[0].attributes('id')!
+      for (const size of [1, 2]) expect(sizeButton(wrapper, size).attributes('aria-describedby')).toBe(id)
+      for (const size of [4, 8, 32]) expect(sizeButton(wrapper, size).attributes('aria-describedby')).toBeUndefined()
+    })
+
+    it('shows the finest note only while a size is disabled', () => {
+      expect(own(mountChoice({ finest: 1, finestNote: FINER_NOTE }), FINER_NOTE)).toHaveLength(0)
+      expect(own(mountChoice({ finestNote: FINER_NOTE }), FINER_NOTE)).toHaveLength(0)
+    })
+
+    it("a disabled size can't be picked by keyboard or click", async () => {
+      const wrapper = mountChoice({ finest: 4, finestNote: FINER_NOTE })
+      const button = sizeButton(wrapper, 1)
+      expect(button.attributes('tabindex')).not.toBe('0')
+      ;(button.element as HTMLButtonElement).focus()
+      await button.trigger('keydown', { key: 'Enter' })
+      await button.trigger('click')
+      expect(value(wrapper)).toEqual({ location: 'approximate', size: 8 })
+      await sizeButton(wrapper, 4).trigger('click')
+      expect(value(wrapper)).toEqual({ location: 'approximate', size: 4 })
+    })
+
+    it('exactNote replaces the note', () => {
+      const wrapper = mountChoice({ exactNote: 'Its own words.' })
+      expect(own(wrapper, 'Its own words.')).toHaveLength(1)
+      expect(wrapper.text()).not.toContain(EXACT_NOTE)
+      const id = radioFor(wrapper, EXACT).attributes('aria-describedby')!
+      expect(wrapper.get(`#${id}`).text()).toBe('Its own words.')
+    })
+
+    it('puts the two link slots after the two reasons', () => {
+      const wrapper = mountChoice({ exactOff: NO_EXACT, finest: 4, finestNote: FINER_NOTE }, {
+        'finest-link': '<a data-part="finest-link" href="#a">Change it</a>',
+        'exact-off-link': '<a data-part="exact-off-link" href="#b">Change it too</a>',
+      })
+      const finestLink = wrapper.get('[data-part="finest-link"]').element
+      const finestNote = own(wrapper, FINER_NOTE)[0].element
+      expect(before(finestNote, finestLink)).toBe(true)
+      const exactLink = wrapper.get('[data-part="exact-off-link"]').element
+      expect(before(own(wrapper, NO_EXACT)[0].element, exactLink)).toBe(true)
+    })
+
+    it('shows the link slots only while their reasons show', () => {
+      const wrapper = mountChoice({ finest: 1 }, {
+        'finest-link': '<a data-part="finest-link" href="#a">x</a>',
+        'exact-off-link': '<a data-part="exact-off-link" href="#b">y</a>',
+      })
+      expect(wrapper.find('[data-part="finest-link"]').exists()).toBe(false)
+      expect(wrapper.find('[data-part="exact-off-link"]').exists()).toBe(false)
+    })
+
+    it('the exact slot shows only while exact is chosen', async () => {
+      const wrapper = mountChoice({}, { exact: '<p data-part="under-exact">If no block can be shown</p>' })
+      expect(wrapper.find('[data-part="under-exact"]').exists()).toBe(false)
+      await pick(wrapper, EXACT)
+      const slot = wrapper.get('[data-part="under-exact"]').element
+      expect(before(wrapper.get(`#${radioFor(wrapper, EXACT).attributes('aria-describedby')}`).element, slot)).toBe(true)
+      await pick(wrapper, NONE)
+      expect(wrapper.find('[data-part="under-exact"]').exists()).toBe(false)
+    })
+
+    describe('with a line slot', () => {
+      const slots = { line: `<template #line="{ different }"><p data-part="line">Its line{{ different ? ', ticked' : '' }}</p></template>` }
+      const withLine = (props: Record<string, unknown> = {}) =>
+        mountChoice({ defaultChoice: { location: 'approximate', size: 8 }, differentLabel: 'Show differently', ...props }, slots)
+
+      it('the line slot replaces the line and stays while the box is ticked', async () => {
+        const wrapper = withLine()
+        expect(wrapper.get('[data-part="line"]').text()).toBe('Its line')
+        expect(wrapper.text()).not.toContain('the same as the default')
+        await wrapper.get<HTMLInputElement>('input[type="checkbox"]').setValue(true)
+        await flushPromises()
+        expect(wrapper.get('[data-part="line"]').text()).toBe('Its line, ticked')
+        expect(radios(wrapper)).toHaveLength(3)
+        expect(wrapper.text()).not.toContain('the same as the default')
+      })
+
+      it('sits above the box', () => {
+        const wrapper = withLine()
+        expect(before(wrapper.get('[data-part="line"]').element, wrapper.get('input[type="checkbox"]').element)).toBe(true)
+      })
+    })
+  })
+
   describe('with a default', () => {
     const DEFAULT_LINE = 'An approximate location, 0.8 mi (1.4 km), the same as the default'
     const DIFFERENT = 'Different for this server'

@@ -19,7 +19,14 @@
   moves it; ticked, the control keeps its own value. Whether the box is ticked is decided once, when the control
   mounts: ticked when the value differs from the default. A parent that starts over (another server, a reset form)
   gives the control a new `:key`, so it decides again. `disabled` turns the box off too. Without a `defaultChoice`
-  there is no line and no box.
+  there is no line and no box. A parent that has its own words for the line fills the scoped slot `line` (slot props
+  `{ different }`, whether the box is ticked): it replaces that paragraph and shows ticked or not, above the box.
+
+  For a place on the public map the parent can also hold sizes back and word the exact choice itself, all optional.
+  `finest` disables the sizes finer than it (a disabled button, so neither a click nor the keyboard picks it), and
+  `finestNote` is shown under the sizes while any is disabled, each disabled size naming it with `aria-describedby`;
+  the slot `finest-link` follows that note. `exactNote` replaces the exact choice's own note, the slot `exact-off-link`
+  follows `exactOff`, and the slot `exact` goes under them while the exact choice is the one on.
 -->
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
@@ -37,6 +44,9 @@ const props = defineProps<{
   areaNote: string
   noSizesNote?: string
   exactOff?: string
+  exactNote?: string
+  finest?: Size
+  finestNote?: string
   noExact?: boolean
   detailsTitle?: string
   label: string
@@ -69,12 +79,16 @@ const areaNoteId = useId()
 const noSizesNoteId = useId()
 const exactNoteId = useId()
 const exactOffId = useId()
+const finestNoteId = useId()
 const approximateNoteId = computed(() => {
   if (choice.value.location !== 'approximate') return undefined
   if (props.areas.length) return areaNoteId
   return props.noSizesNote ? noSizesNoteId : undefined
 })
 const exactNoteIds = computed(() => (props.exactOff ? `${exactNoteId} ${exactOffId}` : exactNoteId))
+// A size finer than `finest` can't be chosen; the note and its link show while there is one
+const tooFine = (size: Size) => props.finest !== undefined && size < props.finest
+const anyTooFine = computed(() => props.areas.some((area) => tooFine(area.size)))
 const chosen = computed(() => props.areas.find((area) => area.size === choice.value.size))
 // A chosen exact location stays usable when it can't be chosen again, so it is still a radio that is on, not a
 // disabled one that traps the choice
@@ -94,7 +108,9 @@ function pickSize(size: Size) {
 <template>
   <div>
     <template v-if="defaultChoice">
-      <p v-if="!different" class="text-body-1">{{ choiceWords(defaultChoice, areas, unit) }}, the same as the default</p>
+      <slot name="line" :different="different">
+        <p v-if="!different" class="text-body-1">{{ choiceWords(defaultChoice, areas, unit) }}, the same as the default</p>
+      </slot>
       <v-checkbox
         :model-value="different"
         :label="differentLabel"
@@ -127,12 +143,17 @@ function pickSize(size: Size) {
               :variant="area.size === choice.size ? 'flat' : 'outlined'"
               color="primary"
               height="44"
-              :disabled="disabled"
+              :disabled="disabled || tooFine(area.size)"
+              :aria-describedby="tooFine(area.size) && finestNote ? finestNoteId : undefined"
               @click="pickSize(area.size)"
             >
               {{ areaWords(area.across_m, unit) }}
             </v-btn>
           </div>
+          <template v-if="anyTooFine && finestNote">
+            <p :id="finestNoteId" class="text-body-2 mt-3 mb-0">{{ finestNote }}</p>
+            <slot name="finest-link" />
+          </template>
           <p :id="areaNoteId" class="text-body-2 mt-3 mb-3">{{ areaNote }}</p>
           <AreaSample v-if="chosen" :across-m="chosen.across_m" :unit="unit" />
         </template>
@@ -145,8 +166,14 @@ function pickSize(size: Size) {
           label="The exact location"
           :aria-describedby="exactNoteIds"
         />
-        <p :id="exactNoteId" class="text-body-2 ml-8 mb-0">Whoever receives it has the device's exact spot.</p>
-        <p v-if="exactOff" :id="exactOffId" class="text-body-2 ml-8 mt-1 mb-0">{{ exactOff }}</p>
+        <p :id="exactNoteId" class="text-body-2 ml-8 mb-0">
+          {{ exactNote ?? "Whoever receives it has the device's exact spot." }}
+        </p>
+        <template v-if="exactOff">
+          <p :id="exactOffId" class="text-body-2 ml-8 mt-1 mb-0">{{ exactOff }}</p>
+          <div class="ml-8"><slot name="exact-off-link" /></div>
+        </template>
+        <div v-if="choice.location === 'exact'" class="ml-8"><slot name="exact" /></div>
       </template>
     </v-radio-group>
     <v-expansion-panels
