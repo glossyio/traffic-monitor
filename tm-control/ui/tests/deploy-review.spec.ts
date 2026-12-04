@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { components } from '../src/api/schema'
 import DeployReview from '../src/modules/location/DeployReview.vue'
 import TimeZonePick from '../src/modules/location/TimeZonePick.vue'
-import { apiError, fakeApi, json } from './fake-api'
+import { apiError, fakeApi, json, PLACE_MAP_NONE, PUBLIC_MAP_OFF } from './fake-api'
 import { button, click, field, mountAlone } from './mount'
 
 type PlacesState = components['schemas']['PlacesState']
@@ -34,6 +34,8 @@ function place(changes: Partial<SurveyOut>): SurveyOut {
     imported: false,
     pictures: 0,
     areas: [],
+    map: PLACE_MAP_NONE,
+    map_start: null,
     ...changes,
   }
 }
@@ -67,6 +69,7 @@ const STATE: PlacesState = {
   reconcile: 'done',
   nodered: true,
   map: { style_url: 'https://tiles.example.invalid/style' },
+  public_map: PUBLIC_MAP_OFF,
   clock_timezone: null,
 }
 

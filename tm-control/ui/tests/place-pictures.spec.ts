@@ -4,7 +4,7 @@ import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { components } from '../src/api/schema'
 import PlacePictures from '../src/modules/location/PlacePictures.vue'
-import { ADMIN, apiError, json, pictureOut, referenceOut, signedIn, waitingOut } from './fake-api'
+import { ADMIN, apiError, json, pictureOut, referenceOut, signedIn, waitingOut, PLACE_MAP_NONE } from './fake-api'
 import { buttonsIn, clickIn, clickInDialog, dialogButtons, dialogField, dialogText, mountAlone } from './mount'
 
 type SurveyOut = components['schemas']['SurveyOut']
@@ -30,6 +30,8 @@ const PLACE: SurveyOut = {
   imported: false,
   pictures: 3,
   areas: [],
+  map: PLACE_MAP_NONE,
+  map_start: null,
 }
 const USED: SurveyOut = { ...PLACE, status: 'used', open_count: 0 }
 

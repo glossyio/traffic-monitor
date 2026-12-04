@@ -292,6 +292,7 @@ async function save() {
     size: choice.value.size,
     public_map: target.value === 'maintainer' && shareData.value && publicMap.value,
     notice_version: noticeOffered.value && noticeRead.value ? props.state.notice_version : null,
+    confirm_places: false,
   }
   try {
     const { data } = await api.PUT('/api/v1/sharing', { body })
@@ -406,7 +407,7 @@ async function save() {
         v-model="publicMap"
         class="mt-6"
         title="Show this device on the public map"
-        text="A point rounded to about 100 m, and nothing else about where the device is."
+        text="Each place you choose, as an approximate location or as its street block. You choose them on the Location page."
         :example="PUBLIC_MAP_EXAMPLE"
         :disabled="!!mapReason && !publicMap"
         :disabled-reason="mapReason"
