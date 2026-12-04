@@ -615,6 +615,30 @@ export const SHARING_ON: SharingState = sharingState({
   },
 })
 
+// GET /sharing with the public map live, a maintainer's server receiving an approximate location at size 4, and the
+// place in use (MAP_ON's, with a location) shown as an area of that size, as it chose. The map's box is unticked and
+// no place is shown yet; a test ticks it, or grants it, as it needs. The widths are DOWNLOAD_FACTS'.
+export const SHARING_LIVE: SharingState = sharingState({
+  ...SHARING_ON,
+  public_map_live: true,
+  location: { location: 'approximate', size: 4, recorded: true, at: '2026-11-02T12:00:00+00:00', notice_version: '1' },
+  download: DOWNLOAD_FACTS,
+  map_places: { shown: 0, left_out: 0 },
+  map_place: { survey_id: MAP_IN_USE_ID, display: 'area', size: 4, source: 'own', has_location: true },
+})
+
+// What PUT /sharing answers when the save would change what the public map shows for places that aren't the one in
+// use: a 409 whose detail counts them
+export function placesChange(shown: number, resized: number, turned_off: number): Response {
+  return json(409, {
+    error: {
+      code: 'places_change',
+      message: 'Saving this changes what the public map shows.',
+      detail: { shown, resized, turned_off },
+    },
+  })
+}
+
 // GET /update: 0.8.0 installed from a clean copy on Stable, with nothing checked yet and no run. The offers are the two
 // a check can find, one per channel, and a run is the stable one in its Prepare stage.
 export type UpdateState = components['schemas']['UpdateState']
