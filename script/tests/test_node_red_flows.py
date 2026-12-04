@@ -4346,6 +4346,20 @@ def test_setup_fields_agree():
     [insert] = radar_engine({RADAR: RADAR_ANSWERS}).insert
     assert list(insert["params"]) == ["$" + column for column in radar_columns if column != "ended"]
     assert columns("setup_radar") == radar_columns
+    # the radar's other answers: the engine's list, the stored-only keys, and the upload's list
+    assert engine_other_answers() == RADAR_OTHER
+    assert engine_stored_only() == RADAR_STORED_ONLY
+    keys = [key for key, _, _ in RADAR_OTHER]
+    assert set(RADAR_STORED_ONLY) <= set(keys)
+    assert lists["setup_radar_other_answers"] == keys
+    assert len(keys) == 34 and len(set(keys)) == 34
+    assert all(re.fullmatch(r"[a-z][a-z0-9_]*", key) for key in keys)
+    assert not set(keys) & set(radar_columns)
+    assert {reader for _, _, reader in RADAR_OTHER} <= {"text", "number", "leading"}
+    assert [key for key, _, reader in RADAR_OTHER if reader == "leading"] == ["q2_count"]
+    radar_keys = [answer for _, answer, _ in RADAR_OTHER]
+    assert len(set(radar_keys)) == len(radar_keys)
+    assert not set(radar_keys) & ({answer for _, answer in RADAR_FACTS} | {"Unit"})
     view = columns("events_with_setup")
     own = len(columns("events"))
     assert view[own:] == (["setup_device_id", *["setup_" + name for name in device_columns[3:]],
@@ -4382,16 +4396,74 @@ RADAR_FACTS = [("part_number", "Product"), ("firmware_version", "Version"),
                ("cosine_outbound_deg", "OutboundSensorAngleDegrees"), ("speed_unit", "Units"),
                ("sampling_rate", "SamplingRate"), ("speed_min", "RequiredMinSpeed"), ("magnitude_min", "MagnitudeMin")]
 SETUP_RADAR_COLUMNS = ["id", "started", "ended", "radar", *[column for column, _ in RADAR_FACTS], "other_answers"]
-# what an OPS243-A on firmware 1.2.1 answers, with a few of its other keys; the serial number is a placeholder
+# the radar's other answers, kept together in other_answers: the key there, the radar's key, and the reader
+RADAR_OTHER = [
+    ("hardware_revision", "rev", "text"),
+    ("flash", "flash", "number"),
+    ("features", "features", "text"),
+    ("build", "Build", "text"),
+    ("manufacture_date", "MfgDate", "text"),
+    ("frequency_ghz", "Frequency_GHz", "number"),
+    ("power", "Power", "text"),
+    ("speed_max", "RequiredMaxSpeed", "number"),
+    ("magnitude_max", "MagnitudeMax", "number"),
+    ("required_direction", "RequiredDirection", "text"),
+    ("inbound_velocity_factor", "InboundVelocityFactor", "number"),
+    ("outbound_velocity_factor", "OutboundVelocityFactor", "number"),
+    ("sample_size", "SampleSize", "number"),
+    ("fft_size", "FFTSize", "number"),
+    ("fft_scale", "FFTScale", "number"),
+    ("resolution", "Resolution", "number"),
+    ("report_count", "ReportCount", "number"),
+    ("format_digits", "FormatDigits", "number"),
+    ("output_speed", "OutputSpeed", "text"),
+    ("output_json", "OutputJSON", "text"),
+    ("output_time", "OutputTime", "text"),
+    ("output_human_readable_time", "OutputHumanReadableTime", "text"),
+    ("output_magnitude", "OutputMagnitude", "text"),
+    ("output_units", "OutputUnits", "text"),
+    ("output_leds", "OutputLEDs", "text"),
+    ("output_binary", "OutputBinary", "text"),
+    ("output_classifier", "OutputClassifier", "text"),
+    ("output_detected_object", "OutputDetectedObject", "text"),
+    ("output_interval_report", "OutputIntervalReport", "text"),
+    ("ignore_watchdog_for_usb_tx", "IgnoreWatchdogForUSBTX", "text"),
+    ("power_mode", "PowerMode", "text"),
+    ("clock", "Clock", "number"),
+    ("clock_timezone", "TZ", "text"),
+    ("q2_count", "Q2COUNT", "leading"),
+]
+# those the device sets at every setup or that move by themselves: kept with the row, never a reason to start one
+RADAR_STORED_ONLY = ["power_mode", "clock", "clock_timezone", "q2_count"]
+# what a radar says that isn't kept: the serial number, a question it didn't know, the question echoed, the flow's own
+# deployment id, and the answers the recorded rounds hold that neither list names
+RADAR_KEYS_LEFT_OUT = {"SerialNumber", "UnknownCommand", "OutputFeature", "deployment_id", "INFO", "OperationMode",
+                       "OutputRadarObject"}
+# two rounds of one bench radar's answers, a few minutes apart with nothing changed; the serial number a placeholder
+RADAR_ROUNDS = json.loads((REPO / "script" / "tests" / "fixtures" / "radar_rounds.json").read_text())["rounds"]
+# the eight answers of an OPS243-A on firmware 1.2.1, and the other answers of the recorded round 1
 RADAR_ANSWERS = {
     "Product": "OPS243-A", "Version": "1.2.1", "Units": "mph", "SamplingRate": 20000, "RequiredMinSpeed": 5,
-    "MagnitudeMin": 20, "InboundSensorAngleDegrees": 0, "OutboundSensorAngleDegrees": 0, "SerialNumber": "0000",
-    "Build": "0123", "rev": "A", "RequiredMaxSpeed": 100, "RequiredDirection": "Both",
-    "INFO": "Saved settings restored", "UnknownCommand": "^?",
+    "MagnitudeMin": 20, "InboundSensorAngleDegrees": 0, "OutboundSensorAngleDegrees": 0,
+    "SerialNumber": "SN-PLACEHOLDER", "INFO": "Saved settings restored", "UnknownCommand": "^?",
+    **{key: RADAR_ROUNDS[0][key] for _, key, _ in RADAR_OTHER},
 }
 RADAR_ROW_FACTS = {"part_number": "OPS243-A", "firmware_version": "1.2.1", "cosine_inbound_deg": 0.0,
                    "cosine_outbound_deg": 0.0, "speed_unit": "mph", "sampling_rate": 20000, "speed_min": 5.0,
                    "magnitude_min": 20.0}
+# the other_answers RADAR_ANSWERS gives, written out so the kinds are pinned: flash a number, manufacture_date text,
+# q2_count the number its answer starts with, and no speed_max, because the radar answers No Maximum Speed
+RADAR_ROW_OTHER = {
+    "hardware_revision": "D2", "flash": 1024, "features": "UART", "build": "20240410_1350",
+    "manufacture_date": "2409", "frequency_ghz": 24.348, "power": "Max", "magnitude_max": 65536,
+    "required_direction": "Either", "inbound_velocity_factor": 1.31, "outbound_velocity_factor": 1.31,
+    "sample_size": 1024, "fft_size": 1024, "fft_scale": 1, "resolution": 0.2715, "report_count": 3,
+    "format_digits": 2, "output_speed": "enabled", "output_json": "enabled", "output_time": "enabled",
+    "output_human_readable_time": "disabled", "output_magnitude": "enabled", "output_units": "enabled",
+    "output_leds": "enabled", "output_binary": "disabled", "output_classifier": "disabled",
+    "output_detected_object": "enabled", "output_interval_report": "immediate", "ignore_watchdog_for_usb_tx": "enabled",
+    "power_mode": "Active Continuously", "clock": 1796410975, "clock_timezone": "GMT-0800", "q2_count": 1161,
+}
 RADAR_CONFIG = {"sensors": {"radars": {RADAR: {"enabled": True}, "TM_RADAR_SERIAL_PORT_01": {"enabled": False}}}}
 UPLOAD_RADAR_CONFIG = {**RADAR_CONFIG, "thingsboard": UPLOAD_ON}
 
@@ -4403,9 +4475,34 @@ def engine_radar_facts():
     return re.findall(r'\["(\w+)", "(\w+)", "\w+"\]', block)
 
 
+def engine_other_answers():
+    """The engine's own list of (key in other_answers, the radar's key, reader), read from its code."""
+    func = named(json.loads(FLOWS.read_text()), "radar setup engine")["func"]
+    block = re.search(r"const OTHER = \[(.*?)\n\];", func, re.DOTALL)[1]
+    return re.findall(r'\["(\w+)", "(\w+)", "(\w+)"\]', block)
+
+
+def engine_stored_only():
+    """The engine's own list of the other answers it keeps but never compares, read from its code."""
+    func = named(json.loads(FLOWS.read_text()), "radar setup engine")["func"]
+    return re.findall(r'"(\w+)"', re.search(r"const STORED_ONLY = \[(.*?)\];", func, re.DOTALL)[1])
+
+
 def open_radar(radar=RADAR, started=100, row_id="100-cccccccc-sr", **changes):
     """An open row as SELECT * returns it."""
-    return {"id": row_id, "started": started, "ended": None, "radar": radar, **RADAR_ROW_FACTS, **changes}
+    return {"id": row_id, "started": started, "ended": None, "radar": radar, **RADAR_ROW_FACTS,
+            "other_answers": json.dumps(RADAR_ROW_OTHER), **changes}
+
+
+def other_answers_of(insert):
+    """The object an insert's $other_answers holds, or None."""
+    text = insert["params"]["$other_answers"]
+    return None if text is None else json.loads(text)
+
+
+def as_open_row(insert):
+    """The row an insert writes, as SELECT * returns it while it is open."""
+    return {"ended": None, **{name[1:]: value for name, value in insert["params"].items()}}
 
 
 class RadarRun:
@@ -4476,9 +4573,191 @@ def test_a_row_is_written_with_the_other_answers_column():
 
 
 @needs_node
+def test_a_first_round_keeps_the_other_answers():
+    [insert] = radar_engine({RADAR: RADAR_ANSWERS}).insert
+    assert isinstance(insert["params"]["$other_answers"], str)
+    other = other_answers_of(insert)
+    assert other == RADAR_ROW_OTHER
+    assert list(other) == [key for key, _, _ in RADAR_OTHER if key in RADAR_ROW_OTHER]
+
+
+@needs_node
 def test_the_same_answers_write_nothing():
     run = radar_engine({RADAR: RADAR_ANSWERS}, [open_radar()])
     assert run.written() == []
+    # the stored text's key order and spacing don't matter
+    reordered = json.dumps(dict(reversed(list(RADAR_ROW_OTHER.items()))), indent=1)
+    assert radar_engine({RADAR: RADAR_ANSWERS}, [open_radar(other_answers=reordered)]).written() == []
+
+
+def changed(answer, reader):
+    """Another value for one of the radar's other answers, and how the engine keeps it."""
+    if reader == "text":
+        return "changed", "changed"
+    if answer == "RequiredMaxSpeed":
+        return 100, 100
+    value = float(RADAR_ANSWERS[answer]) + 1
+    return value, value
+
+
+@needs_node
+@pytest.mark.parametrize("key, answer, reader", [(key, answer, reader) for key, answer, reader in RADAR_OTHER if key not in RADAR_STORED_ONLY],
+                         ids=[key for key, _, _ in RADAR_OTHER if key not in RADAR_STORED_ONLY])
+def test_each_compared_other_answer_alone_starts_a_row(key, answer, reader):
+    value, kept = changed(answer, reader)
+    run = radar_engine({RADAR: {**RADAR_ANSWERS, answer: value}}, [open_radar()])
+    [close], [insert] = run.close, run.insert
+    assert close["params"]["$id"] == "100-cccccccc-sr"
+    assert other_answers_of(insert) == {**RADAR_ROW_OTHER, key: kept}
+    assert {name: insert["params"]["$" + name] for name in RADAR_ROW_FACTS} == RADAR_ROW_FACTS
+
+
+STORED_ONLY_CHANGES = {  # the radar's key, another answer, and how the engine keeps it
+    "power_mode": ("PowerMode", "Idle", "Idle"),
+    "clock": ("Clock", 1796500000, 1796500000),
+    "clock_timezone": ("TZ", "GMT+0100", "GMT+0100"),
+    "q2_count": ("Q2COUNT", "1200 (~24000 counts/sec) @t=1796500000.000", 1200),
+}
+
+
+@needs_node
+@pytest.mark.parametrize("key", RADAR_STORED_ONLY)
+def test_a_stored_only_answer_never_starts_a_row(key):
+    answer, value, kept = STORED_ONLY_CHANGES[key]
+    assert radar_engine({RADAR: {**RADAR_ANSWERS, answer: value}}, [open_radar()]).written() == []
+    removed = {name: held for name, held in RADAR_ANSWERS.items() if name != answer}
+    assert radar_engine({RADAR: removed}, [open_radar()]).written() == []
+    run = radar_engine({RADAR: {**RADAR_ANSWERS, answer: value, "Version": "1.2.2"}}, [open_radar()])
+    [insert] = run.insert
+    assert other_answers_of(insert)[key] == kept and insert["params"]["$firmware_version"] == "1.2.2"
+
+
+@needs_node
+def test_an_other_answer_the_radar_did_not_give_has_no_key():
+    answers = {name: value for name, value in RADAR_ANSWERS.items() if name != "Build"}
+    [insert] = radar_engine({RADAR: answers}).insert
+    other = other_answers_of(insert)
+    assert "build" not in other and other == {key: value for key, value in RADAR_ROW_OTHER.items() if key != "build"}
+    # a compared answer lost from a round ends the row, and the new row is without it
+    run = radar_engine({RADAR: answers}, [open_radar()])
+    [close], [insert] = run.close, run.insert
+    assert close["params"]["$id"] == "100-cccccccc-sr" and "build" not in other_answers_of(insert)
+
+
+@needs_node
+def test_no_other_answer_at_all_is_null():
+    eight = {answer: RADAR_ANSWERS[answer] for _, answer in RADAR_FACTS}
+    run = radar_engine({RADAR: eight}, config=UPLOAD_RADAR_CONFIG)
+    [insert] = run.insert
+    assert insert["params"]["$other_answers"] is None
+    [row] = run.upload["payload"]["radars"]
+    assert row["other_answers"] is None
+
+
+@needs_node
+@pytest.mark.parametrize("answer, value", [
+    ("Build", {"a": 1}), ("Build", [1]), ("Build", True), ("Build", None), ("Build", "x" * 33), ("Build", "a\tb"),
+    ("Build", ""), ("FFTSize", "fast"),
+], ids=["mapping", "list", "true", "null", "33-characters", "a-tab", "empty", "not-a-number"])
+def test_an_other_answer_that_is_not_plain_is_left_out(answer, value):
+    run = radar_engine({RADAR: {**RADAR_ANSWERS, answer: value}})
+    [insert] = run.insert
+    key = {radar_key: key for key, radar_key, _ in RADAR_OTHER}[answer]
+    assert other_answers_of(insert) == {name: kept for name, kept in RADAR_ROW_OTHER.items() if name != key}
+    assert run.logged == []
+
+
+@needs_node
+@pytest.mark.parametrize("value, expected", [
+    ("1150 (~23000 counts/sec) @t=1796405005.283", 1150), (1150, 1150), ("1150", 1150),
+    ("(~23000 counts/sec) @t=1796405005.283", None), ("1150counts/sec", None), ("", None), (True, None),
+    (None, None), ([1150], None), ({"count": 1150}, None),
+], ids=["the-radars-text", "a-number", "bare-text", "no-leading-number", "glued-to-letters", "empty", "true", "null",
+        "list", "mapping"])
+def test_the_leading_reader_reads_the_number_a_text_starts_with(value, expected):
+    run = radar_engine({RADAR: {**RADAR_ANSWERS, "Q2COUNT": value}})
+    [insert] = run.insert
+    other = other_answers_of(insert)
+    if expected is None:
+        assert "q2_count" not in other
+    else:
+        assert other["q2_count"] == expected and type(other["q2_count"]) is int
+    assert run.logged == []
+
+
+@needs_node
+def test_no_maximum_speed_has_no_key():
+    [insert] = radar_engine({RADAR: {**RADAR_ANSWERS, "RequiredMaxSpeed": "No Maximum Speed"}}).insert
+    assert "speed_max" not in other_answers_of(insert)
+    for value in (100, "100"):
+        [insert] = radar_engine({RADAR: {**RADAR_ANSWERS, "RequiredMaxSpeed": value}}).insert
+        assert other_answers_of(insert)["speed_max"] == 100
+    # a maximum given closes the row that had none, and taking it away closes the row that had it
+    run = radar_engine({RADAR: {**RADAR_ANSWERS, "RequiredMaxSpeed": 100}}, [open_radar()])
+    [close], [insert] = run.close, run.insert
+    assert other_answers_of(insert)["speed_max"] == 100
+    with_maximum = as_open_row(insert)
+    run = radar_engine({RADAR: {**RADAR_ANSWERS, "RequiredMaxSpeed": "No Maximum Speed"}}, [with_maximum])
+    [close], [insert] = run.close, run.insert
+    assert close["params"]["$id"] == with_maximum["id"] and "speed_max" not in other_answers_of(insert)
+
+
+@needs_node
+def test_numeric_text_and_identifiers_keep_their_kinds():
+    for answers, key, expected in (({"flash": "1024"}, "flash", 1024), ({"MfgDate": "2445"}, "manufacture_date", "2445"),
+                                   ({"MfgDate": "0445"}, "manufacture_date", "0445"),
+                                   ({"Build": "20240423_1615"}, "build", "20240423_1615")):
+        [insert] = radar_engine({RADAR: {**RADAR_ANSWERS, **answers}}).insert
+        kept = other_answers_of(insert)[key]
+        assert kept == expected and type(kept) is type(expected)
+
+
+@needs_node
+@pytest.mark.parametrize("stored", [None, "not json", "[1]", "7"], ids=["null", "not-json", "a-list", "a-number"])
+def test_a_row_from_before_the_column_is_replaced_once(stored):
+    run = radar_engine({RADAR: RADAR_ANSWERS}, [open_radar(other_answers=stored)])
+    [close], [insert] = run.close, run.insert
+    assert close["params"]["$id"] == "100-cccccccc-sr" and other_answers_of(insert) == RADAR_ROW_OTHER
+    assert radar_engine({RADAR: RADAR_ANSWERS}, [as_open_row(insert)]).written() == []
+
+
+@needs_node
+def test_only_listed_answers_are_kept():
+    run = radar_engine({RADAR: {**RADAR_ANSWERS, "Surprise": "kept-on-the-unit"}}, [open_radar(part_number="OPS243-C")],
+                       config=UPLOAD_RADAR_CONFIG)
+    [insert] = run.insert
+    assert set(other_answers_of(insert)) <= {key for key, _, _ in RADAR_OTHER}
+    seen = json.dumps([run.close, run.insert, run.upload, run.global_context, run.flow_context, run.logged])
+    assert "SN-PLACEHOLDER" not in seen and "kept-on-the-unit" not in seen
+
+
+@needs_node
+def test_the_recorded_rounds_make_one_row():
+    first, second = RADAR_ROUNDS
+    [insert] = radar_engine({RADAR: first}).insert
+    assert radar_engine({RADAR: second}, [as_open_row(insert)]).written() == []
+
+
+def test_every_recorded_key_is_accounted_for():
+    known = {answer for _, answer in RADAR_FACTS} | {"Unit"} | {answer for _, answer, _ in RADAR_OTHER}
+    assert len(RADAR_ROUNDS) == 2
+    for answers in RADAR_ROUNDS:
+        assert set(answers) <= known | RADAR_KEYS_LEFT_OUT
+        assert answers.get("SerialNumber", "SN-PLACEHOLDER") == "SN-PLACEHOLDER"
+
+
+@needs_node
+def test_the_radars_upload_rows_carry_the_other_answers_as_an_object():
+    run = radar_engine({RADAR: RADAR_ANSWERS}, config=UPLOAD_RADAR_CONFIG)
+    [row] = run.upload["payload"]["radars"]
+    assert row["other_answers"] == RADAR_ROW_OTHER
+    run = radar_engine({RADAR: RADAR_ANSWERS}, [open_radar()], config=UPLOAD_RADAR_CONFIG, flow={})
+    [row] = run.upload["payload"]["radars"]
+    assert row["id"] == "100-cccccccc-sr" and row["other_answers"] == RADAR_ROW_OTHER
+    run = radar_engine({RADAR: RADAR_ANSWERS}, [open_radar(other_answers="not json")], config=UPLOAD_RADAR_CONFIG,
+                       flow=radar_flow())
+    [closed] = [row for row in run.upload["payload"]["radars"] if row["id"] == "100-cccccccc-sr"]
+    assert closed["other_answers"] is None
 
 
 @needs_node
@@ -4617,17 +4896,18 @@ def strings_in(value):
 def test_the_serial_number_goes_nowhere():
     func = named(json.loads(FLOWS.read_text()), "radar setup engine")["func"]
     assert "serialnumber" not in func.lower().replace("_", "")
-    # the engine names no answer key but the eight and Unit
+    # the engine names no answer key but the eight, Unit, and the other answers' (those in lower case, rev, flash, and
+    # features, are held by test_setup_fields_agree)
     keys = set(re.findall(r'"([A-Z]\w*)"', func))
-    assert keys == {key for _, key in RADAR_FACTS} | {"Unit"}
+    assert keys == ({key for _, key in RADAR_FACTS} | {"Unit"}
+                    | {answer for _, answer, _ in RADAR_OTHER if answer[0].isupper()})
     for rows in ([], [open_radar(part_number="OPS243-C")]):
         run = radar_engine({RADAR: RADAR_ANSWERS, "TM_RADAR_SERIAL_PORT_01": {**RADAR_ANSWERS, "Version": "9"}}, rows,
                            then=[status_step()])
         assert run.insert
         for where in (run.written(), run.global_context["tm_status"], run.logged, run.results[1]["result"]):
-            texts = strings_in(where)
-            assert "0000" not in texts
-            assert not any("serialnumber" in text.lower().replace("_", "") for text in texts)
+            assert "SN-PLACEHOLDER" not in json.dumps(where)
+            assert not any("serialnumber" in text.lower().replace("_", "") for text in strings_in(where))
 
 
 @needs_node
@@ -4775,7 +5055,8 @@ def test_the_hourly_check_writes_no_row():
 def test_the_radars_upload_rows_hold_no_serial_number():
     run = radar_engine({RADAR: RADAR_ANSWERS}, [open_radar(part_number="OPS243-C")], config=UPLOAD_RADAR_CONFIG)
     texts = strings_in(run.upload)
-    assert "0000" not in texts and not any("serialnumber" in text.lower().replace("_", "") for text in texts)
+    assert "SN-PLACEHOLDER" not in json.dumps(run.upload)
+    assert not any("serialnumber" in text.lower().replace("_", "") for text in texts)
     assert run.logged == []
 
 
@@ -7154,7 +7435,7 @@ def test_everything_uploaded_passes_the_gate():
 def test_upload_lists_file():
     lists = upload_lists()
     assert list(lists) == ["telemetry", "attributes", "event", "deployment", "watch_camera", "watch_radar",
-                           "setup_device", "setup_camera", "setup_radar"]
+                           "setup_device", "setup_camera", "setup_radar", "setup_radar_other_answers"]
     assert lists["telemetry"] == ["event", "radar", "airquality", "system_metrics", "deployments", "watch", "setup"]
     assert lists["attributes"] == ["deployments", "radarinfo", "sysinfo_tmVersion", "sysinfo_osHostname",
                                    "sysinfo_osRelease", "sysinfo_osTimeZone", "sysinfo_deviceName",
@@ -7165,6 +7446,7 @@ def test_upload_lists_file():
     assert lists["setup_device"] == sent_columns(SETUP_DEVICE_COLUMNS)
     assert lists["setup_camera"] == sent_columns(SETUP_CAMERA_COLUMNS)
     assert lists["setup_radar"] == sent_columns(SETUP_RADAR_COLUMNS) == SETUP_RADAR_COLUMNS
+    assert lists["setup_radar_other_answers"] == [key for key, _, _ in RADAR_OTHER]
     assert all(len(names) == len(set(names)) for names in lists.values())
     # one name per line, so two changes that each add a field merge without touching the same line
     assert all(line.count('"') <= 2 for line in UPLOAD_LISTS.read_text().splitlines())
