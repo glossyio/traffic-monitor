@@ -1,11 +1,19 @@
 <!--
-  The Sharing page (GET /sharing): what this device uploads and to which server, for every signed-in user, and for
-  admins the Download your data card (DownloadCard, above the summary) and the form that changes what is shared
-  (SharingForm). A summary card says what is shared and how the server last answered.
-  After a save that leaves the upload on, the page reads the state again every 5 seconds, for up to a minute, while
-  the server hasn't answered yet (waiting, or Node-RED not answering), so the admin sees whether the first upload was
-  taken. When the state says an upload was found on that nobody chose (review_needed), an alert says so and an admin
-  can mark it reviewed (POST /sharing/reviewed).
+  The Sharing page (GET /sharing), laid out by who can see where the device is. Top to bottom: the review alert (an
+  upload found on that nobody chose; an admin can mark it reviewed, POST /sharing/reviewed); for admins the Download
+  your data card (DownloadCard); the table "Who can see where this device is" (WhoSees), whose Change opens the
+  default's dialog (DefaultDialog); and "Sharing with a server", one expansion panel that holds the form (SharingForm:
+  server, access token, what the device shares, the notice, and its own Save). Closed, its header says the three things
+  a closed section must: which server, how it last answered, and whether data is shared. For a viewer the header is
+  plain text with one sentence under it, since there is nothing to open.
+  The section's open state is the page's own, and nothing but the admin closes it: a refused save, the token's note,
+  and the first-upload check all show inside it, and each makes the page read the state again, so a section that
+  closed with the state would hide the very thing the admin is waiting for. A page opened at #token (the Status page's
+  "Set the token") opens it and scrolls to the token once it has rendered.
+  After a save that leaves the upload on, the page reads the state again every 5 seconds, for up to a minute, while the
+  server hasn't answered yet (waiting, or Node-RED not answering), so the admin sees whether the first upload was taken.
+  Saving the default hands back the state, which replaces the page's: the form starts over from it and the card
+  follows it while its box is unticked. It starts no checking and leaves the section as it was.
 -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
@@ -13,10 +21,12 @@ import { useRoute } from 'vue-router'
 import { api, messageOf } from '../../api/client'
 import type { components } from '../../api/schema'
 import { agoAt } from '../../components/relative-time'
-import StatusCard from '../../components/StatusCard.vue'
 import { useSession } from '../../stores/session'
+import DefaultDialog from './DefaultDialog.vue'
 import DownloadCard from './DownloadCard.vue'
 import SharingForm from './SharingForm.vue'
+import { SERVER_NAMES } from './words'
+import WhoSees from './WhoSees.vue'
 
 type SharingState = components['schemas']['SharingState']
 
@@ -43,12 +53,35 @@ async function load() {
   }
 }
 
+// The section "Sharing with a server" is open: the admin's choice, never changed by the page reading its state again
+const open = ref(false)
+const defaultOpen = ref(false)
+const editable = computed(() => session.isAdmin && !!state.value?.writable)
+
+// Opens the section and scrolls to the token, once the section's content has rendered (a closed panel holds none) and
+// has finished growing: scrolling while it grows stops at the page's old end, short of the token.
+async function showToken() {
+  open.value = true
+  for (let tries = 0; tries < 20 && !document.getElementById('token'); tries++) await nextTick()
+  const token = document.getElementById('token')
+  if (!token) return
+  const panel = token.closest('.v-expansion-panel-text')
+  await new Promise<void>((resolve) => {
+    const done = (event?: Event) => {
+      if (event && event.target !== panel) return // a transition of something inside it
+      clearTimeout(timer)
+      panel?.removeEventListener('transitionend', done)
+      resolve()
+    }
+    const timer = setTimeout(done, 600) // no transition to wait for (reduced motion)
+    panel?.addEventListener('transitionend', done)
+  })
+  token.scrollIntoView?.() // jsdom, in the tests, has no scrollIntoView
+}
+
 onMounted(async () => {
   await load()
-  if (route.hash === '#token' && state.value) {
-    await nextTick() // the form is on the page now
-    document.getElementById('token')?.scrollIntoView?.() // jsdom, in the tests, has no scrollIntoView
-  }
+  if (route.hash === '#token' && state.value && editable.value) await showToken()
 })
 
 // The review: an admin has seen what an upload found on shares
@@ -100,9 +133,13 @@ function saved(next: SharingState) {
   }, POLL_MS)
 }
 
-onBeforeUnmount(stopPolling)
+// The default's dialog hands back the state, and that is all: a default changes nothing a server receives, so there is
+// no first upload to check for, and the section's open state is the admin's
+function defaultSaved(next: SharingState) {
+  state.value = next
+}
 
-const SERVER_NAMES = { maintainer: "Traffic Monitor's server", own: 'Your own server' }
+onBeforeUnmount(stopPolling)
 
 // How the server last answered, in words (the Status page's check says the same, longer)
 function serverStatus(server: SharingState['server']) {
@@ -120,18 +157,12 @@ function serverStatus(server: SharingState['server']) {
   return words[server.state]
 }
 
-const facts = computed(() => {
+// The section's header line: the server, how it last answered, and whether data is shared
+const serverLine = computed(() => {
   const current = state.value
-  if (!current) return []
-  // the exact location goes only over https, so a server reached over http gets the stored location
-  const exact = current.enabled && current.exact_location.granted && current.protocol === 'https'
-  const items = [
-    { label: 'Sharing', value: !current.enabled ? 'Off' : exact ? 'Data and the exact location' : 'Data' },
-    { label: 'Server', value: current.target ? SERVER_NAMES[current.target] : 'Not chosen' },
-    { label: 'Server status', value: serverStatus(current.server) },
-  ]
-  if (current.enabled) items.push({ label: 'Location sent', value: exact ? 'Exact' : 'As the database stores it' })
-  return items
+  if (!current) return ''
+  const name = current.target ? SERVER_NAMES[current.target] : 'No server chosen'
+  return [name, serverStatus(current.server), current.enabled ? 'Sharing data' : 'Not sharing'].join(' \u00b7 ')
 })
 </script>
 
@@ -156,13 +187,42 @@ const facts = computed(() => {
       </v-alert>
       <v-alert v-if="reviewError" type="error" class="mb-6">{{ reviewError }}</v-alert>
 
-      <DownloadCard v-if="session.isAdmin && state.download" :facts="state.download" class="mb-6" />
+      <DownloadCard
+        v-if="session.isAdmin && state.download"
+        :facts="state.download"
+        :default-choice="state.default"
+        class="mb-6"
+      />
 
-      <StatusCard title="Saved settings" :items="facts" />
+      <WhoSees :state="state" :admin="session.isAdmin" @change="defaultOpen = true" />
+      <DefaultDialog v-if="session.isAdmin" v-model="defaultOpen" :state="state" @saved="defaultSaved" />
 
-      <section class="mt-10">
-        <SharingForm v-if="session.isAdmin && state.writable" :state="state" @saved="saved" @reload="load" />
-        <p v-else class="text-body-1">An administrator chooses what this device shares.</p>
+      <section class="mt-6" data-part="server-section">
+        <v-expansion-panels
+          v-if="editable"
+          :model-value="open ? 0 : undefined"
+          flat
+          @update:model-value="open = $event === 0"
+        >
+          <v-expansion-panel bg-color="surface" rounded="lg">
+            <h2>
+              <v-expansion-panel-title class="py-4">
+                <span class="d-block">
+                  <span class="text-h6 d-block">Sharing with a server</span>
+                  <span class="text-body-1 text-secondary d-block mt-1" data-part="server-line">{{ serverLine }}</span>
+                </span>
+              </v-expansion-panel-title>
+            </h2>
+            <v-expansion-panel-text>
+              <SharingForm :state="state" @saved="saved" @reload="load" />
+            </v-expansion-panel-text>
+          </v-expansion-panel>
+        </v-expansion-panels>
+        <div v-else class="px-6">
+          <h2 class="text-h6">Sharing with a server</h2>
+          <p class="text-body-1 text-secondary mt-1" data-part="server-line">{{ serverLine }}</p>
+          <p class="text-body-1 mt-3">An administrator chooses what this device shares.</p>
+        </div>
       </section>
     </template>
   </div>

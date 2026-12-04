@@ -302,7 +302,7 @@ describe('setup', () => {
       'server or to your own, and choose how much of its location goes with them. You can do this now or later on ' +
       'the Sharing page.'
     const WITH_TOKEN = sharingState({
-      token: { ...SHARING_STATE.token!, set: true, ends_with: '0001' },
+      token: { ...SHARING_STATE.token!, set: true },
     })
 
     async function toSharingStep(wrapper: VueWrapper) {
@@ -353,8 +353,23 @@ describe('setup', () => {
       await field(wrapper, "I've read the notice").setValue(true)
       await click(wrapper, 'Save and finish')
       const put = api.sent.find((r) => r.method === 'PUT' && r.path === '/api/v1/sharing')
-      expect(put?.body).toMatchObject({ target: 'maintainer', enabled: true, exact_location: false, notice_version: '1' })
+      expect(put?.body).toMatchObject({
+        target: 'maintainer',
+        enabled: true,
+        location: 'approximate',
+        size: 8,
+        public_map: false,
+        notice_version: '1',
+      })
       await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/'))
+    })
+
+    it('shows the control with the line, at the default', async () => {
+      unclaimedDevice({ [SHARING]: WITH_TOKEN })
+      const { wrapper } = await mountApp('/setup')
+      await toSharingStep(wrapper)
+      expect(wrapper.text()).toContain('An approximate location, the same as the default')
+      expect(field(wrapper, 'Different for this server').element.checked).toBe(false)
     })
 
     it('stays on the step when the save fails, reads the state again, and Not now still goes home', async () => {

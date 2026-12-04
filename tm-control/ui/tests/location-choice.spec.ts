@@ -37,6 +37,7 @@ function mountChoice(props: Record<string, unknown> = {}) {
     areaNote: AREA_NOTE,
     noSizesNote: NO_SIZES,
     detailsTitle: 'What this copy holds',
+    label: 'Location in this copy',
     ...props,
   })
   return wrapper
@@ -180,6 +181,16 @@ describe('the location choice', () => {
     expect(wrapper.text()).not.toContain(NO_SIZES)
   })
 
+  it('shows nothing in place of the sizes when there are none and no note is given', () => {
+    // A page that doesn't know whether any place has a location gives no note: the radio stands alone
+    const wrapper = mountChoice({ areas: [], noSizesNote: undefined })
+    expect(sizeButtons(wrapper)).toHaveLength(0)
+    expect(wrapper.text()).not.toContain(NO_SIZES)
+    expect(wrapper.text()).not.toContain('Area size')
+    expect(radioFor(wrapper, APPROXIMATE).attributes('aria-describedby')).toBeUndefined()
+    expect(value(wrapper)).toEqual({ location: 'approximate', size: 8 })
+  })
+
   it('turns the exact choice off with its reason', () => {
     const wrapper = mountChoice({ exactOff: NO_EXACT })
     expect(wrapper.text()).toContain(NO_EXACT)
@@ -232,6 +243,7 @@ describe('the location choice', () => {
       areaNote: AREA_NOTE,
       noSizesNote: NO_SIZES,
       detailsTitle: 'What this copy holds',
+      label: 'Location in this copy',
     }
     const slots = { default: '<p>Inside the details</p>' }
     const global = { plugins: [createAppVuetify(undefined)] }
@@ -244,9 +256,180 @@ describe('the location choice', () => {
     open.unmount()
   })
 
+  it('names the radio group by its label', () => {
+    expect(mountChoice().get('[role="radiogroup"]').attributes('aria-label')).toBe('Location in this copy')
+    expect(mountChoice({ label: 'Location the server receives' }).get('[role="radiogroup"]').attributes('aria-label')).toBe(
+      'Location the server receives',
+    )
+  })
+
+  it('ties each note to its radio', async () => {
+    const wrapper = mountChoice({ exactOff: NO_EXACT })
+    const described = (label: string) =>
+      (radioFor(wrapper, label).attributes('aria-describedby') ?? '')
+        .split(' ')
+        .filter(Boolean)
+        .map((id) => wrapper.get(`#${id}`).text())
+    expect(described(NONE)).toEqual([NONE_NOTE])
+    expect(described(APPROXIMATE)).toEqual([AREA_NOTE])
+    expect(described(EXACT)).toEqual([EXACT_NOTE, NO_EXACT])
+    // The approximate note is described only while it is shown
+    await pick(wrapper, NONE)
+    expect(radioFor(wrapper, APPROXIMATE).attributes('aria-describedby')).toBeUndefined()
+  })
+
+  it('ties the reason there are no sizes to the approximate radio, and leaves the exact note alone without a reason', () => {
+    const wrapper = mountChoice({ areas: [] })
+    const id = radioFor(wrapper, APPROXIMATE).attributes('aria-describedby')!
+    expect(wrapper.get(`#${id}`).text()).toBe(NO_SIZES)
+    const exact = radioFor(wrapper, EXACT).attributes('aria-describedby')!
+    expect(exact.split(' ')).toHaveLength(1)
+    expect(wrapper.get(`#${exact}`).text()).toBe(EXACT_NOTE)
+  })
+
   it('turns everything off when disabled', () => {
     const wrapper = mountChoice({ disabled: true })
     for (const radio of radios(wrapper)) expect(radio.element.disabled).toBe(true)
     for (const button of sizeButtons(wrapper)) expect(button.element.hasAttribute('disabled')).toBe(true)
+  })
+  describe('with a default', () => {
+    const DEFAULT_LINE = 'An approximate location, 0.8 mi (1.4 km), the same as the default'
+    const DIFFERENT = 'Different for this server'
+    const withDefault = (props: Record<string, unknown> = {}) =>
+      mountChoice({ defaultChoice: { location: 'approximate', size: 8 } satisfies Choice, differentLabel: DIFFERENT, ...props })
+    const box = (wrapper: VueWrapper) => wrapper.get<HTMLInputElement>('input[type="checkbox"]')
+    const line = (wrapper: VueWrapper) => wrapper.findAll('p').filter((p) => p.text() === DEFAULT_LINE)
+
+    it('shows the line and hides the choices when the value is the default', () => {
+      const wrapper = withDefault()
+      expect(line(wrapper)).toHaveLength(1)
+      expect(box(wrapper).element.checked).toBe(false)
+      expect(radios(wrapper)).toHaveLength(0)
+      expect(sizeButtons(wrapper)).toHaveLength(0)
+      expect(wrapper.text()).not.toContain(NONE_NOTE)
+      expect(wrapper.find('[role="radiogroup"]').exists()).toBe(false)
+    })
+
+    it('shows the choices, ticked, when the value differs from the default', () => {
+      const wrapper = withDefault({ modelValue: { location: 'none', size: 8 } })
+      expect(box(wrapper).element.checked).toBe(true)
+      expect(line(wrapper)).toHaveLength(0)
+      expect(wrapper.text()).not.toContain('the same as the default')
+      expect(radios(wrapper)).toHaveLength(3)
+      expect(radioFor(wrapper, NONE).element.checked).toBe(true)
+    })
+
+    it('counts another size as different', () => {
+      const wrapper = withDefault({ modelValue: { location: 'approximate', size: 4 } })
+      expect(box(wrapper).element.checked).toBe(true)
+      expect(sizeButton(wrapper, 4).attributes('aria-pressed')).toBe('true')
+    })
+
+    it('ignores the size kept beside none when the default is none', () => {
+      const wrapper = withDefault({
+        defaultChoice: { location: 'none', size: 8 },
+        modelValue: { location: 'none', size: 2 },
+      })
+      expect(box(wrapper).element.checked).toBe(false)
+      expect(wrapper.text()).toContain('No location, the same as the default')
+    })
+
+    it('ticking shows the choices, starting at the default', async () => {
+      const wrapper = withDefault()
+      await box(wrapper).setValue(true)
+      await flushPromises()
+      expect(radios(wrapper)).toHaveLength(3)
+      expect(radioFor(wrapper, APPROXIMATE).element.checked).toBe(true)
+      expect(sizeButton(wrapper, 8).attributes('aria-pressed')).toBe('true')
+      expect(value(wrapper)).toEqual({ location: 'approximate', size: 8 })
+      expect(line(wrapper)).toHaveLength(0)
+      // It stays ticked when a choice is made, also when it is the default again
+      await pick(wrapper, NONE)
+      await pick(wrapper, APPROXIMATE)
+      expect(box(wrapper).element.checked).toBe(true)
+    })
+
+    it('unticking puts the default back, also from the exact location', async () => {
+      const wrapper = withDefault({
+        defaultChoice: { location: 'approximate', size: 4 },
+        modelValue: { location: 'exact', size: 8 },
+      })
+      expect(box(wrapper).element.checked).toBe(true)
+      await box(wrapper).setValue(false)
+      await flushPromises()
+      expect(value(wrapper)).toEqual({ location: 'approximate', size: 4 })
+      expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([{ location: 'approximate', size: 4 }])
+      expect(radios(wrapper)).toHaveLength(0)
+      expect(wrapper.text()).toContain('An approximate location, 0.42 mi (680 m), the same as the default')
+    })
+
+    it('follows a new default while unticked, and keeps its own choice while ticked', async () => {
+      const unticked = withDefault()
+      await unticked.setProps({ defaultChoice: { location: 'none', size: 8 } })
+      expect(value(unticked)).toEqual({ location: 'none', size: 8 })
+      expect(unticked.text()).toContain('No location, the same as the default')
+      expect(radios(unticked)).toHaveLength(0)
+
+      const ticked = withDefault({ modelValue: { location: 'approximate', size: 2 } })
+      expect(box(ticked).element.checked).toBe(true)
+      await ticked.setProps({ defaultChoice: { location: 'none', size: 8 } })
+      expect(value(ticked)).toEqual({ location: 'approximate', size: 2 })
+      expect(box(ticked).element.checked).toBe(true)
+      // Unticking now goes to the new default
+      await box(ticked).setValue(false)
+      await flushPromises()
+      expect(value(ticked)).toEqual({ location: 'none', size: 8 })
+    })
+
+    it('names its box by the label it is given', () => {
+      const wrapper = withDefault()
+      expect(wrapper.findAll('label').map((l) => l.text())).toContain(DIFFERENT)
+      const copy = withDefault({ differentLabel: 'Different for this copy' })
+      expect(copy.findAll('label').map((l) => l.text())).toContain('Different for this copy')
+    })
+
+    it('shows the details panel with the choices hidden', () => {
+      const wrapper = withDefault()
+      expect(radios(wrapper)).toHaveLength(0)
+      expect(wrapper.get('.v-expansion-panel-title').text()).toBe('What this copy holds')
+    })
+
+    it('has no line and no box without a default', () => {
+      const wrapper = mountChoice()
+      expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false)
+      expect(wrapper.text()).not.toContain('the same as the default')
+      expect(radios(wrapper)).toHaveLength(3)
+    })
+
+    it('leaves the exact choice out when told to', async () => {
+      const wrapper = mountChoice({ noExact: true, exactOff: NO_EXACT })
+      expect(wrapper.findAll('.v-radio .v-label').map((l) => l.text())).toEqual([NONE, APPROXIMATE])
+      expect(wrapper.text()).not.toContain(EXACT_NOTE)
+      expect(wrapper.text()).not.toContain(NO_EXACT)
+      expect(radios(wrapper)).toHaveLength(2)
+      // Also behind a default's box
+      const behind = withDefault({ noExact: true, modelValue: { location: 'none', size: 8 } })
+      expect(radios(behind)).toHaveLength(2)
+    })
+
+    it('turns the box off when disabled', () => {
+      const wrapper = withDefault({ disabled: true })
+      expect(box(wrapper).element.disabled).toBe(true)
+      const ticked = withDefault({ disabled: true, modelValue: { location: 'none', size: 8 } })
+      expect(box(ticked).element.disabled).toBe(true)
+      for (const radio of radios(ticked)) expect(radio.element.disabled).toBe(true)
+    })
+
+    it('says an approximate location with no width when there are no sizes', () => {
+      const wrapper = withDefault({ areas: [] })
+      expect(wrapper.text()).toContain('An approximate location, the same as the default')
+    })
+  })
+
+  it('has no details panel without a title', () => {
+    const wrapper = mountChoice({ detailsTitle: undefined })
+    expect(wrapper.find('.v-expansion-panels').exists()).toBe(false)
+    expect(wrapper.find('.v-expansion-panel-title').exists()).toBe(false)
+    expect(radios(wrapper)).toHaveLength(3)
   })
 })

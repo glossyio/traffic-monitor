@@ -1739,6 +1739,48 @@
         }
       }
     },
+    "/api/v1/sharing/default": {
+      "put": {
+        "tags": [
+          "sharing"
+        ],
+        "summary": "Save Default",
+        "description": "Keep the default location: none, or an approximate one of one of the five sizes (422 for the exact location or\nany other size). It is only where the page's controls start: nothing is written to config.yml, no consent row is\nrecorded, and what any server receives doesn't change. The audit row's detail is `none` or `approximate size=<n>`.",
+        "operationId": "save_default_api_v1_sharing_default_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DefaultIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharingState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sharing/download": {
       "post": {
         "tags": [
@@ -1829,6 +1871,71 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CopyPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sharing/preview": {
+      "get": {
+        "tags": [
+          "sharing"
+        ],
+        "summary": "Preview Sent",
+        "description": "What the server would be sent for this location, not yet saved: the location parts of the deployments\nattribute for the place the file names, from the rows the database holds (read from Node-RED) and the block a save\nwould write (sent.py). Nothing is kept, audited, or logged: the answer holds coordinates.",
+        "operationId": "preview_sent_api_v1_sharing_preview_get",
+        "parameters": [
+          {
+            "name": "location",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "none",
+                "approximate",
+                "exact"
+              ],
+              "type": "string",
+              "title": "Location"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                1,
+                2,
+                4,
+                8,
+                32
+              ],
+              "type": "integer",
+              "default": 8,
+              "title": "Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentPreview"
                 }
               }
             }
@@ -4256,6 +4363,65 @@
         ],
         "title": "Credentials"
       },
+      "DefaultIn": {
+        "properties": {
+          "location": {
+            "type": "string",
+            "enum": [
+              "none",
+              "approximate"
+            ],
+            "title": "Location"
+          },
+          "size": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              4,
+              8,
+              32
+            ],
+            "title": "Size",
+            "default": 8
+          }
+        },
+        "type": "object",
+        "required": [
+          "location"
+        ],
+        "title": "DefaultIn"
+      },
+      "DefaultLocation": {
+        "properties": {
+          "location": {
+            "type": "string",
+            "enum": [
+              "none",
+              "approximate"
+            ],
+            "title": "Location"
+          },
+          "size": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              4,
+              8,
+              32
+            ],
+            "title": "Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "location",
+          "size"
+        ],
+        "title": "DefaultLocation",
+        "description": "The device's default location, where the page's controls start. Never exact; `size` is 8 for none."
+      },
       "DeployIn": {
         "properties": {
           "headings": {
@@ -5739,6 +5905,66 @@
         ],
         "title": "LocationCorrection"
       },
+      "LocationOut": {
+        "properties": {
+          "location": {
+            "type": "string",
+            "enum": [
+              "none",
+              "approximate",
+              "exact"
+            ],
+            "title": "Location"
+          },
+          "size": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              4,
+              8,
+              32
+            ],
+            "title": "Size"
+          },
+          "recorded": {
+            "type": "boolean",
+            "title": "Recorded"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "notice_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "location",
+          "size",
+          "recorded",
+          "at",
+          "notice_version"
+        ],
+        "title": "LocationOut",
+        "description": "The location the server receives, as the form shows it. With none in force it is an approximate location at\nthe database's own size, not recorded."
+      },
       "MapSources": {
         "properties": {
           "style_url": {
@@ -6987,13 +7213,7 @@
             "title": "Sensors"
           },
           "sharing": {
-            "type": "string",
-            "enum": [
-              "none",
-              "data",
-              "exact"
-            ],
-            "title": "Sharing"
+            "$ref": "#/components/schemas/SharingSummary"
           },
           "surveys": {
             "items": {
@@ -8534,6 +8754,25 @@
         "title": "SensorMountingIn",
         "description": "A sensor as a save sends it. Each of the five and `measured` is as sent (left out is none); each of the eight,\n`cosine_typed`, and the typed angles that the item leaves out keeps config.yml's value, and null clears it."
       },
+      "SentPreview": {
+        "properties": {
+          "has_location": {
+            "type": "boolean",
+            "title": "Has Location"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Payload"
+          }
+        },
+        "type": "object",
+        "required": [
+          "has_location",
+          "payload"
+        ],
+        "title": "SentPreview"
+      },
       "ServerStatus": {
         "properties": {
           "state": {
@@ -8668,16 +8907,29 @@
             "type": "boolean",
             "title": "Enabled"
           },
-          "exact_location": {
-            "type": "boolean",
-            "title": "Exact Location"
-          },
-          "public_map": {
+          "location": {
             "type": "string",
             "enum": [
               "none",
-              "rounded_point"
+              "approximate",
+              "exact"
             ],
+            "title": "Location"
+          },
+          "size": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              4,
+              8,
+              32
+            ],
+            "title": "Size",
+            "default": 8
+          },
+          "public_map": {
+            "type": "boolean",
             "title": "Public Map"
           },
           "notice_version": {
@@ -8697,7 +8949,7 @@
         "required": [
           "target",
           "enabled",
-          "exact_location",
+          "location",
           "public_map"
         ],
         "title": "SharingIn"
@@ -8770,8 +9022,8 @@
           "share_data": {
             "$ref": "#/components/schemas/ConsentOut"
           },
-          "exact_location": {
-            "$ref": "#/components/schemas/ConsentOut"
+          "location": {
+            "$ref": "#/components/schemas/LocationOut"
           },
           "public_map": {
             "$ref": "#/components/schemas/ConsentOut"
@@ -8812,6 +9064,9 @@
                 "type": "null"
               }
             ]
+          },
+          "default": {
+            "$ref": "#/components/schemas/DefaultLocation"
           }
         },
         "type": "object",
@@ -8824,7 +9079,7 @@
           "maintainer_host",
           "token",
           "share_data",
-          "exact_location",
+          "location",
           "public_map",
           "public_map_live",
           "notice_version",
@@ -8833,9 +9088,65 @@
           "has_location",
           "writable",
           "server",
-          "download"
+          "download",
+          "default"
         ],
         "title": "SharingState"
+      },
+      "SharingSummary": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "none",
+              "no_location",
+              "approximate",
+              "exact"
+            ],
+            "title": "Kind"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "maintainer",
+                  "own"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "enum": [
+                  1,
+                  2,
+                  4,
+                  8,
+                  32
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "target",
+          "size"
+        ],
+        "title": "SharingSummary",
+        "description": "What the upload sends of the location, read as the gate reads config.yml (NodeRedConfig.sharing)."
       },
       "Side": {
         "properties": {
@@ -9285,6 +9596,13 @@
           "pictures": {
             "type": "integer",
             "title": "Pictures"
+          },
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/AreaSize"
+            },
+            "type": "array",
+            "title": "Areas"
           }
         },
         "type": "object",
@@ -9307,7 +9625,8 @@
           "open_count",
           "deployment_count",
           "imported",
-          "pictures"
+          "pictures",
+          "areas"
         ],
         "title": "SurveyOut"
       },

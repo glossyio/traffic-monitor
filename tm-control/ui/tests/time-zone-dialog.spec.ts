@@ -30,6 +30,7 @@ function place(changes: Partial<SurveyOut> = {}): SurveyOut {
     deployment_count: 1,
     imported: false,
     pictures: 0,
+    areas: [],
     ...changes,
   }
 }

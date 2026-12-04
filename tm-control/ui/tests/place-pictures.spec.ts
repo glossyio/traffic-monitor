@@ -29,6 +29,7 @@ const PLACE: SurveyOut = {
   deployment_count: 1,
   imported: false,
   pictures: 3,
+  areas: [],
 }
 const USED: SurveyOut = { ...PLACE, status: 'used', open_count: 0 }
 

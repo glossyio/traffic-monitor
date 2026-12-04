@@ -5,9 +5,13 @@ place (POST), edit or delete one, deploy one (write it and its sensors' headings
 for Node-RED to start the deployments), correct a used place's location or one deployment's heading, set or clear a
 place's time zone, read and save how each sensor is mounted at the place in use (asking "Did the unit move or turn?"
 when it matters, and for a radar its aim, the two cosine angles it is sent (inbound: traffic coming toward the unit,
-the radar's `^/+`; outbound: going away from it, `^/-`), and waiting for it to confirm them), export the places with
-their exact coordinates and zones, and import planned places from CSV. (The database copy that holds them is the
-Sharing page's.)
+the radar's `^/+`; outbound: going away from it, `^/-`), and waiting for it to confirm them), export
+the places with their exact coordinates and zones, and import planned places from CSV. (The database copy that holds
+them is the Sharing page's.) Each place carries the widths of the five area sizes at its latitude (`areas`, empty with
+no location), and the state says what the upload sends of the location (`sharing`: the kind, the server's, and the
+size in force). A deploy and a location correction of the place in use make the sharing: block equal to the record
+and the new place (sharing.follow.apply) in the same save as their own change, so Node-RED never loads a new place
+beside the old place's area.
 
 Every write to config.yml or the places store holds app.state.reconcile_lock, so a GET's reconcile never sees half of
 one. config.yml is written before the store, so a refused or failed save leaves both as they were. No coordinate,
@@ -46,6 +50,7 @@ from tm_control.modules.location.access import config_error, load_config, save_c
 from tm_control.modules.location.aim import (
     Aim, change_percent, range_assumed, range_for, street_missing, street_of, work_out,
 )
+from tm_control.modules.location.areas import AreaSize, Size
 from tm_control.modules.location.config import SENSOR_TYPES, ConfigError, NodeRedConfig
 from tm_control.modules.location.coordinates import (
     DEPLOYMENT_ID,
@@ -85,9 +90,12 @@ from tm_control.modules.location.mounting import (
 from tm_control.modules.location.mounting import read as read_mounting
 from tm_control.modules.location.places import Places, SensorHeading, Survey
 from tm_control.modules.location.region import LatLon, region
+from tm_control.modules.location.square import SIZES, across_m
 from tm_control.modules.location.zones import ZONE_MAX, read_zone
 from tm_control.modules.pictures.errors import storage_error
 from tm_control.modules.pictures.takes import Takes
+from tm_control.modules.sharing import follow
+from tm_control.modules.sharing.consents import DATABASE_LEVEL, MAINTAINER, Consents, normalize_host, target_key
 from tm_control.modules.time.router import _clock, _timezones
 
 log = logging.getLogger(__name__)
@@ -122,6 +130,7 @@ class SurveyOut(Survey):
     deployment_count: int
     imported: bool  # created from the pre-migration tmdb backup
     pictures: int  # the reference pictures kept for the place
+    areas: list[AreaSize]  # the five sizes' widths at this place's latitude; empty with no location
 
 
 class Unassigned(BaseModel):
@@ -139,10 +148,18 @@ class MapSources(BaseModel):
     region: LatLon | None = None  # where the map opens with no place to start from: the time zone's city
 
 
+class SharingSummary(BaseModel):
+    """What the upload sends of the location, read as the gate reads config.yml (NodeRedConfig.sharing)."""
+
+    kind: Literal["none", "no_location", "approximate", "exact"]
+    target: Literal["maintainer", "own"] | None  # whose server the upload goes to; None without a host
+    size: Size | None  # the approximate area's size in force (8 with none chosen); None for any other kind
+
+
 class PlacesState(BaseModel):
     in_use: str | None
     sensors: list[SensorHeading]  # the enabled sensors in config.yml, each with its heading there
-    sharing: Literal["none", "data", "exact"]  # what the upload sends: nothing, data, or data and the exact location
+    sharing: SharingSummary
     surveys: list[SurveyOut]
     unassigned: Unassigned | None
     reconcile: Literal["done", "waiting_nodered", "config_unreadable"]
@@ -400,6 +417,16 @@ def _usage(app_state) -> tuple[dict, dict | None, bool]:
     return by_id, unassigned, True
 
 
+def _areas(survey: Survey) -> list[AreaSize]:
+    """The widths of the five sizes at the place's latitude; none for a place with no location."""
+    if survey.lat is None or survey.lon is None:
+        return []
+    try:
+        return [AreaSize(size=size, across_m=across_m(survey.lat, size)) for size in SIZES]
+    except ValueError:  # a point the square can't take reads as no location
+        return []
+
+
 def _survey_out(survey: Survey, usage: dict, pictures: dict[str, int]) -> SurveyOut:
     group = usage.get(survey.id, {})
     stored_lat, stored_lon = stored(survey.lat, survey.lon)
@@ -413,6 +440,7 @@ def _survey_out(survey: Survey, usage: dict, pictures: dict[str, int]) -> Survey
         deployment_count=_int(group.get("deployment_count")) or 0,
         imported=survey.source == "imported_backup",
         pictures=pictures.get(survey.id, 0),
+        areas=_areas(survey),
     )
 
 
@@ -478,19 +506,33 @@ def _region(app_state, zone: str | None) -> LatLon | None:
     return region(zone, country)
 
 
+def _sharing_summary(app_state, config: NodeRedConfig) -> SharingSummary:
+    """What the upload sends of the location, and for whose server; the size comes from the record (the block holds
+    the area, not its size)."""
+    kind = config.sharing()
+    target = target_key(normalize_host(config.upload().host), app_state.manifest.sharing.maintainer_host)
+    size = None
+    if kind == "approximate":
+        level = Consents(app_state.state).level(target) if target is not None else None
+        size = level.size if level is not None and level.location == "approximate" else DATABASE_LEVEL.size
+    return SharingSummary(
+        kind=kind, target=None if target is None else ("maintainer" if target == MAINTAINER else "own"), size=size
+    )
+
+
 def _state(request: Request, admin: User) -> PlacesState:
     app_state = request.app.state
     try:
         outcome = reconcile.ensure(app_state, admin.id)
     except ConfigError as error:
         raise config_error(error) from None
-    sensors, sharing = [], "none"
+    sensors, sharing = [], SharingSummary(kind="none", target=None, size=None)
     try:
         config = NodeRedConfig(app_state.config_path)
     except ConfigError:
         pass  # reconcile says config_unreadable; the places are listed all the same
     else:
-        sensors, sharing = config.sensors(), config.sharing()
+        sensors, sharing = config.sensors(), _sharing_summary(app_state, config)
     usage, unassigned, answered = _usage(app_state)
     places = Places(app_state.state)
     current = places.in_use()
@@ -756,6 +798,7 @@ def deploy_place(survey_id: str, body: DeployIn, request: Request, admin: User =
                     config.set_radar_cosine(name, None, None)
                 except KeyError:
                     pass  # an entry that isn't a mapping has no keys
+        follow.apply(app_state, config)  # the new place's area, in this same save
         save_config(app_state, config)  # the file first: a refused save leaves the store as it was
         places = Places(app_state.state)
         places.set_in_use(place.id)
@@ -943,6 +986,7 @@ def correct_location(survey_id: str, body: LocationCorrection, request: Request,
                 # writing the id into that file would start deployments without the place's values
                 raise _not_the_place(config)
             config.set_place(place.id, lat, lon)
+            follow.apply(app_state, config)  # the moved place's area, in this same save
             save_config(app_state, config)  # first, so the follow step never sees the store ahead of the file
         places = Places(app_state.state)
         if (place.lat, place.lon) != (lat, lon):

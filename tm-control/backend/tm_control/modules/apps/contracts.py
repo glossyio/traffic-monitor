@@ -468,7 +468,8 @@ SHARING_NOTICE_UNREAD = "No one has read the sharing notice yet. Read it and sav
 SHARING_IGNORED = "config.yml's sharing block has a value the device ignores. Save the Sharing page to rewrite it."
 SHARING_WORDS = {
     "none": "Not sharing.",
-    "data": "Sharing data, with the location as the database stores it.",
+    "no_location": "Sharing data, with no location.",
+    "approximate": "Sharing data, with an approximate location.",
     "exact": "Sharing data and the exact location.",
 }
 

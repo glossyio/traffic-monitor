@@ -177,9 +177,11 @@ from an existing lockfile without trouble, so the image still builds and tests t
   (`HotspotSettings.vue`, its name-or-password dialog `HotspotField.vue`, and `rules.ts`, the name and password rules),
   `FactRow.vue` (a label above a value with its Copy button), and `summary.ts`, the words for the unit's links and
   internet that the Device page's card reuses.
-- The `sharing` module is the Sharing page (`SharingPage.vue`: the summary card, the review alert, and the polling after
-  a save), its Download your data card for admins (`DownloadCard.vue`, with `size.ts` for the database's size in words),
-  its form for admins (`SharingForm.vue`), one choice's box (`ConsentBox.vue`), `ArchivePictures.vue` (the review of
+- The `sharing` module is the Sharing page (`SharingPage.vue`: the review alert, the order of the page, the section's
+  open state, and the polling after a save), the table "Who can see where this device is" (`WhoSees.vue`), the
+  default's dialog (`DefaultDialog.vue`), its Download your data card for admins (`DownloadCard.vue`, with `size.ts` for
+  the database's size in words), its form for admins (`SharingForm.vue`, in the closed section), `words.ts` (the two
+  server names), one choice's box (`ConsentBox.vue`), `ArchivePictures.vue` (the review of
   the reference pictures a database download carries), and `examples.ts`, the three sample payloads the "See an
   example" buttons show.
 - The `update` module is the Software update page (`UpdatePage.vue`), for admins only, after Date and time in the menu:
@@ -955,7 +957,13 @@ importing places open dialogs from this page, so they move nothing on it.
   locations", outlined, primary, and large. It asks first, in a `ConfirmDialog` whose confirm button is the primary
   colour, not the error colour, because nothing is destroyed, only handed out. The export comes from `GET
   /surveys/export` and is saved with `saveBlob`, as the Detection page's downloads are. The place in use's "Sharing"
-  line and the deploy review's line say "Sharing: data and the exact location" when the exact location is on.
+  line says "Not sharing", "Data, with no location", "Data, with an approximate location", or "Data and the exact
+  location". The deploy review's line says what the server receives, from `state.sharing`: "Traffic Monitor's server
+  receives: no location" (or "Your server receives: …" for an own server), "an approximate location, 0.42 mi (680 m)
+  across", or "the exact location", and "Not sharing" with the upload off. The width is the place being deployed's own
+  (`place.areas`, said by `areaWords` in the unit the Mounting page remembers); a place with no location says "an
+  approximate location" alone. The line has space above and below it (`my-4`), because it sits between the stored
+  coordinates and the box for reference pictures.
 - The download of the database used to have a button here. It moved to the Sharing page's Download your data card, which
   now asks which location the copy carries (`POST /sharing/download`, one route for all three kinds), and the Location
   page no longer starts a database download. The card's design notes, in the Sharing section below, describe the
@@ -3038,35 +3046,132 @@ The page says what the device uploads and to which server, for everyone signed i
 built from conventional Vuetify parts and no CSS beyond spacing (and one `scroll-margin-top`, as the Device page has,
 so the Status page's "Check the token" link doesn't land under the app bar).
 
-- **Where the state lives.** `SharingPage` reads `GET /sharing` and holds the answer. It passes it to `SharingForm`
-  as a prop. The form copies it into its own fields (server, host, protocol, port, three boxes, "I've read the
-  notice") and sends them with `PUT /sharing`; the API's answer goes back up as `saved` and replaces the page's copy.
-  The form starts its fields again from the state only when the saved choices change, not when the token's state or
-  the server's answer does, so a host typed before the token job finishes isn't lost.
-- **The rules for the boxes are in one place, `SharingForm`.** Each box is its own `ConsentBox`, never ticked unless
-  the saved state says so, never bundled. A box that can't be ticked says why in a line under it ("Set the access
-  token first.", "Turn on Share data first.", "The exact location is only sent over https.", "Not live yet."). A box
-  that is already ticked is never disabled, so a choice can always be withdrawn where it was given: untick it and save.
-  Unticking Share data unticks the other two. Changing the server unticks the exact location and the map (the choices
-  were made for the old server) and asks first, in a dialog, when either was on.
+- **Where the state lives.** `SharingPage` reads `GET /sharing` and holds the answer. It passes it to `SharingForm` as
+  a prop. The form copies it into its own fields (server, host, protocol, port, the Share data and map boxes, the
+  location choice, "I've read the notice") and sends them with `PUT /sharing`; the API's answer goes back up as
+  `saved` and replaces the page's copy. The form starts its fields again from the state only when the saved choices
+  or the default change, not when the token's state or the server's answer does, so a host typed before the token job
+  finishes isn't lost. The form is the content of the page's closed section, so it mounts the first time the section
+  is opened.
+- **The rules for the boxes are in one place, `SharingForm`.** Share data and the public map are each their own
+  `ConsentBox`, never ticked unless the saved state says so, never bundled. A box that can't be ticked says why in a
+  line under it ("Set the access token first.", "Turn on Share data first.", "Not live yet."). A box that is already
+  ticked is never disabled, so a choice can always be withdrawn where it was given: untick it and save. Unticking
+  Share data unticks the map and puts the location back at its default. Changing the server does the same for the map
+  and the location (the choices were made for the old server) and asks first, in a dialog, when a location was chosen
+  or the map was on.
+- **What the server receives.** Under "What this device shares", the exact-location box became a `LocationChoice`
+  labelled "Location the server receives": the control the Download your data card uses, because both answer one
+  question, what location leaves the device, and every place a location leaves should read the same way. Each use
+  passes its own label and notes. The server's is one choice for the device, saved with the form's Save under the
+  notice's rules; the card's is for one download and is never saved. Its heading is an `h3` in the card's style, and
+  the control's `label` is the same words, so a screen reader announces the group by the heading's name. The reason it
+  is off ("Turn on Share data first.") sits under the heading, before the radios, so it is read first. "Nothing is
+  sent until the place in use has a location." and "Chosen {how long ago}." sit under the control, the second in the
+  small secondary text of the other "On since" lines, and only while a choice is in force for the server being used.
+- **This device's values under the control, made-up ones under Share data.** "What is sent", the control's closed
+  section, asks `GET /sharing/preview` and shows the location parts of the upload for the choice on the form: the
+  stored rows of the place in use, as the upload gate would send them. The examples under Share data and the map stay
+  made up, because they show what kind of data goes, not this device's. The exact location's example went: the panel
+  shows the real thing. The section is closed until opened and asks again when the choice changes while it is open,
+  as the download card's does; it shows one sentence for the choice (with the area's width in both units, or "an
+  area" with no width when the form has none), then the answer as indented JSON. Without the download facts (which
+  hold the widths) the control shows no sizes and no "no area" note, since it can't tell whether a place has a
+  location, and keeps the size in force. A place with no location says so in the sentence instead. A failed read shows the API's
+  message in the section and the rest of the form works.
+- **The exact choice is never preselected.** The control starts at the choice in force for the server, or, with none,
+  at the device's default, which is never the exact location. Turning Share data off and on again, or changing the
+  server, starts it at the default again. Size 8, the database's own rounding, is still what a server with no choice
+  in force receives and what the notice rule measures against; the default is only where the control starts. A
+  chosen exact location stays a live radio when it can no longer be chosen (an own server over http), so it can be
+  left; saving it there is refused by the API with its reason, which the form shows.
 - **The notice** ("I've read the notice") is for the maintainer's server only. It is needed when the save adds
-  something to what is shared: Share data turned on, the server just changed to the maintainer's, or a choice newly
-  ticked while the notice has changed since it was read; Save stays disabled until it is ticked. A save that only keeps
-  or withdraws choices never needs it, so an admin can withdraw under a changed notice without reading it. While the
-  notice has changed and Share data is on, the box is offered anyway (never pre-ticked), because ticking it is how
-  the grants are recorded under the new version and the Status warning clears. The page sends a notice version only
-  with the box shown and ticked.
-- **The summary card** is the saved state, not the form: it says what is shared, with which server, how the server
-  last answered (in the Status check's words, shorter), and, while sharing is on, which location is sent. Viewers see
-  the card and one sentence. After a save that leaves the upload on, the page reads the state again every 5 seconds
-  for up to a minute while the server's answer is `waiting` or `unknown`.
+  something to what is shared: Share data turned on, the server just changed to the maintainer's, or, while the notice
+  has changed since it was read, the map turned on or a location more exact than the one in force. `exactness()` in
+  `components/areas.ts` puts the choices in order for that: none, then the sizes from 32 down to 1, then the exact
+  location; with none in force, size 8 is the one to beat. Save stays disabled until the box is ticked. A save that
+  only keeps or coarsens never needs it, so an admin can withdraw or coarsen under a changed notice without reading
+  it. While the notice has changed and Share data is on, the box is offered anyway (never pre-ticked), because
+  ticking it is how the choices are recorded under the new version and the Status warning clears. The page sends a
+  notice version only with the box shown and ticked.
+- **Who can see where this device is.** The page is laid out by who receives the device's location, because that is
+  the question a person brings to it: a table of four rows (the default, a copy you download, the server, the public
+  map), each saying what that receiver gets, in place of the "Saved settings" card. It is a list of rows (`WhoSees.vue`),
+  label above value on a phone and side by side from `sm` up, as `StatusCard`'s rows are, not a data table: four rows
+  need no sorting or headers. It only reports; every choice is made where it applies (the card, the form, and the
+  default's dialog). The server's row names the server ("Traffic Monitor's server", "Your own server", "A server" with
+  none chosen) and says: "Not sharing" with the upload off; the choice in force, with "the same as the default" while
+  the two are equal as choices; "The location as the database stores it; not chosen yet" with the upload on and none in
+  force, whatever the default is (the page never says the server receives no location then); and, for an exact choice
+  reached over http (only a hand edit of `protocol` leaves one in force), "The location as the database stores it; the
+  exact location goes over https only", because the gate sends the rows as stored and nothing exact. The widths come
+  from `download.areas`, which only an admin's answer holds, so a viewer's rows say "An approximate location" with no
+  width, as an admin's do while no place has a location, and a viewer's have no Change. Viewers never get the widths:
+  they are for the device's latitude, so they would say roughly how far north it is. Without a width for the server's
+  size, an approximate choice of another size than an approximate default says "An approximate location, a smaller
+  area than the default" or "..., a larger area than the default" (`exactness` gives the direction), so the two rows
+  never read the same when they differ. The map's row is "Not live yet", "Shown", or "Not shown".
+- **The default is a starting value, compared, never followed.** A spot's line, "{choice}, the same as the default",
+  shows when its value equals the default. Changing the default changes nothing already saved: a server's choice that
+  followed the default live would let a change of the default send the server a finer area with no notice read. So
+  the table's server row says "the same as the default" only while the two are equal. The default's dialog
+  (`DefaultDialog.vue`) is `LocationChoice` with `noExact` and no `detailsTitle`: no exact choice (the exact location is
+  never a default; it is chosen where it applies, under that spot's rules), and no closed panel (there is nothing to
+  preview for a default). It starts at the default each time it opens, shows a refused save inside itself, between
+  the text and the buttons where scrolling never hides it, and stays open, and hands the page the state the API
+  answers, which replaces the page's: the form starts over from it (its control gets a new `:key`), dropping any edits
+  not yet saved, and the card follows it while its box is unticked. The dialog's save only replaces the state: it
+  starts no check for a first upload and leaves the section open or closed.
+- **The box's state is decided once,** when the control appears, as `TimeZonePick`'s: ticked when the value differs
+  from the default. A box that followed the value would untick itself when a person picks the default's own size, and
+  hide the choices under their hand. A parent that starts over gives the control a new `:key`.
+- **Sharing with a server is one section, closed until opened,** because most visits read the table and leave. It is
+  one Vuetify expansion panel (its title inside an `h2`, the accordion pattern) whose header says the three things a
+  closed section must: which server ("No server chosen" with none), how it last answered (the Status check's words,
+  shorter), and whether data is shared, joined by " · ". It never closes by itself: a refused save, the token's
+  note, and the first-upload check all show inside it, so its open state is the page's own ref, not the API's, and
+  nothing that reads the state again touches it. A `#token` link (the Status page's "Set the token") opens it, waits
+  for the content to render and the panel to finish growing, and then scrolls to the token (scrolling while it grows
+  stops at the page's old end). For a viewer the header is plain text with "An administrator chooses what this device
+  shares." under it: nothing to open, so no chevron that does nothing. Viewers and admins alike read the table; after
+  a save that leaves the upload on, the page reads the state again every 5 seconds for up to a minute while the
+  server's answer is `waiting` or `unknown`.
+- **The page, as a sketch** (an admin, the section closed; the review alert shows above the card only when an upload
+  was found on that nobody chose):
+
+  ```text
+  Sharing
+  +-----------------------------------------------------+
+  | Download your data                                  |
+  |   Location in this copy                             |
+  |   An approximate location, 0.8 mi (1.4 km), the     |
+  |   same as the default                               |
+  |   [ ] Different for this copy                       |
+  |   > What this copy holds                            |
+  |   [Download]                                        |
+  +-----------------------------------------------------+
+  +-----------------------------------------------------+
+  | Who can see where this device is                    |
+  |  By default            An approximate location, ... [Change]
+  |  A copy you download   The same as the default; ...  |
+  |  Traffic Monitor's server   An approximate loc...    |
+  |  The public map        Not live yet                  |
+  |  A later change doesn't take back what was already  |
+  |  sent.                                              |
+  +-----------------------------------------------------+
+  +-----------------------------------------------------+
+  | Sharing with a server                             v |  opens to the form: Server,
+  | Traffic Monitor's server . Accepted an upload ...   |  Access token, What this
+  +-----------------------------------------------------+  device shares, The notice, Save
+  ```
+
 - **Two Save buttons.** The token has its own (`EnteredSecret`'s `saveText`, "Save token"; it saves the token through
   the secrets API and restarts Node-RED), and the form has "Save" for the server and the choices. The token's form
   also sits in a bordered sheet so the two read as separate.
 - **Polling is quiet.** A failed check while the page waits for the first upload stops the checking and shows nothing,
   because the form above still works; only the page's first read shows an error.
 - **Download your data.** The card is the first on the page and only admins see it. It's a `StatusCard` so it looks
-  like Saved settings below it: the size is the card's one item (none when the device can't say), and the control,
+  like the table below it: the size is the card's one item (none when the device can't say), and the control,
   button, message, and note sit in its slot. Under the heading "Location in this copy" is a `LocationChoice`: no
   location, an approximate one of five sizes, or the exact one. It starts at an approximate location, size 8 (the
   database's own rounding, so a download that is never changed is the database as it is plus the area table), whenever
@@ -3123,23 +3228,37 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   API's message in the section (Node-RED's reason) and nothing else on the card changes: Download still works. The
   tables are the database's own columns, so their names are not reworded; a name can break after an underscore, and a
   table scrolls sideways when a phone is too narrow for it.
-- **Location choice (`components/LocationChoice.vue`).** One control asks what location leaves the device, wherever a
-  location leaves: the Download your data card uses it, and the choices for what the server receives and for how each
-  place shows on the public map are to use the same control, so the three read the same way. Sizes are five buttons,
-  not a slider, because only five sizes exist and each one is a fixed square: a slider would suggest any width in
-  between. The sample under the sizes (`AreaSample.vue`) is a drawn, made-up street grid, not the device's map: it
-  shows how big the area is without showing where the device is, and it puts no mark at the circle's centre, because
-  the device can be anywhere in the area and a centre mark reads as "here". For the same reason a lot is drawn as a
-  house-sized rectangle, never as a divider or an outline: the circle sits on the centre of a block, where the four
-  middle lots meet, and a line between them would cross there as a plus. The widths come from the API
+  - **Location choice (`components/LocationChoice.vue`).** One control asks what location leaves the device, wherever
+  a location leaves: the Download your data card and the Sharing form's "Location the server receives" use it, and the
+  choice for how each place shows on the public map is to use the same control, so the three read the same way. Sizes
+  are five buttons, not a slider, because only five sizes exist and each one is a fixed square: a slider would suggest
+  any width in between. The sample under the sizes (`AreaSample.vue`) is a drawn, made-up street grid, not the
+  device's map: it shows how big the area is without showing where the device is, and it puts no mark at the circle's
+  centre, because the device can be anywhere in the area and a centre mark reads as "here". For the same reason a lot
+  is drawn as a house-sized rectangle, never as a divider or an outline: the circle sits on the centre of a block,
+  where the four middle lots meet, and a line between them would cross there as a plus. The widths come from the API
   (`GET /sharing`'s `download.areas`, worked out at this device's latitude), so the page holds no copy of the rule
   that makes an area. The caption's home count is of the made-up grid (two columns of ten lots to a block), a rough
-  sense of scale, not a count of real homes. The words that depend on where the control sits are props, and what the
-  copy holds goes in its default slot, in a panel that starts closed. The none and exact choices each have their note
-  under them in smaller text (`text-body-2`, indented under the label, as the approximate choice's note is), not in
-  brackets after the label, so the three read the same way; the exact choice's reason for being off shows under its
-  note. The size is kept when another choice is picked.
-  A chosen exact location stays a live radio when exact is turned off, so it can be left.
+  sense of scale, not a count of real homes. The words that depend on where the control sits are props (the `label` of
+  the radio group among them), and what the copy holds, or what the upload sends, goes in its default slot, in a panel
+  that starts closed. Each radio names the notes under it with `aria-describedby`, so a screen reader reads a choice
+  with its note. The none and exact choices each have their note under them in smaller text (`text-body-2`, indented
+  under the label, as the approximate choice's note is), not in brackets after the label, so the three read the same
+  way; the exact choice's reason for being off shows under its note. The size is kept when another choice is picked. A
+  chosen exact location stays a live radio when exact is turned off, so it can be left.
+  - **The control's line for a device default (`defaultChoice`, `differentLabel`).** Given a default, the control says
+  its value in a line, "{choice}, the same as the default" (`choiceWords` in `areas.ts`), with one box, named by the
+  caller ("Different for this server", "Different for this copy"), as `TimeZonePick` does for a time zone; the choices
+  show only when the box is ticked, and the closed panel shows either way. The line compares the value with the default
+  as a choice: no location is the same whatever size is kept beside it, an approximate location at the same size, and
+  the exact location never (a default is never exact). Whether the box is ticked is decided once, when the control
+  mounts (ticked when the value differs), so picking the default's own choice behind a ticked box doesn't make the line
+  jump in; a parent that starts over (another server, a reset form) gives the control a new `:key`, as `TimeZonePick`'s
+  parents do. Unticking puts the default back, also from the exact location, so what a download or a save sends next is
+  never what was chosen behind the box. While the box is unticked the value is the default, so a changed
+  `defaultChoice` moves it; ticked, the control keeps its own value. `noExact` leaves out the exact radio and its notes
+  (the default's dialog), a missing `detailsTitle` leaves out the closed panel, and `disabled` turns the box off too.
+  Without a default there is no line and no box, and the control reads as before.
 
 #### What the screenshot review changed
 
@@ -3147,17 +3266,16 @@ The page was checked in fake mode at 375 px and 1366 px wide, as an admin (a new
 the exact location ticked with their examples open, the saved state, the own-server fields, and the question about
 changing the server) and as a viewer.
 
-- The card was titled "What this device shares", the same as the section of boxes below it. It is "Saved settings"
-  now, which also says that it shows what is saved, not what is ticked.
-- The token's field and its Save sat in the page's flow, so the token's Save and the form's Save read as one pair. The
-  token is in a bordered sheet, and its button reads "Save token".
-- The Protocol drop-down had Vuetify's underlined style next to the outlined text fields. It is outlined.
-- "I've read the notice" was 8 px left of the other checkboxes (a negative margin copied from the license page). It
-  lines up with them now.
-- The "Saved." line disappeared at once when the saved state came back with a normalised value (the form started again
-  from it and counted that as an edit). It waits for the form to settle.
-- Looked at and kept: the reason line under a disabled box is in normal text, not the secondary color, because it is
-  the instruction a person needs; the boxes' text wraps to five lines at 375 px, which keeps the words the plan asks for.
+  - The card was titled "What this device shares", the same as the section of boxes below it. It is "Saved settings"
+  now, which also says that it shows what is saved, not what is ticked. - The token's field and its Save sat in the
+  page's flow, so the token's Save and the form's Save read as one pair. The token is in a bordered sheet, and its
+  button reads "Save token". - The Protocol drop-down had Vuetify's underlined style next to the outlined text fields.
+  It is outlined. - "I've read the notice" was 8 px left of the other checkboxes (a negative margin copied from the
+  license page). It lines up with them now. - The "Saved." line disappeared at once when the saved state came back
+  with a normalised value (the form started again from it and counted that as an edit). It waits for the form to
+  settle. - Looked at and kept: the reason line under a disabled box is in normal text, not the secondary color,
+  because it is the instruction a person needs; the boxes' text wraps to five lines at 375 px, which keeps the words
+  the plan asks for.
 - Looked at and kept: a viewer sees the card and one sentence, with no empty space where the form would be.
 
 The first-run step and the Location page's "Exact locations" were checked the same way, in fake mode at 375 px and
@@ -3190,6 +3308,43 @@ location, each question, and a device with no place that has a location.
   title's own hyphenation; it was left, and the dialog's other uses show it too.
 - With no place that has a location: the sizes' place says so in one sentence, the exact choice is off with its reason
   under it, and the preview's tables show their columns with no rows.
+
+The Sharing form's location choice (map-area PR 2a) was checked in fake mode at 375 px and 1280 px wide, as an admin:
+the form as it opens (Share data off), each of the three choices, "What is sent" open for the exact location, size 4,
+and No location, a saved choice ("Chosen just now."), an own server over http, and the question about changing the
+server. It read well and nothing was changed:
+
+- Looked at and kept: with Share data off the whole control is dimmed, with the sizes and the sample still drawn. The
+  reason ("Turn on Share data first.") sits above the radios in normal text, so it is read before the dimmed part.
+- Looked at and kept: the heading is in the same type as the "Share data" box's title, so the two read as peers.
+- Looked at and kept: "Chosen just now." is under the closed section, as small secondary text, and reads as a note
+  to the whole control.
+- Looked at and kept: after the server is changed on the form the sizes show the default (0.8 mi) again, the exact
+  choice is off with its reason, and the question's words are those the plan gives.
+- At 375 px the JSON in "What is sent" is inside a bordered sheet that scrolls sideways when a line is too wide; none
+  of the shown lines needed it.
+
+The page by who sees what (map-area PR 2b) was checked in fake mode at 375 px and 1280 px wide: an admin's page as it
+opens on a unit that doesn't share and on one that does (section closed), the section open, the default's dialog with
+a size chosen, a page opened at `#token`, and a viewer's page. What changed:
+
+- At 375 px the table's rows ran together: a value and the next row's label had 4 px between them, so a label read as
+  the end of the value above. Each row has 12 px under it at 375 px (4 px from `sm` up, where the label sits beside
+  its value).
+- Change was a small text button under the default's value, with the text button's own padding, so its word sat 4 px
+  right of the value above it. It is a large text button, 44 px tall, pulled left by its padding.
+- A viewer's section header was 16 px in from the table card's title; it is 24 px, the card title's own inset.
+- Opened at `#token`, the page scrolled to the heading of the table, not the token: the section was still growing and
+  the page was too short to scroll further. It waits for the panel's transition to end (or 600 ms, with none), then
+  scrolls.
+- The "Set." line in the token section is there once (the form's; `EnteredSecret` is given `hide-title`).
+- Looked at and kept: the form inside the open section is 48 px narrower than the page's cards (the panel's own
+  24 px on each side), so the size buttons stack as they did, and its text lines up with the headers above it.
+- Looked at and kept: the open section's title row has a lighter background than the closed one (Vuetify's active
+  state), and the chevron turns up.
+- Looked at and kept: the dialog scrolls inside itself at 375 px, with Cancel and Save always in view; the 44 px size
+  buttons and the sample are the control's own.
+- Looked at and kept: the table's title is `text-h5`, `text-sm-h4`, as the download card's, so the two read as peers.
 
 #### Defaults rejected
 

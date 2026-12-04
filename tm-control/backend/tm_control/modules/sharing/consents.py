@@ -4,17 +4,42 @@ A target is 'maintainer' (the maintainer's server) or 'own:<host>' (an operator'
 logs or audits a host; the host is part of a target key and stays in the database.
 """
 
+from typing import NamedTuple
+
 from pydantic import BaseModel
 
 from tm_control.core.auth import _reading, _timestamp, _writing
 from tm_control.core.state import State
 
-CONSENTS = ("share_data", "exact_location", "public_map")
+CONSENTS = ("share_data", "location", "public_map")
+LEGACY_EXACT = "exact_location"  # old rows only: it reads as exact until a location row exists
 MAINTAINER = "maintainer"
 OWN_SERVER = "own-server"  # a row's notice_version for a consent given for an operator's own server
 PRE_CONSENT = "pre-consent"  # a row's notice_version for a share that began before consent was recorded
 
 _REVIEW_KEY = "sharing_review_needed"
+
+
+class Level(NamedTuple):
+    """The location a server receives: 'none', 'approximate', or 'exact'. `size` is the area's width in the square's
+    units, set only for approximate."""
+
+    location: str
+    size: int | None
+
+
+DATABASE_LEVEL = Level("approximate", 8)  # what the database stores: about 1 km, as the rows go out unchanged
+
+_APPROXIMATE_SIZES = (32, 8, 4, 2, 1)  # coarse to exact
+
+
+def exactness(level: Level) -> int:
+    """0 for none, 1 to 5 for approximate at 32, 8, 4, 2, 1, and 6 for exact: a higher number is a finer location."""
+    if level.location == "none":
+        return 0
+    if level.location == "exact":
+        return len(_APPROXIMATE_SIZES) + 1
+    return _APPROXIMATE_SIZES.index(level.size) + 1
 
 
 def normalize_host(value) -> str | None:
@@ -49,6 +74,8 @@ class Consent(BaseModel):
     at: str
     user_id: int | None
     note: str | None
+    level: str | None = None
+    size: int | None = None
 
 
 class Consents:
@@ -60,7 +87,7 @@ class Consents:
         (insertion order), not by time: a unit's clock can step back, and rows are never deleted."""
         with _reading(self.state) as con:
             rows = con.execute(
-                "SELECT consent, granted, notice_version, at, user_id, note FROM sharing_consents "
+                "SELECT consent, granted, notice_version, at, user_id, note, level, size FROM sharing_consents "
                 "WHERE target = ? ORDER BY id",
                 (target,),
             ).fetchall()
@@ -73,6 +100,16 @@ class Consents:
         found = self.latest(target).get(consent)
         return found is not None and found.granted
 
+    def level(self, target: str) -> Level | None:
+        """The location level in force for `target`: the newest `location` row when it is granted. With no `location`
+        row at all, a granted old `exact_location` row reads as exact. Otherwise no level is in force."""
+        latest = self.latest(target)
+        found = latest.get("location")
+        if found is not None:
+            return Level(found.level, found.size) if found.granted else None
+        old = latest.get(LEGACY_EXACT)
+        return Level("exact", None) if old is not None and old.granted else None
+
     def record(
         self,
         target: str,
@@ -82,12 +119,21 @@ class Consents:
         user_id: int | None,
         note: str | None = None,
         now: float | None = None,
+        level: Level | None = None,
     ) -> None:
+        """Record one change. A `location` row takes a level and every other consent refuses one; the level's size is
+        stored for approximate only."""
+        if (consent == "location") != (level is not None):
+            raise ValueError("a level goes with the location consent, and only with it")
         with _writing(self.state) as con:
             con.execute(
-                "INSERT INTO sharing_consents (target, consent, granted, notice_version, at, user_id, note) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (target, consent, int(granted), notice_version, _timestamp(now), user_id, note),
+                "INSERT INTO sharing_consents (target, consent, granted, notice_version, at, user_id, note, level, size) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    target, consent, int(granted), notice_version, _timestamp(now), user_id, note,
+                    None if level is None else level.location,
+                    level.size if level is not None and level.location == "approximate" else None,
+                ),
             )
 
     def targets(self) -> list[str]:
@@ -97,20 +143,27 @@ class Consents:
         return [row["target"] for row in rows]
 
     def withdraw_all(self, target: str, user_id: int | None, note: str | None, now: float | None = None) -> list[str]:
-        """Withdraw every consent whose latest row is granted, in one transaction; return their names."""
+        """Withdraw every consent whose latest row is granted, in one transaction; return their names. The old
+        `exact_location` is withdrawn only for a target with no `location` row, and a `location` withdrawal keeps the
+        level and size of the row it withdraws."""
         at = _timestamp(now)
         with _writing(self.state) as con:
             rows = con.execute(
-                "SELECT consent, granted, notice_version FROM sharing_consents WHERE target = ? ORDER BY id",
+                "SELECT consent, granted, notice_version, level, size FROM sharing_consents WHERE target = ? "
+                "ORDER BY id",
                 (target,),
             ).fetchall()
             latest = {row["consent"]: row for row in rows}
-            withdrawn = [name for name in CONSENTS if name in latest and latest[name]["granted"]]
+            names = ["share_data", *([LEGACY_EXACT] if "location" not in latest else []), "location", "public_map"]
+            withdrawn = [name for name in names if name in latest and latest[name]["granted"]]
             for name in withdrawn:
                 con.execute(
-                    "INSERT INTO sharing_consents (target, consent, granted, notice_version, at, user_id, note) "
-                    "VALUES (?, ?, 0, ?, ?, ?, ?)",
-                    (target, name, latest[name]["notice_version"], at, user_id, note),
+                    "INSERT INTO sharing_consents (target, consent, granted, notice_version, at, user_id, note, "
+                    "level, size) VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?)",
+                    (
+                        target, name, latest[name]["notice_version"], at, user_id, note,
+                        latest[name]["level"], latest[name]["size"],
+                    ),
                 )
         return withdrawn
 

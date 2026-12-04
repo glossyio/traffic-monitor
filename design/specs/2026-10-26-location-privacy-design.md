@@ -154,6 +154,8 @@ The project wants operators to be able to share data, with the maintainer, with 
 
 All location data leaves through one gate in the upload flow. It applies to every place a location leaves: deployment telemetry, per-sensor and top-level attributes, and `config_tm`. **(design call)**
 
+> **Changed 2026-12-01, before any release:** the separate exact-location checkbox became one choice of three for what the server receives, the same three as the download's: no location, an approximate location (an area of one of five sizes that holds the device), or the exact location. No location empties each deployment row's `lat`, `lon`, and `location_precision` and sends nothing beside them. An approximate location sends an area (`approximate_location`: the place's id, a centre, and a radius), with the rows as stored for the four finer sizes and emptied for the widest. The exact location sends the point as the checkbox did, over HTTPS only, besides the rows as stored. A device with no choice recorded still sends the rows as stored, which reads as an approximate location at the database's own size. The exact location is never the default and never arrives already selected. "The map opt-in doesn't require the exact-location opt-in" below is left for the pull request that decides how a place shows on the public map.
+
 | Consent | Sent to the maintainer's server |
 |---|---|
 | None (the default) | Nothing |
@@ -187,6 +189,7 @@ All location data leaves through one gate in the upload flow. It applies to ever
 
 - A step in first run, after the EULA, plus a Sharing page for changing the choices later.
 - One checkbox per consent: share data, exact location, and public map.
+  - *Changed 2026-12-01:* the location is one choice with three levels (no location, an approximate area, or the exact location), shown as the download's control is, and recorded as one consent with its level. Share data and the public map stay boxes.
   - Each is off by default, worded plainly, and shows an example of exactly what would be sent.
   - Each can be withdrawn on the same page.
 - Recorded the way the EULA is: a versioned notice file, with the version, time, and user stored in `state.sqlite`.

@@ -58,6 +58,7 @@ const PLANNED: SurveyOut = {
   deployment_count: 0,
   imported: false,
   pictures: 0,
+  areas: [],
 }
 
 const FEW_WARNING =
