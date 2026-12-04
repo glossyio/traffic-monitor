@@ -1199,6 +1199,25 @@ describe('the Location page', () => {
       expect(wrapper.text()).not.toContain('Not used yet.')
     })
 
+    it('a save refused as finer than the server receives loads again, and the open dialog greys the new sizes', async () => {
+      const coarser: PlacesState = { ...MAP_NAMED, public_map: { ...MAP_NAMED.public_map, limit: { display: 'area', size: 8 } } }
+      let reads = 0
+      const api = signedIn(ADMIN, {
+        [SURVEYS]: () => json(200, (reads += 1) === 1 ? MAP_NAMED : coarser),
+        [SET_MAP]: apiError(422, 'validation', "A place can't show more exactly than the server receives."),
+        ...noDetails,
+      })
+      const { wrapper } = await mountApp('/location')
+      await expand(wrapper, 'Front of the school')
+      await click(wrapper, 'Public map')
+      const size4 = () => document.querySelector<HTMLButtonElement>('.v-overlay-container [data-size="4"]')!
+      expect(size4().disabled).toBe(false)
+      await clickInDialog('Save')
+      expect(dialogText()).toContain("A place can't show more exactly than the server receives.")
+      expect(api.sent.filter((r) => r.method === 'GET' && r.path === '/api/v1/surveys')).toHaveLength(2)
+      expect(size4().disabled).toBe(true)
+    })
+
     it('a save refused as map_off closes the dialog, shows the message on the place, and loads again', async () => {
       const api = signedIn(ADMIN, {
         [SURVEYS]: MAP_NAMED,

@@ -1095,8 +1095,9 @@ importing places open dialogs from this page, so they move nothing on it.
   place changing between an area and its street block is asked first in a ConfirmDialog ("Change how it shows?",
   "Change it"); a size change, turning a place off, and showing a place the list leaves out ask nothing. Vuetify
   returns no focus from a dialog opened without an activator, so the dialog puts it back on Save when the question
-  closes. A refusal shows the API's message in the dialog, and any 409 or server failure also asks the page to load
-  again; a 409 `map_off` closes the dialog, because the map is off, and the page shows the message beside the place
+  closes. A refusal shows the API's message in the dialog, and any 409, a 422 (a choice finer than the server
+  receives, which means the server's choice changed elsewhere), or a server failure also asks the page to load again,
+  so the open dialog greys what the new limit takes away; a 409 `map_off` closes the dialog, because the map is off, and the page shows the message beside the place
   (the dialog's `refused` event). A saved choice loads the page's places again, as a time zone does: the save's answer carries no usage
   facts, and the other places' starts and the map's counts follow the change. No
   button or line shows for a planned place (its choice is made when it is deployed) or while the map is off.
