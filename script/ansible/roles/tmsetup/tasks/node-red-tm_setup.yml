@@ -52,6 +52,7 @@
   become: true
   loop:
     - node-red-tm/schema/tmdb_migrate.py
+    - node-red-tm/schema/tmdb_device_id.py
     - node-red-tm/schema/migrations/
   ansible.builtin.copy:
     dest: '{{ tmsetup_codedir }}/{{ item }}'

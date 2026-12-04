@@ -732,6 +732,14 @@ def test_node_red_env_refreshes_tm_version_on_every_run():
     assert "tmsetup_tm_version" in load_role_yaml("vars/main.yml")
 
 
+def test_the_installer_copies_the_device_id_step():
+    tasks = load_role_yaml("tasks/node-red-tm_setup.yml")
+    (copy,) = [task for task in tasks
+               if task["name"] == "TMSetup - Node-RED-TM Setup - Copy tmdb schema runner and migrations"]
+    assert "node-red-tm/schema/tmdb_device_id.py" in copy["loop"]
+    assert copy["notify"] == "Restart node-red-tm.service"
+
+
 def test_node_red_env_gets_the_device_id_on_every_run():
     """The flows write TM_DEVICE_ID on each new deployment row, and an existing node-red-tm.env isn't rewritten
     without -f, so the line is set on every run, as TM_VERSION is. The id isn't a secret, so the task logs."""

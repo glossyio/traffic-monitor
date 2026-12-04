@@ -45,6 +45,11 @@ ExecStartPre=-/usr/sbin/runuser -u {{ tmsetup_codeowner }} -- /usr/bin/timeout 6
 # and inbound_side) while no flow runs. It runs at every start, not once in the installer's pass, which runs while the
 # old Node-RED is up, so a config.yml put back from an old backup is converted too. The "-" starts Node-RED anyway.
 ExecStartPre=-/usr/sbin/runuser -u {{ tmsetup_codeowner }} -- /usr/bin/timeout 60 /usr/local/bin/tm-control migrate --node-red-street {{ tmsetup_codedir }}/node-red-tm/config/config.yml
+# Put the device id in place of the Raspberry Pi's serial number in deployment rows written before the id existed,
+# while no flow runs. It runs at every start, not once in the installer's pass, so a database put back from an older
+# backup is converted too; after the first time it finds no row. It reads two lines of node-red-tm.env and prints a
+# count, never a value. The "-" starts Node-RED anyway.
+ExecStartPre=-/usr/sbin/runuser -u {{ tmsetup_codeowner }} -- /usr/bin/timeout 30 /usr/bin/python3 {{ tmsetup_codedir }}/node-red-tm/schema/tmdb_device_id.py --db {{ tmsetup_codedir }}/node-red-tm/db/tmdb.sqlite --env {{ tmsetup_codedir }}/node-red-tm/node-red-tm.env
 # Backing up and migrating a large database can take minutes.
 TimeoutStartSec=30min
 
