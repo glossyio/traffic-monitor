@@ -2699,6 +2699,10 @@ export interface components {
             reloaded: boolean | null;
             /** Radar Answered */
             radar_answered: boolean | null;
+            /** Writes */
+            writes: components["schemas"]["Write"][];
+            /** Would Write */
+            would_write: boolean;
         };
         /** MountingState */
         MountingState: {
@@ -2706,8 +2710,14 @@ export interface components {
             sensors: components["schemas"]["SensorMounting"][];
             /** Mounts */
             mounts: components["schemas"]["Mount"][];
+            /** Streets */
+            streets: components["schemas"]["Street"][];
             /** Nodered */
             nodered: boolean;
+            /** Writes */
+            writes: components["schemas"]["Write"][];
+            /** Would Write */
+            would_write: boolean;
         };
         /** Nearby */
         Nearby: {
@@ -3496,6 +3506,30 @@ export interface components {
             /** Reason */
             reason: string | null;
         };
+        /** Street */
+        Street: {
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+            /** Note */
+            note: string;
+            /** Lane Distance M */
+            lane_distance_m: number;
+            /** Lane Width M */
+            lane_width_m: number;
+            /** Lanes Inbound */
+            lanes_inbound: number;
+            /** Lanes Outbound */
+            lanes_outbound: number;
+            /** Turn Lane */
+            turn_lane: boolean;
+            /**
+             * Shared Lane
+             * @default false
+             */
+            shared_lane: boolean;
+        };
         /** SurveyIn */
         SurveyIn: {
             /** Description */
@@ -3787,6 +3821,18 @@ export interface components {
             /** Scanned Seconds Ago */
             scanned_seconds_ago: number | null;
             join: components["schemas"]["JoinState"] | null;
+        };
+        /**
+         * Write
+         * @description A sensor a save writes, and the fields whose values it changes from the ones the page was given.
+         */
+        Write: {
+            /** Sensor Type */
+            sensor_type: string;
+            /** Sensor Name */
+            sensor_name: string;
+            /** Fields */
+            fields: string[];
         };
         /** ZoneFacts */
         ZoneFacts: {

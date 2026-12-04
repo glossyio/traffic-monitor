@@ -18,6 +18,7 @@ export type Lane = components['schemas']['Lane']
 export type Direction = components['schemas']['Direction']
 export type Correction = components['schemas']['Correction']
 export type RadarInForce = components['schemas']['RadarInForce']
+export type Street = components['schemas']['Street']
 
 export const IN_USE: SurveyOut = {
   id: 'a1b2c3d4-si',
@@ -65,6 +66,43 @@ export const MOUNTS = [
   { key: 'tripod', title: 'Tripod beside the road', height_m: 2.13, pitch_deg: 15, road_angle_deg: 45, intersection: false },
   { key: 'pole', title: 'Pole or sign post', height_m: 3.66, pitch_deg: 15, road_angle_deg: 30, intersection: false },
   { key: 'window', title: 'Upstairs window over an intersection', height_m: 4.88, pitch_deg: 15, road_angle_deg: null, intersection: true },
+]
+
+// The API's three example streets, as the spec's table has them
+export const STREETS: Street[] = [
+  {
+    key: 'neighbourhood',
+    title: 'Neighbourhood street',
+    note: 'No centre line: one shared lane, parking on both sides',
+    lane_distance_m: 6.1,
+    lane_width_m: 3.05,
+    lanes_inbound: 1,
+    lanes_outbound: 1,
+    turn_lane: false,
+    shared_lane: true,
+  },
+  {
+    key: 'business',
+    title: 'Business street',
+    note: 'One lane each way, parking on both sides',
+    lane_distance_m: 6.1,
+    lane_width_m: 3.35,
+    lanes_inbound: 1,
+    lanes_outbound: 1,
+    turn_lane: false,
+    shared_lane: false,
+  },
+  {
+    key: 'arterial',
+    title: 'Arterial',
+    note: 'Two lanes each way and a turning lane, no parking',
+    lane_distance_m: 3.66,
+    lane_width_m: 3.66,
+    lanes_inbound: 2,
+    lanes_outbound: 2,
+    turn_lane: true,
+    shared_lane: false,
+  },
 ]
 
 // A camera on a pole, 12 ft up, tilted 15°, facing NE (40°)
@@ -129,7 +167,7 @@ export const NO_AIM = {
 }
 
 export function mounting(sensors: SensorMounting[], changes: Partial<MountingState> = {}): MountingState {
-  return { sensors, mounts: MOUNTS, nodered: true, ...changes }
+  return { sensors, mounts: MOUNTS, streets: [], nodered: true, writes: [], would_write: false, ...changes }
 }
 
 // A dry run's or a save's answer
@@ -143,8 +181,20 @@ export function out(sensors: SensorMounting[], changes: Partial<MountingOut> = {
     new_deployments: [],
     reloaded: null,
     radar_answered: null,
+    writes: [],
+    would_write: false,
     ...changes,
   }
+}
+
+// The part of an answer that says a save writes these fields, by sensor as "type/name":
+// writing({ 'cameras/picam_h265': ['height_m'] })
+export function writing(fields: Record<string, string[]>): Pick<MountingOut, 'writes' | 'would_write'> {
+  const writes = Object.entries(fields).map(([sensor, names]) => {
+    const [sensor_type, sensor_name] = sensor.split('/')
+    return { sensor_type, sensor_name, fields: names }
+  })
+  return { writes, would_write: writes.length > 0 }
 }
 
 // Answers PUT with `dry` for a dry run and `save` for a save

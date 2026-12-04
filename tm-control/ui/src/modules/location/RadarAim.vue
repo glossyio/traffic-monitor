@@ -9,7 +9,7 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
 import type { components } from '../../api/schema'
-import { both, type Unit } from './lengths'
+import { both, shown, type Unit } from './lengths'
 import DirectionsTable from './DirectionsTable.vue'
 import FieldHelp from './FieldHelp.vue'
 import FoldRow from './FoldRow.vue'
@@ -36,8 +36,10 @@ import {
 } from './radarAim'
 import RoadTopView from './RoadTopView.vue'
 import { cosineTitle, reportTitle, ROW_OF_FIELD, streetTitle, type RowName, type RowsOpen } from './rows'
+import StreetExamples from './StreetExamples.vue'
 
 type SensorMounting = components['schemas']['SensorMounting']
+type Street = components['schemas']['Street']
 
 const props = defineProps<{
   form: AimForm
@@ -48,6 +50,7 @@ const props = defineProps<{
   working: boolean // a dry run is waiting or on its way
   loads: number // counts the page's loads, which mark nothing as changed
   rows: RowsOpen // which of the rows that fold are open
+  streets: Street[] // the API's example streets, none from an older API
   messages: (field: string) => string[] // the API's sentence for a refused field
 }>()
 
@@ -127,6 +130,18 @@ function toNote(id: string) {
   const note = document.getElementById(id)
   note?.scrollIntoView?.({ block: 'center' })
   note?.focus()
+}
+
+// An example street fills the street's fields once, as if typed: the two lengths as the text the field shows for them
+// (the page turns the text into metres as it does for typed text), the counts, the turning lane, and, for the street
+// of one shared lane, the side. The other streets leave the side as it is.
+function useStreet(street: Street) {
+  emit('text', 'laneDistance', shown(street.lane_distance_m, props.unit))
+  emit('text', 'laneWidth', shown(street.lane_width_m, props.unit))
+  emit('choose', 'lanesInbound', street.lanes_inbound)
+  emit('choose', 'lanesOutbound', street.lanes_outbound)
+  emit('choose', 'turnLane', street.turn_lane)
+  if (street.shared_lane) emit('choose', 'inboundSide', null)
 }
 
 function chooseSide(value: unknown) {
@@ -234,6 +249,7 @@ function errors(field: { bad: boolean }, name: string): string[] {
         <p class="text-body-2 text-secondary mb-4">
           You can leave these out. They make the correction a little more exact and add the drawing.
         </p>
+        <StreetExamples :streets="streets" :disabled="disabled" class="mb-4" @choose="useStreet" />
         <FieldHelp label="Distance to the nearest traffic lane" :help-id="distanceHelpId">
           <v-text-field
             :model-value="form.laneDistance.text"
@@ -253,7 +269,8 @@ function errors(field: { bad: boolean }, name: string): string[] {
             @update:model-value="(text: string) => emit('text', 'laneDistance', text)"
           />
           <template #help>
-            Straight across, from the unit to the near edge of the first lane that carries traffic.
+            Straight across, from the unit to the near edge of the first lane that carries traffic. A sidewalk, a strip of
+            grass, and a parking lane in between are part of it.
           </template>
         </FieldHelp>
         <v-text-field

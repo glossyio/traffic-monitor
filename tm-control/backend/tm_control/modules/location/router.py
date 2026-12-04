@@ -68,13 +68,17 @@ from tm_control.modules.location.mounting import (
     MOUNTS,
     RADAR_FIELDS,
     STREET_FIELDS,
+    STREETS,
     TICKS,
     Change,
     Mount,
     Mounting,
     MountingError,
     SensorKey,
+    Street,
+    Write,
     answered_differs,
+    changed_fields,
     checked,
     kept_pair,
     pairs_apart,
@@ -308,7 +312,10 @@ class SensorMounting(Mounting):
 class MountingState(BaseModel):
     sensors: list[SensorMounting]  # cameras, each followed by its radar; then other radars; then the rest
     mounts: list[Mount]
+    streets: list[Street]  # the example streets a radar's street fields can start from
     nodered: bool  # whether Node-RED answered
+    writes: list[Write]  # what a save of the form as loaded (every sensor sent back as answered) would write
+    would_write: bool  # writes isn't empty
 
 
 class SensorMountingIn(Mounting):
@@ -333,6 +340,8 @@ class MountingOut(BaseModel):
     new_deployments: list[SensorKey]
     reloaded: bool | None  # after a save that starts deployments: whether Node-RED was seen to
     radar_answered: bool | None  # after a save that changed a radar's angles: whether each radar confirmed them
+    writes: list[Write]  # each sensor the save would write (after a save: wrote) and the fields it changes; see _writes
+    would_write: bool  # writes isn't empty
 
 
 class ImportIn(BaseModel):
@@ -1532,6 +1541,66 @@ def _untick(item: Mounting) -> Mounting:
     return item.model_copy(update={"intersection": None})
 
 
+def _written(
+    new: list[Mounting], before: dict, kept: dict, waiting: dict, named: set, ticked: set, radar_of: dict,
+    radars: _Radars,
+) -> tuple[list[Mounting], set[tuple[str, str]]]:
+    """The sensors a save of `new` (as _requested leaves the body, with the cameras it `ticked`) writes, in its order,
+    and the cameras among them written for their radar's tick alone, whose stored values still wait (see
+    save_mounting). `before` is each sensor as config.yml has it, `kept` and `waiting` are _stored's, `named` is the
+    sensors the body names, and `radar_of` is NodeRedConfig.camera_radars."""
+    written: list[Mounting] = []
+    tick_only: set[tuple[str, str]] = set()  # cameras written for their radar's tick alone, whose rows still wait
+    for each in new:
+        key = _key(each)
+        tick_changes = each.intersection != before[key].intersection
+        if key in waiting and key in radar_of:
+            # its tick is its radar's, so it is written for values of its own only when the save would write it
+            # with the tick set aside, whether or not the tick changes in this save (a waiting row has a store row)
+            sent, in_file, in_store = _untick(each), _untick(before[key]), _untick(kept[key])
+            if key in named and _to_write(sent, in_file, in_store, radars):
+                written.append(each)
+            elif tick_changes:  # the store takes the tick alone, and the rest still waits
+                written.append(each)
+                tick_only.add(key)
+        elif key in named and _to_write(each, before[key], kept.get(key), radars):
+            written.append(each)
+        elif key in ticked and tick_changes:  # a camera the body leaves out is written only for its radar's tick
+            written.append(each)
+    return written, tick_only
+
+
+def _writes(written: list[Mounting], before: dict, radars: _Radars) -> list[Write]:
+    """What the answer says of each sensor in `written`: the fields whose values it changes from config.yml's
+    (`before`, the values the page was given), and for a radar each of its two angles that the pair it writes moves by
+    more than ANGLE_APART_DEG from the file's (mounting.changed_fields). A sensor's `fields` can be empty and its block
+    still rewritten: a typed angle that moves 0.05 degrees or less, a tick copied from one block to another."""
+    found = []
+    for each in written:
+        pairs = (radars.file(each.sensor_name), radars.pair(each)) if each.sensor_type == "radars" else (None, None)
+        fields = changed_fields(before[_key(each)], each, *pairs)
+        found.append(Write(sensor_type=each.sensor_type, sensor_name=each.sensor_name, fields=fields))
+    return found
+
+
+def _form_writes(
+    sensors: list[SensorMounting], found: list[Mounting], kept: dict, waiting: dict, cameras: dict, radar_of: dict,
+    radars: _Radars,
+) -> list[Write]:
+    """What a save of the form as loaded would write: every sensor of the answer (`sensors`, as _described gives
+    `found`) sent back with the values the answer shows, which is what a dry run of that body answers. Nothing when
+    such a save would be refused (422), as for an air-quality monitor whose block in config.yml has a height typed by
+    hand: a refused save writes nothing."""
+    form = [SensorMountingIn(**each.model_dump(include=set(SensorMountingIn.model_fields))) for each in sensors]
+    try:
+        new, ticked = _requested(form, found, cameras, radar_of)
+    except ApiError:
+        return []
+    before = {_key(each): each for each in found}
+    written, _ = _written(new, before, kept, waiting, {_key(each) for each in form}, ticked, radar_of, radars)
+    return _writes(written, before, radars)
+
+
 def _value_text(value) -> str:
     return "none" if value is None else str(value)
 
@@ -1583,13 +1652,14 @@ def place_mounting(survey_id: str, request: Request, admin: User = Depends(requi
     try:
         open_rows = _open_rows(_deployments(app_state.nodered.deployments(place.id)))
         recorded = app_state.nodered.recorded(place.id)
+        nodered = True
     except NodeRedError:
-        return MountingState(
-            sensors=_described(found, cameras, served, {}, {}, waiting, radars), mounts=list(MOUNTS), nodered=False
-        )
+        open_rows, recorded, nodered = {}, {}, False
+    sensors = _described(found, cameras, served, open_rows, recorded, waiting, radars)
+    writes = _form_writes(sensors, found, kept, waiting, cameras, served, radars)
     return MountingState(
-        sensors=_described(found, cameras, served, open_rows, recorded, waiting, radars), mounts=list(MOUNTS),
-        nodered=True,
+        sensors=sensors, mounts=list(MOUNTS), streets=list(STREETS), nodered=nodered, writes=writes,
+        would_write=bool(writes),
     )
 
 
@@ -1654,24 +1724,9 @@ def save_mounting(survey_id: str, body: MountingIn, request: Request, admin: Use
         }
         before = {_key(each): each for each in old}
         named = {_key(item) for item in body.sensors}
-        written: list[Mounting] = []
-        tick_only: set[tuple[str, str]] = set()  # cameras written for their radar's tick alone, whose rows still wait
-        for each in new:
-            key = _key(each)
-            tick_changes = each.intersection != before[key].intersection
-            if key in waiting and key in radar_of:
-                # its tick is its radar's, so it is written for values of its own only when the save would write it
-                # with the tick set aside, whether or not the tick changes in this save (a waiting row has a store row)
-                sent, in_file, in_store = _untick(each), _untick(before[key]), _untick(kept[key])
-                if key in named and _to_write(sent, in_file, in_store, radars):
-                    written.append(each)
-                elif tick_changes:  # the store takes the tick alone, and the rest still waits
-                    written.append(each)
-                    tick_only.add(key)
-            elif key in named and _to_write(each, before[key], kept.get(key), radars):
-                written.append(each)
-            elif key in ticked and tick_changes:  # a camera the body leaves out is written only for its radar's tick
-                written.append(each)
+        written, tick_only = _written(new, before, kept, waiting, named, ticked, radar_of, radars)
+        write_list = _writes(written, before, radars)  # what the save writes, as the dry run says it
+        answer.update(writes=write_list, would_write=bool(write_list))
         pairs = {each.sensor_name: radars.pair(each) for each in written if each.sensor_type == "radars"}
         radars.shown = {**files, **pairs}  # the keys as the save leaves them
         if body.dry_run:

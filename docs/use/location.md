@@ -112,7 +112,7 @@ A move usually also needs the camera's zones adjusted; see [First-time setup](..
 
 The **Mounting** page records how each sensor is mounted at the place in use. Open it from the **Mounting** button in the place in use's panel in the list, from the **Mounting** link on a running deployment, from the button the deploy leaves, or from the card at the top while the place has [values from last time](#a-place-used-before) to confirm. Only the administrator sees it. It works on the unit's own [hotspot](wifi-hotspot.md), because it needs no internet.
 
-![The Mounting page on a phone: the units and the usual mount row, a section for the camera with its heading row, height, tilt, distance, and side view, a radar that takes its camera's values, and the question "Did the unit move or turn?" above Save](../assets/images/location-mounting.png){ width="300" }
+![The Mounting page on a phone: the units and the usual mount row, a section for the camera with its heading row, height, tilt, distance, and side view, a radar that takes its camera's values, and at the end the question "Did the unit move or turn?" with its answer, the list of what the save writes ("correct the running deployment's record" for the camera and for the radar, "update this unit's settings."), and Save](../assets/images/location-mounting.png){ width="300" }
 
 The page says in one sentence what it is for: "How the unit is mounted at this place." The numbers are stored with each deployment and help place the recorded paths on a street plan. Under the title are the **Units**, **Feet** or **Metres**, and the **Usual mount** row. Then comes a section for each sensor, with a camera first and its radar under it. A radar's section also records how the radar is aimed at the road, which the page uses to [correct the radar's speeds](#aim-the-radar). If Node-RED doesn't answer, the page warns that changes can't be saved, and **Save** stays off.
 
@@ -175,7 +175,7 @@ A radar's [aim](#aim-the-radar), the next part, is always its own. Its section s
 
 A radar measures a vehicle's speed along its beam. A vehicle that crosses the beam at an angle is really going faster than the radar reads, by the cosine of that angle. The radar corrects for it when it is told the angle, one for traffic coming toward the unit, which it calls *inbound*, and one for traffic going away from it, which it calls *outbound*. In the radar's section, you say how the radar is aimed at the road. The page works out the two angles, and sends them to the radar when you save.
 
-![A radar's section of the Mounting page on a phone: the angle into the road at 20°, the street opened with one lane each way, the road from above with the beam and a heavier line along each lane, the table of the two directions, and the rows for the street, the intersection, the speed correction, and what the radar reports](../assets/images/location-mounting-radar.png){ width="300" }
+![A radar's section of the Mounting page on a phone: the angle into the road at 20°, the street opened with its button to start from an example street and one lane each way, the road from above with the beam and a heavier line along each lane, the table of the two directions, and the rows for the street, the intersection, the speed correction, and what the radar reports](../assets/images/location-mounting-radar.png){ width="300" }
 
 #### The angle into the road
 
@@ -187,18 +187,32 @@ The page works the numbers out again after each change, a moment after you stop 
 
 #### The street
 
-**The street** is a row below the table, folded until you open it. Its title says what it holds: **Not filled in**, or the lanes, such as "1 lane each way" or "2 lanes each way and a turning lane". Open it for the facts about the road. You can leave them out: "You can leave these out. They make the correction a little more exact and add the drawing." While the row is folded, it shows the warning mark when a value in it can't be read or was refused, and, once the page has an angle and part of the street, when the street lacks a distance, a width, or a lane. **Use these values** from [a place used before](#a-place-used-before) opens the row when it fills in any of the street's facts. The help button of **Distance to the nearest traffic lane** says what to measure, as the table does.
+**The street** is a row below the table, folded until you open it. Its title says what it holds: **Not filled in**, or the lanes, such as "1 lane each way" or "2 lanes each way and a turning lane". Open it for the facts about the road. You can leave them out: "You can leave these out. They make the correction a little more exact and add the drawing." Under that, **Start from an example street** opens a [menu of three example streets](#start-from-an-example-street). While the row is folded, it shows the warning mark when a value in it can't be read or was refused, and, once the page has an angle and part of the street, when the street lacks a distance, a width, or a lane. **Use these values** from [a place used before](#a-place-used-before) opens the row when it fills in any of the street's facts. The help button of **Distance to the nearest traffic lane** says what to measure, as the table does.
 
 | Field | What to enter |
 |---|---|
-| **Distance to the nearest traffic lane** | Straight across, from the unit to the near edge of the first lane that carries traffic. |
+| **Distance to the nearest traffic lane** | Straight across, from the unit to the near edge of the first lane that carries traffic. A sidewalk, a strip of grass, and a parking lane in between are part of it. |
 | **Width of one lane** | One lane's width. |
 | **Inbound lanes (coming toward the unit)** | 0 to 3. |
 | **Outbound lanes (going away from it)** | 0 to 3. |
 | **A turning lane in the middle** | Tick it when a turning lane sits between the two directions. |
 | **Inbound traffic is on** | **the near side** or **the far side**: which side of the road inbound traffic uses, as seen from the unit. **Don't know, or one shared lane (both directions use one angle, the angle into the road)**, chosen until you pick a side, takes a side back out. For a road with one lane that both directions share, enter one lane each way and choose it. |
 
-With an angle and part of the street, the page says what is missing, such as "The street isn't drawn yet: it needs the width of one lane." Until the street is complete, both directions are corrected by the angle into the road alone. The [limits of each value](../configuration/node-red-config.md#how-a-sensor-is-mounted) are in the settings reference.
+With an angle and part of the street, the page says what is missing, such as "The street isn't drawn yet: it needs the width of one lane." Until the street is complete, both directions are corrected by the angle into the road alone. When the only thing missing is the side, because the road has one shared lane or you don't know the side, the page doesn't call that missing. It says "With one shared lane, or the side not known, the street isn't drawn and both directions are corrected by the angle into the road." The [limits of each value](../configuration/node-red-config.md#how-a-sensor-is-mounted) are in the settings reference.
+
+#### Start from an example street
+
+Measuring a street takes a tape and some time, and the numbers of one street are often close to another's. **Start from an example street**, at the top of the street's row, opens a menu of three. Each has a name and a note under it. Choose one and the page fills in the distance, the lane width, the two lane counts, and the turning lane, in your unit. Then change every number you measured.
+
+| Example | Distance to the nearest lane | Width of one lane | Lanes | Turning lane |
+|---|---|---|---|---|
+| **Neighbourhood street**: no centre line, one shared lane, parking on both sides | 20 ft (6.10 m) | 10 ft (3.05 m) | 1 each way | No |
+| **Business street**: one lane each way, parking on both sides | 20 ft (6.10 m) | 11 ft (3.35 m) | 1 each way | No |
+| **Arterial**: two lanes each way and a turning lane, no parking | 12 ft (3.66 m) | 12 ft (3.66 m) | 2 each way | Yes |
+
+These are examples. Their numbers are common on North American streets, and they are not the measurements of any street, so the page fills the fields and nothing else: it doesn't record which example you chose, and it doesn't mark the numbers as examples. From then on they are your own, and nothing keeps you from leaving one that is wrong. Correct each to what you measured. The distance takes in everything between the unit and the first lane that carries traffic, such as a sidewalk, a strip of grass, or a parking lane, which is why the examples with parking are 20 ft and not 10 ft.
+
+The neighbourhood street has one lane that both directions share, so it also sets **Inbound traffic is on** to **Don't know, or one shared lane**. The page then corrects both directions by the angle into the road alone, and says so, as described above. The other two examples leave the side as it was. Nothing is saved until you [save](#what-saving-does).
 
 #### The road from above
 
@@ -233,13 +247,15 @@ The page may add notes:
 
 **Speed correction** is a row. Its title says "Worked out from the angle", or "Typed:" and the two angles you typed, and the row starts open while the angles are typed, and opens when you choose to type them. In it, **Worked out from the angle** is the default. Choose **I'll type the angles** to enter your own, in **Inbound angle** and **Outbound angle**. Use it when you know the angles better than the page does, or for a radar whose angles were set by hand before. The fields start from the pair the page worked out, so choosing it changes no number. The table then keeps its rows about the beam, drops **Raises speeds**, and its first row, **Angle, if worked out**, shows what the worked-out angles would be, such as 20.7° inbound and 20.4° outbound. The line about each lane and the sentence after it go. While the angles are typed, the page says "What the typed angles do to speeds is shown just above Save." Go back to **Worked out from the angle** and the page works the pair out again. A typed angle the page can't read, or the page refuses, shows the warning mark on the row while it is folded.
 
-#### What saving does
+#### What saving does to the speeds
 
-Above **Save**, the page says what saving will do to each radar's speeds, from the radar's name:
+The [list above **Save**](#what-saving-does) has a line for each radar whose angles the save writes, such as:
 
-> TM_RADAR_SERIAL_PORT_00: Saving raises inbound speeds by 6.9% and outbound speeds by 6.7%, from now on.
+> send TM_RADAR_SERIAL_PORT_00 20.7° inbound and 20.4° outbound. Inbound speeds rise 6.9% and outbound speeds 6.7%, from now on.
 
-Nothing reaches the radar until you save. A unit whose angle was written into `config.yml` by hand, or whose angles were saved before the radar reported its model, shows the line when the page opens, with "The radar isn't set to the correction these values give." in front of it, so you see what saving will do before you change anything.
+The two angles are the ones the radar is sent. Each direction's speeds rise or fall by the percentage shown, by the sign of the change; a direction that doesn't change reads "Outbound speeds don't change.", and when neither changes, "Speeds change by less than 0.1%." The line is there only when the save changes the angles by more than 0.05°, the smallest difference the control app counts.
+
+Nothing reaches the radar until you save. A unit whose angle was written into `config.yml` by hand, or whose angles were saved before the radar reported its model, shows the line when the page opens, with "The radar isn't set to the correction these values give." after the angles, so you see what saving will do before you change anything.
 
 Speeds recorded before a save keep the correction the radar had when it measured them. The radar's own report of its angles is kept with the time, so you can tell which correction was in force; see the [setup history](../data-and-payloads/setup-history.md#setup_radar).
 
@@ -274,16 +290,47 @@ Changing a value that was already recorded raises a question, because a change c
 * A value that was set is changed or cleared: the heading, the height, the one of tilt and distance that you measured, or a radar's angle into the road. Filling in an empty value doesn't count. The street's facts, the intersection box, and typed angles never count. The name of a usual mount never counts, but the height and tilt a usual mount fills in do when they replace values that were set, so switching from one mount to another after traffic was recorded can raise the question. The tilt or distance the page worked out is never a change of its own.
 * The running deployment has recorded traffic, or Node-RED couldn't say. Before it has recorded anything, a change corrects it.
 
-The question lists only the changes that count, such as "picam_h265: heading 40° to 62°" or "TM_RADAR_SERIAL_PORT_00: angle into the road 20° to 35°", and offers two answers:
+The question itself is only the two answers. The list above **Save** names the changes it asks about, such as "heading 40° to 62°" or "angle into the road 20° to 35°", and what each answer does to them:
 
-* **No, it is where it was. I measured it better.** The running deployment's record is corrected in place. The page says: "The record of the running deployment is corrected."
-* **Yes, it was moved or turned.** A new deployment starts now for each sensor with a change that counts. The page says: "A new deployment starts now for" those sensors, and "Traffic already recorded keeps the old values."
+* **No, it is where it was. I measured it better.** The running deployment's record is corrected in place. The [list above **Save**](#what-saving-does) says: "correct the running deployment's record for picam_h265: heading 40° to 62°."
+* **Yes, it was moved or turned.** A new deployment starts now for each sensor with a change that counts. The list says: "start a new deployment for picam_h265: heading 40° to 62°. Traffic already recorded keeps the old values."
 
 The page chooses one for you from the size of the change. It chooses the second when the heading turned by 20 degrees or more (the smaller angle: 350° to 10° is 20°), the height changed by 0.3 m (about a foot) or more, the tilt by 5 degrees or more, or the angle into the road by 10 degrees or more. It chooses the first for anything smaller. Change the answer if you know better. The page asks again, and chooses afresh, whenever the changes that count are no longer the ones you answered for. A change that isn't asked about, such as filling in a value for the first time, corrects the running deployment.
 
+### What saving does
+
+Between the question and **Save**, the page lists what this save will write, so you read it before you press anything. It starts "Saving will" and has a line for each thing the save does. The page builds the list from the control app's answer after each change, as it does the question, and a line that is new or has changed since the answer before is highlighted for a moment.
+
+![The end of the Mounting page on a phone: the question "Did the unit move or turn?" with "Yes, it was moved or turned." chosen, then "Saving will" and two lines that each start a new deployment, heading 40° to 62°, one for the camera and one for the radar, then "update this unit's settings.", the row "Show the names", and the Save and Cancel buttons](../assets/images/location-mounting-save.png){ width="300" }
+
+The lines come in this order for each sensor, a camera first and its radar after it:
+
+* **A new deployment:** "start a new deployment for picam_h265: heading 40° to 62°. Traffic already recorded keeps the old values." It shows when you answered "Yes, it was moved or turned." and the sensor has a change that counts.
+* **A correction:** "correct the running deployment's record for picam_h265: height 12.0 ft to 13.0 ft." It shows when the sensor has a running deployment and the save doesn't start a new one.
+* **A save with no deployment:** "save for picam_h265: height 12.0 ft to 13.0 ft. It has no running deployment; one starts with the saved values when Node-RED loads the settings."
+
+After "for" and the sensor's name, the line says what changes: each value that changes, with the old and the new in the unit you chose (the heading, the tilt, the height, the distance, the usual mount, and a radar's angle into the road, with "not set" for an empty one), then "the street's facts" when the street changes, then "the intersection box" when the box changes. A camera that a radar serves has no box line of its own, because its box is set from the radar's.
+
+* **A radar's angles:** the line [described above](#what-saving-does-to-the-speeds), "send TM_RADAR_SERIAL_PORT_00 20.7° inbound and 20.4° outbound.", with what the angles do to the speeds.
+* **A camera's tick:** "set the same tick on picam_h265, which this radar serves." It follows its radar's lines.
+* **The settings:** "update this unit's settings." It is always the last line, because the control app keeps its own copy of what you saved.
+
+A line shows only when the save writes what it names. A form where only the control app's copy is out of step with the unit's settings, for example after a hand edit of `config.yml`, has the last line alone.
+
+When there is nothing to write, the list is one line, "Nothing to save: these are the saved values.", and **Save** is off. The page doesn't compare anything to decide this. The control app answers whether a save would write something, for the form exactly as you see it, and **Save** follows that answer. So a form you haven't touched can still be saved, when what it would write isn't what the unit has now. While the page waits for the control app's answer after a change, the list stays as it was. It goes when the check fails or a field holds text the page can't read, because the last answer is then for another form.
+
+While Node-RED doesn't answer there is no list. The page says so at the top, "Node-RED didn't answer, so changes can't be saved now.", and **Save** is off.
+
+Under the lines, **Show the names** is a row that folds, closed each time the page loads. Open it for the exact files and tables a save reaches:
+
+* "Settings file: config.yml, under each sensor:" and the keys the save writes, such as `height_m` and `view_distance_m`. When the tilt is the measured value, a new height also works the distance out again, so the distance is written with the height. A radar's two angles are the keys `cosine_inbound_deg` and `cosine_outbound_deg`.
+* "Database: tmdb.sqlite, the deployment table", when a line changes a deployment's record, and "setup_radar once the radar answers" when a radar's angles are sent, because the radar's answer is recorded there.
+* "The control app's own copy: state.sqlite, survey_sensors", always. This is what lets the page offer your values again when the unit comes back to this place.
+* With the upload on (the [Sharing page](sharing.md)): that the deployment's record goes to the server with these values, and that what the radar then reports, its two angles among it, goes to the server too. Nothing is sent when the upload is off.
+
 ### The result
 
-**Save** stays off until something differs from what the page loaded, the page has checked the form, and no field is refused. After a save the page says one of:
+**Save** is on only while the [list above it](#what-saving-does) has something to save, the page has checked the form, and no field is refused. After a save the page says one of:
 
 * "Saved."
 * "Saved. A new deployment started for" the sensors that got one.
@@ -294,7 +341,7 @@ The limits are a height above 0 and at most 100 m, a tilt from 0 to 90 degrees, 
 
 !!! info "What is stored"
 
-    The five values (heading, tilt, height, distance, and the usual mount's name) are stored with each deployment, in `config.yml` under the sensor, and, with **Share data**, sent with the deployment rows. A radar's angle into the road, its street, and the intersection box are stored and sent the same way, and so are the two angles the page works out, in `config.yml` under the radar. They hold no place's coordinates or name. See [How a sensor is mounted](../configuration/node-red-config.md#how-a-sensor-is-mounted).
+    The five values (heading, tilt, height, distance, and the usual mount's name) are stored with each deployment, in `config.yml` under the sensor, and, with **Share data**, sent with the deployment rows. A radar's angle into the road, its street, and the intersection box are stored and sent the same way, and so are the two angles the page works out, in `config.yml` under the radar. They hold no place's coordinates or name. The control app keeps its own copy of the values you saved, in its own database, which is how it can offer them again when the unit comes back to the place. The list above **Save** names each of these, and its **Show the names** row says which file or table holds them. See [How a sensor is mounted](../configuration/node-red-config.md#how-a-sensor-is-mounted).
 
 ## Correct a wrong location or heading
 

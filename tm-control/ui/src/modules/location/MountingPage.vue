@@ -2,10 +2,11 @@
   The Mounting page (/location/mounting), for admins only: how the unit is mounted at the place in use, one section per
   sensor (GET /surveys/{id}/mounting). After each change it waits, then sends the whole form as a dry run
   (PUT /surveys/{id}/mounting) and shows what the API worked out: the one of tilt and distance that wasn't measured,
-  what changed, and whether "Did the unit move or turn?" must be answered. Save sends the same form for real. A radar's
-  section also has its aim (RadarAim.vue), whose effect on speeds is said above Save. The page works out no mounting
-  value itself; the README's "The Mounting page" and "The radar's aim on the Mounting page" have the layout and the
-  reasons.
+  whether "Did the unit move or turn?" must be answered, and what a save would write, as a list above Save
+  (SaveList.vue). Save sends the same form for real, and is on only while the API says a save would write something. A
+  radar's section also has its aim (RadarAim.vue), whose effect on speeds is in the list. The page works out no
+  mounting value itself; the README's "The Mounting page" and "The radar's aim on the Mounting page" have the layout
+  and the reasons.
 -->
 <script setup lang="ts">
 import { mdiArrowLeft } from '@mdi/js'
@@ -19,7 +20,6 @@ import HeadingDial from './HeadingDial.vue'
 import { facingWords } from './heading'
 import { both, decimal, savedUnit, saveUnit, shown, typed, type Unit } from './lengths'
 import Marked from './Marked.vue'
-import MarkedLine from './MarkedLine.vue'
 import { useMarks, words } from './marks'
 import MountSideView from './MountSideView.vue'
 import RadarAim from './RadarAim.vue'
@@ -29,7 +29,6 @@ import {
   previousAfter,
   previousAngle,
   readBack,
-  saveLine,
   streetSet,
   TICK_LABEL,
   TICK_RECORDS,
@@ -42,6 +41,8 @@ import {
   type NumberField,
 } from './radarAim'
 import { mountWanted, opened, ROW_OF_FIELD, wanted, type RowName, type RowsOpen } from './rows'
+import SaveList from './SaveList.vue'
+import { names as keyNames, saveItems, type SaveInput } from './saveList'
 
 type PlacesState = components['schemas']['PlacesState']
 type SurveyOut = components['schemas']['SurveyOut']
@@ -62,15 +63,6 @@ const STAYED = 'No, it is where it was. I measured it better.'
 const MOVED = 'Yes, it was moved or turned.'
 
 const KINDS: Record<string, string> = { cameras: 'Camera', radars: 'Radar', airquality_monitors: 'Air-quality monitor' }
-
-const FIELD_WORDS: Record<string, string> = {
-  heading_deg: 'heading',
-  pitch_deg: 'tilt',
-  height_m: 'height',
-  view_distance_m: 'distance',
-  mount: 'usual mount',
-  road_angle_deg: 'angle into the road',
-}
 
 // A number field (NumberField, in radarAim.ts): the value the API gets (metres or degrees), the text shown, and whether
 // the text can't be read.
@@ -742,25 +734,12 @@ async function refused(error: unknown) {
   if (error instanceof ApiError && error.status === 409 && error.code !== 'answer_needed') await load()
 }
 
-const dirty = computed(() => bodyText.value !== loadedText.value)
-
-// Above Save: what saving does to each radar whose newest correction says its angles would change. A form as loaded
-// says first that the radar isn't set to these values' correction, since Save is on for it.
+// The radars whose newest correction says a save changes their angles: a save waits for them to answer
 const radarsChanging = computed(() =>
   sections.value.filter((section) => section.aim && shownValues(section)?.correction?.would_change === true),
 )
-const saveLines = computed(() =>
-  radarsChanging.value.map((section) =>
-    saveLine(section.sensor_name, shownValues(section)!.correction!, !dirty.value),
-  ),
-)
-// Each load is counted, so the lines it brings are marked as nothing changed; a line above Save that is new or
-// changed since the answer before is marked whole for a moment
+// Each load is counted, so the lines it brings are marked as nothing changed
 const loads = ref(0)
-const saveMarks = useMarks(
-  () => saveLines.value.map(words),
-  () => loads.value,
-)
 // A camera's own line to the Cameras page, one line a section (empty while unticked), marked for a moment when a tick brings it
 const zoneMarks = useMarks(
   () =>
@@ -772,11 +751,46 @@ const zoneMarks = useMarks(
   () => loads.value,
 )
 
+// What a save writes, from the newest answer, else from the state as loaded, which describes a save of the form as
+// loaded. The answer is for the form it was asked about (`answeredText`). An API from before `writes` and
+// `would_write` says neither, and then a save writes when the form differs from what was loaded, as before.
+const described = computed(() => answer.value ?? state.value)
+const answeredLoaded = computed(() => answeredText.value === loadedText.value)
+const wouldWrite = computed(() => described.value?.would_write ?? !answeredLoaded.value)
+
+const saveInput = computed<SaveInput | null>(() => {
+  if (!state.value || !described.value) return null
+  return {
+    loaded: state.value.sensors,
+    sensors: described.value.sensors,
+    changes: answer.value?.changes ?? [],
+    writes: described.value.writes ?? [],
+    wouldWrite: wouldWrite.value,
+    ask: answer.value?.ask ?? false,
+    moved: choice.value === null ? null : choice.value === 'moved',
+    untouched: answeredLoaded.value,
+    unit: unit.value,
+    mounts: state.value.mounts,
+  }
+})
+const saveList = computed(() => (saveInput.value ? saveItems(saveInput.value) : []))
+const saveNames = computed(() => (saveInput.value ? keyNames(saveInput.value) : []))
+// The list shows while Node-RED answers and the newest answer is for the form as it stands, or while a dry run is
+// waiting or on its way (Save is off then). After a dry run that failed or was refused, or with text that can't be
+// read, there is no list: the last answer is for another form.
+const listShown = computed(
+  () =>
+    !!state.value?.nodered &&
+    saveInput.value !== null &&
+    !anyBad.value &&
+    (pending.value || answeredText.value === bodyText.value),
+)
+
 const canSave = computed(
   () =>
     state.value !== null &&
     state.value.nodered &&
-    (dirty.value || radarsChanging.value.length > 0) &&
+    wouldWrite.value &&
     !anyBad.value &&
     !pending.value &&
     !saving.value &&
@@ -785,33 +799,11 @@ const canSave = computed(
     answeredText.value === bodyText.value,
 )
 
-// What changed, as the question lists it: the value as loaded, then as the dry run has it
-function valueWords(field: string, value: unknown): string {
-  if (value === null || value === undefined) return 'not set'
-  if (field === 'heading_deg' || field === 'pitch_deg' || field === 'road_angle_deg') return `${value}°`
-  if (field === 'height_m' || field === 'view_distance_m') return both(value as number, unit.value)
-  if (field === 'mount') return mountTitle(String(value))
-  return String(value)
-}
-
-const changeLines = computed(() =>
-  (answer.value?.changes ?? []).filter((change) => change.counts).map((change) => {
-    const before = loadedValues(change)?.[change.field as keyof SensorMounting]
-    const after = answer.value?.sensors.find((sensor) => key(sensor) === key(change))?.[
-      change.field as keyof SensorMounting
-    ]
-    const what = FIELD_WORDS[change.field] ?? change.field
-    return `${change.sensor_name}: ${what} ${valueWords(change.field, before)} to ${valueWords(change.field, after)}`
-  }),
-)
-
 const list = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' })
 
-function names(sensors: { sensor_name: string }[]) {
+function sensorList(sensors: { sensor_name: string }[]) {
   return list.format([...new Set(sensors.map((sensor) => sensor.sensor_name))])
 }
-
-const startsNewFor = computed(() => names((answer.value?.changes ?? []).filter((change) => change.counts)))
 
 // Saving: the same form with dry_run false, and the answer to the question when it is shown. A save that changed a
 // radar's angles adds the radar's sentences: whether it has confirmed them (`radar`), and the range they were worked
@@ -882,7 +874,7 @@ function savedWords(saved: MountingOut) {
   if (saved.reloaded === false) {
     return "Saved. Node-RED hasn't loaded the settings yet; the new deployment appears once it does. Don't save again."
   }
-  if (saved.new_deployments.length) return `Saved. A new deployment started for ${names(saved.new_deployments)}.`
+  if (saved.new_deployments.length) return `Saved. A new deployment started for ${sensorList(saved.new_deployments)}.`
   return 'Saved.'
 }
 
@@ -1232,6 +1224,7 @@ onMounted(load)
           :working="pending"
           :loads="loads"
           :rows="section.rows"
+          :streets="state.streets ?? []"
           :messages="(field: string) => refusedHere(index, field)"
           @text="(field, text) => typeAim(section.aim!, field, text)"
           @choose="(field, value) => chooseAim(section, field, value)"
@@ -1246,9 +1239,6 @@ onMounted(load)
 
       <section v-if="answer?.ask" class="border-t pt-6 mt-6" aria-labelledby="mounting-question">
         <h2 id="mounting-question" class="text-h6 mb-2">Did the unit move or turn?</h2>
-        <div class="mb-2">
-          <p v-for="line in changeLines" :key="line" class="text-body-1 text-break">{{ line }}</p>
-        </div>
         <v-radio-group
           :model-value="choice"
           hide-details
@@ -1258,18 +1248,10 @@ onMounted(load)
           <v-radio value="measured" :label="STAYED" />
           <v-radio value="moved" :label="MOVED" />
         </v-radio-group>
-        <p v-if="choice === 'measured'" class="text-body-1 mt-2">The record of the running deployment is corrected.</p>
-        <p v-else-if="choice === 'moved'" class="text-body-1 mt-2">
-          A new deployment starts now for {{ startsNewFor }}. Traffic already recorded keeps the old values.
-        </p>
       </section>
 
       <div class="border-t pt-6 mt-6">
-        <div v-if="saveLines.length" data-save-lines class="mb-4">
-          <p v-for="(line, index) in saveLines" :key="index" class="text-body-1 text-break">
-            <MarkedLine :line="words(line)" :marks="saveMarks[index]" />
-          </p>
-        </div>
+        <SaveList v-if="listShown" :items="saveList" :names="saveNames" :epoch="loads" />
         <div class="d-flex flex-wrap align-center ga-3">
           <v-btn color="primary" size="large" :loading="saving" :disabled="!canSave" @click="save">Save</v-btn>
           <v-btn variant="text" color="primary" size="large" :disabled="saving" @click="cancel">Cancel</v-btn>

@@ -1,0 +1,104 @@
+{
+  "heading_deg": {
+    "words": "heading",
+    "values": true,
+    "record": true,
+    "file": true
+  },
+  "pitch_deg": {
+    "words": "tilt",
+    "values": true,
+    "record": true,
+    "file": true
+  },
+  "height_m": {
+    "words": "height",
+    "values": true,
+    "record": true,
+    "file": true
+  },
+  "view_distance_m": {
+    "words": "distance",
+    "values": true,
+    "record": true,
+    "file": true
+  },
+  "mount": {
+    "words": "usual mount",
+    "values": true,
+    "record": true,
+    "file": true
+  },
+  "measured": {
+    "words": null,
+    "values": false,
+    "record": false,
+    "file": false
+  },
+  "road_angle_deg": {
+    "words": "angle into the road",
+    "values": true,
+    "record": true,
+    "file": true
+  },
+  "lane_distance_m": {
+    "words": "the street's facts",
+    "values": false,
+    "record": true,
+    "file": true
+  },
+  "lane_width_m": {
+    "words": "the street's facts",
+    "values": false,
+    "record": true,
+    "file": true
+  },
+  "lanes_inbound": {
+    "words": "the street's facts",
+    "values": false,
+    "record": true,
+    "file": true
+  },
+  "lanes_outbound": {
+    "words": "the street's facts",
+    "values": false,
+    "record": true,
+    "file": true
+  },
+  "turn_lane": {
+    "words": "the street's facts",
+    "values": false,
+    "record": true,
+    "file": true
+  },
+  "inbound_side": {
+    "words": "the street's facts",
+    "values": false,
+    "record": true,
+    "file": true
+  },
+  "intersection": {
+    "words": "the intersection box",
+    "values": false,
+    "record": true,
+    "file": true
+  },
+  "cosine_typed": {
+    "words": null,
+    "values": false,
+    "record": false,
+    "file": false
+  },
+  "cosine_inbound_deg": {
+    "words": null,
+    "values": false,
+    "record": false,
+    "file": true
+  },
+  "cosine_outbound_deg": {
+    "words": null,
+    "values": false,
+    "record": false,
+    "file": true
+  }
+}
