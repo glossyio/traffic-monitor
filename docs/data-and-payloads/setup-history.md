@@ -163,6 +163,7 @@ The two angle columns say what the radar was using, which can differ from what `
 | `manufacture_date` | `MfgDate` | When the radar was made, as the radar writes it | Yes |
 | `frequency_ghz` | `Frequency_GHz` | The frequency the radar transmits on, in GHz, as the radar measures it | No |
 | `power` | `Power` | The radar's transmit power setting | Yes |
+| `operation_mode` | `OperationMode` | The mode the radar is set to work in, in the radar's own words | Yes |
 | `speed_max` | `RequiredMaxSpeed` | The highest speed the radar reports, in `speed_unit`. Left out while the radar has no maximum speed. | Yes |
 | `magnitude_max` | `MagnitudeMax` | The highest signal strength the radar reports | Yes |
 | `required_direction` | `RequiredDirection` | Which directions of travel the radar reports | Yes |
@@ -183,6 +184,7 @@ The two angle columns say what the radar was using, which can differ from what `
 | `output_leds` | `OutputLEDs` | Whether the radar's lights are on | Yes |
 | `output_binary` | `OutputBinary` | Whether it sends readings in binary form | Yes |
 | `output_classifier` | `OutputClassifier` | Whether it sends its classifier's output | Yes |
+| `output_radar_object` | `OutputRadarObject` | Whether it sends its radar object output | Yes |
 | `output_detected_object` | `OutputDetectedObject` | Whether it reports a speed for each object it detects, which is what the device records | Yes |
 | `output_interval_report` | `OutputIntervalReport` | When it sends its reports, in the radar's word (`immediate`, for one) | Yes |
 | `ignore_watchdog_for_usb_tx` | `IgnoreWatchdogForUSBTX` | Whether the radar ignores its watchdog while it sends over USB | Yes |

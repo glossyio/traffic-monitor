@@ -4352,7 +4352,7 @@ def test_setup_fields_agree():
     keys = [key for key, _, _ in RADAR_OTHER]
     assert set(RADAR_STORED_ONLY) <= set(keys)
     assert lists["setup_radar_other_answers"] == keys
-    assert len(keys) == 34 and len(set(keys)) == 34
+    assert len(keys) == 36 and len(set(keys)) == 36
     assert all(re.fullmatch(r"[a-z][a-z0-9_]*", key) for key in keys)
     assert not set(keys) & set(radar_columns)
     assert {reader for _, _, reader in RADAR_OTHER} <= {"text", "number", "leading"}
@@ -4405,6 +4405,7 @@ RADAR_OTHER = [
     ("manufacture_date", "MfgDate", "text"),
     ("frequency_ghz", "Frequency_GHz", "number"),
     ("power", "Power", "text"),
+    ("operation_mode", "OperationMode", "text"),
     ("speed_max", "RequiredMaxSpeed", "number"),
     ("magnitude_max", "MagnitudeMax", "number"),
     ("required_direction", "RequiredDirection", "text"),
@@ -4425,6 +4426,7 @@ RADAR_OTHER = [
     ("output_leds", "OutputLEDs", "text"),
     ("output_binary", "OutputBinary", "text"),
     ("output_classifier", "OutputClassifier", "text"),
+    ("output_radar_object", "OutputRadarObject", "text"),
     ("output_detected_object", "OutputDetectedObject", "text"),
     ("output_interval_report", "OutputIntervalReport", "text"),
     ("ignore_watchdog_for_usb_tx", "IgnoreWatchdogForUSBTX", "text"),
@@ -4436,9 +4438,8 @@ RADAR_OTHER = [
 # those the device sets at every setup or that move by themselves: kept with the row, never a reason to start one
 RADAR_STORED_ONLY = ["frequency_ghz", "power_mode", "clock", "clock_timezone", "q2_count"]
 # what a radar says that isn't kept: the serial number, a question it didn't know, the question echoed, the flow's own
-# deployment id, and the answers the recorded rounds hold that neither list names
-RADAR_KEYS_LEFT_OUT = {"SerialNumber", "UnknownCommand", "OutputFeature", "deployment_id", "INFO", "OperationMode",
-                       "OutputRadarObject"}
+# deployment id, and the radar's note that it restored its saved settings
+RADAR_KEYS_LEFT_OUT = {"SerialNumber", "UnknownCommand", "OutputFeature", "deployment_id", "INFO"}
 # two rounds of one bench radar's answers, a few minutes apart with nothing changed; the serial number a placeholder
 RADAR_ROUNDS = json.loads((REPO / "script" / "tests" / "fixtures" / "radar_rounds.json").read_text())["rounds"]
 # the eight answers of an OPS243-A on firmware 1.2.1, and the other answers of the recorded round 1
@@ -4455,13 +4456,13 @@ RADAR_ROW_FACTS = {"part_number": "OPS243-A", "firmware_version": "1.2.1", "cosi
 # q2_count the number its answer starts with, and no speed_max, because the radar answers No Maximum Speed
 RADAR_ROW_OTHER = {
     "hardware_revision": "D2", "flash": 1024, "features": "UART", "build": "20240410_1350",
-    "manufacture_date": "2409", "frequency_ghz": 24.348, "power": "Max", "magnitude_max": 65536,
-    "required_direction": "Either", "inbound_velocity_factor": 1.31, "outbound_velocity_factor": 1.31,
-    "sample_size": 1024, "fft_size": 1024, "fft_scale": 1, "resolution": 0.2715, "report_count": 3,
-    "format_digits": 2, "output_speed": "enabled", "output_json": "enabled", "output_time": "enabled",
-    "output_human_readable_time": "disabled", "output_magnitude": "enabled", "output_units": "enabled",
-    "output_leds": "enabled", "output_binary": "disabled", "output_classifier": "disabled",
-    "output_detected_object": "enabled", "output_interval_report": "immediate", "ignore_watchdog_for_usb_tx": "enabled",
+    "manufacture_date": "2409", "frequency_ghz": 24.348, "power": "Max", "operation_mode": "Pedestrian Mode",
+    "magnitude_max": 65536, "required_direction": "Either", "inbound_velocity_factor": 1.31,
+    "outbound_velocity_factor": 1.31, "sample_size": 1024, "fft_size": 1024, "fft_scale": 1, "resolution": 0.2715,
+    "report_count": 3, "format_digits": 2, "output_speed": "enabled", "output_json": "enabled",
+    "output_time": "enabled", "output_human_readable_time": "disabled", "output_magnitude": "enabled",
+    "output_units": "enabled", "output_leds": "enabled", "output_binary": "disabled", "output_classifier": "disabled",
+    "output_radar_object": "disabled", "output_detected_object": "enabled", "output_interval_report": "immediate", "ignore_watchdog_for_usb_tx": "enabled",
     "power_mode": "Active Continuously", "clock": 1796410975, "clock_timezone": "GMT-0800", "q2_count": 1161,
 }
 RADAR_CONFIG = {"sensors": {"radars": {RADAR: {"enabled": True}, "TM_RADAR_SERIAL_PORT_01": {"enabled": False}}}}
