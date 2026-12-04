@@ -24,6 +24,14 @@
   with neither there is nothing to save: a null time zone is never sent. For a used place, a line under the control
   says that changing the time zone corrects the place's stored deployments, while the choice differs from the saved
   one; the dialog on the page says the same.
+
+  While the public map is on (`state.public_map.on`) a block set apart, "On the public map", comes after what is shared
+  and before the pictures box: `PlaceMapChoice` in its deploy mode, which says in full what the place will show as, where
+  that came from, and under one box opens the choice. It starts at the place's `map_start`, and Deploy always sends
+  `map`, the control's value (a place with no location sends no location, at the start's size). With the map off the
+  review shows no block and sends no `map`. A deploy refused because the map was turned off meanwhile (409 `map_off`) or
+  because the choice is finer than the server receives (422 on `map`) shows the API's message and says to close the review
+  and open it again, since the page's state is out of date.
 -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
@@ -35,6 +43,8 @@ import { deployWords, formatStored, startingHeadings } from './coordinates'
 import { facing } from './heading'
 import HeadingPick from './HeadingPick.vue'
 import { savedUnit } from './lengths'
+import PlaceMapChoice from './PlaceMapChoice.vue'
+import type { MapChoice } from './placeMap'
 import TimeZonePick from './TimeZonePick.vue'
 import { startingTimeZone } from './timezones'
 
@@ -54,6 +64,9 @@ const emit = defineEmits<{ deployed: []; stale: []; close: [] }>()
 // again after the deploy, while the result shows, and the review must not change under it.
 const sensors = props.state.sensors
 const sharing = props.state.sharing
+const publicMap = props.state.public_map
+const mapOn = publicMap.on
+const mapStart = props.place.map_start
 const clock = props.state.clock_timezone || null // an empty name is no name
 const words = deployWords(props.place.status)
 
@@ -104,6 +117,16 @@ const sharingLine = sharingWords()
 // deployed again keeps none, or keeps them, knowingly
 const keepPictures = ref(props.place.keep_pictures)
 
+// How the place will show on the public map: starts at the API's start, and a place with no location shows nothing at
+// the size the limit allows (the control puts that in the model itself)
+const mapChoice = ref<MapChoice>({
+  display: mapStart?.display ?? 'off',
+  size: mapStart?.size ?? publicMap.limit.size ?? 8,
+})
+const mapUnit = savedUnit()
+// Whether the deploy was refused because the page's state is out of date for the map: the review says to open it again
+const mapRefused = ref(false)
+
 const deploying = ref(false)
 const error = ref('')
 const result = ref<DeployOut | null>(null)
@@ -117,9 +140,19 @@ const nextStep = computed(() =>
     : 'Next, record how the unit is mounted.',
 )
 
+// The two refusals that say the map's state changed under the review: the map was turned off (409 `map_off`), and a
+// choice finer than the server receives (422 on the field `map`)
+function isMapRefusal(failure: unknown): boolean {
+  if (!(failure instanceof ApiError)) return false
+  if (failure.status === 409) return failure.code === 'map_off'
+  const detail = failure.detail as { field?: unknown } | null
+  return failure.status === 422 && detail?.field === 'map'
+}
+
 async function deploy() {
   deploying.value = true
   error.value = ''
+  mapRefused.value = false
   try {
     if (timeZone.value !== null && timeZone.value !== savedTimeZone.value) {
       // Nothing is deployed yet, so a failure here, a dropped connection too, is an ordinary error
@@ -138,7 +171,7 @@ async function deploy() {
     }
     const { data } = await api.POST('/api/v1/surveys/{survey_id}/deploy', {
       params: { path: { survey_id: props.place.id } },
-      body: { headings: chosen.value, keep_pictures: keepPictures.value },
+      body: { headings: chosen.value, keep_pictures: keepPictures.value, ...(mapOn ? { map: mapChoice.value } : {}) },
     })
     result.value = data as DeployOut
     emit('deployed')
@@ -150,6 +183,7 @@ async function deploy() {
       return
     }
     error.value = messageOf(failure)
+    mapRefused.value = mapOn && isMapRefusal(failure)
     // A 409 means the page is out of date; so is a page that doesn't show the time zone this review saved
     if (putSent || (failure instanceof ApiError && failure.status === 409)) emit('stale')
   } finally {
@@ -218,6 +252,18 @@ async function copy(id: string) {
         </p>
         <p v-else class="text-body-1">Nothing stored in the database</p>
         <p class="text-body-1 my-4">{{ sharingLine }}</p>
+        <v-sheet v-if="mapOn" border rounded="lg" class="pa-4 mb-4" data-map-block>
+          <h3 class="text-subtitle-1 font-weight-medium mb-2">On the public map</h3>
+          <PlaceMapChoice
+            v-model="mapChoice"
+            :place-id="place.id"
+            :areas="place.areas"
+            :limit="publicMap.limit"
+            :target="publicMap.target"
+            :unit="mapUnit"
+            :start="mapStart ?? undefined"
+          />
+        </v-sheet>
         <v-checkbox
           v-model="keepPictures"
           label="Keep reference pictures at this place"
@@ -239,7 +285,10 @@ async function copy(id: string) {
           <v-progress-linear indeterminate color="primary" class="mb-2" />
           <p class="text-body-2 text-secondary">Waiting for Node-RED to reload the settings</p>
         </div>
-        <v-alert v-if="error" type="error" class="mt-4">{{ error }}</v-alert>
+        <v-alert v-if="error" type="error" class="mt-4">
+          {{ error }}
+          <p v-if="mapRefused" class="mt-1 mb-0">Close this and open it again to see what changed.</p>
+        </v-alert>
       </template>
 
       <!-- The result -->
