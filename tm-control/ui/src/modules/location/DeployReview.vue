@@ -30,8 +30,8 @@
   that came from, and under one box opens the choice. It starts at the place's `map_start`, and Deploy always sends
   `map`, the control's value (a place with no location sends no location, at the start's size). With the map off the
   review shows no block and sends no `map`. A deploy refused because the map was turned off meanwhile (409 `map_off`) or
-  because the choice is finer than the server receives (422 on `map`) shows the API's message and says to close the review
-  and open it again, since the page's state is out of date.
+  because the choice is finer than the server receives (422 on `map`) shows the API's message, says to close the review
+  and open it again, and asks the page to load the places again, since the page's state is out of date.
 -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
@@ -67,6 +67,7 @@ const sharing = props.state.sharing
 const publicMap = props.state.public_map
 const mapOn = publicMap.on
 const mapStart = props.place.map_start
+const mapAreas = props.place.areas
 const clock = props.state.clock_timezone || null // an empty name is no name
 const words = deployWords(props.place.status)
 
@@ -184,8 +185,9 @@ async function deploy() {
     }
     error.value = messageOf(failure)
     mapRefused.value = mapOn && isMapRefusal(failure)
-    // A 409 means the page is out of date; so is a page that doesn't show the time zone this review saved
-    if (putSent || (failure instanceof ApiError && failure.status === 409)) emit('stale')
+    // A 409 means the page is out of date, and so does a 422 on the map (the server's choice changed elsewhere); so is
+    // a page that doesn't show the time zone this review saved
+    if (putSent || mapRefused.value || (failure instanceof ApiError && failure.status === 409)) emit('stale')
   } finally {
     deploying.value = false
   }
@@ -257,7 +259,7 @@ async function copy(id: string) {
           <PlaceMapChoice
             v-model="mapChoice"
             :place-id="place.id"
-            :areas="place.areas"
+            :areas="mapAreas"
             :limit="publicMap.limit"
             :target="publicMap.target"
             :unit="mapUnit"
