@@ -13,6 +13,7 @@ import {
   waitingOut,
   PLACE_MAP_NONE,
   PUBLIC_MAP_OFF,
+  MAP_ON,
 } from './fake-api'
 import * as download from '../src/components/download'
 import CorrectDialog from '../src/modules/location/CorrectDialog.vue'
@@ -1101,6 +1102,135 @@ describe('the Location page', () => {
       expect(gets('/api/v1/surveys')).toHaveLength(3)
       expect(queries).toHaveLength(3)
       expect(wrapper.text()).toContain('The device stores 1 reference picture.')
+    })
+  })
+
+  describe('the public map', () => {
+    const SET_MAP = 'PUT /api/v1/surveys/a1b2c3d4-si/map'
+    // The two used places get names, so each panel can be found by its title
+    const MAP_NAMED: PlacesState = {
+      ...MAP_ON,
+      surveys: MAP_ON.surveys.map((one) =>
+        one.id === 'c0ffee01-si'
+          ? { ...one, description: 'Old gate' }
+          : one.id === 'd00dfeed-si'
+            ? { ...one, description: 'Side road' }
+            : one,
+      ),
+    }
+    const noDetails = Object.fromEntries(
+      MAP_ON.surveys.flatMap((one) => [
+        [`GET /api/v1/surveys/${one.id}/events`, { event_count: 0, first_event: null, last_event: null }],
+        [`GET /api/v1/surveys/${one.id}/deployments`, { deployments: [] }],
+      ]),
+    )
+    const names = (wrapper: VueWrapper) => wrapper.findAll('button').map((b) => b.text().trim())
+
+    it('the Public map button shows for used places and the place in use while the map is on', async () => {
+      signedIn(ADMIN, { [SURVEYS]: MAP_NAMED, ...noDetails })
+      const { wrapper } = await mountApp('/location')
+      await expand(wrapper, 'Front of the school')
+      expect(names(wrapper).filter((name) => name === 'Public map')).toHaveLength(1)
+      await expand(wrapper, 'Old gate')
+      await expand(wrapper, 'Side road')
+      expect(names(wrapper).filter((name) => name === 'Public map')).toHaveLength(3)
+      // Beside Time zone, in the same row
+      const buttons = names(wrapper)
+      expect(buttons.indexOf('Public map')).toBe(buttons.indexOf('Time zone') + 1)
+    })
+
+    it('never for a planned place', async () => {
+      signedIn(ADMIN, { [SURVEYS]: MAP_NAMED, ...noDetails })
+      const { wrapper } = await mountApp('/location')
+      await expand(wrapper, 'Corner by the park')
+      expect(names(wrapper)).toContain('Edit')
+      expect(names(wrapper)).not.toContain('Public map')
+    })
+
+    it('never while the map is off', async () => {
+      signedIn(ADMIN, {
+        [SURVEYS]: { ...MAP_NAMED, public_map: { ...MAP_NAMED.public_map, on: false } },
+        ...noDetails,
+      })
+      const { wrapper } = await mountApp('/location')
+      await expand(wrapper, 'Front of the school')
+      await expand(wrapper, 'Old gate')
+      expect(names(wrapper)).not.toContain('Public map')
+      expect(wrapper.text()).not.toContain('Public map:')
+    })
+
+    it("opens at the place's choice, and a saved choice loads the places again for the place's line", async () => {
+      // The route answers without asking Node-RED, so its place has no usage facts; the page must not show that answer
+      const answered = {
+        ...MAP_ON.surveys[0],
+        first_used: null,
+        last_used: null,
+        open_count: 0,
+        deployment_count: 0,
+        map: { display: 'area', size: 8, listed: true },
+      }
+      const used = { first_used: Date.now() - 3 * DAY, open_count: 1, deployment_count: 1 }
+      const inUse = (changes: Partial<SurveyOut>): PlacesState => ({
+        ...MAP_NAMED,
+        surveys: MAP_NAMED.surveys.map((one) => (one.id === 'a1b2c3d4-si' ? { ...one, ...used, ...changes } : one)),
+      })
+      const before = inUse({})
+      const after = inUse({ map: { display: 'area', size: 8, listed: true } })
+      let reads = 0
+      const api = signedIn(ADMIN, {
+        [SURVEYS]: () => json(200, (reads += 1) === 1 ? before : after),
+        [SET_MAP]: answered,
+        ...noDetails,
+      })
+      const { wrapper } = await mountApp('/location')
+      await expand(wrapper, 'Front of the school')
+      expect(wrapper.text()).toContain('Public map: an approximate location, 0.42 mi (680 m) across')
+      await click(wrapper, 'Public map')
+      expect(dialogText()).toContain('Public map: Front of the school')
+      document.querySelector<HTMLButtonElement>('.v-overlay-container [data-size="8"]')!.click()
+      await flushPromises()
+      await clickInDialog('Save')
+      expect(api.sent.filter((r) => r.method === 'PUT').map((r) => [r.path, r.body])).toEqual([
+        ['/api/v1/surveys/a1b2c3d4-si/map', { display: 'area', size: 8 }],
+      ])
+      expect(api.sent.filter((r) => r.method === 'GET' && r.path === '/api/v1/surveys')).toHaveLength(2)
+      expect(wrapper.text()).toContain('Public map: an approximate location, 0.8 mi (1.4 km) across')
+      expect(wrapper.text()).not.toContain('0.42 mi (680 m) across')
+      expect(wrapper.text()).not.toContain('Not used yet.')
+    })
+
+    it('a save refused as finer than the server receives loads again, and the open dialog greys the new sizes', async () => {
+      const coarser: PlacesState = { ...MAP_NAMED, public_map: { ...MAP_NAMED.public_map, limit: { display: 'area', size: 8 } } }
+      let reads = 0
+      const api = signedIn(ADMIN, {
+        [SURVEYS]: () => json(200, (reads += 1) === 1 ? MAP_NAMED : coarser),
+        [SET_MAP]: apiError(422, 'validation', "A place can't show more exactly than the server receives."),
+        ...noDetails,
+      })
+      const { wrapper } = await mountApp('/location')
+      await expand(wrapper, 'Front of the school')
+      await click(wrapper, 'Public map')
+      const size4 = () => document.querySelector<HTMLButtonElement>('.v-overlay-container [data-size="4"]')!
+      expect(size4().disabled).toBe(false)
+      await clickInDialog('Save')
+      expect(dialogText()).toContain("A place can't show more exactly than the server receives.")
+      expect(api.sent.filter((r) => r.method === 'GET' && r.path === '/api/v1/surveys')).toHaveLength(2)
+      expect(size4().disabled).toBe(true)
+    })
+
+    it('a save refused as map_off closes the dialog, shows the message on the place, and loads again', async () => {
+      const api = signedIn(ADMIN, {
+        [SURVEYS]: MAP_NAMED,
+        [SET_MAP]: apiError(409, 'map_off', 'Turn on the public map on the Sharing page first.'),
+        ...noDetails,
+      })
+      const { wrapper } = await mountApp('/location')
+      await expand(wrapper, 'Front of the school')
+      await click(wrapper, 'Public map')
+      await clickInDialog('Save')
+      expect(document.querySelector('.v-overlay--active')).toBeNull()
+      expect(wrapper.text()).toContain('Turn on the public map on the Sharing page first.')
+      expect(api.sent.filter((r) => r.method === 'GET' && r.path === '/api/v1/surveys')).toHaveLength(2)
     })
   })
 })

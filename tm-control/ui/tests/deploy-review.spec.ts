@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { components } from '../src/api/schema'
 import DeployReview from '../src/modules/location/DeployReview.vue'
 import TimeZonePick from '../src/modules/location/TimeZonePick.vue'
-import { apiError, fakeApi, json, PLACE_MAP_NONE, PUBLIC_MAP_OFF } from './fake-api'
+import { apiError, fakeApi, json, MAP_ON, MAP_PLANNED_ID, PLACE_MAP_NONE, PUBLIC_MAP_OFF } from './fake-api'
 import { button, click, field, mountAlone } from './mount'
 
 type PlacesState = components['schemas']['PlacesState']
@@ -674,5 +674,173 @@ describe('the deploy review', () => {
     expect(wrapper.text()).not.toContain('try again')
     expect(wrapper.findAll('button').some((b) => b.text().trim() === 'Re-deploy')).toBe(false)
     expect(wrapper.emitted('deployed')).toHaveLength(1) // the page loads the places, to show what happened
+  })
+})
+
+describe('the public map in the deploy review', () => {
+  beforeEach(() => {
+    document.body.replaceChildren()
+    localStorage.clear()
+  })
+
+  const PLANNED = MAP_ON.surveys.find((one) => one.id === MAP_PLANNED_ID)!
+  const PLANNED_DEPLOY = `POST /api/v1/surveys/${MAP_PLANNED_ID}/deploy`
+  const HEADING = 'On the public map'
+  const DIFFERENT = 'Show this place differently'
+  const AREA_LINE = 'This place will show as an approximate location, 0.42 mi (680 m) across.'
+  const BLOCK_LINE = 'This place will show as its street block, from the exact location.'
+  const OFF_LINE = "This place won't be on the public map."
+  const AGAIN = 'Close this and open it again to see what changed.'
+  const mapReview = (planned: Partial<SurveyOut> = {}, state: Partial<PlacesState> = {}) =>
+    mountAlone(DeployReview, {
+      place: { ...PLANNED, ...planned },
+      state: { ...MAP_ON, ...state },
+      timeZones: LIST,
+      timeZonesError: '',
+    })
+  const bodyOf = (api: ReturnType<typeof fakeApi>) => api.sent.find((r) => r.path.endsWith('/deploy'))?.body
+  const mapBlock = (wrapper: VueWrapper) => wrapper.find('[data-map-block]')
+
+  it('with the map off the review says nothing about it and sends no map', async () => {
+    const api = fakeApi({ [DEPLOY]: DEPLOYED })
+    const wrapper = review({ timezone: CLOCK, map_start: { display: 'area', size: 4, source: 'last_place' } })
+    expect(wrapper.text()).not.toContain(HEADING)
+    expect(wrapper.text()).not.toContain('public map')
+    expect(wrapper.text()).not.toContain(DIFFERENT)
+    await click(wrapper, 'Re-deploy')
+    expect(bodyOf(api)).not.toHaveProperty('map')
+  })
+
+  it('the block is set apart and names an approximate location in full', async () => {
+    const api = fakeApi({ [PLANNED_DEPLOY]: DEPLOYED })
+    const wrapper = mapReview()
+    const block = mapBlock(wrapper)
+    expect(block.exists()).toBe(true)
+    expect(block.text()).toContain(HEADING)
+    expect(block.text()).toContain(AREA_LINE)
+    expect(block.text()).toContain('The same as your last place.')
+    expect((block.get('input[type="checkbox"]').element as HTMLInputElement).checked).toBe(false)
+    expect(block.text()).toContain(DIFFERENT)
+    expect(block.classes()).toContain('v-sheet')
+    await click(wrapper, 'Deploy')
+    expect(bodyOf(api)).toMatchObject({ map: { display: 'area', size: 4 } })
+  })
+
+  it('disables the map control while it deploys', async () => {
+    fakeApi({ [PLANNED_DEPLOY]: () => new Promise<Response>(() => {}) })
+    const wrapper = mapReview()
+    const box = () => mapBlock(wrapper).get<HTMLInputElement>('input[type="checkbox"]').element
+    expect(box().disabled).toBe(false)
+    await click(wrapper, 'Deploy')
+    expect(box().disabled).toBe(true)
+  })
+
+  it('puts the block between the line for the server and the pictures box', () => {
+    const wrapper = mapReview()
+    const text = wrapper.text()
+    expect(text.indexOf('receives:')).toBeLessThan(text.indexOf(HEADING))
+    expect(text.indexOf(HEADING)).toBeLessThan(text.indexOf('Keep reference pictures at this place'))
+  })
+
+  it('the line names the street block when it is only carried over', async () => {
+    const api = fakeApi({ [PLANNED_DEPLOY]: DEPLOYED })
+    const wrapper = mapReview({ map_start: { display: 'exact', size: 4, source: 'last_place' } })
+    expect(mapBlock(wrapper).text()).toContain(BLOCK_LINE)
+    expect(mapBlock(wrapper).text()).toContain('The same as your last place.')
+    await click(wrapper, 'Deploy')
+    expect(bodyOf(api)).toMatchObject({ map: { display: 'exact', size: 4 } })
+  })
+
+  it('a place shown before starts as it was', () => {
+    const wrapper = mapReview({ map_start: { display: 'area', size: 4, source: 'own' } })
+    expect(mapBlock(wrapper).text()).toContain('As you chose for this place before.')
+  })
+
+  it('a start from the default says so', () => {
+    const wrapper = mapReview({ map_start: { display: 'off', size: 4, source: 'default' } })
+    expect(mapBlock(wrapper).text()).toContain(OFF_LINE)
+    expect(mapBlock(wrapper).text()).toContain('The same as the default.')
+  })
+
+  it('ticking the box opens the control, and the line follows the choice', async () => {
+    const api = fakeApi({ [PLANNED_DEPLOY]: DEPLOYED })
+    const wrapper = mapReview()
+    expect(mapBlock(wrapper).findAll('input[type="radio"]')).toHaveLength(0)
+    await field(wrapper, DIFFERENT).setValue(true)
+    await flushPromises()
+    const block = mapBlock(wrapper)
+    expect(block.findAll('input[type="radio"]')).toHaveLength(3)
+    const none = block.findAll('label').find((l) => l.text() === 'No location')!
+    await block.get<HTMLInputElement>(`#${none.attributes('for')}`).setValue(true)
+    await flushPromises()
+    expect(block.text()).toContain(OFF_LINE)
+    expect(block.text()).not.toContain('The same as your last place.') // the source shows only while unticked
+    await click(wrapper, 'Deploy')
+    expect(bodyOf(api)).toMatchObject({ map: { display: 'off', size: 4 } })
+  })
+
+  it('unticking puts the start back', async () => {
+    const api = fakeApi({ [PLANNED_DEPLOY]: DEPLOYED })
+    const wrapper = mapReview()
+    await field(wrapper, DIFFERENT).setValue(true)
+    await flushPromises()
+    const none = mapBlock(wrapper)
+      .findAll('label')
+      .find((l) => l.text() === 'No location')!
+    await mapBlock(wrapper).get<HTMLInputElement>(`#${none.attributes('for')}`).setValue(true)
+    await flushPromises()
+    await field(wrapper, DIFFERENT).setValue(false)
+    await flushPromises()
+    expect(mapBlock(wrapper).text()).toContain(AREA_LINE)
+    expect(mapBlock(wrapper).text()).toContain('The same as your last place.')
+    await click(wrapper, 'Deploy')
+    expect(bodyOf(api)).toMatchObject({ map: { display: 'area', size: 4 } })
+  })
+
+  it('a place with no location deploys with no location for the map', async () => {
+    const api = fakeApi({ [PLANNED_DEPLOY]: DEPLOYED })
+    const wrapper = mapReview({
+      lat: null,
+      lon: null,
+      areas: [],
+      map_start: { display: 'off', size: 4, source: 'default' },
+    })
+    expect(mapBlock(wrapper).text()).toContain('This place has no location, so there is nothing to show.')
+    expect(mapBlock(wrapper).findAll('input[type="radio"]')).toHaveLength(0)
+    await click(wrapper, 'Deploy')
+    expect(bodyOf(api)).toMatchObject({ map: { display: 'off', size: 4 } })
+  })
+
+  it('the control is given what the review was opened with, whatever the page loads later', async () => {
+    const wrapper = mapReview()
+    expect(mapBlock(wrapper).text()).toContain(AREA_LINE)
+    await wrapper.setProps({ state: { ...MAP_ON, public_map: PUBLIC_MAP_OFF } })
+    expect(mapBlock(wrapper).exists()).toBe(true)
+  })
+
+  it.each([
+    ['map_off', 409, 'Turn on the public map on the Sharing page first.', null],
+    ['validation', 422, "A place can't show more exactly than the server receives.", { field: 'map' }],
+  ] as const)('a refused deploy shows the message and says to open the review again: %s', async (code, status, message, detail) => {
+    fakeApi({ [PLANNED_DEPLOY]: json(status, { error: { code, message, detail } }) })
+    const wrapper = mapReview()
+    await click(wrapper, 'Deploy')
+    expect(wrapper.find('.v-alert').text()).toContain(message)
+    expect(wrapper.find('.v-alert').text()).toContain(AGAIN)
+    expect(wrapper.emitted('deployed')).toBeUndefined()
+    expect(wrapper.emitted('stale')).toHaveLength(1) // the page loads the places again
+  })
+
+  it('says to open the review again for no other refusal', async () => {
+    fakeApi({
+      [PLANNED_DEPLOY]: apiError(409, 'config_changed', 'config.yml changed since it was read. Reload the page and try again.'),
+    })
+    const wrapper = mapReview()
+    await click(wrapper, 'Deploy')
+    expect(wrapper.find('.v-alert').text()).not.toContain(AGAIN)
+    fakeApi({ [PLANNED_DEPLOY]: apiError(422, 'validation', 'Heading is not a number.') })
+    await click(wrapper, 'Deploy')
+    expect(wrapper.find('.v-alert').text()).not.toContain(AGAIN)
+    expect(wrapper.emitted('stale')).toHaveLength(1) // only the 409 above asked
   })
 })

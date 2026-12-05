@@ -2,7 +2,7 @@
 import { describe, expect, it, beforeEach } from 'vitest'
 import type { components } from '../src/api/schema'
 import PlaceDetails from '../src/modules/location/PlaceDetails.vue'
-import { pictureOut, PLACE_MAP_NONE } from './fake-api'
+import { MAP_ON, pictureOut, PLACE_MAP_NONE, placeOut } from './fake-api'
 import { mountAlone } from './mount'
 
 type DeploymentOut = components['schemas']['DeploymentOut']
@@ -398,5 +398,40 @@ describe('the reference pictures in a place panel', () => {
     const wrapper = mountPictures({ pictures: undefined, picturesError: 'Nope.' })
     await wrapper.findAll('button').find((b) => b.text() === 'Try again')!.trigger('click')
     expect(wrapper.emitted('retryPictures')).toHaveLength(1)
+  })
+})
+
+describe('the public map line in a place panel', () => {
+  beforeEach(() => document.body.replaceChildren())
+
+  const lineOf = (place: SurveyOut, publicMap: unknown | null = MAP_ON.public_map) =>
+    mountAlone(PlaceDetails, { place, nodered: true, clockTimeZone: null, details: undefined, publicMap })
+      .findAll('p')
+      .map((p) => p.text())
+      .filter((text) => text.startsWith('Public map:') || text.startsWith('This place has no usable') || text.startsWith('The map lists'))
+
+  it('the line for each display', () => {
+    const area = placeOut({ status: 'in_use', map: { display: 'area', size: 4, listed: true } })
+    expect(lineOf(area)).toEqual(['Public map: an approximate location, 0.42 mi (680 m) across'])
+    const block = placeOut({ status: 'used', map: { display: 'exact', size: 4, listed: true } })
+    expect(lineOf(block)).toEqual(['Public map: its street block'])
+    const off = placeOut({ status: 'used', map: { display: 'off', size: 4, listed: false } })
+    expect(lineOf(off)).toEqual(['Public map: not shown'])
+    // No choice yet reads as not shown
+    expect(lineOf(placeOut({ status: 'used', map: PLACE_MAP_NONE }))).toEqual(['Public map: not shown'])
+  })
+
+  it('a chosen place the list leaves out says why', () => {
+    const full = placeOut({ status: 'in_use', map: { display: 'area', size: 4, listed: false } })
+    expect(lineOf(full)).toEqual(['Public map: chosen, but not listed', 'The map lists 200 places at most.'])
+    const nowhere = placeOut({ status: 'used', areas: [], map: { display: 'exact', size: 4, listed: false } })
+    expect(lineOf(nowhere)).toEqual(['Public map: chosen, but not listed', 'This place has no usable location.'])
+  })
+
+  it('no line while the map is off, none for a planned place, none without the map state', () => {
+    const area = placeOut({ status: 'in_use', map: { display: 'area', size: 4, listed: true } })
+    expect(lineOf(area, { ...MAP_ON.public_map, on: false })).toEqual([])
+    expect(lineOf(area, null)).toEqual([])
+    expect(lineOf({ ...area, status: 'planned' })).toEqual([])
   })
 })

@@ -506,6 +506,97 @@ export function sentFor(location: 'none' | 'approximate' | 'exact', size: 1 | 2 
   return { has_location: true, payload }
 }
 
+// GET /surveys with the public map on and live for the maintainer's server, which receives an approximate location at
+// size 4: a place in use shown as an area (listed), a planned place whose deploy would start where the last place was,
+// a used place set to off, and a used place nobody chose anything for. All four have a location and the widths of
+// DOWNLOAD_FACTS.
+export type PlacesState = components['schemas']['PlacesState']
+export type SurveyOut = components['schemas']['SurveyOut']
+export function placeOut(changes: Partial<SurveyOut> = {}): SurveyOut {
+  return {
+    id: 'a1b2c3d4-si',
+    description: null,
+    lat: 45.0,
+    lon: -122.0,
+    status: 'used',
+    source: 'ui',
+    created_at: '2026-10-01T12:00:00+00:00',
+    updated_at: '2026-10-01T12:00:00+00:00',
+    headings: [],
+    timezone: null,
+    keep_pictures: false,
+    stored_lat: 45.0,
+    stored_lon: -122.0,
+    first_used: null,
+    last_used: null,
+    open_count: 0,
+    deployment_count: 0,
+    imported: false,
+    pictures: 0,
+    areas: DOWNLOAD_FACTS.areas,
+    map: PLACE_MAP_NONE,
+    map_start: null,
+    ...changes,
+  }
+}
+export const MAP_IN_USE_ID = 'a1b2c3d4-si'
+export const MAP_PLANNED_ID = '0f0e0d0c-si'
+export const MAP_USED_OFF_ID = 'c0ffee01-si'
+export const MAP_USED_NONE_ID = 'd00dfeed-si'
+export const MAP_ON: PlacesState = {
+  in_use: MAP_IN_USE_ID,
+  sensors: [],
+  sharing: { kind: 'approximate', target: 'maintainer', size: 4 },
+  surveys: [
+    placeOut({
+      id: MAP_IN_USE_ID,
+      description: 'Front of the school',
+      status: 'in_use',
+      map: { display: 'area', size: 4, listed: true },
+      map_start: { display: 'area', size: 4, source: 'own' },
+    }),
+    placeOut({
+      id: MAP_PLANNED_ID,
+      description: 'Corner by the park',
+      status: 'planned',
+      map_start: { display: 'area', size: 4, source: 'last_place' },
+    }),
+    placeOut({
+      id: MAP_USED_OFF_ID,
+      status: 'used',
+      map: { display: 'off', size: 4, listed: false },
+      map_start: { display: 'off', size: 4, source: 'own' },
+    }),
+    placeOut({
+      id: MAP_USED_NONE_ID,
+      status: 'used',
+      map_start: { display: 'off', size: 4, source: 'default' },
+    }),
+  ],
+  unassigned: null,
+  reconcile: 'done',
+  nodered: true,
+  map: { style_url: 'https://tiles.example.invalid/style' },
+  public_map: {
+    live: true,
+    on: true,
+    target: 'maintainer',
+    limit: { display: 'area', size: 4 },
+    shown: 1,
+    left_out: 0,
+  },
+  clock_timezone: null,
+}
+
+// What GET /surveys/{id}/map/preview answers: the place's entry on the list (an area, or a street block's shape), or an
+// empty list when the place isn't listed. The point is the fixtures' 45.0, -122.0; a radius is half a width of
+// DOWNLOAD_FACTS.
+export type MapPreview = components['schemas']['MapPreview']
+export function mapPreviewFor(placeId: string, mode: 'area' | 'block' | null = 'area', radius_m = 341): MapPreview {
+  const places = mode === null ? {} : { [placeId]: { mode, lat: 45.0, lon: -122.0, radius_m } }
+  return { listed: mode !== null, payload: { public_map: { places } } }
+}
+
 // A device sharing data with the maintainer's server under the current notice, with the token set
 export const SHARING_ON: SharingState = sharingState({
   enabled: true,
@@ -523,6 +614,30 @@ export const SHARING_ON: SharingState = sharingState({
     has_location: true,
   },
 })
+
+// GET /sharing with the public map live, a maintainer's server receiving an approximate location at size 4, and the
+// place in use (MAP_ON's, with a location) shown as an area of that size, as it chose. The map's box is unticked and
+// no place is shown yet; a test ticks it, or grants it, as it needs. The widths are DOWNLOAD_FACTS'.
+export const SHARING_LIVE: SharingState = sharingState({
+  ...SHARING_ON,
+  public_map_live: true,
+  location: { location: 'approximate', size: 4, recorded: true, at: '2026-11-02T12:00:00+00:00', notice_version: '1' },
+  download: DOWNLOAD_FACTS,
+  map_places: { shown: 0, left_out: 0 },
+  map_place: { survey_id: MAP_IN_USE_ID, display: 'area', size: 4, source: 'own', has_location: true },
+})
+
+// What PUT /sharing answers when the save would change what the public map shows for places that aren't the one in
+// use: a 409 whose detail counts them
+export function placesChange(shown: number, resized: number, turned_off: number): Response {
+  return json(409, {
+    error: {
+      code: 'places_change',
+      message: 'Saving this changes what the public map shows.',
+      detail: { shown, resized, turned_off },
+    },
+  })
+}
 
 // GET /update: 0.8.0 installed from a clean copy on Stable, with nothing checked yet and no run. The offers are the two
 // a check can find, one per channel, and a run is the stable one in its Prepare stage.
