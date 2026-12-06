@@ -3019,7 +3019,7 @@
 </tr>
 </tbody>
 </table>
-<p>Changing the server starts its choices again: the location the server receives goes back to the <a href="#the-default">default</a>, and the public map is turned off. Each choice is given for one server, so make them again for the new one. When the server in use has a location choice or the map on, the page asks first: "Changing the server starts its choices again: what it receives goes back to the default, and the public map is turned off." Changing back to the old server doesn't bring its choices back.</p>
+<p>Changing the server starts its choices again: the location the server receives goes back to the <a href="#the-default">default</a>, the public map is turned off, and every place's choice for the map is cleared. Each choice is given for one server, so make them again for the new one. When the server in use has a location choice or the map on, the page asks first: "Changing the server starts its choices again: what it receives goes back to the default, and the public map is turned off." Changing back to the old server doesn't bring its choices back.</p>
 <h2 id="set-the-access-token">Set the access token<a class="headerlink" href="#set-the-access-token" title="Permanent link">&para;</a></h2>
 <p>The server gives each device an access token. Open the section <strong>Sharing with a server</strong>, enter the token in <strong>Access token</strong>, and choose <strong>Save token</strong>. The page says "Set." or "Not set." and nothing else about the token: it never shows any part of it back, not even its last characters. A token takes letters, digits, and <code>. _ ~ -</code>, and is up to 256 characters long.</p>
 <p>Saving the token restarts Node-RED, which takes about thirty seconds. The device counts nothing while it restarts. <strong>Share data</strong> can't be ticked until a token is set.</p>
@@ -3046,8 +3046,8 @@
 </tr>
 <tr>
 <td><strong>Show this device on the public map</strong></td>
-<td>A point rounded to about 100 m, and nothing else about where the device is. It needs <strong>Share data</strong>, and it's offered for Traffic Monitor's server only. The box says <strong>Not live yet</strong> until a release opens the map.</td>
-<td>The exact location.</td>
+<td>Each place you choose, as an approximate location or as its street block. You choose them on the Location page. It needs <strong>Share data</strong>, and it's offered for Traffic Monitor's server only. The box says <strong>Not live yet</strong> until a release opens the map.</td>
+<td>A place you haven't chosen, and the exact location.</td>
 </tr>
 </tbody>
 </table>
