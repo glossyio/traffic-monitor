@@ -1064,6 +1064,17 @@ describe('the sharing form', () => {
       expect(body(api)).toMatchObject({ location: 'approximate', size: 8, place_map: { display: 'area', size: 8 } })
     })
 
+    it("raises the kept size of a place that isn't shown, and says nothing changed", async () => {
+      const api = fakeApi(answers())
+      const wrapper = ticked({ map_place: { ...SHARING_LIVE.map_place!, display: 'off', size: 4 } })
+      expect(placeRadios(wrapper)).toEqual([NONE])
+      await pickSize(wrapper, 8)
+      expect(placeRadios(wrapper)).toEqual([NONE])
+      expect(wrapper.text()).not.toContain(MOVED)
+      await click(wrapper, 'Save')
+      expect(body(api)).toMatchObject({ place_map: { display: 'off', size: 8 } })
+    })
+
     it('moves it to off when the server receives no location', async () => {
       fakeApi(answers())
       const wrapper = ticked()

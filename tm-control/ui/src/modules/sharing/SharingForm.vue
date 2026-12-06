@@ -214,13 +214,15 @@ function pickPlace(next: MapChoice) {
   placeMoved.value = false
 }
 
-// A coarser server choice moves the place's choice with it; a finer one leaves it
+// A coarser server choice moves the place's choice with it; a finer one leaves it. A place that isn't shown only
+// has its kept size raised, which the control doesn't show, so that says nothing changed.
 watch(limit, (next) => {
   if (!mapOpen.value || !props.state.map_place) return
   const kept = held(placeChoice.value, next)
   if (kept.display === placeChoice.value.display && kept.size === placeChoice.value.size) return
+  const shownMoved = kept.display !== placeChoice.value.display || kept.display !== 'off'
   placeChoice.value = kept
-  placeMoved.value = true
+  if (shownMoved) placeMoved.value = true
 })
 
 const inUse = computed(() => places.value?.surveys.find((one) => one.id === props.state.map_place?.survey_id))
