@@ -4,7 +4,7 @@ import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { components } from '../src/api/schema'
 import CorrectDialog from '../src/modules/location/CorrectDialog.vue'
-import { apiError, fakeApi } from './fake-api'
+import { apiError, fakeApi, PLACE_MAP_NONE } from './fake-api'
 import { clickInDialog, dialogButtons, dialogField, dialogText, mountAlone, typeInto } from './mount'
 
 type SurveyOut = components['schemas']['SurveyOut']
@@ -32,6 +32,8 @@ function place(changes: Partial<SurveyOut>): SurveyOut {
     imported: false,
     pictures: 0,
     areas: [],
+    map: PLACE_MAP_NONE,
+    map_start: null,
     ...changes,
   }
 }

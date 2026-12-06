@@ -35,7 +35,8 @@ const inForce = (location: Choice['location'], size: Choice['size'] = 8, at = '2
   notice_version: '1',
 })
 const OWN = 'own.example.invalid'
-const MAP_TEXT = 'A point rounded to about 100 m, and nothing else about where the device is.'
+const MAP_TEXT =
+  'Each place you choose, as an approximate location or as its street block. You choose them on the Location page.'
 const OWN_WORDS = "Your own server is yours to run. The notice below doesn't apply to it"
 
 const TOKEN_SET = { ...SHARING_ON.token!, set: true }
@@ -138,6 +139,7 @@ describe('the sharing form', () => {
       size: 8,
       public_map: false,
       notice_version: '1',
+      confirm_places: false,
     })
     expect(wrapper.emitted('saved')?.[0]).toEqual([SHARING_ON])
   })
@@ -576,6 +578,8 @@ describe('the sharing form', () => {
     const live = mountForm({ ...SHARING_ON, public_map_live: true })
     expect(disabled(live, 'Show this device on the public map')).toBe(false)
     expect(live.text()).toContain(MAP_TEXT)
+    expect(live.text()).not.toContain('rounded to about 100 m')
+    expect(wrapper.text()).not.toContain('rounded to about 100 m')
   })
 
   it('shows an example for Share data and the map, and none for the location', async () => {
@@ -676,6 +680,7 @@ describe('the sharing form', () => {
       size: 8,
       public_map: false,
       notice_version: null,
+      confirm_places: false,
     })
   })
 

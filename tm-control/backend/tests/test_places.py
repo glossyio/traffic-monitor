@@ -7,7 +7,7 @@ import tm_control
 from tm_control.core.auth import Device
 from tm_control.core.state import State
 from tm_control.modules.location.mounting import Mounting
-from tm_control.modules.location.places import Places, SensorHeading
+from tm_control.modules.location.places import MapDisplay, Places, SensorHeading, check_maps, clear_maps_in, write_maps
 
 HEADINGS = [SensorHeading(sensor_type="cameras", sensor_name="picam_h265", heading_deg=0),
             SensorHeading(sensor_type="radars", sensor_name="TM_RADAR_SERIAL_PORT_00", heading_deg=None)]
@@ -493,3 +493,57 @@ def test_keep_pictures_and_the_affirmed_boot(places):
     places.set_keep_pictures("00000001-si", False)
     assert places.get("00000001-si").keep_pictures is False
     assert places.affirmed("00000001-si") == "boot-b"
+
+
+def test_a_new_place_has_no_map_display(places):
+    place = _create(places, "00000001-si")
+    assert (place.map_display, place.map_size) == (None, None)
+    assert place.shown_as is None
+    assert places.get("00000001-si").shown_as is None
+
+
+def _in_one_write(places, call):
+    """Run `call(con)` on one write transaction, as public_map.store does, and answer what it answers."""
+    con = places.state.connect()
+    try:
+        with con:
+            return call(con)
+    finally:
+        con.close()
+
+
+def test_write_maps_writes_several_places_and_leaves_updated_at_alone(places):
+    for index, survey_id in enumerate(("00000001-si", "00000002-si", "00000003-si")):
+        _create(places, survey_id, "used", now=100 + index)
+    before = {place.id: place.updated_at for place in places.list()}
+
+    first = {"00000001-si": MapDisplay("area", 8), "00000002-si": MapDisplay("exact", 1)}
+    _in_one_write(places, lambda con: write_maps(con, first))
+    assert places.get("00000001-si").shown_as == MapDisplay("area", 8)
+    assert places.get("00000002-si").shown_as == MapDisplay("exact", 1)
+    assert places.get("00000003-si").shown_as is None
+
+    second = {"00000001-si": None, "00000003-si": MapDisplay("off", 32)}
+    _in_one_write(places, lambda con: write_maps(con, second))
+    assert places.get("00000001-si").shown_as is None
+    assert (places.get("00000001-si").map_display, places.get("00000001-si").map_size) == (None, None)
+    assert places.get("00000002-si").shown_as == MapDisplay("exact", 1)
+    assert places.get("00000003-si").shown_as == MapDisplay("off", 32)
+    assert {place.id: place.updated_at for place in places.list()} == before
+
+
+def test_check_maps_refuses_a_display_or_size_it_does_not_know():
+    check_maps({"a": MapDisplay("area", 4), "b": None, "c": MapDisplay("exact", 1), "d": MapDisplay("off", 32)})
+    for bad in (MapDisplay("point", 4), MapDisplay("area", 3), MapDisplay("area", True), MapDisplay("area", 4.0)):
+        with pytest.raises(ValueError):
+            check_maps({"a": MapDisplay("off", 8), "b": bad})
+
+
+def test_clear_maps_in_counts_what_it_cleared(places):
+    for survey_id in ("00000001-si", "00000002-si", "00000003-si"):
+        _create(places, survey_id, "used")
+    shown = {"00000001-si": MapDisplay("off", 8), "00000003-si": MapDisplay("area", 2)}
+    _in_one_write(places, lambda con: write_maps(con, shown))
+    assert _in_one_write(places, clear_maps_in) == 2
+    assert [place.shown_as for place in places.list()] == [None, None, None]
+    assert _in_one_write(places, clear_maps_in) == 0

@@ -2,7 +2,7 @@
 import { describe, expect, it, beforeEach } from 'vitest'
 import type { components } from '../src/api/schema'
 import PlaceDetails from '../src/modules/location/PlaceDetails.vue'
-import { pictureOut } from './fake-api'
+import { pictureOut, PLACE_MAP_NONE } from './fake-api'
 import { mountAlone } from './mount'
 
 type DeploymentOut = components['schemas']['DeploymentOut']
@@ -33,6 +33,8 @@ const PLACE: SurveyOut = {
   imported: false,
   pictures: 0,
   areas: [],
+  map: PLACE_MAP_NONE,
+  map_start: null,
 }
 
 function row(id: string, started: number | null, ended: number | null, type: string, name: string): DeploymentOut {
