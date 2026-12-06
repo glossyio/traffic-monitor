@@ -1195,6 +1195,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Move or turn the device">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#on-the-public-map" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        On the public map
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-a-place-shows-on-the-public-map" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How a place shows on the public map
+      
+    </span>
+  </a>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2905,6 +2933,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Move or turn the device">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#on-the-public-map" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        On the public map
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-a-place-shows-on-the-public-map" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How a place shows on the public map
+      
+    </span>
+  </a>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3367,7 +3423,7 @@
 <p>The exact location is kept in the control app and in Node-RED's settings file, <a href="../../configuration/node-red-config/#deployment"><code>config.yml</code></a>. The database stores the place's id and the location rounded to 2 decimal places, about 1 km (0.6 mi), or no location for a place that has none. To keep a location out of the data, enter none for the place, or choose <strong>No location</strong> when you <a href="../sharing/#choose-the-location-in-the-copy">download a copy</a>.</p>
 <h2 id="the-location-page">The Location page<a class="headerlink" href="#the-location-page" title="Permanent link">&para;</a></h2>
 <p><strong>Location</strong> is in the control app's menu, after <strong>Cameras</strong>. The card at the top shows the place in use: its description, its id, the location as the database stores it, the exact location, what the device <a href="../sharing/">shares</a>, and the way each sensor faces. When the place has <a href="#a-place-used-before">mounting values from the last time the unit was there</a>, the card says so and has a <strong>Mounting</strong> button. Above the list, a line says how many pictures the device stores (<strong>The device stores 3 reference pictures.</strong>) once it stores any. Then come the list of places and, last, the <a href="#export-the-exact-locations">list of exact locations</a>. A copy of the database with no location, an approximate one, or the exact locations in it is on the <a href="../sharing/#choose-the-location-in-the-copy">Sharing page</a>. The card's <strong>Sharing</strong> line says <strong>Not sharing</strong>, <strong>Data, with no location</strong>, <strong>Data, with an approximate location</strong>, or <strong>Data and the exact location</strong>.</p>
-<p><img alt="The Location page on a phone: the place in use with its stored and exact location, the list of places, and the Exact locations section at the end, with its Export button and a link to the Sharing page" src="../../assets/images/location-page.png" width="300" /></p>
+<p><img alt="The Location page on a phone: the place in use with its stored and exact location, the list of places with the place in use opened to show its dates, its line &quot;Public map: an approximate location, 0.8 mi (1.4 km) across&quot;, its deployments, its reference pictures, and its buttons ending with Public map, and the Exact locations section at the end, with its Export button and a link to the Sharing page. The picture shows the public map as live and on; on your device the line and the button appear only once it is." src="../../assets/images/location-page.png" width="300" /></p>
 <p>Each place in the list shows its description, or <strong>No description</strong>, its mark (<strong>In use</strong>, <strong>Planned</strong>, or <strong>Used</strong>), its id, and its location as the database stores it. Select a place to open it. An open place shows:</p>
 <ul>
 <li><strong>Imported from your previous settings</strong> for a place that came from an older version's data; see <a href="../../build-your-own-device-diy/update-with-the-installer/#places-after-an-update">Update with the installer</a>.</li>
@@ -3375,7 +3431,8 @@
 <li>How many events were recorded there, and between which dates.</li>
 <li>Its <a href="#reference-pictures">reference pictures</a>, with how many there are, or <strong>No reference picture is stored for this place.</strong></li>
 <li>Its deployments, newest first, grouped by when they were deployed: the sensors started together sit under one date, each with what it recorded, such as <strong>Facing NE (40°) · 7.0 ft up · tilted 15°</strong>. A radar deployed with a camera is indented under it. A sensor that ended before the rest of its group says when. A deployment that has ended has <strong>Correct heading</strong>. One that is running at the place in use has <strong>Mounting</strong> instead, because that is where it is changed.</li>
-<li>The buttons for what you can do with the place: <strong>Deploy here</strong> for a planned place, <strong>Re-deploy here</strong> for a used one, or <strong>Mounting</strong> for the place in use; <strong>Edit</strong> for a planned place; <strong>Correct location</strong> for a used place or the place in use that has a location; <strong>Time zone</strong> for a used place or the place in use; and <strong>Delete</strong> for any place but the one in use.</li>
+<li>Once the <a href="../sharing/#show-places-on-the-public-map">public map</a> is on, how a used place or the place in use shows there: "Public map: its street block", "Public map: an approximate location, 0.8 mi (1.4 km) across", or "Public map: not shown". See <a href="#how-a-place-shows-on-the-public-map">How a place shows on the public map</a>.</li>
+<li>The buttons for what you can do with the place: <strong>Deploy here</strong> for a planned place, <strong>Re-deploy here</strong> for a used one, or <strong>Mounting</strong> for the place in use; <strong>Edit</strong> for a planned place; <strong>Correct location</strong> for a used place or the place in use that has a location; <strong>Time zone</strong> for a used place or the place in use; <strong>Public map</strong> for a used place or the place in use, once the map is on; and <strong>Delete</strong> for any place but the one in use.</li>
 </ul>
 <p><strong>Before any place was recorded</strong> counts the deployments that had already ended when the device got its first place. They belong to no place, and the database keeps them as they are. Deployments still running then joined that first place.</p>
 <p>If Node-RED hasn't answered yet, as right after an update, a warning at the top says past places may be missing. Reload the page once Node-RED is running. Opening the control app's home page or Status page sets the places up too.</p>
@@ -3415,11 +3472,25 @@
 <p>When the device moves to another place, record it from that place: <strong>Deploy here</strong> if the place is planned, or <strong>Re-deploy here</strong> if the device has been there before. When a sensor is moved or turned at the place in use, record it on the <a href="#record-how-the-unit-is-mounted">Mounting page</a>.</p>
 <ol>
 <li>Open the place, and choose <strong>Deploy here</strong> or <strong>Re-deploy here</strong>.</li>
-<li>Check the review. For each sensor, it says whether a new deployment starts, the way the sensor faced before, and the way it faces now, which you can change. Under the sensors are the place's <a href="#set-the-places-time-zone">time zone</a>, what the database will store for the place, and what the server receives, if the device shares its data.</li>
+<li>Check the review. For each sensor, it says whether a new deployment starts, the way the sensor faced before, and the way it faces now, which you can change. Under the sensors are the place's <a href="#set-the-places-time-zone">time zone</a>, what the database will store for the place, and what the server receives, if the device shares its data. Once the <a href="../sharing/#show-places-on-the-public-map">public map</a> is on, a block set apart, <strong>On the public map</strong>, follows.</li>
 <li>Choose <strong>Deploy</strong> or <strong>Re-deploy</strong>.</li>
 </ol>
-<p><img alt="The top of the Deploy here review on a phone: each sensor with &quot;New deployment starts&quot; and its heading before and after, the time zone with &quot;America/Los_Angeles, the same as the unit's clock&quot; and the box &quot;This place is in a different time zone&quot;, the location the database will store, the line &quot;Traffic Monitor's server receives: an approximate location, 0.42 mi (680 m) across&quot;, and the start of the reference pictures box. Cancel and Deploy are below it, past the bottom of the picture." src="../../assets/images/location-deploy-review.png" width="300" /></p>
+<p><img alt="The top of the Deploy here review on a phone: each sensor with &quot;New deployment starts&quot; and its heading before and after, the time zone with &quot;America/Los_Angeles, the same as the unit's clock&quot; and the box &quot;This place is in a different time zone&quot;, the location the database will store, the line &quot;Traffic Monitor's server receives: an approximate location, 0.42 mi (680 m) across&quot;, the block &quot;On the public map&quot; with the line &quot;This place will show as an approximate location, 0.8 mi (1.4 km) across.&quot;, &quot;The same as the default.&quot;, the box &quot;Show this place differently&quot;, and the closed panel &quot;What the public map is given&quot;, and the start of the reference pictures box. The picture shows the public map as live and on; on your device the block appears only once it is. Cancel and Deploy are below it, past the bottom of the picture." src="../../assets/images/location-deploy-review.png" width="300" /></p>
 <p>The sharing line says what the server receives for the place you are deploying: "Traffic Monitor's server receives: no location", "… an approximate location, 0.42 mi (680 m) across" (the width is the place's own, at its latitude), or "… the exact location". For an own server it begins "Your server receives:", and with the upload off it says "Not sharing". A place with no location says "… an approximate location" alone. Under the review are the box that keeps reference pictures at the place, and then <strong>Cancel</strong> and <strong>Deploy</strong>.</p>
+<h3 id="on-the-public-map">On the public map<a class="headerlink" href="#on-the-public-map" title="Permanent link">&para;</a></h3>
+<div class="admonition info">
+<p class="admonition-title">Only once the map is on</p>
+<p>The public map isn't live yet. Until a release opens it, and until an administrator <a href="../sharing/#show-places-on-the-public-map">turns it on</a>, the review has no block about it, the Location page says nothing about it, and a deploy gives a place no choice for it. What follows is what you will see once it is on. A picture on this page that shows the map as on says so in its caption.</p>
+</div>
+<p>While the map is on, the review has a block headed <strong>On the public map</strong>, after what the server receives and before the pictures box. Its first line says in full what the place will show as:</p>
+<ul>
+<li>"This place will show as its street block, from the exact location." The map shows the street block, never the exact spot; the exact location is what the server works the block out from.</li>
+<li>"This place will show as an approximate location, 0.8 mi (1.4 km) across." The width is the size's, at the place's latitude.</li>
+<li>"This place won't be on the public map."</li>
+</ul>
+<p>Under it, one line says where the choice came from: "The same as your last place.", "As you chose for this place before.", or "The same as the default." The first matters most. A choice carried over from your last place can be the street block, and the review is where you see that before the device stores it.</p>
+<p>Under that, the box <strong>Show this place differently</strong> opens the same control the <a href="../sharing/#show-places-on-the-public-map">Sharing page</a> has, with its three choices and the five sizes. Unticking the box puts the starting choice back. The choices the server doesn't receive are greyed, with the reason and a link to the Sharing page, so you can see why a finer one isn't there. A place with no location has no choices, and the block says "This place has no location, so there is nothing to show."</p>
+<p><strong>Deploy</strong> sends the choice with the deploy. If the device refuses it, because the map was turned off, or the server's choice changed, since the review opened, the dialog shows the device's message beside the button, the device hasn't moved, and the review says "Close this and open it again to see what changed."</p>
 <p>The page waits while Node-RED starts the new deployments, then lists their ids, each with <strong>Copy</strong>. Counts from then on belong to the new deployments. Under the list is the next step, <strong>Mounting</strong>, which opens the page where you record how the unit is mounted. At a place the unit was at before, the values last saved there are offered, and the next step says so; <strong>Use these values</strong> and then <strong>Save</strong> confirm them. See <a href="#a-place-used-before">A place used before</a>.</p>
 <div class="admonition warning">
 <p class="admonition-title">Don't deploy twice</p>
@@ -3427,6 +3498,23 @@
 </div>
 <p>A deploy records none of a sensor's tilt, height, distance, or mount, at a place the unit was at before just as at a new one, because the unit was taken down and put up again. The sensors have none of the four until you record them on the Mounting page (see also <a href="../../configuration/node-red-config/#how-a-sensor-is-mounted">How a sensor is mounted</a>). The heading is the one you choose in the review, which starts from the place's last one.</p>
 <p>A move usually also needs the camera's zones adjusted; see <a href="../../setup-guide/#3-adjust-the-zones">First-time setup</a>.</p>
+<h2 id="how-a-place-shows-on-the-public-map">How a place shows on the public map<a class="headerlink" href="#how-a-place-shows-on-the-public-map" title="Permanent link">&para;</a></h2>
+<div class="admonition info">
+<p class="admonition-title">Only once the map is on</p>
+<p>The public map isn't live yet. Until a release opens it, and an administrator <a href="../sharing/#show-places-on-the-public-map">turns it on</a>, a place's panel has neither the line nor the button below. This section describes what you will see once it is on.</p>
+</div>
+<p>Each place is chosen for the map on its own: <a href="#on-the-public-map">when you deploy it</a>, and afterwards from its panel on this page. A used place and the place in use show a line under their dates:</p>
+<ul>
+<li>"Public map: its street block"</li>
+<li>"Public map: an approximate location, 0.8 mi (1.4 km) across"</li>
+<li>"Public map: not shown", which is also what a place nobody has chosen for reads.</li>
+<li>"Public map: chosen, but not listed", for a place you chose to show that the map's list leaves out, with the reason under it: "This place has no usable location." or "The map lists 200 places at most."</li>
+</ul>
+<p>A planned place has no line, because its choice is made when you deploy it.</p>
+<p>The map lists at most 200 places: the place in use first, then the places the device has used, the ones changed most recently first. A place with no location, or with a location the map can't use, is never listed. A place left out stays chosen, and shows when there is room again.</p>
+<p>Choose <strong>Public map</strong> in the panel to change a place. The dialog <strong>Public map: [the place's description]</strong> opens the control with its choices already open, starting at what the place shows now, or at <strong>No location</strong> for a place nobody has chosen for. It has the same three choices as the deploy review and the Sharing page, and greys what the server doesn't receive. Choose <strong>Save</strong>, or <strong>Cancel</strong> to leave it as it was. A save shows the place's new line at once. If the device refuses the choice, the dialog shows its message and stays open. When the refusal is because something changed in the meantime, such as what the server receives, the page reads the device again, and the dialog greys what is no longer allowed. If the map has been turned off in the meantime, the dialog closes after the message.</p>
+<p>A used place keeps the street block only if it is shown that way already. The street block is chosen while the device is at the place, so for a place the device has left the dialog doesn't offer it as a new choice. For a place that is shown as its street block, the choice stays, with this warning: "The street block is chosen while the device is at the place. If you change it here, it can't be chosen again." You can look at the other choices and come back to it until you choose <strong>Save</strong>; once you save another choice, getting it back means deploying the place again. A place the device has left can therefore be shown as an approximate location, or not at all, unless it is already shown as its street block.</p>
+<p>Changing a listed place between an area and its street block asks first, in a question titled <strong>Change how it shows?</strong>: "This place has been shown as [its street block / an approximate location]. Someone who saw both can put them together, which narrows down where the device is. Change it?" Choose <strong>Change it</strong> to go on. Changing the size of an area, turning a place off, and showing a place that isn't listed ask nothing.</p>
 <h2 id="record-how-the-unit-is-mounted">Record how the unit is mounted<a class="headerlink" href="#record-how-the-unit-is-mounted" title="Permanent link">&para;</a></h2>
 <p>The <strong>Mounting</strong> page records how each sensor is mounted at the place in use. Open it from the <strong>Mounting</strong> button in the place in use's panel in the list, from the <strong>Mounting</strong> link on a running deployment, from the button the deploy leaves, or from the card at the top while the place has <a href="#a-place-used-before">values from last time</a> to confirm. Only the administrator sees it. It works on the unit's own <a href="../wifi-hotspot/">hotspot</a>, because it needs no internet.</p>
 <p><img alt="The Mounting page on a phone: the units and the usual mounts, a section for the camera with its dial, height, tilt, distance, and side view, a radar that takes its camera's values, and the question &quot;Did the unit move or turn?&quot; above Save" src="../../assets/images/location-mounting.png" width="300" /></p>
@@ -3734,6 +3822,7 @@ Corner by the park,,,,e,e
 <li>Data you <a href="../sharing/">share</a> carries the location the server receives, which you choose on the Sharing page under <a href="../sharing/#choose-the-location-the-server-receives"><strong>Location the server receives</strong></a>: no location, an area that holds the device, or the exact location, and only for the place in use. A device that never had a choice recorded sends the location as the database stores it; once the control app has rewritten its sharing settings, at the first load of the Status, Location, or Sharing page, it also sends an area at the database's own size. The exact location goes over <code>https</code> only. The file from <a href="#export-the-exact-locations"><strong>Export exact locations</strong></a>, and the copy from <a href="../sharing/#choose-the-location-in-the-copy"><strong>Download your data</strong></a> with the exact locations, go where you send them.</li>
 <li>A camera's <a href="../cameras/#take-a-reference-picture">reference picture</a> holds the exact location of the place in use unless you clear <strong>Include this place's exact location</strong>, and the pictures show the street. The zip goes where you send it.</li>
 <li>A <a href="#reference-pictures">reference picture kept on the device</a>, by you or by the device itself, stays on its card. It leaves only in a download you confirmed after looking at both views: the zip of that one picture, or the database copy from the Sharing page with the picture included. The file goes where you send it.</li>
+<li>Data you <a href="../sharing/">share</a> goes to the public map only for the places you chose, once the map is on, each as an approximate location or as its street block (never the exact spot, and an own server gets approximate locations only), and no place is on it until you choose it.</li>
 <li>A correction changes the device's own records only. Copies of the database already downloaded, and data already uploaded, keep the values they had.</li>
 </ul>
 <p>To change these values in <code>config.yml</code> by hand, see <a href="../../configuration/node-red-config/#edit-the-location-by-hand">Edit the location by hand</a>.</p>

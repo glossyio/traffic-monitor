@@ -1310,6 +1310,45 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#show-places-on-the-public-map" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Show places on the public map
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Show places on the public map">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#when-a-save-changes-other-places" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When a save changes other places
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#how-many-places-the-map-shows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How many places the map shows
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2717,6 +2756,45 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#show-places-on-the-public-map" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Show places on the public map
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Show places on the public map">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#when-a-save-changes-other-places" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When a save changes other places
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#how-many-places-the-map-shows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How many places the map shows
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2811,7 +2889,7 @@
 <p class="tm-description">Download a copy of a Traffic Monitor&#39;s data to your own computer or phone, choose whether the device shares its data with a server, which server, and which location it receives (none, an area, or the exact one); check that the server gets the data; and what an update or the installer&#39;s -f flag does to your choices.</p>
 <p>A Traffic Monitor shares nothing until an administrator turns it on. The control app's <strong>Sharing</strong> page, in its menu, is where an administrator downloads a copy of the device's data to the computer or phone they are using, and where they set what the device uploads to a server and what goes with it. Everyone who is logged in can see what the device shares and how the server last answered. Only the administrator can download the data or change anything.</p>
 <p>The page has four parts, from the top. If the device was found uploading before anyone chose what it shares, a review alert comes first, as described under <a href="#after-an-update">After an update</a>. Then come the <strong>Download your data</strong> card, the table <strong>Who can see where this device is</strong>, and the section <strong>Sharing with a server</strong>, which is closed until you open it. The table says where each receiver of the device's location stands, so you can read it without opening anything. The section holds the form for the server, the access token, and what the device shares, and its header says which server it is, how the server last answered, and whether data is shared, for example "Traffic Monitor's server · Accepted an upload 4 minutes ago · Sharing data". A person who isn't an administrator reads the table and that header, and sees no buttons.</p>
-<p><img alt="The Sharing page on a phone: the Download your data card with its Location in this copy line, the box Different for this copy, and Download; the Who can see where this device is table (by default, a copy you download, the server, and the public map, each with what it gets, and Change beside the default); and the closed Sharing with a server section, whose header names the server, how it last answered, and whether data is shared" src="../../assets/images/sharing-page.png" width="300" /></p>
+<p><img alt="The Sharing page on a phone: the Download your data card with its Location in this copy line, the box Different for this copy, and Download; the Who can see where this device is table (by default, a copy you download, the server, and the public map, each with what it gets, and Change beside the default), then the sentence about a copy and its counts; and the closed Sharing with a server section, whose header names the server, how it last answered, and whether data is shared. The picture shows the public map as live and on, with one place shown; on your device the map's row says &quot;Not live yet&quot; until a release opens it" src="../../assets/images/sharing-page.png" width="300" /></p>
 <h2 id="download-your-data">Download your data<a class="headerlink" href="#download-your-data" title="Permanent link">&para;</a></h2>
 <p>The <strong>Download your data</strong> card is the first thing on the page, and only an administrator sees it. It saves a copy of the device's database on the computer or phone you're using. Nothing is uploaded, and the page works the same whether or not <strong>Share data</strong> is on. The card shows the <strong>Database size</strong>, a control headed <strong>Location in this copy</strong> that sets which location the copy carries, the closed section <strong>What this copy holds</strong>, a box <strong>Include reference pictures</strong> with the number of <a href="../location/#reference-pictures">reference pictures</a> the device stores, such as <strong>Include reference pictures (4 stored)</strong>, and one <strong>Download</strong> button. The box is off whenever the page opens. It is off and greyed, with "No reference picture is stored on this device." under it, when the device stores none. The copy holds pictures only when you tick the box and include them, one at a time, as <a href="#include-reference-pictures">Include reference pictures</a> describes. Otherwise the copy holds no pictures, and a picture leaves the device only from its place on the Location page, after you look at it.</p>
 <p><img alt="The Download your data card on a phone: the choice of location, the closed What this copy holds section, the box Include reference pictures (4 stored), ticked, with the line &quot;You choose the pictures, and look at each one, after you press Download.&quot;, and Download" src="../../assets/images/sharing-download-pictures.png" width="300" /></p>
@@ -2991,9 +3069,9 @@
 <li>For an exact choice on a server reached over http, it says "The location as the database stores it; the exact location goes over https only", because the exact location is sent over https only.</li>
 </ul>
 </li>
-<li><strong>The public map</strong> says "Not live yet" until a release opens the map, and then "Shown" or "Not shown".</li>
+<li><strong>The public map</strong> says "Not live yet" until a release opens the map. After that it says "Not shown" while sharing or the map's box is off, and once the map is on, "On; no place is shown yet", "1 place shown", or "[n] places shown", with ", [k] not listed" when the map's list leaves some of the chosen places out (see <a href="#show-places-on-the-public-map">Show places on the public map</a>). Under it, once the map is live, the table says "Each place is set on the Location page." Everyone who is logged in reads the same row.</li>
 </ul>
-<p>Under the table, the page says "A later change doesn't take back what was already sent." The table only reports. Each choice is made where it applies: the download, the form in the section below, and the default's dialog.</p>
+<p>Under the table, the page says "A later change doesn't take back what was already sent." and, once a release opens the public map, "A copy of your data can be matched to its place on the public map by its counts." The second says that whoever has a copy of your data, and sees the public map, may be able to tell which place on the map the copy belongs to by comparing the copy's counts with the map's, whatever location the copy carries. The table only reports. Each choice is made where it applies: the download, the form in the section below, and the default's dialog.</p>
 <h3 id="the-default">The default<a class="headerlink" href="#the-default" title="Permanent link">&para;</a></h3>
 <p>The default is the location the device offers first, wherever a location leaves it. It is one setting for the whole device. It is <strong>No location</strong> or <strong>An approximate location</strong> of one of the five sizes. It is never the exact location: you choose the exact location where it applies, for a download or a server, and nowhere else. It starts as an approximate location at the fourth size, which is the location as the database stores it.</p>
 <p>To change it, an administrator chooses <strong>Change</strong> in the table's first row. The dialog <strong>Default location</strong> holds the same choices as the download, without the exact one, and says "A download and a newly chosen server start here. Changing it doesn't change what a server receives now." and "The exact location is never a default: you choose it where it applies."</p>
@@ -3011,15 +3089,15 @@
 <tbody>
 <tr>
 <td><strong>Traffic Monitor's server</strong></td>
-<td>Already chosen on a device that has no server yet. Before you turn sharing on, or add a choice to it, you read the notice that says what is done with the data. The public map choice is offered only for this server.</td>
+<td>Already chosen on a device that has no server yet. Before you turn sharing on, or add a choice to it, you read the notice that says what is done with the data. The public map shows each place as an approximate location or as its street block.</td>
 </tr>
 <tr>
 <td><strong>Your own ThingsBoard server</strong></td>
-<td>You give its host, its protocol (<code>https</code> or <code>http</code>), and, if it isn't on the standard port, its port. The notice and the public map don't apply to it. Once data leaves the device, it's your responsibility to make that server honour the choices you make on this page.</td>
+<td>You give its host, its protocol (<code>https</code> or <code>http</code>), and, if it isn't on the standard port, its port. The notice doesn't apply to it. The public map box is offered for it too, and each place can be shown as an approximate location only. Once data leaves the device, it's your responsibility to make that server honour the choices you make on this page.</td>
 </tr>
 </tbody>
 </table>
-<p>Changing the server starts its choices again: the location the server receives goes back to the <a href="#the-default">default</a>, the public map is turned off, and every place's choice for the map is cleared. Each choice is given for one server, so make them again for the new one. When the server in use has a location choice or the map on, the page asks first: "Changing the server starts its choices again: what it receives goes back to the default, and the public map is turned off." Changing back to the old server doesn't bring its choices back.</p>
+<p>Changing the server starts its choices again: the location the server receives goes back to the <a href="#the-default">default</a>, the public map is turned off, and every place's choice for the map is cleared. Each choice is given for one server, so make them again for the new one. When the server in use has a location choice, the map on, or a place shown on the map, the page asks first: "Changing the server starts its choices again, and each place's choice for the public map." Changing back to the old server doesn't bring its choices back.</p>
 <h2 id="set-the-access-token">Set the access token<a class="headerlink" href="#set-the-access-token" title="Permanent link">&para;</a></h2>
 <p>The server gives each device an access token. Open the section <strong>Sharing with a server</strong>, enter the token in <strong>Access token</strong>, and choose <strong>Save token</strong>. The page says "Set." or "Not set." and nothing else about the token: it never shows any part of it back, not even its last characters. A token takes letters, digits, and <code>. _ ~ -</code>, and is up to 256 characters long.</p>
 <p>Saving the token restarts Node-RED, which takes about thirty seconds. The device counts nothing while it restarts. <strong>Share data</strong> can't be ticked until a token is set.</p>
@@ -3046,8 +3124,8 @@
 </tr>
 <tr>
 <td><strong>Show this device on the public map</strong></td>
-<td>Each place you choose, as an approximate location or as its street block. You choose them on the Location page. It needs <strong>Share data</strong>, and it's offered for Traffic Monitor's server only. The box says <strong>Not live yet</strong> until a release opens the map.</td>
-<td>A place you haven't chosen, and the exact location.</td>
+<td>Each place you choose, as an approximate location or, for Traffic Monitor's server, as its street block. You choose each place when you deploy it, and can change it on the Location page. It needs <strong>Share data</strong>, and it's offered for both kinds of server. The box says <strong>Not live yet</strong> until a release opens the map.</td>
+<td>A place you haven't chosen, and the exact spot of any place: a street block is worked out by the server and shows the block, never the spot.</td>
 </tr>
 </tbody>
 </table>
@@ -3156,6 +3234,41 @@
 <p class="admonition-title">The exact location is for you to give or keep</p>
 <p>The database stores the location rounded, and the <strong>Download the database</strong> button on the <a href="../../ui/database/#download-the-database">Data export</a> page saves it as it is, so that file carries the rounded location only. The download on this page carries what you choose under <strong>Location in this copy</strong>: no location, an area that holds the device, or the exact location, which is in a copy only when you choose it. The exact location leaves the device in four ways, each your choice: the server receiving it, when you choose <strong>The exact location</strong> under <strong>Location the server receives</strong>; the copy of the database from <a href="#choose-the-location-in-the-copy"><strong>Download your data</strong></a> with <strong>The exact location</strong> chosen; the file from <a href="../location/#export-the-exact-locations"><strong>Export exact locations</strong></a> on the Location page; and a <a href="../cameras/#take-a-reference-picture">reference picture</a> with the box <strong>Include this place's exact location</strong> ticked. The first goes to the server you chose, the others to whoever you give the file to. The pictures you <a href="#include-reference-pictures">include in a copy</a> show the street whatever location the copy carries.</p>
 </div>
+<h3 id="show-places-on-the-public-map">Show places on the public map<a class="headerlink" href="#show-places-on-the-public-map" title="Permanent link">&para;</a></h3>
+<div class="admonition info">
+<p class="admonition-title">The public map isn't live yet</p>
+<p>Until a release opens the map, the box <strong>Show this device on the public map</strong> says <strong>Not live yet</strong> and can't be ticked, and nothing below appears on your device: the Location page and the deploy review say nothing about the map, and the table's row says "Not live yet". This section describes what you will see once it is. A picture on this page that shows the map as on says so in its caption.</p>
+</div>
+<p>The public map has one mark for each place you choose. The device gives the map a place only when you choose it, and never as the exact spot.</p>
+<p>To turn it on, tick <strong>Share data</strong> and then <strong>Show this device on the public map</strong>, and choose <strong>Save</strong>. For Traffic Monitor's server you read the notice first, as <a href="#choose-what-the-device-shares">above</a>. The box's own sentence says what you give: for Traffic Monitor's server, "Each place you choose, as an approximate location or as its street block. You choose them on the Location page.", and for your own server, "Each place you choose, as an approximate location. What your server does with it is up to you." Your server gets the approximate location only: its control has no exact choice, and what the server does with it is the server's business.</p>
+<p><img alt="The public map part of the Sharing page's form on a phone: the ticked box Show this device on the public map, then the place in use, Front of the school, with its three choices. An approximate location is chosen at 0.42 mi (680 m); the two smaller sizes are greyed with &quot;The server receives a larger area, so the map can't show a smaller one.&quot;, a made-up street grid shows the circle, and The exact location is greyed with &quot;The server doesn't receive the exact location.&quot; Then the closed section What the public map is given, and the sentence on the two kinds. The picture shows the public map as live; on your device the box appears only once it is." src="../../assets/images/sharing-public-map-place.png" width="300" /></p>
+<p>Under the box, the form opens the choice for the place in use, headed with the place's description (or <strong>No description</strong>, or <strong>The place in use</strong> when the device couldn't list its places). It is the same control as the one for the location the server receives, headed <strong>Public map</strong>, with three choices:</p>
+<ul>
+<li><strong>No location</strong> (under it: "This place isn't on the public map. The server still receives what you chose for it."): the place is left off the map. What the server receives for the place doesn't change.</li>
+<li><strong>An approximate location</strong>, with the five sizes at this place's latitude: "The map shows a circle this size. Your device is somewhere in it, and can be near its edge." The circle is the one described under <a href="#area-size">Area size</a>, and a made-up street grid under the sizes shows what it takes in.</li>
+<li><strong>The exact location</strong>, for Traffic Monitor's server only: "On the public map, Roadway Biome shows the street block, never the exact spot. Its server works the block out, and a block can take a while to appear. To see it or have it corrected, contact Roadway Biome." Under it, "If no block can be shown:" and the five sizes: the size of the circle the map shows until the server has worked the block out, or when it can't. It is greyed unless the server receives the exact location (see below).</li>
+</ul>
+<p>For Traffic Monitor's server, beside the choices the form says: "An approximate location shows this place's counts and no street. The exact location names the street, shows the road's details such as its speed limit, and is what a neighbour looking for their street will find." With no place in use it says "No place is in use, so nothing shows yet. You choose each place when you deploy it."</p>
+<p>A place can't show more exactly than the server receives, and the form shows why instead of hiding the choices. What the server receives is the control just above, so here the reasons stand on their own; on the Location page the same reasons carry a link, <strong>Change what the server receives</strong>, to this page.</p>
+<ul>
+<li>A size finer than the area the server receives is greyed, with "The server receives a larger area, so the map can't show a smaller one."</li>
+<li>The exact choice is greyed, with "The server doesn't receive the exact location.", unless the server receives the exact location.</li>
+<li>When the server receives no location, both the approximate and the exact choice are greyed, with "The server doesn't receive a location." Only <strong>No location</strong> is left.</li>
+</ul>
+<p>The control follows the server's choice as the form has it, saved or not. If you change the server's choice to a coarser one, the place's choice moves with it and the form says so: "The place's choice changed to match what the server receives." The note stays until you pick the place's choice yourself or the form is saved. Making the server's choice finer leaves the place's choice where it was. A place's choice starts where the device says it should: the choice the place had, or, after the server has been changed, the <a href="#the-default">default</a> held to what the server receives. It never starts at the exact location unless the place was shown that way before.</p>
+<p>Under the control, the closed section <strong>What the public map is given</strong> shows, once you open it, the entry the map would be given for this place with the choice as it stands, or "Nothing about this place." It asks the device when you open it and when you change the choice while it is open, and nothing in it is saved or sent. While the form is changing the server, it says "Save the new server first to see what the public map is given." and asks nothing, because the device can only say what it would send to the server it has saved.</p>
+<p>Only the place in use is chosen here. Every other place is chosen when you deploy it and from its panel on the <a href="../location/#how-a-place-shows-on-the-public-map">Location page</a>. <strong>Save</strong> sends the place's choice with the rest of the form, and a place that was deployed since the page loaded is never given the choice meant for the one before it: the page says "The place in use changed. Reload the page and try again." and reads the device again before you choose.</p>
+<h4 id="when-a-save-changes-other-places">When a save changes other places<a class="headerlink" href="#when-a-save-changes-other-places" title="Permanent link">&para;</a></h4>
+<p>Changing what the server receives, or turning the map on, can change what the map shows for places other than the one in use. A choice finer than the server now receives can't be kept, and a place you chose before and that the server wasn't receiving can come back. When a save would do that, the device answers first and the page opens the question <strong>This changes what the public map shows</strong>, with a line for each kind of change that applies. For a count of 1 the first reads "1 place you chose before will show again.":</p>
+<ul>
+<li>"[n] places you chose before will show again."</li>
+<li>"[n] places' areas become [size], the size the server receives." The size is its width in both units, such as "3.4 mi (5.4 km) across".</li>
+<li>"[n] places shown as their street block are turned off, because the server won't receive the exact location."</li>
+<li>"[n] places are turned off, because the server won't receive a location.", in place of the line above when you choose <strong>No location</strong> for the server, because then every place shown goes, areas too.</li>
+</ul>
+<p><strong>Save</strong> makes the change, and <strong>Cancel</strong> leaves the form as it was and saves nothing. A save that turns the map off changes no place's choice, so turning it on again brings them back as they were, unless the server was changed in between, which starts every choice again.</p>
+<h4 id="how-many-places-the-map-shows">How many places the map shows<a class="headerlink" href="#how-many-places-the-map-shows" title="Permanent link">&para;</a></h4>
+<p>The map lists at most 200 places, the place in use first and then the places the device has used, the ones changed most recently first. A place chosen to show that the list leaves out stays chosen, and the table's row says how many: with 14 places chosen and 2 of them left out, it reads "12 places shown, 2 not listed". A place with no location, or one the map can't use, is never listed. The <a href="../location/#how-a-place-shows-on-the-public-map">Location page</a> says so beside the place.</p>
 <h2 id="what-the-server-already-has">What the server already has<a class="headerlink" href="#what-the-server-already-has" title="Permanent link">&para;</a></h2>
 <p>Turning a choice off stops the device sending. What the server already received stays there. To ask for it to be deleted, use the email address in the notice (for Traffic Monitor's server) or ask the operator of your own server.</p>
 <h2 id="check-that-the-server-gets-the-data">Check that the server gets the data<a class="headerlink" href="#check-that-the-server-gets-the-data" title="Permanent link">&para;</a></h2>
