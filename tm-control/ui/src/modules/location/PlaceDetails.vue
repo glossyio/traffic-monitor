@@ -25,6 +25,7 @@ import type { components } from '../../api/schema'
 import { ago } from '../../components/relative-time'
 import { facing } from './heading'
 import { savedUnit, shown } from './lengths'
+import { kindWords, type MapState } from './placeMap'
 import PlacePictures from './PlacePictures.vue'
 import type { PictureOut, WaitingOut } from './pictures'
 
@@ -49,6 +50,7 @@ const props = defineProps<{
   picturesError?: string // why they couldn't be loaded
   cameras?: string[] // the enabled cameras' keys at the place in use; none elsewhere
   waiting?: WaitingOut[] // the takes the device will try at this place
+  publicMap?: MapState | null // the public map's state; the line shows only while it is on
 }>()
 const emit = defineEmits<{
   retry: []
@@ -87,6 +89,20 @@ const facts = computed(() => [
 ])
 
 const inUse = computed(() => props.place.status === 'in_use')
+
+// How the place shows on the public map, for a used place and the place in use while the map is on
+const mapLine = computed(() => {
+  const { display, size, listed } = props.place.map
+  if (!props.publicMap?.on || props.place.status === 'planned') return null
+  if (display === null || size === null || display === 'off') return { text: 'Public map: not shown', reason: '' }
+  if (!listed) {
+    return {
+      text: 'Public map: chosen, but not listed',
+      reason: props.place.areas.length ? 'The map lists 200 places at most.' : 'This place has no usable location.',
+    }
+  }
+  return { text: `Public map: ${kindWords({ display, size }, props.place.areas, unit)}`, reason: '' }
+})
 
 // The heading's count: the loaded list's, else the place's own count from the list of places
 const pictureCount = computed(() => props.pictures?.length ?? props.place.pictures)
@@ -212,6 +228,11 @@ function attached(deployment: DeploymentOut, deploy: Deploy) {
       The unit's clock is set to {{ clockTimeZone }}. Change it on
       <router-link to="/time" class="text-primary">Date and time</router-link>.
     </p>
+
+    <div v-if="mapLine" class="mb-4" data-public-map>
+      <p class="text-body-1 mb-0">{{ mapLine.text }}</p>
+      <p v-if="mapLine.reason" class="text-body-2 text-secondary mb-0">{{ mapLine.reason }}</p>
+    </div>
 
     <template v-if="details">
       <v-alert v-if="details.error" type="error" class="mb-4">

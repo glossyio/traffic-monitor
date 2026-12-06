@@ -13,7 +13,20 @@ Open `http://<device>/dashboard/database`, or **Database** in the dashboard's si
 
 ## Comments
 
-A comment is a timestamped note stored in the `comments` table, for whoever analyzes the data later: a settings change, road work, an event in the area. Give it an effective date and an optional expiry date, the text, and your name; only the name is required. The form also has time fields, but only the dates are kept. Without an effective date, the comment takes effect when you save it. [Data and privacy](../data-and-payloads/data-overview.md#comments) lists the columns.
+A comment is a timestamped note stored in the `comments` table, for whoever analyzes the data later: a settings change, road work, an event in the area. Give it the text and your name; only the name is required. The dates and times say when the note applies, in the [device's time zone](../use/device-health.md):
+
+| You fill in | The comment applies |
+|---|---|
+| An effective date and time | from that moment |
+| An effective date only | from the start of that day |
+| An effective time only | from that time today |
+| Neither | from the moment you save it |
+| An expiration date and time | until that moment |
+| An expiration date only | through the end of that day |
+| An expiration time only | until that time on the effective date |
+| Neither | with no end |
+
+[Data and privacy](../data-and-payloads/data-overview.md#comments) lists the columns.
 
 ## Download the database
 
@@ -27,7 +40,7 @@ Unpack the archive with `tar -xvzf` on Linux or Mac, or with [7-Zip](https://www
 
 ## Download JSON
 
-Exports part of the data as JSON files in a compressed archive named `<hostname>_<time>_json.tar.gz`. Choose what to export and a start and end time, which default to the last 7 days:
+Exports part of the data as JSON files in a compressed archive named `<hostname>_<time>_json.tar.gz`. Choose what to export and a start and end time, in your browser's time zone; they default to the last 7 days:
 
 | Choice | Contents |
 |---|---|

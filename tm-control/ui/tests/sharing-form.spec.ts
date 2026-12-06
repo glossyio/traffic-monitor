@@ -2,8 +2,21 @@
 import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it } from 'vitest'
 import SharingForm from '../src/modules/sharing/SharingForm.vue'
-import { DOWNLOAD_FACTS, SENT_PLACE, SHARING_ON, apiError, fakeApi, json, sentFor, sharingState } from './fake-api'
-import { button, click, clickInDialog, dialogText, field, mountAlone, typeInto } from './mount'
+import {
+  DOWNLOAD_FACTS,
+  MAP_IN_USE_ID,
+  MAP_ON,
+  SENT_PLACE,
+  SHARING_LIVE,
+  SHARING_ON,
+  apiError,
+  fakeApi,
+  json,
+  placesChange,
+  sentFor,
+  sharingState,
+} from './fake-api'
+import { button, click, clickInDialog, dialogText, field, fieldIn, mountAlone, typeInto } from './mount'
 import type { Choice } from '../src/components/areas'
 
 const PUT = 'PUT /api/v1/sharing'
@@ -21,8 +34,8 @@ const NO_AREA = 'No place this device has been at has a location yet, so no area
 const NONE_NOTE = "Sent without coordinates; this device's database still stores about 1 km, or 0.6 mi."
 const AREA_NOTE =
   "The server receives an area this size for the place in use. The device is somewhere in it, and can be near its edge. Widths are for this device's latitude."
-const CHANGE_SERVER =
-  'Changing the server starts its choices again: what it receives goes back to the default, and the public map is turned off.'
+const CHANGE_SERVER = "Changing the server starts its choices again, and each place's choice for the public map."
+const SURVEYS = 'GET /api/v1/surveys'
 const SHARE_DATA_TEXT =
   'Counts, speeds, radar and air-quality readings, and system health. Turning this off stops all uploads.'
 const ROUNDED = "This place's location rounded to about 1 km (0.6 mi)"
@@ -35,7 +48,10 @@ const inForce = (location: Choice['location'], size: Choice['size'] = 8, at = '2
   notice_version: '1',
 })
 const OWN = 'own.example.invalid'
-const MAP_TEXT = 'A point rounded to about 100 m, and nothing else about where the device is.'
+const MAP_TEXT =
+  'Each place you choose, as an approximate location or as its street block. You choose them on the Location page.'
+const OWN_MAP_TEXT =
+  'Each place you choose, as an approximate location. What your server does with it is up to you.'
 const OWN_WORDS = "Your own server is yours to run. The notice below doesn't apply to it"
 
 const TOKEN_SET = { ...SHARING_ON.token!, set: true }
@@ -138,6 +154,7 @@ describe('the sharing form', () => {
       size: 8,
       public_map: false,
       notice_version: '1',
+      confirm_places: false,
     })
     expect(wrapper.emitted('saved')?.[0]).toEqual([SHARING_ON])
   })
@@ -576,6 +593,8 @@ describe('the sharing form', () => {
     const live = mountForm({ ...SHARING_ON, public_map_live: true })
     expect(disabled(live, 'Show this device on the public map')).toBe(false)
     expect(live.text()).toContain(MAP_TEXT)
+    expect(live.text()).not.toContain('rounded to about 100 m')
+    expect(wrapper.text()).not.toContain('rounded to about 100 m')
   })
 
   it('shows an example for Share data and the map, and none for the location', async () => {
@@ -651,15 +670,18 @@ describe('the sharing form', () => {
     ])
   })
 
-  it('hides the notice and the map for your own server and shows the responsibility text', async () => {
+  it('hides the notice for your own server, shows the responsibility text, and offers the map in its own words', async () => {
     const wrapper = mountForm(SHARING_ON)
     expect(wrapper.text()).toContain('Show this device on the public map')
+    expect(wrapper.text()).toContain(MAP_TEXT)
     expect(wrapper.text()).not.toContain(OWN_WORDS)
 
     await field(wrapper, 'Your own ThingsBoard server').setValue()
     expect(wrapper.text()).toContain(OWN_WORDS)
     expect(wrapper.text()).toContain('is your responsibility.')
-    expect(wrapper.text()).not.toContain('Show this device on the public map')
+    expect(wrapper.text()).toContain('Show this device on the public map')
+    expect(wrapper.text()).toContain(OWN_MAP_TEXT)
+    expect(wrapper.text()).not.toContain(MAP_TEXT)
     expect(wrapper.text()).not.toContain('Read the sharing notice')
     expect(wrapper.text()).not.toContain("I've read the notice")
     field(wrapper, 'Host') // the own server's fields are there
@@ -684,6 +706,7 @@ describe('the sharing form', () => {
       size: 8,
       public_map: false,
       notice_version: null,
+      confirm_places: false,
     })
   })
 
@@ -699,6 +722,44 @@ describe('the sharing form', () => {
 
     await clickInDialog('Change the server')
     expect(body(api)).toMatchObject({ target: 'own', host: OWN, enabled: true, location: 'approximate', size: 8, public_map: false })
+  })
+
+  it('puts the focus back on Save when the server question closes, cancelled or confirmed', async () => {
+    fakeApi({ [PUT]: json(200, SHARING_ON) })
+    const wrapper = mountForm({ ...SHARING_ON, location: inForce('exact') })
+    await field(wrapper, 'Your own ThingsBoard server').setValue()
+    await typeInto(field(wrapper, 'Host').element, OWN)
+    await click(wrapper, 'Save')
+    expect(dialogText()).toContain(CHANGE_SERVER)
+    await clickInDialog('Cancel')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    await flushPromises()
+    expect(document.activeElement).toBe(button(wrapper, 'Save').element)
+
+    await click(wrapper, 'Save')
+    await clickInDialog('Change the server')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    await flushPromises()
+    expect(document.activeElement).toBe(button(wrapper, 'Save').element)
+  })
+
+  it('leaves the focus in the public map question when the confirmed server change is answered places_change', async () => {
+    fakeApi({ [PUT]: placesChange(0, 0, 1) })
+    const wrapper = mountForm({ ...SHARING_ON, location: inForce('exact') })
+    await field(wrapper, 'Your own ThingsBoard server').setValue()
+    await typeInto(field(wrapper, 'Host').element, OWN)
+    await click(wrapper, 'Save')
+    await clickInDialog('Change the server')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    await flushPromises()
+    const question = [...document.querySelectorAll('.v-overlay-container .v-dialog')].at(-1)!
+    expect(question.textContent).toContain('This changes what the public map shows')
+    expect(document.activeElement).not.toBe(button(wrapper, 'Save').element)
+    const cancel = [...question.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Cancel')!
+    cancel.click()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    await flushPromises()
+    expect(document.activeElement).toBe(button(wrapper, 'Save').element)
   })
 
   it('asks when only the public map is on, and not when nothing was chosen', async () => {
@@ -802,6 +863,429 @@ describe('the sharing form', () => {
     await flushPromises()
     expect(wrapper.text()).toContain(message)
     expect(wrapper.emitted('reload')).toHaveLength(1)
+  })
+
+  describe('the public map for the place in use', () => {
+    const MAP_BOX = 'Show this device on the public map'
+    const PLACE = '[data-part="public-map-place"]'
+    const NO_PLACE_IN_USE = 'No place is in use, so nothing shows yet. You choose each place when you deploy it.'
+    const KINDS =
+      "An approximate location shows this place's counts and no street. The exact location names the street, shows the road's details such as its speed limit, and is what a neighbour looking for their street will find."
+    const MOVED = "The place's choice changed to match what the server receives."
+    const PLACE_CHANGED = 'The place in use changed. Reload the page and try again.'
+    const TITLE = 'This changes what the public map shows'
+    const granted = { granted: true, at: '2026-11-02T12:00:00+00:00', notice_version: '1' }
+    const mountLive = (changes: Partial<typeof SHARING_ON> = {}) => mountForm({ ...SHARING_LIVE, ...changes })
+    const ticked = (changes: Partial<typeof SHARING_ON> = {}) =>
+      mountLive({ public_map: granted, map_places: { shown: 1, left_out: 0 }, ...changes })
+    const tick = async (wrapper: ReturnType<typeof mountForm>, on = true) => {
+      await field(wrapper, MAP_BOX).setValue(on)
+      await flushPromises()
+    }
+    const place = (wrapper: ReturnType<typeof mountForm>) => wrapper.get(PLACE)
+    const placeRadios = (wrapper: ReturnType<typeof mountForm>) =>
+      [NONE, APPROXIMATE, EXACT].filter((label) => {
+        const labels = place(wrapper).findAll('label').filter((l) => l.text() === label)
+        return labels.length && fieldIn(place(wrapper).element, label).checked
+      })
+    const placeSizes = (wrapper: ReturnType<typeof mountForm>) =>
+      place(wrapper)
+        .findAll('[data-size]')
+        .filter((b) => b.attributes('aria-pressed') === 'true')
+        .map((b) => b.attributes('data-size'))
+    const placeSize = async (wrapper: ReturnType<typeof mountForm>, size: number) => {
+      await place(wrapper).get(`[data-size="${size}"]`).trigger('click')
+      await flushPromises()
+    }
+    const asked = (api: ReturnType<typeof fakeApi>) => api.sent.filter((r) => r.path === '/api/v1/surveys')
+    const answers = (more: Record<string, unknown> = {}) => ({ [SURVEYS]: MAP_ON, [PUT]: json(200, SHARING_LIVE), ...more })
+
+    it('offers the box for an own server in its own words, with no exact choice in the control', async () => {
+      fakeApi(answers())
+      const wrapper = mountLive({ target: 'own', host: OWN })
+      expect(wrapper.text()).toContain(OWN_MAP_TEXT)
+      expect(disabled(wrapper, MAP_BOX)).toBe(false)
+      await tick(wrapper)
+      const labels = place(wrapper).findAll('label').map((l) => l.text())
+      expect(labels).toContain(APPROXIMATE)
+      expect(labels).not.toContain(EXACT)
+      // The sentence on the two kinds describes a choice an own server doesn't have
+      expect(place(wrapper).text()).not.toContain(KINDS)
+    })
+
+    it("opens the control for the place in use when the box is ticked, headed with its name, at the API's start", async () => {
+      const api = fakeApi(answers())
+      const wrapper = mountLive()
+      expect(wrapper.find(PLACE).exists()).toBe(false)
+      expect(asked(api)).toHaveLength(0)
+      await tick(wrapper)
+      expect(place(wrapper).text()).toContain('Front of the school')
+      expect(placeRadios(wrapper)).toEqual([APPROXIMATE])
+      expect(placeSizes(wrapper)).toEqual(['4'])
+      expect(asked(api)).toHaveLength(1)
+      expect(place(wrapper).text()).toContain(KINDS)
+    })
+
+    it('reads the places once, and starts the control again each time the box is ticked', async () => {
+      const api = fakeApi(answers())
+      const wrapper = mountLive()
+      await tick(wrapper)
+      await placeSize(wrapper, 32)
+      expect(placeSizes(wrapper)).toEqual(['32'])
+      await tick(wrapper, false)
+      expect(wrapper.find(PLACE).exists()).toBe(false)
+      await tick(wrapper)
+      expect(placeSizes(wrapper)).toEqual(['4'])
+      expect(asked(api)).toHaveLength(1)
+    })
+
+    it('says no description for a place with none, and shows what the read said when it fails', async () => {
+      fakeApi(answers({ [SURVEYS]: { ...MAP_ON, surveys: MAP_ON.surveys.map((s) => ({ ...s, description: null })) } }))
+      const nameless = mountLive()
+      await tick(nameless)
+      expect(place(nameless).text()).toContain('No description')
+      document.body.replaceChildren()
+
+      fakeApi(answers({ [SURVEYS]: apiError(502, 'nodered_error', "Node-RED didn't answer.") }))
+      const failed = mountLive()
+      await tick(failed)
+      expect(failed.text()).toContain("Node-RED didn't answer.")
+      expect(placeSizes(failed)).toEqual(['4']) // the control works with the widths of GET /sharing
+      // The read failed, so the place's name isn't known: it isn't a place with no description
+      expect(place(failed).text()).toContain('The place in use')
+      expect(place(failed).text()).not.toContain('No description')
+    })
+
+    it("clears Saved. when the place's choice changes, and not when the page passes the saved state back", async () => {
+      const after = {
+        ...SHARING_LIVE,
+        public_map: granted,
+        map_places: { shown: 1, left_out: 0 },
+        map_place: { ...SHARING_LIVE.map_place!, size: 8 as const },
+      }
+      fakeApi(answers({ [PUT]: json(200, after) }))
+      let wrapper: ReturnType<typeof mountForm> | null = null
+      wrapper = mountForm(
+        { ...SHARING_LIVE, public_map: granted, map_places: { shown: 1, left_out: 0 } },
+        { onSaved: (state: typeof SHARING_LIVE) => wrapper!.setProps({ state }) },
+      )
+      await placeSize(wrapper, 8)
+      await click(wrapper, 'Save')
+      expect(wrapper.text()).toContain('Saved.')
+      await placeSize(wrapper, 32)
+      expect(wrapper.text()).not.toContain('Saved.')
+    })
+
+    it("sends the place's choice with the place's id", async () => {
+      const api = fakeApi(answers())
+      const wrapper = mountLive()
+      await click(wrapper, 'Save')
+      expect(body(api)).not.toHaveProperty('place_map')
+      await tick(wrapper)
+      await click(wrapper, 'Save')
+      expect(body(api)).toMatchObject({
+        public_map: true,
+        place_map: { survey_id: MAP_IN_USE_ID, display: 'area', size: 4 },
+        confirm_places: false,
+      })
+      await placeSize(wrapper, 32)
+      await click(wrapper, 'Save')
+      expect(body(api)).toMatchObject({ place_map: { survey_id: MAP_IN_USE_ID, display: 'area', size: 32 } })
+    })
+
+    it('sends no place_map once the box is unticked', async () => {
+      const api = fakeApi(answers())
+      const wrapper = ticked()
+      await click(wrapper, 'Save')
+      expect(body(api)).toHaveProperty('place_map')
+      await tick(wrapper, false)
+      await click(wrapper, 'Save')
+      expect(body(api)).toMatchObject({ public_map: false })
+      expect(body(api)).not.toHaveProperty('place_map')
+    })
+
+    it("shows the API's words for a place that changed and loads the page again", async () => {
+      fakeApi(answers({ [PUT]: apiError(409, 'place_changed', PLACE_CHANGED) }))
+      const wrapper = ticked()
+      await click(wrapper, 'Save')
+      expect(wrapper.text()).toContain(PLACE_CHANGED)
+      expect(wrapper.emitted('reload')).toHaveLength(1)
+      expect(wrapper.emitted('saved')).toBeUndefined()
+    })
+
+    it('reads the places again for a new place in use, and keeps only the latest answer', async () => {
+      const NEW_ID = 'beef0001-si'
+      const later = (id: string, description: string) => ({
+        ...MAP_ON,
+        in_use: id,
+        surveys: [...MAP_ON.surveys, { ...MAP_ON.surveys[0], id, description }],
+      })
+      const slow: ((response: Response) => void)[] = []
+      let reads = 0
+      const api = fakeApi(
+        answers({
+          [SURVEYS]: () => (++reads === 1 ? Promise.resolve(json(200, MAP_ON)) : new Promise<Response>((r) => slow.push(r))),
+          [PUT]: apiError(409, 'place_changed', PLACE_CHANGED),
+        }),
+      )
+      const wrapper = ticked()
+      await flushPromises()
+      expect(place(wrapper).text()).toContain('Front of the school')
+      await click(wrapper, 'Save')
+      // The page read GET /sharing again: another place is in use, one the first read doesn't list
+      await wrapper.setProps({ state: { ...SHARING_LIVE, public_map: granted, map_place: { ...SHARING_LIVE.map_place!, survey_id: NEW_ID } } })
+      await flushPromises()
+      expect(asked(api)).toHaveLength(2)
+      expect(place(wrapper).text()).not.toContain('No description')
+      slow[0](json(200, later(NEW_ID, 'The new corner')))
+      await flushPromises()
+      expect(place(wrapper).text()).toContain('The new corner')
+      expect(place(wrapper).text()).not.toContain('Front of the school')
+    })
+
+    it('does not let a slow read for the old place land after the new one', async () => {
+      const NEW_ID = 'beef0002-si'
+      const slow: ((response: Response) => void)[] = []
+      const api = fakeApi(answers({ [SURVEYS]: () => new Promise<Response>((r) => slow.push(r)) }))
+      const wrapper = ticked()
+      await wrapper.setProps({ state: { ...SHARING_LIVE, public_map: granted, map_place: { ...SHARING_LIVE.map_place!, survey_id: NEW_ID } } })
+      await flushPromises()
+      expect(asked(api)).toHaveLength(2)
+      const placed = (id: string, description: string) => ({ ...MAP_ON, surveys: [{ ...MAP_ON.surveys[0], id, description }] })
+      slow[1](json(200, placed(NEW_ID, 'The new corner')))
+      await flushPromises()
+      slow[0](json(200, placed(MAP_IN_USE_ID, 'The old place')))
+      await flushPromises()
+      expect(place(wrapper).text()).toContain('The new corner')
+      expect(place(wrapper).text()).not.toContain('The old place')
+    })
+
+    it("moves the place's choice to a coarser server choice, and says so", async () => {
+      const api = fakeApi(answers())
+      const wrapper = ticked()
+      expect(placeSizes(wrapper)).toEqual(['4'])
+      expect(wrapper.text()).not.toContain(MOVED)
+      await pickSize(wrapper, 8)
+      expect(placeSizes(wrapper)).toEqual(['8'])
+      expect(place(wrapper).text()).toContain(MOVED)
+      await click(wrapper, 'Save')
+      expect(body(api)).toMatchObject({ location: 'approximate', size: 8, place_map: { display: 'area', size: 8 } })
+    })
+
+    it("raises the kept size of a place that isn't shown, and says nothing changed", async () => {
+      const api = fakeApi(answers())
+      const wrapper = ticked({ map_place: { ...SHARING_LIVE.map_place!, display: 'off', size: 4 } })
+      expect(placeRadios(wrapper)).toEqual([NONE])
+      await pickSize(wrapper, 8)
+      expect(placeRadios(wrapper)).toEqual([NONE])
+      expect(wrapper.text()).not.toContain(MOVED)
+      await click(wrapper, 'Save')
+      expect(body(api)).toMatchObject({ place_map: { display: 'off', size: 8 } })
+    })
+
+    it('moves it to off when the server receives no location', async () => {
+      fakeApi(answers())
+      const wrapper = ticked()
+      await showChoices(wrapper)
+      fieldIn(control(wrapper).element, NONE).click()
+      await flushPromises()
+      expect(placeRadios(wrapper)).toEqual([NONE])
+      expect(place(wrapper).text()).toContain(MOVED)
+    })
+
+    it("drops the note once the place's choice is picked by hand", async () => {
+      fakeApi(answers())
+      const wrapper = ticked()
+      await pickSize(wrapper, 8)
+      expect(place(wrapper).text()).toContain(MOVED)
+      await placeSize(wrapper, 32)
+      expect(wrapper.text()).not.toContain(MOVED)
+    })
+
+    it('keeps the note when a save is answered places_change and cancelled', async () => {
+      fakeApi(answers({ [PUT]: placesChange(1, 0, 0) }))
+      const wrapper = ticked()
+      await pickSize(wrapper, 8)
+      await click(wrapper, 'Save')
+      expect(dialogText()).toContain(TITLE)
+      await clickInDialog('Cancel')
+      expect(place(wrapper).text()).toContain(MOVED)
+    })
+
+    it("leaves the place's choice when the server's choice gets finer", async () => {
+      fakeApi(answers())
+      const wrapper = ticked()
+      await pickSize(wrapper, 2)
+      expect(placeSizes(wrapper)).toEqual(['4'])
+      expect(wrapper.text()).not.toContain(MOVED)
+    })
+
+    it('turns the map on at a place with no location by sending off', async () => {
+      const api = fakeApi(answers())
+      const wrapper = mountLive({ map_place: { ...SHARING_LIVE.map_place!, has_location: false } })
+      await tick(wrapper)
+      expect(place(wrapper).text()).toContain('This place has no location, so there is nothing to show.')
+      await click(wrapper, 'Save')
+      expect(body(api)).toMatchObject({ public_map: true, place_map: { survey_id: MAP_IN_USE_ID, display: 'off' } })
+    })
+
+    it('says nothing shows yet when no place is in use, and sends no place_map', async () => {
+      const api = fakeApi(answers())
+      const wrapper = mountLive({ map_place: null })
+      await tick(wrapper)
+      expect(wrapper.text()).toContain(NO_PLACE_IN_USE)
+      expect(wrapper.find(PLACE).exists()).toBe(false)
+      expect(asked(api)).toHaveLength(0)
+      await click(wrapper, 'Save')
+      expect(body(api)).toMatchObject({ public_map: true })
+      expect(body(api)).not.toHaveProperty('place_map')
+    })
+
+    it("starts the place's choice again at the default when the server changes", async () => {
+      fakeApi(answers())
+      const wrapper = ticked({ location: inForce('approximate', 2), map_place: { ...SHARING_LIVE.map_place!, size: 2 } })
+      expect(placeSizes(wrapper)).toEqual(['2'])
+      await field(wrapper, 'Your own ThingsBoard server').setValue()
+      expect(wrapper.find(PLACE).exists()).toBe(false) // the map was for the old server
+      await tick(wrapper)
+      expect(placeRadios(wrapper)).toEqual([APPROXIMATE])
+      expect(placeSizes(wrapper)).toEqual(['8']) // the device's default
+      await place(wrapper).get('.v-expansion-panel-title').trigger('click')
+      await flushPromises()
+      expect(place(wrapper).text()).toContain('Save the new server first to see what the public map is given.')
+    })
+
+    it("gives the place's greyed choices no link, since the server's choice is the control above", async () => {
+      fakeApi(answers())
+      for (const location of [inForce('approximate', 4), inForce('none')]) {
+        const wrapper = ticked({ location })
+        await flushPromises()
+        expect(place(wrapper).text()).toMatch(/The server (receives a larger area|doesn't receive a location)/)
+        expect(place(wrapper).text()).not.toContain('Change what the server receives')
+      }
+    })
+
+    it('starts at no location when the default is none', async () => {
+      fakeApi(answers())
+      const wrapper = ticked({ default: { location: 'none', size: 8 } })
+      await field(wrapper, 'Your own ThingsBoard server').setValue()
+      await tick(wrapper)
+      expect(placeRadios(wrapper)).toEqual([NONE])
+    })
+
+    it('opens a dialog with a line for each count when a save changes other places', async () => {
+      const api = fakeApi(answers({ [PUT]: placesChange(2, 3, 4) }))
+      const wrapper = ticked()
+      await click(wrapper, 'Save')
+      expect(dialogText()).toContain(TITLE)
+      expect(dialogText()).toContain('2 places you chose before will show again.')
+      expect(dialogText()).toContain("3 places' areas become 0.42 mi (680 m) across, the size the server receives.")
+      expect(dialogText()).toContain(
+        "4 places shown as their street block are turned off, because the server won't receive the exact location.",
+      )
+      expect(wrapper.emitted('saved')).toBeUndefined()
+      expect(wrapper.text()).not.toContain('Saving this changes what the public map shows.')
+      expect(api.sent.filter((r) => r.method === 'PUT')).toHaveLength(1)
+    })
+
+    it('words a count of one in the singular, and leaves out a count of none', async () => {
+      fakeApi(answers({ [PUT]: placesChange(1, 1, 0) }))
+      const wrapper = ticked()
+      await click(wrapper, 'Save')
+      expect(dialogText()).toContain('1 place you chose before will show again.')
+      expect(dialogText()).toContain("1 place's area becomes 0.42 mi (680 m) across, the size the server receives.")
+      expect(dialogText()).not.toContain('street block')
+      document.body.replaceChildren()
+
+      fakeApi(answers({ [PUT]: placesChange(0, 0, 1) }))
+      const off = ticked()
+      await click(off, 'Save')
+      expect(dialogText()).toContain(
+        "1 place shown as its street block is turned off, because the server won't receive the exact location.",
+      )
+      expect(dialogText()).not.toContain('will show again')
+      expect(dialogText()).not.toContain('area')
+    })
+
+    it('says places are turned off because the server won\'t receive a location, when the choice is No location', async () => {
+      fakeApi(answers({ [PUT]: placesChange(0, 0, 3) }))
+      const wrapper = ticked({ location: inForce('none') })
+      await click(wrapper, 'Save')
+      expect(dialogText()).toContain("3 places are turned off, because the server won't receive a location.")
+      expect(dialogText()).not.toContain('street block')
+      document.body.replaceChildren()
+
+      fakeApi(answers({ [PUT]: placesChange(0, 0, 1) }))
+      const one = ticked({ location: inForce('none') })
+      await click(one, 'Save')
+      expect(dialogText()).toContain("1 place is turned off, because the server won't receive a location.")
+      expect(dialogText()).not.toContain('street block')
+    })
+
+    it('saves again with the confirmation when Save is pressed in the dialog', async () => {
+      let tries = 0
+      const api = fakeApi(answers({ [PUT]: () => (++tries === 1 ? placesChange(1, 0, 0) : json(200, SHARING_LIVE)) }))
+      const wrapper = ticked()
+      await placeSize(wrapper, 32)
+      await click(wrapper, 'Save')
+      const first = body(api) as Record<string, unknown>
+      expect(first.confirm_places).toBe(false)
+      await clickInDialog('Save')
+      const puts = api.sent.filter((r) => r.method === 'PUT')
+      expect(puts).toHaveLength(2)
+      expect(puts[1].body).toEqual({ ...first, confirm_places: true })
+      expect(wrapper.emitted('saved')).toHaveLength(1)
+      expect(document.querySelector('.v-overlay--active')).toBeNull()
+    })
+
+    it('leaves the form as it was, and sends nothing, when the dialog is cancelled', async () => {
+      const api = fakeApi(answers({ [PUT]: placesChange(1, 0, 0) }))
+      const wrapper = ticked()
+      await placeSize(wrapper, 32)
+      await click(wrapper, 'Save')
+      await clickInDialog('Cancel')
+      expect(document.querySelector('.v-overlay--active')).toBeNull()
+      expect(api.sent.filter((r) => r.method === 'PUT')).toHaveLength(1)
+      expect(placeSizes(wrapper)).toEqual(['32'])
+      expect(wrapper.emitted('saved')).toBeUndefined()
+      expect(document.activeElement).toBe(button(wrapper, 'Save').element)
+    })
+
+    it('puts the focus back on Save after the confirmed save too', async () => {
+      let tries = 0
+      fakeApi(answers({ [PUT]: () => (++tries === 1 ? placesChange(1, 0, 0) : json(200, SHARING_LIVE)) }))
+      const wrapper = ticked()
+      await click(wrapper, 'Save')
+      await clickInDialog('Save')
+      await flushPromises()
+      expect(document.activeElement).toBe(button(wrapper, 'Save').element)
+    })
+
+    it('names the places in the note under the server, and asks when places are shown', async () => {
+      const api = fakeApi(answers())
+      // Nothing recorded for the server, but a place is shown: the question is asked
+      const wrapper = mountLive({
+        location: { location: 'approximate', size: 8, recorded: false, at: null, notice_version: null },
+        map_places: { shown: 1, left_out: 0 },
+      })
+      await field(wrapper, 'Your own ThingsBoard server').setValue()
+      await typeInto(field(wrapper, 'Host').element, OWN)
+      await click(wrapper, 'Save')
+      expect(dialogText()).toContain(CHANGE_SERVER)
+      expect(api.sent.filter((r) => r.method === 'PUT')).toHaveLength(0)
+    })
+
+    it('shows the box as not live and offers no control while the map is not live', async () => {
+      const api = fakeApi(answers())
+      const wrapper = mountLive({ public_map_live: false, public_map: granted })
+      expect(disabled(wrapper, MAP_BOX)).toBe(false) // already ticked: it can be withdrawn
+      expect(wrapper.find(PLACE).exists()).toBe(false)
+      expect(asked(api)).toHaveLength(0)
+      const off = mountLive({ public_map_live: false })
+      expect(disabled(off, MAP_BOX)).toBe(true)
+      expect(off.text()).toContain('Not live yet.')
+      expect(off.find(PLACE).exists()).toBe(false)
+    })
   })
 
   describe('what is sent', () => {

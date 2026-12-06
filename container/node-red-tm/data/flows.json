@@ -1325,12 +1325,14 @@
             "befe91e6862c72db",
             "13a061996f9322f3",
             "98571c77b9801a83",
-            "42a095ee9445e33b"
+            "42a095ee9445e33b",
+            "9f7ccc3ff6071de9",
+            "dc4ddd7a01fd63c0"
         ],
         "x": 194,
         "y": 1959,
         "w": 1272,
-        "h": 242
+        "h": 282
     },
     {
         "id": "b334a2375eb8cb42",
@@ -1980,7 +1982,8 @@
                 "5f3716d2176c3ab4",
                 "b241a0ef89fd7ce4",
                 "584504e6c8935eaf",
-                "f57e08e6fb9c0d09"
+                "f57e08e6fb9c0d09",
+                "170ddffb726db9e0"
             ]
         ]
     },
@@ -2358,7 +2361,7 @@
                 "cols": "12"
             }
         ],
-        "order": 2,
+        "order": 1,
         "className": "",
         "visible": true,
         "disabled": false
@@ -2436,7 +2439,7 @@
                 "cols": "12"
             }
         ],
-        "order": 3,
+        "order": 2,
         "className": "",
         "visible": "true",
         "disabled": "false"
@@ -2500,7 +2503,7 @@
                 "cols": "12"
             }
         ],
-        "order": 1,
+        "order": 3,
         "className": "",
         "visible": true,
         "disabled": false
@@ -10053,7 +10056,7 @@
         "order": 1,
         "width": 0,
         "height": 0,
-        "label": "cumulative events by object since 0400",
+        "label": "cumulative events by object since 04:00",
         "chartType": "horizontalBar",
         "legend": "true",
         "xformat": "HH:mm:ss",
@@ -10087,6 +10090,25 @@
         "wires": [
             []
         ]
+    },
+    {
+        "id": "dc4ddd7a01fd63c0",
+        "type": "mqtt out",
+        "z": "28627559bebdc324",
+        "g": "453513c49e4b1b60",
+        "name": "",
+        "topic": "tm/counts/today",
+        "qos": "1",
+        "retain": "true",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "a5d65dd0e3566daa",
+        "x": 1360,
+        "y": 2200,
+        "wires": []
     },
     {
         "id": "d856c68660eb2202",
@@ -10135,11 +10157,11 @@
         "z": "28627559bebdc324",
         "g": "1bd1f21fa0390c69",
         "group": "7866c2aa313ab8b9",
-        "name": "car speed stats for today, since 0400",
+        "name": "car speed stats for today, since 04:00",
         "order": 2,
         "width": 6,
         "height": 7,
-        "format": "<p class=\"label nr-dashboard-chart-title nr-dashboard-chart-titlel\">car speed stats for today, since 0400</p>\n<table class=\"table\">\n    <tr ng-repeat=\"payload in msg.payload\">\n        <td ng-repeat =\"(key,value) in payload\">{{key}}: </td>\n        <td ng-repeat =\"(key,value) in payload\">{{value}}</td>\n    </tr>\n</table>",
+        "format": "<p class=\"label nr-dashboard-chart-title nr-dashboard-chart-titlel\">car speed stats for today, since 04:00</p>\n<table class=\"table\">\n    <tr ng-repeat=\"payload in msg.payload\">\n        <td ng-repeat =\"(key,value) in payload\">{{key}}: </td>\n        <td ng-repeat =\"(key,value) in payload\">{{value}}</td>\n    </tr>\n</table>",
         "storeOutMessages": true,
         "fwdInMessages": true,
         "resendOnRefresh": true,
@@ -10224,6 +10246,27 @@
         "wires": [
             [
                 "170ddffb726db9e0"
+            ]
+        ]
+    },
+    {
+        "id": "9f7ccc3ff6071de9",
+        "type": "inject",
+        "z": "28627559bebdc324",
+        "g": "453513c49e4b1b60",
+        "name": "start the day at 04:00",
+        "props": [],
+        "repeat": "",
+        "crontab": "00 04 * * *",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 430,
+        "y": 2160,
+        "wires": [
+            [
+                "170ddffb726db9e0",
+                "584504e6c8935eaf"
             ]
         ]
     },
@@ -10525,7 +10568,7 @@
         "z": "28627559bebdc324",
         "g": "453513c49e4b1b60",
         "name": "query events, daily cumulative counts in zone_capture",
-        "func": "//frame_time is already in seconds\n\nconst query = `\nSELECT\n    label,\n    COUNT(*) as count\nFROM\n    events\nWHERE\n    frame_time >= unixepoch(strftime('%Y-%m-%dT04:00','now', 'localtime'),'utc')\n    AND camera = '${flow.get(\"camera_selection\")}'\n    AND entered_zones LIKE '%zone_capture%'\nGROUP BY \n    label\nORDER BY\n    label;\n`;\n\nmsg.topic = query;\nreturn msg;",
+        "func": "//frame_time is already in seconds\n\nconst query = `\nSELECT\n    label,\n    COUNT(*) as count\nFROM\n    events\nWHERE\n    frame_time >= unixepoch('now', 'localtime', '-4 hours', 'start of day', '+4 hours', 'utc')\n    AND camera = '${flow.get(\"camera_selection\")}'\n    AND entered_zones LIKE '%zone_capture%'\nGROUP BY \n    label\nORDER BY\n    label;\n`;\n\nmsg.topic = query;\nreturn msg;",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -10585,7 +10628,7 @@
         "type": "function",
         "z": "28627559bebdc324",
         "g": "453513c49e4b1b60",
-        "name": "structure daily object counts for tm/events",
+        "name": "structure daily object counts for tm/counts/today and tm/events",
         "func": "//send as key:value pair for lable:count\n\n//create bicycle_adj to be bicycle+motorcycle\n//create person_adj to be person - bicycle_adj\n\n\n\nconst motorcycleCount = msg.payload.find(item => item.label === 'motorcycle')?.count || 0;\nconst bicycleCount = msg.payload.find(item => item.label === 'bicycle')?.count || 0;\nconst personCount = msg.payload.find(item => item.label === 'person')?.count || 0;\n\nconst formattedData = msg.payload.reduce((acc, curr) => {\n  acc[curr.label] = curr.count;\n\n  if (curr.label === 'bicycle') {\n    acc['bicycle_adj'] = (bicycleCount + motorcycleCount);\n  }\n\n  if (curr.label === 'person') {\n    acc['person_adj'] = (personCount - (bicycleCount + motorcycleCount));\n  }\n\n  return acc;\n}, {});\n\nformattedData['event_latest'] = flow.get(\"event_latest\");\n\nmsg.payload = formattedData;\n\nreturn msg;",
         "outputs": 1,
         "timeout": 0,
@@ -10597,6 +10640,7 @@
         "y": 2120,
         "wires": [
             [
+                "dc4ddd7a01fd63c0",
                 "d856c68660eb2202"
             ]
         ]
@@ -10607,7 +10651,7 @@
         "z": "28627559bebdc324",
         "g": "1bd1f21fa0390c69",
         "name": "query events, daily cum car counts in zone_radar with speed_calc",
-        "func": "//frame_time is already in seconds\n//cars with speeds in zone_radar AND zone_capture since 0400 today\n//count_radar and count_frigate say where speed_calc came from; a row from before speed_source counts as the radar's\n\nconst query = `\nWITH results AS (\n  SELECT \n    COUNT(*) AS count,\n    SUM(CASE WHEN speed_source = 'frigate' THEN 0 ELSE 1 END) AS count_radar,\n    SUM(CASE WHEN speed_source = 'frigate' THEN 1 ELSE 0 END) AS count_frigate,\n    AVG(ABS(speed_calc)) AS mean_speed,\n    MAX(CASE WHEN ntile = 5 THEN ABS(speed_calc) ELSE NULL END) AS p25_speed,\n    MAX(CASE WHEN ntile = 10 THEN ABS(speed_calc) ELSE NULL END) AS p50_speed,\n    MAX(CASE WHEN ntile = 15 THEN ABS(speed_calc) ELSE NULL END) AS p75_speed,\n    MAX(CASE WHEN ntile = 17 THEN ABS(speed_calc) ELSE NULL END) AS p85_speed,\n    MAX(ABS(speed_calc)) AS max_speed,\n    SUM(CASE WHEN ABS(speed_calc) > 25 THEN 1 ELSE 0 END) AS count_over_25,\n    JSON_GROUP_ARRAY(speed_calc) AS speeds\n  FROM \n    (SELECT \n       ABS(speed_calc) as speed_calc,\n       speed_source,\n       NTILE(20) OVER (ORDER BY ABS(speed_calc)) AS ntile\n     FROM \n       events\n     WHERE \n       frame_time >= unixepoch(strftime('%Y-%m-%dT04:00','now', 'localtime'),'utc') AND\n       label = 'car' AND\n       entered_zones LIKE '%zone_radar%' AND\n       entered_zones LIKE '%zone_capture%' AND\n       ABS(speed_calc) NOT NULL AND\n       camera = '${flow.get(\"camera_selection\")}'\n    )\n)\nSELECT \n  *, \n  p75_speed + 1.5 * (p75_speed - p25_speed) AS iqr_upper,\n  (SELECT COUNT(*) FROM json_each(results.speeds) WHERE json_each.value > p75_speed + 1.5 * (p75_speed - p25_speed)) AS iqr_upper_freq\nFROM \n  results;\n`;\n\nmsg.topic = query;\nreturn msg;",
+        "func": "//frame_time is already in seconds\n//cars with speeds in zone_radar AND zone_capture in the day that started at 04:00 local time\n//count_radar and count_frigate say where speed_calc came from; a row from before speed_source counts as the radar's\n\nconst query = `\nWITH results AS (\n  SELECT \n    COUNT(*) AS count,\n    SUM(CASE WHEN speed_source = 'frigate' THEN 0 ELSE 1 END) AS count_radar,\n    SUM(CASE WHEN speed_source = 'frigate' THEN 1 ELSE 0 END) AS count_frigate,\n    AVG(ABS(speed_calc)) AS mean_speed,\n    MAX(CASE WHEN ntile = 5 THEN ABS(speed_calc) ELSE NULL END) AS p25_speed,\n    MAX(CASE WHEN ntile = 10 THEN ABS(speed_calc) ELSE NULL END) AS p50_speed,\n    MAX(CASE WHEN ntile = 15 THEN ABS(speed_calc) ELSE NULL END) AS p75_speed,\n    MAX(CASE WHEN ntile = 17 THEN ABS(speed_calc) ELSE NULL END) AS p85_speed,\n    MAX(ABS(speed_calc)) AS max_speed,\n    SUM(CASE WHEN ABS(speed_calc) > 25 THEN 1 ELSE 0 END) AS count_over_25,\n    JSON_GROUP_ARRAY(speed_calc) AS speeds\n  FROM \n    (SELECT \n       ABS(speed_calc) as speed_calc,\n       speed_source,\n       NTILE(20) OVER (ORDER BY ABS(speed_calc)) AS ntile\n     FROM \n       events\n     WHERE \n       frame_time >= unixepoch('now', 'localtime', '-4 hours', 'start of day', '+4 hours', 'utc') AND\n       label = 'car' AND\n       entered_zones LIKE '%zone_radar%' AND\n       entered_zones LIKE '%zone_capture%' AND\n       ABS(speed_calc) NOT NULL AND\n       camera = '${flow.get(\"camera_selection\")}'\n    )\n)\nSELECT \n  *, \n  p75_speed + 1.5 * (p75_speed - p25_speed) AS iqr_upper,\n  (SELECT COUNT(*) FROM json_each(results.speeds) WHERE json_each.value > p75_speed + 1.5 * (p75_speed - p25_speed)) AS iqr_upper_freq\nFROM \n  results;\n`;\n\nmsg.topic = query;\nreturn msg;",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -11700,7 +11744,7 @@
         "type": "link out",
         "z": "28627559bebdc324",
         "g": "1bd1f21fa0390c69",
-        "name": "Car Counts and Speeds, since Midnight",
+        "name": "Car Counts and Speeds, since 04:00",
         "mode": "link",
         "links": [
             "61ce02565677e825"
@@ -11728,7 +11772,7 @@
         "type": "link out",
         "z": "28627559bebdc324",
         "g": "453513c49e4b1b60",
-        "name": "cumulative events by object type since midnight",
+        "name": "cumulative events by object type since 04:00",
         "mode": "link",
         "links": [
             "8c5ad4dc749b0552"
@@ -11845,7 +11889,7 @@
         "type": "link in",
         "z": "0fa19dea799cc41d",
         "g": "dc5a88bd7605f321",
-        "name": "dashboard-2 cumulative observations by type since midnight",
+        "name": "dashboard-2 cumulative observations by type since 04:00",
         "links": [
             "42a095ee9445e33b"
         ],
@@ -11872,7 +11916,7 @@
         "type": "comment",
         "z": "0fa19dea799cc41d",
         "g": "30d5f95b51a19a92",
-        "name": "Today's Car Counts and Speeds, since 0400",
+        "name": "Today's Car Counts and Speeds, since 04:00",
         "info": "",
         "x": 330,
         "y": 414,
@@ -11883,7 +11927,7 @@
         "type": "comment",
         "z": "0fa19dea799cc41d",
         "g": "dc5a88bd7605f321",
-        "name": "Cumulative Observations by Type since Midnight",
+        "name": "Cumulative Observations by Type since 04:00",
         "info": "",
         "x": 340,
         "y": 580,
@@ -12042,8 +12086,8 @@
         "z": "0fa19dea799cc41d",
         "g": "dc5a88bd7605f321",
         "group": "c5b3bbdd72468bc1",
-        "name": "Cumulative Observations by Type since Midnight",
-        "label": "Cumulative Observations by Type since Midnight",
+        "name": "Cumulative Observations by Type since 04:00",
+        "label": "Cumulative Observations by Type since 04:00",
         "order": 1,
         "chartType": "bar",
         "category": "",
@@ -12233,12 +12277,12 @@
         "group": "316f38770e41a119",
         "page": "",
         "ui": "",
-        "name": "Today's Car Counts and Speeds, since 0400",
+        "name": "Today's Car Counts and Speeds, since 04:00",
         "order": 2,
         "width": "3",
         "height": "5",
         "head": "",
-        "format": "<p class=\"section-title\">Today's Car Counts and Speeds, since 0400</p>\n<table class=\"table\" style=\"margin-left:30%;margin-right:30%\">\n    <tr v-for=\"payload in msg.payload\">\n        <td>{{Object.keys(payload)[0]}}</td>\n        <td>{{Object.values(payload)[0]}}</td>\n    </tr>\n</table>",
+        "format": "<p class=\"section-title\">Today's Car Counts and Speeds, since 04:00</p>\n<table class=\"table\" style=\"margin-left:30%;margin-right:30%\">\n    <tr v-for=\"payload in msg.payload\">\n        <td>{{Object.keys(payload)[0]}}</td>\n        <td>{{Object.values(payload)[0]}}</td>\n    </tr>\n</table>",
         "storeOutMessages": true,
         "passthru": true,
         "resendOnRefresh": true,
@@ -13161,7 +13205,7 @@
         "width": "0",
         "height": "0",
         "head": "",
-        "format": "<template>\n    <div>\n      <fieldset class=\"wideBorder\">\n        <legend>\n          <label for=\"zones\">Which zones should be included in movement list?</label>\n        </legend>\n        <ul style=\"list-style-type: none;\">\n          <li v-for=\"zone in this.sortedZones\" :key=\"zone\" id=\"zones\">\n            <label :for=\"zone\">{{ zone }}</label>\n            <input type=\"checkbox\" v-model=\"selectedZones\"\n                    @change=\"validateZones\"\n                    :id=\"zone\"\n                    name=\"type\"\n                    :value=\"zone\"\n                    style=\"float: left; margin-right: 5px; margin-top: 2px;\"\n                  />\n          </li>\n        </ul>\n      </fieldset>\n      <text class=\"error\">{{zoneErrorMessage}}</text>\n\n      <br/>\n      <fieldset class=\"fieldSpacing wideBorder\">\n        <legend>\n          <label>Show intermediate zones in paths or just initial & final zones?</label>\n        </legend>\n          <label class=\"radio-label\">\n            <input type=\"radio\" v-model=\"pathOption\" value=\"intermediate\" />\n              Show intermediate zones\n            </label>\n          <label class=\"radio-label\">\n            <input type=\"radio\" v-model=\"pathOption\" value=\"initialFinal\" />\n              Show just initial &  final zones\n          </label>\n      </fieldset>\n\n      <br/>\n      <fieldset class=\"fieldSpacing wideBorder\">\n        <legend>\n          <label>Set start and end date for showing traffic movement.</label>\n        </legend>\n        <fieldset>\n          <legend>\n            <label for=\"start\">Start date & time (default: 7 days ago)</label>\n          </legend>\n          <p><input type=\"datetime-local\" v-model=\"start\" @change=\"validateStart\" id=\"start\" name=\"start\"/></p>\n        </fieldset>\n        <text class=\"error\">{{startErrorMessage}}</text>\n\n        <fieldset class=\"fieldSpacing\">\n          <legend>\n            <label for=\"end\">End date & time (default: now)</label>\n          </legend>\n          <p><input type=\"datetime-local\" v-model=\"end\" @change=\"validateEnd\" id=\"end\" name=\"end\"></p>\n        </fieldset>\n        <text class=\"error\">{{endErrorMessage}}</text>\n      </fieldset>\n\n      <div class=\"fieldSpacing\">\n        <v-btn width=\"15%\" margin-bottom=\"20px\" @click=\"refresh\" :disabled=\"!!zoneErrorMessage || !!startErrorMessage || !!endErrorMessage\">refresh</v-btn>\n        <v-btn @click=\"reset\" class=\"ml-4\" width=\"15%\" variant=\"outlined\"> reset </v-btn>\n      </div>\n    </div>\n</template>\n\n<script>\n    export default {\n      data() {\n        return {\n            start: null,\n            end: null,\n            pathOption: \"initialFinal\",\n            sortedZones: [], // sorted version of msg.payload\n            selectedZones: [], // zones selected by user or by default\n            startErrorMessage: null,\n            endErrorMessage: null,\n            zoneErrorMessage: null,\n        };\n      },\n\n      methods: {\n        setDefaultDates() {\n          // set default start and end dates & times\n          const now = new Date();\n          let d = new Date(now.getTime() - (now.getTimezoneOffset() * 60000));\n          d.setDate(d.getDate() - 7);\n          this.start = d.toISOString()\n            .slice(0, 16);\n          this.end = new Date(now.getTime() - (now.getTimezoneOffset() * 60000))\n            .toISOString()\n            .slice(0, 16);\n        },\n\n        validateStart() {\n          // validate that the start date is not null\n          const startRequired = \"Start date is required\";\n          this.startErrorMessage = !!this.start\n             ? null\n             : startRequired;\n        },\n\n        validateEnd() {\n          // validate that the end date is not null and is after start date\n          const endRequired = \"End date is required\";\n          const endMustBeAfterStart = \"End date & time must be after start date and time\";\n          if (!this.end) {\n            this.endErrorMessage = endRequired;\n          } else if (this.end <= this.start) {\n            this.endErrorMessage = endMustBeAfterStart;\n          } else {\n            this.endErrorMessage = null;\n          }\n        },\n\n        validateZones() {\n          // user selected/deselected a zone\n          const noZoneErrorMessage = \"Choose zones to include in table\";\n          this.zoneErrorMessage = (this.selectedZones.length == 0)\n            ? noZoneErrorMessage\n            : null;\n        },\n\n        refresh() {\n          // treat dates as UTC values because that's what's in the database\n          // convert to unix epoch timestamp format\n          const tzOffsetMins = new Date().getTimezoneOffset();\n          const tzHours = tzOffsetMins / 60;\n          const tzMins = tzOffsetMins % 60;\n          const tzHoursMins = tzHours.toString().padStart(2, '0') + ':' + tzMins.toString().padStart(2, '0');\n          const tzOffset = tzOffsetMins >= 0 ? '-' + tzHoursMins :  '+' + tzHoursMins;\n          const utcStart = new Date(this.start + tzOffset).getTime() / 1000;\n          const utcEnd = new Date(this.end + tzOffset).getTime() / 1000;\n          this.send({\n            payload: {\n              start: utcStart,\n              end: utcEnd,\n            },\n            zones: this.selectedZones,\n            pathOption: this.pathOption,\n          });\n        },\n\n        setDefaultZones() {\n          // by default, ignore the standard zones\n          const standard_zones = [\"zone_capture\", \"zone_near\", \"zone_far\", \"zone_radar\"];\n          if (this.sortedZones.length > 0) {\n            this.selectedZones = this.sortedZones.filter(zone => !standard_zones.includes(zone));\n          }\n          this.validateZones();\n        },\n        \n        reset() {\n          this.setDefaultDates();\n          this.validateStart();\n          this.setDefaultZones();\n        },\n      },\n\n      mounted() {\n        const that = this;\n        // process the unique zone names from the database, as received via a message\n        function processOption(msg) {\n          if (msg.payload.length > 0) {\n            that.sortedZones = msg.payload.sort();\n          };\n          that.setDefaultZones();\n          if (!(this.zoneErrorMessage && this.startErrorMessage && this.endErrorMessage)) {\n            that.refresh();\n          }\n        }\n        // process zone names from msg input\n        this.$socket.on('msg-input:' + this.id, processOption);\n        this.reset();\n      }\n  }\n</script>\n\n<style scoped>\n\n  fieldset {\n  border: 2px solid #ccc;\n  padding: 10px;\n  }\n  \n  legend {\n  /* Adjust styling for the legend text */\n  padding: 0 5px; /* Add some padding around the text */\n  background-color: white; /* Match background to \"cut out\" the border */\n  }\n\n  .error {\n    color: red;\n  }\n\n  .fieldSpacing {\n    margin-top: 10px;\n  }\n\n  .wideBorder {\n    border-width: 3px;\n  }\n\n  .radio-label {\n    display: block; /* Makes each label and its content stack vertically */\n    margin-bottom: 10px; /* Adds spacing between options */\n  }\n</style>\n",
+        "format": "<template>\n    <div>\n      <fieldset class=\"wideBorder\">\n        <legend>\n          <label for=\"zones\">Which zones should be included in movement list?</label>\n        </legend>\n        <ul style=\"list-style-type: none;\">\n          <li v-for=\"zone in this.sortedZones\" :key=\"zone\" id=\"zones\">\n            <label :for=\"zone\">{{ zone }}</label>\n            <input type=\"checkbox\" v-model=\"selectedZones\"\n                    @change=\"validateZones\"\n                    :id=\"zone\"\n                    name=\"type\"\n                    :value=\"zone\"\n                    style=\"float: left; margin-right: 5px; margin-top: 2px;\"\n                  />\n          </li>\n        </ul>\n      </fieldset>\n      <text class=\"error\">{{zoneErrorMessage}}</text>\n\n      <br/>\n      <fieldset class=\"fieldSpacing wideBorder\">\n        <legend>\n          <label>Show intermediate zones in paths or just initial & final zones?</label>\n        </legend>\n          <label class=\"radio-label\">\n            <input type=\"radio\" v-model=\"pathOption\" value=\"intermediate\" />\n              Show intermediate zones\n            </label>\n          <label class=\"radio-label\">\n            <input type=\"radio\" v-model=\"pathOption\" value=\"initialFinal\" />\n              Show just initial &  final zones\n          </label>\n      </fieldset>\n\n      <br/>\n      <fieldset class=\"fieldSpacing wideBorder\">\n        <legend>\n          <label>Set start and end date for showing traffic movement.</label>\n        </legend>\n        <fieldset>\n          <legend>\n            <label for=\"start\">Start date & time (default: 7 days ago)</label>\n          </legend>\n          <p><input type=\"datetime-local\" v-model=\"start\" @change=\"validateStart\" id=\"start\" name=\"start\"/></p>\n        </fieldset>\n        <text class=\"error\">{{startErrorMessage}}</text>\n\n        <fieldset class=\"fieldSpacing\">\n          <legend>\n            <label for=\"end\">End date & time (default: now)</label>\n          </legend>\n          <p><input type=\"datetime-local\" v-model=\"end\" @change=\"validateEnd\" id=\"end\" name=\"end\"></p>\n        </fieldset>\n        <text class=\"error\">{{endErrorMessage}}</text>\n      </fieldset>\n\n      <div class=\"fieldSpacing\">\n        <v-btn width=\"15%\" margin-bottom=\"20px\" @click=\"refresh\" :disabled=\"!!zoneErrorMessage || !!startErrorMessage || !!endErrorMessage\">refresh</v-btn>\n        <v-btn @click=\"reset\" class=\"ml-4\" width=\"15%\" variant=\"outlined\"> reset </v-btn>\n      </div>\n    </div>\n</template>\n\n<script>\n    export default {\n      data() {\n        return {\n            start: null,\n            end: null,\n            pathOption: \"initialFinal\",\n            sortedZones: [], // sorted version of msg.payload\n            selectedZones: [], // zones selected by user or by default\n            startErrorMessage: null,\n            endErrorMessage: null,\n            zoneErrorMessage: null,\n        };\n      },\n\n      methods: {\n        setDefaultDates() {\n          // set default start and end dates & times\n          const now = new Date();\n          let d = new Date(now.getTime() - (now.getTimezoneOffset() * 60000));\n          d.setDate(d.getDate() - 7);\n          this.start = d.toISOString()\n            .slice(0, 16);\n          this.end = new Date(now.getTime() - (now.getTimezoneOffset() * 60000))\n            .toISOString()\n            .slice(0, 16);\n        },\n\n        validateStart() {\n          // validate that the start date is not null\n          const startRequired = \"Start date is required\";\n          this.startErrorMessage = !!this.start\n             ? null\n             : startRequired;\n          // a new start can make the end valid or invalid\n          this.validateEnd();\n        },\n\n        validateEnd() {\n          // validate that the end date is not null and is after start date\n          const endRequired = \"End date is required\";\n          const endMustBeAfterStart = \"End date & time must be after start date and time\";\n          if (!this.end) {\n            this.endErrorMessage = endRequired;\n          } else if (this.end <= this.start) {\n            this.endErrorMessage = endMustBeAfterStart;\n          } else {\n            this.endErrorMessage = null;\n          }\n        },\n\n        validateZones() {\n          // user selected/deselected a zone\n          const noZoneErrorMessage = \"Choose zones to include in table\";\n          this.zoneErrorMessage = (this.selectedZones.length == 0)\n            ? noZoneErrorMessage\n            : null;\n        },\n\n        refresh() {\n          // a datetime-local value has no zone, so the browser reads it in its own; the database holds epoch seconds\n          const utcStart = new Date(this.start).getTime() / 1000;\n          const utcEnd = new Date(this.end).getTime() / 1000;\n          this.send({\n            payload: {\n              start: utcStart,\n              end: utcEnd,\n            },\n            zones: this.selectedZones,\n            pathOption: this.pathOption,\n          });\n        },\n\n        setDefaultZones() {\n          // by default, ignore the standard zones\n          const standard_zones = [\"zone_capture\", \"zone_near\", \"zone_far\", \"zone_radar\"];\n          if (this.sortedZones.length > 0) {\n            this.selectedZones = this.sortedZones.filter(zone => !standard_zones.includes(zone));\n          }\n          this.validateZones();\n        },\n        \n        reset() {\n          this.setDefaultDates();\n          this.validateStart();\n          this.setDefaultZones();\n        },\n      },\n\n      mounted() {\n        const that = this;\n        // process the unique zone names from the database, as received via a message\n        function processOption(msg) {\n          if (msg.payload.length > 0) {\n            that.sortedZones = msg.payload.sort();\n          };\n          that.setDefaultZones();\n          if (!(this.zoneErrorMessage && this.startErrorMessage && this.endErrorMessage)) {\n            that.refresh();\n          }\n        }\n        // process zone names from msg input\n        this.$socket.on('msg-input:' + this.id, processOption);\n        this.reset();\n      }\n  }\n</script>\n\n<style scoped>\n\n  fieldset {\n  border: 2px solid #ccc;\n  padding: 10px;\n  }\n  \n  legend {\n  /* Adjust styling for the legend text */\n  padding: 0 5px; /* Add some padding around the text */\n  background-color: white; /* Match background to \"cut out\" the border */\n  }\n\n  .error {\n    color: red;\n  }\n\n  .fieldSpacing {\n    margin-top: 10px;\n  }\n\n  .wideBorder {\n    border-width: 3px;\n  }\n\n  .radio-label {\n    display: block; /* Makes each label and its content stack vertically */\n    margin-bottom: 10px; /* Adds spacing between options */\n  }\n</style>\n",
         "storeOutMessages": true,
         "passthru": false,
         "resendOnRefresh": true,
@@ -13180,7 +13224,7 @@
         "type": "function",
         "z": "a6b11d5233cf65e0",
         "name": "setup events query",
-        "func": "// setup query for events table\nlet query = \"SELECT * FROM events WHERE start_time >= \" + msg.payload.start + \" AND end_time < \" + msg.payload.end;\nmsg.topic = query;\nreturn msg;",
+        "func": "// the page sends the range as epoch seconds; anything else runs no query\nconst { start, end } = msg.payload || {};\nif (!(typeof start === \"number\" && Number.isFinite(start) && typeof end === \"number\" && Number.isFinite(end))) {\n    node.warn(\"Movements: the time range isn't two numbers, so no query was run.\");\n    return null;\n}\n\n// setup query for events table\nlet query = \"SELECT * FROM events WHERE start_time >= \" + start + \" AND end_time < \" + end;\nmsg.topic = query;\nreturn msg;",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -13412,8 +13456,8 @@
                 "rows": null
             },
             {
-                "label": "Effective TIme",
-                "key": "effectiveTime",
+                "label": "Effective Time",
+                "key": "effective_time",
                 "type": "time",
                 "required": false,
                 "rows": null
@@ -13427,7 +13471,7 @@
             },
             {
                 "label": "Expiration Time",
-                "key": "expirationTime",
+                "key": "expiration_time",
                 "type": "time",
                 "required": false,
                 "rows": null
@@ -13449,9 +13493,9 @@
         ],
         "formValue": {
             "effective_date": "",
-            "effectiveTime": "",
+            "effective_time": "",
             "expiration_date": "",
-            "expirationTime": "",
+            "expiration_time": "",
             "comment": "",
             "name": ""
         },
@@ -13659,7 +13703,7 @@
         "width": 0,
         "height": 0,
         "head": "",
-        "format": "<template>\n    <div>\n      <em>Use this to download data in JSON format.</em>\n      <br/><br/>\n      <fieldset>\n        <legend>\n          Select Event Types\n        </legend>\n        <ul style=\"list-style-type: none;\">\n          <li v-for=\"label in labels\" :key=\"label.value\">\n            <label :for=\"label.value\">{{ label.label }}</label>\n            <input type=\"checkbox\" v-model=\"selectedLabels\" \n              @change=\"validateSelection\"\n              :id=\"label.value\" \n              name=\"type\" \n              :value=\"label.value\" \n              style=\"float: left; margin-right: 5px; margin-top: 2px;\"\n            />\n          </li>\n        </ul>\n      </fieldset>\n      <text class=\"error\">{{selectionErrorMessage}}</text>\n\n      <fieldset class=\"fieldSpacing\">\n        <legend>\n          <label for=\"start\">Start date & time (default: 7 days ago)</label>\n        </legend>\n        <p><input type=\"datetime-local\" v-model=\"start\" @change=\"validateStart\" id=\"start\" name=\"start\"/></p>\n      </fieldset>\n      <text class=\"error\">{{startErrorMessage}}</text>\n\n      <fieldset class=\"fieldSpacing\">\n        <legend>\n          <label for=\"end\">End date & time (default: now)</label>\n        </legend>\n        <p><input type=\"datetime-local\" v-model=\"end\" @change=\"validateEnd\" id=\"end\" name=\"end\"></p>\n      </fieldset>\n      <text class=\"error\">{{endErrorMessage}}</text>\n\n      <div class=\"fieldSpacing\">\n        <v-btn width=\"15%\" margin-bottom=\"20px\" @click=\"download\" :disabled=\"!!selectionErrorMessage || !!startErrorMessage || !!endErrorMessage\">download</v-btn>\n        <v-btn @click=\"reset\" class=\"ml-4\" width=\"15%\" variant=\"outlined\"> reset </v-btn>\n      </div>\n    </div>\n</template>\n\n<script>\n    export default {\n      data() {\n        return {\n            start: null,\n            end: null,\n            labels: null,\n            selectedLabels: [],\n            selectionErrorMessage: null,\n            startErrorMessage: null,\n            endErrorMessage: null,\n        };\n      },\n\n      methods: {\n        setDefaultDates() {\n          // set default start and end dates & times\n          const now = new Date();\n          let d = new Date(now.getTime() - (now.getTimezoneOffset() * 60000));\n          d.setDate(d.getDate() - 7);\n          this.start = d.toISOString()\n            .slice(0, 16);\n          this.end = new Date(now.getTime() - (now.getTimezoneOffset() * 60000))\n            .toISOString()\n            .slice(0, 16);\n        },\n\n        validateSelection() {\n          // user selected/deselected an event type\n          const noSelectionErrorMessage = \"Choose event types to include in download\";\n          this.selectionErrorMessage = (this.selectedLabels.length == 0)\n            ? noSelectionErrorMessage\n            : null;\n        },\n\n        validateStart() {\n          // validate that the start date is not null\n          const startRequired = \"Start date is required\";\n          this.startErrorMessage = !!this.start\n             ? null\n             : startRequired;\n        },\n\n        validateEnd() {\n          // validate that the end date is not null and is after start date\n          const endRequired = \"End date is required\";\n          const endMustBeAfterStart = \"End date & time must be after start date and time\";\n          if (!this.end) {\n            this.endErrorMessage = endRequired;\n          } else if (this.end <= this.start) {\n            this.endErrorMessage = endMustBeAfterStart;\n          } else {\n            this.endErrorMessage = null;\n          }\n        },\n\n        download() {\n          // convert dates to UTC timezone and SQL date-time literal format\n          const utcStartFormatted = new Date(this.start.valueOf()).toISOString().substring(0,16);\n          const utcEndFormatted = new Date(this.end.valueOf()).toISOString().substring(0,16);\n          this.send({\n            payload: {\n              events: this.selectedLabels,\n              start: utcStartFormatted,\n              end: utcEndFormatted,\n            }\n          });\n        },\n        \n        reset() {\n          this.selectedLabels = [];\n          this.setDefaultDates();\n          this.validateSelection();\n          this.validateStart();\n        }\n      },\n\n      mounted() {\n        const that = this;\n        // process the unique event labels from the database, as received via a message\n        function processOption(msg) {\n          // setup JSON default selection options\n          const labels = [\n            {label: \"Everything\", value: \"all\"},\n            {label: \"All Event Types\", value: \"events\"},\n            {label: \"Air Quality\", value: \"airquality\"},\n            {label: \"Radar\", value: \"radar\"}\n          ];\n          if (msg.payload.length > 0) {\n            const sortedPayload = msg.payload.sort((a, b) => a.label.localeCompare(b.label));\n            sortedPayload.forEach(function(entry) {\n              const label = entry.label;\n              const initialLabel = label.charAt(0).toUpperCase()+ label.slice(1);\n              const choice = { label: initialLabel, value: label};\n              labels.push(choice);\n            });\n          }\n          that.labels = labels;\n        }\n        // process list of JSON labels from msg input\n        this.$socket.on('msg-input:' + this.id, processOption);\n        this.setDefaultDates(); // set default dates\n        this.validateSelection(); // initialize selection error message\n        this.validateStart(); // initialize start date error message\n      },\n    }\n</script>\n\n<style scoped>\n\n  fieldset {\n  border: 2px solid #ccc;\n  padding: 10px;\n  }\n  \n  legend {\n  /* Adjust styling for the legend text */\n  padding: 0 5px; /* Add some padding around the text */\n  background-color: white; /* Match background to \"cut out\" the border */\n  }\n\n  .error {\n    color: red;\n  }\n\n  .fieldSpacing {\n    margin-top: 10px;\n  }\n</style>\n",
+        "format": "<template>\n    <div>\n      <em>Use this to download data in JSON format.</em>\n      <br/><br/>\n      <fieldset>\n        <legend>\n          Select Event Types\n        </legend>\n        <ul style=\"list-style-type: none;\">\n          <li v-for=\"label in labels\" :key=\"label.value\">\n            <label :for=\"label.value\">{{ label.label }}</label>\n            <input type=\"checkbox\" v-model=\"selectedLabels\" \n              @change=\"validateSelection\"\n              :id=\"label.value\" \n              name=\"type\" \n              :value=\"label.value\" \n              style=\"float: left; margin-right: 5px; margin-top: 2px;\"\n            />\n          </li>\n        </ul>\n      </fieldset>\n      <text class=\"error\">{{selectionErrorMessage}}</text>\n\n      <fieldset class=\"fieldSpacing\">\n        <legend>\n          <label for=\"start\">Start date & time (default: 7 days ago)</label>\n        </legend>\n        <p><input type=\"datetime-local\" v-model=\"start\" @change=\"validateStart\" id=\"start\" name=\"start\"/></p>\n      </fieldset>\n      <text class=\"error\">{{startErrorMessage}}</text>\n\n      <fieldset class=\"fieldSpacing\">\n        <legend>\n          <label for=\"end\">End date & time (default: now)</label>\n        </legend>\n        <p><input type=\"datetime-local\" v-model=\"end\" @change=\"validateEnd\" id=\"end\" name=\"end\"></p>\n      </fieldset>\n      <text class=\"error\">{{endErrorMessage}}</text>\n\n      <div class=\"fieldSpacing\">\n        <v-btn width=\"15%\" margin-bottom=\"20px\" @click=\"download\" :disabled=\"!!selectionErrorMessage || !!startErrorMessage || !!endErrorMessage\">download</v-btn>\n        <v-btn @click=\"reset\" class=\"ml-4\" width=\"15%\" variant=\"outlined\"> reset </v-btn>\n      </div>\n    </div>\n</template>\n\n<script>\n    export default {\n      data() {\n        return {\n            start: null,\n            end: null,\n            labels: null,\n            selectedLabels: [],\n            selectionErrorMessage: null,\n            startErrorMessage: null,\n            endErrorMessage: null,\n        };\n      },\n\n      methods: {\n        setDefaultDates() {\n          // set default start and end dates & times\n          const now = new Date();\n          let d = new Date(now.getTime() - (now.getTimezoneOffset() * 60000));\n          d.setDate(d.getDate() - 7);\n          this.start = d.toISOString()\n            .slice(0, 16);\n          this.end = new Date(now.getTime() - (now.getTimezoneOffset() * 60000))\n            .toISOString()\n            .slice(0, 16);\n        },\n\n        validateSelection() {\n          // user selected/deselected an event type\n          const noSelectionErrorMessage = \"Choose event types to include in download\";\n          this.selectionErrorMessage = (this.selectedLabels.length == 0)\n            ? noSelectionErrorMessage\n            : null;\n        },\n\n        validateStart() {\n          // validate that the start date is not null\n          const startRequired = \"Start date is required\";\n          this.startErrorMessage = !!this.start\n             ? null\n             : startRequired;\n          // a new start can make the end valid or invalid\n          this.validateEnd();\n        },\n\n        validateEnd() {\n          // validate that the end date is not null and is after start date\n          const endRequired = \"End date is required\";\n          const endMustBeAfterStart = \"End date & time must be after start date and time\";\n          if (!this.end) {\n            this.endErrorMessage = endRequired;\n          } else if (this.end <= this.start) {\n            this.endErrorMessage = endMustBeAfterStart;\n          } else {\n            this.endErrorMessage = null;\n          }\n        },\n\n        download() {\n          // a datetime-local value has no zone, so the browser reads it in its own; the device gets epoch seconds\n          this.send({\n            payload: {\n              events: this.selectedLabels,\n              start: new Date(this.start).getTime() / 1000,\n              end: new Date(this.end).getTime() / 1000,\n            }\n          });\n        },\n        \n        reset() {\n          this.selectedLabels = [];\n          this.setDefaultDates();\n          this.validateSelection();\n          this.validateStart();\n        }\n      },\n\n      mounted() {\n        const that = this;\n        // process the unique event labels from the database, as received via a message\n        function processOption(msg) {\n          // setup JSON default selection options\n          const labels = [\n            {label: \"Everything\", value: \"all\"},\n            {label: \"All Event Types\", value: \"events\"},\n            {label: \"Air Quality\", value: \"airquality\"},\n            {label: \"Radar\", value: \"radar\"}\n          ];\n          if (msg.payload.length > 0) {\n            const sortedPayload = msg.payload.sort((a, b) => a.label.localeCompare(b.label));\n            sortedPayload.forEach(function(entry) {\n              const label = entry.label;\n              const initialLabel = label.charAt(0).toUpperCase()+ label.slice(1);\n              const choice = { label: initialLabel, value: label};\n              labels.push(choice);\n            });\n          }\n          that.labels = labels;\n        }\n        // process list of JSON labels from msg input\n        this.$socket.on('msg-input:' + this.id, processOption);\n        this.setDefaultDates(); // set default dates\n        this.validateSelection(); // initialize selection error message\n        this.validateStart(); // initialize start date error message\n      },\n    }\n</script>\n\n<style scoped>\n\n  fieldset {\n  border: 2px solid #ccc;\n  padding: 10px;\n  }\n  \n  legend {\n  /* Adjust styling for the legend text */\n  padding: 0 5px; /* Add some padding around the text */\n  background-color: white; /* Match background to \"cut out\" the border */\n  }\n\n  .error {\n    color: red;\n  }\n\n  .fieldSpacing {\n    margin-top: 10px;\n  }\n</style>\n",
         "storeOutMessages": true,
         "passthru": false,
         "resendOnRefresh": true,
@@ -14510,7 +14554,7 @@
         "z": "7c7dba965ad4a266",
         "g": "f6c8e6dca3b6f8c7",
         "name": "setup date & time part of SQL query",
-        "func": "// convert dates to Unix epoch in seconds\nconst local_start = new Date(msg.payload.start).valueOf() / 1000;\nconst local_end = new Date(msg.payload.end).valueOf() / 1000;\n\n// convert timestamps to UTC\nconst now = new Date();\nconst timezoneOffset = now.getTimezoneOffset() * 60; // UTC offset in seconds\nconst start = local_start - timezoneOffset;\nconst end = local_end - timezoneOffset;\n\n// the events database (and the radar_oc_payload table) have \"start_time\" and \"end_time\" columns\n// so setup a where clause for those\nlet events_date_time_query = \" start_time >= \" + start;\nevents_date_time_query += \" AND end_time < \" + end\nflow.set(\"download_events_date_time_query\", events_date_time_query);\n\n// the radar tables have just a \"time\" column\n// so setup a different where clause for them\nlet radar_date_time_query = \" time >= \" + start;\nradar_date_time_query += \" AND time < \" + end\nflow.set(\"download_radar_date_time_query\", radar_date_time_query);\n\n// the air quality table has an \"entryDateTime\" column\nlet aq_date_time_query = `entryDateTime >= ${start} and entryDateTime < ${end}`;\nflow.set(\"download_aq_date_time_query\", aq_date_time_query);\nreturn msg;",
+        "func": "// the page sends the range as epoch seconds; anything else exports nothing\nconst { start, end } = msg.payload || {};\nif (!(typeof start === \"number\" && Number.isFinite(start) && typeof end === \"number\" && Number.isFinite(end))) {\n    node.warn(\"Data export: the time range isn't two numbers, so nothing was exported. Reload the page and try again.\");\n    return null;\n}\n\n// the events database (and the radar_oc_payload table) have \"start_time\" and \"end_time\" columns\n// so setup a where clause for those\nlet events_date_time_query = \" start_time >= \" + start;\nevents_date_time_query += \" AND end_time < \" + end\nflow.set(\"download_events_date_time_query\", events_date_time_query);\n\n// the radar tables have just a \"time\" column\n// so setup a different where clause for them\nlet radar_date_time_query = \" time >= \" + start;\nradar_date_time_query += \" AND time < \" + end\nflow.set(\"download_radar_date_time_query\", radar_date_time_query);\n\n// the air quality table has an \"entryDateTime\" column\nlet aq_date_time_query = `entryDateTime >= ${start} and entryDateTime < ${end}`;\nflow.set(\"download_aq_date_time_query\", aq_date_time_query);\nreturn msg;",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -14593,7 +14637,7 @@
         "z": "7c7dba965ad4a266",
         "g": "2fedf545ef1a2008",
         "name": "create comment payload",
-        "func": "const newMsg = {};\nnewMsg.payload = {}; // contain everything going into a DB record, single record\n\n//create effectiveDateTime, if no date, use current date, if no time, leave as default\nconst effectiveDateTime = (msg.payload.effective_date) ? new Date(msg.payload.effective_date) : new Date();\nif (msg.payload.effective_time) {\n    const effectiveTime = new Date(msg.payload.effective_time);\n    \n    effectiveDateTime.setTime(effectiveTime.getTime());\n}\n\n//create expirationDateTime, if no date, leave undefined\nconst expirationDateTime = (msg.payload.expiration_date) ? new Date(msg.payload.expiration_date) : undefined;\nif (msg.payload.expiration_time) {\n    const expirationTime = new Date(msg.payload.expiration_time);\n\n    expirationDateTime.setTime(expirationTime.getTime());\n}\n\n//create entryDateTime\nconst entryDateTime = new Date();\n\nnewMsg.payload.id = entryDateTime.getTime() + '-' + Math.floor(Math.random() * 0xFFFFFFFF).toString(16).padStart(8, '0');\nnewMsg.payload.effectiveDateTime = effectiveDateTime;\nnewMsg.payload.expirationDateTime = expirationDateTime;\nnewMsg.payload.entryDateTime = entryDateTime;\nnewMsg.payload.comment = msg.payload.comment;\nnewMsg.payload.commenter_name = msg.payload.name;\n\nconst obj = newMsg.payload;\n\nconst keyedObj = Object.keys(obj).reduce((acc, key) => {\n    acc[`$${key}`] = obj[key];\n    return acc;\n}, {});\n\nnewMsg.params = keyedObj;\n\nreturn newMsg;\n",
+        "func": "const newMsg = {};\nnewMsg.payload = {}; // contain everything going into a DB record, single record\n\n//the form's dates and times are read in the device's time zone: \"<date>T<time>\" with no zone is local time\nconst entryDateTime = new Date();\nconst given = (key, value, pattern, check) => {\n    if (value === undefined || value === null || value === \"\") return null;\n    if (typeof value === \"string\" && pattern.test(value) && !isNaN(new Date(check(value)).getTime())) return value;\n    node.warn(`Comment: ${key} wasn't a date or a time and was ignored.`);\n    return null;\n};\nconst DATE = /^\\d{4}-\\d{2}-\\d{2}$/;\nconst TIME = /^\\d{2}:\\d{2}(:\\d{2})?$/;\nconst effectiveDate = given(\"effective_date\", msg.payload.effective_date, DATE, (date) => `${date}T00:00`);\nconst effectiveTime = given(\"effective_time\", msg.payload.effective_time, TIME, (time) => `2000-01-01T${time}`);\nconst expirationDate = given(\"expiration_date\", msg.payload.expiration_date, DATE, (date) => `${date}T00:00`);\nconst expirationTime = given(\"expiration_time\", msg.payload.expiration_time, TIME, (time) => `2000-01-01T${time}`);\nconst at = (date, time) => new Date(`${date}T${time}`);\n//the device's calendar date of a moment\nconst dayOf = (moment) => [moment.getFullYear(), String(moment.getMonth() + 1).padStart(2, \"0\"),\n                           String(moment.getDate()).padStart(2, \"0\")].join(\"-\");\n\n//create effectiveDateTime: a date with no time is the start of that day, a time with no date is today's\nlet effectiveDateTime = entryDateTime;\nif (effectiveDate) {\n    effectiveDateTime = at(effectiveDate, effectiveTime || \"00:00\");\n} else if (effectiveTime) {\n    effectiveDateTime = at(dayOf(entryDateTime), effectiveTime);\n}\n\n//create expirationDateTime: a date with no time is the end of that day, a time with no date is on the effective\n//time's day, neither is no end\nlet expirationDateTime = undefined;\nif (expirationDate) {\n    expirationDateTime = at(expirationDate, expirationTime || \"23:59:59.999\");\n} else if (expirationTime) {\n    expirationDateTime = at(dayOf(effectiveDateTime), expirationTime);\n}\n\nnewMsg.payload.id = entryDateTime.getTime() + '-' + Math.floor(Math.random() * 0xFFFFFFFF).toString(16).padStart(8, '0');\nnewMsg.payload.effectiveDateTime = effectiveDateTime;\nnewMsg.payload.expirationDateTime = expirationDateTime;\nnewMsg.payload.entryDateTime = entryDateTime;\nnewMsg.payload.comment = msg.payload.comment;\nnewMsg.payload.commenter_name = msg.payload.name;\n\nconst obj = newMsg.payload;\n\nconst keyedObj = Object.keys(obj).reduce((acc, key) => {\n    acc[`$${key}`] = obj[key];\n    return acc;\n}, {});\n\nnewMsg.params = keyedObj;\n\nreturn newMsg;\n",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,

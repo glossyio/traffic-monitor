@@ -2,7 +2,8 @@
   The Sharing page (GET /sharing), laid out by who can see where the device is. Top to bottom: the review alert (an
   upload found on that nobody chose; an admin can mark it reviewed, POST /sharing/reviewed); for admins the Download
   your data card (DownloadCard); the table "Who can see where this device is" (WhoSees), whose Change opens the
-  default's dialog (DefaultDialog); and "Sharing with a server", one expansion panel that holds the form (SharingForm:
+  default's dialog (DefaultDialog), with one sentence under it for everyone (a copy can be matched to its place on the
+  public map by its counts); and "Sharing with a server", one expansion panel that holds the form (SharingForm:
   server, access token, what the device shares, the notice, and its own Save). Closed, its header says the three things
   a closed section must: which server, how it last answered, and whether data is shared. For a viewer the header is
   plain text with one sentence under it, since there is nothing to open.
@@ -195,6 +196,9 @@ const serverLine = computed(() => {
       />
 
       <WhoSees :state="state" :admin="session.isAdmin" @change="defaultOpen = true" />
+      <p v-if="state.public_map_live" class="text-body-1 mt-4">
+        A copy of your data can be matched to its place on the public map by its counts.
+      </p>
       <DefaultDialog v-if="session.isAdmin" v-model="defaultOpen" :state="state" @saved="defaultSaved" />
 
       <section class="mt-6" data-part="server-section">
