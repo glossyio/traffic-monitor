@@ -2,7 +2,7 @@
 
 When a Traffic Monitor's Wi-Fi isn't on a network it knows, the unit runs a hotspot of its own. The hotspot is how you reach a unit at the roadside, where there's no router. It runs whether or not the unit is also on Ethernet.
 
-The hotspot's name is `TM-` and four characters from the unit's serial number, such as `TM-4F2A`, until an administrator [renames it](#rename-the-hotspot). It uses WPA2 on the 2.4 GHz band. The [Status page](https://docs.trafficmonitor.ai/dev/use/device-health/#the-status-page) shows its state.
+The hotspot's name is `TM-` and four letters and digits, such as `TM-4F2A`, until an administrator [renames it](#rename-the-hotspot). The installer makes the four at random on the unit when it sets up the hotspot; they don't come from the serial number or from anything in the device's data. The hotspot uses WPA2 on the 2.4 GHz band. The [Status page](https://docs.trafficmonitor.ai/dev/use/device-health/#the-status-page) shows its state.
 
 ## Join the hotspot
 
@@ -150,7 +150,7 @@ The warning says: "With the hotspot off, this unit has no wireless way in when i
 
 ## The password
 
-The installer makes the password on the unit, at random, when it sets up the hotspot. It's twelve letters and digits in three groups, such as `ABCD-EFGH-JKLM`, and it's different on every unit. It never comes from the serial number, so knowing the name tells nobody the password.
+The installer makes the password on the unit, at random, when it sets up the hotspot. It's twelve letters and digits in three groups, such as `ABCD-EFGH-JKLM`, and it's different on every unit. The name and the password are made separately, so knowing the name tells nobody the password. A unit installed again on a new SD card gets a new name and a new password.
 
 The unit keeps it in `/etc/traffic-monitor/secrets/hotspot_password`, readable only by root and the installing user's group (`tmadmin` unless you installed with `-g`). The installer shows the card on the terminal and keeps the password out of its log; a run from another computer with `-H` prints only a reminder of the command.
 
@@ -197,6 +197,10 @@ An administrator can change the name phones see, and hide it, in the **Hotspot**
 
 The hotspot restarts, and each phone must join the new name by hand. A printed card still shows the old name. `sudo tm-control card` shows the new one.
 
+A name from a development build
+
+A unit set up from a development build before version 0.8.0 can have a name that ends in the last four characters of the Raspberry Pi's serial number, and it keeps that name through updates. The [home page](https://docs.trafficmonitor.ai/dev/use/home-page/index.md) shows the serial number, so you can compare the two. To give the hotspot another name, follow the steps above.
+
 ### Hide the name
 
 1. Open **Network**, open **Hotspot**, and switch on **Hide the name**.
@@ -214,7 +218,7 @@ A hand-made hotspot with a hidden name keeps it. Manage it as in [Hide the name]
 
 ## Who can see the hotspot
 
-A hotspot on a pole is visible to anyone passing, and public Wi-Fi maps record where names are seen. The name `TM-` and four characters shows that a Traffic Monitor is nearby and doesn't say where it is. [Hiding the name](#hide-the-name) makes the hotspot harder to spot in a list, but a scan still finds it. Only turning the hotspot off prevents it, with the cost described in [Turn the hotspot off](#turn-the-hotspot-off). The password is what keeps people out of the control app. [Control app and login](https://docs.trafficmonitor.ai/dev/use/control-app/index.md) explains what its login protects.
+A hotspot on a pole is visible to anyone passing, and public Wi-Fi maps record where names are seen. The name `TM-` and four characters shows that a Traffic Monitor is nearby and doesn't say where it is. Its four characters are not in the data the device records or shares. [Hiding the name](#hide-the-name) makes the hotspot harder to spot in a list, but a scan still finds it. Only turning the hotspot off prevents it, with the cost described in [Turn the hotspot off](#turn-the-hotspot-off). The password is what keeps people out of the control app. [Control app and login](https://docs.trafficmonitor.ai/dev/use/control-app/index.md) explains what its login protects.
 
 ## The Wi-Fi country
 
