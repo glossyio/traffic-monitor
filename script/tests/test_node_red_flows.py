@@ -2,6 +2,7 @@
 
 import copy
 import json
+import os
 import re
 import shlex
 import shutil
@@ -10,8 +11,9 @@ import subprocess
 import sys
 import textwrap
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 import yaml
@@ -426,12 +428,13 @@ process.stdout.write(JSON.stringify({ results, global: store, flow: flowStore })
 """
 
 
-def run_functions(steps, env=None, context=None, flow=None, modules=()):
+def run_functions(steps, env=None, context=None, flow=None, modules=(), tz=None):
     """Run (node, msg) steps under node; returns each step's return value and log, and the global context after.
 
     A step may be (node, msg, now): its function then sees the clock stopped at now, in milliseconds.
     modules names what functionGlobalContext holds beyond the context ("fs", "path", "sqlite"): global.get answers
-    Node's module for each. A step whose function throws gets the result null and the error's message in its log."""
+    Node's module for each. A step whose function throws gets the result null and the error's message in its log.
+    tz, a zone name, is the time zone node runs in (the device's clock zone)."""
     payload = {
         "modules": list(modules),
         "env": env or {},
@@ -443,9 +446,49 @@ def run_functions(steps, env=None, context=None, flow=None, modules=()):
     }
     # node:sqlite prints an ExperimentalWarning on stderr under Node 22; the tests read stdout only
     result = subprocess.run(["node", "--disable-warning=ExperimentalWarning", "-e", HARNESS],
-                            input=json.dumps(payload), capture_output=True, text=True, timeout=30)
+                            input=json.dumps(payload), capture_output=True, text=True, timeout=30,
+                            env={**os.environ, "TZ": tz} if tz else None)
     assert result.returncode == 0, result.stderr
     return json.loads(result.stdout)
+
+
+def method_body(node, opening):
+    """The body of one method in a template's format: from the line opening to its matching brace, dedented."""
+    text = node["format"]
+    start = text.index(opening) + len(opening)
+    depth = 1
+    for end in range(start, len(text)):
+        depth += {"{": 1, "}": -1}.get(text[end], 0)
+        if depth == 0:
+            return textwrap.dedent(text[start:end].strip("\n").rstrip() + "\n")
+    raise AssertionError(f"{node['id']}: {opening!r} has no closing brace")
+
+
+# Runs a template method's body as a function whose this is THIS plus a send that collects what it sends
+METHOD_HARNESS = r"""
+const sent = [];
+const self = { ...THIS, send: (msg) => sent.push(msg) };
+new Function(BODY).call(self);
+console.log(JSON.stringify(sent));
+"""
+
+
+def run_method(body, this, tz):
+    """Runs a template method's body under node in the zone tz (the browser's); returns the messages it sent."""
+    script = METHOD_HARNESS.replace("THIS", json.dumps(this)).replace("BODY", json.dumps(body))
+    result = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30,
+                            env={**os.environ, "TZ": tz})
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+# West and east of UTC, with and without daylight saving time, and two half-hour zones
+ZONES = ["America/Los_Angeles", "Europe/Berlin", "Asia/Kolkata", "America/St_Johns"]
+
+
+def epoch(local, zone, fold=0):
+    """Epoch seconds of a wall-clock time in zone; fold=1 picks the second of a time a clock change repeats."""
+    return datetime.fromisoformat(local).replace(tzinfo=ZoneInfo(zone), fold=fold).timestamp()
 
 
 @needs_node
@@ -6124,14 +6167,7 @@ LINK_PAGES = {"26223a9168dd0050": "async downloadUrl(files) {", "70073189458c716
 
 def download_url_body(node):
     """The body of the template's downloadUrl: from its opening line in LINK_PAGES to the matching brace, dedented."""
-    text = node["format"]
-    start = text.index(LINK_PAGES[node["id"]]) + len(LINK_PAGES[node["id"]])
-    depth = 1
-    for end in range(start, len(text)):
-        depth += {"{": 1, "}": -1}.get(text[end], 0)
-        if depth == 0:
-            return textwrap.dedent(text[start:end].strip("\n").rstrip() + "\n")
-    raise AssertionError(f"{node['id']}: downloadUrl has no closing brace")
+    return method_body(node, LINK_PAGES[node["id"]])
 
 
 def test_both_download_pages_ask_the_control_app_for_a_link():
@@ -8481,21 +8517,21 @@ SPEED_STATS = "584504e6c8935eaf"  # ui-monitoring: query events, daily cum car c
 
 
 @needs_node
-def test_the_car_speed_statistics_count_each_source():
-    [step] = run_functions([(node_by_id(SPEED_STATS), {"payload": {}})],
-                           flow={"camera_selection": "camera_1_3fa9c2"})["results"]
+def test_the_car_speed_statistics_count_each_source(clock_zone):
+    clock_zone("UTC")
     con = sqlite3.connect(":memory:")
     con.executescript(SCHEMA_SQL.read_text())
-    # 05:00 today, local time: inside "since 04:00 today" whenever the test runs
-    today = datetime.now().replace(hour=5, minute=0, second=0, microsecond=0).timestamp()
+    # 11:00 on the day that started at 04:00; a car at 03:00 belongs to the day before and is left out
+    today = epoch("2026-06-10T11:00:00", "UTC")
     zones = '["zone_capture", "zone_radar"]'
     rows = [("a", 22.0, "radar"), ("b", -31.0, "radar"), ("c", 27.0, None), ("d", 24.5, "frigate"),
             ("e", -19.0, "frigate"), ("f", None, None)]
     con.executemany("INSERT INTO events (id, camera, label, frame_time, entered_zones, speed_calc, speed_source) "
                     "VALUES (?, 'camera_1_3fa9c2', 'car', ?, ?, ?, ?)",
-                    [(name, today, zones, speed, source) for name, speed, source in rows])
+                    [(name, today, zones, speed, source) for name, speed, source in rows]
+                    + [("before 04:00", epoch("2026-06-10T03:00:00", "UTC"), zones, 40.0, "radar")])
     con.row_factory = sqlite3.Row
-    result = dict(con.execute(step["result"]["topic"]).fetchone())
+    result = dict(con.execute(daily_query(SPEED_STATS, "2026-06-10 12:00:00")).fetchone())
     assert list(result)[:3] == ["count", "count_radar", "count_frigate"]
     assert (result["count"], result["count_radar"], result["count_frigate"]) == (5, 3, 2)
     assert result["max_speed"] == 31.0
@@ -10293,3 +10329,331 @@ def test_each_radar_has_one_port_one_receive_and_one_send():
         [receive] = [node for node in flows if node["type"] == "serial in" and node["serial"] == port["id"]]
         assert SERIAL_IN[receive["id"]] == port["serialport"][2:-1]
     assert sum(node["type"] in ("serial in", "serial out") for node in flows) == 8
+
+
+# Dashboard times. A range typed on a page is read in the browser's time zone and sent as epoch seconds; the device
+# takes numbers only.
+
+MOVEMENTS_PAGE = "44a8b86a7733445f"   # ui-movements: Show Traffic Movements
+MOVEMENTS_QUERY = "074231a725abbf5f"  # ui-movements: setup events query
+
+
+@needs_node
+@pytest.mark.parametrize("zone", ZONES)
+@pytest.mark.parametrize("start, end", [("2026-07-01T00:00", "2026-12-01T08:30"),
+                                        ("2026-03-08T02:30", "2026-03-08T12:00")], ids=["summer to winter", "skipped hour"])
+def test_movements_sends_the_range_in_the_browsers_zone(zone, start, end):
+    this = {"start": start, "end": end, "selectedZones": ["zone_a"], "pathOption": "initialFinal"}
+    [sent] = run_method(method_body(node_by_id(MOVEMENTS_PAGE), "refresh() {"), this, tz=zone)
+    assert sent == {"payload": {"start": epoch(start, zone), "end": epoch(end, zone)},
+                    "zones": ["zone_a"], "pathOption": "initialFinal"}
+
+
+def test_movements_builds_no_offset_by_hand():
+    assert "getTimezoneOffset" not in method_body(node_by_id(MOVEMENTS_PAGE), "refresh() {")
+
+
+@needs_node
+def test_the_movements_query_takes_two_numbers():
+    [step] = run_functions([(node_by_id(MOVEMENTS_QUERY), {"payload": {"start": 1782889200, "end": 1796112000.5}})])["results"]
+    assert step["result"]["topic"] == "SELECT * FROM events WHERE start_time >= 1782889200 AND end_time < 1796112000.5"
+
+
+@needs_node
+@pytest.mark.parametrize("payload", [{"start": "0 OR 1=1", "end": 5}, {"start": 1, "end": None}, {"start": "5", "end": 6},
+                                     {"end": 6}, {"start": [1], "end": 6}, {}])
+def test_a_movements_range_that_isnt_two_numbers_runs_no_query(payload):
+    [step] = run_functions([(node_by_id(MOVEMENTS_QUERY), {"payload": payload})])["results"]
+    assert step["result"] is None
+    assert step["logged"] == [["warn", "Movements: the time range isn't two numbers, so no query was run.", False]]
+
+
+EXPORT_PAGE = "5b38db870275158e"   # ui-database: Download JSON UI
+EXPORT_RANGE = "dbe100b9e5311dc4"  # ui-database: setup date & time part of SQL query
+DECEMBER = 1796299200000           # 2026-12-03T12:00:00Z, in milliseconds
+
+
+@needs_node
+@pytest.mark.parametrize("zone", ZONES)
+def test_the_export_sends_the_range_in_the_browsers_zone(zone):
+    this = {"start": "2026-07-01T00:00", "end": "2026-12-01T08:30", "selectedLabels": ["car"]}
+    [sent] = run_method(method_body(node_by_id(EXPORT_PAGE), "download() {"), this, tz=zone)
+    assert sent == {"payload": {"events": ["car"], "start": epoch("2026-07-01T00:00", zone),
+                                "end": epoch("2026-12-01T08:30", zone)}}
+
+
+@needs_node
+@pytest.mark.parametrize("zone", ZONES + ["UTC"])
+def test_the_export_range_doesnt_depend_on_the_devices_zone_or_the_date(zone):
+    """A July bound asked for in December was an hour off wherever the clocks change."""
+    msg = {"payload": {"events": ["all"], "start": 1782889200, "end": 1796112000}}
+    run = run_functions([(node_by_id(EXPORT_RANGE), msg, DECEMBER)], tz=zone)
+    assert run["flow"] == {
+        "download_events_date_time_query": " start_time >= 1782889200 AND end_time < 1796112000",
+        "download_radar_date_time_query": " time >= 1782889200 AND time < 1796112000",
+        "download_aq_date_time_query": "entryDateTime >= 1782889200 and entryDateTime < 1796112000",
+    }
+    assert run["results"][0]["result"]["payload"] == msg["payload"]
+
+
+# Runs a page's validateStart and validateEnd on THIS (the defaults: a week ago to now), the edits in STEPS in order
+# ([field, value]: sets it, then runs that field's validate method, as the input's change does); prints the end's
+# error after each step
+RANGE_CHECK_HARNESS = r"""
+const self = { ...THIS };
+self.validateStart = new Function(START);
+self.validateEnd = new Function(END);
+const errors = [];
+for (const [field, value] of STEPS) {
+    self[field] = value;
+    (field === "start" ? self.validateStart : self.validateEnd).call(self);
+    errors.push(self.endErrorMessage);
+}
+console.log(JSON.stringify(errors));
+"""
+
+
+def end_errors(page, steps):
+    node = node_by_id(page)
+    script = (RANGE_CHECK_HARNESS.replace("THIS", json.dumps({"start": "2026-11-27T06:30", "end": "2026-12-04T06:30",
+                                                         "endErrorMessage": None}))
+              .replace("START", json.dumps(method_body(node, "validateStart() {")))
+              .replace("END", json.dumps(method_body(node, "validateEnd() {")))
+              .replace("STEPS", json.dumps(steps)))
+    result = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+@needs_node
+@pytest.mark.parametrize("page", [EXPORT_PAGE, MOVEMENTS_PAGE], ids=["export", "movements"])
+def test_the_ranges_check_follows_a_change_of_either_end(page):
+    """A date and time input reports each part as it is typed, so an end typed one part at a time can pass at or
+    before the start; moving the start afterwards must clear the error, and moving it past the end must set it."""
+    after = "End date & time must be after start date and time"
+    assert end_errors(page, [["start", "2026-12-04T03:00"], ["end", "2026-12-03T04:00"], ["start", "2026-12-03T01:00"],
+                             ["end", "2026-12-04T04:00"], ["start", "2026-12-04T05:00"],
+                             ["start", "2026-12-04T03:00"]]) == [None, after, None, None, after, None]
+
+
+@needs_node
+@pytest.mark.parametrize("payload", [{"start": "2026-07-01T07:00", "end": "2026-12-01T08:00"},
+                                     {"start": 1, "end": "2 OR 1=1"}, {"start": None, "end": 2}, {}])
+def test_a_range_that_isnt_two_numbers_exports_nothing(payload):
+    run = run_functions([(node_by_id(EXPORT_RANGE), {"payload": {"events": ["all"], **payload}})])
+    [step] = run["results"]
+    assert step["result"] is None and run["flow"] == {}
+    assert step["logged"] == [["warn", "Data export: the time range isn't two numbers, so nothing was exported. "
+                                       "Reload the page and try again.", False]]
+
+
+# Comments: the form's dates and times are read in the device's time zone
+
+COMMENT_FORM = "185db28c3b65f6fc"     # ui-database: Create New Comment
+COMMENT_PAYLOAD = "e90591f39c2e3807"  # ui-database: create comment payload
+SAVED_AT = 1796320800000              # 2026-12-03T10:00:00 in Los Angeles (18:00Z)
+KOLKATA_NIGHT = 1796328000000         # 2026-12-03T20:00:00Z: 01:30 on 4 December in Kolkata
+
+
+def save_comment(form, zone="America/Los_Angeles", now=SAVED_AT):
+    payload = {"effective_date": "", "effective_time": "", "expiration_date": "", "expiration_time": "",
+               "comment": "bench", "name": "tester", **form}
+    [step] = run_functions([(node_by_id(COMMENT_PAYLOAD), {"payload": payload}, now)], tz=zone)["results"]
+    return step
+
+
+def test_the_comment_forms_keys_are_the_ones_the_function_reads():
+    form = node_by_id(COMMENT_FORM)
+    keys = ["effective_date", "effective_time", "expiration_date", "expiration_time", "comment", "name"]
+    assert [option["key"] for option in form["options"]] == keys and list(form["formValue"]) == keys
+    assert [option["label"] for option in form["options"]][1] == "Effective Time"
+    for key in keys[:4]:
+        assert f"msg.payload.{key}" in node_by_id(COMMENT_PAYLOAD)["func"]
+
+
+@needs_node
+@pytest.mark.parametrize("form, effective, expiration", [
+    ({"effective_date": "2026-06-01", "effective_time": "14:30"}, "2026-06-01T21:30:00.000Z", None),
+    ({"effective_date": "2026-06-01"}, "2026-06-01T07:00:00.000Z", None),
+    ({"effective_time": "09:15"}, "2026-12-03T17:15:00.000Z", None),
+    ({}, "2026-12-03T18:00:00.000Z", None),
+    ({"effective_date": "2026-06-01", "expiration_date": "2026-06-22", "expiration_time": "17:00"},
+     "2026-06-01T07:00:00.000Z", "2026-06-23T00:00:00.000Z"),
+    ({"effective_date": "2026-06-01", "expiration_date": "2026-06-22"},
+     "2026-06-01T07:00:00.000Z", "2026-06-23T06:59:59.999Z"),
+    ({"effective_date": "2026-06-01", "expiration_time": "15:00"}, "2026-06-01T07:00:00.000Z", "2026-06-01T22:00:00.000Z"),
+    ({"expiration_time": "15:00"}, "2026-12-03T18:00:00.000Z", "2026-12-03T23:00:00.000Z"),
+    ({"effective_time": "15:00", "expiration_time": "09:00"}, "2026-12-03T23:00:00.000Z", "2026-12-03T17:00:00.000Z"),
+    ({"effective_date": "2026-06-01", "effective_time": "14:30:45"}, "2026-06-01T21:30:45.000Z", None),
+], ids=["date and time", "date only", "time only", "neither", "end date and time", "end date only",
+        "end time on the effective day", "end time, no dates", "end before start", "seconds"])
+def test_a_comments_times_are_read_in_the_devices_zone(form, effective, expiration):
+    step = save_comment(form)
+    params = step["result"]["params"]
+    assert step["logged"] == []
+    assert params["$effectiveDateTime"] == effective and params.get("$expirationDateTime") == expiration
+    assert params["$entryDateTime"] == "2026-12-03T18:00:00.000Z"
+    assert (params["$comment"], params["$commenter_name"]) == ("bench", "tester")
+
+
+@needs_node
+def test_a_time_with_no_date_lands_on_the_devices_own_day():
+    """Kolkata after midnight: the device's day is already 4 December while UTC's is still the 3rd."""
+    step = save_comment({"effective_time": "09:15"}, zone="Asia/Kolkata", now=KOLKATA_NIGHT)
+    assert step["result"]["params"]["$effectiveDateTime"] == "2026-12-04T03:45:00.000Z"
+
+
+@needs_node
+@pytest.mark.parametrize("form, warned, effective", [
+    ({"effective_date": "2026-06-01", "effective_time": "half past two"}, ["effective_time"],
+     "2026-06-01T07:00:00.000Z"),
+    ({"effective_date": "2026-13-45", "expiration_date": "tomorrow"}, ["effective_date", "expiration_date"],
+     "2026-12-03T18:00:00.000Z"),
+    ({"effective_date": "2026-06-01", "effectiveTime": "14:30", "expirationTime": "15:00"}, [],
+     "2026-06-01T07:00:00.000Z"),
+], ids=["a bad time", "bad dates", "old keys"])
+def test_a_value_that_isnt_a_date_or_a_time_is_ignored(form, warned, effective):
+    step = save_comment(form)
+    assert [entry[1] for entry in step["logged"]] == [f"Comment: {key} wasn't a date or a time and was ignored."
+                                                      for key in warned]
+    params = step["result"]["params"]
+    assert params["$effectiveDateTime"] == effective and "$expirationDateTime" not in params
+
+
+# One day for the day's numbers: today's counts, the car speed statistics, and the MQTT counts run from 04:00 to
+# 04:00 in the device's time zone, by SQLite's localtime
+
+DAILY_COUNTS = "170ddffb726db9e0"  # ui-monitoring: query events, daily cumulative counts in zone_capture
+DAY_START = "unixepoch('now', 'localtime', '-4 hours', 'start of day', '+4 hours', 'utc')"
+CAMERA = {"camera_selection": "camera_1_3fa9c2"}
+
+
+@pytest.fixture
+def clock_zone(monkeypatch):
+    """clock_zone(zone) sets this process's time zone, which SQLite's localtime reads; put back afterwards."""
+    def set_zone(zone):
+        monkeypatch.setenv("TZ", zone)
+        time.tzset()
+    yield set_zone
+    monkeypatch.undo()
+    time.tzset()
+
+
+def daily_query(node_id, now_utc):
+    """The node's query with the clock stopped: its one 'now' becomes now_utc, 'YYYY-MM-DD HH:MM:SS' in UTC."""
+    [step] = run_functions([(node_by_id(node_id), {"payload": {}})], flow=dict(CAMERA))["results"]
+    topic = step["result"]["topic"]
+    assert topic.count("'now'") == 1 and topic.count(f"frame_time >= {DAY_START}") == 1
+    return topic.replace("'now'", f"'{now_utc}'")
+
+
+def utc_text(local, zone, fold=0):
+    return datetime.fromtimestamp(epoch(local, zone, fold), timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+
+
+@pytest.mark.parametrize("zone, now, fold, start", [
+    ("America/Los_Angeles", "2026-12-03T10:30:00", 0, "2026-12-03T04:00:00"),
+    ("America/Los_Angeles", "2026-12-03T02:30:00", 0, "2026-12-02T04:00:00"),
+    ("America/Los_Angeles", "2026-12-03T03:59:59", 0, "2026-12-02T04:00:00"),
+    ("America/Los_Angeles", "2026-12-03T04:00:00", 0, "2026-12-03T04:00:00"),
+    ("Asia/Kolkata", "2026-12-04T01:15:00", 0, "2026-12-03T04:00:00"),
+    ("America/St_Johns", "2026-07-01T23:45:00", 0, "2026-07-01T04:00:00"),
+    ("Europe/Berlin", "2026-03-29T03:30:00", 0, "2026-03-28T04:00:00"),
+    ("Europe/Berlin", "2026-03-29T05:00:00", 0, "2026-03-29T04:00:00"),
+    ("America/Los_Angeles", "2026-11-01T01:30:00", 1, "2026-10-31T04:00:00"),
+    ("America/Los_Angeles", "2026-11-01T04:30:00", 0, "2026-11-01T04:00:00"),
+], ids=["mid-morning", "before 04:00", "one second before", "at 04:00", "Kolkata after midnight", "half-hour zone",
+        "clocks forward, before", "clocks forward, after", "clocks back, the second 01:30", "clocks back, after"])
+def test_the_day_runs_from_0400_to_0400(clock_zone, zone, now, fold, start):
+    clock_zone(zone)
+    [value] = sqlite3.connect(":memory:").execute("SELECT " + DAY_START.replace("'now'", f"'{utc_text(now, zone, fold)}'")).fetchone()
+    assert value == epoch(start, zone)
+
+
+@needs_node
+def test_todays_counts_hold_the_hours_before_0400(clock_zone):
+    clock_zone("America/Los_Angeles")
+    con = sqlite3.connect(":memory:")
+    con.executescript(SCHEMA_SQL.read_text())
+    rows = [("left out", "2026-12-02T03:59:59"), ("first", "2026-12-02T04:00:00"), ("after midnight", "2026-12-03T01:00:00")]
+    con.executemany("INSERT INTO events (id, camera, label, frame_time, entered_zones) VALUES (?, 'camera_1_3fa9c2', 'car', ?, ?)",
+                    [(name, epoch(at, "America/Los_Angeles"), '["zone_capture"]') for name, at in rows])
+    topic = daily_query(DAILY_COUNTS, utc_text("2026-12-03T02:30:00", "America/Los_Angeles"))
+    assert con.execute(topic).fetchall() == [("car", 2)]
+
+
+def test_every_title_names_the_same_day():
+    flows = json.loads(FLOWS.read_text())
+    for node in flows:
+        shown = " ".join(str(node.get(key, "")) for key in ("name", "label", "format"))
+        assert "since 0400" not in shown and "midnight" not in shown.lower(), node["id"]
+    assert node_by_id("d077a9d3b85203c0")["label"] == "Cumulative Observations by Type since 04:00"
+    assert "Today's Car Counts and Speeds, since 04:00" in node_by_id("c0e4e6adcc7a5782")["format"]
+    assert "car speed stats for today, since 04:00" in node_by_id("5417aae0d14fa661")["format"]
+    assert node_by_id("6d738ed81fefbedc")["label"] == "cumulative events by object since 04:00"
+
+
+def test_the_day_starts_on_a_timer():
+    flows = json.loads(FLOWS.read_text())
+    [inject] = [node for node in flows if node["type"] == "inject" and node.get("crontab") == "00 04 * * *"]
+    counts = node_by_id(DAILY_COUNTS)
+    assert inject["wires"] == [[DAILY_COUNTS, SPEED_STATS]] and (inject["z"], inject["g"]) == (counts["z"], counts["g"])
+    assert inject["id"] in node_by_id(counts["g"])["nodes"] and inject["repeat"] == "" and inject["once"] is False
+
+
+CAMERA_PICKED = ["c7f00f59861cd00f", "5442ec8b3a493c72"]  # set flow.camera_selection: the legacy dashboard's, Dashboard 2.0's
+
+
+def test_a_camera_selection_runs_the_days_queries_again():
+    """A picker's message holds no event, so it reaches both queries past no switch: "only for zone_capture" passes
+    events only, and the counts and the MQTT message would keep the camera before until the next object."""
+    by_id = {node["id"]: node for node in json.loads(FLOWS.read_text())}
+    for picked in CAMERA_PICKED:
+        assert any((rule["p"], rule["pt"]) == ("camera_selection", "flow") for rule in by_id[picked]["rules"])
+        seen, todo = set(), [picked]
+        while todo:
+            node = by_id[todo.pop()]
+            if node["id"] not in seen:
+                seen.add(node["id"])
+                if node["id"] == picked or node["type"] in ("junction", "link in", "link out"):
+                    todo.extend(target for output in node.get("wires", []) for target in output)
+                    todo.extend(node.get("links", []) if node["type"] == "link out" else [])
+        assert {DAILY_COUNTS, SPEED_STATS} <= seen, picked
+
+
+@needs_node
+def test_an_empty_day_breaks_nothing(clock_zone):
+    """The 04:00 run finds nothing: the chart and MQTT functions and the speed table take the empty answers."""
+    clock_zone("UTC")
+    con = sqlite3.connect(":memory:")
+    con.executescript(SCHEMA_SQL.read_text())
+    con.row_factory = sqlite3.Row
+    counts = [dict(row) for row in con.execute(daily_query(DAILY_COUNTS, "2026-06-10 04:00:00"))]
+    speeds = [dict(row) for row in con.execute(daily_query(SPEED_STATS, "2026-06-10 04:00:00"))]
+    assert counts == [] and len(speeds) == 1
+    run = run_functions([(node_by_id("13a061996f9322f3"), {"payload": counts}),
+                         (node_by_id("98571c77b9801a83"), {"payload": counts}),
+                         (node_by_id("6d81c8e3c89b68f6"), {"payload": speeds})], flow={"event_latest": "car"})
+    assert [step["logged"] for step in run["results"]] == [[], [], []]
+    assert run["results"][1]["result"]["payload"] == {"event_latest": "car"}
+
+
+def test_todays_counts_go_out_under_both_names():
+    """tm/counts/today is the topic's name; tm/events is the older one, kept for the subscribers that have it."""
+    flows = json.loads(FLOWS.read_text())
+    by_id = {node["id"]: node for node in flows}
+    [targets] = by_id["98571c77b9801a83"]["wires"]
+    outs = [by_id[target] for target in targets]
+    assert sorted(node["topic"] for node in outs) == ["tm/counts/today", "tm/events"]
+    assert {(node["type"], node["qos"], node["retain"], node["broker"]) for node in outs} == {
+        ("mqtt out", "1", "true", "a5d65dd0e3566daa")}
+    assert by_id["d856c68660eb2202"]["topic"] == "tm/events"
+    assert all(node["id"] in by_id[node["g"]]["nodes"] for node in outs)
+    assert sorted(node["topic"] for node in flows if node["type"] == "mqtt out" and node["topic"].startswith("tm/")) == [
+        "tm/counts/today", "tm/events"]
+
+
+def test_the_dashboard_opens_on_monitoring():
+    pages = [node for node in json.loads(FLOWS.read_text()) if node["type"] == "ui-page"]
+    assert [(page["name"], page["order"]) for page in sorted(pages, key=lambda page: page["order"])] == [
+        ("Monitoring", 1), ("Movements", 2), ("Database", 3)]
