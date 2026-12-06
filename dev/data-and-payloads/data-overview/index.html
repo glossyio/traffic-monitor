@@ -2841,17 +2841,17 @@
 <tr>
 <td><code>effectiveDateTime</code></td>
 <td>TIMESTAMP</td>
-<td>When the note starts to apply</td>
+<td>When the note starts to apply, in milliseconds since 1970-01-01 UTC</td>
 </tr>
 <tr>
 <td><code>expirationDateTime</code></td>
 <td>TIMESTAMP</td>
-<td>When it stops applying; empty if open-ended</td>
+<td>When it stops applying, the same way; empty if open-ended</td>
 </tr>
 <tr>
 <td><code>entryDateTime</code></td>
 <td>TIMESTAMP</td>
-<td>When it was written</td>
+<td>When it was written, the same way</td>
 </tr>
 <tr>
 <td><code>comment</code></td>
@@ -2865,6 +2865,7 @@
 </tr>
 </tbody>
 </table>
+<p>A comment saved before version 0.8.0 holds only its dates, each as midnight UTC, whatever time was typed with it.</p>
 <h3 id="the-location-in-a-database-copy">The location in a database copy<a class="headerlink" href="#the-location-in-a-database-copy" title="Permanent link">&para;</a></h3>
 <p>The database on the device never holds an exact location or an area. A copy made with <a href="../../use/sharing/#choose-the-location-in-the-copy"><strong>Download your data</strong></a> on the Sharing page carries one of three kinds of location, and the device writes it into the copy only. The database itself, and the download on the <a href="../../ui/database/">Data export</a> page, never have the tables and views below. The file's name ends in the kind: <code>tmdb-no-locations</code>, <code>tmdb-approximate-locations</code>, or <code>tmdb-exact-locations</code>.</p>
 <ul>

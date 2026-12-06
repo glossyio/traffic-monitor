@@ -705,7 +705,7 @@ Save with Ctrl+O and leave nano with Ctrl+X. The Traffic Monitor reads the file 
 
 ## 5. Check the counts
 
-Open **Dashboard** from the home page and choose **Monitoring** in the sidebar. [Monitoring](https://docs.trafficmonitor.ai/dev/ui/monitoring/index.md) shows a count a few seconds after each object passes through `zone_capture`, and speed statistics for objects that also passed through `zone_radar`. Today's counts start at 04:00 local time, so between midnight and 04:00 they're empty.
+Open **Dashboard** from the home page. It opens on [Monitoring](https://docs.trafficmonitor.ai/dev/ui/monitoring/index.md), which shows a count a few seconds after each object passes through `zone_capture`, and speed statistics for objects that also passed through `zone_radar`. Today's counts run from 04:00 to 04:00 local time.
 
 No counts?
 
@@ -1630,7 +1630,7 @@ The home page is the device's [control app](https://docs.trafficmonitor.ai/dev/u
 
 | Link             | Path                    | What it is                                                                                                                                                                                                                                                                                                                                                                | Who can open it                                                                    |
 | ---------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Dashboard        | `/dashboard/`           | The Traffic Monitor dashboards: [Monitoring](https://docs.trafficmonitor.ai/dev/ui/monitoring/index.md), [Movements](https://docs.trafficmonitor.ai/dev/ui/movements/index.md), and [Data export](https://docs.trafficmonitor.ai/dev/ui/database/index.md), which opens first. Switch pages in the sidebar.                                                               | Any user. The Data export downloads need an administrator.                         |
+| Dashboard        | `/dashboard/`           | The Traffic Monitor dashboards: [Monitoring](https://docs.trafficmonitor.ai/dev/ui/monitoring/index.md), which opens first, [Movements](https://docs.trafficmonitor.ai/dev/ui/movements/index.md), and [Data export](https://docs.trafficmonitor.ai/dev/ui/database/index.md). Switch pages in the sidebar.                                                               | Any user. The Data export downloads need an administrator.                         |
 | Frigate          | `/frigate/`             | Object detection: live view, detections with snapshots and clips, zones, masks, and the Frigate settings. See [Tune object detection](https://docs.trafficmonitor.ai/dev/configuration/frigate-config/index.md).                                                                                                                                                          | Any user. Frigate's settings need an administrator.                                |
 | Legacy Dashboard | `/ui/`                  | The older dashboard, with the same counts and speed statistics as Monitoring. It's the only dashboard that shows [air quality](https://docs.trafficmonitor.ai/dev/add-ons/air-quality/index.md) readings, and the Monitoring dashboard's counts follow its camera and radar selection. Its System Settings tab shows the device's name, time zone, and software versions. | Any user                                                                           |
 | Node-RED editor  | `/nr/`                  | The flow editor, for developers. See [Dev environment](https://docs.trafficmonitor.ai/dev/development/dev-environment/index.md).                                                                                                                                                                                                                                          | Administrators                                                                     |
@@ -2718,7 +2718,20 @@ The Data export page
 
 ## Comments
 
-A comment is a timestamped note stored in the `comments` table, for whoever analyzes the data later: a settings change, road work, an event in the area. Give it an effective date and an optional expiry date, the text, and your name; only the name is required. The form also has time fields, but only the dates are kept. Without an effective date, the comment takes effect when you save it. [Data and privacy](https://docs.trafficmonitor.ai/dev/data-and-payloads/data-overview/#comments) lists the columns.
+A comment is a timestamped note stored in the `comments` table, for whoever analyzes the data later: a settings change, road work, an event in the area. Give it the text and your name; only the name is required. The dates and times say when the note applies, in the [device's time zone](https://docs.trafficmonitor.ai/dev/use/device-health/index.md):
+
+| You fill in                 | The comment applies                   |
+| --------------------------- | ------------------------------------- |
+| An effective date and time  | from that moment                      |
+| An effective date only      | from the start of that day            |
+| An effective time only      | from that time today                  |
+| Neither                     | from the moment you save it           |
+| An expiration date and time | until that moment                     |
+| An expiration date only     | through the end of that day           |
+| An expiration time only     | until that time on the effective date |
+| Neither                     | with no end                           |
+
+[Data and privacy](https://docs.trafficmonitor.ai/dev/data-and-payloads/data-overview/#comments) lists the columns.
 
 ## Download the database
 
@@ -2732,7 +2745,7 @@ Unpack the archive with `tar -xvzf` on Linux or Mac, or with [7-Zip](https://www
 
 ## Download JSON
 
-Exports part of the data as JSON files in a compressed archive named `<hostname>_<time>_json.tar.gz`. Choose what to export and a start and end time, which default to the last 7 days:
+Exports part of the data as JSON files in a compressed archive named `<hostname>_<time>_json.tar.gz`. Choose what to export and a start and end time, in your browser's time zone; they default to the last 7 days:
 
 | Choice                                     | Contents                                                              |
 | ------------------------------------------ | --------------------------------------------------------------------- |
@@ -2752,13 +2765,13 @@ ______________________________________________________________________
 
 # Monitoring
 
-Open `http://<device>/dashboard/monitoring`, or open **Dashboard** from the home page and choose **Monitoring** in the sidebar. Monitoring shows the counts and speed statistics for one camera and one radar at a time.
+Open `http://<device>/dashboard/monitoring`, or open **Dashboard** from the home page, which opens on this page. Monitoring shows the counts and speed statistics for one camera and one radar at a time.
 
 The Monitoring page, numbered as in the list below
 
 1. **Sensor selection.** A radar and a camera picker, listing every sensor in [config.yml](https://docs.trafficmonitor.ai/dev/configuration/node-red-config/#sensorscameras), enabled or not. They follow `config.yml`: each time it changes, each picker keeps its sensor if the file still lists it. Otherwise the camera picker selects the first camera, and the radar picker selects the radar set for the selected camera. When a camera's name in Frigate differs from its entry's name, the camera picker shows Frigate's name in brackets after it. The counts and statistics on this page follow the camera and radar selected on the legacy dashboard at `http://<device>/ui/`, not the selection here. On a device with one camera and one radar, they're the same.
 
-1. **Car speed statistics** for the current day, which starts at 04:00 local time. They cover `car` events that passed through both `zone_capture` and `zone_radar` and got a speed, the radar's or [Frigate's](https://docs.trafficmonitor.ai/dev/data-and-payloads/events-payload/#direction-and-speed). Speeds are absolute values, so inbound and outbound are pooled, and every value is rounded to a whole number.
+1. **Car speed statistics** for the current day. A day here runs from 04:00 to 04:00 in the device's time zone, so until 04:00 the statistics are still those of the day before. They cover `car` events that passed through both `zone_capture` and `zone_radar` and got a speed, the radar's or [Frigate's](https://docs.trafficmonitor.ai/dev/data-and-payloads/events-payload/#direction-and-speed). Speeds are absolute values, so inbound and outbound are pooled, and every value is rounded to a whole number.
 
    The percentiles come from sorting the day's cars by speed and splitting them into 20 groups of equal size, so they're approximate. With few cars, some stay empty: the 25th percentile needs 5 cars, the median 10, the 75th percentile and `iqr_upper` 15, and the 85th percentile 17.
 
@@ -2774,15 +2787,15 @@ The Monitoring page, numbered as in the list below
    | `iqr_upper`                                        | The outlier line: `p75_speed` plus 1.5 times the [interquartile range](https://en.wikipedia.org/wiki/Interquartile_range)                                   |
    | `iqr_upper_freq`                                   | Cars faster than `iqr_upper`, the outliers                                                                                                                  |
 
-1. **Today's counts** by object type for events that passed through `zone_capture`. The day starts at 04:00 local time, so from midnight until 04:00 these counts and the speed statistics are empty. Objects that pass in those hours are left out of the day's counts, but they appear in the hourly and daily charts.
+1. **Today's counts** by object type for events that passed through `zone_capture`, in the same 04:00-to-04:00 day. At 04:00 these counts and the speed statistics start again from zero.
 
 1. **Hourly counts** by object type for the last 36 hours, for events that passed through `zone_capture`.
 
-1. **Daily counts** by object type for the last 10 calendar days, for events that passed through `zone_capture`.
+1. **Daily counts** by object type for the last 10 calendar days, midnight to midnight, for events that passed through `zone_capture`. Today's bar is therefore not the same number as today's counts above.
 
 1. **Latest observations.** The 21 most recent events from any camera that passed through `zone_radar`, newest first, including events without a speed. Each card shows Frigate's thumbnail of the object, the direction, the speed, and the radar's raw readings from the start of the event to its end: how many there were ("radar hits"), the range of their magnitudes and speeds, and two charts, **Radar Magnitude** and **Radar Speed**. The charts show whether the readings came from one object or from several at once. They're the raw readings, not the ones the speed was worked out from. The list is kept in memory, so it empties when Node-RED restarts.
 
-Counts and statistics come from the `events` table; see [Events](https://docs.trafficmonitor.ai/dev/data-and-payloads/events-payload/index.md). The same counts are published over MQTT on `tm/events`; see [MQTT and ThingsBoard](https://docs.trafficmonitor.ai/dev/data-and-payloads/integrations/#tmevents).
+Counts and statistics come from the `events` table; see [Events](https://docs.trafficmonitor.ai/dev/data-and-payloads/events-payload/index.md). The same counts are published over MQTT on `tm/counts/today`; see [MQTT and ThingsBoard](https://docs.trafficmonitor.ai/dev/data-and-payloads/integrations/#tmcountstoday).
 
 ______________________________________________________________________
 
@@ -2798,7 +2811,7 @@ The Movements page
 
 1. **Zones.** Tick the zones to include. The four standard `zone_*` zones are unticked by default, so that zones you drew for your own analysis stand out.
 1. **Intermediate zones.** Choose **Show intermediate zones** to count each full sequence of zones separately, or **Show just initial & final zones** to group by where an object entered and where it left.
-1. **Time range.** Start and end times; the last 7 days by default. In time zones east of UTC, or with a half-hour offset, the page shows no counts for any range.
+1. **Time range.** Start and end times, in your browser's time zone; the last 7 days by default.
 1. **Counts** by object type for each zone sequence that matches.
 
 ## Example: a complex intersection
@@ -3573,14 +3586,16 @@ The database holds shareable data only, so the exact location is never written t
 
 Free-text notes an operator adds on the [Data export](https://docs.trafficmonitor.ai/dev/ui/database/index.md) page, for example "threshold lowered to 0.4" or "road work on the north side", so that whoever analyzes the data later knows what changed and when.
 
-| Column               | Type              | Meaning                                     |
-| -------------------- | ----------------- | ------------------------------------------- |
-| `id`                 | TEXT, primary key |                                             |
-| `effectiveDateTime`  | TIMESTAMP         | When the note starts to apply               |
-| `expirationDateTime` | TIMESTAMP         | When it stops applying; empty if open-ended |
-| `entryDateTime`      | TIMESTAMP         | When it was written                         |
-| `comment`            | TEXT              | The note                                    |
-| `commenter_name`     | TEXT              | Who wrote it                                |
+| Column               | Type              | Meaning                                                             |
+| -------------------- | ----------------- | ------------------------------------------------------------------- |
+| `id`                 | TEXT, primary key |                                                                     |
+| `effectiveDateTime`  | TIMESTAMP         | When the note starts to apply, in milliseconds since 1970-01-01 UTC |
+| `expirationDateTime` | TIMESTAMP         | When it stops applying, the same way; empty if open-ended           |
+| `entryDateTime`      | TIMESTAMP         | When it was written, the same way                                   |
+| `comment`            | TEXT              | The note                                                            |
+| `commenter_name`     | TEXT              | Who wrote it                                                        |
+
+A comment saved before version 0.8.0 holds only its dates, each as midnight UTC, whatever time was typed with it.
 
 ### The location in a database copy
 
@@ -3637,7 +3652,7 @@ An event is one object that Frigate detected and tracked until it left the frame
 1. Frigate publishes messages on the device's MQTT topic `frigate/events` for each tracked object: `new` when it starts following the object, `update` while it follows it, and `end` when the object leaves the frame. The `end` message holds everything Frigate knows about the object. From the `new` and `update` messages, the Traffic Monitor adds up how long the object stood still and how long it was in each zone (see [Time stopped and time in each zone](#time-stopped-and-time-in-each-zone)).
 1. The Traffic Monitor keeps the `end` message if the camera has an enabled entry in [config.yml](https://docs.trafficmonitor.ai/dev/configuration/node-red-config/#sensorscameras) and the object moved. From here on, the camera goes by its entry's name.
 1. If the object entered any zone, it works out the direction from the zones, and the speed from the camera's radar, or from Frigate's own estimate when the radar gave none, as described below. It adds `radar` to `provenance` when the radar's speed was used.
-1. It writes the row, publishes today's counts on `tm/events`, and uploads the event to ThingsBoard if that is on. See [MQTT and ThingsBoard](https://docs.trafficmonitor.ai/dev/data-and-payloads/integrations/index.md).
+1. It writes the row, publishes today's counts on `tm/counts/today`, and uploads the event to ThingsBoard if that is on. See [MQTT and ThingsBoard](https://docs.trafficmonitor.ai/dev/data-and-payloads/integrations/index.md).
 
 [First-time setup](https://docs.trafficmonitor.ai/dev/setup-guide/#3-adjust-the-zones) describes the four zones.
 
@@ -3767,25 +3782,28 @@ Node-RED hosts an MQTT broker on the device at port `1883`. Frigate, the air qua
 | `frigate/onConnect`                  | The Traffic Monitor to Frigate                                                                               | An empty message, sent when a [reference picture](https://docs.trafficmonitor.ai/dev/use/cameras/#the-people-check) is taken, to ask what Frigate is tracking.                                                                                                                                                                                                                                                                |
 | `frigate/camera_activity`            | Frigate to the Traffic Monitor                                                                               | Frigate's answer to `frigate/onConnect`: each camera's tracked objects. The Traffic Monitor keeps each object's label and whether it is standing still, for the picture's data file, and nothing else. Like `frigate/events`, the message itself can hold a recognized name when Frigate's face recognition is on, and a client that holds the broker's login can read it.                                                    |
 | `aq/<sensor>/readings`               | [Air quality sensor](https://docs.trafficmonitor.ai/dev/add-ons/air-quality/index.md) to the Traffic Monitor | One JSON reading. See [Air quality](https://docs.trafficmonitor.ai/dev/data-and-payloads/air-quality-aq-payload/index.md).                                                                                                                                                                                                                                                                                                    |
-| `tm/events`                          | The Traffic Monitor to subscribers                                                                           | Today's cumulative counts, mainly for a display board. Published with QoS 1 and retained, so a new subscriber gets the latest counts at once. See below.                                                                                                                                                                                                                                                                      |
+| `tm/counts/today`                    | The Traffic Monitor to subscribers                                                                           | Today's cumulative counts, mainly for a display board. Published with QoS 1 and retained, so a new subscriber gets the latest counts at once. See below.                                                                                                                                                                                                                                                                      |
+| `tm/events`                          | The Traffic Monitor to subscribers                                                                           | The same message under the topic's older name, kept so that existing subscribers go on working. Subscribe to `tm/counts/today` in anything new.                                                                                                                                                                                                                                                                               |
 
 `tm/event`, without the `s`, is the per-event message inside Node-RED. Each recorded event carries it to the dashboards and to the ThingsBoard upload. It isn't published on the broker, so MQTT clients such as Home Assistant can't subscribe to it.
 
-### tm/events
+### tm/counts/today
 
-A JSON object with the same counts as **Today's counts** on the [Monitoring](https://docs.trafficmonitor.ai/dev/ui/monitoring/index.md) dashboard: events that passed through `zone_capture`, for the camera selected on the legacy dashboard at `http://<device>/ui/`, in a day that starts at 04:00 local time.
+A JSON object with the same counts as **Today's counts** on the [Monitoring](https://docs.trafficmonitor.ai/dev/ui/monitoring/index.md) dashboard: events that passed through `zone_capture`, for the camera selected on the legacy dashboard at `http://<device>/ui/`, in a day that runs from 04:00 to 04:00 in the device's time zone.
+
+The message is published each time an object is counted, when a sensor is picked on either dashboard, when Node-RED starts or reloads [`config.yml`](https://docs.trafficmonitor.ai/dev/configuration/node-red-config/index.md), and at 04:00, when the day starts, so the same counts can arrive more than once. An object type that hasn't been counted today has no key, so read a missing key as zero: the 04:00 message holds at most `event_latest`, and a message sent after Node-RED restarts has no `event_latest` until the next object is counted.
 
 | Key                                                         | Meaning                                                                                                                                                                                                                                                                            |
 | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `car`, `person`, `bicycle`, `motorcycle`, `bus`, `dog`, ... | One key per object type that has been counted today, named as Frigate labels it                                                                                                                                                                                                    |
 | `bicycle_adj`                                               | `bicycle` plus `motorcycle`. Present once a bicycle has been counted.                                                                                                                                                                                                              |
 | `person_adj`                                                | `person` minus `bicycle` minus `motorcycle`: a pedestrian count, because every cyclist is also detected as a person. Scooter riders count as people. It can be negative, when more bicycles and motorcycles than people have been counted. Present once a person has been counted. |
-| `event_latest`                                              | The object type of the most recent counted event, such as `car`                                                                                                                                                                                                                    |
+| `event_latest`                                              | The object type of the most recent counted event, such as `car`. It keeps its value when the day starts.                                                                                                                                                                           |
 
 To watch it from another computer:
 
 ```
-mosquitto_sub -h <device> -u <username> -P <password> -t tm/events
+mosquitto_sub -h <device> -u <username> -P <password> -t tm/counts/today
 ```
 
 ### Connect from other devices
@@ -3811,7 +3829,7 @@ mosquitto_sub -h <device> -u <username> -P <password> -t tm/events
 1. Check from another computer:
 
    ```
-   mosquitto_sub -h <device> -u <username> -P <password> -t tm/events
+   mosquitto_sub -h <device> -u <username> -P <password> -t tm/counts/today
    ```
 
 1. To change the login, edit the two values and run `bash traffic-monitor/script/tmsetup.sh -t node-red-tm` again. To remove it, leave both values blank and run the same command: the broker stops checking logins and port 1883 closes to the network.

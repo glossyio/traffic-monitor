@@ -14,25 +14,28 @@ Node-RED hosts an MQTT broker on the device at port `1883`. Frigate, the air qua
 | `frigate/onConnect`                  | The Traffic Monitor to Frigate                                                                               | An empty message, sent when a [reference picture](https://docs.trafficmonitor.ai/dev/use/cameras/#the-people-check) is taken, to ask what Frigate is tracking.                                                                                                                                                                                                                                                                |
 | `frigate/camera_activity`            | Frigate to the Traffic Monitor                                                                               | Frigate's answer to `frigate/onConnect`: each camera's tracked objects. The Traffic Monitor keeps each object's label and whether it is standing still, for the picture's data file, and nothing else. Like `frigate/events`, the message itself can hold a recognized name when Frigate's face recognition is on, and a client that holds the broker's login can read it.                                                    |
 | `aq/<sensor>/readings`               | [Air quality sensor](https://docs.trafficmonitor.ai/dev/add-ons/air-quality/index.md) to the Traffic Monitor | One JSON reading. See [Air quality](https://docs.trafficmonitor.ai/dev/data-and-payloads/air-quality-aq-payload/index.md).                                                                                                                                                                                                                                                                                                    |
-| `tm/events`                          | The Traffic Monitor to subscribers                                                                           | Today's cumulative counts, mainly for a display board. Published with QoS 1 and retained, so a new subscriber gets the latest counts at once. See below.                                                                                                                                                                                                                                                                      |
+| `tm/counts/today`                    | The Traffic Monitor to subscribers                                                                           | Today's cumulative counts, mainly for a display board. Published with QoS 1 and retained, so a new subscriber gets the latest counts at once. See below.                                                                                                                                                                                                                                                                      |
+| `tm/events`                          | The Traffic Monitor to subscribers                                                                           | The same message under the topic's older name, kept so that existing subscribers go on working. Subscribe to `tm/counts/today` in anything new.                                                                                                                                                                                                                                                                               |
 
 `tm/event`, without the `s`, is the per-event message inside Node-RED. Each recorded event carries it to the dashboards and to the ThingsBoard upload. It isn't published on the broker, so MQTT clients such as Home Assistant can't subscribe to it.
 
-### tm/events
+### tm/counts/today
 
-A JSON object with the same counts as **Today's counts** on the [Monitoring](https://docs.trafficmonitor.ai/dev/ui/monitoring/index.md) dashboard: events that passed through `zone_capture`, for the camera selected on the legacy dashboard at `http://<device>/ui/`, in a day that starts at 04:00 local time.
+A JSON object with the same counts as **Today's counts** on the [Monitoring](https://docs.trafficmonitor.ai/dev/ui/monitoring/index.md) dashboard: events that passed through `zone_capture`, for the camera selected on the legacy dashboard at `http://<device>/ui/`, in a day that runs from 04:00 to 04:00 in the device's time zone.
+
+The message is published each time an object is counted, when a sensor is picked on either dashboard, when Node-RED starts or reloads [`config.yml`](https://docs.trafficmonitor.ai/dev/configuration/node-red-config/index.md), and at 04:00, when the day starts, so the same counts can arrive more than once. An object type that hasn't been counted today has no key, so read a missing key as zero: the 04:00 message holds at most `event_latest`, and a message sent after Node-RED restarts has no `event_latest` until the next object is counted.
 
 | Key                                                         | Meaning                                                                                                                                                                                                                                                                            |
 | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `car`, `person`, `bicycle`, `motorcycle`, `bus`, `dog`, ... | One key per object type that has been counted today, named as Frigate labels it                                                                                                                                                                                                    |
 | `bicycle_adj`                                               | `bicycle` plus `motorcycle`. Present once a bicycle has been counted.                                                                                                                                                                                                              |
 | `person_adj`                                                | `person` minus `bicycle` minus `motorcycle`: a pedestrian count, because every cyclist is also detected as a person. Scooter riders count as people. It can be negative, when more bicycles and motorcycles than people have been counted. Present once a person has been counted. |
-| `event_latest`                                              | The object type of the most recent counted event, such as `car`                                                                                                                                                                                                                    |
+| `event_latest`                                              | The object type of the most recent counted event, such as `car`. It keeps its value when the day starts.                                                                                                                                                                           |
 
 To watch it from another computer:
 
 ```
-mosquitto_sub -h <device> -u <username> -P <password> -t tm/events
+mosquitto_sub -h <device> -u <username> -P <password> -t tm/counts/today
 ```
 
 ### Connect from other devices
@@ -58,7 +61,7 @@ mosquitto_sub -h <device> -u <username> -P <password> -t tm/events
 1. Check from another computer:
 
    ```
-   mosquitto_sub -h <device> -u <username> -P <password> -t tm/events
+   mosquitto_sub -h <device> -u <username> -P <password> -t tm/counts/today
    ```
 
 1. To change the login, edit the two values and run `bash traffic-monitor/script/tmsetup.sh -t node-red-tm` again. To remove it, leave both values blank and run the same command: the broker stops checking logins and port 1883 closes to the network.

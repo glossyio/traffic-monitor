@@ -2497,7 +2497,7 @@
 <li>Frigate publishes messages on the device's MQTT topic <code>frigate/events</code> for each tracked object: <code>new</code> when it starts following the object, <code>update</code> while it follows it, and <code>end</code> when the object leaves the frame. The <code>end</code> message holds everything Frigate knows about the object. From the <code>new</code> and <code>update</code> messages, the Traffic Monitor adds up how long the object stood still and how long it was in each zone (see <a href="#time-stopped-and-time-in-each-zone">Time stopped and time in each zone</a>).</li>
 <li>The Traffic Monitor keeps the <code>end</code> message if the camera has an enabled entry in <a href="../../configuration/node-red-config/#sensorscameras">config.yml</a> and the object moved. From here on, the camera goes by its entry's name.</li>
 <li>If the object entered any zone, it works out the direction from the zones, and the speed from the camera's radar, or from Frigate's own estimate when the radar gave none, as described below. It adds <code>radar</code> to <code>provenance</code> when the radar's speed was used.</li>
-<li>It writes the row, publishes today's counts on <code>tm/events</code>, and uploads the event to ThingsBoard if that is on. See <a href="../integrations/">MQTT and ThingsBoard</a>.</li>
+<li>It writes the row, publishes today's counts on <code>tm/counts/today</code>, and uploads the event to ThingsBoard if that is on. See <a href="../integrations/">MQTT and ThingsBoard</a>.</li>
 </ol>
 <p><a href="../../setup-guide/#3-adjust-the-zones">First-time setup</a> describes the four zones.</p>
 <h2 id="direction-and-speed">Direction and speed<a class="headerlink" href="#direction-and-speed" title="Permanent link">&para;</a></h2>

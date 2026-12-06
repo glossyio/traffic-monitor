@@ -106,14 +106,16 @@ The database holds shareable data only, so the exact location is never written t
 
 Free-text notes an operator adds on the [Data export](https://docs.trafficmonitor.ai/dev/ui/database/index.md) page, for example "threshold lowered to 0.4" or "road work on the north side", so that whoever analyzes the data later knows what changed and when.
 
-| Column               | Type              | Meaning                                     |
-| -------------------- | ----------------- | ------------------------------------------- |
-| `id`                 | TEXT, primary key |                                             |
-| `effectiveDateTime`  | TIMESTAMP         | When the note starts to apply               |
-| `expirationDateTime` | TIMESTAMP         | When it stops applying; empty if open-ended |
-| `entryDateTime`      | TIMESTAMP         | When it was written                         |
-| `comment`            | TEXT              | The note                                    |
-| `commenter_name`     | TEXT              | Who wrote it                                |
+| Column               | Type              | Meaning                                                             |
+| -------------------- | ----------------- | ------------------------------------------------------------------- |
+| `id`                 | TEXT, primary key |                                                                     |
+| `effectiveDateTime`  | TIMESTAMP         | When the note starts to apply, in milliseconds since 1970-01-01 UTC |
+| `expirationDateTime` | TIMESTAMP         | When it stops applying, the same way; empty if open-ended           |
+| `entryDateTime`      | TIMESTAMP         | When it was written, the same way                                   |
+| `comment`            | TEXT              | The note                                                            |
+| `commenter_name`     | TEXT              | Who wrote it                                                        |
+
+A comment saved before version 0.8.0 holds only its dates, each as midnight UTC, whatever time was typed with it.
 
 ### The location in a database copy
 
