@@ -966,8 +966,8 @@ class FakeNodeRed(NodeRed):
         """The public map's choices as the flows' validator takes them, or a 400: only for a copy with a location; a
         consent whose target is maintainer or own, whose location is the copy's, whose public_map is a boolean, and
         whose notice_version is None or a short version name; at most 200 places, none while public_map is false,
-        each a survey id (once), a mode of area or block, a finite lat and lon in range, and a whole radius from 1 to
-        5000. Only the listed keys are kept."""
+        each a survey id (once), a mode of area or block (no block in an approximate copy), a finite lat and lon in
+        range, and a whole radius from 1 to 5000. Only the listed keys are kept."""
         from tm_control.modules.location.coordinates import SURVEY_ID
 
         def number(value, limit) -> bool:
@@ -998,6 +998,7 @@ class FakeNodeRed(NodeRed):
             if (not isinstance(place, Mapping) or not isinstance(place.get("survey_id"), str)
                     or not SURVEY_ID.fullmatch(place["survey_id"]) or place["survey_id"] in seen
                     or not isinstance(place.get("mode"), str) or place["mode"] not in ("area", "block")
+                    or (place["mode"] == "block" and location == "approximate")
                     or not number(place.get("lat"), 90) or not number(place.get("lon"), 180)
                     or not whole(place.get("radius_m")) or not 1 <= place["radius_m"] <= 5000):
                 raise NodeRedError("bad_request", 400)

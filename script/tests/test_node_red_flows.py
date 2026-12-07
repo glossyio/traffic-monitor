@@ -3416,7 +3416,7 @@ def map_places(count):
 
 COPY_MAP_CASES = [
     ({**EXACT_BODY, "map": MAP_PART}, None),
-    (mapped(places=[{**MAP_PLACE, "mode": "block"}]), None),
+    (mapped(places=[{**MAP_PLACE, "mode": "block"}]), None),  # an exact copy takes a street block
     (mapped(notice_version=None), None),
     (mapped(notice_version="own-server"), None),
     (mapped(notice_version="pre-consent"), None),
@@ -3459,6 +3459,9 @@ COPY_MAP_CASES = [
     (mapped(places=[{**MAP_PLACE, "radius_m": "340"}]), "map"),
     (mapped(places=[{key: value for key, value in MAP_PLACE.items() if key != "mode"}]), "map"),
     (mapped(places=[{key: value for key, value in MAP_PLACE.items() if key != "radius_m"}]), "map"),
+    # An approximate copy lists no street block (ruling R7): a second check of what download.map_part holds
+    (mapped(APPROXIMATE_BODY, places=[{**MAP_PLACE, "mode": "block"}]), "map"),
+    (mapped(APPROXIMATE_BODY, places=[*map_places(1), {**map_places(2)[1], "mode": "block"}]), "map"),
 ]
 
 
