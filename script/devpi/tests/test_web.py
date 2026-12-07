@@ -462,9 +462,10 @@ def test_a_copy_holds_the_location_that_was_chosen(host, address, admin_session,
     carries its rounding. Once the public map is live and the device is sharing (`download.map_choices` in
     GET /sharing), a copy with a location also has the two tables of the public map's choices: sharing_consent with
     one row, and survey_public_map with at most 200 rows, each with a radius_m above 0; any other copy has neither.
-    The device's own database never gets a table or a view, and keeps its rows' lat. No copy is left behind. An added table must have a row only when the database's deployment table names a place: the writer
-    adds a place only when the copy's deployment rows name it, so a located place with no row (a unit with every
-    sensor off) has none.
+    The device's own database never gets a table or a view, and keeps its rows' lat. No copy is left behind. An
+    added table must have a row only when the database's deployment table names a place: the writer adds a place
+    only when the copy's deployment rows name it, so a located place with no row (a unit with every sensor off) has
+    none.
 
     Only counts are read and printed. The archive is fetched into a temporary folder here, removed afterwards, and
     not above 500 MB.

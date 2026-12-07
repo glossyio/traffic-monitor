@@ -155,7 +155,7 @@ Once the public map is live and the device is sharing, a copy with a location al
 
 | Table | What it holds |
 |---|---|
-| `sharing_consent` | One row, saying what the choices were made for: `target` (`maintainer` for Traffic Monitor's server, or `own` for a server of your own), `location` (`approximate` or `exact`, the copy's own choice), `public_map` (1 when the public map is on for the server, else 0), and `notice_version` (the version of the notice you read when you turned on Share data, or empty) |
+| `sharing_consent` | One row, saying what the choices were made for: `target` (`maintainer` for Traffic Monitor's server, or `own` for a server of your own), `location` (`approximate` or `exact`, the copy's own choice), `public_map` (1 when the public map is on for the server, else 0), and `notice_version` (the version of the notice that Share data was granted under; `own-server` for a server of your own, which has no notice, and `pre-consent` when the device was already uploading before it asked for your choice; empty when there is none) |
 | `survey_public_map` | One row for each place you chose to show on the map, at most 200: `survey_id`, `mode` (`area` or `block`), the centre of the area as `lat` and `lon`, and its radius in metres as `radius_m` |
 
 The copy never names your own server: it says only that the choice is for a server of your own. With the map off, `survey_public_map` is in the file with no row, and the record says the map is off. A server that receives no location lists no place, and the record still says whether the map is on.

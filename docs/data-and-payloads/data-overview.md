@@ -182,7 +182,7 @@ Once the public map is live and the device is sharing, a copy with an approximat
 | `target` | TEXT | `maintainer` for Traffic Monitor's server, or `own` for a server of your own. Never a host. |
 | `location` | TEXT | `approximate` or `exact`, the copy's own location |
 | `public_map` | INTEGER | 1 when the public map is on for the server, else 0 |
-| `notice_version` | TEXT | The version of the notice that Share data was granted under, as the `consents` attribute says it; empty when there is none |
+| `notice_version` | TEXT | The version of the notice that Share data was granted under, as the `consents` attribute says it. It is `own-server` for a server of your own, which has no notice, and `pre-consent` when the device was already uploading before it asked for your choice. Empty when there is none. |
 
 `survey_public_map` has one row for each place you chose to show on the map, at most 200, and no row while `public_map` is 0:
 
