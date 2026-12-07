@@ -819,7 +819,11 @@ def _radars(config):
 
 
 def _extra_commands(value):
-    """The JSON list of text in an opt_api_commands_array string, or None when it isn't one (or there is none)."""
+    """The commands in an opt_api_commands_array as the flows read it: a YAML list of text, or a string that holds a
+    JSON list of text, as older files have. None when it is neither (a string of only spaces included); the caller
+    takes a blank value as no list before it asks."""
+    if isinstance(value, list):
+        return list(value) if all(isinstance(item, str) for item in value) else None
     if not isinstance(value, str) or not value.strip():
         return None
     try:
@@ -830,24 +834,24 @@ def _extra_commands(value):
 
 
 def _cosine_change(radar, dotted, config_path):
-    """What to do about the ^/ entries in one radar's opt_api_commands_array: (kept list, {direction: angle to write
-    or None for "no key"}) or None when nothing changes. An entry that doesn't read is kept, and the list gets one
-    warning by its key path. A direction's last entry that reads is the one that counts, a 0 included."""
+    """What to do about the ^/ entries in one radar's opt_api_commands_array: (the entries kept, as (index, entry)
+    pairs, {direction: angle to write}) or None when nothing changes. An entry that doesn't read is kept, and the list
+    gets one warning by its key path. A direction's last entry that reads is the one that counts, a 0 included."""
     value = radar.get("opt_api_commands_array")
     if _unset(value):
         return None
     commands = _extra_commands(value)
     path = f"{dotted}.opt_api_commands_array"
     if commands is None:
-        _warn_secret(config_path, f"{path} isn't a JSON list of text; left as it is.")
+        _warn_secret(config_path, f"{path} isn't a list of text; left as it is.")
         return None
-    kept, angles, unreadable = [], {}, False
-    for command in commands:
+    kept, angles, unreadable = [], {}, False  # kept: (index, entry) pairs
+    for index, command in enumerate(commands):
         read = cosine_command(command)
         if read is None:
-            kept.append(command)
+            kept.append((index, command))
         elif read[0] is None or read[1] is None:
-            kept.append(command)
+            kept.append((index, command))
             unreadable = True
         else:
             angles[read[0]] = read[1]
@@ -865,18 +869,72 @@ def _move_after(mapping, key, new):
     the next entry."""
     keys = list(mapping)
     after_key = key if key in mapping else keys[-1]
-    tokens = mapping.ca.items.get(after_key)
+    tokens, slot = _end_slot(mapping, after_key)
     moved = None
-    if tokens and tokens[2] is not None:
-        line_end, newline, rest = tokens[2].value.partition("\n")
+    if tokens and tokens[slot] is not None:
+        line_end, newline, rest = tokens[slot].value.partition("\n")
         if rest:
             moved = CommentToken("\n" + rest, CommentMark(0), None)
-            tokens[2].value = line_end + newline
+            tokens[slot].value = line_end + newline
     position = keys.index(after_key) + 1
     for offset, (name, value) in enumerate(new):
         mapping.insert(position + offset, name, value)
     if moved is not None:
         mapping.ca.items[new[-1][0]] = [None, None, moved, None]
+
+
+def _end_slot(mapping, key):
+    """(comment tokens, index) of the slot that holds what follows an entry: the line's end, then any comment and
+    blank lines below it. For a block list that is its last item's, else the entry's own."""
+    value = mapping[key]
+    if isinstance(value, CommentedSeq) and value and not value.fa.flow_style():
+        return value.ca.items.get(len(value) - 1), 0
+    return mapping.ca.items.get(key), 2
+
+
+def _yaml_list(mapping, key, kept):
+    """Put the entries kept, (index in the old list, entry) pairs, in the mapping's key as a block-style YAML list
+    ([] when empty), whatever form the old value had. The comment on the value's line goes to the key's line, a kept
+    entry keeps its own comment, and the comment and blank lines below the old value stay below the new one."""
+    old = mapping[key]
+    tokens = mapping.ca.items.pop(key, None)
+    own = tokens[2] if tokens else None  # a block list's key line; a scalar's or flow list's line and those below
+    before = list(tokens[:2]) if tokens else [None, None]  # the comment lines above the key, which stay above it
+    line, _, below = own.value.partition("\n") if own else ("", "", "")
+    comments = {}  # the old entries' comment tokens by index, for a block list
+    if isinstance(old, CommentedSeq) and old and not old.fa.flow_style():
+        comments = {index: item[0] for index, item in old.ca.items.items() if item and item[0] is not None}
+        below = ""
+        last = comments.get(len(old) - 1)
+        if last is not None:
+            last_line, _, below = last.value.partition("\n")
+            last.value = last_line + "\n"
+    new = CommentedSeq(entry for _, entry in kept)
+    if not kept:
+        new.fa.set_flow_style()
+        if line or below:
+            mark = own.start_mark if own else CommentMark(0)
+            mapping.ca.items[key] = [*before, CommentToken(f"{line}\n{below}", mark, None), None]
+        elif any(before):
+            mapping.ca.items[key] = [*before, None, None]
+        mapping[key] = new
+        return
+    new.fa.set_block_style()
+    if line:
+        mark = CommentMark(mapping.lc.col + len(key) + 3)  # two spaces after "key:"
+        mapping.ca.items[key] = [*before, CommentToken(line + "\n", mark, None), None]
+    elif any(before):
+        mapping.ca.items[key] = [*before, None, None]
+    for new_index, (old_index, _) in enumerate(kept):
+        if old_index in comments:
+            new.ca.items[new_index] = [comments[old_index], None, None, None]
+    if below:
+        last = new.ca.items.get(len(kept) - 1)
+        if last is None:
+            new.ca.items[len(kept) - 1] = [CommentToken("\n" + below, CommentMark(0), None), None, None, None]
+        else:
+            last[0].value += below
+    mapping[key] = new
 
 
 def _requoted_list(old, text):
@@ -890,7 +948,7 @@ def _requoted_list(old, text):
 
 def _apply_cosine_change(radar, kept, angles):
     """Write each direction's angle into its key when the key is blank and the angle isn't 0, and the list without
-    its ^/ entries, in the quotes it had."""
+    its ^/ entries in the form it had: a string in the quotes it had, a YAML list as a YAML list."""
     new = []
     for direction in ("inbound", "outbound"):
         key = COSINE_KEYS[direction]
@@ -902,7 +960,11 @@ def _apply_cosine_change(radar, kept, angles):
             new.append((key, angles[direction]))
     if new:
         _move_after(radar, "enabled", new)
-    radar["opt_api_commands_array"] = _requoted_list(radar["opt_api_commands_array"], json.dumps(kept))
+    if isinstance(radar["opt_api_commands_array"], str):
+        radar["opt_api_commands_array"] = _requoted_list(radar["opt_api_commands_array"],
+                                                          json.dumps([entry for _, entry in kept]))
+    else:
+        _yaml_list(radar, "opt_api_commands_array", kept)
 
 
 def _cosine_steps(dotted, radar, angles):
