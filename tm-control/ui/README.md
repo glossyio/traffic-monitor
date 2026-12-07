@@ -1518,12 +1518,16 @@ is admin-only, like the Location page, and has no menu entry of its own: the Loc
 |                                  |  aim on the Mounting page"
 | -------------------------------- |
 | Did the unit move or turn?       |  only when the dry run asks
-| picam_h265: heading 40° to 62°   |
 | (o) No, it is where it was. I    |
 |     measured it better.          |
 | ( ) Yes, it was moved or turned. |
-| The record of the running        |
-| deployment is corrected.         |
+| Saving will                      |  the list: what a save writes,
+|  - correct the running           |  from the API's `writes`; one
+|    deployment's record for       |  line, "Nothing to save: ...",
+|    picam_h265: heading 40° to    |  when `would_write` is false
+|    62°.                          |
+|  - update this unit's settings.  |
+| v Show the names                 |  a row (h3), folded
 | [Save] [Cancel]  Saved.          |  the result beside the buttons
 +----------------------------------+
 ```
@@ -1537,8 +1541,8 @@ fold" below says when a row opens and what a title shows.
   person who starts from one only adjusts after; they are one row that folds (see "The help buttons and the rows that
   fold"), open when the page loads and no sensor has a height yet, folded otherwise. Then one section per sensor,
   in the API's order (each camera, its radar under it, the other radars, the rest), titled with the sensor's name,
-  since that is what the deployments list shows. Last the question, then Save: the question is about the save, so it
-  sits where the save is.
+  since that is what the deployments list shows. Last the question, then the list of what the save writes, then Save:
+  the question and the list are about the save, so they sit where the save is.
 - Inside a section, what the person does in order: which way it faces (a row, open only while it isn't set), then how
   high, then the tilt or the distance, then the picture that checks it, then, for a camera no radar serves, its
   Intersection row. The notice of last time's values goes at the top of its section, not after the drawing: it offers
@@ -1581,10 +1585,11 @@ fold" below says when a row opens and what a title shows.
 - After each change the page waits 400 ms and sends the whole form as a dry run; a counter drops any answer that
   isn't the newest request's. Every section is sent every time, a following radar as `same_as_camera: true`, because
   a save writes only the sensors it names; a radar's item, following or not, also carries its eleven aim fields
-  (see "The radar's aim on the Mounting page"). Save is off until the form differs from what was loaded or a radar's
-  `correction` says `would_change`, while a dry run is waiting or was refused, while a field can't be read, while a
-  heading dial's number field holds text that isn't sent (the dial says so with `invalid`; see "The heading dial"), and
-  while Node-RED doesn't answer. A folded row is sent and checked like an open one: its fields stay in the page.
+  (see "The radar's aim on the Mounting page"). Save is on only while the answer's `would_write` is true (the
+  newest dry run's, or the state's for a form as loaded), not while a dry run is waiting or was refused, while a field
+  can't be read, while a heading dial's number field holds text that isn't sent (the dial says so with `invalid`; see
+  "The heading dial"), and while Node-RED doesn't answer. A folded row is sent and checked like an open one: its fields
+  stay in the page.
 - "Same as <camera>" is never ticked for the person. It starts ticked only when the API says `same_as_camera`, which
   it does only while the radar's five values equal its camera's; ticking it is always the person's act. Ticked, the
   section hides the dial, the fields, and the side view, and says "Takes <camera>'s heading, height, and tilt."; the
@@ -1596,16 +1601,51 @@ fold" below says when a row opens and what a title shows.
   overwritten unseen; when its four are its camera's, it stays ticked and fills only the aim. A camera's **Use these
   values** also fills the aim of each radar that follows it (see "The radar's aim on the Mounting page").
 - The question sits in the page above Save, shown when the newest dry run says `ask`, with the dry run's `suggested`
-  answer already chosen and the changes that count listed ("picam_h265: heading 40° to 62°", a radar's angle as
-  "TM_RADAR_SERIAL_PORT_00: angle into the road 20° to 35°", and a length in both
-  units, "height 12.0 ft (3.66 m) to 13.0 ft (3.96 m)", so a change smaller than a tenth of a foot still reads as
-  one), old value from the page's load and new from the dry run. A filled-in value or a new mount key doesn't count,
-  so it isn't part of what is asked and isn't listed. The person's answer holds while the changes that count stay as
-  they were; once they differ (another turn, say), the dry run's new `suggested` is chosen again. Under the choice,
-  what it does: the running record is corrected, or "A new deployment starts now for" the sensors with a change that
-  counts (`changes` with `counts`). It isn't a dialog: the answer is part of the form and belongs beside what changed,
-  a dialog would hide the numbers it asks about, and a change to a field while the question shows asks the API again.
-  A 409 `answer_needed` from a save sends a dry run at once, so the question appears.
+  answer already chosen: its title and the two answers, and nothing else. What each answer does, and to which changes,
+  is said once, in the list under it, for every kind of change (see the next bullet).
+  The person's answer holds while the changes that count stay as they were; once they differ (another turn, say), the
+  dry run's new `suggested` is chosen again. It isn't a dialog: the answer is part of the form and belongs beside what
+  changed, a dialog would hide the numbers it asks about, and a change to a field while the question shows asks the API
+  again. A 409 `answer_needed` from a save sends a dry run at once, so the question appears.
+- The list above Save (`SaveList.vue`, its lines built by `saveList.ts`, the field words in `saveFields.json`) says
+  what this save writes, in the order of the form: "Saving will", then a bullet for each thing. For each sensor in the
+  page's order, one of "start a new deployment for picam_h265: heading 40° to 62°. Traffic already recorded keeps the
+  old values." (the question was answered "moved" and a change of the sensor counts), "correct the running deployment's
+  record for picam_h265: ..." (the sensor has a `deployment_id`), or "save for picam_h265: ... It has no running
+  deployment; one starts with the saved values when Node-RED loads the settings."; then, for a radar whose `writes`
+  entry names a cosine key, "send TM_RADAR_SERIAL_PORT_00 20.7° inbound and 20.4° outbound. ..." with what the
+  angles do to speeds; then, for each camera that radar serves whose box the save writes, "set the same tick on
+  picam_h265, which this radar serves."; and last always "update this unit's settings.", the control app's own copy. The
+  words after the sensor's name are what changed, in the API's order: each value of the five and the angle into the
+  road that `changes` says changed, with the old value (from the state the page loaded) and the new (from the answer),
+  as "height 12.0 ft to 13.0 ft", then "the street's facts" and "the intersection box" when `writes` names them (a
+  camera a radar serves has no box words of its own, since its tick follows the radar's). Where each thing comes from:
+  the values from `changes` and the answer's `sensors`; what is written from `writes`; the angles and their effect from
+  the radar's `correction`. The page compares nothing to say any of it: it formats, and chooses "rise" or "fall" by the
+  sign of an answered change, as the line above Save did. A line that is new or has changed since the answer before is
+  marked whole for a moment (`marks.ts`), and a load, the first or the one after a save, marks nothing.
+  - With `would_write` false the list is the one line "Nothing to save: these are the saved values." and Save is off.
+    `would_write` is the answer's: for a form as loaded, `GET`'s, which describes a save of the form exactly as
+    loaded, so a form nobody touched can have a list and Save on (a radar not set to its correction, or copies of the
+    settings that disagree with the file, which gives the settings line alone), and a form as loaded that a save would
+    refuse has `[]` and false.
+  - While a dry run is waiting or on its way the last answered list stays, since Save is off then. After a dry run
+    that failed or was refused, or while a field holds text that can't be read, there is no list: the last answer is for
+    another form.
+  - **Show the names** is a `FoldRow` under the lines (`names` in `saveList.ts`), closed each time the page loads or
+    reloads (the page's load counter, `epoch`). It says which file and tables the save reaches: the keys of `config.yml`
+    that `writes` names (`file` in `saveFields.json`), `tmdb.sqlite`'s deployment table when a line changes a
+    deployment's record and `setup_radar` when a radar's angles are sent, the control app's own copy
+    (`state.sqlite`, `survey_sensors`), and what goes to the server with the upload on. It is a row that folds, as the
+    page's others do, and not a tooltip, because nothing on the page may depend on a hover.
+  - `saveFields.json` has one row for each name the API can put in a `writes` entry (`WRITE_FIELDS`): its words, whether
+    its values are shown, whether it reaches a deployment's record, whether it is a key of `config.yml`.
+    `script/tests/test_mounting_save_words.py` holds it to the API's list and order, to the fields that reach a record
+    and the file's keys, and to the upload's lists (`container/node-red-tm/data/upload-lists.json`), so a sentence
+    in the list or the names can't say more than the code does. A field the API gains needs a row, or that test fails.
+  - An API from before `writes` and `would_write` (the page may be open across an update) says neither: the page then
+    treats a form that differs from what it loaded as one a save writes (`answeredLoaded`), as it did before, and its
+    lines are the sensors' own lines without a `writes` entry to name them, so only the settings line shows.
 - The result stays beside Save until the form changes again (a radar's "hasn't confirmed" sentence can also give way to
   a **Check again** answer; see "The radar's aim on the Mounting page"): "Saved.", "Saved. A new deployment started for
   ...", "Saved. Node-RED hasn't loaded the settings yet; the new deployment appears once it does. Don't save again.", or
@@ -1668,10 +1708,20 @@ Defaults rejected for the page:
   dialog, and the Location page behind it would show none of it.
 - A question for each field, or for each sensor: the API asks once for a save, and one answer covers it.
 - Working the numbers out in the browser (the distance from the tilt, whether to ask, the suggested answer): the API
-  does, and two copies of the rules would drift. The page compares the form with what it loaded only to turn Save on.
+  does, and two copies of the rules would drift. The page compares nothing to turn Save on: the API's `would_write`
+  does.
 - A select for the usual mounts: the titles are long and a person would have to open it to see the choices.
 - A tick that sets itself when the numbers happen to match: following the camera would then be the page's choice, and
   later changes to the camera would move the radar without the person deciding it.
+- The names of the files and tables always in the open under the list: most people don't need them, and on a phone five
+  more lines push Save down. They fold in a row of their own, and a person who wants them is one press away.
+- A line under each field saying what saving does to it: the form has twenty or so fields and one save, and the person
+  reads one list of what is written, not a sentence at every field, which also couldn't say that a change starts a
+  new deployment or that it is only the control app's own copy.
+- Deciding in the page whether Save is on, from the form and what was loaded: the API knows what a save would write
+  (a typed angle that moves less than 0.05°, a tick copied to another block, a form as loaded the file and the store
+  disagree about), and the page's two comparisons would drift from it. The page uses its own comparison only when
+  the API says neither `writes` nor `would_write`.
 
 #### The help buttons and the rows that fold
 
@@ -1968,10 +2018,12 @@ after the line "Takes <camera>'s heading, height, and tilt."
 |   20.4° inbound, 20.7° outbound  |
 +----------------------------------+
 | ...                              |
-| TM_RADAR_SERIAL_PORT_00: Saving  |  above Save, for each radar whose
-| raises inbound speeds by 5.7%    |  correction says would_change
-| and outbound speeds by 5.5%,     |
-| from now on.                     |
+| Saving will                      |  the list above Save: for each
+|  - send TM_RADAR_SERIAL_PORT_00  |  radar whose `writes` entry names
+|    20.7° inbound and 20.4°       |  a cosine key, with the effect
+|    outbound. Inbound speeds rise |  from its `correction`
+|    5.7% and outbound speeds     |
+|    5.5%, from now on.            |
 | [Save] [Cancel]                  |
 +----------------------------------+
 ```
@@ -1983,6 +2035,10 @@ Each row opened shows its part under the title, at the page's full width:
 |   You can leave these out. They  |
 |   make the correction a little   |
 |   more exact and add the drawing.|
+|   [Start from an example street v]|  a menu of `streets`
+|   Example numbers for this kind  |
+|   of street. Change any you      |
+|   measured.                      |
 |   [Distance to the nearest ...]  |  lane_distance_m, its hint
 |    3.0 ft (0.91 m)               |  under it, then its help button
 |   (?)                            |  (too long for the row to hold it)
@@ -2059,8 +2115,9 @@ Each row opened shows its part under the title, at the page's full width:
 - Where the words appear without saying again what they mean: the drawing, which has lanes only once the street has
   them, and whose arrows show the way each lane goes; the notes; the read-back and its differing note; and the lines
   above Save, also after a hand edit of the keys with no angle into the road. These can show real angles, not only 0.0°,
-  and each comes after the angle's help in its radar's part, or, above Save, after every radar's part. The one place the
-  words come before the help is a "From last time" notice with typed angles, and it says what they mean itself (above).
+  and each comes after the angle's help in its radar's part, or, in the list above Save, after every radar's part. The
+  one place the words come before the help is a "From last time" notice with typed angles, and it says what they mean
+  itself (above).
 - The fields. The angle (`road_angle_deg`) is a `v-text-field` like the tilt (20 rem, `inputmode="decimal"`, the "°"
   suffix), read in degrees the same way, in one row with **Clear** and its help button. The help holds, in order, how
   far the radar points across the road, how to judge it, what inbound and outbound mean (see the two directions
@@ -2083,7 +2140,28 @@ Each row opened shows its part under the title, at the page's full width:
   with no side, and choosing it sends `inbound_side` as null. The radio holds a word of the part's own for it, which
   `RadarAim.vue` turns to null as it emits the choice, so the form and the item sent hold null, never the word. The lane
   counts keep 0 to 3 and no **Don't know**, since 0 already means not entered. The side is shown with any lane counts,
-  because whether it matters is the API's rule (`street_missing` names `inbound_side` when it is needed).
+  because whether it matters is the API's rule (`street_missing` names `inbound_side` when it is needed). With only the
+  side missing, the street is not a gap but a settled state (one shared lane, or a side nobody knows), so the note
+  under the table (`missingNote`) reads "With one shared lane, or the side not known, the street isn't drawn and both
+  directions are corrected by the angle into the road." and not "The street isn't drawn yet: it needs which side
+  inbound traffic is on."
+- **Start from an example street** (`StreetExamples.vue`) is the first thing in the street's row, under its hint:
+  an outlined button, 44 px tall, that opens a `v-menu` of the API's `streets` (`GET .../mounting`'s `streets`, three,
+  from `STREETS` in `mounting.py`), each a two-line item with the street's `title` and `note`, and under the button
+  "Example numbers for this kind of street. Change any you measured." Choosing one runs `useStreet` in `RadarAim.vue`,
+  which fills what the street's numbers are, once, as if they were typed: the distance and the width as the text the
+  field shows in the page's unit (the page turns that text into metres as it does for any typed text, so the same rules
+  apply: a field whose text equals what it loaded with keeps the loaded metres), the two lane counts, and the turning
+  lane; and, for the street whose `shared_lane` is true, the side as **Don't know, or one shared lane**. The other two
+  leave the side as it was. The numbers are held in metres by the API (20 ft, 10 ft, 11 ft, and 12 ft, converted), and
+  shown in the page's unit like any length. It is a menu, not a select or a radio group: nothing is
+  chosen, and nothing is remembered, so there is no value for a select to show and no state for a radio to hold; the
+  button is a verb ("Start from") and the fields are the person's from the moment they are filled. For the same
+  reason nothing records which street was used: no key is sent, stored, or shown, the fields don't say "example", and
+  the API's `streets` never come back in a save. With no `streets` (an API from before them) the menu is not drawn. The
+  menu is off while the controls are (a save on its way). The distance's help says what the distance takes in: "Straight
+  across, from the unit to the near edge of the first lane that carries traffic. A sidewalk, a strip of grass, and a
+  parking lane in between are part of it." Both examples with parking on both sides are 20 ft for that reason.
 - The two directions are a table (`DirectionsTable.vue`, built from `directionRows` in `radarAim.ts`), a compact
   `v-table` with one column for inbound ("Inbound, toward the unit") and one for outbound ("Outbound, going away"), so
   each number sits beside the other direction's. It shows the rows it is given and works nothing out. Its rows:
@@ -2143,19 +2221,22 @@ Each row opened shows its part under the title, at the page's full width:
   of after its 400 ms), and its whole answer replaces the form's answer, as any dry run's does, so the drawing, the
   lines, and the read-back all come from it. It never loads the page again, so nothing typed is lost. Any dry run
   brings the newest report too, so the read-back also follows each change.
-- Above Save, after the question, one line for each radar whose newest `correction` says `would_change`. Each starts
-  with the radar's name, as the question names a sensor, even when there is one radar, so the line reads the same with
-  one radar and with four (the maintainer's choice, 2026-11-30): "TM_RADAR_SERIAL_PORT_00: Saving raises inbound speeds
-  by 5.7% and outbound speeds by 5.5%, from now on." The verb is "raises" or "lowers" by the sign of
-  `inbound_change_percent` and `outbound_change_percent`, the number shown without its sign; with opposite signs the
-  line says both ("Saving raises inbound speeds by 5.7% and lowers outbound speeds by 2.0%, from now on."); a direction
-  whose change is 0.0 reads "Outbound speeds don't change." (or "Inbound speeds don't change."), and with both 0.0,
-  "Saving changes the radar's angles a little. Speeds change by less than 0.1%." While the form is as it was loaded,
-  "The radar isn't set to the correction these values give." comes first, once in each such radar's line, after its name
-  (the maintainer's choice), so the line is there from the first load and Save is on: an angle written by hand, a hand
-  edit of the keys, or a pair saved while the radar hadn't said its model all leave the radar on a correction the values
-  don't give, and the page says so before anything is changed. The lines are plain text: they say what a save does, as
-  the question's consequence does, and nothing is wrong.
+- In the list above Save (see "The list above Save" in "The Mounting page"), a radar whose `writes` entry names one of
+  its two cosine keys has a line of its own, after its sensor line: "send TM_RADAR_SERIAL_PORT_00 20.7° inbound and
+  20.4° outbound. Inbound speeds rise 5.7% and outbound speeds 5.5%, from now on." The two angles are the
+  `correction`'s pair, the one a save would write, shown at one decimal; the radar's name starts the line, even when
+  there is one radar, so it reads the same with one radar and with four (the maintainer's choice, 2026-11-30). The
+  verb is "rise" or "fall" by the sign of `inbound_change_percent` and `outbound_change_percent`, the number shown
+  without its sign; opposite signs say both ("Inbound speeds rise 5.7% and outbound speeds fall 2.0%, from now on."); a
+  direction whose change is 0.0 reads "Outbound speeds don't change." (or "Inbound speeds don't change."), and with
+  both 0.0, "Speeds change by less than 0.1%." Whether the line shows is the API's rule (`writes` names a cosine key
+  only when the pair moves by more than 0.05°), not `correction.would_change`, which no longer decides whether the line
+  shows; the page still reads it to count the radars a save waits for. While the form is as it was loaded
+  (`untouched`), "The radar isn't set to the correction these values give." follows the angles (the maintainer's
+  choice), so the line is there from the first load and Save is on: an angle written by hand, a hand edit of the keys,
+  or a pair saved while the radar hadn't said its model all leave the radar on a correction the values don't give, and
+  the page says so before anything is changed. The line is plain text: it says what a save does, and nothing is
+  wrong. A radar `writes` leaves out has no line.
 - After a save that changed a radar's angles, the result beside Save says it: with `radar_answered` false, "Saved. The
   radar hasn't confirmed the new angles yet. That takes about 10 seconds, and longer with more than one radar. Press
   Check again in a few seconds.", which reads as a wait, never as a fault, followed by its own **Check again**, so the
@@ -2195,8 +2276,10 @@ Each row opened shows its part under the title, at the page's full width:
   45°, pole 30°); the window mount has none and leaves each angle as it is. The tripod's 45° is steep by the API's
   measure (`aim.steep`), so picking it shows the steep note at once, and that stays (the maintainer's choice,
   2026-11-30): the note is as true of a tripod, and the pole's 30° doesn't show it.
-- The question lists a changed angle into the road as it lists a heading ("TM_RADAR_SERIAL_PORT_00: angle into the
-  road 20° to 35°"); the street's facts, the tick, and typed angles never count and are never listed.
+- The list names a changed angle into the road as it names a heading ("start a new deployment for
+  TM_RADAR_SERIAL_PORT_00: angle into the road 20° to 35°."); the street's facts, the tick, and typed angles never count
+  for the question, and the list names the street's facts and the box in words only ("the street's facts", "the
+  intersection box"), with no values.
 - A refused radar field shows the API's sentence under it, as the five do; a refused count, side, or tick under its
   group.
 
@@ -2216,7 +2299,7 @@ Where each number comes from (the page works none of them out):
 | "the shorter range (60 m)"                        | `aim.range_m` (it is 60 whenever the note shows)             |
 | The typed fields' starting values                 | `correction.cosine_inbound_deg`, `.cosine_outbound_deg`      |
 | "Saving raises ... by 5.7%"                       | `correction.inbound_change_percent`, `.outbound_change_percent` |
-| Whether a line shows above Save                   | `correction.would_change`                                    |
+| Whether the radar's line shows above Save         | the sensor's `writes` entry names a cosine key               |
 | "In force on the radar: 18.9° inbound ..."        | `correction.in_force`, and `correction.differs`              |
 | "hasn't confirmed the new angles yet"             | `radar_answered`; replaced after `differs` false             |
 | 5°, 30 m, 10 seconds, a minute, 30 mph, 0.1%       | none: fixed words in the sentences (below)                   |
@@ -2231,12 +2314,13 @@ The words are the maintainer's: a choice he has made is marked as his, and every
 awaiting his read.
 
 As built: the radar's part is its own component, `RadarAim.vue`, because the page would otherwise have reached about
-1,300 lines; the page keeps the form, what is sent, the dry run, Save, and the lines above it, and the part shows the
-form and emits what was typed or chosen, as the dial does. The sentences are functions in `radarAim.ts`, which formats
-the answered numbers (one decimal, a sign read for "raises" or "lowers", a length in both units) and works none out. The
-lines above Save sit inside Save's block, under its one rule, so they read as part of the save. Whether steep shows is
-`aim.steep` alone, so the tests give the answer's word on steep at any angle and assume no threshold. The entry chunk
-is 807.39 kB (263.63 kB gzipped), up from 784.01 kB (256.54 kB) with the road from above built and not yet used.
+1,300 lines; the page keeps the form, what is sent, the dry run, Save, and the list above it (`SaveList.vue`), and the
+part shows the form and emits what was typed or chosen, as the dial does. The sentences are functions in `radarAim.ts`,
+which formats the answered numbers (one decimal, a length in both units; the sign read for "rise" or "fall" is in
+`saveList.ts`) and works none out. The list above Save sits inside Save's block, under its one rule, so it reads as part
+of the save. Whether steep shows is `aim.steep` alone, so the tests give the answer's word on steep at any angle and
+assume no threshold. The entry chunk is 807.39 kB (263.63 kB gzipped), up from 784.01 kB (256.54 kB) with the road from
+above built and not yet used.
 
 The radar's part was checked in fake mode at 375 px and 1280 px wide: an angle with no street, the street with the
 drawing (a pole, two lanes inbound and one outbound), a steep angle (the tripod), lanes outside the beam with neither
@@ -2272,6 +2356,15 @@ Defaults rejected for the radar's aim:
 - Loading the page again to check the radar: it would throw away what was typed. **Check again** sends a dry run.
 - A dialog for the street: it would hide the drawing that the facts change.
 - A number field for the lane counts: a phone's keypad for a choice of four, and a 4 or a 1.5 to refuse.
+- A select for the example streets: a select shows the value chosen, and nothing here is a chosen value. The fields
+  hold the numbers the person ends up with, edited or not, so a select would keep saying "Business street" over numbers
+  that no longer are. A radio group would do the same, and take up three rows of a phone's screen.
+- Recording the kind of street: it would be a fourth fact about the street that nothing reads, and it would come to say
+  "business street" of a road whose numbers were all changed. The numbers are the record.
+- Filling the width of a parking lane in as the distance: the distance is to the first lane that carries traffic, so
+  a parking lane in between is part of it, and the example numbers (20 ft with parking on both sides) already count it.
+  The page doesn't ask for a parking lane's width, because the API has no field for one and the distance is the one
+  measurement a person can take with a tape.
 
 #### The intersection tick, and the zone advice
 

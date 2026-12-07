@@ -6830,6 +6830,17 @@
               }
             ],
             "title": "Radar Answered"
+          },
+          "writes": {
+            "items": {
+              "$ref": "#/components/schemas/Write"
+            },
+            "type": "array",
+            "title": "Writes"
+          },
+          "would_write": {
+            "type": "boolean",
+            "title": "Would Write"
           }
         },
         "type": "object",
@@ -6841,7 +6852,9 @@
           "suggested",
           "new_deployments",
           "reloaded",
-          "radar_answered"
+          "radar_answered",
+          "writes",
+          "would_write"
         ],
         "title": "MountingOut"
       },
@@ -6861,16 +6874,37 @@
             "type": "array",
             "title": "Mounts"
           },
+          "streets": {
+            "items": {
+              "$ref": "#/components/schemas/Street"
+            },
+            "type": "array",
+            "title": "Streets"
+          },
           "nodered": {
             "type": "boolean",
             "title": "Nodered"
+          },
+          "writes": {
+            "items": {
+              "$ref": "#/components/schemas/Write"
+            },
+            "type": "array",
+            "title": "Writes"
+          },
+          "would_write": {
+            "type": "boolean",
+            "title": "Would Write"
           }
         },
         "type": "object",
         "required": [
           "sensors",
           "mounts",
-          "nodered"
+          "streets",
+          "nodered",
+          "writes",
+          "would_write"
         ],
         "title": "MountingState"
       },
@@ -9855,6 +9889,59 @@
         ],
         "title": "Started"
       },
+      "Street": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          },
+          "lane_distance_m": {
+            "type": "number",
+            "title": "Lane Distance M"
+          },
+          "lane_width_m": {
+            "type": "number",
+            "title": "Lane Width M"
+          },
+          "lanes_inbound": {
+            "type": "integer",
+            "title": "Lanes Inbound"
+          },
+          "lanes_outbound": {
+            "type": "integer",
+            "title": "Lanes Outbound"
+          },
+          "turn_lane": {
+            "type": "boolean",
+            "title": "Turn Lane"
+          },
+          "shared_lane": {
+            "type": "boolean",
+            "title": "Shared Lane",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "title",
+          "note",
+          "lane_distance_m",
+          "lane_width_m",
+          "lanes_inbound",
+          "lanes_outbound",
+          "turn_lane"
+        ],
+        "title": "Street"
+      },
       "SurveyIn": {
         "properties": {
           "description": {
@@ -10922,6 +11009,33 @@
           "join"
         ],
         "title": "WifiNetworks"
+      },
+      "Write": {
+        "properties": {
+          "sensor_type": {
+            "type": "string",
+            "title": "Sensor Type"
+          },
+          "sensor_name": {
+            "type": "string",
+            "title": "Sensor Name"
+          },
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Fields"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sensor_type",
+          "sensor_name",
+          "fields"
+        ],
+        "title": "Write",
+        "description": "A sensor a save writes, and the fields whose values it changes from the ones the page was given."
       },
       "ZoneFacts": {
         "properties": {

@@ -1,10 +1,10 @@
-// A radar's aim on the Mounting page: the form's fields, and the sentences the page builds from the API's answer. Every
-// number comes from the answer and is only formatted here: a sign read for "raises" or "lowers", one decimal shown, a
-// length in both units. Nothing is worked out. Two answered numbers are compared in two places only, and neither makes
-// a number: `saveLine` reads the two changes' signs to choose "and lowers", and the page's `fourAlike` compares a
+// A radar's aim on the Mounting page: the form's fields, and the sentences the page builds from the API's answer.
+// Every number comes from the answer and is only formatted here: one decimal shown, a length in both units. Nothing
+// is worked out. Two answered numbers are compared in two places only, and neither makes a number: the list above
+// Save (`saveList.ts`) reads the two changes' signs to choose "rise" or "fall", and the page's `fourAlike` compares a
 // following radar's last four with its camera's to choose which notice offers them. (The page also compares the lines
-// it shows with the answer before's, as text, to highlight what changed: `marks.ts`.) The README's "The radar's aim on
-// the Mounting page" has the layout and the reasons.
+// it shows with the answer before's, as text, to highlight what changed: `marks.ts`.) The README's "The radar's aim
+// on the Mounting page" has the layout and the reasons.
 import type { components } from '../../api/schema'
 import { both, shown, type Unit } from './lengths'
 import { number, type Line, type Part } from './marks'
@@ -70,12 +70,12 @@ export function angle(value: number): string {
 }
 
 // A percentage shown without its sign, at one decimal
-function percent(value: number): string {
+export function percent(value: number): string {
   return value.toFixed(1).replace(/^-/, '')
 }
 
 // Whether a percentage shows as 0.0 at one decimal (formatting, not a rule)
-function showsZero(value: number): boolean {
+export function showsZero(value: number): boolean {
   return Number(value.toFixed(1)) === 0
 }
 
@@ -202,35 +202,18 @@ const MISSING: Record<StreetFact, string> = {
   inbound_side: 'which side inbound traffic is on',
 }
 
+// With only the side missing the street is a settled state (a shared lane, or a side nobody knows), not a gap
 export function missingNote(aim: Aim): string {
+  if (aim.street_missing.length === 1 && aim.street_missing[0] === 'inbound_side') {
+    return (
+      "With one shared lane, or the side not known, the street isn't drawn and both directions are corrected by the " +
+      'angle into the road.'
+    )
+  }
   return (
     `The street isn't drawn yet: it needs ${list.format(aim.street_missing.map((fact) => MISSING[fact]))}. Until ` +
     'it is, both directions are corrected by the angle into the road.'
   )
-}
-
-// Above Save: what saving does to one radar's speeds, by the sign of each answered change
-export function saveLine(name: string, correction: Correction, untouched: boolean): string {
-  const inbound = correction.inbound_change_percent
-  const outbound = correction.outbound_change_percent
-  const verb = (value: number) => (value > 0 ? 'raises' : 'lowers')
-  let words: string
-  if (showsZero(inbound) && showsZero(outbound)) {
-    words = "Saving changes the radar's angles a little. Speeds change by less than 0.1%."
-  } else if (showsZero(outbound)) {
-    const by = `${percent(inbound)}%`
-    words = `Saving ${verb(inbound)} inbound speeds by ${by}, from now on. Outbound speeds don't change.`
-  } else if (showsZero(inbound)) {
-    const by = `${percent(outbound)}%`
-    words = `Saving ${verb(outbound)} outbound speeds by ${by}, from now on. Inbound speeds don't change.`
-  } else {
-    const second = verb(outbound) === verb(inbound) ? '' : `${verb(outbound)} `
-    words =
-      `Saving ${verb(inbound)} inbound speeds by ${percent(inbound)}% and ${second}outbound speeds by ` +
-      `${percent(outbound)}%, from now on.`
-  }
-  const first = untouched ? " The radar isn't set to the correction these values give." : ''
-  return `${name}:${first} ${words}`
 }
 
 // What the radar reports, in place of the angles: a neutral note (with Check again where the person can wait for
