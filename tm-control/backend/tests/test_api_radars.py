@@ -39,10 +39,8 @@ def write(client, extra: str, enabled: str = "true") -> None:
 
 def answer(client, **given) -> None:
     """What the fake radar answers from now on: the three facts as given (a key left out is absent)."""
-    nodered = client.app.state.nodered
     info = {"part_number": "OPS243-A", "answered_at": "2026-12-01T00:00:00+00:00", **given}
-    nodered._radar_info = {NAME: info}
-    nodered._radars_answered = True
+    client.app.state.nodered.set_radar_answer(NAME, info)
 
 
 def test_it_needs_an_admin(claimed_client, login):
