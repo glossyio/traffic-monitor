@@ -1820,6 +1820,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="setup_radar">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-radars-other-answers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The radar's other answers
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2531,6 +2548,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="setup_radar">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-radars-other-answers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The radar's other answers
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3018,16 +3052,260 @@
 <td>The lowest signal strength the radar reports, from <code>MagnitudeMin</code></td>
 <td></td>
 </tr>
+<tr>
+<td><code>other_answers</code></td>
+<td>TEXT</td>
+<td>The rest of what the radar answered about itself and its settings, as one JSON object</td>
+<td>The keys in <a href="#the-radars-other-answers">the radar's other answers</a>. A key the radar didn't answer is left out, and the column is empty when it answered none of them.</td>
+</tr>
 </tbody>
 </table>
-<p>After each setup of a radar, which runs when Node-RED starts and whenever you save <code>config.yml</code>, the device asks the radar these questions and compares the answers with the radar's open row. It ends the row and starts a new one only when an answer differs, so a radar nobody touches has one row for months. An answer the radar doesn't give is empty and never <code>0</code>, because a radar that said <code>0</code> is not a radar that said nothing. A round of answers with no part number, as when the radar was unplugged or slow to answer, changes nothing, and the row in force stays. The radar's serial number isn't asked for or kept.</p>
+<p>After each setup of a radar, which runs when Node-RED starts and whenever you save <code>config.yml</code>, the device asks the radar these questions and compares the answers with the radar's open row. It ends the row and starts a new one only when a column's answer differs, or one of the other answers marked <strong>Yes</strong> below, so a radar nobody touches has one row for months. An answer the radar doesn't give is empty and never <code>0</code>, because a radar that said <code>0</code> is not a radar that said nothing; in <code>other_answers</code> its key is left out. A round of answers with no part number, as when the radar was unplugged or slow to answer, changes nothing, and the row in force stays. The radar's serial number isn't asked for or kept.</p>
 <p>The two angle columns say what the radar was using, which can differ from what <code>config.yml</code> asks for until the next setup. The <a href="../../configuration/node-red-config/#the-radars-cosine-angles"><code>cosine_inbound_deg</code> and <code>cosine_outbound_deg</code> settings</a> are the ones you change.</p>
+<h3 id="the-radars-other-answers">The radar's other answers<a class="headerlink" href="#the-radars-other-answers" title="Permanent link">&para;</a></h3>
+<p><code>other_answers</code> is text that holds one JSON object. Its keys are these, in this order, each from the answer named beside it.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>From the radar's</th>
+<th>Meaning</th>
+<th>A change starts a new row</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>hardware_revision</code></td>
+<td><code>rev</code></td>
+<td>The radar board's hardware revision</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>flash</code></td>
+<td><code>flash</code></td>
+<td>The size of the radar's flash memory, as it reports it</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>features</code></td>
+<td><code>features</code></td>
+<td>The connections the board has, as it names them</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>build</code></td>
+<td><code>Build</code></td>
+<td>The firmware's build</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>manufacture_date</code></td>
+<td><code>MfgDate</code></td>
+<td>When the radar was made, as the radar writes it</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>frequency_ghz</code></td>
+<td><code>Frequency_GHz</code></td>
+<td>The frequency the radar transmits on, in GHz, as the radar measures it</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>power</code></td>
+<td><code>Power</code></td>
+<td>The radar's transmit power setting</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>operation_mode</code></td>
+<td><code>OperationMode</code></td>
+<td>The mode the radar is set to work in, in the radar's own words</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>speed_max</code></td>
+<td><code>RequiredMaxSpeed</code></td>
+<td>The highest speed the radar reports, in <code>speed_unit</code>. Left out while the radar has no maximum speed.</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>magnitude_max</code></td>
+<td><code>MagnitudeMax</code></td>
+<td>The highest signal strength the radar reports</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>required_direction</code></td>
+<td><code>RequiredDirection</code></td>
+<td>Which directions of travel the radar reports</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>inbound_velocity_factor</code></td>
+<td><code>InboundVelocityFactor</code></td>
+<td>The factor the radar multiplies speeds coming toward it by, from <code>cosine_inbound_deg</code></td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>outbound_velocity_factor</code></td>
+<td><code>OutboundVelocityFactor</code></td>
+<td>The same for speeds going away, from <code>cosine_outbound_deg</code></td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>sample_size</code></td>
+<td><code>SampleSize</code></td>
+<td>The samples in each measurement</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>fft_size</code></td>
+<td><code>FFTSize</code></td>
+<td>The size of the transform the radar runs on them</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>fft_scale</code></td>
+<td><code>FFTScale</code></td>
+<td>The scale it applies to the transform</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>resolution</code></td>
+<td><code>Resolution</code></td>
+<td>The smallest difference in speed the radar can tell apart, in <code>speed_unit</code></td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>report_count</code></td>
+<td><code>ReportCount</code></td>
+<td>How many readings the radar sends for each measurement</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>format_digits</code></td>
+<td><code>FormatDigits</code></td>
+<td>How many decimal places the radar writes a speed with</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>output_speed</code></td>
+<td><code>OutputSpeed</code></td>
+<td>Whether the radar reports speeds: <code>enabled</code> or <code>disabled</code>, as the radar says</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>output_json</code></td>
+<td><code>OutputJSON</code></td>
+<td>Whether it writes its readings as JSON</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>output_time</code></td>
+<td><code>OutputTime</code></td>
+<td>Whether each reading carries the radar's time</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>output_human_readable_time</code></td>
+<td><code>OutputHumanReadableTime</code></td>
+<td>Whether that time is written as a date and time</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>output_magnitude</code></td>
+<td><code>OutputMagnitude</code></td>
+<td>Whether each reading carries its signal strength</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>output_units</code></td>
+<td><code>OutputUnits</code></td>
+<td>Whether each reading carries its unit</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>output_leds</code></td>
+<td><code>OutputLEDs</code></td>
+<td>Whether the radar's lights are on</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>output_binary</code></td>
+<td><code>OutputBinary</code></td>
+<td>Whether it sends readings in binary form</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>output_classifier</code></td>
+<td><code>OutputClassifier</code></td>
+<td>Whether it sends its classifier's output</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>output_radar_object</code></td>
+<td><code>OutputRadarObject</code></td>
+<td>Whether it sends its radar object output</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>output_detected_object</code></td>
+<td><code>OutputDetectedObject</code></td>
+<td>Whether it reports a speed for each object it detects, which is what the device records</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>output_interval_report</code></td>
+<td><code>OutputIntervalReport</code></td>
+<td>When it sends its reports, in the radar's word (<code>immediate</code>, for one)</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>ignore_watchdog_for_usb_tx</code></td>
+<td><code>IgnoreWatchdogForUSBTX</code></td>
+<td>Whether the radar ignores its watchdog while it sends over USB</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>power_mode</code></td>
+<td><code>PowerMode</code></td>
+<td>Whether the radar was active or idle when asked</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>clock</code></td>
+<td><code>Clock</code></td>
+<td>The radar's clock when asked, in seconds since 1970</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>clock_timezone</code></td>
+<td><code>TZ</code></td>
+<td>The time zone the radar's clock is set to</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>q2_count</code></td>
+<td><code>Q2COUNT</code></td>
+<td>A count the radar measures and reports when asked: the number its answer starts with</td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<p>The device sets the radar's clock and its time zone at every setup and puts the radar idle while it asks, and <code>q2_count</code> and <code>frequency_ghz</code> are measurements that change by themselves (the radar works its frequency out from that count), so the five keys marked <strong>No</strong> are kept as they were when the row started and never start a row. Each <code>output_</code> key holds the radar's own word, <code>enabled</code> or <code>disabled</code> for all but <code>output_interval_report</code>. A key is left out when the radar didn't give its answer, so a radar of another model or firmware can have fewer.</p>
+<p>Read a key with SQLite's <code>json_extract</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="k">SELECT</span><span class="w"> </span><span class="n">radar</span><span class="p">,</span><span class="w"> </span><span class="n">datetime</span><span class="p">(</span><span class="n">started</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">1000</span><span class="p">,</span><span class="w"> </span><span class="s1">'unixepoch'</span><span class="p">)</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">since</span><span class="p">,</span>
+<span class="w">       </span><span class="n">json_extract</span><span class="p">(</span><span class="n">other_answers</span><span class="p">,</span><span class="w"> </span><span class="s1">'$.build'</span><span class="p">)</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">build</span><span class="p">,</span>
+<span class="w">       </span><span class="n">json_extract</span><span class="p">(</span><span class="n">other_answers</span><span class="p">,</span><span class="w"> </span><span class="s1">'$.fft_size'</span><span class="p">)</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">fft_size</span>
+<span class="k">FROM</span><span class="w"> </span><span class="n">setup_radar</span>
+<span class="k">WHERE</span><span class="w"> </span><span class="n">ended</span><span class="w"> </span><span class="k">IS</span><span class="w"> </span><span class="k">NULL</span><span class="p">;</span>
+</code></pre></div>
 <h2 id="events_with_setup">events_with_setup<a class="headerlink" href="#events_with_setup" title="Permanent link">&para;</a></h2>
 <p>The view lists every column of <code>events</code>, then the setup in force when each event started. An event appears once, whatever the tables hold.</p>
 <ul>
 <li><code>setup_device_id</code>, then the <code>setup_device</code> facts under a <code>setup_</code> prefix: <code>setup_tm_version</code>, <code>setup_model_file</code>, <code>setup_model_sha256</code>, and so on.</li>
 <li><code>setup_camera_id</code>, then the <code>setup_camera</code> facts under a <code>camera_</code> prefix: <code>camera_detect_width</code>, <code>camera_zones</code>, <code>camera_profile</code>, and so on.</li>
-<li><code>setup_radar_id</code>, then the <code>setup_radar</code> facts of the radar named in the event's <code>radarName</code> under a <code>radar_</code> prefix: <code>radar_part_number</code>, <code>radar_firmware_version</code>, <code>radar_cosine_inbound_deg</code>, <code>radar_cosine_outbound_deg</code>, <code>radar_speed_unit</code>, <code>radar_sampling_rate</code>, <code>radar_speed_min</code>, and <code>radar_magnitude_min</code>. An event with no radar has them empty.</li>
+<li><code>setup_radar_id</code>, then the <code>setup_radar</code> facts of the radar named in the event's <code>radarName</code> under a <code>radar_</code> prefix: <code>radar_part_number</code>, <code>radar_firmware_version</code>, <code>radar_cosine_inbound_deg</code>, <code>radar_cosine_outbound_deg</code>, <code>radar_speed_unit</code>, <code>radar_sampling_rate</code>, <code>radar_speed_min</code>, <code>radar_magnitude_min</code>, and <code>radar_other_answers</code>. An event with no radar has them empty.</li>
 </ul>
 <p>The setup in force is the row with <code>started</code> at or before the event's <code>start_time</code> and with no <code>ended</code>, or an <code>ended</code> after it. An event with no row in force has the columns of that setup empty.</p>
 <p>Replace <code>picam_h265</code> below with your camera's name.</p>
@@ -3076,7 +3354,7 @@
 <li><strong>A camera that isn't captured is sent without its zones.</strong> If a camera's <strong>Database capture</strong> is off on the <a href="../../use/cameras/">Cameras</a> page, its row still goes out, with its detection settings and masks, but without <code>zones</code>. When the cameras that are captured change, the open rows are sent again, so the same row can arrive with <code>zones</code> at one time and without them at another. A row without <code>zones</code> says nothing about the camera's zones.</li>
 <li><strong>Every open row is sent again</strong> after the cameras that are captured change, on the first complete snapshot after Node-RED starts, after the upload is turned on or its server changes, and once a day. A unit that starts sharing months after its rows opened still tells the server its setup, and an open row the server missed arrives again within a day at most. The radars' open rows are sent again after the radars' first setup when Node-RED starts, after the upload is turned on or its server changes, and once a day. The device checks every hour whether the radars' rows are due, so they arrive again within 25 hours.</li>
 <li><strong>A row can arrive more than once.</strong> A server should keep one row for each <code>id</code>. A row that closed while sharing was off, or while the server couldn't be reached, is never sent after the fact. The server learns the setup from the open rows, and a close it missed shows as the start of the next row.</li>
-<li><strong>A radar's row</strong> is sent with all twelve columns of <code>setup_radar</code>: the radar's key, model, firmware version, and the settings it runs with, among them the two angles that correct its speeds. It has no serial number, because the table has none.</li>
+<li><strong>A radar's row</strong> is sent with all thirteen columns of <code>setup_radar</code>: the radar's key, model, firmware version, the settings it runs with, among them the two angles that correct its speeds, and <code>other_answers</code> as an object with the keys above. It has no serial number, because the table has none.</li>
 <li><strong>A sent row</strong> has the table's columns in order, less the three names that stay on the device (a radar's row has none), with the JSON columns as lists and objects, <code>zones</code> as described above, and <code>ended</code> empty while the row is in force.</li>
 </ul>
 <h2 id="what-an-operator-typed">What an operator typed<a class="headerlink" href="#what-an-operator-typed" title="Permanent link">&para;</a></h2>
