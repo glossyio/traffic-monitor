@@ -1591,3 +1591,31 @@ def test_set_timezone_refuses_what_is_not_a_zone(path):
     for value in ("not a zone!", "", "   "):
         with pytest.raises(ValueError):
             config.set_timezone(value)
+
+
+# radar settings
+
+LISTED = (
+    "sensors:\n    radars:\n"
+    "        TM_RADAR_SERIAL_PORT_00:\n            enabled: true  # in use\n"
+    "            opt_api_commands_array:\n"
+    "                - OL\n"
+    "                - 'R>5'\n"
+    "\n"
+    "        TM_RADAR_SERIAL_PORT_01:\n            enabled: true\n"
+)
+
+
+def test_a_mounting_save_keeps_the_blank_line_after_a_radars_block_list(path):
+    """A radar whose last key is a block list, a blank line, then another radar: a new deployment block goes after the
+    list, and the blank line stays after the radar's last line."""
+    path.write_text(LISTED)
+    config = NodeRedConfig(path)
+    config.set_sensor_mounting("radars", "TM_RADAR_SERIAL_PORT_00", mounting(
+        "TM_RADAR_SERIAL_PORT_00", sensor_type="radars", heading_deg=90, pitch_deg=5.0))
+    assert config.save() is True
+    text = path.read_text()
+    assert "                - 'R>5'\n            deployment:\n" in text
+    assert "                pitch_deg: 5.0\n\n        TM_RADAR_SERIAL_PORT_01:" in text
+    assert read_config(path).data["sensors"]["radars"]["TM_RADAR_SERIAL_PORT_00"]["opt_api_commands_array"] == [
+        "OL", "R>5"]

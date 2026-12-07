@@ -741,7 +741,7 @@ class NodeRedConfig:
         if block is None:
             if heading_deg is None and read_heading(_mapping(self._file.data.get("deployment"))) is None:
                 return  # it reads blank already (the engine copies the top-level heading down): no block to add
-            block = self._add_block(sensor)
+            block = self._add_block(sensors, sensor_name)
         elif not isinstance(block, CommentedMap):
             raise ConfigError("invalid")
         if "bearing" in block:
@@ -749,13 +749,16 @@ class NodeRedConfig:
         put_after(block, "heading_deg", heading_deg)
 
     @staticmethod
-    def _add_block(sensor: CommentedMap) -> CommentedMap:
-        """A new `deployment:` block at the end of a sensor's entry, holding a blank heading_deg."""
+    def _add_block(sensors: CommentedMap, sensor_name: str) -> CommentedMap:
+        """A new `deployment:` block at the end of a sensor's entry, holding a blank heading_deg. The text after the
+        sensor's last line (a blank line, the comment above the next sensor) moves to the block's, whatever the sensor's
+        last key held, a block list included."""
+        sensor = sensors[sensor_name]
         block = CommentedMap()
-        last = list(sensor.keys())[-1] if sensor else None
+        tail = _take_after(sensors, sensor_name)
         sensor["deployment"] = block
         block["heading_deg"] = None
-        blank_line_after(sensor, last, block, "heading_deg", move=True)
+        _put_after(sensors, sensor_name, tail)
         return block
 
     def set_sensor_mounting(self, sensor_type: str, sensor_name: str, mounting: Mounting | None) -> None:
@@ -783,7 +786,7 @@ class NodeRedConfig:
         if block is None:
             if all(value is None for value in values.values()):
                 return
-            block = self._add_block(sensor)
+            block = self._add_block(sensors, sensor_name)
         elif not isinstance(block, CommentedMap):
             raise ConfigError("invalid")
         previous = "heading_deg"
