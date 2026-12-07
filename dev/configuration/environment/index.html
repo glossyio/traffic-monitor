@@ -2473,9 +2473,14 @@
 <td>The Traffic Monitor version, shown on the dashboards and sent with telemetry. The installer sets it; don't edit it.</td>
 </tr>
 <tr>
+<td><code>TM_DEVICE_ID</code></td>
+<td>worked out from the Raspberry Pi's serial number</td>
+<td>The <a href="../../data-and-payloads/data-overview/#the-device-id">device ID</a>, which fills <code>deviceName</code> in <a href="../../data-and-payloads/data-overview/#deployment">deployment</a> records. The installer sets it on every run; don't edit it.</td>
+</tr>
+<tr>
 <td><code>TM_RPI_SN</code></td>
 <td>the Raspberry Pi's serial number</td>
-<td>Identifies the device in ThingsBoard, and fills <code>deviceName</code> in <a href="../../data-and-payloads/data-overview/#deployment">deployment</a> records. Set by the installer.</td>
+<td>Read only when Node-RED starts, to find deployment records that still hold the serial number and put the device ID in its place. Set by the installer.</td>
 </tr>
 <tr>
 <td><code>TM_HOSTNAME</code></td>

@@ -1673,6 +1673,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#the-device-id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The device ID
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#comments" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2463,6 +2474,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#the-device-id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The device ID
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#comments" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2810,7 +2832,7 @@
 <tr>
 <td><code>deviceName</code></td>
 <td>TEXT</td>
-<td>The Raspberry Pi's serial number (<code>TM_RPI_SN</code> in <a href="../../configuration/environment/">node-red-tm.env</a>). Rows written by earlier releases can hold <code>undefined</code> instead.</td>
+<td>The <a href="#the-device-id">device ID</a>. Every row from one device holds the same value. Rows written by early releases can hold <code>undefined</code> instead.</td>
 </tr>
 </tbody>
 </table>
@@ -2822,6 +2844,25 @@
 <p>Before this release the table had a <code>bearing</code> column instead of <code>heading_deg</code>. It held one of eight compass points, and older closed rows can hold <code>null</code> or <code>undefined</code> there. The upgrade writes each row's <code>heading_deg</code> as the centre of its point, from the <a href="../../configuration/node-red-config/#if-your-file-still-says-bearing">table of centres</a>, and leaves it empty when the row had no point. It then removes <code>bearing</code> from the database. A copy made before the upgrade, or an export from an older device, keeps <code>bearing</code>, so a query that reads an older copy has to convert the point. A converted heading is only as exact as the point it came from: a sensor that was recorded as facing <code>n</code> reads 0, even if it really faced a little to one side.</p>
 </div>
 <p>The database holds shareable data only, so the exact location is never written to it. A database upgraded from a release that stored exact coordinates holds rounded ones. When Node-RED first starts after the upgrade, the database migration copies the database to <code>db/backup/tmdb-v&lt;N&gt;-&lt;time&gt;.sqlite</code> in the <code>node-red-tm</code> directory, where N is the schema version the device was on before, and that copy holds the exact rows. A device upgrading from a release (0.7.1 or earlier) has <code>tmdb-v0-…</code>, and a device that already ran a development build with the first schema version has <code>tmdb-v1-…</code>. The copy is kept until the next schema change succeeds. You can delete it sooner, once the control app has read the past places from it; see <a href="../../build-your-own-device-diy/update-with-the-installer/#places-after-an-update">Places after an update</a>. The first upgrade from a release copies the whole database, so it needs free space of about 1.2 times the database's size. If the disk was too full for the copy, it was skipped and the exact coordinates are gone.</p>
+<h3 id="the-device-id">The device ID<a class="headerlink" href="#the-device-id" title="Permanent link">&para;</a></h3>
+<p>The device ID tells one Traffic Monitor's data from another's. It is in <code>deviceName</code> on every deployment row, so a database copy names its device by itself, and a server sees the same value. It is <code>tm-</code> followed by 16 characters, such as <code>tm-1abebab24d3db63d</code>.</p>
+<p>The installer works the ID out from the Raspberry Pi's serial number. Nobody types it, and it stays the same when you move the device, update it, or install it again on a new SD card. The serial number itself is not written to the database and is not uploaded. The <a href="../../use/device-health/#the-device-page">Device page</a> shows the ID, so you can tell which device a file came from.</p>
+<p>Two limits:</p>
+<ul>
+<li>The ID is not a secret. Anyone who knows a device's full serial number can work out its ID.</li>
+<li>The ID belongs to the Raspberry Pi board. A device whose board is replaced gets a new ID the next time the installer runs.</li>
+</ul>
+<div class="admonition note">
+<p class="admonition-title">Older copies hold the serial number</p>
+<p>Before version 0.8.0, <code>deviceName</code> held the Raspberry Pi's serial number. Each time Node-RED starts, the device puts the ID in its place in every row that holds its own serial number, so a database you put back from an older copy is converted too. A copy made before the update still holds the serial number, and so does the backup an update makes in <code>db/backup/</code>. A row that holds another device's serial number is left as it is in the database, and is <a href="../integrations/">uploaded</a> without its <code>deviceName</code>.</p>
+</div>
+<details class="info">
+<summary>Match older records to a device ID</summary>
+<p>To match a record that holds a serial number to the same device's newer records, work out the ID yourself: take the text <code>traffic-monitor device id v1:</code> followed by the serial number in lower case, hash it with SHA-256, keep the first 16 characters of the result in hexadecimal, and put <code>tm-</code> before them. For the serial number <code>1000000089abcdef</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="nb">printf</span><span class="w"> </span><span class="s1">'%s'</span><span class="w"> </span><span class="s1">'traffic-monitor device id v1:1000000089abcdef'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>sha256sum<span class="w"> </span><span class="p">|</span><span class="w"> </span>cut<span class="w"> </span>-c1-16
+</code></pre></div>
+<p>prints <code>1abebab24d3db63d</code>, so the ID is <code>tm-1abebab24d3db63d</code>. You can tell the two apart by look: an ID starts with <code>tm-</code>, and a serial number doesn't.</p>
+</details>
 <h3 id="comments">comments<a class="headerlink" href="#comments" title="Permanent link">&para;</a></h3>
 <p>Free-text notes an operator adds on the <a href="../../ui/database/">Data export</a> page, for example "threshold lowered to 0.4" or "road work on the north side", so that whoever analyzes the data later knows what changed and when.</p>
 <table>
