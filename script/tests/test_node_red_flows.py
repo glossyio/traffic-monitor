@@ -6471,16 +6471,6 @@ def test_no_reference_to_a_removed_node():
 
 
 @needs_node
-def test_system_info_attributes_have_no_network_slots():
-    payload = {"tmVersion": "0.9.0", "osHostname": "host", "osRelease": "13", "osTimeZone": "UTC",
-               "deviceName": "unit", "frigateVersion": "0.16", "ssid": "net", "ipv4Address": "10.0.0.2"}
-    [step] = run_functions([(node_by_id("e507fdc9cbf67095"), {"payload": payload})])["results"]
-    assert sorted(step["result"]["payload"]) == sorted(
-        ["sysinfo_tmVersion", "sysinfo_osHostname", "sysinfo_osRelease", "sysinfo_osTimeZone",
-         "sysinfo_deviceName", "sysinfo_frigateVersion"])
-
-
-@needs_node
 def test_flow_tests_run_in_the_function_nodes_sandbox():
     """Node-RED's function nodes don't have structuredClone (or fetch): the harness must not either."""
     node = {"id": "sandbox", "func": "return { payload: typeof structuredClone + ' ' + typeof fetch + ' ' + typeof JSON };"}
@@ -6743,7 +6733,6 @@ GATE_TELEMETRY = {
     "event": {"id": "1761800000.0-abc", "label": "car", "camera": "picam_h265", "frame_time": 1761800000.0},
     "radar": {"radar_dov": {"time": 1761800000, "velocity": 12.3, "radarName": "TM_RADAR_SERIAL_PORT_00"}},
     "airquality": {"entryDateTime": 1761800000, "pm025": 4.0, "sensorName": "aq"},
-    "system_metrics": {"time_ms_utc": TS, "cpu_percent": 12.5},
     "deployments": {"updatedDeployment": [{**GATE_ROW, "entryEndDateTime": TS}], "currentDeployment": [GATE_ROW]},
     "watch": {"cameras": [CAMERA_ROWS[0]], "radars": [RADAR_ROWS[0]]},
     "setup": SETUP_VALUE,
@@ -6754,12 +6743,6 @@ GATE_ATTRIBUTES = {
                        "id": "1761800000000-0a1b2c3d-d"},
         "deploymentTopLevel": {"survey_id": "3f9a1c2e-si"},
     },
-    "sysinfo_tmVersion": "0.9.0",
-    "sysinfo_osHostname": "traffic-monitor",
-    "sysinfo_osRelease": "13",
-    "sysinfo_osTimeZone": "UTC",
-    "sysinfo_deviceName": "0000000000000000",
-    "sysinfo_frigateVersion": "0.16.0",
 }
 
 
@@ -7133,9 +7116,6 @@ def test_gate_adds_the_attributes_to_the_deployments_attribute():
     assert sent["approximate_location"] == {}
     assert sent["exact_location"] == {}
     assert sent["public_map"] == {}
-    for key in GATE_ATTRIBUTES:
-        if key.startswith("sysinfo_"):
-            assert set(attributes({key: GATE_ATTRIBUTES[key]})) == {key}
 
 
 # What the Sharing page shows as sent is what the gate sends: the same block, through "init config defaults", and the
@@ -7602,8 +7582,9 @@ def test_gate_leaves_out_a_deployments_value_it_cannot_read(msg):
 
 @needs_node
 def test_gate_keeps_the_rest_when_a_deployments_attribute_is_left_out():
-    out, _ = gate({"type": "attributes", "payload": {"deployments": "picam_h265", "sysinfo_tmVersion": "0.9.0"}})
-    assert out["payload"] == {"sysinfo_tmVersion": "0.9.0"}
+    out, _ = gate({"type": "attributes", "payload": {"deployments": "picam_h265", "other": "kept"}},
+                  lists={**upload_lists(), "attributes": ["deployments", "other"]})
+    assert out["payload"] == {"other": "kept"}
 
 
 @needs_node
@@ -7647,7 +7628,7 @@ def test_gate_warns_once_about_a_shape_it_cannot_read():
 def test_gate_sends_nothing_while_the_upload_is_off(thingsboard):
     """A message that waited in the rate limit while Share data was turned off is not sent on."""
     item = {"ts": TS, "values": {"event": GATE_TELEMETRY["event"]}}
-    for msg in ({"type": "telemetry", "payload": item}, {"type": "attributes", "payload": {"sysinfo_tmVersion": "1"}}):
+    for msg in ({"type": "telemetry", "payload": item}, {"type": "attributes", "payload": {"deployments": GATE_ATTRIBUTES["deployments"]}}):
         [step] = run_functions([(gate_node(), msg)], context={
             "config": {"sharing": SHARING_OFF, "thingsboard": thingsboard, "deployment": GATE_PLACE},
             "tm_warned": {}})["results"]
@@ -7695,10 +7676,8 @@ def test_upload_lists_file():
     lists = upload_lists()
     assert list(lists) == ["telemetry", "attributes", "event", "deployment", "watch_camera", "watch_radar",
                            "setup_device", "setup_camera", "setup_radar", "setup_radar_other_answers"]
-    assert lists["telemetry"] == ["event", "radar", "airquality", "system_metrics", "deployments", "watch", "setup"]
-    assert lists["attributes"] == ["deployments", "sysinfo_tmVersion", "sysinfo_osHostname",
-                                   "sysinfo_osRelease", "sysinfo_osTimeZone", "sysinfo_deviceName",
-                                   "sysinfo_frigateVersion"]
+    assert lists["telemetry"] == ["event", "radar", "airquality", "deployments", "watch", "setup"]
+    assert lists["attributes"] == ["deployments"]
     assert lists["event"] == [name for name in EVENT_COLUMNS if name not in KEPT_ON_THE_UNIT]
     assert lists["deployment"] == DEPLOYMENT_COLUMNS
     assert lists["watch_camera"] == WATCH_CAMERA_COLUMNS and lists["watch_radar"] == WATCH_RADAR_COLUMNS
@@ -7756,6 +7735,35 @@ def test_an_events_positions_are_still_saved():
     assert {"path_data", "box", "best_box"} <= set(EVENT_COLUMNS)
 
 
+STOPPED_NODES = {
+    "99dfff63ac837bc8", "24c1b5f3bff3834c", "521115ddd5741eea",  # thingsboard: system-metrics
+    "d367cb76b239682f", "e507fdc9cbf67095",                      # thingsboard: the sysinfo attributes
+    "3c299af3b0814ea5", "d046a343ebc5fe81", "486556a1e7fce8cf",  # system: the metrics group, the join, the link
+}
+OS_NODE_TYPES = {"OS", "Drives", "Uptime", "CPUs", "Loadavg", "Memory", "NetworkIntf"}
+SYSTEM_LINES = ["fe2e9d1af38b2ca8", "ab89cf1a793d2be5", "b6bb1e836852dc04", "c0a27f9a895a1a94",
+                "0dccfc4a6467f7f4", "8fd2b9ab457b5065"]  # system: set global.deviceAttributes.<name>
+
+
+def test_nothing_makes_system_metrics_or_sysinfo():
+    nodes = json.loads(FLOWS.read_text())
+    assert not STOPPED_NODES & {node["id"] for node in nodes}
+    assert not [node["id"] for node in nodes if node["type"] in OS_NODE_TYPES]
+    assert not [node["id"] for node in nodes if node["type"] == "function"
+                and ("sysinfo_" in node["func"] or "system_metrics" in node["func"])]
+    package = json.loads((FLOWS.parent / "package.json").read_text())
+    assert "node-red-contrib-os" not in package["dependencies"]
+    lists = upload_lists()
+    assert "system_metrics" not in lists["telemetry"]
+    assert not [name for name in lists["attributes"] if name.startswith("sysinfo_")]
+
+
+def test_the_old_dashboards_system_lines_keep_their_text_nodes():
+    for node_id in SYSTEM_LINES:
+        [wired] = node_by_id(node_id)["wires"]
+        assert [node_by_id(target)["type"] for target in wired] == ["ui_text"]
+
+
 def test_the_lists_readme_names_every_list():
     readme = (UPLOAD_LISTS.parent / "README.md").read_text()
     assert [key for key in upload_lists() if f"`{key}`" not in readme] == []
@@ -7764,7 +7772,7 @@ def test_the_lists_readme_names_every_list():
 def test_the_gate_holds_no_list_of_its_own():
     func = gate_node()["func"]
     assert 'global.get("upload_lists")' in func
-    assert "const TELEMETRY" not in func and "const ATTRIBUTES" not in func and '"sysinfo_tmVersion"' not in func
+    assert "const TELEMETRY" not in func and "const ATTRIBUTES" not in func and '"airquality"' not in func
 
 
 @needs_node
@@ -7788,7 +7796,7 @@ def test_the_gate_holds_no_list_of_its_own():
         "no-setup-radar-other-answers-list", "setup-radar-other-answers-name-not-text"])
 def test_gate_sends_nothing_without_readable_lists(lists):
     msgs = [{"type": "telemetry", "payload": {"ts": TS, "values": {"event": GATE_TELEMETRY["event"]}}},
-            {"type": "attributes", "payload": {"sysinfo_tmVersion": "0.9.0"}}]
+            {"type": "attributes", "payload": {"deployments": GATE_ATTRIBUTES["deployments"]}}]
     run = gate_run(msgs, lists=lists)
     assert [step["result"] for step in run["results"]] == [None, None]
     assert [entry for step in run["results"] for entry in step["logged"]] == [["warn", LISTS_WARNING, False]]

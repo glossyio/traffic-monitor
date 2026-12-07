@@ -3,19 +3,12 @@
         "event",
         "radar",
         "airquality",
-        "system_metrics",
         "deployments",
         "watch",
         "setup"
     ],
     "attributes": [
-        "deployments",
-        "sysinfo_tmVersion",
-        "sysinfo_osHostname",
-        "sysinfo_osRelease",
-        "sysinfo_osTimeZone",
-        "sysinfo_deviceName",
-        "sysinfo_frigateVersion"
+        "deployments"
     ],
     "event": [
         "id",
