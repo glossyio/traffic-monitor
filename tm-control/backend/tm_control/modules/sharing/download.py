@@ -134,9 +134,10 @@ def map_part(surveys: Sequence[Survey], location: str, size: int, found: InForce
     sharing, or the upload has no server. `found` is in_force.read's answer and `surveys` the places in the list's
     order (Places.list). The consent names the kind of server only (`maintainer` or `own`, never a host), the copy's
     location, whether the map is on, and the notice Share data was granted under. While the map is on, the places are
-    public_map.entries' list, at most public_map.MOST, held to the coarser of the copy's level and the server's (the
-    database's size when none is in force): an approximate copy lists no area smaller than its own and no block, and
-    a server that receives no location lists none. While it is off there is no place. Nothing is read or written."""
+    the server's list (public_map.entries at the server's level, the database's size when none is in force, at most
+    public_map.MOST), each held to the coarser of the copy's level and the server's: an approximate copy lists no area
+    smaller than its own and no block, never a place the server's list leaves out, and a server that receives no
+    location lists none. While it is off there is no place. Nothing is read or written."""
     if not live or location == "none" or not found.sharing or found.target is None:
         return None
     places = []
@@ -144,7 +145,11 @@ def map_part(surveys: Sequence[Survey], location: str, size: int, found: InForce
         copy_level = Level("exact", None) if location == "exact" else Level("approximate", size)
         server_level = DATABASE_LEVEL if found.level is None else found.level
         level = min(copy_level, server_level, key=exactness)  # the coarser
-        for survey_id, place in public_map.entries(surveys, level, found.target).places.items():
+        # The server's list first, capped at MOST, then only those places held to the coarser level: holding first
+        # would drop a block and give its slot to a place past the server's MOST.
+        server = public_map.entries(surveys, server_level, found.target).places
+        listed = [place for place in surveys if place.id in server]
+        for survey_id, place in public_map.entries(listed, level, found.target).places.items():
             places.append({"survey_id": survey_id, "mode": place.mode, "lat": place.lat, "lon": place.lon,
                            "radius_m": place.radius_m})
     return {

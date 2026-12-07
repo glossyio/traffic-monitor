@@ -160,7 +160,7 @@ Once the public map is live and the device is sharing, a copy with a location al
 
 The copy never names your own server: it says only that the choice is for a server of your own. With the map off, `survey_public_map` is in the file with no row, and the record says the map is off. A server that receives no location lists no place, and the record still says whether the map is on.
 
-A copy never lists a place more exactly than the copy itself. An approximate copy lists only areas of its own size or larger, and no street-block place, even when the map shows the place's street block. An exact copy lists what the server's list holds, and a place is shown as its street block only for Traffic Monitor's server. A place is listed only when the copy's `deployment` table has a row for it. A copy with no location holds neither table, and neither does a copy made while the device isn't sharing.
+A copy never lists a place more exactly than the copy itself. An approximate copy lists only areas of its own size or larger, and no street-block place, even when the map shows the place's street block. An exact copy lists what the server's list holds, and a place is shown as its street block only for Traffic Monitor's server. Neither lists a place the server's list leaves out. A place is listed only when the copy's `deployment` table has a row for it. A copy with no location holds neither table, and neither does a copy made while the device isn't sharing.
 
 The device's own database never holds either table. A script can read them to tell which places were on the map, and for which kind of server, when you made the copy.
 

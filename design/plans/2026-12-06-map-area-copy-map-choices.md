@@ -16,13 +16,14 @@
 
 **Status:** written 2026-12-06 against `origin/dev` `65018249`, and built on `feature/map-area-copy-map-choices/399` from `476f9db8` (#458, the UI tests' time limit, merged since). The state database is at migration 15 and tmdb at 16 (`script/update.json`); this plan adds none to either. Open pull request: #419 (the AQI page; `flows.json`, other nodes). Built and not pushed, each touching files this plan edits: data-overhaul PR 2 (#443: `flows.json`, `DownloadCard.vue`'s sentence about what the file holds, `download-card.spec.ts`, `docs/use/sharing.md`, `docs/data-and-payloads/data-overview.md`, `test_node_red_flows.py`), data-overhaul PR 1 (#442: `flows.json`, `test_node_red_flows.py`), and rider-link (#425: `flows.json`, `test_node_red_flows.py`). None edits the four copy nodes. Whichever merges second re-serializes `flows.json` on top of the other; say so in the PR.
 
-Five rulings were made while it was built and reviewed:
+Six rulings were made while it was built and reviewed:
 
 - **R1, the refusal's last words.** At the maintainer's word, the refusal for an older Node-RED ends "Finish the software update, or download with no location.", since a copy with no location carries no map part.
 - **R2, the test cases' name.** The copy's map cases are `COPY_MAP_CASES` in `script/tests/test_node_red_flows.py`, because `MAP_CASES` already named the public map preview's cases there and a second definition silently replaced them.
 - **R3, a consent with no notice version.** The fake refuses a map part whose consent leaves out `notice_version`, as Node-RED's validator does (`null` is accepted; a missing key isn't). `COPY_MAP_CASES` also pins a place with no `mode` and one with no `radius_m`.
 - **R4, an unusable map part.** The writer stops the copy for a map part it can't use, whatever the copy's kind, `none` included. The validator never lets a map part through with `none`, so only a corrupt request reaches it.
 - **R5, the preview's test.** The check that the preview's two tables equal what the writer writes is a test of its own, beside the existing preview-versus-writer test.
+- **R6, the cap before the hold.** A copy's places are the server's list first, at most 200, and then each of those held to the coarser level. Holding first let an approximate copy drop a street block and fill its slot with a place past the server's 200, which the server's list never names.
 
 **Size:** 1,100 to 1,500 changed lines, a bit over half of them tests. No migration, no new dependency, no new route. What it adds to keep up: one more optional key in the copy request (checked in the validator and mirrored in the fake), two more copy-only tables, and one small module (`in_force.py`) that three readers share.
 

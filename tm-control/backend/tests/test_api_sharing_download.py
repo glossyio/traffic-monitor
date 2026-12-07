@@ -1136,6 +1136,18 @@ def test_map_part_lists_at_most_200_places():
     assert [place["survey_id"] for place in part["places"]] == [place.id for place in places[:200]]
 
 
+def test_an_approximate_map_part_lists_no_place_the_servers_list_leaves_out():
+    # 215 places to show, the first 10 as their street blocks: the server's list is the first 200. An approximate copy
+    # drops the 10 blocks, and must not fill their slots with places past the server's 200.
+    places = [survey(f"{n:08x}-si", "exact" if n < 10 else "area", 1 if n < 10 else 8, "used") for n in range(215)]
+    server = public_map.entries(places, SHARING.level, SHARING.target).places
+    part = map_part(places, "approximate", 4, SHARING, True)
+    listed = [place["survey_id"] for place in part["places"]]
+    assert len(server) == 200
+    assert set(listed) <= set(server)
+    assert listed == [place.id for place in places[10:200]]
+
+
 def test_a_copy_without_the_map_part_is_posted_as_before(admin, monkeypatch):
     locate_in_use(admin)
     sharing_on(admin, location="exact", public_map=True)
