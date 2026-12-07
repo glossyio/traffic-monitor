@@ -615,3 +615,100 @@ def test_a_refused_command_that_looks_like_a_secret_is_nowhere(admin, caplog, co
         assert SECRET not in record.getMessage()
     assert SECRET not in caplog.text
     assert untouched(admin) == before
+
+
+# The version: a short hash of a radar's four keys as the file holds them, which a save may send back
+
+
+def version(client, name=NAME) -> str:
+    return radar(client, name)["version"]
+
+
+def test_the_version_is_fixed_length_hex_and_holds_no_command(admin):
+    write(admin, f"            opt_api_commands_array:\n                - '$P={SECRET}'\n")
+    one = radar(admin)
+    assert len(one["version"]) == 16 and all(ch in "0123456789abcdef" for ch in one["version"])
+    assert SECRET not in one["version"]
+
+
+@pytest.mark.parametrize("extra", [
+    "            speed_unit: kmph\n            opt_api_commands_array: '[]'\n",
+    "            speed_min: 7\n            opt_api_commands_array: '[]'\n",
+    "            magnitude_min: 30\n            opt_api_commands_array: '[]'\n",
+    "            opt_api_commands_array:\n                - OL\n",
+    "            opt_api_commands_array: []\n",  # a list, not the text '[]'
+    "            speed_unit:\n            opt_api_commands_array: '[]'\n",  # blank isn't missing
+    "            speed_unit: mph\n            opt_api_commands_array: '[]'\n",  # reads as missing, but isn't
+], ids=["unit", "speed", "magnitude", "commands", "list", "blank_unit", "mph"])
+def test_the_version_changes_when_one_of_the_four_keys_does(admin, extra):
+    before = version(admin)
+    write(admin, extra)
+    assert version(admin) != before
+
+
+@pytest.mark.parametrize("extra", [
+    "            opt_api_commands_array: '[]'\n            cosine_inbound_deg: 12\n",
+    "            opt_api_commands_array: '[]'\n            road_angle_deg: 30\n",
+], ids=["cosine", "aim"])
+def test_the_version_stays_when_another_key_changes(admin, extra):
+    before = version(admin)
+    write(admin, extra)
+    assert version(admin) == before
+    write_enabled = admin.app.state.config_path.read_text().replace(
+        f"        {NAME}:\n            enabled: true\n", f"        {NAME}:\n            enabled: false\n")
+    admin.app.state.config_path.write_text(write_enabled)
+    assert version(admin) == before
+
+
+def test_a_save_with_the_version_from_get_saves(admin, radar_time):
+    answer = saved(admin, speed_unit="kmph", version=version(admin))
+    assert answer["saved"] is True and in_file(admin)["speed_unit"] == "kmph"
+
+
+def test_the_answers_version_is_a_fresh_gets(admin, radar_time):
+    before = version(admin)
+    answer = saved(admin, speed_unit="kmph", speed_min=7.25, magnitude_min=30,
+                   extra_commands=["OL", "R<60"], version=before)
+    assert answer["radar"]["version"] != before
+    assert answer["radar"]["version"] == version(admin)
+
+
+def test_a_save_with_a_stale_version_is_409_and_changes_nothing(admin, no_sleep):
+    stale = version(admin)
+    write(admin, "            speed_unit: mps\n            opt_api_commands_array: '[]'\n")
+    before = untouched(admin)
+    r = put(admin, speed_unit="kmph", version=stale)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "config_changed"
+    assert untouched(admin) == before  # the file byte for byte, no backup, no audit row
+    assert audit_rows(admin, "%") == before[2]
+
+
+def test_a_stale_version_is_409_before_the_values_are_checked(admin, no_sleep):
+    stale = version(admin)
+    write(admin, "            speed_unit: mps\n            opt_api_commands_array: '[]'\n")
+    before = untouched(admin)
+    r = put(admin, speed_unit="furlongs", version=stale)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "config_changed"
+    assert untouched(admin) == before
+
+
+def test_an_unknown_radar_is_404_before_the_version_is_checked(admin):
+    r = put(admin, name="TM_RADAR_SERIAL_PORT_03", version="0" * 16)
+    assert r.status_code == 404 and r.json()["error"]["code"] == "unknown_radar"
+
+
+def test_a_save_without_a_version_saves_over_a_hand_edit(admin, radar_time):
+    write(admin, "            speed_unit: mps\n            opt_api_commands_array: '[]'\n")
+    answer = saved(admin, speed_unit="kmph")
+    assert answer["saved"] is True and in_file(admin)["speed_unit"] == "kmph"
+
+
+@pytest.mark.parametrize("extra", [
+    "            speed_unit: {1: a, b: c}\n            opt_api_commands_array: '[]'\n",  # keys JSON can't sort
+    "            opt_api_commands_array: &own\n                - *own\n",  # a list that holds itself
+], ids=["mixed_keys", "itself"])
+def test_a_strange_hand_entry_still_has_a_version(admin, extra):
+    before = version(admin)
+    write(admin, extra)
+    after = version(admin)
+    assert after != before and len(after) == 16 and after == version(admin)

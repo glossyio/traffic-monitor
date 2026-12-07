@@ -24,8 +24,8 @@ from tm_control.core.auth import Audit, User
 from tm_control.core.errors import ApiError
 from tm_control.modules import Module
 from tm_control.modules.auth.deps import require_admin
-from tm_control.modules.location.access import load_config, save_config
-from tm_control.modules.location.config import RadarKeys
+from tm_control.modules.location.access import config_error, load_config, save_config
+from tm_control.modules.location.config import ConfigError, RadarKeys
 from tm_control.modules.radars.reported import RadarInForce, answered_ms, reported_or_none
 from tm_control.modules.radars.reported import reported as read_reported
 
@@ -60,6 +60,7 @@ class Expected(BaseModel):
 
 class RadarSettings(BaseModel):
     name: str
+    version: str  # opaque: changes whenever the file's speed_unit, speed_min, magnitude_min, or command list does
     enabled: bool
     speed_unit: str  # as the flows read the key
     speed_min: float | None  # None for blank
@@ -88,6 +89,7 @@ class RadarSettingsIn(BaseModel):
     speed_min: float | None
     magnitude_min: float | None  # a float, so 20.5 is the rules' refusal; 30.0 is 30
     extra_commands: list[str]  # each trimmed before it is checked and stored
+    version: str | None = None  # the radar's version as the form loaded it; when given, a file that moved on is 409
 
 
 class RadarSettingsSaved(BaseModel):
@@ -113,10 +115,11 @@ def _differs(expected: tuple[str, float, int], info: RadarInForce | None) -> boo
     )
 
 
-def _radar(name: str, keys: RadarKeys, info: RadarInForce | None) -> RadarSettings:
+def _radar(name: str, version: str, keys: RadarKeys, info: RadarInForce | None) -> RadarSettings:
     expected = rules.expected(keys.speed_unit, keys.speed_min, keys.magnitude_min)
     return RadarSettings(
         name=name,
+        version=version,
         enabled=keys.enabled,
         speed_unit=keys.speed_unit,
         speed_min=keys.speed_min,
@@ -134,7 +137,8 @@ def radar_settings(request: Request, admin: User = Depends(require_admin)):
     """Each radar's settings as config.yml has them, with what it last reported. Node-RED not answering isn't an
     error: `reported` is false and no radar has an answer."""
     app_state = request.app.state
-    keys = load_config(app_state).radar_settings()
+    config = load_config(app_state)
+    keys, versions = config.radar_settings(), config.radar_versions()
     try:
         answers, answered = read_reported(app_state.nodered), True
     except NodeRedError:
@@ -152,7 +156,7 @@ def radar_settings(request: Request, admin: User = Depends(require_admin)):
             commands_max=rules.COMMANDS_MAX,
         ),
         reported=answered,
-        radars=[_radar(name, each, answers.get(name)) for name, each in keys.items()],
+        radars=[_radar(name, versions[name], each, answers.get(name)) for name, each in keys.items()],
     )
 
 
@@ -218,8 +222,9 @@ def _wait_for_radar(nodered, name: str, expected: tuple[str, float, int], saved_
 @router.put("/{name}/settings", response_model=RadarSettingsSaved)
 def save_radar_settings(name: str, body: RadarSettingsIn, request: Request, admin: User = Depends(require_admin)):
     """Save one radar's settings: 404 `unknown_radar` when config.yml has no such radar (before any value is checked),
-    422 `validation` with every problem (see _checked), 409 `config_changed` when the file changed while it was being
-    saved. A blank number removes its key, mph removes speed_unit, and a key that already reads as the value is left
+    409 `config_changed` when a `version` is sent and the radar's four keys no longer have it (before the values are
+    checked: a stale form's values are moot; without one, the save goes over a hand edit), 422 `validation` with every
+    problem (see _checked), 409 `config_changed` when the file changed while it was being saved. A blank number removes its key, mph removes speed_unit, and a key that already reads as the value is left
     alone, so a form as loaded writes nothing: no backup, no audit row, no wait. When the file changed, one audit row
     names the settings that changed and counts the commands; and when the radar is on, the answer waits for it to
     confirm them (`confirmed`, None when there was no wait). `radar` is the radar as GET gives it, from the file as
@@ -230,6 +235,8 @@ def save_radar_settings(name: str, body: RadarSettingsIn, request: Request, admi
         config = load_config(app_state)
         if name not in config.radar_settings():
             raise unknown
+        if body.version is not None and body.version != config.radar_versions()[name]:
+            raise config_error(ConfigError("changed"))  # the form's values are moot: nothing written, no wait
         unit, speed_min, magnitude_min, commands = _checked(body)
         try:
             changed = config.set_radar_settings(name, unit, speed_min, magnitude_min, commands)
@@ -237,7 +244,7 @@ def save_radar_settings(name: str, body: RadarSettingsIn, request: Request, admi
             raise unknown from None
         saved_at = int(time.time() * 1000)
         saved = save_config(app_state, config) if changed else False
-        keys = config.radar_settings()[name]
+        keys, version = config.radar_settings()[name], config.radar_versions()[name]
     if saved:
         detail = f"{name}: {', '.join(changed)}; commands={len(commands)}"
         Audit(app_state.state).record(admin.id, "radar.settings", detail)
@@ -247,7 +254,7 @@ def save_radar_settings(name: str, body: RadarSettingsIn, request: Request, admi
         answers = seen if seen is not None else {}
     else:
         confirmed, answers = None, reported_or_none(app_state.nodered)
-    return RadarSettingsSaved(radar=_radar(name, keys, answers.get(name)), saved=saved, confirmed=confirmed)
+    return RadarSettingsSaved(radar=_radar(name, version, keys, answers.get(name)), saved=saved, confirmed=confirmed)
 
 
 module = Module("radars", router)

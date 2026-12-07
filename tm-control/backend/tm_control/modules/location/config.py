@@ -6,6 +6,8 @@ Nothing here puts a coordinate, or any of the file's text, in an error: ConfigEr
 YAML the line and column.
 """
 
+import hashlib
+import json
 import math
 import re
 from collections.abc import Mapping
@@ -535,6 +537,19 @@ def _drop_bearing(owner: CommentedMap, key, block: CommentedMap, heading_deg: in
 
 
 LIST_KEY = "opt_api_commands_array"
+VERSION_KEYS = ("speed_unit", "speed_min", "magnitude_min", LIST_KEY)  # the keys a radar's settings version covers
+
+
+def _radar_version(radar: Mapping) -> str:
+    """The first 16 hex characters of SHA-256 over the radar's four keys as the file holds them: the raw values, a
+    missing key left out and a blank one kept as null, serialised in one fixed way. It names a state of the keys and
+    holds none of their text."""
+    held = {key: radar[key] for key in VERSION_KEYS if key in radar}
+    try:
+        text = json.dumps(held, sort_keys=True, default=str)
+    except (TypeError, ValueError):  # a hand-written mapping with mixed keys, or a YAML alias that holds itself
+        text = repr(held)
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
 def _blank_value(value) -> bool:
@@ -690,6 +705,12 @@ class NodeRedConfig:
         defaults reads them."""
         radars = _mapping(_mapping(self._file.data.get("sensors")).get("radars"))
         return {str(name): _radar_keys(radar) for name, radar in radars.items() if isinstance(radar, Mapping)}
+
+    def radar_versions(self) -> dict[str, str]:
+        """The radars radar_settings lists, each with the version of its four keys (see _radar_version), which changes
+        whenever one of them does, by hand or by a save."""
+        radars = _mapping(_mapping(self._file.data.get("sensors")).get("radars"))
+        return {str(name): _radar_version(radar) for name, radar in radars.items() if isinstance(radar, Mapping)}
 
     def blank_headings(self) -> list[tuple[str, str]]:
         """(type, name) of every enabled sensor whose heading, as the engine copies it down, is missing or empty: the
