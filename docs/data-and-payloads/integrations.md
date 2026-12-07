@@ -88,11 +88,12 @@ Once connected, the device sends over ThingsBoard's HTTP API:
 
 ### What earlier releases sent
 
-Releases up to 0.7.1 also sent a `radarinfo` attribute with each radar's answers. The device no longer sends it. A dashboard, rule, or script that read it reads this now:
+Releases up to 0.7.1 also sent a `radarinfo` attribute with each radar's answers, and the Raspberry Pi's serial number as each deployment row's `deviceName`. The device sends neither now. A dashboard, rule, or script that read them reads this now:
 
-| No longer sent | Read instead |
+| Sent before | Read instead |
 |---|---|
 | `radarinfo` | The radar's row in the `radars` list of the `setup` value: its model, firmware version, and settings, with the rest in `other_answers`. See [Setup history](setup-history.md#setup_radar). |
+| The serial number in `deviceName` | The [device ID](data-overview.md#the-device-id) in the same key, such as `tm-1abebab24d3db63d`. Rows received from an earlier release still hold the serial number; that section says how to work out the ID from it, to match them to newer rows. |
 
 ThingsBoard keeps an attribute until someone deletes it, so a server that received `radarinfo` still shows the last value it was sent.
 
