@@ -92,7 +92,7 @@ A row for each combination of sensor, survey, and mounting the device has had, t
 | `intersection` | INTEGER | `1` when the sensor's view takes in an intersection. Radars and cameras. Empty when not recorded. |
 | `sensorType` | TEXT | `cameras`, `radars`, or `airquality_monitors` |
 | `sensorName` | TEXT | The sensor's name in `config.yml`. For a camera, that's its entry's name under `sensors.cameras`, which can differ from its name in Frigate. |
-| `deviceName` | TEXT | The Raspberry Pi's serial number (`TM_RPI_SN` in [node-red-tm.env](../configuration/environment.md)). Rows written by earlier releases can hold `undefined` instead. |
+| `deviceName` | TEXT | The [device ID](#the-device-id). Every row from one device holds the same value. Rows written by early releases can hold `undefined` instead. |
 
 The four mounting columns (`pitch_deg`, `height_m`, `view_distance_m`, and `mount`) are empty on a row that was recorded before the columns existed, and on any row for which nothing was recorded. Only a correction made through the control app changes them on a row that exists.
 
@@ -105,6 +105,31 @@ The eight columns from `road_angle_deg` to `intersection` describe where a radar
     Before this release the table had a `bearing` column instead of `heading_deg`. It held one of eight compass points, and older closed rows can hold `null` or `undefined` there. The upgrade writes each row's `heading_deg` as the centre of its point, from the [table of centres](../configuration/node-red-config.md#if-your-file-still-says-bearing), and leaves it empty when the row had no point. It then removes `bearing` from the database. A copy made before the upgrade, or an export from an older device, keeps `bearing`, so a query that reads an older copy has to convert the point. A converted heading is only as exact as the point it came from: a sensor that was recorded as facing `n` reads 0, even if it really faced a little to one side.
 
 The database holds shareable data only, so the exact location is never written to it. A database upgraded from a release that stored exact coordinates holds rounded ones. When Node-RED first starts after the upgrade, the database migration copies the database to `db/backup/tmdb-v<N>-<time>.sqlite` in the `node-red-tm` directory, where N is the schema version the device was on before, and that copy holds the exact rows. A device upgrading from a release (0.7.1 or earlier) has `tmdb-v0-…`, and a device that already ran a development build with the first schema version has `tmdb-v1-…`. The copy is kept until the next schema change succeeds. You can delete it sooner, once the control app has read the past places from it; see [Places after an update](../build-your-own-device-diy/update-with-the-installer.md#places-after-an-update). The first upgrade from a release copies the whole database, so it needs free space of about 1.2 times the database's size. If the disk was too full for the copy, it was skipped and the exact coordinates are gone.
+
+### The device ID
+
+The device ID tells one Traffic Monitor's data from another's. It is in `deviceName` on every deployment row, so a database copy names its device by itself, and a server sees the same value. It is `tm-` followed by 16 characters, such as `tm-1abebab24d3db63d`.
+
+The installer works the ID out from the Raspberry Pi's serial number. Nobody types it, and it stays the same when you move the device, update it, or install it again on a new SD card. The serial number itself is not written to the database and is not uploaded. The [Device page](../use/device-health.md#the-device-page) shows the ID, so you can tell which device a file came from.
+
+Two limits:
+
+* The ID is not a secret. Anyone who knows a device's full serial number can work out its ID.
+* The ID belongs to the Raspberry Pi board. A device whose board is replaced gets a new ID the next time the installer runs.
+
+!!! note "Older copies hold the serial number"
+
+    Before version 0.8.0, `deviceName` held the Raspberry Pi's serial number. Each time Node-RED starts, the device puts the ID in its place in every row that holds its own serial number, so a database you put back from an older copy is converted too. A copy made before the update still holds the serial number, and so does the backup an update makes in `db/backup/`. A row that holds another device's serial number is left as it is in the database, and is [uploaded](integrations.md) without its `deviceName`.
+
+??? info "Match older records to a device ID"
+
+    To match a record that holds a serial number to the same device's newer records, work out the ID yourself: take the text `traffic-monitor device id v1:` followed by the serial number in lower case, hash it with SHA-256, keep the first 16 characters of the result in hexadecimal, and put `tm-` before them. For the serial number `1000000089abcdef`:
+
+    ```bash
+    printf '%s' 'traffic-monitor device id v1:1000000089abcdef' | sha256sum | cut -c1-16
+    ```
+
+    prints `1abebab24d3db63d`, so the ID is `tm-1abebab24d3db63d`. You can tell the two apart by look: an ID starts with `tm-`, and a serial number doesn't.
 
 ### comments
 

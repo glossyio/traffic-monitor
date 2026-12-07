@@ -1,6 +1,7 @@
 {
     "manifest_version": 1,
     "tm_version": "0.7.1-test",
+    "device_id": "tm-63a7708f7d308c94",
     "git": {
         "commit": "0000000000000000000000000000000000000000",
         "branch": "test",

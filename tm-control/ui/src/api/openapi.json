@@ -10197,6 +10197,17 @@
             "type": "string",
             "title": "Serial"
           },
+          "device_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Id"
+          },
           "model": {
             "anyOf": [
               {
@@ -10294,6 +10305,7 @@
         "required": [
           "hostname",
           "serial",
+          "device_id",
           "model",
           "os",
           "kernel",

@@ -2021,7 +2021,7 @@ def open_row(sensor_type, sensor_name, heading, survey_id=ENGINE_SURVEY, lat=45.
     """An open deployment row as the open-rows SELECT returns it."""
     return {"id": row_id or f"{started}-{sensor_name}-d",
             "entryStartDateTime": started, "lat": lat, "lon": lon, "heading_deg": heading, "sensorType": sensor_type,
-            "sensorName": sensor_name, "deviceName": "serial-1", "survey_id": survey_id,
+            "sensorName": sensor_name, "deviceName": "tm-1abebab24d3db63d", "survey_id": survey_id,
             "location_precision": precision, "pitch_deg": pitch_deg, "height_m": height_m,
             "view_distance_m": view_distance_m, "mount": mount, "timezone": timezone,
             "road_angle_deg": road_angle_deg, "lane_distance_m": lane_distance_m, "lane_width_m": lane_width_m,
@@ -2059,7 +2059,7 @@ class EngineRun:
 def engine(sensors, open_rows, deployment, env=None):
     flows = json.loads(FLOWS.read_text())
     out = run_functions([(named(flows, "deployment engine"), {"sensors": sensors, "sqlActiveDeployments": open_rows})],
-                        env={"TM_RPI_SN": "serial-1", **(env or {})},
+                        env={"TM_DEVICE_ID": "tm-1abebab24d3db63d", **(env or {})},
                         context={"config": {"deployment": deployment, "sensors": sensors}})
     return EngineRun(out)
 
@@ -2080,7 +2080,7 @@ def test_engine_inserts_a_row_per_enabled_sensor_on_a_fresh_database():
         assert {key: row[key] for key in ("$survey_id", "$lat", "$lon", "$location_precision", "$deviceName",
                                           "$heading_deg", "$sensorType")} == {
             "$survey_id": ENGINE_SURVEY, "$lat": 45.52, "$lon": -122.69, "$location_precision": 2,
-            "$deviceName": "serial-1", "$heading_deg": heading, "$sensorType": sensor_type}
+            "$deviceName": "tm-1abebab24d3db63d", "$heading_deg": heading, "$sensorType": sensor_type}
         assert re.fullmatch(r"\d{13}-[0-9a-f]{8}-d", row["$id"])
         assert isinstance(row["$started"], int)
     current = run.payload["currentDeployment"]
@@ -2090,6 +2090,42 @@ def test_engine_inserts_a_row_per_enabled_sensor_on_a_fresh_database():
                                    "TM_RADAR_SERIAL_PORT_00": params["TM_RADAR_SERIAL_PORT_00"]["$id"],
                                    "TM_RADAR_SERIAL_PORT_01": None}
     assert run.global_context["tm_status"]["deployments"] == current
+
+
+@needs_node
+def test_the_engine_writes_the_device_id_and_never_the_serial():
+    run = engine(engine_sensors(), [], ENGINE_PLACE,
+                 env={"TM_DEVICE_ID": "tm-1abebab24d3db63d", "TM_RPI_SN": "1000000089abcdef"})
+    assert len(run.insert) == 2
+    assert {message["params"]["$deviceName"] for message in run.insert} == {"tm-1abebab24d3db63d"}
+
+
+@needs_node
+@pytest.mark.parametrize("device_id", ["", None], ids=["empty", "none"])
+def test_the_engine_writes_no_device_name_without_the_id(device_id):
+    """An env file without the id (an installer run that stopped between its steps) gives new rows no device name,
+    never the serial."""
+    run = engine(engine_sensors(), [], ENGINE_PLACE,
+                 env={"TM_DEVICE_ID": device_id, "TM_RPI_SN": "1000000089abcdef"})
+    assert len(run.insert) == 2
+    assert [message["params"]["$deviceName"] for message in run.insert] == [None, None]
+
+
+def test_no_node_reads_the_serial():
+    assert "TM_RPI_SN" not in FLOWS.read_text()
+
+
+def test_the_old_dashboards_device_line_shows_the_id():
+    flows = json.loads(FLOWS.read_text())
+    [node] = [node for node in flows if node["id"] == "0dccfc4a6467f7f4"]
+    assert node["rules"][0] == {"t": "set", "p": "deviceAttributes.deviceName", "pt": "global",
+                                "to": "TM_DEVICE_ID", "tot": "env"}
+
+
+def test_the_flows_hold_no_sample_serial():
+    """A sample row in a node's code shows a made-up device id as its deviceName, never a serial number."""
+    samples = set(re.findall(r'\\"deviceName\\": \\"([^"\\]*)\\"', FLOWS.read_text()))
+    assert samples == {"tm-1abebab24d3db63d"}
 
 
 @needs_node
@@ -6860,6 +6896,101 @@ def test_gate_passes_a_radar_array_item_by_item():
     assert out["payload"] == [radar, radar]
     out, _ = gate({"type": "telemetry", "payload": [unlisted, unlisted]})
     assert out is None
+
+
+GATE_DEVICE_ID = "tm-1abebab24d3db63d"
+DEVICE_NAME_WARNING = "ThingsBoard upload: left out a device name that isn't a device ID."
+NOT_A_DEVICE_ID = ["1000000089abcdef", "2000000089abcdef", "undefined", "tm-1ABEBAB24D3DB63D", "tm-1abebab24d3db63",
+                   " tm-1abebab24d3db63d", 12]
+
+
+def device_name_telemetry(name):
+    """A deployments value with three rows that hold this device name: one ended, two open."""
+    row = {**GATE_ROW, "deviceName": name}
+    return {"ts": TS, "values": {"deployments": {
+        "updatedDeployment": [{**row, "entryEndDateTime": TS}],
+        "currentDeployment": [row, {**row, "id": "1761800000001-0a1b2c3d-d", "sensorName": "TM_RADAR_SERIAL_PORT_00",
+                                    "sensorType": "radars"}]}}}
+
+
+def device_name_attribute(name):
+    """The deployments attribute with its camera row holding this device name."""
+    rows = GATE_ATTRIBUTES["deployments"]
+    return {"deployments": {**rows, "picam_h265": {**rows["picam_h265"], "deviceName": name}}}
+
+
+def without_device_name(value):
+    """A copy of a telemetry item or an attribute with every deployment row's deviceName removed."""
+    def strip(row):
+        return {k: v for k, v in row.items() if k != "deviceName"}
+    if "values" in value:
+        return {**value, "values": {"deployments": {key: [strip(row) for row in rows] for key, rows in
+                                                    value["values"]["deployments"].items()}}}
+    return {"deployments": {name: row if name == "deploymentTopLevel" else strip(row)
+                            for name, row in value["deployments"].items()}}
+
+
+def gate_attribute_rows(payload):
+    out, logged = gate({"type": "attributes", "payload": payload})
+    return out["payload"]["deployments"], logged
+
+
+@needs_node
+def test_gate_sends_a_device_id_as_it_is():
+    item = device_name_telemetry(GATE_DEVICE_ID)
+    out, logged = gate({"type": "telemetry", "payload": item})
+    assert out["payload"] == item
+    assert logged == []
+    payload = device_name_attribute(GATE_DEVICE_ID)
+    rows, logged = gate_attribute_rows(payload)
+    assert rows == payload["deployments"]
+    assert logged == []
+
+
+@needs_node
+@pytest.mark.parametrize("name", [None, ""], ids=["null", "empty"])
+def test_gate_sends_a_row_with_no_device_name_as_it_is(name):
+    item = device_name_telemetry(name)
+    out, logged = gate({"type": "telemetry", "payload": item})
+    assert out["payload"] == item
+    assert logged == []
+    payload = device_name_attribute(name)
+    rows, logged = gate_attribute_rows(payload)
+    assert rows == payload["deployments"]
+    assert rows["picam_h265"]["deviceName"] == name
+    assert logged == []
+
+
+@needs_node
+@pytest.mark.parametrize("name", NOT_A_DEVICE_ID,
+                         ids=["serial", "other-serial", "undefined", "upper-case", "15-characters", "leading-space",
+                              "number"])
+def test_gate_leaves_out_a_device_name_that_is_not_a_device_id(name):
+    """A row whose deviceName isn't a device id (tm- and 16 lower-case hex characters) goes without it, in telemetry
+    and in the deployments attribute, with one warning a message that never holds the value."""
+    item = device_name_telemetry(name)
+    out, logged = gate({"type": "telemetry", "payload": item})
+    assert out["payload"] == without_device_name(item)
+    assert [entry[:2] for entry in logged] == [["warn", DEVICE_NAME_WARNING]]
+    payload = device_name_attribute(name)
+    rows, attribute_logged = gate_attribute_rows(payload)
+    assert rows == without_device_name(payload)["deployments"]
+    assert [entry[:2] for entry in attribute_logged] == [["warn", DEVICE_NAME_WARNING]]
+    if isinstance(name, str):
+        for sent in (out, rows, logged, attribute_logged):
+            assert name.strip() not in json.dumps(sent)
+
+
+@needs_node
+def test_gate_drops_a_row_left_with_only_a_bad_device_name():
+    alone = {"deviceName": "1000000089abcdef"}
+    item = {"ts": TS, "values": {"deployments": {"updatedDeployment": [alone], "currentDeployment": [GATE_ROW, alone]}}}
+    out, logged = gate({"type": "telemetry", "payload": item})
+    assert out["payload"]["values"]["deployments"] == {"updatedDeployment": [], "currentDeployment": [GATE_ROW]}
+    assert [entry[:2] for entry in logged] == [["warn", DEVICE_NAME_WARNING]]
+    payload = {"deployments": {**GATE_ATTRIBUTES["deployments"], "TM_RADAR_SERIAL_PORT_00": alone}}
+    rows, _ = gate_attribute_rows(payload)
+    assert rows == GATE_ATTRIBUTES["deployments"]
 
 
 def deployment_row(**changes):

@@ -22,4 +22,12 @@
   ansible.builtin.set_fact:
     tmsetup_raspberry_pi_serial: "{{ (__tmsetup_slurp_devtree_register['content'] | b64decode)[:-1] }}"
 
+# The device's id in its data: worked out from the Pi's serial, so it survives a new SD card, and never typed.
+# Node-RED gets it as TM_DEVICE_ID and the control app as the manifest's device_id; nothing else works it out.
+- name: TMSetup - Main - Set the device id fact
+  ansible.builtin.set_fact:
+    tmsetup_device_id: >-
+      {{ 'tm-' ~ (('traffic-monitor device id v1:' ~ (tmsetup_raspberry_pi_serial | trim | lower)) | hash('sha256'))[:16]
+         if (tmsetup_raspberry_pi_serial | trim) else '' }}
+
 ...

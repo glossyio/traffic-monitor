@@ -48,6 +48,7 @@ def collected_manifest(**registers):
         "tmsetup_frigate_coral_model": expanded_coral_model(variables),
         "ansible_facts": {"user_id": "pi"},
         "tmsetup_tm_control_plate_recognizer_stat_register": {"stat": {"exists": False}},
+        "tmsetup_device_id": "tm-1abebab24d3db63d",
         **GIT_OK, **registers,
     })
     return evaluate(task["ansible.builtin.set_fact"]["tmsetup_tm_control_manifest"], **variables)
@@ -72,6 +73,7 @@ def test_manifest_renders_valid_json_with_the_fields_tm_control_reads():
     defaults, role_vars = load_role_yaml("defaults/main.yml"), load_role_yaml("vars/main.yml")
     assert manifest.manifest_version == 1
     assert manifest.tm_version == role_vars["tmsetup_tm_version"]
+    assert manifest.device_id == "tm-1abebab24d3db63d"
     assert (manifest.git.commit, manifest.git.branch) == ("0123456789abcdef0123456789abcdef01234567", "dev")
     assert manifest.git.modified is False
     assert (manifest.installing_user, manifest.codeowner, manifest.codedir) == ("pi", "tmadmin", "/opt/traffic-monitor")
@@ -90,6 +92,10 @@ def test_manifest_renders_valid_json_with_the_fields_tm_control_reads():
     assert manifest.probes.radar_paths == defaults["tmsetup_radar_paths"]
     assert manifest.probes.hevc_device == role_vars["tmsetup_hevc_device"]
     assert manifest.homepage.colors == defaults["tmsetup_homepage_colors"]
+
+
+def test_the_manifest_carries_the_device_id():
+    assert json.loads(rendered_manifest())["device_id"] == "tm-1abebab24d3db63d"
 
 
 def test_the_manifest_carries_the_coral_model_section():

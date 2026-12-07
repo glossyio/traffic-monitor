@@ -4,6 +4,7 @@ tmsetup writes it (templates/tm-control/manifest.json.j2); tm-control only reads
 newer tmsetup can add fields.
 """
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -65,9 +66,13 @@ class UpdateInfo:
     channel: str = "stable"
 
 
+DEVICE_ID = re.compile(r"tm-[0-9a-f]{16}")
+
+
 class Manifest(BaseModel):
     manifest_version: int
     tm_version: str
+    device_id: str = ""  # the installer's tmsetup_device_id; empty when unknown
     git: GitInfo
     installing_user: str
     codedir: str
@@ -82,6 +87,13 @@ class Manifest(BaseModel):
     revproxy_locations: list[str]
     probes: Probes
     homepage: Homepage
+
+    @field_validator("device_id", mode="before")
+    @classmethod
+    def _usable_device_id(cls, value):
+        """Anything that isn't tm- and 16 hex characters becomes empty, so the control app still starts, the Device
+        page says Unknown, and a serial number can never be shown as the device id."""
+        return value if isinstance(value, str) and DEVICE_ID.fullmatch(value) else ""
 
     @field_validator("update", mode="before")
     @classmethod

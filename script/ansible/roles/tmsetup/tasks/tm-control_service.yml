@@ -76,6 +76,7 @@
     tmsetup_tm_control_manifest:
       manifest_version: 1
       tm_version: '{{ tmsetup_tm_version }}'
+      device_id: '{{ tmsetup_device_id }}'
       git:
         commit: >-
           {{ tmsetup_source_commit

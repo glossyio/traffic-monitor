@@ -7,6 +7,7 @@ The schema of the Traffic Monitor database (`tmdb.sqlite`) lives here as numbere
 | `migrations/NNNN_name.sql` | One schema change per file, applied in order |
 | `schema.sql` | The full current schema, generated from the migrations. Read this to see the data model. |
 | `tmdb_migrate.py` | The runner. Standard library only, Python 3.11+ |
+| `tmdb_device_id.py` | Puts the device ID in place of the Raspberry Pi's serial number in deployment rows that still hold it. Standard library only, Python 3.11+ |
 | `tests/` | pytest suite that runs off-device with synthetic data |
 
 ## Changing the schema
@@ -67,11 +68,12 @@ They use synthetic data only. Never add a copy of a device's database.
 
 ## On the device
 
-`tmsetup.sh -t node-red-tm` copies `tmdb_migrate.py`, `migrations/`, `schema.sql`, and this README to `{{ tmsetup_codedir }}/node-red-tm/schema/` and overwrites them on every run. It also deletes files in `migrations/` that aren't in the repo, such as one left from a test.
+`tmsetup.sh -t node-red-tm` copies `tmdb_migrate.py`, `tmdb_device_id.py`, `migrations/`, `schema.sql`, and this README to `{{ tmsetup_codedir }}/node-red-tm/schema/` and overwrites them on every run. It also deletes files in `migrations/` that aren't in the repo, such as one left from a test.
 
 - `node-red-tm.service` runs the script as `ExecStartPre`, as the code owner, so the tables are current before any flow runs.
 - If a migration fails, it's rolled back, and Node-RED starts anyway on the previous version.
 - The runner is stopped after 25 minutes, before the service's 30-minute start timeout, so Node-RED still starts. An unfinished migration is rolled back, and the next start tries again.
+- After the migrations, `node-red-tm.service` runs `tmdb_device_id.py` the same way, at every start. It reads `TM_RPI_SN` and `TM_DEVICE_ID` from `node-red-tm.env`, changes only `deployment.deviceName`, and logs how many rows it changed. If it fails, Node-RED starts anyway.
 - Node-RED reports the database's `user_version` as `schema_version` at its internal `/tm-internal/status`. tm-control's Status page compares it with the newest migration in the install's `migrations/`: behind is an error that tells the operator to run `sudo journalctl -u node-red-tm | grep tmdb-migrate` (or read the diagnostics), and newer is a warning.
 - Deploying from the Node-RED editor doesn't restart the service, so it doesn't apply migrations. See "Database schema" in `docs/development/dev-environment.md`.
 

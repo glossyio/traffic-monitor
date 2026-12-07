@@ -3816,6 +3816,8 @@ export interface components {
             hostname: string;
             /** Serial */
             serial: string;
+            /** Device Id */
+            device_id: string | null;
             /** Model */
             model: string | null;
             /** Os */
