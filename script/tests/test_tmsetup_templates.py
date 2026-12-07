@@ -77,7 +77,7 @@ def test_node_red_converts_a_bearing_at_its_start_after_the_schema():
     and its config watch would start a deployment. So the start converts config.yml's bearing, before any flow runs,
     as the code owner (who owns config.yml), and a failure never keeps Node-RED down: the flows read a bearing too."""
     starts = migration_starts()
-    assert len(starts) == 5
+    assert len(starts) == 6
     assert all(line.startswith("ExecStartPre=-") for line in starts)
     assert "tmdb_migrate.py" in starts[0]
     assert starts[1] == (
@@ -147,20 +147,41 @@ def test_node_red_renames_the_streets_keys_at_its_start_after_the_cosine_line():
     assert "Node-RED anyway" in comment
 
 
+def test_node_red_moves_a_hand_set_radar_setting_at_its_start_after_the_street_line():
+    """Every start of Node-RED moves a hand-set R>, M>, or speed unit command into the radar's key, after the cosine
+    and street lines (the cosine step reads the list first) and before any flow runs, so a config.yml put back from an
+    older backup is converted too."""
+    unit = node_red_unit()
+    starts = migration_starts()
+    assert starts[4] == (
+        "ExecStartPre=-/usr/sbin/runuser -u tmowner -- /usr/bin/timeout 60 /usr/local/bin/tm-control migrate "
+        "--node-red-radar-settings /opt/traffic-monitor/node-red-tm/config/config.yml"
+    )
+    assert unit.index(starts[3]) < unit.index(starts[4]) < unit.index(starts[5])
+    above = []
+    for line in reversed(unit[:unit.index(starts[4])]):
+        if not line.startswith("#"):
+            break
+        above.append(line)
+    comment = " ".join(above)
+    assert "backup" in comment and "every start" in comment
+    assert "Node-RED anyway" in comment
+
+
 def test_node_red_replaces_the_serial_in_old_rows_at_its_start():
     """Every start of Node-RED puts the device id in place of the serial number in deployment rows written before the
     id existed, after the schema's line and before any flow runs, so a database put back from an older copy is
     converted too. It reads two lines of the env file and prints a count, never a value."""
     unit = node_red_unit()
     starts = migration_starts()
-    assert starts[4] == (
+    assert starts[5] == (
         "ExecStartPre=-/usr/sbin/runuser -u tmowner -- /usr/bin/timeout 30 /usr/bin/python3 "
         "/opt/traffic-monitor/node-red-tm/schema/tmdb_device_id.py --db /opt/traffic-monitor/node-red-tm/db/tmdb.sqlite "
         "--env /opt/traffic-monitor/node-red-tm/node-red-tm.env"
     )
-    assert unit.index(starts[0]) < unit.index(starts[4])
+    assert unit.index(starts[0]) < unit.index(starts[5])
     above = []
-    for line in reversed(unit[:unit.index(starts[4])]):
+    for line in reversed(unit[:unit.index(starts[5])]):
         if not line.startswith("#"):
             break
         above.append(line)

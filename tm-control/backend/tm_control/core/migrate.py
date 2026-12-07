@@ -16,6 +16,7 @@ from ruamel.yaml.scalarstring import DoubleQuotedScalarString, SingleQuotedScala
 from ruamel.yaml.tokens import CommentToken
 
 from tm_control.adapters.yamlfile import ConcurrentEditError, RoundTripFile, back_up, read_text, write_atomic
+from tm_control.core import radar_settings
 from tm_control.core.secrets import FRIGATE_PLUS_API_KEY, PLATE_RECOGNIZER_LICENSE_KEY, PLATE_RECOGNIZER_TOKEN
 from tm_control.core.secrets import THINGSBOARD_ACCESS_TOKEN
 from tm_control.core.secrets import VALUE_RULES, is_valid_value
@@ -1013,6 +1014,118 @@ def _run_node_red_cosine(config_path, dry_run):
         return 0
     for radar, kept, angles in changes:
         _apply_cosine_change(radar, kept, angles)
+    return _save_node_red(document, config_path, steps)
+
+
+# A radar's own settings that the list may no longer send: each key, in the order new keys are written, and how a
+# printed line names its command (never the command itself). The rules are core/radar_settings.py's.
+RADAR_SETTING_COMMANDS = {
+    "speed_unit": "the speed unit command",
+    "speed_min": "the R> command",
+    "magnitude_min": "the M> command",
+}
+_RADAR_SETTING_ANCHORS = ("enabled", *COSINE_KEYS.values())
+
+
+def _radar_settings_change(radar, dotted, config_path):
+    """What to do about the R>, M>, and unit entries in one radar's opt_api_commands_array: (the entries kept, as
+    (index, entry) pairs, {key: value read}) or None when nothing changes. Only an entry the flows refuse as one of
+    the three keys' is taken; the last that reads counts. An R> or M> entry that doesn't read is kept, and the list
+    gets one warning by its key path. A list that doesn't read is left without a word: the cosine step, which runs
+    just before, warns of it."""
+    value = radar.get("opt_api_commands_array")
+    commands = None if _unset(value) else _extra_commands(value)
+    if commands is None:
+        return None
+    kept, values, unreadable = [], {}, False
+    for index, command in enumerate(commands):
+        text, _ = radar_settings.split_ending(command)
+        if radar_settings.refusal(text) not in RADAR_SETTING_COMMANDS:
+            kept.append((index, command))
+            continue
+        key, read = radar_settings.owned_value(command)
+        if read is None:
+            kept.append((index, command))
+            unreadable = True
+        else:
+            values[key] = read
+    if unreadable:
+        _warn_secret(config_path, f"{dotted}.opt_api_commands_array holds an R> or M> command whose number doesn't "
+                                  "read; left as it is. Set speed_min or magnitude_min.")
+    if not values:
+        return None
+    return kept, values
+
+
+def _radar_setting_written(key, value, radar):
+    """Whether the value goes into its key: the key is blank, and the value isn't what a blank means (mph)."""
+    return _unset(radar.get(key)) and not (key == "speed_unit" and value == radar_settings.DEFAULT_UNIT)
+
+
+def _apply_radar_settings_change(radar, kept, values):
+    """Write each value into its blank key, a new key after the last of enabled and the two cosine keys that the
+    radar has, and the list without the entries taken, as a YAML list."""
+    new = []
+    for key in RADAR_SETTING_COMMANDS:
+        if key not in values or not _radar_setting_written(key, values[key], radar):
+            continue
+        value = values[key]
+        if isinstance(value, float) and value.is_integer():
+            value = int(value)  # speed_min: 3, as a person writes it
+        if key in radar:
+            radar[key] = value
+        else:
+            new.append((key, value))
+    if new:
+        anchors = [key for key in radar if key in _RADAR_SETTING_ANCHORS]
+        _move_after(radar, anchors[-1] if anchors else None, new)
+    _yaml_list(radar, "opt_api_commands_array", kept)
+
+
+def _radar_settings_steps(dotted, radar, values):
+    steps = []
+    list_path = f"{dotted}.opt_api_commands_array"
+    for key, command in RADAR_SETTING_COMMANDS.items():
+        if key not in values:
+            continue
+        if _radar_setting_written(key, values[key], radar):
+            steps.append((f"move {command} in {list_path} into {dotted}.{key}",
+                          f"moved {command} in {list_path} into {dotted}.{key}"))
+        else:
+            why = f"which sits beside {dotted}.{key}" if not _unset(radar.get(key)) else "which adds nothing"
+            steps.append((f"remove {command} from {list_path}, {why}", f"removed {command} from {list_path}, {why}"))
+    return steps
+
+
+def run_node_red_radar_settings(config_path, dry_run=False):
+    """Node-RED's start, before any flow runs, after the cosine step: move a hand-set R>n, M>n, or speed unit command
+    out of each radar's opt_api_commands_array into its blank speed_min, magnitude_min, or speed_unit, and write the
+    list back without it as a YAML list. An entry beside a key that is set is removed, as is US beside a blank
+    speed_unit; an R> or M> entry that doesn't read is left, with a warning by key path. A list it doesn't change
+    keeps its form. Return a process exit code. It needs no secrets, so the code owner can run it. Nothing printed
+    holds a value or a command."""
+    return _unexpected(config_path, _run_node_red_radar_settings, Path(config_path), dry_run)
+
+
+def _run_node_red_radar_settings(config_path, dry_run):
+    document = _load_node_red(config_path)
+    if document is None:
+        return 1
+    steps, changes = [], []  # steps: (what a dry run would do, what was done)
+    for name, radar in _radars(document.data):
+        dotted = f"sensors.radars.{name}"
+        change = _radar_settings_change(radar, dotted, config_path)
+        if change is not None:
+            steps.extend(_radar_settings_steps(dotted, radar, change[1]))
+            changes.append((radar, *change))
+    if not steps:
+        print(f"{PREFIX} {config_path}: up to date")
+        return 0
+    if dry_run:
+        print(f"{PREFIX} {config_path}: would " + ", ".join(would for would, _ in steps))
+        return 0
+    for radar, kept, values in changes:
+        _apply_radar_settings_change(radar, kept, values)
     return _save_node_red(document, config_path, steps)
 
 
