@@ -10,7 +10,7 @@ The Traffic Monitor is a data collection tool. Everything it collects is process
 
 | Where | What | How long |
 |---|---|---|
-| `/opt/traffic-monitor/node-red-tm/db/tmdb.sqlite` | The database: [events](events-payload.md), [radar readings](radar-payload.md), [air quality readings](air-quality-aq-payload.md), the device's deployment history, the [watch log](watch-log.md) of whether each camera and radar was working, the [setup history](setup-history.md) of which model, versions, and camera settings were in force, and operator comments | Until you delete it |
+| `/opt/traffic-monitor/node-red-tm/db/tmdb.sqlite` | The database: [events](events-payload.md), [radar readings](radar-payload.md), [air quality readings](air-quality-aq-payload.md), the device's deployment history, the [watch log](watch-log.md) of whether each camera and radar was working, and the [setup history](setup-history.md) of which model, versions, and camera settings were in force | Until you delete it |
 | `/opt/traffic-monitor/frigate/storage/` | Frigate's cropped snapshots of each detection, and recordings of alerts and detections | About an hour, by default |
 | Your ThingsBoard server | A copy of the data above, plus system metrics | If you turn on the [ThingsBoard upload](integrations.md#thingsboard) |
 
@@ -30,7 +30,7 @@ The database stops being de-identified if you:
 
 * Install the [Plate Recognizer](../add-ons/plate-recognizer.md) add-on. Plate numbers go into the `plate_recognizer` table. Don't share a database from a device that has ever had the add-on on.
 * Keep a database that an earlier version of the Traffic Monitor recorded while Frigate's face recognition or license plate recognition was on. The `sub_label` column keeps only delivery companies' logos, so a recognized person's or a known plate's name isn't saved, but rows recorded earlier can still hold one.
-* Write identifying details into operator comments.
+* Keep a copy of the database from a version before 0.8.0, when the Data export page had a comment form. The copy's `comments` table holds whatever was typed there. The update removes the table from the device's database; a download made before the update, and the copy the update leaves in `db/backup/`, still have it.
 * Name a zone in Frigate after a street, a house number, or a person. Zone names are saved with every event; see [Zone names are saved with your data](../use/cameras.md#zone-names-are-saved-with-your-data).
 * Keep the copy of the database that an upgrade leaves in `db/backup/`. It can hold the exact coordinates from before they were rounded (see [deployment](#deployment)), so don't share it.
 
@@ -58,10 +58,9 @@ Tables for sensors the device doesn't have stay empty.
 | `setup_camera` | Each camera's detect size, zones, masks, and filters, and when they were in force. See [Setup history](setup-history.md). | Only text a person chose: a zone's key and the key of a profile |
 | `setup_radar` | What each radar answered about its model, firmware, and settings, such as the cosine angles it corrects by, and when. See [Setup history](setup-history.md#setup_radar). | No |
 | `events_with_setup` (a view) | Every column of `events`, with the setup in force when the event started. See [Setup history](setup-history.md). | The same as `events` and the setup tables above |
-| `comments` | Notes typed on the [Data export](../ui/database.md) page | Possibly, if the operator types names |
 | `plate_recognizer` | Plate reads from the [Plate Recognizer](../add-ons/plate-recognizer.md) add-on | Yes |
 
-The [radar](radar-payload.md) tables are described on their own page. The two tables below have no other page.
+The [radar](radar-payload.md) tables are described on their own page. The `deployment` table below has no other page.
 
 ### deployment
 
@@ -130,21 +129,6 @@ Two limits:
     ```
 
     prints `1abebab24d3db63d`, so the ID is `tm-1abebab24d3db63d`. You can tell the two apart by look: an ID starts with `tm-`, and a serial number doesn't.
-
-### comments
-
-Free-text notes an operator adds on the [Data export](../ui/database.md) page, for example "threshold lowered to 0.4" or "road work on the north side", so that whoever analyzes the data later knows what changed and when.
-
-| Column | Type | Meaning |
-|---|---|---|
-| `id` | TEXT, primary key | |
-| `effectiveDateTime` | TIMESTAMP | When the note starts to apply, in milliseconds since 1970-01-01 UTC |
-| `expirationDateTime` | TIMESTAMP | When it stops applying, the same way; empty if open-ended |
-| `entryDateTime` | TIMESTAMP | When it was written, the same way |
-| `comment` | TEXT | The note |
-| `commenter_name` | TEXT | Who wrote it |
-
-A comment saved before version 0.8.0 holds only its dates, each as midnight UTC, whatever time was typed with it.
 
 ### The location in a database copy
 

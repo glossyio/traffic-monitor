@@ -1,32 +1,15 @@
 ---
-description: The Data export dashboard: download the database or a JSON export, and add comments for whoever analyzes the data.
+description: The Data export dashboard: download the database or a JSON export.
 ---
 
 # Data export
 
-Open `http://<device>/dashboard/database`, or **Database** in the dashboard's sidebar. This page gets data off the device and lets you leave notes in it. Both downloads need the device's administrator login; a [viewer](../use/control-app.md#administrators-and-viewers) can open the page but not download.
+Open `http://<device>/dashboard/database`, or **Database** in the dashboard's sidebar. This page gets data off the device. Both downloads need the device's administrator login; a [viewer](../use/control-app.md#administrators-and-viewers) can open the page but not download.
 
 <figure markdown="span">
-  ![Data export dashboard with a comment form, a database download button, and JSON export choices](../assets/images/tm-dash-2026-03-database.png)
+  ![Data export dashboard with a database download button and JSON export choices](../assets/images/tm-dash-2026-03-database.png)
   <figcaption>The Data export page</figcaption>
 </figure>
-
-## Comments
-
-A comment is a timestamped note stored in the `comments` table, for whoever analyzes the data later: a settings change, road work, an event in the area. Give it the text and your name; only the name is required. The dates and times say when the note applies, in the [device's time zone](../use/device-health.md):
-
-| You fill in | The comment applies |
-|---|---|
-| An effective date and time | from that moment |
-| An effective date only | from the start of that day |
-| An effective time only | from that time today |
-| Neither | from the moment you save it |
-| An expiration date and time | until that moment |
-| An expiration date only | through the end of that day |
-| An expiration time only | until that time on the effective date |
-| Neither | with no end |
-
-[Data and privacy](../data-and-payloads/data-overview.md#comments) lists the columns.
 
 ## Download the database
 
