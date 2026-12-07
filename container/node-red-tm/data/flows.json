@@ -8344,7 +8344,7 @@
         "z": "f7932be9acc7391c",
         "g": "b334a2375eb8cb42",
         "name": "format event telemetry",
-        "func": "// format the payload with a timestamp\nlet values = {\n    ...msg.payload,\n}\n//ts in milliseconds\nmsg.payload = {\n    ts: values.frame_time * 1000,\n    values: {\n        event: values\n    }\n}\n\nreturn msg;",
+        "func": "// Saved and never uploaded: where the object was in the camera's picture. The upload gate would leave these out\n// too, with a warning; they are left out here so that warning stays for a field nobody decided about.\nconst KEPT_ON_THE_UNIT = [\"path_data\", \"box\", \"best_box\"];\n\n// format the payload with a timestamp\nlet values = Object.fromEntries(Object.entries(msg.payload).filter(([key]) => !KEPT_ON_THE_UNIT.includes(key)));\n//ts in milliseconds\nmsg.payload = {\n    ts: values.frame_time * 1000,\n    values: {\n        event: values\n    }\n}\n\nreturn msg;",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,

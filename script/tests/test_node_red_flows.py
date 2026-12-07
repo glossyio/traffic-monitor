@@ -6677,7 +6677,8 @@ DEPLOYMENT_COLUMNS = ["id", "entryStartDateTime", "entryEndDateTime", "lat", "lo
 AIM = {"road_angle_deg": 20.0, "lane_distance_m": 2.5, "lane_width_m": 3.5, "lanes_inbound": 1, "lanes_outbound": 1,
        "turn_lane": 1, "inbound_side": "near", "intersection": 1}
 MOUNTING = {"heading_deg": 40, "pitch_deg": 15.0, "height_m": 3.66, "view_distance_m": 13.66, "mount": "pole"}
-KEPT_ON_THE_UNIT = set()  # event fields that are saved and never uploaded; adding one is a decision
+# event fields that are saved and never uploaded; adding one is a decision
+KEPT_ON_THE_UNIT = {"path_data", "box", "best_box"}
 LISTS_WARNING = "ThingsBoard upload: the lists of what is shared didn't load, so nothing is sent."
 
 
@@ -7708,6 +7709,51 @@ def test_upload_lists_file():
     assert all(len(names) == len(set(names)) for names in lists.values())
     # one name per line, so two changes that each add a field merge without touching the same line
     assert all(line.count('"') <= 2 for line in UPLOAD_LISTS.read_text().splitlines())
+
+
+EVENT_TELEMETRY = "4bec488857c0553f"  # thingsboard: format event telemetry
+POSITIONS = {"path_data": [[[0.25, 0.5], 1761800000.1], [[0.75, 0.55], 1761800003.9]],
+             "box": [0.75, 0.5, 0.25, 0.25], "best_box": [0.25, 0.25, 0.25, 0.25]}
+DWELL = {"stationary_time": 2.5, "stops": 1, "zone_times": {"zone_near": {"time": 1.2, "stationary": 0}}}
+
+
+def kept_on_the_unit_in(node):
+    [names] = re.findall(r"const KEPT_ON_THE_UNIT = (\[[^\]]*\]);", node["func"])
+    return set(json.loads(names))
+
+
+def test_positions_are_the_event_fields_kept_on_the_unit():
+    assert {"path_data", "box", "best_box"} <= KEPT_ON_THE_UNIT
+    assert not KEPT_ON_THE_UNIT & set(upload_lists()["event"])
+    assert {"stationary_time", "stops", "zone_times"} <= set(upload_lists()["event"])
+    assert kept_on_the_unit_in(node_by_id(EVENT_TELEMETRY)) == KEPT_ON_THE_UNIT
+
+
+@needs_node
+def test_the_event_is_sent_without_its_positions():
+    event = {**GATE_TELEMETRY["event"], **POSITIONS, **DWELL}
+    [step] = run_functions([(node_by_id(EVENT_TELEMETRY), {"payload": event})])["results"]
+    sent = step["result"]["payload"]
+    assert sent["ts"] == event["frame_time"] * 1000
+    assert sent["values"]["event"] == {**GATE_TELEMETRY["event"], **DWELL}
+    out, logged = gate({"type": "telemetry", "payload": sent})
+    assert out["payload"]["values"]["event"] == {**GATE_TELEMETRY["event"], **DWELL} and logged == []
+
+
+@needs_node
+def test_gate_keeps_an_events_positions_on_the_unit():
+    event = {**GATE_TELEMETRY["event"], **POSITIONS, **DWELL}
+    out, logged = gate({"type": "telemetry", "payload": {"ts": TS, "values": {"event": event}}})
+    assert out["payload"]["values"]["event"] == {**GATE_TELEMETRY["event"], **DWELL}
+    assert sorted(warnings_of(logged)) == sorted(
+        f"ThingsBoard upload: left out event.{name}, which isn't on the list of what is shared."
+        for name in POSITIONS)
+    assert "0.25" not in json.dumps(logged)
+
+
+def test_an_events_positions_are_still_saved():
+    """The upload's list is not the table's: the three stay columns of events, and the insert still writes them."""
+    assert {"path_data", "box", "best_box"} <= set(EVENT_COLUMNS)
 
 
 def test_the_lists_readme_names_every_list():
