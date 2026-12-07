@@ -257,7 +257,7 @@ def link(app_state, admin: User, address: str, body: DownloadIn) -> tuple[str, s
         except NodeRedError as error:
             text = NODERED_MESSAGES.get(error.code, "Node-RED answered an error.")
             raise ApiError(502, "nodered_error", f"The download wasn't started. {text}") from None
-        if name is not None and took is not True:
+        if name is not None and not took.pictures:
             raise ApiError(
                 502,
                 "nodered_old",

@@ -567,10 +567,10 @@ REQUEST = {"location": "approximate", "rounded_rows": True, "places": [PLACE]}
 def test_the_fake_keeps_a_copys_request_under_its_ticket(fake):
     assert fake.copies == {}
     request = copy.deepcopy(REQUEST)
-    assert fake.keep_copy(TICKET, request) is False  # no pictures were asked for, none taken
-    assert fake.copies == {TICKET: {**REQUEST, "pictures": None}}
+    assert fake.keep_copy(TICKET, request).pictures is False  # no pictures were asked for, none taken
+    assert fake.copies == {TICKET: {**REQUEST, "pictures": None, "map": None}}
     request["places"][0]["lat"] = 1.0  # what the caller holds is not what the fake keeps
-    assert fake.copies[TICKET] == {**REQUEST, "pictures": None}
+    assert fake.copies[TICKET] == {**REQUEST, "pictures": None, "map": None}
 
 
 @pytest.mark.parametrize("ticket, request_", [
@@ -596,9 +596,9 @@ NAME = "0123456789abcdef0123456789abcdef"
 
 
 def test_the_fake_takes_the_pictures_and_says_so(fake):
-    assert fake.keep_copy(TICKET, {**REQUEST, "pictures": NAME}) is True
+    assert fake.keep_copy(TICKET, {**REQUEST, "pictures": NAME}).pictures is True
     assert fake.copies[TICKET]["pictures"] == NAME
-    assert fake.keep_copy("f" * 32, REQUEST) is False
+    assert fake.keep_copy("f" * 32, REQUEST).pictures is False
     assert fake.copies["f" * 32]["pictures"] is None
 
 
@@ -613,8 +613,45 @@ def test_the_fake_refuses_pictures_that_are_not_a_name(fake, pictures):
 
 def test_older_flows_in_the_fake_ignore_the_pictures_and_take_none(fake):
     fake.old_flows = True
-    assert fake.keep_copy(TICKET, {**REQUEST, "pictures": NAME}) is False
+    assert fake.keep_copy(TICKET, {**REQUEST, "pictures": NAME}).pictures is False
     assert fake.copies[TICKET]["pictures"] is None
+
+
+MAP_PART = {
+    "consent": {"target": "maintainer", "location": "approximate", "public_map": True, "notice_version": "2026-12"},
+    "places": [{**PLACE, "mode": "area"}],
+}
+
+
+def test_the_fake_keeps_the_map_part_and_says_so(fake):
+    taken = fake.keep_copy(TICKET, {**REQUEST, "map": MAP_PART})
+    assert (taken.pictures, taken.map) == (False, True)
+    assert fake.copies[TICKET]["map"] == MAP_PART
+    both = fake.keep_copy("f" * 32, {**REQUEST, "pictures": NAME, "map": MAP_PART})
+    assert (both.pictures, both.map) == (True, True)
+    assert fake.keep_copy("e" * 32, REQUEST).map is False
+    assert fake.copies["e" * 32]["map"] is None
+
+
+def test_the_fake_refuses_a_map_part_the_flows_refuse(fake):
+    other_location = {**MAP_PART, "consent": {**MAP_PART["consent"], "location": "exact"}}
+    with pytest.raises(NodeRedError) as raised:
+        fake.keep_copy(TICKET, {**REQUEST, "map": other_location})
+    assert (raised.value.code, raised.value.status) == ("bad_request", 400)
+    assert fake.copies == {}
+    assert str(raised.value) == "bad_request"
+
+
+def test_flows_before_the_map_part_ignore_it(fake):
+    fake.flows_before_map = True
+    taken = fake.keep_copy(TICKET, {**REQUEST, "pictures": NAME, "map": MAP_PART})
+    assert (taken.pictures, taken.map) == (True, False)
+    assert fake.copies[TICKET]["map"] is None
+    fake.flows_before_map = False
+    fake.old_flows = True
+    taken = fake.keep_copy(TICKET, {**REQUEST, "pictures": NAME, "map": MAP_PART})
+    assert (taken.pictures, taken.map) == (False, False)
+    assert fake.copies[TICKET]["pictures"] is None and fake.copies[TICKET]["map"] is None
 
 
 def test_the_fake_accepts_a_whole_number_sent_as_a_float(fake):

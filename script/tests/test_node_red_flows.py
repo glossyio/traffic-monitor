@@ -3391,6 +3391,68 @@ PICTURE_CASES = [
     ({**EXACT_BODY, "pictures": None}, "pictures"),
 ]
 
+# The request's optional map: the public map's choices, for a copy with a location. The consent says which kind of
+# server the choice is for (never a host), the copy's own location, whether the map is on, and the notice's version;
+# the places are the areas (or street blocks) the control app worked out. Node-RED checks the shape only.
+MAP_CONSENT = {"target": "maintainer", "location": "exact", "public_map": True, "notice_version": "2026-12"}
+MAP_PLACE = {**AREA_PLACE, "mode": "area"}
+MAP_PART = {"consent": MAP_CONSENT, "places": [MAP_PLACE]}
+
+
+def mapped(body=EXACT_BODY, places=(MAP_PLACE,), **consent):
+    """body with a map part: MAP_CONSENT at the body's own location, changed by consent, and these places."""
+    return {**body, "map": {"consent": {**MAP_CONSENT, "location": body["location"], **consent},
+                            "places": list(places)}}
+
+
+def map_places(count):
+    return [{"survey_id": f"{n:08x}-si", "mode": "area", "lat": 45.0, "lon": -122.0, "radius_m": 680}
+            for n in range(count)]
+
+
+COPY_MAP_CASES = [
+    ({**EXACT_BODY, "map": MAP_PART}, None),
+    (mapped(places=[{**MAP_PLACE, "mode": "block"}]), None),
+    (mapped(notice_version=None), None),
+    (mapped(notice_version="own-server"), None),
+    (mapped(notice_version="pre-consent"), None),
+    (mapped(target="own"), None),
+    (mapped(APPROXIMATE_BODY), None),
+    (mapped(public_map=False, places=[]), None),
+    (mapped(places=map_places(200)), None),
+    (mapped(NONE_BODY, places=[]), "map"),
+    ({**EXACT_BODY, "map": None}, "map"),
+    ({**EXACT_BODY, "map": [MAP_CONSENT, [MAP_PLACE]]}, "map"),
+    ({**EXACT_BODY, "map": "maintainer"}, "map"),
+    ({**EXACT_BODY, "map": {"places": [MAP_PLACE]}}, "map"),
+    ({**EXACT_BODY, "map": {"consent": MAP_CONSENT}}, "map"),
+    (mapped(target="tb.example.invalid"), "map"),
+    (mapped(target="own:tb.example.invalid"), "map"),
+    (mapped(target=None), "map"),
+    (mapped(location="approximate"), "map"),
+    (mapped(APPROXIMATE_BODY, location="exact"), "map"),
+    (mapped(public_map=1), "map"),
+    (mapped(public_map="true"), "map"),
+    (mapped(public_map=None), "map"),
+    (mapped(notice_version=""), "map"),
+    (mapped(notice_version="v" * 33), "map"),
+    (mapped(notice_version="2026 12"), "map"),
+    (mapped(notice_version=7), "map"),
+    (mapped(public_map=False), "map"),
+    (mapped(places=map_places(201)), "map"),
+    (mapped(places=[MAP_PLACE, {**MAP_PLACE, "mode": "block"}]), "map"),
+    (mapped(places=[{**MAP_PLACE, "survey_id": "3F9A1C2E-si"}]), "map"),
+    (mapped(places=[{**MAP_PLACE, "mode": "exact"}]), "map"),
+    (mapped(places=[{**MAP_PLACE, "lat": "45.0"}]), "map"),
+    (mapped(places=[{**MAP_PLACE, "lat": None}]), "map"),
+    (mapped(places=[{**MAP_PLACE, "lat": 91}]), "map"),
+    (mapped(places=[{**MAP_PLACE, "lon": 181}]), "map"),
+    (mapped(places=[{**MAP_PLACE, "radius_m": 0}]), "map"),
+    (mapped(places=[{**MAP_PLACE, "radius_m": 5001}]), "map"),
+    (mapped(places=[{**MAP_PLACE, "radius_m": 340.5}]), "map"),
+    (mapped(places=[{**MAP_PLACE, "radius_m": "340"}]), "map"),
+]
+
 
 @needs_node
 @pytest.mark.parametrize("body, detail", COPY_CASES + PICTURE_CASES)
@@ -3400,7 +3462,7 @@ def test_copy_request_is_validated(body, detail):
     assert step["logged"] == []
     if detail is None:
         assert refused is None
-        assert passed["databaseCopy"] == {**body, "pictures": body.get("pictures")}
+        assert passed["databaseCopy"] == {**body, "pictures": body.get("pictures"), "map": None}
         assert "payload" not in passed
         return
     assert passed is None
@@ -3454,13 +3516,46 @@ def test_copy_request_accepts_the_largest_list_and_refuses_one_more(body):
 
 @needs_node
 def test_copy_request_keeps_only_its_keys_per_place():
-    """An approximate place keeps four keys, an exact one three; the request keeps its own five (pictures is null when left out)."""
+    """An approximate place keeps four keys, an exact one three; the request keeps its own six (pictures and map are
+    null when left out)."""
     approximate = {**APPROXIMATE_BODY, "size": 4, "places": [{**AREA_PLACE, "description": "x"}]}
     exact = {**EXACT_BODY, "places": [{**PLACE, "radius_m": 340, "description": "x"}]}
     [first, second] = run_functions([(copy_validator(), copy_msg(approximate)),
                                      (copy_validator(), copy_msg(exact))])["results"]
-    assert first["result"][0]["databaseCopy"] == {**APPROXIMATE_BODY, "pictures": None}
-    assert second["result"][0]["databaseCopy"] == {**EXACT_BODY, "pictures": None}
+    assert first["result"][0]["databaseCopy"] == {**APPROXIMATE_BODY, "pictures": None, "map": None}
+    assert second["result"][0]["databaseCopy"] == {**EXACT_BODY, "pictures": None, "map": None}
+
+
+@needs_node
+@pytest.mark.parametrize("body, detail", COPY_MAP_CASES)
+def test_copy_validator_takes_or_refuses_the_map_part(body, detail):
+    [step] = run_functions([(copy_validator(), copy_msg(body))])["results"]
+    passed, refused = step["result"]
+    assert step["logged"] == []
+    if detail is None:
+        assert refused is None
+        assert passed["databaseCopy"]["map"] == body["map"]
+        assert passed["databaseCopy"]["places"] == body["places"]
+        assert "payload" not in passed
+        return
+    assert passed is None
+    assert refused["statusCode"] == 400 and refused["payload"] == bad_request(detail)
+    for value in ("45.52252", "122.6912", "45.5225", "122.6925", "tb.example.invalid", "2026-12"):
+        assert value not in json.dumps(refused)
+
+
+@needs_node
+def test_copy_validator_keeps_only_the_map_parts_keys():
+    body = {**EXACT_BODY, "map": {"consent": {**MAP_CONSENT, "host": "tb.example.invalid"},
+                                  "places": [{**MAP_PLACE, "name": "x", "size": 4}], "live": True}}
+    [step] = run_functions([(copy_validator(), copy_msg(body))])["results"]
+    assert step["result"][0]["databaseCopy"]["map"] == MAP_PART
+
+
+@needs_node
+def test_a_request_without_a_map_part_has_none():
+    [step] = run_functions([(copy_validator(), copy_msg(EXACT_BODY))])["results"]
+    assert step["result"][0]["databaseCopy"]["map"] is None
 
 
 DEVICE_FACTS = ["tm_version", "tm_commit", "frigate_version", "unit_system", "detector", "model_id", "model_file",
@@ -5737,12 +5832,14 @@ def handed_over(ticket=TICKET, body=EXACT_BODY):
 NO_KEY = object()
 
 
-def held_request(body=EXACT_BODY, expires=None, pictures=NO_KEY):
+def held_request(body=EXACT_BODY, expires=None, pictures=NO_KEY, map=NO_KEY):
     """A request as the keeper holds it in database_copies, under its ticket. A request kept by older flows has no
-    pictures key; one kept now has the folder's name or null."""
+    pictures key and no map key; one kept now has the folder's name or null, and the map part or null."""
     entry = {key: body[key] for key in ("location", "rounded_rows", "places")}
     if pictures is not NO_KEY:
         entry["pictures"] = pictures
+    if map is not NO_KEY:
+        entry["map"] = map
     return {**entry, "expires": time.time() * 1000 + 60000 if expires is None else expires}
 
 
@@ -5753,8 +5850,8 @@ def test_keep_stores_the_request_for_ten_minutes_and_answers_204(body):
     result = run_functions([(keep_node(), handed_over(body=body))])
     [step] = result["results"]
     kept = result["global"]["database_copies"][TICKET]
-    assert set(kept) == {"location", "rounded_rows", "places", "pictures", "expires"}
-    assert kept["pictures"] is None
+    assert set(kept) == {"location", "rounded_rows", "places", "pictures", "map", "expires"}
+    assert kept["pictures"] is None and kept["map"] is None
     assert (kept["location"], kept["rounded_rows"], kept["places"]) == (
         body["location"], body["rounded_rows"], body["places"])
     assert 595000 <= kept["expires"] - before <= 605000
@@ -5780,6 +5877,26 @@ def test_keep_answers_that_it_took_the_pictures():
         assert "databaseCopy" not in step["result"] and step["logged"] == []
     kept = run["global"]["database_copies"]
     assert kept[TICKET]["pictures"] == NAME and kept[other]["pictures"] is None
+
+
+@needs_node
+@pytest.mark.parametrize("pictures, map_part, status, answer", [
+    (False, False, 204, ""),
+    (True, False, 200, {"pictures": True}),
+    (False, True, 200, {"map": True}),
+    (True, True, 200, {"pictures": True, "map": True}),
+], ids=["neither", "pictures", "map", "both"])
+def test_keep_answers_which_parts_it_took(pictures, map_part, status, answer):
+    """The answer names each optional part these flows took, so a control app can tell them from flows that predate
+    a key (they ignore it and leave it out of the answer)."""
+    body = {**EXACT_BODY, "pictures": NAME if pictures else None, "map": MAP_PART if map_part else None}
+    run = run_functions([(keep_node(), handed_over(body=body))])
+    [step] = run["results"]
+    assert step["result"]["statusCode"] == status and step["result"]["payload"] == answer
+    assert "databaseCopy" not in step["result"] and step["logged"] == []
+    kept = run["global"]["database_copies"][TICKET]
+    assert kept["map"] == (MAP_PART if map_part else None)
+    assert kept["pictures"] == (NAME if pictures else None)
 
 
 @needs_node
@@ -10037,14 +10154,14 @@ COPY_ZONE = "America/Los_Angeles"
 
 
 def request(body):
-    """The request a copy claims: a body without its ticket."""
-    return {key: body[key] for key in ("location", "rounded_rows", "places")}
+    """The request a copy claims: a body without its ticket or pictures, and its map part (null when left out)."""
+    return {**{key: body[key] for key in ("location", "rounded_rows", "places")}, "map": body.get("map")}
 
 
 EXACT_REQUEST = request(EXACT_BODY)
 APPROXIMATE_REQUEST = request(APPROXIMATE_BODY)
 NONE_REQUEST = request(NONE_BODY)
-WIDE_REQUEST = {"location": "approximate", "rounded_rows": False, "places": [WIDE_PLACE]}
+WIDE_REQUEST = {"location": "approximate", "rounded_rows": False, "places": [WIDE_PLACE], "map": None}
 REQUESTS = {"none": NONE_REQUEST, "approximate": APPROXIMATE_REQUEST, "exact": EXACT_REQUEST,
             "approximate-32": WIDE_REQUEST}
 EMPTIED = ["none", "approximate-32"]
@@ -10487,6 +10604,21 @@ def test_validate_claims_the_request_for_each_kind(kind, name):
 
 
 @needs_node
+@pytest.mark.parametrize("held", [MAP_PART, None, NO_KEY], ids=["map-part", "null", "key-left-out"])
+def test_validate_claims_the_map_part_with_the_request(held):
+    """The map part goes with the claimed request to "write locations into the copy"; a request kept without one, or
+    by older flows (no key), claims null."""
+    result = claim(held_request(EXACT_BODY, map=held))
+    [step] = result["results"]
+    msg = step["result"]
+    assert "statusCode" not in msg and step["logged"] == []
+    assert result["flow"]["copyRequests"] == {msg["snapshot"]: {**EXACT_REQUEST,
+                                                                "map": MAP_PART if held is MAP_PART else None}}
+    # the map part is never put on msg (a snapshot's folder name holds the date, so the notice version isn't looked for)
+    assert "45.52" not in json.dumps(msg) and "maintainer" not in json.dumps(msg)
+
+
+@needs_node
 def test_a_ticket_serves_a_second_request_in_its_time():
     result = claim(held_request(), steps=2)
     first, second = (step["result"]["snapshot"] for step in result["results"])
@@ -10848,16 +10980,19 @@ def test_the_preview_shows_what_the_writer_writes(tmp_path, location, size, held
     assert held_now.more_places == 0
 
 
-@pytest.mark.parametrize("body, detail", [case for case in COPY_CASES + PICTURE_CASES if isinstance(case[0], dict)])
+@pytest.mark.parametrize("body, detail", [case for case in COPY_CASES + PICTURE_CASES + COPY_MAP_CASES
+                                          if isinstance(case[0], dict)])
 def test_the_fake_refuses_what_the_validator_refuses(body, detail):
     """FakeNodeRed.keep_copy takes the ticket and the rest of the body, and answers as the validator does: 400 for
-    every refused body, nothing kept; the accepted ones are kept, and the answer says whether pictures were taken."""
+    every refused body, nothing kept; the accepted ones are kept, and the answer says whether pictures and a map part
+    were taken."""
     fake = FakeNodeRed("/nonexistent/config.yml")
     request = {key: value for key, value in body.items() if key != "ticket"}
     if detail is None:
-        assert fake.keep_copy(body["ticket"], request) is ("pictures" in body)
+        assert fake.keep_copy(body["ticket"], request) == (("pictures" in body), ("map" in body))
         assert list(fake.copies) == [body["ticket"]]
         assert fake.copies[body["ticket"]]["pictures"] == body.get("pictures")
+        assert fake.copies[body["ticket"]]["map"] == body.get("map")
         return
     with pytest.raises(NodeRedError) as raised:
         fake.keep_copy(body.get("ticket"), request)

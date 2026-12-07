@@ -275,7 +275,7 @@ def test_download_posts_the_request_and_answers_a_link(admin, body, detail):
     ticket = found.group(1)
     assert list(admin.app.state.nodered.copies) == [ticket]
     assert request_kept(admin, ticket) == {
-        **copy_request(located(admin), body["location"], body.get("size", 8)), "pictures": None}
+        **copy_request(located(admin), body["location"], body.get("size", 8)), "pictures": None, "map": None}
     assert len(admin.app.state.download_grants) == grants + 1
     assert audit_rows(admin) == [*rows, ("sharing.download", detail)]
 
@@ -305,7 +305,7 @@ def test_an_approximate_copy_with_no_located_place_is_the_database_as_it_is(admi
     assert r.status_code == 200, r.text
     ticket = LINK.match(r.json()["url"]).group(1)
     assert request_kept(admin, ticket) == {
-        "location": "approximate", "rounded_rows": True, "places": [], "pictures": None}
+        "location": "approximate", "rounded_rows": True, "places": [], "pictures": None, "map": None}
     assert ("sharing.download", "approximate size=8 places=0") in audit_rows(admin)
 
 
