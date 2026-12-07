@@ -51,7 +51,7 @@ from tm_control.modules.location.config import ConfigError, PublicPlace, Upload
 from tm_control.modules.location.places import MapDisplay, Places, Survey
 from tm_control.modules.location.router import NODERED_MESSAGES, MapKind, require_map_choice
 from tm_control.modules.secrets.router import SecretState, secret_state
-from tm_control.modules.sharing import default, download, follow, public_map, sent
+from tm_control.modules.sharing import default, download, follow, in_force, public_map, sent
 from tm_control.modules.sharing.consents import (
     DATABASE_LEVEL,
     LEGACY_EXACT,
@@ -295,7 +295,7 @@ def _state(app_state, user: User, report: dict | None) -> SharingState:
     admin = user.role == "admin"
     place = config.deployment()  # the place in use, as Node-RED reads it
     notice_version = app_state.notice.version
-    on = target is not None and upload.enabled and public_map.on(consents, target)
+    on = in_force.read(consents, upload, maintainer_host).map_on
     map_places, map_place = _map_facts(app_state, target, level, on, admin)
     return SharingState(
         enabled=upload.enabled,
