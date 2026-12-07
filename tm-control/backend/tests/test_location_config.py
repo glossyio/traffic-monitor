@@ -12,6 +12,7 @@ from tm_control.modules.location.config import (
     NodeRedConfig,
     PlaceArea,
     PublicPlace,
+    RadarKeys,
     SharingBlock,
     Upload,
     read_deployment,
@@ -1619,3 +1620,238 @@ def test_a_mounting_save_keeps_the_blank_line_after_a_radars_block_list(path):
     assert "                pitch_deg: 5.0\n\n        TM_RADAR_SERIAL_PORT_01:" in text
     assert read_config(path).data["sensors"]["radars"]["TM_RADAR_SERIAL_PORT_00"]["opt_api_commands_array"] == [
         "OL", "R>5"]
+
+
+R0, R1 = "TM_RADAR_SERIAL_PORT_00", "TM_RADAR_SERIAL_PORT_01"
+
+
+def radar_file(*lines, second="        TM_RADAR_SERIAL_PORT_01:\n            enabled: false\n"):
+    """A file whose first radar has the given lines (each already indented 12) and a second one after a blank line."""
+    return ("sensors:\n    radars:\n        TM_RADAR_SERIAL_PORT_00:\n"
+            + "".join(f"            {line}\n" for line in lines) + "\n" + second)
+
+
+def keys_of(path, name=R0):
+    return NodeRedConfig(path).radar_settings()[name]
+
+
+def test_radar_settings_reads_each_form_of_the_list(path):
+    for value, commands, readable in [
+        ("opt_api_commands_array:\n                - OL\n                - \"R>5\\n\"", ["OL", "R>5"], True),
+        ("opt_api_commands_array: '[\"OL\", \"R>5\\n\"]'", ["OL", "R>5"], True),
+        ("opt_api_commands_array: []", [], True),
+        ("opt_api_commands_array: '[]'", [], True),
+        ("opt_api_commands_array:", [], True),
+        ("opt_api_commands_array: ''", [], True),
+        ("", [], True),
+        ("opt_api_commands_array:\n                - OL\n                - 5", [], False),
+        ("opt_api_commands_array: '[\"OL\", 5]'", [], False),
+        ("opt_api_commands_array: 'OL'", [], False),
+        ("opt_api_commands_array: '   '", [], False),
+        ("opt_api_commands_array: 7", [], False),
+    ]:
+        path.write_text(radar_file("enabled: true", value) if value else radar_file("enabled: true"))
+        keys = keys_of(path)
+        assert (keys.extra_commands, keys.commands_readable) == (commands, readable), value
+
+
+def test_radar_settings_sets_each_entrys_own_ending_aside(path):
+    path.write_text(radar_file("opt_api_commands_array: '[\"OL\\r\\n\", \"R>5\\n\", \"x\\r\"]'"))
+    assert keys_of(path).extra_commands == ["OL", "R>5", "x"]
+
+
+def test_radar_settings_reads_the_three_values_as_the_flows_do(path):
+    path.write_text(radar_file("enabled: true", "speed_unit: kmph", "speed_min: 7", "magnitude_min: 30.0"))
+    assert keys_of(path) == RadarKeys(True, "kmph", 7.0, 30, [], True)
+    path.write_text(radar_file("enabled: yes please", "speed_unit: furlongs", "speed_min: -1", "magnitude_min: 2.5"))
+    assert keys_of(path) == RadarKeys(False, "mph", None, None, [], True)  # bad is as blank
+    path.write_text(radar_file("speed_unit:", "speed_min: ''", "magnitude_min: abc"))
+    assert keys_of(path) == RadarKeys(False, "mph", None, None, [], True)
+    path.write_text(radar_file("speed_min: 2.25", "magnitude_min: true", "speed_unit: MPH"))
+    assert keys_of(path) == RadarKeys(False, "mph", 2.3, None, [], True)
+
+
+def test_radar_settings_lists_every_radar_that_is_a_mapping_in_file_order(path):
+    path.write_text(
+        "sensors:\n    radars:\n        b:\n            enabled: false\n        c: 5\n"
+        "        a:\n            enabled: true\n        d:\n")
+    assert list(NodeRedConfig(path).radar_settings()) == ["b", "a"]
+    path.write_text("sensors:\n    cameras:\n        cam:\n            enabled: true\n")
+    assert NodeRedConfig(path).radar_settings() == {}
+
+
+def test_set_radar_settings_adds_new_keys_after_the_last_of_enabled_and_the_cosines(path):
+    path.write_text(radar_file(
+        "enabled: true  # in use", "cosine_inbound_deg: 20.0", "cosine_outbound_deg: 10.0", "opt_api_commands_array: []"))
+    config = NodeRedConfig(path)
+    changed = config.set_radar_settings(R0, "kmph", 8.5, 25, [])
+    assert changed == ["speed_unit", "speed_min", "magnitude_min"]
+    assert config.save() is True
+    assert path.read_text() == radar_file(
+        "enabled: true  # in use", "cosine_inbound_deg: 20.0", "cosine_outbound_deg: 10.0", "speed_unit: kmph",
+        "speed_min: 8.5", "magnitude_min: 25", "opt_api_commands_array: []")
+    path.write_text(radar_file("enabled: true", "cosine_inbound_deg: 5.0"))  # only the inbound key
+    config = NodeRedConfig(path)
+    config.set_radar_settings(R0, "fps", 7, 20, [])
+    config.save()
+    assert path.read_text() == radar_file("enabled: true", "cosine_inbound_deg: 5.0", "speed_unit: fps", "speed_min: 7",
+                                          "magnitude_min: 20")
+
+
+def test_set_radar_settings_writes_a_whole_speed_as_a_whole_number(path):
+    path.write_text(radar_file("enabled: true"))
+    config = NodeRedConfig(path)
+    config.set_radar_settings(R0, "mps", 2.0, 20, [])
+    config.save()
+    text = path.read_text()
+    assert "speed_min: 2\n" in text and "magnitude_min: 20\n" in text
+    assert "speed_min: 2.0" not in text
+
+
+def test_a_blank_number_removes_its_key_and_mph_removes_the_unit(path):
+    path.write_text(radar_file(
+        "enabled: true", "speed_unit: kmph  # asked", "speed_min: 7", "magnitude_min: 30", "opt_api_commands_array: []"))
+    config = NodeRedConfig(path)
+    assert config.set_radar_settings(R0, "mph", None, None, []) == ["speed_unit", "speed_min", "magnitude_min"]
+    assert config.save() is True
+    assert path.read_text() == radar_file("enabled: true", "opt_api_commands_array: []")
+
+
+def test_a_value_the_file_holds_is_left_alone_and_a_form_as_loaded_saves_nothing(path):
+    path.write_text(radar_file(
+        "enabled: true  # in use", "speed_unit: kmph  # asked", "speed_min: 7  # slow", "magnitude_min: 30.0",
+        "opt_api_commands_array:\n                - OL\n                - 'R>5'"))
+    before = path.read_text()
+    keys = keys_of(path)
+    config = NodeRedConfig(path)  # an int 7 in the file is 7.0 as read, and 30.0 is 30
+    assert config.set_radar_settings(R0, keys.speed_unit, keys.speed_min, keys.magnitude_min, keys.extra_commands) == []
+    assert config.save() is False
+    assert path.read_text() == before and backups(path) == []
+
+
+@pytest.mark.parametrize("lines", [
+    ["enabled: true"],
+    ["enabled: true", "speed_unit: mph", "speed_min:", "magnitude_min: ''"],
+    ["enabled: true", "speed_unit: furlongs", "speed_min: abc"],
+    ["enabled: true", "opt_api_commands_array: '[]'"],
+    ["enabled: true", "opt_api_commands_array:"],
+    ["enabled: true", "opt_api_commands_array: '[\"OL\\n\"]'"],
+    ["enabled: true", "opt_api_commands_array: [\"OL\\n\"]"],
+], ids=["bare", "explicit-mph-and-blanks", "bad-values-read-as-blank", "old-empty-string", "blank-list", "old-string-list",
+        "list-with-an-ending"])
+def test_a_form_as_loaded_saves_nothing_in_every_shape(path, lines):
+    path.write_text(radar_file(*lines))
+    keys = keys_of(path)
+    config = NodeRedConfig(path)
+    assert config.set_radar_settings(R0, keys.speed_unit, keys.speed_min, keys.magnitude_min, keys.extra_commands) == []
+    assert config.save() is False
+    assert backups(path) == []
+
+
+def test_the_list_is_written_as_a_block_list_of_double_quoted_entries(path):
+    path.write_text(radar_file("enabled: true"))
+    config = NodeRedConfig(path)
+    assert config.set_radar_settings(R0, "mph", None, None, ["#x", "- y", "R>5: a", "$P=x", 'say "hi"']) == [
+        "extra_commands"]
+    config.save()
+    text = path.read_text()
+    assert text == radar_file(
+        "enabled: true", "opt_api_commands_array:", '    - "#x"', '    - "- y"',
+        '    - "R>5: a"', '    - "$P=x"', '    - "say \\"hi\\""')
+    assert keys_of(path).extra_commands == ["#x", "- y", "R>5: a", "$P=x", 'say "hi"']
+    assert read_config(path).data["sensors"]["radars"][R0]["opt_api_commands_array"] == [
+        "#x", "- y", "R>5: a", "$P=x", 'say "hi"']
+
+
+def test_an_empty_list_is_written_as_brackets(path):
+    path.write_text(radar_file("enabled: true", "opt_api_commands_array:\n                - OL"))
+    config = NodeRedConfig(path)
+    assert config.set_radar_settings(R0, "mph", None, None, []) == ["extra_commands"]
+    config.save()
+    assert path.read_text() == radar_file("enabled: true", "opt_api_commands_array: []")
+    path.write_text(radar_file("enabled: true"))  # no key and nothing to say: no key
+    config = NodeRedConfig(path)
+    assert config.set_radar_settings(R0, "mph", None, None, []) == []
+    assert config.save() is False
+
+
+def test_an_old_string_list_becomes_a_yaml_list_on_the_first_save_that_changes_it(path):
+    path.write_text(radar_file("enabled: true", "speed_min: 5", "opt_api_commands_array: '[\"OL\"]'  # old"))
+    config = NodeRedConfig(path)
+    assert config.set_radar_settings(R0, "mph", 5.0, None, ["OL", "R>9"]) == ["extra_commands"]
+    config.save()
+    text = path.read_text()
+    assert 'opt_api_commands_array:' in text and '# old\n                - "OL"\n' in text  # the comment stays
+    assert read_config(path).data["sensors"]["radars"][R0]["opt_api_commands_array"] == ["OL", "R>9"]
+    assert keys_of(path).extra_commands == ["OL", "R>9"]
+
+
+def test_an_entry_whose_text_is_unchanged_keeps_its_own_ending(path):
+    path.write_text(radar_file("enabled: true", "opt_api_commands_array: [\"OL\\n\", \"A!\"]"))
+    config = NodeRedConfig(path)
+    config.set_radar_settings(R0, "mph", None, None, ["OL", "A!", "FV"])
+    config.save()
+    raw = read_config(path).data["sensors"]["radars"][R0]["opt_api_commands_array"]
+    assert raw == ["OL\n", "A!", "FV"]
+
+
+def test_an_unreadable_list_is_replaced_by_what_is_sent(path):
+    path.write_text(radar_file("enabled: true", "opt_api_commands_array:\n                - OL\n                - 5"))
+    assert keys_of(path).commands_readable is False
+    config = NodeRedConfig(path)
+    assert config.set_radar_settings(R0, "mph", None, None, []) == ["extra_commands"]
+    config.save()
+    assert keys_of(path).commands_readable is True
+
+
+def test_set_radar_settings_keeps_comments_and_the_other_radars(path):
+    path.write_text(
+        "# top\nsensors:\n    radars:\n        # first\n        TM_RADAR_SERIAL_PORT_00:\n"
+        "            enabled: true  # in use\n            speed_min: 7  # slow\n\n"
+        "        # second\n        TM_RADAR_SERIAL_PORT_01:\n            enabled: false  # off\n"
+        "            speed_min: 9\n            opt_api_commands_array: '[\"OL\"]'\n\n    cameras: {}\n")
+    before = path.read_text()
+    config = NodeRedConfig(path)
+    assert config.set_radar_settings(R0, "kmph", 7.0, 20, ["OL"]) == ["speed_unit", "magnitude_min", "extra_commands"]
+    config.save()
+    after = path.read_text()
+    assert after == before.replace(
+        "            speed_min: 7  # slow\n",
+        "            speed_unit: kmph\n            speed_min: 7  # slow\n            magnitude_min: 20\n"
+        "            opt_api_commands_array:\n                - \"OL\"\n", 1)
+    assert len(backups(path)) == 1
+
+
+def test_set_radar_settings_on_a_radar_that_ends_in_a_block_list_keeps_the_blank_line(path):
+    path.write_text(LISTED)
+    config = NodeRedConfig(path)
+    config.set_radar_settings(R0, "mph", 6.0, None, ["OL", "R>5"])
+    config.save()
+    assert path.read_text() == LISTED.replace(
+        "            opt_api_commands_array:\n", "            speed_min: 6\n            opt_api_commands_array:\n", 1)
+    config = NodeRedConfig(path)  # a longer list: the blank line stays after the last entry
+    config.set_radar_settings(R0, "mph", 6.0, None, ["OL", "R>5", "FV"])
+    config.save()
+    text = path.read_text()
+    assert '                - "FV"\n\n        TM_RADAR_SERIAL_PORT_01:' in text
+    path.write_text(LISTED)  # a key added after the list ... the list is not last once a key goes after it
+    config = NodeRedConfig(path)
+    config.set_radar_settings(R0, "mph", None, 30, ["OL", "R>5"])
+    config.save()
+    assert read_config(path).data["sensors"]["radars"][R0]["magnitude_min"] == 30
+    assert "\n\n        TM_RADAR_SERIAL_PORT_01:" in path.read_text()
+    assert path.read_text().count("\n\n") == 1
+
+
+def test_set_radar_settings_for_a_radar_not_in_the_file_is_a_key_error(path):
+    path.write_text(radar_file("enabled: true", "c: 1").replace("c: 1", "speed_min: 3") + "        d: 5\n")
+    config = NodeRedConfig(path)
+    with pytest.raises(KeyError):
+        config.set_radar_settings("TM_RADAR_SERIAL_PORT_09", "mph", None, None, [])
+    with pytest.raises(KeyError):
+        config.set_radar_settings("d", "mph", None, None, [])  # not a mapping
+    path.write_text("sensors:\n    cameras:\n        cam:\n            enabled: true\n")
+    config = NodeRedConfig(path)
+    with pytest.raises(KeyError):
+        config.set_radar_settings(R0, "mph", None, None, [])
+    assert config.save() is False
