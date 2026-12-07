@@ -120,3 +120,26 @@ def test_owned_value(text, value):
 ])
 def test_expected(given, want):
     assert rs.expected(*given) == want
+
+
+@pytest.mark.parametrize("value, expected", [
+    (["OL", "R>5\n"], ["OL", "R>5\n"]),
+    ([], []),
+    ('["OL", "R>5\\n"]', ["OL", "R>5\n"]),
+    ("[]", []),
+    ('  ["OL"]  ', ["OL"]),
+    (["OL", 5], None),
+    (["OL", None], None),
+    ('["OL", 5]', None),
+    ('{"a": "OL"}', None),
+    ('"OL"', None),
+    ("OL", None),
+    ("   ", None),
+    ("", None),
+    (None, None),
+    (5, None),
+    ({"a": "OL"}, None),
+])
+def test_read_list_is_a_list_of_text_in_either_form(value, expected):
+    """The flows' reader: a YAML list whose every item is text, or a string holding a JSON list of text."""
+    assert rs.read_list(value) == expected
