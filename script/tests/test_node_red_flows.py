@@ -10448,7 +10448,8 @@ UNUSABLE_MAP = "database copy: the request's map part is not usable"
 @pytest.mark.parametrize("held", ["map", {"consent": {}}, {"consent": None, "places": []},
                                   {"consent": MAP_CONSENT, "places": {}}, [MAP_CONSENT, [MAP_PLACE]]],
                          ids=["text", "no-places", "no-consent", "places-not-a-list", "a-list"])
-@pytest.mark.parametrize("kind", ["exact", "approximate"])
+# Ruling R4: whatever the copy's kind, none included (the validator never passes a map part with none)
+@pytest.mark.parametrize("kind", ["none", "exact", "approximate"])
 def test_an_unusable_map_part_stops_the_copy(copy_files, kind, held):
     files = copy_files
     copy = files["snapshot"] / "tmdb.sqlite"

@@ -8,6 +8,7 @@ which keeps the copy's request under its ticket. No link, token, ticket, or coor
 """
 
 import errno
+import itertools
 import json
 import logging
 import os
@@ -1076,6 +1077,8 @@ HOLD_CASES = [
     pytest.param(Level("approximate", 8), "maintainer", ("area", 2), ("approximate", 32), ("area", 32),
                  id="area-held-to-the-wider-copy"),
     pytest.param(NO_LEVEL, "maintainer", ("area", 8), ("exact", 8), None, id="server-with-no-location"),
+    # A unit upgraded with the upload on has no level recorded: the database's size, 8, is the server's
+    pytest.param(None, "maintainer", ("area", 1), ("approximate", 4), ("area", 8), id="no-level-in-force"),
     pytest.param(EXACT, "own:other.example.invalid", ("exact", 1), ("exact", 8), None, id="own-server-no-block"),
 ]
 
@@ -1103,6 +1106,36 @@ def test_no_value_of_an_approximate_map_part_is_the_places_point(server, target,
                     InForce(target, True, server, True, "2026-12"), True)
     [place] = part["places"]
     assert place["lat"] != POINT[0] and place["lon"] != POINT[1]
+
+
+def test_no_combination_lists_a_place_more_exactly_than_the_copy_or_the_server():
+    """Review Focus 1 over every combination: the server's level (none in force, no location, exact, each size), its
+    target, the place's display (off, the street block, each size), and the copy (exact, each size)."""
+    servers = [None, NO_LEVEL, EXACT, *(Level("approximate", size) for size in SIZES)]
+    targets = ["maintainer", "own:other.example.invalid"]
+    displays = [("off", 8), ("exact", 1), *(("area", size) for size in SIZES)]
+    copies = [("exact", 8), *(("approximate", size) for size in SIZES)]
+    checked = 0
+    for server, target, (display, display_size), (location, size) in itertools.product(
+            servers, targets, displays, copies):
+        place = survey(display=display, size=display_size)
+        found = InForce(target, True, server, True, "2026-12")
+        sent = public_map.entries([place], server, target).places
+        listed = map_part([place], location, size, found, True)["places"]
+        assert {entry["survey_id"] for entry in listed} <= set(sent)
+        if location == "exact":
+            assert listed == [{"survey_id": key, **value.model_dump()} for key, value in sent.items()]
+        for entry in listed:
+            server_entry = sent[entry["survey_id"]]
+            assert entry["radius_m"] >= server_entry.radius_m
+            assert entry["mode"] == "area" or server_entry.mode == "block"
+            if location == "approximate":
+                assert entry["mode"] == "area"
+                assert entry["radius_m"] >= area(*POINT, size).radius_m
+            if target != "maintainer":
+                assert entry["mode"] == "area"
+        checked += 1
+    assert checked == 672
 
 
 def test_map_part_for_an_own_server_names_no_host():
