@@ -40,10 +40,12 @@ from tm_control.modules.sharing.download import (  # noqa: E402
     EXACT_TABLE,
     MAP_TABLE,
     copy_request,
+    map_part,
     preview,
     shown,
     stored_rows,
 )
+from tm_control.modules.sharing.in_force import InForce  # noqa: E402
 
 FLOWS = Path(__file__).resolve().parents[2] / "container" / "node-red-tm" / "data" / "flows.json"
 needs_node = needs("node")
@@ -11118,6 +11120,43 @@ def test_the_preview_shows_what_the_writer_writes(tmp_path, location, size, held
         assert [row[1] for row in query(copy, f"PRAGMA table_info({table.name})")] == table.columns
         assert query(copy, f"SELECT * FROM {table.name} ORDER BY survey_id") == [tuple(row) for row in table.rows]
     assert held_now.more_places == 0
+
+
+@needs_node
+@needs_node_sqlite
+@pytest.mark.parametrize("held", ["stored-now", "no-row"])
+@pytest.mark.parametrize("map_on", [True, False], ids=["map-on", "map-off"])
+@pytest.mark.parametrize("location, size", [choice for choice in CHOICES if choice[0] != "none"])
+def test_the_preview_shows_the_map_tables_the_writer_writes(tmp_path, location, size, map_on, held):
+    """The map part is run through the validator and the writer with the request; the two tables the preview adds for
+    it are the rows the copy holds for the shown place, the record's one row and the place's row when a deployment
+    row names it."""
+    place = DOCS_POINT.model_copy(update={"map_display": "area", "map_size": 2})
+    found = InForce("maintainer", True, Level("exact", None), map_on, "2026-12")
+    chosen = map_part([place], location, size, found, True)
+    assert chosen["consent"]["public_map"] is map_on
+    request = {**copy_request([DOCS_POINT], location, size), "map": chosen}
+    [step] = run_functions([(copy_validator(), copy_msg({"ticket": TICKET, **request}))])["results"]
+    handed_on = step["result"][0]["databaseCopy"]
+    files = make_copy_files(tmp_path, [*PLACE_ROWS[held], OTHER_ROW])
+
+    class NodeRed:
+        def deployments(self, survey_id):
+            return what_node_red_answers(files["snapshot"] / "tmdb.sqlite", survey_id)
+
+    rows = stored_rows(NodeRed(), shown([DOCS_POINT], DOCS_POINT))
+    step, _ = run_writer(files, {key: handed_on[key] for key in ("location", "rounded_rows", "places", "map")})
+    assert step["logged"] == []
+    copy = copy_of(files, location)
+    held_now = preview([DOCS_POINT], DOCS_POINT, location, size, rows, chosen)
+    held_tables = {table.name: table for table in held_now.tables}
+    assert list(held_tables)[-2:] == [CONSENT_TABLE, MAP_TABLE]
+    for name in (CONSENT_TABLE, MAP_TABLE):
+        table = held_tables[name]
+        assert [row[1] for row in query(copy, f"PRAGMA table_info({name})")] == table.columns
+        assert query(copy, f"SELECT * FROM {name} ORDER BY 1") == [tuple(row) for row in table.rows]
+    assert len(held_tables[CONSENT_TABLE].rows) == 1
+    assert len(held_tables[MAP_TABLE].rows) == (1 if map_on and held == "stored-now" else 0)
 
 
 @pytest.mark.parametrize("body, detail", [case for case in COPY_CASES + PICTURE_CASES + COPY_MAP_CASES

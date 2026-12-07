@@ -195,6 +195,7 @@ def preview(
     location: str,
     size: int,
     rows: dict[str, list[tuple[float | None, float | None, int | None]]],
+    chosen_map: dict | None = None,
 ) -> CopyPreview:
     """The rows a copy of this kind would hold for the first few places, the one in use first: the deployment table's
     place, location, and precision columns, and the table the copy adds, from the same request the download posts.
@@ -202,7 +203,9 @@ def preview(
     are the database's own: each different value a place's rows hold, or one empty row when the copy empties them. A
     place in use with no location is shown by its deployment rows only, since the request, like the download's, holds
     only located places; `more_places` counts the located places not shown. A place no row names has none there and
-    none in the added table, as the writer leaves it out."""
+    none in the added table, as the writer leaves it out. With `chosen_map` (map_part's answer: the copy carries the
+    public map's choices) the two tables the copy adds for it come last, the record's one row (`public_map` as 1 or 0)
+    and the places of the map part that are shown and that a row names, in the map part's order."""
     held = shown(located, in_use)
     ids = {place.id for place in located}
     request = copy_request([place for place in held if place.id in ids], location, size)
@@ -222,6 +225,19 @@ def preview(
             name=APPROXIMATE_TABLE if location == "approximate" else EXACT_TABLE,
             columns=columns,
             rows=[[place[column] for column in columns] for place in request["places"] if rows.get(place["survey_id"])],
+        ))
+    if chosen_map is not None:
+        consent, listed = chosen_map["consent"], chosen_map["places"]
+        columns = ["target", "location", "public_map", "notice_version"]
+        tables.append(PreviewTable(
+            name=CONSENT_TABLE, columns=columns,
+            rows=[[int(consent[column]) if column == "public_map" else consent[column] for column in columns]],
+        ))
+        named = {place.id for place in held if rows.get(place.id)}
+        columns = ["survey_id", "mode", "lat", "lon", "radius_m"]
+        tables.append(PreviewTable(
+            name=MAP_TABLE, columns=columns,
+            rows=[[place[column] for column in columns] for place in listed if place["survey_id"] in named],
         ))
     return CopyPreview(tables=tables, more_places=len(located) - sum(place.id in ids for place in held))
 

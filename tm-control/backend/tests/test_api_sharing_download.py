@@ -35,7 +35,9 @@ from tm_control.modules.sharing import in_force, public_map
 from tm_control.modules.sharing.consents import OWN_SERVER, Consents, Level
 from tm_control.modules.sharing.download import (
     APPROXIMATE_TABLE,
+    CONSENT_TABLE,
     EXACT_TABLE,
+    MAP_TABLE,
     PREVIEW_PLACES,
     Size,
     copy_request,
@@ -1223,3 +1225,86 @@ def test_a_config_that_cannot_be_read_carries_no_map_part(admin, monkeypatch):
     assert request_kept(admin, ticket)["map"] is None
     assert "map" not in requests[0]
     assert audit_rows(admin)[-1] == ("sharing.download", "exact places=1")
+
+
+# The preview shows the public map's two tables
+
+MAP_COLUMNS = ["survey_id", "mode", "lat", "lon", "radius_m"]
+CONSENT_COLUMNS = ["target", "location", "public_map", "notice_version"]
+
+
+def test_preview_shows_the_map_tables(admin):
+    in_use = locate_in_use(admin)
+    hold_rows(admin, in_use, STORED_NOW)
+    sharing_on(admin, location="exact", public_map=True)
+    public_map.store(admin.app.state.state, "maintainer", {in_use: MapDisplay("area", 8)})
+    tables, _ = preview_of(admin, "exact")
+    assert list(tables) == ["deployment", EXACT_TABLE, CONSENT_TABLE, MAP_TABLE]
+    assert tables[CONSENT_TABLE]["columns"] == CONSENT_COLUMNS
+    assert tables[CONSENT_TABLE]["rows"] == [["maintainer", "exact", 1, "2026-12"]]
+    held = area(*POINT, 8)
+    assert tables[MAP_TABLE]["columns"] == MAP_COLUMNS
+    assert tables[MAP_TABLE]["rows"] == [[in_use, "area", held.lat, held.lon, held.radius_m]]
+
+
+def test_preview_shows_the_record_alone_while_the_map_is_off(admin):
+    in_use = locate_in_use(admin)
+    hold_rows(admin, in_use, STORED_NOW)
+    sharing_on(admin, location="exact", public_map=False)
+    tables, _ = preview_of(admin, "exact")
+    assert list(tables)[-2:] == [CONSENT_TABLE, MAP_TABLE]
+    assert tables[CONSENT_TABLE]["rows"] == [["maintainer", "exact", 0, "2026-12"]]
+    assert tables[MAP_TABLE]["columns"] == MAP_COLUMNS
+    assert tables[MAP_TABLE]["rows"] == []
+
+
+def test_preview_leaves_a_shown_place_out_of_the_map_table_when_no_row_names_it(admin):
+    in_use = locate_in_use(admin)
+    used_place(admin, "aaaaaaaa-si", 45.0, -122.0)
+    hold_rows(admin, in_use, STORED_NOW)
+    hold_rows(admin, "aaaaaaaa-si")
+    sharing_on(admin, location="exact", public_map=True)
+    public_map.store(admin.app.state.state, "maintainer",
+                     {in_use: MapDisplay("area", 8), "aaaaaaaa-si": MapDisplay("area", 8)})
+    # the request would list both places; the preview holds back the one the database has no row for
+    assert [place["survey_id"] for place in map_part(Places(admin.app.state.state).list(), "exact", 8,
+                                                     found_for(admin), True)["places"]] == [in_use, "aaaaaaaa-si"]
+    tables, _ = preview_of(admin, "exact")
+    assert [row[0] for row in tables[MAP_TABLE]["rows"]] == [in_use]
+
+
+def test_preview_leaves_a_place_it_does_not_show_out_of_the_map_table(admin):
+    in_use = locate_in_use(admin)
+    hold_rows(admin, in_use, STORED_NOW)
+    others = [f"{n + 11:08x}-si" for n in range(3)]
+    for other in others:
+        used_place(admin, other, 45.0, -122.0)
+        hold_rows(admin, other, STORED_NOW)
+    sharing_on(admin, location="exact", public_map=True)
+    public_map.store(admin.app.state.state, "maintainer", {place: MapDisplay("area", 8) for place in [in_use, *others]})
+    tables, body = preview_of(admin, "exact")
+    assert body["more_places"] == 1
+    assert len(tables[MAP_TABLE]["rows"]) == 3
+    assert tables[MAP_TABLE]["rows"][0][0] == in_use
+
+
+def test_preview_has_no_map_table_for_a_copy_with_no_location(admin):
+    in_use = locate_in_use(admin)
+    hold_rows(admin, in_use, STORED_NOW)
+    sharing_on(admin, location="exact", public_map=True)
+    public_map.store(admin.app.state.state, "maintainer", {in_use: MapDisplay("area", 8)})
+    tables, _ = preview_of(admin, "none")
+    assert list(tables) == ["deployment"]
+
+
+@pytest.mark.parametrize("location, size", [("none", None), ("approximate", 8), ("exact", None)])
+def test_preview_is_unchanged_while_the_map_is_not_live(admin, location, size):
+    in_use = locate_in_use(admin)
+    hold_rows(admin, in_use, STORED_NOW)
+    sharing_on(admin, location="exact", public_map=True)
+    public_map.store(admin.app.state.state, "maintainer", {in_use: MapDisplay("area", 8)})
+    map_live(admin, False)
+    tables, _ = preview_of(admin, location, size)
+    assert CONSENT_TABLE not in tables and MAP_TABLE not in tables
+    assert list(tables) == ["deployment", *([] if location == "none" else
+                                            [APPROXIMATE_TABLE if location == "approximate" else EXACT_TABLE])]

@@ -715,7 +715,7 @@ def preview_download(
     except NodeRedError as error:
         raise ApiError(502, "nodered_error", NODERED_MESSAGES.get(error.code, "Node-RED answered an error.")) from None
     response.headers["Cache-Control"] = "no-store"
-    return download.preview(located, in_use, location, size, rows)
+    return download.preview(located, in_use, location, size, rows, _chosen_map(app_state, location, size))
 
 
 @router.get("/preview", response_model=SentPreview)
