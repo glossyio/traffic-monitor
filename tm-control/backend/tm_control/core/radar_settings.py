@@ -22,6 +22,7 @@ UNITS: dict[str, Unit] = {
 }
 DEFAULT_UNIT = "mph"
 SPEED_MIN_MAX = 10000
+SPEED_MIN_APART = 0.05  # two slowest speeds this far apart or more are two different speeds
 MAGNITUDE_MIN_DEFAULT = 20
 MAGNITUDE_MIN_MAX = 65535
 COMMAND_MAX = 80
@@ -148,3 +149,9 @@ def expected(unit, speed_min, magnitude_min) -> tuple[str, float, int]:
         UNITS[word].speed_min_default if speed_min is None else speed_min,
         MAGNITUDE_MIN_DEFAULT if magnitude_min is None else magnitude_min,
     )
+
+
+def speed_min_apart(a: float, b: float) -> bool:
+    """Whether two slowest speeds are SPEED_MIN_APART or more from each other. Rounded to nine places first, so 2.2 and
+    2.25, which as doubles are a hair under 0.05 apart, count as apart."""
+    return round(abs(a - b), 9) >= SPEED_MIN_APART
