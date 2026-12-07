@@ -10346,6 +10346,137 @@ def test_a_none_copy_adds_no_table(copy_files):
     assert tables(copy_of(files, "none")) == before
 
 
+# The public map's choices in a copy with a location: the record of what was chosen, and the places shown
+CONSENT_COLUMNS = [("target", "TEXT", 1, 0), ("location", "TEXT", 1, 0), ("public_map", "INTEGER", 1, 0),
+                   ("notice_version", "TEXT", 0, 0)]
+PUBLIC_MAP_COLUMNS = [("survey_id", "TEXT", 0, 1), ("mode", "TEXT", 1, 0), ("lat", "REAL", 1, 0),
+                      ("lon", "REAL", 1, 0), ("radius_m", "INTEGER", 1, 0)]
+MAP_TABLES = {"sharing_consent", "survey_public_map"}
+# A place the copy's deployment table never names
+NEVER_MAPPED = {"survey_id": "bbbbbbbb-si", "mode": "area", "lat": 45.0, "lon": -122.0, "radius_m": 680}
+# Each copy with a location, its request with a map part, and the place it shows; the fifth size is rebuilt
+MAP_REQUESTS = {
+    "exact": request(mapped(EXACT_BODY, places=[MAP_PLACE, NEVER_MAPPED])),
+    "approximate": request(mapped(APPROXIMATE_BODY, places=[MAP_PLACE, NEVER_MAPPED])),
+    "approximate-32": {**WIDE_REQUEST, "map": mapped(
+        {**APPROXIMATE_BODY, "rounded_rows": False, "places": [WIDE_PLACE]},
+        places=[{**WIDE_PLACE, "mode": "area"}, NEVER_MAPPED])["map"]},
+}
+
+
+def columns_of(path, table):
+    return [(row[1], row[2], row[3], row[5]) for row in query(path, f"PRAGMA table_info({table})")]
+
+
+@needs_node_sqlite
+@pytest.mark.parametrize("kind", sorted(MAP_REQUESTS))
+def test_the_writer_adds_the_map_tables(copy_files, kind):
+    """The record and the places are in the file that leaves, the rebuilt one too; a place the copy's deployment
+    table doesn't name has no row."""
+    files = copy_files
+    held = MAP_REQUESTS[kind]
+    step, flow = run_writer(files, held)
+    copy = copy_of(files, held["location"])
+    assert step["logged"] == [] and step["result"]["copyKind"] == held["location"]
+    assert sorted(path.name for path in files["snapshot"].iterdir()) == [copy.name]  # no tmdb-rebuilt.sqlite
+    assert MAP_TABLES <= set(tables(copy))
+    assert columns_of(copy, "sharing_consent") == CONSENT_COLUMNS
+    assert columns_of(copy, "survey_public_map") == PUBLIC_MAP_COLUMNS
+    assert query(copy, "SELECT * FROM sharing_consent") == [("maintainer", held["location"], 1, "2026-12")]
+    place = held["map"]["places"][0]
+    assert query(copy, "SELECT * FROM survey_public_map") == [
+        (place["survey_id"], "area", place["lat"], place["lon"], place["radius_m"])]
+    if kind in EMPTIED:
+        assert query(copy, "SELECT COUNT(*) FROM deployment WHERE lat IS NOT NULL OR lon IS NOT NULL") == [(0,)]
+    assert query(copy, "PRAGMA integrity_check") == [("ok",)]
+    assert flow["copyRequests"] == {}
+
+
+@needs_node_sqlite
+def test_the_writer_writes_the_record_with_no_place_while_the_map_is_off(copy_files):
+    files = copy_files
+    step, _ = run_writer(files, request(mapped(EXACT_BODY, places=[], public_map=False)))
+    copy = copy_of(files, "exact")
+    assert step["logged"] == []
+    assert query(copy, "SELECT * FROM sharing_consent") == [("maintainer", "exact", 0, "2026-12")]
+    assert "survey_public_map" in tables(copy)
+    assert query(copy, "SELECT * FROM survey_public_map") == []
+
+
+@needs_node_sqlite
+def test_the_writer_stores_an_empty_notice_version_as_null(copy_files):
+    files = copy_files
+    step, _ = run_writer(files, request(mapped(APPROXIMATE_BODY, notice_version=None, target="own")))
+    assert step["logged"] == []
+    assert query(copy_of(files, "approximate"), "SELECT * FROM sharing_consent") == [
+        ("own", "approximate", 1, None)]
+
+
+@needs_node_sqlite
+def test_a_copy_with_no_location_never_gets_the_map_tables(copy_files):
+    """The validator refuses a map part on a copy with no location; were one claimed, the writer still adds
+    nothing."""
+    files = copy_files
+    before = tables(files["snapshot"] / "tmdb.sqlite")
+    step, _ = run_writer(files, {**NONE_REQUEST, "map": MAP_PART})
+    assert step["logged"] == []
+    assert tables(copy_of(files, "none")) == before
+
+
+@needs_node_sqlite
+@pytest.mark.parametrize("held", [None, NO_KEY], ids=["null", "key-left-out"])
+@pytest.mark.parametrize("kind", sorted(REQUESTS))
+def test_a_copy_without_a_map_part_has_neither_table(copy_files, kind, held):
+    files = copy_files
+    base = {key: value for key, value in REQUESTS[kind].items() if key != "map"}
+    expected = {"none": [], "exact": ["deployment_exact", "survey_exact_location"],
+                "approximate": ["deployment_approximate", "survey_approximate_location"]}[base["location"]]
+    before = tables(files["snapshot"] / "tmdb.sqlite")
+    step, _ = run_writer(files, base if held is NO_KEY else {**base, "map": held})
+    assert step["logged"] == []
+    assert tables(copy_of(files, base["location"])) == sorted(before + expected)
+
+
+UNUSABLE_MAP = "database copy: the request's map part is not usable"
+
+
+@needs_node_sqlite
+@pytest.mark.parametrize("held", ["map", {"consent": {}}, {"consent": None, "places": []},
+                                  {"consent": MAP_CONSENT, "places": {}}, [MAP_CONSENT, [MAP_PLACE]]],
+                         ids=["text", "no-places", "no-consent", "places-not-a-list", "a-list"])
+@pytest.mark.parametrize("kind", ["exact", "approximate"])
+def test_an_unusable_map_part_stops_the_copy(copy_files, kind, held):
+    files = copy_files
+    copy = files["snapshot"] / "tmdb.sqlite"
+    names, rows = tables(copy), query(copy, DEPLOYMENT_SQL)
+    step, flow = run_writer(files, {**REQUESTS[kind], "map": held})
+    assert step["result"] is None
+    [(level, text, with_msg)] = step["logged"]
+    assert (level, text, with_msg) == ("error", UNUSABLE_MAP, True)
+    for value in ("45.52", "122.69", "maintainer", "2026-12"):
+        assert value not in json.dumps(step)
+    # Nothing written to the copy and nothing renamed for tar; "catch database copy" then removes the folder
+    assert [path.name for path in files["snapshot"].iterdir()] == ["tmdb.sqlite"]
+    assert tables(copy) == names and query(copy, DEPLOYMENT_SQL) == rows
+    assert flow["copyRequests"] == {}
+    by_name, _ = _download_nodes()
+    assert by_name[WRITER]["id"] in by_name["catch database copy"]["scope"]
+    assert by_name["catch database copy"]["wires"] == [[by_name["database copy failed"]["id"]]]
+
+
+def test_the_writers_map_tables_are_made_before_the_rows_are_emptied():
+    """In the one transaction, before the emptying and so before the rebuild: a rebuilt copy keeps them. public_map
+    is bound as a number, since node:sqlite refuses a JavaScript boolean."""
+    code = writer_node()["func"]
+    begin = code.index('db.exec("BEGIN IMMEDIATE")')
+    empty = code.index("UPDATE deployment SET lat = NULL, lon = NULL, location_precision = NULL")
+    assert begin < code.index("CREATE TABLE sharing_consent (") < empty
+    assert begin < code.index("CREATE TABLE survey_public_map (") < empty
+    assert "request.map.consent.public_map === true ? 1 : 0" in code
+    opening = code.split("\nif (")[0]
+    assert "sharing_consent" in opening and "survey_public_map" in opening
+
+
 # Rows as tmdb stores them from now on, two decimal places: enough of them to fill several pages
 STORED_ROWS = [(f"1-{n:08x}-d", "3f9a1c2e-si", 45.52, -122.69, 2) for n in range(300)]
 
