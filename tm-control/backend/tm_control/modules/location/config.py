@@ -561,15 +561,10 @@ def _setting_value(key: str, value):
     return value if key == "speed_unit" else int(value)
 
 
-def _command_list(entries: list[str], current) -> CommentedSeq:
+def _command_list(entries: list[str]) -> CommentedSeq:
     """The list as written: block style with every entry double-quoted, so a command such as `#x` or `R>5: a` stays one
-    string. An entry whose text is the file's own at that place keeps the line ending it has."""
-    old = current if isinstance(current, list) else []
-    seq = CommentedSeq()
-    for index, entry in enumerate(entries):
-        if index < len(old) and isinstance(old[index], str) and rules.split_ending(old[index])[0] == entry:
-            entry = str(old[index])
-        seq.append(DoubleQuotedScalarString(entry))
+    string; `[]` when empty."""
+    seq = CommentedSeq(DoubleQuotedScalarString(entry) for entry in entries)
     if entries:
         seq.fa.set_block_style()
     else:
@@ -897,8 +892,8 @@ class NodeRedConfig:
         the caller has already checked and trimmed. A key that already reads as the value is left alone (an old string
         list that reads the same included), so a form as loaded writes nothing. "mph" removes speed_unit, None removes
         a number's key. A new key goes after the last of `enabled` and the two cosine keys the radar has, in that order;
-        the list is a block list of double-quoted entries (`[]` when empty) that stays where it is, or goes after the
-        rest when new; an entry whose text is unchanged keeps its own line ending. Comments elsewhere stay.
+        the list is a block list of double-quoted entries as given, no line endings (`[]` when empty), that stays where it
+        is, or goes after the rest when new. Comments elsewhere stay.
 
         Returns the names of what changed, in the order speed_unit, speed_min, magnitude_min, extra_commands.
         Raises KeyError for a radar that isn't a mapping in the file."""
@@ -920,7 +915,8 @@ class NodeRedConfig:
             return []
         tail = _take_after(radars, name)  # the text after the radar's last line stays after its new last line
         anchors = [key for key in ("enabled", *COSINE_KEYS.values()) if key in radar]
-        previous = max(anchors, key=list(radar.keys()).index) if anchors else None
+        order = list(radar.keys())
+        previous = max(anchors, key=order.index) if anchors else None
         for key in ("speed_unit", "speed_min", "magnitude_min"):
             new = wanted[key][0]
             if key in changed:
@@ -931,11 +927,8 @@ class NodeRedConfig:
             if key in radar:
                 previous = key
         if "extra_commands" in changed:
-            current = radar.get(LIST_KEY)
-            if not entries and LIST_KEY not in radar:
-                pass
-            else:
-                _write(radar, LIST_KEY, _command_list(entries, current), previous)
+            if entries or LIST_KEY in radar:
+                _write(radar, LIST_KEY, _command_list(entries), previous)
         _put_after(radars, name, tail)
         return [key for key in ("speed_unit", "speed_min", "magnitude_min", "extra_commands") if key in changed]
 

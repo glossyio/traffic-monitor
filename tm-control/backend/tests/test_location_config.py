@@ -1786,13 +1786,14 @@ def test_an_old_string_list_becomes_a_yaml_list_on_the_first_save_that_changes_i
     assert keys_of(path).extra_commands == ["OL", "R>9"]
 
 
-def test_an_entry_whose_text_is_unchanged_keeps_its_own_ending(path):
-    path.write_text(radar_file("enabled: true", "opt_api_commands_array: [\"OL\\n\", \"A!\"]"))
+def test_a_changed_list_is_written_whole_from_the_entries_given_with_no_endings(path):
+    path.write_text(radar_file("enabled: true", "opt_api_commands_array: '[\"OL\\n\", \"A!\"]'"))
     config = NodeRedConfig(path)
     config.set_radar_settings(R0, "mph", None, None, ["OL", "A!", "FV"])
     config.save()
-    raw = read_config(path).data["sensors"]["radars"][R0]["opt_api_commands_array"]
-    assert raw == ["OL\n", "A!", "FV"]
+    assert read_config(path).data["sensors"]["radars"][R0]["opt_api_commands_array"] == ["OL", "A!", "FV"]
+    assert path.read_text() == radar_file(
+        "enabled: true", "opt_api_commands_array:", '    - "OL"', '    - "A!"', '    - "FV"')
 
 
 def test_an_unreadable_list_is_replaced_by_what_is_sent(path):
