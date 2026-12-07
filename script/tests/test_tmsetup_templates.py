@@ -1099,12 +1099,12 @@ def test_node_red_config_template_points_the_token_and_choices_at_the_sharing_pa
 
 
 def test_node_red_config_template_gives_the_radar_no_extra_commands():
-    """The radar's angles are its two typed keys, 0 while blank, so a new device's file sets neither and sends no extra
-    command."""
+    """The radar's angles and settings are its typed keys, blank until set, so a new device's file sets none of them and
+    holds an empty list of extra commands (a YAML list, not a string)."""
     text = render("container/node-red-tm/config/config.yml.j2", **load_role_yaml("defaults/main.yml"))
     radar = yaml.safe_load(text)["sensors"]["radars"]["TM_RADAR_SERIAL_PORT_00"]
-    assert radar == {"enabled": True, "opt_api_commands_array": "[]"}
-    assert "            opt_api_commands_array: '[]'\n" in text
+    assert radar == {"enabled": True, "opt_api_commands_array": []}
+    assert "            opt_api_commands_array: []\n" in text
     assert "cosine" not in text and "^/" not in text
 
 
