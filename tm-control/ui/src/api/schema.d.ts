@@ -944,6 +944,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/radars/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Radar Settings
+         * @description Each radar's settings as config.yml has them, with what it last reported. Node-RED not answering isn't an
+         *     error: `reported` is false and no radar has an answer.
+         */
+        get: operations["radar_settings_api_v1_radars_settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/radars/{name}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Radar Settings
+         * @description Save one radar's settings: 404 `unknown_radar` when config.yml has no such radar (before any value is checked),
+         *     422 `validation` with every problem (see _checked), 409 `config_changed` when the file changed while it was being
+         *     saved. A blank number removes its key, mph removes speed_unit, and a key that already reads as the value is left
+         *     alone, so a form as loaded writes nothing: no backup, no audit row, no wait. When the file changed, one audit row
+         *     names the settings that changed and counts the commands; and when the radar is on, the answer waits for it to
+         *     confirm them (`confirmed`, None when there was no wait). `radar` is the radar as GET gives it, from the file as
+         *     saved and what Node-RED said last (asked once more when there was no wait; no answer when it doesn't answer).
+         */
+        put: operations["save_radar_settings_api_v1_radars__name__settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sharing": {
         parameters: {
             query?: never;
@@ -2354,6 +2401,18 @@ export interface components {
             /** Last Event */
             last_event: number | null;
         };
+        /**
+         * Expected
+         * @description What the radar should answer for the file's keys: blanks filled in.
+         */
+        Expected: {
+            /** Speed Unit */
+            speed_unit: string;
+            /** Speed Min */
+            speed_min: number;
+            /** Magnitude Min */
+            magnitude_min: number;
+        };
         /** FetchOut */
         FetchOut: {
             /** Model Id */
@@ -2595,6 +2654,19 @@ export interface components {
             lat: number;
             /** Lon */
             lon: number;
+        };
+        /** Limits */
+        Limits: {
+            /** Speed Min Max */
+            speed_min_max: number;
+            /** Magnitude Min Max */
+            magnitude_min_max: number;
+            /** Magnitude Min Default */
+            magnitude_min_default: number;
+            /** Command Max */
+            command_max: number;
+            /** Commands Max */
+            commands_max: number;
         };
         /** Link */
         Link: {
@@ -3274,6 +3346,60 @@ export interface components {
             /** Answered At */
             answered_at: string | null;
         };
+        /** RadarSettings */
+        RadarSettings: {
+            /** Name */
+            name: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Speed Unit */
+            speed_unit: string;
+            /** Speed Min */
+            speed_min: number | null;
+            /** Magnitude Min */
+            magnitude_min: number | null;
+            /** Extra Commands */
+            extra_commands: string[];
+            /** Commands Readable */
+            commands_readable: boolean;
+            expected: components["schemas"]["Expected"];
+            reported: components["schemas"]["RadarInForce"] | null;
+            /** Differs */
+            differs: boolean | null;
+        };
+        /**
+         * RadarSettingsIn
+         * @description One radar's settings as the page sends them: every key, the two numbers null for blank. Strict, so '5' and true
+         *     are never taken for numbers (the framework's 422), while any number, 20.5 included, reaches the rules.
+         */
+        RadarSettingsIn: {
+            /** Speed Unit */
+            speed_unit: string;
+            /** Speed Min */
+            speed_min: number | null;
+            /** Magnitude Min */
+            magnitude_min: number | null;
+            /** Extra Commands */
+            extra_commands: string[];
+        };
+        /** RadarSettingsSaved */
+        RadarSettingsSaved: {
+            radar: components["schemas"]["RadarSettings"];
+            /** Saved */
+            saved: boolean;
+            /** Confirmed */
+            confirmed: boolean | null;
+        };
+        /** RadarSettingsState */
+        RadarSettingsState: {
+            /** Units */
+            units: components["schemas"]["UnitChoice"][];
+            limits: components["schemas"]["Limits"];
+            /** Reported */
+            reported: boolean;
+            /** Radars */
+            radars: components["schemas"]["RadarSettings"][];
+        };
         /** ReferenceOut */
         ReferenceOut: {
             /** Ticket */
@@ -3936,6 +4062,15 @@ export interface components {
             first_start: number | null;
             /** Last End */
             last_end: number | null;
+        };
+        /** UnitChoice */
+        UnitChoice: {
+            /** Value */
+            value: string;
+            /** Label */
+            label: string;
+            /** Speed Min Default */
+            speed_min_default: number;
         };
         /** UpdateLog */
         UpdateLog: {
@@ -5454,6 +5589,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MountingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    radar_settings_api_v1_radars_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadarSettingsState"];
+                };
+            };
+        };
+    };
+    save_radar_settings_api_v1_radars__name__settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RadarSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadarSettingsSaved"];
                 };
             };
             /** @description Validation Error */
