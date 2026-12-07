@@ -9,11 +9,14 @@
 -->
 <script setup lang="ts">
 import { mdiArrowLeft } from '@mdi/js'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ApiError, api, messageOf } from '../../api/client'
 import type { components } from '../../api/schema'
+import FieldHelp from './FieldHelp.vue'
+import FoldRow from './FoldRow.vue'
 import HeadingDial from './HeadingDial.vue'
+import { facingWords } from './heading'
 import { both, decimal, savedUnit, saveUnit, shown, typed, type Unit } from './lengths'
 import Marked from './Marked.vue'
 import MarkedLine from './MarkedLine.vue'
@@ -25,8 +28,8 @@ import {
   aimWaiting,
   previousAfter,
   previousAngle,
+  readBack,
   saveLine,
-  STREET_FIELDS,
   streetSet,
   TICK_LABEL,
   TICK_RECORDS,
@@ -38,6 +41,7 @@ import {
   type AimText,
   type NumberField,
 } from './radarAim'
+import { mountWanted, opened, ROW_OF_FIELD, wanted, type RowName, type RowsOpen } from './rows'
 
 type PlacesState = components['schemas']['PlacesState']
 type SurveyOut = components['schemas']['SurveyOut']
@@ -86,6 +90,8 @@ interface Section {
   radar: string | null // on a camera, the enabled radar that serves it
   intersection: boolean | null // a camera's own tick, which only a camera no radar serves has a box for
   aim: AimForm | null // a radar's aim; null for any other sensor
+  rows: RowsOpen // which of its rows that fold are open
+  wantedBefore: RowsOpen // which rows had a reason to be open when the page last looked (rows.ts `wanted`)
 }
 
 const router = useRouter()
@@ -104,6 +110,21 @@ function mounted(section: { sensor_type: string }) {
 
 function key(sensor: { sensor_type: string; sensor_name: string }) {
   return `${sensor.sensor_type}/${sensor.sensor_name}`
+}
+
+// The id of the help paragraph of one field of one section: one page-wide id, the section's place in the list, and
+// the field, so no two sections share one
+const helpBase = useId()
+function helpId(index: number, field: 'height' | 'tilt' | 'distance'): string {
+  return `${helpBase}-${index}-${field}`
+}
+// The id of the field itself, so a screen reader can be pointed at the line of messages under it (`<id>-messages`)
+function fieldId(index: number, field: 'height' | 'tilt' | 'distance'): string {
+  return `${helpId(index, field)}-field`
+}
+// What describes a field: its messages line (the hint or the error) first, then its help
+function describedBy(index: number, field: 'height' | 'tilt' | 'distance'): string {
+  return `${fieldId(index, field)}-messages ${helpId(index, field)}`
 }
 
 function length(value: number | null): NumberField {
@@ -131,13 +152,16 @@ function aimOf(sensor: SensorMounting): AimForm {
     typed,
     inbound: degrees(typed ? (sensor.cosine_inbound_deg ?? null) : null),
     outbound: degrees(typed ? (sensor.cosine_outbound_deg ?? null) : null),
-    street: streetSet(sensor),
   }
 }
+
+// Every row folded: where a section's rows start before the page first looks (openRows)
+const FOLDED: RowsOpen = { heading: false, street: false, intersection: false, cosine: false, report: false }
 
 // The one of tilt and distance that isn't measured holds nothing of its own: the field shows the API's value
 function sectionOf(sensor: SensorMounting): Section {
   const measured = sensor.measured ?? 'pitch'
+  const aim = sensor.sensor_type === 'radars' ? aimOf(sensor) : null
   return {
     sensor_type: sensor.sensor_type,
     sensor_name: sensor.sensor_name,
@@ -152,7 +176,9 @@ function sectionOf(sensor: SensorMounting): Section {
     mount: sensor.mount ?? null,
     radar: sensor.radar ?? null,
     intersection: sensor.intersection ?? null,
-    aim: sensor.sensor_type === 'radars' ? aimOf(sensor) : null,
+    aim,
+    rows: { ...FOLDED },
+    wantedBefore: { ...FOLDED },
   }
 }
 
@@ -212,6 +238,10 @@ function sentFields(section: Section): NumberField[] {
 }
 
 const anyBad = computed(() => sections.value.some((section) => sentFields(section).some((field) => field.bad)))
+// The heading dials whose number field holds a number that isn't sent (its message shows), by sensor: Save waits for
+// them, and a folded heading row is marked. The dial says when this starts and ends.
+const dialErrors = ref<Record<string, boolean>>({})
+const dialHoldsText = computed(() => Object.values(dialErrors.value).some(Boolean))
 
 // The form as loaded, and the form the newest answer is for
 const loadedText = ref('')
@@ -243,6 +273,30 @@ function fieldText(section: Section, field: 'pitch' | 'distance'): string {
   if (section.measured === field) return section[field].text
   const value = workedOut(section, field)
   return field === 'pitch' ? (value === null ? '' : String(value)) : shown(value, unit.value)
+}
+
+// Which of a section's rows have a reason to be open now, from the form and the newest answer (else as loaded). The box
+// a section shows is a radar's own, or a camera's own while no radar serves it.
+function rowsWanted(section: Section): RowsOpen {
+  const aim = section.aim
+  const correction = aim ? shownValues(section)?.correction : null
+  const ownBox = section.sensor_type === 'cameras' && section.radar === null
+  return wanted({
+    heading: section.heading,
+    intersection: aim ? aim.intersection === true : ownBox && section.intersection === true,
+    cosineTyped: aim?.typed ?? false,
+    report: correction ? readBack(correction).kind : null,
+  })
+}
+
+// Opens each row whose reason has become true since the page last looked; a row the person folded stays folded. Called
+// after each change of the form, each dry run's answer, and each load (a save's answer loads the page again).
+function openRows() {
+  for (const section of sections.value) {
+    const now = rowsWanted(section)
+    section.rows = opened(section.rows, section.wantedBefore, now)
+    section.wantedBefore = now
+  }
 }
 
 // The unit changes only how the lengths read
@@ -334,6 +388,8 @@ async function measuredChanged(section: Section, measured: Measured) {
 
 // The usual mounts, and "My own measurements"
 const mountChoice = ref<string | null>(null)
+// Whether the page's Usual mount row is open: while no sensor has a height yet
+const mountOpen = ref(false)
 
 function choosable() {
   return sections.value.filter((section) => mounted(section) && !section.same)
@@ -378,6 +434,12 @@ function pickMount(choice: string | null) {
 function mountTitle(mountKey: string) {
   return state.value?.mounts.find((mount) => mount.key === mountKey)?.title ?? mountKey
 }
+
+// The Usual mount row's value: the chosen mount's title, or "My own measurements"; none while nothing is chosen
+const mountValue = computed(() => {
+  if (mountChoice.value === null) return undefined
+  return mountChoice.value === OWN ? 'My own measurements' : mountTitle(mountChoice.value)
+})
 
 // "Same as <camera>": unticked, the radar starts from its camera's values as the form has them. Either way the usual
 // mounts' group shows what the sections that are left now share.
@@ -494,8 +556,16 @@ function fillAim(section: Section, previous: PreviousMounting) {
     typed: previous.cosine_typed,
     inbound: degrees(previous.cosine_typed ? (previous.cosine_inbound_deg ?? 0) : null),
     outbound: degrees(previous.cosine_typed ? (previous.cosine_outbound_deg ?? 0) : null),
-    street: aim.street || streetSet(previous),
   })
+  openFilled(section, previous)
+}
+
+// Use these values opens the rows it fills: the street when last time had any of its six, Intersection when it had the
+// tick, and Speed correction when its angles were typed. Not the page's Usual mount row, whose title shows the mount.
+function openFilled(section: Section, previous: PreviousMounting) {
+  if (section.aim && streetSet(previous)) section.rows.street = true
+  if (previous.intersection === true) section.rows.intersection = true
+  if (section.aim && previous.cosine_typed) section.rows.cosine = true
 }
 
 // Fills the section with last time's values; a following radar is unticked first, so it keeps its camera's heading,
@@ -511,7 +581,10 @@ function usePrevious(section: Section) {
   }
   for (const radar of waitingFollowers(section)) fillAim(radar, radar.previous!)
   fillAim(section, previous)
-  if (section.sensor_type === 'cameras' && section.radar === null) section.intersection = previous.intersection
+  if (section.sensor_type === 'cameras' && section.radar === null) {
+    section.intersection = previous.intersection
+    openFilled(section, previous)
+  }
   if (section.same) setSame(section, false)
   const measured = previous.measured ?? 'pitch'
   Object.assign(section, {
@@ -541,10 +614,11 @@ function hasField(index: number, field: string): boolean {
   return !section.same && (mounted(section) ? FIELDS_SHOWN : ['heading_deg']).includes(field)
 }
 
-// A refused value goes under its field; a street fact opens the street, so its field is there to show it
+// A refused value goes under its field, and the row that holds the field opens, so the sentence is seen
 function refuse(index: number, field: string, message: string) {
-  const aim = sections.value[index]?.aim
-  if (aim && (STREET_FIELDS as readonly string[]).includes(field)) aim.street = true
+  const section = sections.value[index]
+  const row: RowName | undefined = ROW_OF_FIELD[field]
+  if (section && row) section.rows[row] = true
   refusal.value = { index, field, message }
 }
 
@@ -563,6 +637,7 @@ let requests = 0
 onBeforeUnmount(() => clearTimeout(timer))
 
 watch([bodyText, anyBad], ([text], [before]) => {
+  openRows() // a change of the form can give a row its reason to be open
   clearTimeout(timer)
   waiting = false
   requests += 1
@@ -638,6 +713,7 @@ async function ask(check = false) {
     const found = data as MountingOut
     answer.value = found
     answeredText.value = text
+    openRows() // the answer can give a row its reason to be open: the radar reports other angles
     if (check) confirmed(found)
     if (!found.ask) {
       choice.value = null
@@ -705,6 +781,7 @@ const canSave = computed(
     !pending.value &&
     !saving.value &&
     refusal.value === null &&
+    !dialHoldsText.value &&
     answeredText.value === bodyText.value,
 )
 
@@ -873,14 +950,25 @@ async function load() {
       params: { path: { survey_id: place.value.id } },
     })
     state.value = mounting.data as MountingState
+    // A load after a save or a refusal keeps each row as the person left it: a row folds only at their press
+    const before = new Map(sections.value.map((section) => [key(section), section]))
     sections.value = state.value.sensors.map(sectionOf)
+    for (const section of sections.value) {
+      const kept = before.get(key(section))
+      if (kept) Object.assign(section, { rows: kept.rows, wantedBefore: kept.wantedBefore })
+    }
     answer.value = null
+    openRows()
     loadedText.value = bodyText.value
     answeredText.value = bodyText.value
     refusal.value = null
     choice.value = null
     chosenByPerson = false
     mountChoice.value = startingMount()
+    // the first load of the visit; a later one leaves the row as the person left it
+    if (loads.value === 0) {
+      mountOpen.value = mountWanted(state.value.sensors.map((sensor) => ({ height_m: sensor.height_m ?? null })))
+    }
     loads.value += 1
   } catch (error) {
     state.value = null
@@ -906,8 +994,7 @@ onMounted(load)
       <p class="text-body-2 text-secondary mb-4">{{ place.id }}</p>
     </template>
     <p class="text-body-1 mb-6">
-      How the unit is mounted at this place. The numbers are stored with each deployment and help place the recorded
-      paths on a street plan.
+      How the unit is mounted at this place.
     </p>
 
     <v-alert v-if="noPlace" type="warning">
@@ -931,17 +1018,18 @@ onMounted(load)
         <v-radio value="m" label="Metres" />
       </v-radio-group>
 
-      <v-radio-group
-        :model-value="mountChoice"
-        label="Start from a usual mount"
-        hide-details
-        :disabled="saving"
-        class="mb-2"
-        @update:model-value="pickMount"
-      >
-        <v-radio v-for="mount in state.mounts" :key="mount.key" :value="mount.key" :label="mount.title" />
-        <v-radio :value="OWN" label="My own measurements" />
-      </v-radio-group>
+      <FoldRow v-model="mountOpen" name="mount" title="Usual mount" :value="mountValue" :level="2">
+        <v-radio-group
+          :model-value="mountChoice"
+          label="Start from a usual mount"
+          hide-details
+          :disabled="saving"
+          @update:model-value="pickMount"
+        >
+          <v-radio v-for="mount in state.mounts" :key="mount.key" :value="mount.key" :label="mount.title" />
+          <v-radio :value="OWN" label="My own measurements" />
+        </v-radio-group>
+      </FoldRow>
 
       <section
         v-for="(section, index) in sections"
@@ -972,30 +1060,49 @@ onMounted(load)
         <p v-if="section.same" class="text-body-1">Takes {{ section.camera }}'s heading, height, and tilt.</p>
 
         <template v-else>
-          <HeadingDial v-model:heading="section.heading" label="Which way it faces (heading)" :disabled="saving" />
-          <p v-for="message in refusedHere(index, 'heading_deg')" :key="message" class="text-body-2 text-error mt-2">
-            {{ message }}
-          </p>
+          <FoldRow
+            v-model="section.rows.heading"
+            name="heading"
+            title="Which way it faces (heading)"
+            :value="facingWords(section.heading)"
+            :level="3"
+            :attention="dialErrors[key(section)] === true || refusedHere(index, 'heading_deg').length > 0"
+          >
+            <HeadingDial
+              v-model:heading="section.heading"
+              label="Which way it faces (heading)"
+              :disabled="saving"
+              @invalid="(invalid: boolean) => (dialErrors[key(section)] = invalid)"
+            />
+            <p v-for="message in refusedHere(index, 'heading_deg')" :key="message" class="text-body-2 text-error mt-2">
+              {{ message }}
+            </p>
+          </FoldRow>
 
           <template v-if="mounted(section)">
             <div class="mt-6">
-              <v-text-field
-                :model-value="section.height.text"
-                label="Height above the road"
-                inputmode="decimal"
-                autocomplete="off"
-                :suffix="unit"
-                max-width="20rem"
-                :hint="both(section.height.value, unit)"
-                persistent-hint
-                hide-details="auto"
-                :error-messages="section.height.bad ? [NOT_A_NUMBER] : refusedHere(index, 'height_m')"
-                :disabled="saving"
-                @update:model-value="(text: string) => typeLength(section.height, text)"
-              />
-              <p class="text-body-2 text-secondary mt-1">
-                From the road surface straight below the camera up to the lens. Use a tape measure.
-              </p>
+              <FieldHelp label="Height above the road" :help-id="helpId(index, 'height')">
+                <v-text-field
+                  :model-value="section.height.text"
+                  label="Height above the road"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  :suffix="unit"
+                  min-width="min(13.5rem, 100%)"
+                  max-width="20rem"
+                  :hint="both(section.height.value, unit)"
+                  persistent-hint
+                  hide-details="auto"
+                  :error-messages="section.height.bad ? [NOT_A_NUMBER] : refusedHere(index, 'height_m')"
+                  :id="fieldId(index, 'height')"
+                  :aria-describedby="describedBy(index, 'height')"
+                  :disabled="saving"
+                  @update:model-value="(text: string) => typeLength(section.height, text)"
+                />
+                <template #help>
+                  From the road surface straight below the camera up to the lens. Use a tape measure.
+                </template>
+              </FieldHelp>
             </div>
 
             <v-radio-group
@@ -1010,51 +1117,66 @@ onMounted(load)
             </v-radio-group>
 
             <div class="mt-4">
-              <v-text-field
-                :model-value="fieldText(section, 'pitch')"
-                label="Tilt below level"
-                inputmode="decimal"
-                autocomplete="off"
-                suffix="°"
-                max-width="20rem"
-                :error-messages="
-                  section.measured === 'pitch' && section.pitch.bad ? [NOT_A_NUMBER] : refusedHere(index, 'pitch_deg')
-                "
-                hide-details="auto"
-                :disabled="saving || section.measured !== 'pitch'"
-                @update:model-value="(text: string) => typeDegrees(section.pitch, text)"
-              />
-              <p class="text-body-2 text-secondary mt-1">
-                How far the camera points down. 0 is level, 90 is straight down. Hold a phone's level app against the
-                camera.
-              </p>
+              <FieldHelp label="Tilt below level" :help-id="helpId(index, 'tilt')">
+                <v-text-field
+                  :model-value="fieldText(section, 'pitch')"
+                  label="Tilt below level"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  suffix="°"
+                  min-width="min(10rem, 100%)"
+                  max-width="20rem"
+                  :error-messages="
+                    section.measured === 'pitch' && section.pitch.bad
+                      ? [NOT_A_NUMBER]
+                      : refusedHere(index, 'pitch_deg')
+                  "
+                  hide-details="auto"
+                  :id="fieldId(index, 'tilt')"
+                  :aria-describedby="describedBy(index, 'tilt')"
+                  :disabled="saving || section.measured !== 'pitch'"
+                  @update:model-value="(text: string) => typeDegrees(section.pitch, text)"
+                />
+                <template #help>
+                  How far the camera points down. 0 is level, 90 is straight down. Hold a phone's level app against
+                  the camera.
+                </template>
+              </FieldHelp>
             </div>
 
             <div class="mt-4">
-              <v-text-field
-                :model-value="fieldText(section, 'distance')"
-                label="Distance to the centre of the view"
-                inputmode="decimal"
-                autocomplete="off"
-                :suffix="unit"
-                max-width="20rem"
-                :hint="
-                  both(section.measured === 'distance' ? section.distance.value : workedOut(section, 'distance'), unit)
-                "
-                persistent-hint
-                hide-details="auto"
-                :error-messages="
-                  section.measured === 'distance' && section.distance.bad
-                    ? [NOT_A_NUMBER]
-                    : refusedHere(index, 'view_distance_m')
-                "
-                :disabled="saving || section.measured !== 'distance'"
-                @update:model-value="(text: string) => typeLength(section.distance, text)"
-              />
-              <p class="text-body-2 text-secondary mt-1">
-                Along the ground, from the spot right below the camera to the spot on the road at the very centre of
-                the picture.
-              </p>
+              <FieldHelp label="Distance to the centre of the view" :help-id="helpId(index, 'distance')">
+                <v-text-field
+                  :model-value="fieldText(section, 'distance')"
+                  label="Distance to the centre of the view"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  :suffix="unit"
+                  min-width="min(19rem, 100%)"
+                  max-width="20rem"
+                  :hint="
+                    both(
+                      section.measured === 'distance' ? section.distance.value : workedOut(section, 'distance'),
+                      unit,
+                    )
+                  "
+                  persistent-hint
+                  hide-details="auto"
+                  :error-messages="
+                    section.measured === 'distance' && section.distance.bad
+                      ? [NOT_A_NUMBER]
+                      : refusedHere(index, 'view_distance_m')
+                  "
+                  :id="fieldId(index, 'distance')"
+                  :aria-describedby="describedBy(index, 'distance')"
+                  :disabled="saving || section.measured !== 'distance'"
+                  @update:model-value="(text: string) => typeLength(section.distance, text)"
+                />
+                <template #help>
+                  Along the ground, from the spot right below the camera to the spot on the road at the very centre of
+                  the picture.
+                </template>
+              </FieldHelp>
             </div>
 
             <div class="mt-6">
@@ -1069,12 +1191,19 @@ onMounted(load)
         </template>
 
         <template v-if="section.sensor_type === 'cameras'">
-          <template v-if="section.radar === null">
+          <FoldRow
+            v-if="section.radar === null"
+            v-model="section.rows.intersection"
+            name="intersection"
+            title="Intersection"
+            :value="section.intersection === true ? 'Yes' : 'No'"
+            :level="3"
+            :attention="refusedHere(index, 'intersection').length > 0"
+          >
             <v-checkbox
               :model-value="section.intersection === true"
               :label="TICK_LABEL"
               hide-details="auto"
-              class="mt-4"
               :error-messages="refusedHere(index, 'intersection')"
               :disabled="saving"
               @update:model-value="(value: boolean | null) => tick(section, value === true)"
@@ -1089,7 +1218,7 @@ onMounted(load)
               {{ TICK_ZONES[0] }}<router-link to="/cameras" class="text-primary">{{ TICK_ZONES[1] }}</router-link
               >{{ TICK_ZONES[2] }}
             </Marked>
-          </template>
+          </FoldRow>
           <p v-else class="text-body-2 text-secondary mt-6">{{ TICK_SERVED }}</p>
         </template>
 
@@ -1102,11 +1231,12 @@ onMounted(load)
           :can-check="canCheck"
           :working="pending"
           :loads="loads"
+          :rows="section.rows"
           :messages="(field: string) => refusedHere(index, field)"
           @text="(field, text) => typeAim(section.aim!, field, text)"
           @choose="(field, value) => chooseAim(section, field, value)"
           @typed="(typed) => setTyped(section, typed)"
-          @street="(open) => (section.aim!.street = open)"
+          @row="(name, isOpen) => (section.rows[name] = isOpen)"
           @tick="(on) => tick(section, on)"
           @check="checkAgain"
         />
