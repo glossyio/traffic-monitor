@@ -37,7 +37,7 @@ const AREA_NOTE =
 const CHANGE_SERVER = "Changing the server starts its choices again, and each place's choice for the public map."
 const SURVEYS = 'GET /api/v1/surveys'
 const SHARE_DATA_TEXT =
-  'Counts, speeds, radar and air-quality readings, and system health. Turning this off stops all uploads.'
+  'Counts, speeds, radar and air-quality readings, and whether each sensor was working. Turning this off stops all uploads.'
 const ROUNDED = "This place's location rounded to about 1 km (0.6 mi)"
 // The choice in force, as GET /sharing says it
 const inForce = (location: Choice['location'], size: Choice['size'] = 8, at = '2026-11-02T12:00:00+00:00') => ({
@@ -644,6 +644,15 @@ describe('the sharing form', () => {
     for (const typed of ['model_title', 'model_file', 'profile', 'friendly_name']) {
       expect(wrapper.find('pre').text()).not.toContain(typed)
     }
+  })
+
+  it('shows no path or box in the Share data example', async () => {
+    const wrapper = mountForm(SHARING_ON)
+    const examples = wrapper.findAll('button').filter((b) => b.text() === 'See an example')
+    await examples[0].trigger('click')
+    expect(wrapper.text()).not.toContain('path_data')
+    expect(wrapper.text()).not.toContain('"box"')
+    expect(wrapper.text()).toContain('zone_times')
   })
 
   it("shows a radar's other answers in the Share data example", async () => {
