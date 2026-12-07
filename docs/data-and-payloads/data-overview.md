@@ -12,7 +12,7 @@ The Traffic Monitor is a data collection tool. Everything it collects is process
 |---|---|---|
 | `/opt/traffic-monitor/node-red-tm/db/tmdb.sqlite` | The database: [events](events-payload.md), [radar readings](radar-payload.md), [air quality readings](air-quality-aq-payload.md), the device's deployment history, the [watch log](watch-log.md) of whether each camera and radar was working, the [setup history](setup-history.md) of which model, versions, and camera settings were in force, and operator comments | Until you delete it |
 | `/opt/traffic-monitor/frigate/storage/` | Frigate's cropped snapshots of each detection, and recordings of alerts and detections | About an hour, by default |
-| Your ThingsBoard server | A copy of the data above, plus system metrics | If you turn on the [ThingsBoard upload](integrations.md#thingsboard) |
+| Your ThingsBoard server | A copy of the data above, less each event's path and boxes and the operator comments | If you turn on the [ThingsBoard upload](integrations.md#thingsboard) |
 
 ## Privacy
 

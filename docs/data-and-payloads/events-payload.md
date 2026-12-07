@@ -109,9 +109,9 @@ Values that come straight from Frigate's message are marked *Frigate*. Frigate's
 | `provenance` | TEXT | Which sensors contributed, primary first | A JSON array: `["frigate"]`, or `["frigate", "radar"]` when the radar's speed was used |
 | `radarName` | TEXT | The radar paired with the camera, if that radar is enabled, whether or not it supplied a speed | A radar name such as `TM_RADAR_SERIAL_PORT_00`, or empty |
 | `deployment_id` | TEXT | Where the device was. See the [deployment](data-overview.md#deployment) table. | A `deployment.id`, or empty |
-| `path_data` | TEXT | *Frigate.* The object's path across the camera's picture. See [Object paths](object-paths.md). | A JSON array of up to 100 `[[x, y], t]` points, or empty |
-| `box` | TEXT | The object's box in the last frame Frigate processed, as fractions of the frame | A JSON array `[left, top, width, height]`, each from 0 to 1; empty when the device hadn't yet read the camera's size from Frigate |
-| `best_box` | TEXT | The object's box in its best frame, the one Frigate's snapshot shows | As `box` |
+| `path_data` | TEXT | *Frigate.* The object's path across the camera's picture. See [Object paths](object-paths.md). Not uploaded. | A JSON array of up to 100 `[[x, y], t]` points, or empty |
+| `box` | TEXT | The object's box in the last frame Frigate processed, as fractions of the frame. Not uploaded. | A JSON array `[left, top, width, height]`, each from 0 to 1; empty when the device hadn't yet read the camera's size from Frigate |
+| `best_box` | TEXT | The object's box in its best frame, the one Frigate's snapshot shows. Not uploaded. | As `box` |
 | `best_frame_time` | REAL | *Frigate.* When the best frame was taken | Unix time in seconds |
 | `frigate_speed` | REAL | *Frigate.* Frigate's own speed estimate: the average of its last ten estimates for the object | A positive number in `frigate_speed_unit`; empty when Frigate made no estimate |
 | `frigate_speed_unit` | TEXT | The unit of `frigate_speed`, from Frigate's unit setting | `kph` or `mph`; empty when there's no estimate, or when the device hadn't yet read Frigate's setting |
