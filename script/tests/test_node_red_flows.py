@@ -11039,77 +11039,38 @@ def test_a_range_that_isnt_two_numbers_exports_nothing(payload):
                                        "Reload the page and try again.", False]]
 
 
-# Comments: the form's dates and times are read in the device's time zone
+# The comment form is gone from the Data export page, and nothing reads or writes the comments table
 
-COMMENT_FORM = "185db28c3b65f6fc"     # ui-database: Create New Comment
-COMMENT_PAYLOAD = "e90591f39c2e3807"  # ui-database: create comment payload
-SAVED_AT = 1796320800000              # 2026-12-03T10:00:00 in Los Angeles (18:00Z)
-KOLKATA_NIGHT = 1796328000000         # 2026-12-03T20:00:00Z: 01:30 on 4 December in Kolkata
-
-
-def save_comment(form, zone="America/Los_Angeles", now=SAVED_AT):
-    payload = {"effective_date": "", "effective_time": "", "expiration_date": "", "expiration_time": "",
-               "comment": "bench", "name": "tester", **form}
-    [step] = run_functions([(node_by_id(COMMENT_PAYLOAD), {"payload": payload}, now)], tz=zone)["results"]
-    return step
-
-
-def test_the_comment_forms_keys_are_the_ones_the_function_reads():
-    form = node_by_id(COMMENT_FORM)
-    keys = ["effective_date", "effective_time", "expiration_date", "expiration_time", "comment", "name"]
-    assert [option["key"] for option in form["options"]] == keys and list(form["formValue"]) == keys
-    assert [option["label"] for option in form["options"]][1] == "Effective Time"
-    for key in keys[:4]:
-        assert f"msg.payload.{key}" in node_by_id(COMMENT_PAYLOAD)["func"]
+COMMENT_NODES = {
+    "2fedf545ef1a2008",  # group: Dashboard 2 - Comments Section
+    "185db28c3b65f6fc",  # ui-form: Create New Comment
+    "e175c8bb6f24e4ba",  # ui-template: comments instructions
+    "e90591f39c2e3807",  # function: create comment payload
+    "b261fa0f810dca01",  # sqlite: tmdb.comments, Prepared Statement
+    "5fb1a87c22d5683b",  # inject: select latest 5 rows from comments
+    "686d46c2bf6797a4",  # sqlite (unnamed)
+    "e638af4d80889930",  # debug: sqlite select last 5 comments
+    "d1b753e7c692d80c",  # ui-group: Create Local Comments
+}
+DATABASE_PAGE = "6599f3821baa508f"  # Dashboard 2.0 page: Database
+COMMENTS_SQL = re.compile(r"\b(from|into|table|update|join)\s+comments\b", re.IGNORECASE)
 
 
-@needs_node
-@pytest.mark.parametrize("form, effective, expiration", [
-    ({"effective_date": "2026-06-01", "effective_time": "14:30"}, "2026-06-01T21:30:00.000Z", None),
-    ({"effective_date": "2026-06-01"}, "2026-06-01T07:00:00.000Z", None),
-    ({"effective_time": "09:15"}, "2026-12-03T17:15:00.000Z", None),
-    ({}, "2026-12-03T18:00:00.000Z", None),
-    ({"effective_date": "2026-06-01", "expiration_date": "2026-06-22", "expiration_time": "17:00"},
-     "2026-06-01T07:00:00.000Z", "2026-06-23T00:00:00.000Z"),
-    ({"effective_date": "2026-06-01", "expiration_date": "2026-06-22"},
-     "2026-06-01T07:00:00.000Z", "2026-06-23T06:59:59.999Z"),
-    ({"effective_date": "2026-06-01", "expiration_time": "15:00"}, "2026-06-01T07:00:00.000Z", "2026-06-01T22:00:00.000Z"),
-    ({"expiration_time": "15:00"}, "2026-12-03T18:00:00.000Z", "2026-12-03T23:00:00.000Z"),
-    ({"effective_time": "15:00", "expiration_time": "09:00"}, "2026-12-03T23:00:00.000Z", "2026-12-03T17:00:00.000Z"),
-    ({"effective_date": "2026-06-01", "effective_time": "14:30:45"}, "2026-06-01T21:30:45.000Z", None),
-], ids=["date and time", "date only", "time only", "neither", "end date and time", "end date only",
-        "end time on the effective day", "end time, no dates", "end before start", "seconds"])
-def test_a_comments_times_are_read_in_the_devices_zone(form, effective, expiration):
-    step = save_comment(form)
-    params = step["result"]["params"]
-    assert step["logged"] == []
-    assert params["$effectiveDateTime"] == effective and params.get("$expirationDateTime") == expiration
-    assert params["$entryDateTime"] == "2026-12-03T18:00:00.000Z"
-    assert (params["$comment"], params["$commenter_name"]) == ("bench", "tester")
+def test_the_comment_nodes_are_gone():
+    flows = json.loads(FLOWS.read_text())
+    assert not COMMENT_NODES & {node["id"] for node in flows}
+    assert [node["id"] for node in flows if any(node_id in json.dumps(node) for node_id in COMMENT_NODES)] == []
 
 
-@needs_node
-def test_a_time_with_no_date_lands_on_the_devices_own_day():
-    """Kolkata after midnight: the device's day is already 4 December while UTC's is still the 3rd."""
-    step = save_comment({"effective_time": "09:15"}, zone="Asia/Kolkata", now=KOLKATA_NIGHT)
-    assert step["result"]["params"]["$effectiveDateTime"] == "2026-12-04T03:45:00.000Z"
+def test_the_database_page_has_its_three_groups():
+    groups = [(node["name"], node["order"]) for node in json.loads(FLOWS.read_text())
+              if node["type"] == "ui-group" and node.get("page") == DATABASE_PAGE]
+    assert sorted(groups, key=lambda group: group[1]) == [("Download Database", 1), ("Download JSON", 2),
+                                                          ("Processing File(s)", 3)]
 
 
-@needs_node
-@pytest.mark.parametrize("form, warned, effective", [
-    ({"effective_date": "2026-06-01", "effective_time": "half past two"}, ["effective_time"],
-     "2026-06-01T07:00:00.000Z"),
-    ({"effective_date": "2026-13-45", "expiration_date": "tomorrow"}, ["effective_date", "expiration_date"],
-     "2026-12-03T18:00:00.000Z"),
-    ({"effective_date": "2026-06-01", "effectiveTime": "14:30", "expirationTime": "15:00"}, [],
-     "2026-06-01T07:00:00.000Z"),
-], ids=["a bad time", "bad dates", "old keys"])
-def test_a_value_that_isnt_a_date_or_a_time_is_ignored(form, warned, effective):
-    step = save_comment(form)
-    assert [entry[1] for entry in step["logged"]] == [f"Comment: {key} wasn't a date or a time and was ignored."
-                                                      for key in warned]
-    params = step["result"]["params"]
-    assert params["$effectiveDateTime"] == effective and "$expirationDateTime" not in params
+def test_no_node_reads_or_writes_the_comments_table():
+    assert [node["id"] for node in json.loads(FLOWS.read_text()) if COMMENTS_SQL.search(json.dumps(node))] == []
 
 
 # One day for the day's numbers: today's counts, the car speed statistics, and the MQTT counts run from 04:00 to

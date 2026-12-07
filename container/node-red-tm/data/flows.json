@@ -1073,28 +1073,6 @@
         "h": 642
     },
     {
-        "id": "2fedf545ef1a2008",
-        "type": "group",
-        "z": "7c7dba965ad4a266",
-        "name": "Dashboard 2 - Comments Section",
-        "style": {
-            "label": true
-        },
-        "nodes": [
-            "185db28c3b65f6fc",
-            "e175c8bb6f24e4ba",
-            "686d46c2bf6797a4",
-            "5fb1a87c22d5683b",
-            "e638af4d80889930",
-            "e90591f39c2e3807",
-            "b261fa0f810dca01"
-        ],
-        "x": 44,
-        "y": 279,
-        "w": 1092,
-        "h": 202
-    },
-    {
         "id": "059914d601392262",
         "type": "group",
         "z": "7c7dba965ad4a266",
@@ -2515,26 +2493,12 @@
         "page": "6599f3821baa508f",
         "width": "6",
         "height": 1,
-        "order": 4,
+        "order": 3,
         "showTitle": true,
         "className": "",
         "visible": "false",
         "disabled": "false",
         "groupType": "dialog"
-    },
-    {
-        "id": "d1b753e7c692d80c",
-        "type": "ui-group",
-        "name": "Create Local Comments",
-        "page": "6599f3821baa508f",
-        "width": "6",
-        "height": "1",
-        "order": 1,
-        "showTitle": true,
-        "className": "section-title, section-body",
-        "visible": "true",
-        "disabled": "false",
-        "groupType": "default"
     },
     {
         "id": "e566a6a1e878cd10",
@@ -2543,7 +2507,7 @@
         "page": "6599f3821baa508f",
         "width": 6,
         "height": "1",
-        "order": 2,
+        "order": 1,
         "showTitle": true,
         "className": "section-title, section-body",
         "visible": "true",
@@ -2557,7 +2521,7 @@
         "page": "6599f3821baa508f",
         "width": 6,
         "height": 1,
-        "order": 3,
+        "order": 2,
         "showTitle": true,
         "className": "section-title, section-body",
         "visible": "true",
@@ -13437,87 +13401,6 @@
         "wires": []
     },
     {
-        "id": "185db28c3b65f6fc",
-        "type": "ui-form",
-        "z": "7c7dba965ad4a266",
-        "g": "2fedf545ef1a2008",
-        "name": "Create New Comment",
-        "group": "d1b753e7c692d80c",
-        "label": "Create New Comment",
-        "order": 2,
-        "width": "6",
-        "height": "9",
-        "options": [
-            {
-                "label": "Effective Date (start of comment period)",
-                "key": "effective_date",
-                "type": "date",
-                "required": false,
-                "rows": null
-            },
-            {
-                "label": "Effective Time",
-                "key": "effective_time",
-                "type": "time",
-                "required": false,
-                "rows": null
-            },
-            {
-                "label": "Expiration Date",
-                "key": "expiration_date",
-                "type": "date",
-                "required": false,
-                "rows": null
-            },
-            {
-                "label": "Expiration Time",
-                "key": "expiration_time",
-                "type": "time",
-                "required": false,
-                "rows": null
-            },
-            {
-                "label": "Comment",
-                "key": "comment",
-                "type": "multiline",
-                "required": false,
-                "rows": 3
-            },
-            {
-                "label": "Commenter Name (or Description)",
-                "key": "name",
-                "type": "text",
-                "required": true,
-                "rows": null
-            }
-        ],
-        "formValue": {
-            "effective_date": "",
-            "effective_time": "",
-            "expiration_date": "",
-            "expiration_time": "",
-            "comment": "",
-            "name": ""
-        },
-        "payload": "",
-        "submit": "submit",
-        "cancel": "clear",
-        "resetOnSubmit": true,
-        "topic": "topic",
-        "topicType": "msg",
-        "splitLayout": "",
-        "className": "",
-        "passthru": false,
-        "dropdownOptions": [],
-        "x": 180,
-        "y": 440,
-        "wires": [
-            [
-                "e90591f39c2e3807"
-            ]
-        ]
-    },
-    {
         "id": "26223a9168dd0050",
         "type": "ui-template",
         "z": "7c7dba965ad4a266",
@@ -13661,31 +13544,6 @@
         "reg": false,
         "x": 640,
         "y": 580,
-        "wires": [
-            []
-        ]
-    },
-    {
-        "id": "e175c8bb6f24e4ba",
-        "type": "ui-template",
-        "z": "7c7dba965ad4a266",
-        "g": "2fedf545ef1a2008",
-        "group": "d1b753e7c692d80c",
-        "page": "",
-        "ui": "",
-        "name": "comments instructions",
-        "order": 1,
-        "width": 0,
-        "height": 0,
-        "head": "",
-        "format": "<template>\n    <div>\n        <p>Comments are date-sensitive entries about the Traffic Monitor status, deployment, location, conditions, construction, etc.\n        These comments do not directly impact any display or counts but may be used for downstream analysis. Do not include any personally identifiable information.\n        For example: Create a comment that says \"Road repaving, local access only\" with dates from June 1 through June 22.\n    </div>\n</template>",
-        "storeOutMessages": true,
-        "passthru": true,
-        "resendOnRefresh": true,
-        "templateScope": "local",
-        "className": "",
-        "x": 180,
-        "y": 400,
         "wires": [
             []
         ]
@@ -14569,103 +14427,6 @@
                 "794aa23fc76f788f",
                 "93a97ba5050b4274"
             ]
-        ]
-    },
-    {
-        "id": "686d46c2bf6797a4",
-        "type": "sqlite",
-        "z": "7c7dba965ad4a266",
-        "g": "2fedf545ef1a2008",
-        "mydb": "2f60c1ab30a6fc8f",
-        "sqlquery": "msg.topic",
-        "sql": "",
-        "name": "",
-        "x": 640,
-        "y": 340,
-        "wires": [
-            [
-                "e638af4d80889930"
-            ]
-        ]
-    },
-    {
-        "id": "5fb1a87c22d5683b",
-        "type": "inject",
-        "z": "7c7dba965ad4a266",
-        "g": "2fedf545ef1a2008",
-        "name": "select latest 5 rows from comments",
-        "props": [
-            {
-                "p": "topic",
-                "vt": "str"
-            }
-        ],
-        "repeat": "",
-        "crontab": "",
-        "once": false,
-        "onceDelay": 0.1,
-        "topic": "SELECT * FROM comments ORDER BY entryDateTime DESC LIMIT 5;",
-        "x": 230,
-        "y": 360,
-        "wires": [
-            [
-                "686d46c2bf6797a4"
-            ]
-        ]
-    },
-    {
-        "id": "e638af4d80889930",
-        "type": "debug",
-        "z": "7c7dba965ad4a266",
-        "g": "2fedf545ef1a2008",
-        "name": "sqlite select last 5 comments",
-        "active": true,
-        "tosidebar": true,
-        "console": false,
-        "tostatus": false,
-        "complete": "payload",
-        "targetType": "msg",
-        "statusVal": "",
-        "statusType": "auto",
-        "x": 970,
-        "y": 340,
-        "wires": []
-    },
-    {
-        "id": "e90591f39c2e3807",
-        "type": "function",
-        "z": "7c7dba965ad4a266",
-        "g": "2fedf545ef1a2008",
-        "name": "create comment payload",
-        "func": "const newMsg = {};\nnewMsg.payload = {}; // contain everything going into a DB record, single record\n\n//the form's dates and times are read in the device's time zone: \"<date>T<time>\" with no zone is local time\nconst entryDateTime = new Date();\nconst given = (key, value, pattern, check) => {\n    if (value === undefined || value === null || value === \"\") return null;\n    if (typeof value === \"string\" && pattern.test(value) && !isNaN(new Date(check(value)).getTime())) return value;\n    node.warn(`Comment: ${key} wasn't a date or a time and was ignored.`);\n    return null;\n};\nconst DATE = /^\\d{4}-\\d{2}-\\d{2}$/;\nconst TIME = /^\\d{2}:\\d{2}(:\\d{2})?$/;\nconst effectiveDate = given(\"effective_date\", msg.payload.effective_date, DATE, (date) => `${date}T00:00`);\nconst effectiveTime = given(\"effective_time\", msg.payload.effective_time, TIME, (time) => `2000-01-01T${time}`);\nconst expirationDate = given(\"expiration_date\", msg.payload.expiration_date, DATE, (date) => `${date}T00:00`);\nconst expirationTime = given(\"expiration_time\", msg.payload.expiration_time, TIME, (time) => `2000-01-01T${time}`);\nconst at = (date, time) => new Date(`${date}T${time}`);\n//the device's calendar date of a moment\nconst dayOf = (moment) => [moment.getFullYear(), String(moment.getMonth() + 1).padStart(2, \"0\"),\n                           String(moment.getDate()).padStart(2, \"0\")].join(\"-\");\n\n//create effectiveDateTime: a date with no time is the start of that day, a time with no date is today's\nlet effectiveDateTime = entryDateTime;\nif (effectiveDate) {\n    effectiveDateTime = at(effectiveDate, effectiveTime || \"00:00\");\n} else if (effectiveTime) {\n    effectiveDateTime = at(dayOf(entryDateTime), effectiveTime);\n}\n\n//create expirationDateTime: a date with no time is the end of that day, a time with no date is on the effective\n//time's day, neither is no end\nlet expirationDateTime = undefined;\nif (expirationDate) {\n    expirationDateTime = at(expirationDate, expirationTime || \"23:59:59.999\");\n} else if (expirationTime) {\n    expirationDateTime = at(dayOf(effectiveDateTime), expirationTime);\n}\n\nnewMsg.payload.id = entryDateTime.getTime() + '-' + Math.floor(Math.random() * 0xFFFFFFFF).toString(16).padStart(8, '0');\nnewMsg.payload.effectiveDateTime = effectiveDateTime;\nnewMsg.payload.expirationDateTime = expirationDateTime;\nnewMsg.payload.entryDateTime = entryDateTime;\nnewMsg.payload.comment = msg.payload.comment;\nnewMsg.payload.commenter_name = msg.payload.name;\n\nconst obj = newMsg.payload;\n\nconst keyedObj = Object.keys(obj).reduce((acc, key) => {\n    acc[`$${key}`] = obj[key];\n    return acc;\n}, {});\n\nnewMsg.params = keyedObj;\n\nreturn newMsg;\n",
-        "outputs": 1,
-        "timeout": 0,
-        "noerr": 0,
-        "initialize": "",
-        "finalize": "",
-        "libs": [],
-        "x": 480,
-        "y": 440,
-        "wires": [
-            [
-                "b261fa0f810dca01"
-            ]
-        ],
-        "info": "//to do each array item\n\nfor (const i in msg.payload.query_return_nonagg) {\n    newMsg.payload.radar.push({\n        type: \"DetectedObjectVelocity_nonagg_nodir\",\n        result: msg.payload.query_return_nonagg[i]\n    }\n    );\n}"
-    },
-    {
-        "id": "b261fa0f810dca01",
-        "type": "sqlite",
-        "z": "7c7dba965ad4a266",
-        "g": "2fedf545ef1a2008",
-        "mydb": "2f60c1ab30a6fc8f",
-        "sqlquery": "prepared",
-        "sql": "INSERT INTO comments (id, effectiveDateTime, expirationDateTime, entryDateTime, comment, commenter_name)\nVALUES ($id, $effectiveDateTime, $expirationDateTime, $entryDateTime, $comment, $commenter_name);\n",
-        "name": "tmdb.comments, Prepared Statement",
-        "x": 820,
-        "y": 440,
-        "wires": [
-            []
         ]
     },
     {
