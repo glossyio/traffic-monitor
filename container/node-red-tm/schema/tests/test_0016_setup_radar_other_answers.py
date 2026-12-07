@@ -43,7 +43,7 @@ def test_0016_adds_the_column_and_keeps_every_row(tmp_path):
     before_rows = {name: query(db_path, f"SELECT * FROM {name}") for name in tables(db_path)}
     assert migrate("--db", db_path, "--backup-dir", tmp_path / "backup") == 0
     assert user_version(db_path) == LATEST_VERSION
-    assert tables(db_path) == set(before_info)
+    assert tables(db_path) == set(before_info) - {"comments"}  # 0017 drops comments
     info = query(db_path, "PRAGMA table_info(setup_radar)")
     assert len(info) == 13
     assert info[:12] == before_info["setup_radar"]
@@ -54,7 +54,7 @@ def test_0016_adds_the_column_and_keeps_every_row(tmp_path):
     assert len(row) == 1
     assert row[0][:12] == before_rows["setup_radar"][0]
     assert row[0][12] is None
-    for name in set(before_info) - {"setup_radar"}:
+    for name in set(before_info) - {"setup_radar", "comments"}:
         assert query(db_path, f"PRAGMA table_info({name})") == before_info[name]
         assert query(db_path, f"SELECT * FROM {name}") == before_rows[name]
     indexes = {name for (name,) in query(db_path, "SELECT name FROM sqlite_master WHERE type = 'index'")}
