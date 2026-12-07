@@ -68,7 +68,11 @@ export function dialogText(): string {
 }
 
 // One component on its own, with Vuetify and a router (for its links)
-export function mountAlone(component: Component, props: Record<string, unknown>): VueWrapper {
+export function mountAlone(
+  component: Component,
+  props: Record<string, unknown>,
+  slots: Record<string, string> = {},
+): VueWrapper {
   // A fresh store each time, the active one, for what the component reads from the session
   const pinia = createPinia()
   setActivePinia(pinia)
@@ -76,6 +80,7 @@ export function mountAlone(component: Component, props: Record<string, unknown>)
   const router = createRouter({ history: createMemoryHistory(), routes })
   const wrapper = mount(component, {
     props,
+    slots,
     global: { plugins: [pinia, router, createAppVuetify(undefined)] },
     attachTo: document.body,
   })

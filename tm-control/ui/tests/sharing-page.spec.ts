@@ -41,7 +41,7 @@ const isOpen = (wrapper: VueWrapper) => wrapper.get(`${SECTION} .v-expansion-pan
 function row(wrapper: VueWrapper, label: string) {
   const box = wrapper.findAll('[data-row] > .text-body-2').find((d) => d.text() === label)
   expect(box, `a table row "${label}"`).toBeDefined()
-  return box!.element.nextElementSibling?.textContent?.trim()
+  return box!.element.nextElementSibling?.firstElementChild?.textContent?.trim()
 }
 
 describe('the Sharing page', () => {
@@ -76,6 +76,39 @@ describe('the Sharing page', () => {
     expect(row(wrapper, 'By default')).toBe('An approximate location, 0.8 mi (1.4 km)')
     expect(row(wrapper, "Traffic Monitor's server")).toBe('The location as the database stores it; not chosen yet')
     expect(wrapper.findAll('button').some((b) => b.text() === 'Change')).toBe(true)
+  })
+
+  it('says nothing of a copy and the map while the map is not live', async () => {
+    for (const [user, state] of [
+      [ADMIN, { ...SHARING_ON, download: DOWNLOAD_FACTS }],
+      [VIEWER, FOR_VIEWER],
+    ] as const) {
+      document.body.replaceChildren()
+      signedIn(user, { [SHARING]: state })
+      const { wrapper } = await mountApp('/sharing')
+      expect(wrapper.text()).not.toContain('matched to its place')
+    }
+  })
+
+  it('says a copy can be matched to its place on the map, under the table, while the map is live', async () => {
+    const SENTENCE = 'A copy of your data can be matched to its place on the public map by its counts.'
+    for (const [user, state] of [
+      [ADMIN, { ...SHARING_ON, public_map_live: true, download: DOWNLOAD_FACTS }],
+      [VIEWER, { ...FOR_VIEWER, public_map_live: true }],
+    ] as const) {
+      document.body.replaceChildren()
+      signedIn(user, { [SHARING]: state })
+      const { wrapper } = await mountApp('/sharing')
+      const sentence = wrapper.findAll('p').filter((p) => p.text() === SENTENCE)
+      expect(sentence).toHaveLength(1)
+      const table = wrapper.findAll('h2').find((h) => h.text() === 'Who can see where this device is')!
+      const card = table.element.closest('.v-card')!
+      // After the table's card, before the server's section
+      expect(card.compareDocumentPosition(sentence[0].element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      const section = wrapper.get(SECTION).element
+      expect(sentence[0].element.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(card.contains(sentence[0].element)).toBe(false)
+    }
   })
 
   it("keeps the server's section closed until it is opened", async () => {

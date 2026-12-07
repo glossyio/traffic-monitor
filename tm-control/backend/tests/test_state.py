@@ -24,7 +24,7 @@ def _add_user(con, username, role="admin"):
 def test_fresh_database_gets_every_migration(tmp_path):
     state = State(tmp_path / "state.sqlite")
     assert state.version() == 0
-    assert state.migrate() == len(MIGRATIONS) == state.version() == 14
+    assert state.migrate() == len(MIGRATIONS) == state.version() == 15
 
 
 def test_migrate_twice_changes_nothing(tmp_path):
@@ -517,7 +517,7 @@ def test_migration_13_renames_the_streets_columns_and_keeps_the_values(tmp_path,
 def _at_migration_13(tmp_path, monkeypatch):
     monkeypatch.setattr("tm_control.core.state.MIGRATIONS", MIGRATIONS[:13])
     state = _migrated(tmp_path)
-    monkeypatch.setattr("tm_control.core.state.MIGRATIONS", MIGRATIONS)
+    monkeypatch.setattr("tm_control.core.state.MIGRATIONS", MIGRATIONS[:14])  # the location migration is the last
     return state
 
 
@@ -602,3 +602,76 @@ def test_a_size_goes_with_an_approximate_level_only(tmp_path):
         _consent(con, "location", "none", 8)
     with pytest.raises(sqlite3.IntegrityError):
         _consent(con, "location", "approximate", 3)
+
+
+def test_migration_15_adds_the_map_display_and_keeps_every_place(tmp_path, monkeypatch):
+    """A place gains its public map display (none chosen), and the three columns nothing wrote are gone; every place
+    and sensor row keeps what it held."""
+    monkeypatch.setattr("tm_control.core.state.MIGRATIONS", MIGRATIONS[:14])
+    state = _migrated(tmp_path)
+    con = state.connect()
+    with con:
+        con.execute(
+            "INSERT INTO surveys (id, description, lat, lon, status, source, map_mode, created_at, updated_at) "
+            "VALUES ('0123abcd-si', 'a note', 45.0, -122.0, 'used', 'ui', 'block', ?, ?)",
+            (NOW, NOW),
+        )
+        con.execute(
+            "INSERT INTO surveys (id, status, source, created_at, updated_at) VALUES ('4567abcd-si', 'planned', 'csv', ?, ?)",
+            (NOW, NOW),
+        )
+        con.execute(
+            "INSERT INTO survey_sensors (survey_id, sensor_type, sensor_name, heading_deg, map_block_ref, map_side) "
+            "VALUES ('0123abcd-si', 'cameras', 'picam_h265', 40, 'block-7', 'left')"
+        )
+        con.execute(
+            "INSERT INTO survey_sensors (survey_id, sensor_type, sensor_name, heading_deg) "
+            "VALUES ('4567abcd-si', 'radars', 'TM_RADAR_SERIAL_PORT_00', NULL)"
+        )
+    surveys_before = [tuple(row) for row in con.execute(
+        "SELECT id, description, lat, lon, status, source, created_at, updated_at, created_by, timezone, keep_pictures, "
+        "pictures_boot_id FROM surveys ORDER BY id")]
+    sensors_before = [tuple(row) for row in con.execute(
+        "SELECT survey_id, sensor_type, sensor_name, heading_deg, pitch_deg, height_m, view_distance_m, measured, mount, "
+        "unconfirmed, road_angle_deg, lane_distance_m, lane_width_m, lanes_inbound, lanes_outbound, turn_lane, "
+        "inbound_side, intersection, cosine_typed, cosine_inbound_deg, cosine_outbound_deg "
+        "FROM survey_sensors ORDER BY survey_id")]
+    con.close()
+
+    monkeypatch.setattr("tm_control.core.state.MIGRATIONS", MIGRATIONS[:15])
+    assert state.migrate() == 15
+    con = state.connect()
+    assert [tuple(row) for row in con.execute(
+        "SELECT id, description, lat, lon, status, source, created_at, updated_at, created_by, timezone, keep_pictures, "
+        "pictures_boot_id FROM surveys ORDER BY id")] == surveys_before
+    assert [tuple(row) for row in con.execute(
+        "SELECT survey_id, sensor_type, sensor_name, heading_deg, pitch_deg, height_m, view_distance_m, measured, mount, "
+        "unconfirmed, road_angle_deg, lane_distance_m, lane_width_m, lanes_inbound, lanes_outbound, turn_lane, "
+        "inbound_side, intersection, cosine_typed, cosine_inbound_deg, cosine_outbound_deg "
+        "FROM survey_sensors ORDER BY survey_id")] == sensors_before
+    assert [tuple(row) for row in con.execute("SELECT map_display, map_size FROM surveys")] == [(None, None)] * 2
+    names = {table: [row["name"] for row in con.execute(f"PRAGMA table_info({table})")]
+             for table in ("surveys", "survey_sensors")}
+    for gone in ("map_mode", "map_block_ref", "map_side"):
+        assert gone not in names["surveys"] + names["survey_sensors"]
+    assert {"map_display", "map_size"} <= set(names["surveys"])
+    assert con.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+def _place_with_map(con, survey_id, display, size):
+    with con:
+        con.execute(
+            "INSERT INTO surveys (id, status, source, map_display, map_size, created_at, updated_at) "
+            "VALUES (?, 'used', 'ui', ?, ?, ?, ?)",
+            (survey_id, display, size, NOW, NOW),
+        )
+
+
+def test_a_place_has_a_display_and_a_size_or_neither(tmp_path):
+    con = _migrated(tmp_path).connect()
+    _place_with_map(con, "00000001-si", None, None)
+    for survey_id, display, size in (("00000002-si", "off", 8), ("00000003-si", "area", 32), ("00000004-si", "exact", 1)):
+        _place_with_map(con, survey_id, display, size)
+    for display, size in (("area", None), (None, 8), ("point", 4), ("area", 3)):
+        with pytest.raises(sqlite3.IntegrityError):
+            _place_with_map(con, "00000009-si", display, size)

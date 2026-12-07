@@ -186,8 +186,8 @@
       - '{{ tmsetup_wifi_device }}'
       - --address
       - "{{ tmsetup_hotspot_address }}/{{ tmsetup_hotspot_subnet.split('/')[1] }}"
-      - --ssid
-      - "TM-{{ tmsetup_raspberry_pi_serial[-4:] | upper }}"
+      - --ssid-prefix
+      - TM-
       - --password-file
       - '{{ tmsetup_secrets_dir }}/hotspot_password'
       - --group

@@ -3,7 +3,7 @@
 import { flushPromises, type DOMWrapper, type VueWrapper } from '@vue/test-utils'
 import { expect, vi } from 'vitest'
 import type { components } from '../src/api/schema'
-import { ADMIN, json, signedIn, type Sent } from './fake-api'
+import { ADMIN, json, signedIn, type Sent, PLACE_MAP_NONE, PUBLIC_MAP_OFF } from './fake-api'
 import { mountApp } from './mount'
 
 export type PlacesState = components['schemas']['PlacesState']
@@ -39,6 +39,8 @@ export const IN_USE: SurveyOut = {
   imported: false,
   pictures: 0,
   areas: [],
+  map: PLACE_MAP_NONE,
+  map_start: null,
   timezone: null,
   keep_pictures: false,
 }
@@ -55,6 +57,7 @@ export const PLACES: PlacesState = {
   reconcile: 'done',
   nodered: true,
   map: { style_url: null },
+  public_map: PUBLIC_MAP_OFF,
   clock_timezone: null,
 }
 

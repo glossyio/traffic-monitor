@@ -14,10 +14,13 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 JOB = Path(__file__).resolve().parents[2] / "jobs" / "tm-hotspot-setup"
 RUNNER = Path(__file__).resolve().parent / "fixtures" / "run_job.py"
 FAKE = Path(__file__).resolve().parent / "fixtures" / "fake_nmcli.py"
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+NAME = re.compile(f"TM-[{ALPHABET}]{{4}}")
 KEEP = object()  # run again on the state the last run left
 
 
@@ -47,7 +50,7 @@ def hand_made(ssid="Depot", psk="placeholder-psk", **changes):
     return props | changes
 
 
-def invoke(tmp_path, profiles=None, password=None, active=(), fail=()):
+def invoke(tmp_path, profiles=None, password=None, active=(), fail=(), prefix="TM-"):
     """Run the helper once; returns the finished process. The password file is tmp_path/hotspot-password."""
     state, log, file = tmp_path / "nmcli-state.json", tmp_path / "nmcli.log", tmp_path / "hotspot-password"
     if profiles is not KEEP:
@@ -61,7 +64,7 @@ def invoke(tmp_path, profiles=None, password=None, active=(), fail=()):
         "FAKE_NMCLI_STATE": str(state),
         "FAKE_NMCLI_LOG": str(log),
     }
-    argv = ["--profile", "tm-hotspot", "--device", "wlan0", "--address", "10.42.0.1/24", "--ssid", "TM-AB12",
+    argv = ["--profile", "tm-hotspot", "--device", "wlan0", "--address", "10.42.0.1/24", "--ssid-prefix", prefix,
             "--password-file", str(file), "--group", "tm-code"]
     return subprocess.run(
         [sys.executable, "-I", str(RUNNER), str(JOB), *argv], env=env, capture_output=True, text=True, timeout=30
@@ -106,13 +109,14 @@ def test_the_script_and_the_fake_are_executable():
 
 def test_a_unit_without_a_hotspot_gets_one(tmp_path):
     out, profiles, password, calls = run(tmp_path, profiles={})
-    assert out == {"changed": True, "created": True, "adopted": None, "ssid": "TM-AB12",
-                   "secured": True, "autoconnect": True, "active": False}
+    assert NAME.fullmatch(out["ssid"])
+    assert {key: value for key, value in out.items() if key != "ssid"} == {
+        "changed": True, "created": True, "adopted": None, "secured": True, "autoconnect": True, "active": False}
     hotspot = profiles["tm-hotspot"]
     assert hotspot["ipv4.addresses"] == "10.42.0.1/24" and hotspot["ipv4.method"] == "shared"
     assert hotspot["connection.autoconnect-priority"] == "-100" and hotspot["ipv6.method"] == "disabled"
     assert hotspot["connection.autoconnect"] == "yes" and hotspot["connection.interface-name"] == "wlan0"
-    assert hotspot["802-11-wireless.mode"] == "ap" and hotspot["802-11-wireless.ssid"] == "TM-AB12"
+    assert hotspot["802-11-wireless.mode"] == "ap" and hotspot["802-11-wireless.ssid"] == out["ssid"]
     assert hotspot["802-11-wireless.band"] == "bg" and hotspot["802-11-wireless.hidden"] == "no"
     assert hotspot["802-11-wireless.cloned-mac-address"] == "permanent"
     assert hotspot["802-11-wireless-security.key-mgmt"] == "wpa-psk"
@@ -128,7 +132,7 @@ def test_a_second_run_changes_nothing(tmp_path):
     first, _, password, _ = run(tmp_path, profiles={})
     assert first["created"]
     out, profiles, again, calls = run(tmp_path, profiles=KEEP)
-    assert out == {"changed": False, "created": False, "adopted": None, "ssid": "TM-AB12",
+    assert out == {"changed": False, "created": False, "adopted": None, "ssid": first["ssid"],
                    "secured": True, "autoconnect": True, "active": False}
     assert again == password and profiles["tm-hotspot"]["802-11-wireless-security.psk"] == password
     assert not {"add", "modify", "up", "down"} & set(verbs(calls))
@@ -159,6 +163,7 @@ def test_other_settings_are_put_back_but_the_name_on_air_is_not(tmp_path):
     assert (hotspot["802-11-wireless.ssid"], hotspot["802-11-wireless.band"], hotspot["802-11-wireless.hidden"]) == (
         "Our Own Name", "a", "yes")
     assert len(modifies(calls)) == 1
+    assert "802-11-wireless.ssid" not in modifies(calls)[0]
 
 
 def test_a_hand_made_hotspot_is_adopted_with_its_name_and_password(tmp_path):
@@ -308,6 +313,37 @@ def test_a_new_password_is_three_groups_of_four_from_the_alphabet():
     passwords = {job.new_password() for _ in range(50)}
     assert len(passwords) == 50
     assert all(re.fullmatch(f"[{ALPHABET}]{{4}}-[{ALPHABET}]{{4}}-[{ALPHABET}]{{4}}", word) for word in passwords)
+
+
+def test_a_new_name_is_the_first_part_and_four_from_the_alphabet():
+    job = load_job_module()
+    assert job.NAME_CHARACTERS == 4
+    names = {job.new_name("TM-") for _ in range(50)}
+    assert len(names) > 45
+    assert all(NAME.fullmatch(name) for name in names)
+    assert job.new_name("Depot ").startswith("Depot ") and len(job.new_name("Depot ")) == 10
+
+
+def test_a_hotspot_made_again_keeps_its_password_and_gets_a_new_name(tmp_path):
+    out, profiles, password, _ = run(tmp_path, profiles={}, password="placeholder-psk")
+    assert out["created"] and NAME.fullmatch(out["ssid"])
+    assert password == "placeholder-psk"
+    assert profiles["tm-hotspot"]["802-11-wireless-security.psk"] == "placeholder-psk"
+    assert profiles["tm-hotspot"]["802-11-wireless.ssid"] == out["ssid"]
+
+
+@pytest.mark.parametrize("prefix", ["", "x" * 29, "é" * 15])
+def test_the_first_part_must_leave_room_for_four_characters(tmp_path, prefix):
+    result = invoke(tmp_path, profiles={}, prefix=prefix)
+    assert result.returncode == 1
+    assert result.stderr.strip() == "refused: the network name's first part must be 1 to 28 bytes"
+    assert not (tmp_path / "hotspot-password").exists()
+
+
+def test_the_longest_first_part_gives_a_name_of_32_bytes(tmp_path):
+    out, profiles, _, _ = run(tmp_path, profiles={}, prefix="x" * 28)
+    assert len(out["ssid"].encode()) == 32 and out["ssid"].startswith("x" * 28)
+    assert profiles["tm-hotspot"]["802-11-wireless.ssid"] == out["ssid"]
 
 
 def test_root_ignores_nmcli_from_the_environment(monkeypatch, tmp_path):

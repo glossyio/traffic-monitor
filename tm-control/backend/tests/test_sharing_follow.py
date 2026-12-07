@@ -12,7 +12,8 @@ from tm_control.core.checks import Context
 from tm_control.modules.apps import contracts
 from tm_control.modules.location import square
 from tm_control.modules.location.config import Deployment, NodeRedConfig, PlaceArea, PublicPlace, SharingBlock
-from tm_control.modules.sharing import follow
+from tm_control.modules.location.places import MapDisplay, Places
+from tm_control.modules.sharing import follow, public_map
 from tm_control.modules.sharing.consents import (
     DATABASE_LEVEL, MAINTAINER, OWN_SERVER, PRE_CONSENT, Consent, Consents, Level,
 )
@@ -25,6 +26,7 @@ FOUND_NOTE = "the upload was on in config.yml with no choice recorded on the Sha
 CHANGED_NOTE = "the server changed in config.yml"
 NO_BLOCK_NOTE = "config.yml had no sharing block"
 SURVEY = "3f9a1c2e-si"
+SECOND, TYPED = "5b7d9e1a-si", "7c1e3a5b-si"
 NONE, EXACT = Level("none", None), Level("exact", None)
 EIGHT = DATABASE_LEVEL
 
@@ -104,6 +106,14 @@ def place(unit, survey_id=SURVEY, lat=45.0, lon=-122.0):
     config = NodeRedConfig(unit.path)
     config.set_place(survey_id, lat, lon)
     assert config.save()
+
+
+def show(unit, survey_id, display, size, status="in_use", lat=45.0, lon=-122.0):
+    """A place in the store (the fixtures' point unless told otherwise) that shows `display` at `size` on the public
+    map for the maintainer's server."""
+    places = Places(unit.app_state.state)
+    places.create(survey_id, None, lat, lon, [], "ui", status, None)
+    public_map.store(unit.app_state.state, MAINTAINER, {survey_id: MapDisplay(display, size)})
 
 
 def save(unit, *names, level=None):
@@ -666,3 +676,166 @@ def test_no_host_or_coordinate_in_any_log_line(unit, caplog):
     for text in texts:
         assert not [message for message in messages if text in message], text
 
+
+
+def map_on(unit, level=None):
+    """The map turned on for the maintainer's server, as the Sharing page saves it, at `level`."""
+    turn_on(unit)
+    place(unit)
+    save(unit, "share_data", "public_map", level=approximate(4) if level is None else level)
+
+
+def listed(unit) -> dict[str, PublicPlace]:
+    return block(unit).public_places
+
+
+def test_the_block_lists_a_shown_place(unit):
+    map_on(unit)
+    show(unit, SURVEY, "area", 4)
+    assert listed(unit) == {}  # nothing has followed the record yet
+
+    assert follow.run(unit.app_state) is True
+    lat, lon, radius = FIXTURE_AREAS[4]
+    assert listed(unit) == {SURVEY: PublicPlace(mode="area", lat=lat, lon=lon, radius_m=radius)}
+    assert follow.run(unit.app_state) is False
+
+
+def test_the_block_lists_an_exact_choice_as_a_block_where_the_level_allows(unit):
+    map_on(unit, EXACT)
+    show(unit, SURVEY, "exact", 4)
+    assert follow.run(unit.app_state) is True
+    assert listed(unit)[SURVEY].mode == "block"
+
+
+def test_a_display_finer_than_the_level_is_listed_held_to_it(unit):
+    map_on(unit)
+    show(unit, SURVEY, "area", 1)  # stored finer than the level now allows
+    assert follow.run(unit.app_state) is True
+    lat, lon, radius = FIXTURE_AREAS[4]
+    assert listed(unit) == {SURVEY: PublicPlace(mode="area", lat=lat, lon=lon, radius_m=radius)}
+
+
+def test_no_place_is_listed_while_the_map_is_off(unit):
+    turn_on(unit)
+    place(unit)
+    save(unit, "share_data", level=approximate(4))
+    show(unit, SURVEY, "area", 4)
+    follow.run(unit.app_state)
+    assert listed(unit) == {}
+    assert public_map.chosen_for(unit.app_state.state) == MAINTAINER
+    assert Places(unit.app_state.state).get(SURVEY).shown_as == MapDisplay("area", 4)
+
+
+def test_no_place_is_listed_while_share_data_is_not_granted():
+    listing = {SURVEY: PublicPlace(mode="area", lat=45.0025, lon=-122.0025, radius_m=341)}
+    withdrawn = Consent(consent="share_data", granted=False, notice_version=NOTICE, at="x", user_id=None, note=None)
+    for share in (None, withdrawn):
+        block = follow.wanted_block(MAINTAINER, HOST, share, approximate(4), DOCS_PLACE, True, listing)
+        assert block.public_places == {}
+    granted = withdrawn.model_copy(update={"granted": True})
+    assert follow.wanted_block(MAINTAINER, HOST, granted, approximate(4), DOCS_PLACE, False, listing).public_places == {}
+    assert follow.wanted_block(MAINTAINER, HOST, granted, approximate(4), DOCS_PLACE, True, listing).public_places == listing
+
+
+def test_a_hand_added_place_is_written_back(unit):
+    map_on(unit)
+    show(unit, SURVEY, "area", 4)
+    follow.run(unit.app_state)
+    config = NodeRedConfig(unit.path)
+    wanted = config.sharing_block()
+    config.set_sharing(wanted.model_copy(update={"public_places": {
+        **wanted.public_places, TYPED: PublicPlace(mode="area", lat=1.0, lon=2.0, radius_m=300)
+    }}))
+    assert config.save()
+    assert TYPED in listed(unit)
+
+    assert follow.run(unit.app_state) is True
+    assert list(listed(unit)) == [SURVEY]
+
+    config = NodeRedConfig(unit.path)
+    config.set_sharing(config.sharing_block().model_copy(update={"public_places": {}}))
+    assert config.save()
+    assert follow.run(unit.app_state) is True
+    assert list(listed(unit)) == [SURVEY]
+
+
+def test_a_missing_block_lists_no_place(unit):
+    map_on(unit)
+    show(unit, SURVEY, "area", 4)
+    follow.run(unit.app_state)
+    assert listed(unit)
+    reset(unit)
+    turn_on(unit)
+
+    assert follow.run(unit.app_state) is True
+    assert not unit.consents.granted(MAINTAINER, "public_map")  # rule 4 withdrew the map
+    assert listed(unit) == {}
+    assert Places(unit.app_state.state).get(SURVEY).shown_as == MapDisplay("area", 4)
+
+
+def test_a_changed_host_clears_the_places_displays(unit):
+    map_on(unit)
+    show(unit, SURVEY, "area", 4)
+    follow.run(unit.app_state)
+    assert listed(unit)
+
+    edit(unit, "host: tb.example.invalid", "host: other.example.invalid")
+    assert follow.run(unit.app_state) is True
+    assert Places(unit.app_state.state).get(SURVEY).shown_as is None
+    assert public_map.chosen_for(unit.app_state.state) is None
+    assert listed(unit) == {}
+
+
+def test_a_host_changed_while_the_upload_was_off_clears_them_too(unit):
+    map_on(unit)
+    show(unit, SURVEY, "area", 4)
+    edit(unit, "    enabled: true\n    host:", "    enabled: false\n    host:")
+    follow.run(unit.app_state)
+    assert Places(unit.app_state.state).get(SURVEY).shown_as == MapDisplay("area", 4)
+
+    edit(unit, "host: tb.example.invalid", "host: other.example.invalid")
+    follow.run(unit.app_state)  # rule 3 has no choice of the old server left to withdraw
+    assert Places(unit.app_state.state).get(SURVEY).shown_as is None
+    assert public_map.chosen_for(unit.app_state.state) is None
+
+
+def test_turning_the_upload_off_keeps_the_places_displays(unit):
+    map_on(unit)
+    show(unit, SURVEY, "area", 4)
+    follow.run(unit.app_state)
+    edit(unit, "    enabled: true\n    host:", "    enabled: false\n    host:")
+    follow.run(unit.app_state)
+    assert Places(unit.app_state.state).get(SURVEY).shown_as == MapDisplay("area", 4)
+    assert public_map.chosen_for(unit.app_state.state) == MAINTAINER
+
+
+def test_apply_lists_the_places_it_is_given(unit):
+    map_on(unit)
+    show(unit, SURVEY, "area", 4)
+    follow.run(unit.app_state)
+    places = Places(unit.app_state.state)
+    surveys = places.list()
+    second = surveys[0].model_copy(update={"id": SECOND, "status": "used", "lat": 45.5, "lon": -122.5})
+    before = unit.path.read_bytes()
+    writes = len(unit.writes)
+    config = NodeRedConfig(unit.path)
+
+    assert follow.apply(unit.app_state, config, [*surveys, second]) is True
+    assert set(config.sharing_block().public_places) == {SURVEY, SECOND}
+    assert unit.path.read_bytes() == before and len(unit.writes) == writes
+    assert [place.id for place in places.list()] == [SURVEY]  # the store is unchanged
+    assert follow.apply(unit.app_state, config, [*surveys, second]) is False
+
+
+def test_no_coordinate_in_any_log_line_when_displays_are_cleared(unit, caplog):
+    caplog.set_level(logging.DEBUG)
+    map_on(unit)
+    show(unit, SURVEY, "area", 4)
+    follow.run(unit.app_state)
+    edit(unit, "host: tb.example.invalid", "host: other.example.invalid")
+    follow.run(unit.app_state)  # the server changed: the displays are cleared
+
+    messages = [record.getMessage() for record in caplog.records]
+    assert any("map choices cleared" in message for message in messages)
+    for text in ("example.invalid", "45.", "122", SURVEY, "own:", "radius", "area"):
+        assert not [message for message in messages if text in message], text
