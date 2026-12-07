@@ -47,7 +47,7 @@ from tm_control.modules.auth.deps import client_ip, current_user, require_admin
 from tm_control.modules.location import reconcile
 from tm_control.modules.location.access import config_error, load_config, save_config
 from tm_control.modules.location.areas import BodySize
-from tm_control.modules.location.config import ConfigError, PublicPlace, Upload
+from tm_control.modules.location.config import ConfigError, NodeRedConfig, PublicPlace, Upload
 from tm_control.modules.location.places import MapDisplay, Places, Survey
 from tm_control.modules.location.router import NODERED_MESSAGES, MapKind, require_map_choice
 from tm_control.modules.secrets.router import SecretState, secret_state
@@ -295,8 +295,9 @@ def _state(app_state, user: User, report: dict | None) -> SharingState:
     admin = user.role == "admin"
     place = config.deployment()  # the place in use, as Node-RED reads it
     notice_version = app_state.notice.version
-    on = in_force.read(consents, upload, maintainer_host).map_on
-    map_places, map_place = _map_facts(app_state, target, level, on, admin)
+    found = in_force.read(consents, upload, maintainer_host)
+    live = app_state.manifest.sharing.public_map_live
+    map_places, map_place = _map_facts(app_state, target, level, found.map_on, admin)
     return SharingState(
         enabled=upload.enabled,
         target=_kind(target),
@@ -308,14 +309,14 @@ def _state(app_state, user: User, report: dict | None) -> SharingState:
         share_data=_consent_out(latest.get("share_data")),
         location=_location_out(latest, level),
         public_map=_consent_out(latest.get("public_map")),
-        public_map_live=app_state.manifest.sharing.public_map_live,
+        public_map_live=live,
         notice_version=notice_version,
         notice_current=_notice_current(target, latest, notice_version),
         review_needed=consents.review_needed(),
         has_location=place.lat is not None and place.lon is not None,
         writable=admin,
         server=server_status(report, time.time()),
-        download=download.facts(app_state, report) if admin else None,
+        download=download.facts(app_state, report, map_choices=live and found.sharing) if admin else None,
         default=_default(app_state),
         map_places=map_places,
         map_place=map_place,
@@ -652,6 +653,19 @@ def save_default(body: DefaultIn, request: Request, admin: User = Depends(requir
         return _state(app_state, admin, report)
 
 
+def _chosen_map(app_state, location: str, size: int) -> dict | None:
+    """The public map's choices a copy of this kind carries (download.map_part), from config.yml's upload, the record,
+    the manifest's public_map_live, and the places; None when the file can't be read."""
+    try:
+        config = NodeRedConfig(app_state.config_path)
+    except ConfigError:
+        return None
+    found = in_force.read(Consents(app_state.state), config.upload(), app_state.manifest.sharing.maintainer_host)
+    return download.map_part(
+        Places(app_state.state).list(), location, size, found, app_state.manifest.sharing.public_map_live
+    )
+
+
 @router.post("/download", response_model=DownloadOut)
 def start_download(body: DownloadIn, request: Request, response: Response, admin: User = Depends(require_admin)):
     """A one-time link to a copy of the database that carries no location, an approximate one (an area of `size` for
@@ -660,14 +674,18 @@ def start_download(body: DownloadIn, request: Request, response: Response, admin
     copy when the link is fetched. The body's `pictures` (stored picture ids, each once, none by default) puts those
     pictures in the archive, and `looked` must then be true: 422 otherwise. A picture that is gone is 409
     `picture_gone`, too little free space 409 `no_space`, two pictures that would have one file name 409
-    `same_name`, and a Node-RED that doesn't take the pictures 502 `nodered_old`. The audit row's detail is the choice
-    and the count of places, and ` pictures=<n>` when it carries pictures, never a picture; the link is in no log."""
+    `same_name`, and a Node-RED that doesn't take the pictures 502 `nodered_old`. While the public map is live and the
+    device is sharing, a copy with a location carries the map's choices (download.map_part), and a Node-RED that
+    doesn't take them is 502 `nodered_old` too. The audit row's detail is the choice and the count of places, then
+    ` map_places=<n>` when it carries the map's choices and ` pictures=<n>` when it carries pictures, never a picture,
+    a place, or a host; the link is in no log."""
     app_state = request.app.state
     try:
         reconcile.ensure(app_state, admin.id)
     except ConfigError as error:
         raise config_error(error) from None
-    url, detail = download.link(app_state, admin, client_ip(request), body)
+    chosen_map = _chosen_map(app_state, body.location, body.size)
+    url, detail = download.link(app_state, admin, client_ip(request), body, chosen_map)
     Audit(app_state.state).record(admin.id, "sharing.download", detail)
     response.headers["Cache-Control"] = "no-store"
     return {"url": url}

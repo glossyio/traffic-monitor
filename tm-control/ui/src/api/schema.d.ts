@@ -1029,8 +1029,11 @@ export interface paths {
          *     copy when the link is fetched. The body's `pictures` (stored picture ids, each once, none by default) puts those
          *     pictures in the archive, and `looked` must then be true: 422 otherwise. A picture that is gone is 409
          *     `picture_gone`, too little free space 409 `no_space`, two pictures that would have one file name 409
-         *     `same_name`, and a Node-RED that doesn't take the pictures 502 `nodered_old`. The audit row's detail is the choice
-         *     and the count of places, and ` pictures=<n>` when it carries pictures, never a picture; the link is in no log.
+         *     `same_name`, and a Node-RED that doesn't take the pictures 502 `nodered_old`. While the public map is live and the
+         *     device is sharing, a copy with a location carries the map's choices (download.map_part), and a Node-RED that
+         *     doesn't take them is 502 `nodered_old` too. The audit row's detail is the choice and the count of places, then
+         *     ` map_places=<n>` when it carries the map's choices and ` pictures=<n>` when it carries pictures, never a picture,
+         *     a place, or a host; the link is in no log.
          */
         post: operations["start_download_api_v1_sharing_download_post"];
         delete?: never;
@@ -2306,6 +2309,8 @@ export interface components {
             pictures: number;
             /** Areas */
             areas: components["schemas"]["AreaSize"][];
+            /** Map Choices */
+            map_choices: boolean;
         };
         /** DownloadIn */
         DownloadIn: {

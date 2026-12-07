@@ -36,7 +36,9 @@ from tm_control.modules.sharing.consents import Consent, Level  # noqa: E402
 from tm_control.modules.sharing.follow import wanted_block  # noqa: E402
 from tm_control.modules.sharing.download import (  # noqa: E402
     APPROXIMATE_TABLE,
+    CONSENT_TABLE,
     EXACT_TABLE,
+    MAP_TABLE,
     copy_request,
     preview,
     shown,
@@ -11033,9 +11035,12 @@ def test_no_copy_node_holds_the_squares_rule():
 
 
 def test_the_control_app_names_the_copys_tables_as_the_writer_does():
-    """The Sharing page's preview names the table a copy adds; the writer is what creates it."""
+    """The Sharing page's preview names the tables a copy adds; the writer is what creates them."""
     code = writer_node()["func"]
     assert f"CREATE TABLE {APPROXIMATE_TABLE} (" in code and f"CREATE TABLE {EXACT_TABLE} (" in code
+    assert f"CREATE TABLE {CONSENT_TABLE} (" in code and f"CREATE TABLE {MAP_TABLE} (" in code
+    assert sorted(re.findall(r"CREATE TABLE (\w+) \(", code)) == sorted(
+        [APPROXIMATE_TABLE, EXACT_TABLE, CONSENT_TABLE, MAP_TABLE])
 
 
 DOCS_POINT = Survey(id="3f9a1c2e-si", description=None, lat=45.52252, lon=-122.6912, status="used", source="ui",

@@ -458,7 +458,7 @@ export function sharingState(changes: Partial<SharingState> = {}): SharingState 
 }
 
 // What an admin's Sharing state says about the download card: the database's size in bytes (700 MB), the places with
-// a location, and the five area sizes' widths in metres at 45.0 degrees
+// a location, the five area sizes' widths in metres at 45.0 degrees, and that a copy carries no public map choices
 export const DOWNLOAD_FACTS: NonNullable<SharingState['download']> = {
   database_bytes: 734003200,
   exact_places: 2,
@@ -470,6 +470,7 @@ export const DOWNLOAD_FACTS: NonNullable<SharingState['download']> = {
     { size: 8, across_m: 1364 },
     { size: 32, across_m: 5454 },
   ],
+  map_choices: false,
 }
 
 // What GET /sharing/download/preview answers for an approximate copy at size 4 of one place at 45.52252, -122.6912

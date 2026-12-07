@@ -7,13 +7,19 @@ carries and, for each place the device has been at that has one, the point or th
 is square.py's, and Node-RED does no geometry), posts it under a ticket, and makes the one-time link as
 POST /auth/download-link makes one, for the name `tmdb-copy-<ticket>` that "Validate filenames, setup tar" claims the
 request by. `preview` is the same request shown as the rows the copy would hold for a few places, the `deployment`
-rows being the ones the database holds (`stored_rows` reads them from Node-RED). Nothing here logs a coordinate, a
-ticket, or a link.
+rows being the ones the database holds (`stored_rows` reads them from Node-RED).
+
+While the public map is live and the device is sharing, a copy with a location also carries the public map's choices
+(`map_part`): the kind of server they are for (never its host), the notice Share data was granted under, whether the
+map is on, and the places the map lists, each held to the coarser of the server's level and the copy's own. Node-RED
+writes them into the copy's `sharing_consent` and `survey_public_map` tables, and a Node-RED that doesn't say it took
+them starts no download. Nothing here logs a coordinate, a ticket, a host, or a link.
 """
 
 import math
 import secrets
 import time
+from collections.abc import Sequence
 from typing import Annotated
 
 from pydantic import BaseModel, Field, StrictBool, StringConstraints, model_validator
@@ -27,10 +33,15 @@ from tm_control.modules.location.router import NODERED_MESSAGES
 from tm_control.modules.location.square import SIZES, across_m, area
 from tm_control.modules.pictures.errors import storage_error
 from tm_control.modules.pictures.handover import SameName
+from tm_control.modules.sharing import public_map
+from tm_control.modules.sharing.consents import DATABASE_LEVEL, MAINTAINER, Level, exactness
+from tm_control.modules.sharing.in_force import InForce
 
 # The tables a copy adds (Node-RED's "write locations into the copy" creates them; a test ties the names together)
 APPROXIMATE_TABLE = "survey_approximate_location"
 EXACT_TABLE = "survey_exact_location"
+MAP_TABLE = "survey_public_map"  # the public map's places, when the copy carries the map's choices
+CONSENT_TABLE = "sharing_consent"  # the one row saying what those choices were made for
 PREVIEW_PLACES = 3  # how many places the preview shows rows for
 
 PictureId = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{16}$")]  # a stored picture's id
@@ -41,6 +52,7 @@ class DownloadFacts(BaseModel):
     exact_places: int  # the places in use or used that have both coordinates
     pictures: int  # the reference pictures kept on the device, which the card's box counts
     areas: list[AreaSize]  # the sizes' widths; empty when no place has a location
+    map_choices: bool  # a copy with a location carries the public map's choices (the map is live and sharing is on)
 
 
 class DownloadIn(BaseModel):
@@ -82,7 +94,9 @@ def database_bytes(report: dict | None) -> int | None:
     return None
 
 
-def facts(app_state, report: dict | None) -> DownloadFacts:
+def facts(app_state, report: dict | None, map_choices: bool = False) -> DownloadFacts:
+    """The card's facts. `map_choices` is the caller's: whether the public map is live and the device is sharing, so
+    that a copy with a location carries the map's choices (map_part)."""
     # The store as it is, without the reconcile GET /surveys runs: POST /sharing/download runs it before it reads them.
     located = Places(app_state.state).located()  # in use first, so the first is the place in use when it has a point
     return DownloadFacts(
@@ -90,6 +104,7 @@ def facts(app_state, report: dict | None) -> DownloadFacts:
         exact_places=len(located),
         pictures=app_state.pictures.total()[0],
         areas=[AreaSize(size=size, across_m=across_m(located[0].lat, size)) for size in SIZES] if located else [],
+        map_choices=map_choices,
     )
 
 
@@ -111,6 +126,36 @@ def copy_request(places: list[Survey], location: str, size: int) -> dict:
         found = area(place.lat, place.lon, size)
         held.append({"survey_id": place.id, "lat": found.lat, "lon": found.lon, "radius_m": found.radius_m})
     return {"location": "approximate", "rounded_rows": size != 32, "places": held}
+
+
+def map_part(surveys: Sequence[Survey], location: str, size: int, found: InForce, live: bool) -> dict | None:
+    """The public map's choices a copy carries, as Node-RED's "tm-internal: validate database copy" takes them, or None
+    for a copy that carries none: the map isn't `live` on this device, the copy has no location, the device isn't
+    sharing, or the upload has no server. `found` is in_force.read's answer and `surveys` the places in the list's
+    order (Places.list). The consent names the kind of server only (`maintainer` or `own`, never a host), the copy's
+    location, whether the map is on, and the notice Share data was granted under. While the map is on, the places are
+    public_map.entries' list, at most public_map.MOST, held to the coarser of the copy's level and the server's (the
+    database's size when none is in force): an approximate copy lists no area smaller than its own and no block, and
+    a server that receives no location lists none. While it is off there is no place. Nothing is read or written."""
+    if not live or location == "none" or not found.sharing or found.target is None:
+        return None
+    places = []
+    if found.map_on:
+        copy_level = Level("exact", None) if location == "exact" else Level("approximate", size)
+        server_level = DATABASE_LEVEL if found.level is None else found.level
+        level = min(copy_level, server_level, key=exactness)  # the coarser
+        for survey_id, place in public_map.entries(surveys, level, found.target).places.items():
+            places.append({"survey_id": survey_id, "mode": place.mode, "lat": place.lat, "lon": place.lon,
+                           "radius_m": place.radius_m})
+    return {
+        "consent": {
+            "target": "maintainer" if found.target == MAINTAINER else "own",
+            "location": location,
+            "public_map": found.map_on,
+            "notice_version": found.notice_version,
+        },
+        "places": places,
+    }
 
 
 def shown(located: list[Survey], in_use: Survey | None) -> list[Survey]:
@@ -228,7 +273,9 @@ def _folder(app_state, body: DownloadIn, chosen) -> str:
         raise storage_error(error) from None
 
 
-def link(app_state, admin: User, address: str, body: DownloadIn) -> tuple[str, str]:
+def link(
+    app_state, admin: User, address: str, body: DownloadIn, chosen_map: dict | None = None
+) -> tuple[str, str]:
     """A one-time /storefiles link to a copy of the database of the kind asked for, and the audit row's detail.
 
     Node-RED is handed the copy's request first, under the ticket the link names, so a stopped or older Node-RED is a
@@ -237,7 +284,10 @@ def link(app_state, admin: User, address: str, body: DownloadIn) -> tuple[str, s
     With pictures, each must be a stored picture with both files, there must be room, and a hand-over folder of them
     is made and its name goes on the request. Node-RED says it took the pictures, or no download starts: flows from
     before the pictures ignore them and would give an archive without. The folder goes at any failure after it is made.
-    Nothing here names a picture, a folder, or a path."""
+
+    `chosen_map` is map_part's answer for this copy. When it is not None it goes on the request as `map`, Node-RED
+    must say it took it, or no download starts (flows from before the map part ignore the key), and the audit detail
+    counts its places. Nothing here names a picture, a folder, a path, a place, or a host."""
     places = Places(app_state.state).located()
     if body.location == "exact" and not places:
         raise ApiError(
@@ -252,6 +302,8 @@ def link(app_state, admin: User, address: str, body: DownloadIn) -> tuple[str, s
         request = copy_request(places, body.location, body.size)
         if name is not None:
             request["pictures"] = name
+        if chosen_map is not None:
+            request["map"] = chosen_map
         try:
             took = app_state.nodered.keep_copy(ticket, request)
         except NodeRedError as error:
@@ -263,6 +315,13 @@ def link(app_state, admin: User, address: str, body: DownloadIn) -> tuple[str, s
                 "nodered_old",
                 "The download wasn't started. Node-RED on this device is older than the control app and can't add "
                 "pictures. Finish the software update, or download without pictures.",
+            )
+        if chosen_map is not None and not took.map:
+            raise ApiError(
+                502,
+                "nodered_old",
+                "The download wasn't started. Node-RED on this device is older than the control app and can't add "
+                "the public map's choices. Finish the software update, or download with no location.",
             )
         files = f"tmdb-copy-{ticket}"
         # Always with a token: a browser with a session never spends it, and Android's downloader, which has none,
@@ -277,6 +336,8 @@ def link(app_state, admin: User, address: str, body: DownloadIn) -> tuple[str, s
         "approximate": f"approximate size={body.size} places={len(places)}",
         "exact": f"exact places={len(places)}",
     }[body.location]
+    if chosen_map is not None:
+        detail += f" map_places={len(chosen_map['places'])}"
     if chosen:
         detail += f" pictures={len(chosen)}"
     return f"{DOWNLOAD_PATH}?files={files}&{DOWNLOAD_TOKEN}={token}", detail

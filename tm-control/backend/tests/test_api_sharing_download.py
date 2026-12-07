@@ -21,15 +21,18 @@ from fastapi.testclient import TestClient
 
 from tm_control.adapters.nodered import NodeRedError
 from tests.test_api_pictures import kept
+from tests.test_api_sharing import map_live, put, set_token
 from tm_control.core.auth import Users
 from tm_control.fake import FakeNodeRed
 from tm_control.modules.cameras import reference
 from tm_control.modules.location import reconcile
-from tm_control.modules.location.config import ConfigError
-from tm_control.modules.location.places import Places
+from tm_control.modules.location.config import ConfigError, NodeRedConfig
+from tm_control.modules.location.places import MapDisplay, Places, Survey
 from tm_control.modules.location.router import NODERED_MESSAGES
 from tm_control.modules.location.square import SIZES, across_m, area
 from tm_control.modules.pictures.handover import FOLDER
+from tm_control.modules.sharing import in_force, public_map
+from tm_control.modules.sharing.consents import OWN_SERVER, Consents, Level
 from tm_control.modules.sharing.download import (
     APPROXIMATE_TABLE,
     EXACT_TABLE,
@@ -37,10 +40,12 @@ from tm_control.modules.sharing.download import (
     Size,
     copy_request,
     database_bytes,
+    map_part,
     preview,
     shown,
     stored_rows,
 )
+from tm_control.modules.sharing.in_force import InForce
 
 BASE = "http://tm-test.local"
 ORIGIN = {"Origin": BASE}
@@ -87,6 +92,15 @@ def locate_in_use(client) -> str:
     return in_use
 
 
+def sharing_on(client, **changes) -> None:
+    """The upload on for the maintainer's server, with Share data granted, on a device where the public map is live:
+    the Sharing page saved with `changes` (location, size, public_map)."""
+    set_token(client)
+    map_live(client)
+    r = put(client, **changes)
+    assert r.status_code == 200, r.text
+
+
 def unreachable(*args):
     raise NodeRedError("unreachable")
 
@@ -115,7 +129,8 @@ def test_an_admin_gets_the_size_and_the_count(admin):
     locate_in_use(admin)
     Places(admin.app.state.state).create("aaaaaaaa-si", None, None, None, [], "ui", "used", None)  # no location
     assert sharing(admin)["download"] == {
-        "database_bytes": FakeNodeRed.DATABASE_BYTES, "exact_places": 1, "pictures": 0, "areas": widths(45.52252)}
+        "database_bytes": FakeNodeRed.DATABASE_BYTES, "exact_places": 1, "pictures": 0, "areas": widths(45.52252),
+        "map_choices": False}
 
 
 def leave_no_located_place(client) -> None:
@@ -179,14 +194,16 @@ def test_the_put_answers_with_the_facts_too(admin):
     r = admin.put("/api/v1/sharing", json=body, headers=ORIGIN)
     assert r.status_code == 200, r.text
     assert r.json()["download"] == {
-        "database_bytes": FakeNodeRed.DATABASE_BYTES, "exact_places": 1, "pictures": 0, "areas": widths(45.52252)}
+        "database_bytes": FakeNodeRed.DATABASE_BYTES, "exact_places": 1, "pictures": 0, "areas": widths(45.52252),
+        "map_choices": False}
 
 
 def test_the_size_is_none_when_node_red_does_not_answer(admin, monkeypatch):
     locate_in_use(admin)
     monkeypatch.setattr(admin.app.state.nodered, "report", unreachable)
     body = sharing(admin)
-    assert body["download"] == {"database_bytes": None, "exact_places": 1, "pictures": 0, "areas": widths(45.52252)}
+    assert body["download"] == {"database_bytes": None, "exact_places": 1, "pictures": 0, "areas": widths(45.52252),
+                                "map_choices": False}
     assert body["server"]["state"] == "unknown"
 
 
@@ -683,8 +700,16 @@ def test_no_coordinate_ticket_or_token_reaches_a_log_line_or_an_audit_row(admin,
             assert verify.status_code == expected
     for location in ("none", "approximate", "exact"):
         preview_of(admin, location)
+    sharing_on(admin, location="exact", public_map=True)  # a download that carries the map part
+    public_map.store(admin.app.state.state, "maintainer", {in_use_of(admin): MapDisplay("exact", 1)})
+    r = admin.post(URL, json={"location": "exact"}, headers=JSON_HEADERS)
+    assert r.status_code == 200, r.text
+    ticket = LINK.match(r.json()["url"]).group(1)
+    assert request_kept(admin, ticket)["map"]["places"]  # the part was carried
+    found.append((ticket, LINK.match(r.json()["url"]).group(2)))
     assert any("download link used by" in record.getMessage() for record in caplog.records)  # capture works
-    needles = ["45.", "122.", *(value for pair in found for value in pair)]
+    needles = ["45.", "122.", "example.invalid", admin.app.state.notice.version,
+               *(value for pair in found for value in pair)]
     for action, detail in audit_rows(admin):
         for needle in needles:
             assert needle not in action and needle not in (detail or "")
@@ -977,3 +1002,224 @@ def test_no_picture_fact_reaches_a_log_line(admin, caplog):
         message = record.getMessage()
         for needle in needles:
             assert needle not in message, needle
+
+
+# The public map's choices in a copy: map_part, the request, the audit row, and the facts
+
+POINT = (45.52252, -122.6912)  # the docs' example point
+NODERED_OLD_MAP = ("The download wasn't started. Node-RED on this device is older than the control app and can't add "
+                   "the public map's choices. Finish the software update, or download with no location.")
+SHARING = InForce("maintainer", True, Level("exact", None), True, "2026-12")
+
+
+def survey(survey_id="3f9a1c2e-si", display=None, size=None, status="in_use", lat=POINT[0], lon=POINT[1]) -> Survey:
+    return Survey(id=survey_id, description=None, lat=lat, lon=lon, status=status, source="ui", created_at="",
+                  updated_at="", headings=[], timezone=None, keep_pictures=False, map_display=display, map_size=size)
+
+
+def in_use_of(client) -> str:
+    in_use = Places(client.app.state.state).in_use()
+    assert in_use is not None
+    return in_use.id
+
+
+def found_for(client) -> InForce:
+    config = NodeRedConfig(client.app.state.config_path)
+    return in_force.read(Consents(client.app.state.state), config.upload(),
+                         client.app.state.manifest.sharing.maintainer_host)
+
+
+def handed(client, monkeypatch) -> list[dict]:
+    """The requests the fake Node-RED is handed, as handed (before it keeps them its way)."""
+    requests = []
+    keep = client.app.state.nodered.keep_copy
+
+    def recording(ticket, request):
+        requests.append(json.loads(json.dumps(request)))
+        return keep(ticket, request)
+
+    monkeypatch.setattr(client.app.state.nodered, "keep_copy", recording)
+    return requests
+
+
+@pytest.mark.parametrize("live, location, found", [
+    pytest.param(False, "exact", SHARING, id="not-live"),
+    pytest.param(True, "none", SHARING, id="copy-with-no-location"),
+    pytest.param(True, "exact", SHARING._replace(sharing=False, map_on=False, notice_version=None), id="upload-off"),
+    pytest.param(True, "exact", InForce(None, False, None, False, None), id="no-host"),
+    pytest.param(True, "exact", SHARING._replace(target=None), id="no-target-while-sharing"),
+])
+def test_map_part_is_none_unless_live_sharing_and_a_location(live, location, found):
+    assert map_part([survey(display="exact", size=1)], location, 8, found, live) is None
+
+
+def test_map_part_says_the_map_is_off_with_no_place():
+    part = map_part([survey(display="area", size=8)], "exact", 8, SHARING._replace(map_on=False), True)
+    assert part == {
+        "consent": {"target": "maintainer", "location": "exact", "public_map": False, "notice_version": "2026-12"},
+        "places": [],
+    }
+
+
+EXACT = Level("exact", None)
+NO_LEVEL = Level("none", None)
+# (the server's level, its target, the place's display, the copy's location and size, the place expected: its mode
+# and the size of its area, or None)
+HOLD_CASES = [
+    pytest.param(EXACT, "maintainer", ("exact", 1), ("exact", 8), ("block", 1), id="exact-server-block-exact-copy"),
+    pytest.param(EXACT, "maintainer", ("exact", 1), ("approximate", 4), None, id="block-dropped-by-approximate-copy"),
+    pytest.param(EXACT, "maintainer", ("area", 1), ("approximate", 4), ("area", 4), id="area-held-to-the-copy"),
+    pytest.param(Level("approximate", 8), "maintainer", ("area", 2), ("exact", 8), ("area", 8),
+                 id="area-held-to-the-server"),
+    pytest.param(Level("approximate", 8), "maintainer", ("area", 2), ("approximate", 32), ("area", 32),
+                 id="area-held-to-the-wider-copy"),
+    pytest.param(NO_LEVEL, "maintainer", ("area", 8), ("exact", 8), None, id="server-with-no-location"),
+    pytest.param(EXACT, "own:other.example.invalid", ("exact", 1), ("exact", 8), None, id="own-server-no-block"),
+]
+
+
+@pytest.mark.parametrize("server, target, display, copy, expected", HOLD_CASES)
+def test_map_part_holds_places_to_the_coarser_of_the_copy_and_the_server(server, target, display, copy, expected):
+    place = survey(display=display[0], size=display[1])
+    found = InForce(target, True, server, True, "2026-12")
+    part = map_part([place], copy[0], copy[1], found, True)
+    assert part["consent"]["public_map"] is True
+    assert part["consent"]["location"] == copy[0]
+    if expected is None:
+        assert part["places"] == []
+        return
+    mode, size = expected
+    held = area(*POINT, size)
+    assert part["places"] == [
+        {"survey_id": place.id, "mode": mode, "lat": held.lat, "lon": held.lon, "radius_m": held.radius_m}]
+
+
+@pytest.mark.parametrize("server, target, display, copy, expected",
+                         [case for case in HOLD_CASES if case.values[4] is not None and case.values[4][0] == "area"])
+def test_no_value_of_an_approximate_map_part_is_the_places_point(server, target, display, copy, expected):
+    part = map_part([survey(display=display[0], size=display[1])], copy[0], copy[1],
+                    InForce(target, True, server, True, "2026-12"), True)
+    [place] = part["places"]
+    assert place["lat"] != POINT[0] and place["lon"] != POINT[1]
+
+
+def test_map_part_for_an_own_server_names_no_host():
+    found = InForce("own:other.example.invalid", True, EXACT, True, OWN_SERVER)
+    part = map_part([survey(display="area", size=2)], "exact", 8, found, True)
+    assert part["consent"]["target"] == "own"
+    assert len(part["places"]) == 1
+    text = json.dumps(part)
+    for host in ("tb.example.invalid", "other.example.invalid", "example.invalid"):
+        assert host not in text
+
+
+def test_map_part_carries_the_notice_the_share_was_granted_under(admin):
+    locate_in_use(admin)
+    sharing_on(admin, location="exact", public_map=True)
+    found = found_for(admin)
+    part = map_part(Places(admin.app.state.state).list(), "exact", 8, found, True)
+    assert part["consent"]["notice_version"] == admin.app.state.notice.version
+    r = put(admin, target="own", host="other.example.invalid", location="exact", public_map=True,
+            notice_version=None)
+    assert r.status_code == 200, r.text
+    found = found_for(admin)
+    part = map_part(Places(admin.app.state.state).list(), "exact", 8, found, True)
+    assert part["consent"] == {"target": "own", "location": "exact", "public_map": True, "notice_version": OWN_SERVER}
+
+
+def test_map_part_lists_at_most_200_places():
+    places = [survey(f"{n:08x}-si", "area", 8, "used") for n in range(201)]
+    part = map_part(places, "exact", 8, SHARING, True)
+    assert len(part["places"]) == public_map.MOST == 200
+    assert [place["survey_id"] for place in part["places"]] == [place.id for place in places[:200]]
+
+
+def test_a_copy_without_the_map_part_is_posted_as_before(admin, monkeypatch):
+    locate_in_use(admin)
+    sharing_on(admin, location="exact", public_map=True)
+    public_map.store(admin.app.state.state, "maintainer", {in_use_of(admin): MapDisplay("exact", 1)})
+    map_live(admin, False)
+    requests = handed(admin, monkeypatch)
+    r = admin.post(URL, json={"location": "exact"}, headers=JSON_HEADERS)
+    assert r.status_code == 200, r.text
+    ticket = LINK.match(r.json()["url"]).group(1)
+    assert request_kept(admin, ticket)["map"] is None
+    [request] = requests
+    assert "map" not in request
+    assert audit_rows(admin)[-1] == ("sharing.download", "exact places=1")
+
+
+@pytest.mark.parametrize("map_on, places", [(True, 1), (False, 0)])
+def test_download_posts_the_map_part(admin, monkeypatch, map_on, places):
+    in_use = locate_in_use(admin)
+    sharing_on(admin, location="exact", public_map=map_on)
+    if map_on:
+        public_map.store(admin.app.state.state, "maintainer", {in_use: MapDisplay("exact", 1)})
+    expected = map_part(Places(admin.app.state.state).list(), "exact", 8, found_for(admin), True)
+    assert len(expected["places"]) == places
+    requests = handed(admin, monkeypatch)
+    r = admin.post(URL, json={"location": "exact"}, headers=JSON_HEADERS)
+    assert r.status_code == 200, r.text
+    ticket = LINK.match(r.json()["url"]).group(1)
+    assert request_kept(admin, ticket)["map"] == expected
+    assert requests[0]["map"] == expected
+    assert audit_rows(admin)[-1] == ("sharing.download", f"exact places=1 map_places={places}")
+
+
+def test_download_with_pictures_names_the_map_places_first(admin):
+    ids = kept_ids(admin, 1)
+    in_use = locate_in_use(admin)
+    sharing_on(admin, location="exact", public_map=True)
+    public_map.store(admin.app.state.state, "maintainer", {in_use: MapDisplay("exact", 1)})
+    r = admin.post(URL, json=with_pictures(ids, "exact"), headers=JSON_HEADERS)
+    assert r.status_code == 200, r.text
+    assert audit_rows(admin)[-1] == ("sharing.download", "exact places=1 map_places=1 pictures=1")
+
+
+@pytest.mark.parametrize("pictures", [False, True])
+def test_flows_from_before_the_map_part_start_no_download(admin, pictures):
+    ids = kept_ids(admin, 1) if pictures else []
+    in_use = locate_in_use(admin)
+    sharing_on(admin, location="exact", public_map=True)
+    public_map.store(admin.app.state.state, "maintainer", {in_use: MapDisplay("exact", 1)})
+    admin.app.state.nodered.flows_before_map = True
+    rows, grants = audit_rows(admin), len(admin.app.state.download_grants)
+    r = admin.post(URL, json=with_pictures(ids, "exact") if pictures else {"location": "exact"}, headers=JSON_HEADERS)
+    assert r.status_code == 502 and r.json()["error"]["code"] == "nodered_old", r.text
+    assert r.json()["error"]["message"] == NODERED_OLD_MAP
+    assert folders(admin) == []
+    assert len(admin.app.state.download_grants) == grants
+    assert audit_rows(admin) == rows
+    # with no location the copy carries no map part, so the same flows start it
+    r = admin.post(URL, json=with_pictures(ids) if pictures else {"location": "none"}, headers=JSON_HEADERS)
+    assert r.status_code == 200, r.text
+
+
+@pytest.mark.parametrize("live, enabled, map_on, expected", [
+    pytest.param(False, True, True, False, id="not-live"),
+    pytest.param(True, False, False, False, id="live-upload-off"),
+    pytest.param(True, True, True, True, id="live-sharing-map-on"),
+    pytest.param(True, True, False, True, id="live-sharing-map-off"),
+])
+def test_the_facts_say_whether_a_copy_carries_the_map_choices(admin, live, enabled, map_on, expected):
+    locate_in_use(admin)
+    sharing_on(admin, enabled=enabled, public_map=map_on)
+    map_live(admin, live)
+    assert sharing(admin)["download"]["map_choices"] is expected
+
+
+def test_a_config_that_cannot_be_read_carries_no_map_part(admin, monkeypatch):
+    in_use = locate_in_use(admin)
+    sharing_on(admin, location="exact", public_map=True)
+    public_map.store(admin.app.state.state, "maintainer", {in_use: MapDisplay("exact", 1)})
+    assert sharing(admin)["download"]["map_choices"] is True
+    admin.app.state.config_path.write_text("thingsboard: [not, a, mapping\n")
+    page = admin.get("/api/v1/sharing")  # the page says the file can't be read, so no fact says the copy carries them
+    assert page.status_code != 200 and "download" not in page.json()
+    requests = handed(admin, monkeypatch)
+    r = admin.post(URL, json={"location": "exact"}, headers=JSON_HEADERS)
+    assert r.status_code == 200, r.text
+    ticket = LINK.match(r.json()["url"]).group(1)
+    assert request_kept(admin, ticket)["map"] is None
+    assert "map" not in requests[0]
+    assert audit_rows(admin)[-1] == ("sharing.download", "exact places=1")
