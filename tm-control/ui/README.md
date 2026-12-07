@@ -52,8 +52,10 @@ the backend or a login, it's the icon alone. The build leaves this page out.
 `npm run build` writes the site to `dist/`, and the home button's script beside it as `dist/home-button.js` (the
 build fails if that grows past 10 240 bytes), and `dist/third-party-licenses.txt`, the license texts of the libraries
 bundled into the pages. The build tool writes that file (`build.license` in `vite.config.ts`); it is generated and never
-edited, and the About page links to it. `npm test` runs the Vitest tests in `tests/`. To use the same Node
-as the device's build, run them in the pinned image:
+edited, and the About page links to it. `npm test` runs the Vitest tests in `tests/`. Each test may take up to 20
+seconds (`testTimeout` in `vite.config.ts`), because drawing a page in jsdom on a CI runner can take several times
+as long as on a laptop; the limit is there to catch a test that hangs. To use the same Node as the device's build,
+run them in the pinned image:
 
 ```bash
 podman run --rm -v "$PWD/tm-control/ui:/ui:Z" -w /ui docker.io/library/node:22.23.4-alpine \

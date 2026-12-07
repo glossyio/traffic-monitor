@@ -23,5 +23,9 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['tests/setup.ts'],
     server: { deps: { inline: ['vuetify'] } },
+    // A test's time goes mostly into drawing pages in jsdom, and a CI runner can be several times slower than a
+    // developer's machine: the Mounting page's slowest tests take 2.5 s on one and timed out at Vitest's default 5 s
+    // on GitHub's. The limit is there to catch a test that hangs, not one that runs on a slow machine.
+    testTimeout: 20_000,
   },
 })
