@@ -164,7 +164,7 @@ A copy never lists a place more exactly than the copy itself. An approximate cop
 
 The device's own database never holds either table. A script can read them to tell which places were on the map, and for which kind of server, when you made the copy.
 
-If Node-RED on the device is older than the control app, as it can be in the middle of a software update, the download doesn't start. The page says: "The download wasn't started. Node-RED on this device is older than the control app and can't add the public map's choices. Finish the software update, or download with no location." The audit log records the download with how many places the copy lists, and never which, or the server.
+If Node-RED on the device is older than the control app, as it can be in the middle of a software update, the download doesn't start. The page says: "The download wasn't started. Node-RED on this device is older than the control app and can't add the public map's choices. Finish the software update, or download with no location." The audit log records the download with how many places it listed for the map, and never which, or the server.
 
 ## Who can see where this device is
 

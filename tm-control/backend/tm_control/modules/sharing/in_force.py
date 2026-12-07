@@ -1,9 +1,11 @@
 """What sharing is in force for the server the upload goes to: the one place that reads it.
 
 Three readers ask: the Sharing page (`router._state`), the Location page's public map (`location.router._map_context`),
-and the database download, whose copy carries the choices that were in force when it was made. None of them repeats the
-rule, so a copy can't hold a choice the page doesn't show. No host leaves this module: `target` is a consent row's key,
-and callers that name a server say only 'maintainer' or 'own'.
+and the database download, whose copy carries the choices that were in force when it was made, so a copy can't hold a
+choice the page doesn't show. `router._state` still works out the target and the level itself beside this answer, from
+the same reads; a change to the rule here must change it there too. `target` is a consent row's key, `own:<host>` for
+an operator's server: a reader that names the server says only 'maintainer' or 'own' (download.map_part), and none
+logs or audits it.
 """
 
 from typing import NamedTuple
