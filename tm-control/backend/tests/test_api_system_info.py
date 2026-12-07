@@ -1110,6 +1110,24 @@ def test_diagnostics_blank_a_radars_long_extra_commands(device_client, login, ho
     assert "mode OL set" in text
 
 
+@pytest.mark.parametrize("command, word", [
+    ("$P=placeholder-password", "placeholder-password"),
+    ("$P= secret-word", "secret-word"),  # the part after = is trimmed before it is measured and added
+    ("$P=  secret-word  ", "secret-word"),
+])
+def test_diagnostics_blank_what_follows_a_commands_first_equals(device_client, login, host, tmp_path, command, word):
+    config = tmp_path / "config.yml"
+    config.write_text(
+        "sensors:\n  radars:\n    TM_RADAR_SERIAL_PORT_00:\n      enabled: true\n      opt_api_commands_array:\n"
+        f"        - '{command}'\n"
+    )
+    device_client.app.state.config_path = config
+    host.journal = lambda unit, lines: [f"radar says {word} again"]
+    login(device_client, *ADMIN)
+    text = diagnostics(device_client).text
+    assert word not in text and "radar says <redacted> again" in text
+
+
 def test_radar_command_values_are_the_long_commands_and_what_follows_the_first_equals(tmp_path):
     config = tmp_path / "config.yml"
     config.write_text(

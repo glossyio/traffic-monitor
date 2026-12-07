@@ -72,8 +72,8 @@ def env_secret_values(codedir: Path) -> list[str]:
 
 def radar_command_values(config_path: Path) -> list[str]:
     """A backstop for the radars' extra commands, which may hold a password: for every radar in config.yml, on or off,
-    each command of RADAR_COMMAND_MIN characters or more, and the part after its first = when that is as long. A file
-    that can't be read adds nothing."""
+    each command of RADAR_COMMAND_MIN characters or more, and the part after its first =, trimmed, when that is as long.
+    A file that can't be read adds nothing."""
     try:
         radars = NodeRedConfig(config_path).radar_settings()
     except ConfigError:
@@ -84,6 +84,7 @@ def radar_command_values(config_path: Path) -> list[str]:
             if len(command) >= RADAR_COMMAND_MIN:
                 values.append(command)
             _, sep, after = command.partition("=")
+            after = after.strip()
             if sep and len(after) >= RADAR_COMMAND_MIN:
                 values.append(after)
     return values
