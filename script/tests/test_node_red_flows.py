@@ -4797,7 +4797,8 @@ RADAR_STORED_ONLY = ["frequency_ghz", "power_mode", "clock", "clock_timezone", "
 # what a radar says that isn't kept: the serial number, a question it didn't know, the question echoed, the flow's own
 # deployment id, and the radar's note that it restored its saved settings
 RADAR_KEYS_LEFT_OUT = {"SerialNumber", "UnknownCommand", "OutputFeature", "deployment_id", "INFO"}
-# two rounds of one bench radar's answers, a few minutes apart with nothing changed; the serial number a placeholder
+# three recorded rounds: two of an OPS9243-A a few minutes apart with nothing changed (mph), then one of the bench's
+# OPS243-A set to km/h; no serial number is in a round
 RADAR_ROUNDS = json.loads((REPO / "script" / "tests" / "fixtures" / "radar_rounds.json").read_text())["rounds"]
 # the eight answers of an OPS243-A on firmware 1.2.1, and the other answers of the recorded round 1
 RADAR_ANSWERS = {
@@ -5092,9 +5093,33 @@ def test_only_listed_answers_are_kept():
 
 @needs_node
 def test_the_recorded_rounds_make_one_row():
-    first, second = RADAR_ROUNDS
+    """Two rounds of the same radar in the same settings make one row."""
+    first, second = RADAR_ROUNDS[:2]
     [insert] = radar_engine({RADAR: first}).insert
     assert radar_engine({RADAR: second}, [as_open_row(insert)]).written() == []
+
+
+@needs_node
+def test_the_kmph_round_closes_the_mph_row_and_opens_its_own():
+    """The third recorded round is the bench radar in km/h. Against a row of the same radar in mph with the minimum
+    speed the control app defaults to for mph, nothing differs but the unit's answers, so it closes that row and opens
+    one in km/h with the unit's own minimum speed."""
+    mph = {**RADAR_ROUNDS[2], "Unit": "mph", "Units": "mph", "RequiredMinSpeed": 5}
+    [first] = radar_engine({RADAR: mph}).insert
+    run = radar_engine({RADAR: RADAR_ROUNDS[2]}, [as_open_row(first)])
+    [closed] = run.close
+    [opened] = run.insert
+    assert closed["params"]["$id"] == first["params"]["$id"]
+    assert opened["params"]["$speed_unit"] == "kmph"
+    assert opened["params"]["$speed_min"] == 8
+    assert opened["params"]["$magnitude_min"] == 20
+
+
+def test_the_kmph_round_has_the_control_apps_default_minimum_speed():
+    """The round's unit answers are km/h, and its minimum speed is the control app's default for that unit."""
+    kmph = RADAR_ROUNDS[2]
+    assert kmph["Unit"] == "kmph" and kmph["Units"] == "kmph"
+    assert kmph["RequiredMinSpeed"] == radar_settings.UNITS["kmph"].speed_min_default
 
 
 @needs_node
@@ -5126,7 +5151,7 @@ def test_the_docs_list_the_other_answers():
 
 def test_every_recorded_key_is_accounted_for():
     known = {answer for _, answer in RADAR_FACTS} | {"Unit"} | {answer for _, answer, _ in RADAR_OTHER}
-    assert len(RADAR_ROUNDS) == 2
+    assert len(RADAR_ROUNDS) == 3
     for answers in RADAR_ROUNDS:
         assert set(answers) <= known | RADAR_KEYS_LEFT_OUT
         assert answers.get("SerialNumber", "SN-PLACEHOLDER") == "SN-PLACEHOLDER"
