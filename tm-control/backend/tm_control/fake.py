@@ -984,7 +984,8 @@ class FakeNodeRed(NodeRed):
         if not isinstance(consent, Mapping) or not isinstance(places, list):
             raise NodeRedError("bad_request", 400)
         target, notice = consent.get("target"), consent.get("notice_version")
-        if (not isinstance(target, str) or target not in ("maintainer", "own")
+        if ("notice_version" not in consent  # the flows refuse a consent without the key: undefined isn't null
+                or not isinstance(target, str) or target not in ("maintainer", "own")
                 or not isinstance(consent.get("location"), str) or consent["location"] != location
                 or not isinstance(consent.get("public_map"), bool)
                 or (notice is not None and (not isinstance(notice, str)

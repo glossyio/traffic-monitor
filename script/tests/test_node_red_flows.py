@@ -3438,6 +3438,8 @@ COPY_MAP_CASES = [
     (mapped(notice_version="v" * 33), "map"),
     (mapped(notice_version="2026 12"), "map"),
     (mapped(notice_version=7), "map"),
+    ({**EXACT_BODY, "map": {"consent": {key: value for key, value in MAP_CONSENT.items() if key != "notice_version"},
+                            "places": [MAP_PLACE]}}, "map"),
     (mapped(public_map=False), "map"),
     (mapped(places=map_places(201)), "map"),
     (mapped(places=[MAP_PLACE, {**MAP_PLACE, "mode": "block"}]), "map"),
@@ -3451,6 +3453,8 @@ COPY_MAP_CASES = [
     (mapped(places=[{**MAP_PLACE, "radius_m": 5001}]), "map"),
     (mapped(places=[{**MAP_PLACE, "radius_m": 340.5}]), "map"),
     (mapped(places=[{**MAP_PLACE, "radius_m": "340"}]), "map"),
+    (mapped(places=[{key: value for key, value in MAP_PLACE.items() if key != "mode"}]), "map"),
+    (mapped(places=[{key: value for key, value in MAP_PLACE.items() if key != "radius_m"}]), "map"),
 ]
 
 
