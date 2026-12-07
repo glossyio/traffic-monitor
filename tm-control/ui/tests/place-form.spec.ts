@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { components } from '../src/api/schema'
 import PlaceForm from '../src/modules/location/PlaceForm.vue'
 import TimeZonePick from '../src/modules/location/TimeZonePick.vue'
-import { apiError, fakeApi, json } from './fake-api'
+import { apiError, fakeApi, json, PLACE_MAP_NONE } from './fake-api'
 import { clickInDialog, dialogButtons, dialogField, dialogText, mountAlone, typeInto } from './mount'
 
 type SensorHeading = components['schemas']['SensorHeading']
@@ -59,6 +59,8 @@ const PLANNED: SurveyOut = {
   imported: false,
   pictures: 0,
   areas: [],
+  map: PLACE_MAP_NONE,
+  map_start: null,
 }
 
 const FEW_WARNING =

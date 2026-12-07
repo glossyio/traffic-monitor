@@ -8,6 +8,7 @@ print only counts, timestamps, sensor names, and survey ids.
 import json
 import re
 from datetime import datetime
+from pathlib import Path
 
 import pytest
 from devpi_checks import (db_query, pi_now, places_state, read_root_file, require_pii_free, role_vars,
@@ -383,4 +384,38 @@ def test_setup_radar_has_an_open_row_for_each_expected_radar(host, expect, coded
                  for name in sorted(set(rows) - expected)]
     problems += [f"the open setup_radar row for {name} has no part number"
                  for name in sorted(expected) if len(rows.get(name, [])) == 1 and not rows[name][0]]
+    assert not problems, "; ".join(problems)
+
+
+UPLOAD_LISTS = Path(__file__).resolve().parents[3] / "container" / "node-red-tm" / "data" / "upload-lists.json"
+
+
+def test_the_open_setup_radar_rows_hold_their_other_answers(host, expect, codedir):
+    """Each open setup_radar row's other_answers is a JSON object with at least one key, every key is on the repo's
+    setup_radar_other_answers list, and no key names a serial number. Reads only; messages name the radars' keys and
+    the keys of other_answers, never an answer."""
+    if not expect["radars"]:
+        pytest.skip("the host expects no radar")
+    active = service_active_seconds(host, "node-red-tm.service")
+    if active < SETUP_FIRST_ROWS_SECONDS:
+        pytest.skip(f"node-red-tm.service has been active for {active:.0f} seconds; a radar's first row comes after "
+                    f"its setup, so check again after {SETUP_FIRST_ROWS_SECONDS} seconds")
+    listed = set(json.loads(UPLOAD_LISTS.read_text())["setup_radar_other_answers"])
+    rows = db_query(host, codedir, "SELECT radar, other_answers FROM setup_radar WHERE ended IS NULL ORDER BY radar")
+    problems = []
+    if not rows:
+        problems.append("setup_radar has no open row")
+    for radar, text in rows:
+        try:
+            other = json.loads(text) if isinstance(text, str) else None
+        except ValueError:
+            other = None
+        if not isinstance(other, dict) or not other:
+            problems.append(f"the open setup_radar row for {radar} has no other_answers object with a key")
+            continue
+        unlisted = sorted(key for key in other if key not in listed)
+        if unlisted:
+            problems.append(f"the open setup_radar row for {radar} has keys not on the list: {', '.join(unlisted)}")
+        if any("serial" in key.lower() for key in other):
+            problems.append(f"the open setup_radar row for {radar} has a key that names a serial number")
     assert not problems, "; ".join(problems)

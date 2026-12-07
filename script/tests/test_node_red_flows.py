@@ -2,6 +2,7 @@
 
 import copy
 import json
+import os
 import re
 import shlex
 import shutil
@@ -10,8 +11,9 @@ import subprocess
 import sys
 import textwrap
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 import yaml
@@ -27,7 +29,8 @@ from tm_control.modules.location.zones import read_zone  # noqa: E402
 from tm_control.adapters.nodered import NodeRedError  # noqa: E402
 from tm_control.fake import FakeNodeRed  # noqa: E402
 from tm_control.modules.location.config import Deployment  # noqa: E402
-from tm_control.modules.location.places import Survey  # noqa: E402
+from tm_control.modules.location.places import MapDisplay, Survey  # noqa: E402
+from tm_control.modules.sharing import public_map as the_public_map  # noqa: E402
 from tm_control.modules.sharing import sent as what_is_sent  # noqa: E402
 from tm_control.modules.sharing.consents import Consent, Level  # noqa: E402
 from tm_control.modules.sharing.follow import wanted_block  # noqa: E402
@@ -426,12 +429,13 @@ process.stdout.write(JSON.stringify({ results, global: store, flow: flowStore })
 """
 
 
-def run_functions(steps, env=None, context=None, flow=None, modules=()):
+def run_functions(steps, env=None, context=None, flow=None, modules=(), tz=None):
     """Run (node, msg) steps under node; returns each step's return value and log, and the global context after.
 
     A step may be (node, msg, now): its function then sees the clock stopped at now, in milliseconds.
     modules names what functionGlobalContext holds beyond the context ("fs", "path", "sqlite"): global.get answers
-    Node's module for each. A step whose function throws gets the result null and the error's message in its log."""
+    Node's module for each. A step whose function throws gets the result null and the error's message in its log.
+    tz, a zone name, is the time zone node runs in (the device's clock zone)."""
     payload = {
         "modules": list(modules),
         "env": env or {},
@@ -443,9 +447,49 @@ def run_functions(steps, env=None, context=None, flow=None, modules=()):
     }
     # node:sqlite prints an ExperimentalWarning on stderr under Node 22; the tests read stdout only
     result = subprocess.run(["node", "--disable-warning=ExperimentalWarning", "-e", HARNESS],
-                            input=json.dumps(payload), capture_output=True, text=True, timeout=30)
+                            input=json.dumps(payload), capture_output=True, text=True, timeout=30,
+                            env={**os.environ, "TZ": tz} if tz else None)
     assert result.returncode == 0, result.stderr
     return json.loads(result.stdout)
+
+
+def method_body(node, opening):
+    """The body of one method in a template's format: from the line opening to its matching brace, dedented."""
+    text = node["format"]
+    start = text.index(opening) + len(opening)
+    depth = 1
+    for end in range(start, len(text)):
+        depth += {"{": 1, "}": -1}.get(text[end], 0)
+        if depth == 0:
+            return textwrap.dedent(text[start:end].strip("\n").rstrip() + "\n")
+    raise AssertionError(f"{node['id']}: {opening!r} has no closing brace")
+
+
+# Runs a template method's body as a function whose this is THIS plus a send that collects what it sends
+METHOD_HARNESS = r"""
+const sent = [];
+const self = { ...THIS, send: (msg) => sent.push(msg) };
+new Function(BODY).call(self);
+console.log(JSON.stringify(sent));
+"""
+
+
+def run_method(body, this, tz):
+    """Runs a template method's body under node in the zone tz (the browser's); returns the messages it sent."""
+    script = METHOD_HARNESS.replace("THIS", json.dumps(this)).replace("BODY", json.dumps(body))
+    result = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30,
+                            env={**os.environ, "TZ": tz})
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+# West and east of UTC, with and without daylight saving time, and two half-hour zones
+ZONES = ["America/Los_Angeles", "Europe/Berlin", "Asia/Kolkata", "America/St_Johns"]
+
+
+def epoch(local, zone, fold=0):
+    """Epoch seconds of a wall-clock time in zone; fold=1 picks the second of a time a clock change repeats."""
+    return datetime.fromisoformat(local).replace(tzinfo=ZoneInfo(zone), fold=fold).timestamp()
 
 
 @needs_node
@@ -4377,11 +4421,25 @@ def test_setup_fields_agree():
     # the radar's: the engine's own fact list, what it inserts, and the table, in the table's order
     radar_facts = engine_radar_facts()
     assert radar_facts == RADAR_FACTS
-    radar_columns = ["id", "started", "ended", "radar", *[column for column, _ in radar_facts]]
+    radar_columns = ["id", "started", "ended", "radar", *[column for column, _ in radar_facts], "other_answers"]
     assert radar_columns == SETUP_RADAR_COLUMNS
     [insert] = radar_engine({RADAR: RADAR_ANSWERS}).insert
     assert list(insert["params"]) == ["$" + column for column in radar_columns if column != "ended"]
     assert columns("setup_radar") == radar_columns
+    # the radar's other answers: the engine's list, the stored-only keys, and the upload's list
+    assert engine_other_answers() == RADAR_OTHER
+    assert engine_stored_only() == RADAR_STORED_ONLY
+    keys = [key for key, _, _ in RADAR_OTHER]
+    assert set(RADAR_STORED_ONLY) <= set(keys)
+    assert lists["setup_radar_other_answers"] == keys
+    assert len(keys) == 36 and len(set(keys)) == 36
+    assert all(re.fullmatch(r"[a-z][a-z0-9_]*", key) for key in keys)
+    assert not set(keys) & set(radar_columns)
+    assert {reader for _, _, reader in RADAR_OTHER} <= {"text", "number", "leading"}
+    assert [key for key, _, reader in RADAR_OTHER if reader == "leading"] == ["q2_count"]
+    radar_keys = [answer for _, answer, _ in RADAR_OTHER]
+    assert len(set(radar_keys)) == len(radar_keys)
+    assert not set(radar_keys) & ({answer for _, answer in RADAR_FACTS} | {"Unit"})
     view = columns("events_with_setup")
     own = len(columns("events"))
     assert view[own:] == (["setup_device_id", *["setup_" + name for name in device_columns[3:]],
@@ -4417,17 +4475,76 @@ RADAR_FACTS = [("part_number", "Product"), ("firmware_version", "Version"),
                ("cosine_inbound_deg", "InboundSensorAngleDegrees"),
                ("cosine_outbound_deg", "OutboundSensorAngleDegrees"), ("speed_unit", "Units"),
                ("sampling_rate", "SamplingRate"), ("speed_min", "RequiredMinSpeed"), ("magnitude_min", "MagnitudeMin")]
-SETUP_RADAR_COLUMNS = ["id", "started", "ended", "radar", *[column for column, _ in RADAR_FACTS]]
-# what an OPS243-A on firmware 1.2.1 answers, with a few of its other keys; the serial number is a placeholder
+SETUP_RADAR_COLUMNS = ["id", "started", "ended", "radar", *[column for column, _ in RADAR_FACTS], "other_answers"]
+# the radar's other answers, kept together in other_answers: the key there, the radar's key, and the reader
+RADAR_OTHER = [
+    ("hardware_revision", "rev", "text"),
+    ("flash", "flash", "number"),
+    ("features", "features", "text"),
+    ("build", "Build", "text"),
+    ("manufacture_date", "MfgDate", "text"),
+    ("frequency_ghz", "Frequency_GHz", "number"),
+    ("power", "Power", "text"),
+    ("operation_mode", "OperationMode", "text"),
+    ("speed_max", "RequiredMaxSpeed", "number"),
+    ("magnitude_max", "MagnitudeMax", "number"),
+    ("required_direction", "RequiredDirection", "text"),
+    ("inbound_velocity_factor", "InboundVelocityFactor", "number"),
+    ("outbound_velocity_factor", "OutboundVelocityFactor", "number"),
+    ("sample_size", "SampleSize", "number"),
+    ("fft_size", "FFTSize", "number"),
+    ("fft_scale", "FFTScale", "number"),
+    ("resolution", "Resolution", "number"),
+    ("report_count", "ReportCount", "number"),
+    ("format_digits", "FormatDigits", "number"),
+    ("output_speed", "OutputSpeed", "text"),
+    ("output_json", "OutputJSON", "text"),
+    ("output_time", "OutputTime", "text"),
+    ("output_human_readable_time", "OutputHumanReadableTime", "text"),
+    ("output_magnitude", "OutputMagnitude", "text"),
+    ("output_units", "OutputUnits", "text"),
+    ("output_leds", "OutputLEDs", "text"),
+    ("output_binary", "OutputBinary", "text"),
+    ("output_classifier", "OutputClassifier", "text"),
+    ("output_radar_object", "OutputRadarObject", "text"),
+    ("output_detected_object", "OutputDetectedObject", "text"),
+    ("output_interval_report", "OutputIntervalReport", "text"),
+    ("ignore_watchdog_for_usb_tx", "IgnoreWatchdogForUSBTX", "text"),
+    ("power_mode", "PowerMode", "text"),
+    ("clock", "Clock", "number"),
+    ("clock_timezone", "TZ", "text"),
+    ("q2_count", "Q2COUNT", "leading"),
+]
+# those the device sets at every setup or that move by themselves: kept with the row, never a reason to start one
+RADAR_STORED_ONLY = ["frequency_ghz", "power_mode", "clock", "clock_timezone", "q2_count"]
+# what a radar says that isn't kept: the serial number, a question it didn't know, the question echoed, the flow's own
+# deployment id, and the radar's note that it restored its saved settings
+RADAR_KEYS_LEFT_OUT = {"SerialNumber", "UnknownCommand", "OutputFeature", "deployment_id", "INFO"}
+# two rounds of one bench radar's answers, a few minutes apart with nothing changed; the serial number a placeholder
+RADAR_ROUNDS = json.loads((REPO / "script" / "tests" / "fixtures" / "radar_rounds.json").read_text())["rounds"]
+# the eight answers of an OPS243-A on firmware 1.2.1, and the other answers of the recorded round 1
 RADAR_ANSWERS = {
     "Product": "OPS243-A", "Version": "1.2.1", "Units": "mph", "SamplingRate": 20000, "RequiredMinSpeed": 5,
-    "MagnitudeMin": 20, "InboundSensorAngleDegrees": 0, "OutboundSensorAngleDegrees": 0, "SerialNumber": "0000",
-    "Build": "0123", "rev": "A", "RequiredMaxSpeed": 100, "RequiredDirection": "Both",
-    "INFO": "Saved settings restored", "UnknownCommand": "^?",
+    "MagnitudeMin": 20, "InboundSensorAngleDegrees": 0, "OutboundSensorAngleDegrees": 0,
+    "SerialNumber": "SN-PLACEHOLDER", "INFO": "Saved settings restored", "UnknownCommand": "^?",
+    **{key: RADAR_ROUNDS[0][key] for _, key, _ in RADAR_OTHER},
 }
 RADAR_ROW_FACTS = {"part_number": "OPS243-A", "firmware_version": "1.2.1", "cosine_inbound_deg": 0.0,
                    "cosine_outbound_deg": 0.0, "speed_unit": "mph", "sampling_rate": 20000, "speed_min": 5.0,
                    "magnitude_min": 20.0}
+# the other_answers RADAR_ANSWERS gives, written out so the kinds are pinned: flash a number, manufacture_date text,
+# q2_count the number its answer starts with, and no speed_max, because the radar answers No Maximum Speed
+RADAR_ROW_OTHER = {
+    "hardware_revision": "D2", "flash": 1024, "features": "UART", "build": "20240410_1350",
+    "manufacture_date": "2409", "frequency_ghz": 24.348, "power": "Max", "operation_mode": "Pedestrian Mode",
+    "magnitude_max": 65536, "required_direction": "Either", "inbound_velocity_factor": 1.31,
+    "outbound_velocity_factor": 1.31, "sample_size": 1024, "fft_size": 1024, "fft_scale": 1, "resolution": 0.2715,
+    "report_count": 3, "format_digits": 2, "output_speed": "enabled", "output_json": "enabled",
+    "output_time": "enabled", "output_human_readable_time": "disabled", "output_magnitude": "enabled",
+    "output_units": "enabled", "output_leds": "enabled", "output_binary": "disabled", "output_classifier": "disabled",
+    "output_radar_object": "disabled", "output_detected_object": "enabled", "output_interval_report": "immediate", "ignore_watchdog_for_usb_tx": "enabled",
+    "power_mode": "Active Continuously", "clock": 1796410975, "clock_timezone": "GMT-0800", "q2_count": 1161,
+}
 RADAR_CONFIG = {"sensors": {"radars": {RADAR: {"enabled": True}, "TM_RADAR_SERIAL_PORT_01": {"enabled": False}}}}
 UPLOAD_RADAR_CONFIG = {**RADAR_CONFIG, "thingsboard": UPLOAD_ON}
 
@@ -4439,9 +4556,34 @@ def engine_radar_facts():
     return re.findall(r'\["(\w+)", "(\w+)", "\w+"\]', block)
 
 
+def engine_other_answers():
+    """The engine's own list of (key in other_answers, the radar's key, reader), read from its code."""
+    func = named(json.loads(FLOWS.read_text()), "radar setup engine")["func"]
+    block = re.search(r"const OTHER = \[(.*?)\n\];", func, re.DOTALL)[1]
+    return re.findall(r'\["(\w+)", "(\w+)", "(\w+)"\]', block)
+
+
+def engine_stored_only():
+    """The engine's own list of the other answers it keeps but never compares, read from its code."""
+    func = named(json.loads(FLOWS.read_text()), "radar setup engine")["func"]
+    return re.findall(r'"(\w+)"', re.search(r"const STORED_ONLY = \[(.*?)\];", func, re.DOTALL)[1])
+
+
 def open_radar(radar=RADAR, started=100, row_id="100-cccccccc-sr", **changes):
     """An open row as SELECT * returns it."""
-    return {"id": row_id, "started": started, "ended": None, "radar": radar, **RADAR_ROW_FACTS, **changes}
+    return {"id": row_id, "started": started, "ended": None, "radar": radar, **RADAR_ROW_FACTS,
+            "other_answers": json.dumps(RADAR_ROW_OTHER), **changes}
+
+
+def other_answers_of(insert):
+    """The object an insert's $other_answers holds, or None."""
+    text = insert["params"]["$other_answers"]
+    return None if text is None else json.loads(text)
+
+
+def as_open_row(insert):
+    """The row an insert writes, as SELECT * returns it while it is open."""
+    return {"ended": None, **{name[1:]: value for name, value in insert["params"].items()}}
 
 
 class RadarRun:
@@ -4498,9 +4640,233 @@ def test_a_first_round_starts_a_row():
 
 
 @needs_node
+def test_a_row_is_written_with_the_other_answers_column():
+    """The insert node's parameters end with $other_answers, and the row the engine hands the upload ends with
+    other_answers."""
+    sql = sql_text(named(json.loads(FLOWS.read_text()), "insert setup_radar"))
+    match = re.fullmatch(r"INSERT INTO setup_radar \(([^)]*)\) VALUES \(([^)]*)\)", sql)
+    assert match and match[1].split(", ")[-1] == "other_answers" and match[2].split(", ")[-1] == "$other_answers"
+    run = radar_engine({RADAR: RADAR_ANSWERS}, config=UPLOAD_RADAR_CONFIG)
+    [insert] = run.insert
+    assert list(insert["params"])[-1] == "$other_answers"
+    [row] = run.upload["payload"]["radars"]
+    assert list(row)[-1] == "other_answers"
+
+
+@needs_node
+def test_a_first_round_keeps_the_other_answers():
+    [insert] = radar_engine({RADAR: RADAR_ANSWERS}).insert
+    assert isinstance(insert["params"]["$other_answers"], str)
+    other = other_answers_of(insert)
+    assert other == RADAR_ROW_OTHER
+    assert list(other) == [key for key, _, _ in RADAR_OTHER if key in RADAR_ROW_OTHER]
+
+
+@needs_node
 def test_the_same_answers_write_nothing():
     run = radar_engine({RADAR: RADAR_ANSWERS}, [open_radar()])
     assert run.written() == []
+    # the stored text's key order and spacing don't matter
+    reordered = json.dumps(dict(reversed(list(RADAR_ROW_OTHER.items()))), indent=1)
+    assert radar_engine({RADAR: RADAR_ANSWERS}, [open_radar(other_answers=reordered)]).written() == []
+
+
+def changed(answer, reader):
+    """Another value for one of the radar's other answers, and how the engine keeps it."""
+    if reader == "text":
+        return "changed", "changed"
+    if answer == "RequiredMaxSpeed":
+        return 100, 100
+    value = float(RADAR_ANSWERS[answer]) + 1
+    return value, value
+
+
+@needs_node
+@pytest.mark.parametrize("key, answer, reader", [(key, answer, reader) for key, answer, reader in RADAR_OTHER if key not in RADAR_STORED_ONLY],
+                         ids=[key for key, _, _ in RADAR_OTHER if key not in RADAR_STORED_ONLY])
+def test_each_compared_other_answer_alone_starts_a_row(key, answer, reader):
+    value, kept = changed(answer, reader)
+    run = radar_engine({RADAR: {**RADAR_ANSWERS, answer: value}}, [open_radar()])
+    [close], [insert] = run.close, run.insert
+    assert close["params"]["$id"] == "100-cccccccc-sr"
+    assert other_answers_of(insert) == {**RADAR_ROW_OTHER, key: kept}
+    assert {name: insert["params"]["$" + name] for name in RADAR_ROW_FACTS} == RADAR_ROW_FACTS
+
+
+STORED_ONLY_CHANGES = {  # the radar's key, another answer, and how the engine keeps it
+    "frequency_ghz": ("Frequency_GHz", 24.327, 24.327),
+    "power_mode": ("PowerMode", "Idle", "Idle"),
+    "clock": ("Clock", 1796500000, 1796500000),
+    "clock_timezone": ("TZ", "GMT+0100", "GMT+0100"),
+    "q2_count": ("Q2COUNT", "1200 (~24000 counts/sec) @t=1796500000.000", 1200),
+}
+
+
+@needs_node
+@pytest.mark.parametrize("key", RADAR_STORED_ONLY)
+def test_a_stored_only_answer_never_starts_a_row(key):
+    answer, value, kept = STORED_ONLY_CHANGES[key]
+    assert radar_engine({RADAR: {**RADAR_ANSWERS, answer: value}}, [open_radar()]).written() == []
+    removed = {name: held for name, held in RADAR_ANSWERS.items() if name != answer}
+    assert radar_engine({RADAR: removed}, [open_radar()]).written() == []
+    run = radar_engine({RADAR: {**RADAR_ANSWERS, answer: value, "Version": "1.2.2"}}, [open_radar()])
+    [insert] = run.insert
+    assert other_answers_of(insert)[key] == kept and insert["params"]["$firmware_version"] == "1.2.2"
+
+
+@needs_node
+def test_an_other_answer_the_radar_did_not_give_has_no_key():
+    answers = {name: value for name, value in RADAR_ANSWERS.items() if name != "Build"}
+    [insert] = radar_engine({RADAR: answers}).insert
+    other = other_answers_of(insert)
+    assert "build" not in other and other == {key: value for key, value in RADAR_ROW_OTHER.items() if key != "build"}
+    # a compared answer lost from a round ends the row, and the new row is without it
+    run = radar_engine({RADAR: answers}, [open_radar()])
+    [close], [insert] = run.close, run.insert
+    assert close["params"]["$id"] == "100-cccccccc-sr" and "build" not in other_answers_of(insert)
+
+
+@needs_node
+def test_no_other_answer_at_all_is_null():
+    eight = {answer: RADAR_ANSWERS[answer] for _, answer in RADAR_FACTS}
+    run = radar_engine({RADAR: eight}, config=UPLOAD_RADAR_CONFIG)
+    [insert] = run.insert
+    assert insert["params"]["$other_answers"] is None
+    [row] = run.upload["payload"]["radars"]
+    assert row["other_answers"] is None
+
+
+@needs_node
+@pytest.mark.parametrize("answer, value", [
+    ("Build", {"a": 1}), ("Build", [1]), ("Build", True), ("Build", None), ("Build", "x" * 33), ("Build", "a\tb"),
+    ("Build", ""), ("FFTSize", "fast"),
+], ids=["mapping", "list", "true", "null", "33-characters", "a-tab", "empty", "not-a-number"])
+def test_an_other_answer_that_is_not_plain_is_left_out(answer, value):
+    run = radar_engine({RADAR: {**RADAR_ANSWERS, answer: value}})
+    [insert] = run.insert
+    key = {radar_key: key for key, radar_key, _ in RADAR_OTHER}[answer]
+    assert other_answers_of(insert) == {name: kept for name, kept in RADAR_ROW_OTHER.items() if name != key}
+    assert run.logged == []
+
+
+@needs_node
+@pytest.mark.parametrize("value, expected", [
+    ("1150 (~23000 counts/sec) @t=1796405005.283", 1150), (1150, 1150), ("1150", 1150),
+    ("(~23000 counts/sec) @t=1796405005.283", None), ("1150counts/sec", None), ("", None), (True, None),
+    (None, None), ([1150], None), ({"count": 1150}, None),
+], ids=["the-radars-text", "a-number", "bare-text", "no-leading-number", "glued-to-letters", "empty", "true", "null",
+        "list", "mapping"])
+def test_the_leading_reader_reads_the_number_a_text_starts_with(value, expected):
+    run = radar_engine({RADAR: {**RADAR_ANSWERS, "Q2COUNT": value}})
+    [insert] = run.insert
+    other = other_answers_of(insert)
+    if expected is None:
+        assert "q2_count" not in other
+    else:
+        assert other["q2_count"] == expected and type(other["q2_count"]) is int
+    assert run.logged == []
+
+
+@needs_node
+def test_no_maximum_speed_has_no_key():
+    [insert] = radar_engine({RADAR: {**RADAR_ANSWERS, "RequiredMaxSpeed": "No Maximum Speed"}}).insert
+    assert "speed_max" not in other_answers_of(insert)
+    for value in (100, "100"):
+        [insert] = radar_engine({RADAR: {**RADAR_ANSWERS, "RequiredMaxSpeed": value}}).insert
+        assert other_answers_of(insert)["speed_max"] == 100
+    # a maximum given closes the row that had none, and taking it away closes the row that had it
+    run = radar_engine({RADAR: {**RADAR_ANSWERS, "RequiredMaxSpeed": 100}}, [open_radar()])
+    [close], [insert] = run.close, run.insert
+    assert other_answers_of(insert)["speed_max"] == 100
+    with_maximum = as_open_row(insert)
+    run = radar_engine({RADAR: {**RADAR_ANSWERS, "RequiredMaxSpeed": "No Maximum Speed"}}, [with_maximum])
+    [close], [insert] = run.close, run.insert
+    assert close["params"]["$id"] == with_maximum["id"] and "speed_max" not in other_answers_of(insert)
+
+
+@needs_node
+def test_numeric_text_and_identifiers_keep_their_kinds():
+    for answers, key, expected in (({"flash": "1024"}, "flash", 1024), ({"MfgDate": "2445"}, "manufacture_date", "2445"),
+                                   ({"MfgDate": "0445"}, "manufacture_date", "0445"),
+                                   ({"Build": "20240423_1615"}, "build", "20240423_1615")):
+        [insert] = radar_engine({RADAR: {**RADAR_ANSWERS, **answers}}).insert
+        kept = other_answers_of(insert)[key]
+        assert kept == expected and type(kept) is type(expected)
+
+
+@needs_node
+@pytest.mark.parametrize("stored", [None, "not json", "[1]", "7"], ids=["null", "not-json", "a-list", "a-number"])
+def test_a_row_from_before_the_column_is_replaced_once(stored):
+    run = radar_engine({RADAR: RADAR_ANSWERS}, [open_radar(other_answers=stored)])
+    [close], [insert] = run.close, run.insert
+    assert close["params"]["$id"] == "100-cccccccc-sr" and other_answers_of(insert) == RADAR_ROW_OTHER
+    assert radar_engine({RADAR: RADAR_ANSWERS}, [as_open_row(insert)]).written() == []
+
+
+@needs_node
+def test_only_listed_answers_are_kept():
+    run = radar_engine({RADAR: {**RADAR_ANSWERS, "Surprise": "kept-on-the-unit"}}, [open_radar(part_number="OPS243-C")],
+                       config=UPLOAD_RADAR_CONFIG)
+    [insert] = run.insert
+    assert set(other_answers_of(insert)) <= {key for key, _, _ in RADAR_OTHER}
+    seen = json.dumps([run.close, run.insert, run.upload, run.global_context, run.flow_context, run.logged])
+    assert "SN-PLACEHOLDER" not in seen and "kept-on-the-unit" not in seen
+
+
+@needs_node
+def test_the_recorded_rounds_make_one_row():
+    first, second = RADAR_ROUNDS
+    [insert] = radar_engine({RADAR: first}).insert
+    assert radar_engine({RADAR: second}, [as_open_row(insert)]).written() == []
+
+
+@needs_node
+def test_one_count_step_with_its_frequency_writes_nothing():
+    """The radar works its frequency out from the count it measures, so one step of the count moves both."""
+    first = RADAR_ROUNDS[0]
+    [insert] = radar_engine({RADAR: first}).insert
+    second = {**first, "Q2COUNT": "1160 (~23200 counts/sec) @t=1796411202.309", "Frequency_GHz": 24.327}
+    assert radar_engine({RADAR: second}, [as_open_row(insert)]).written() == []
+
+
+def test_the_recorded_frequency_follows_from_the_count():
+    for answers in RADAR_ROUNDS:
+        count = int(re.match(r"\d+", answers["Q2COUNT"])[0])
+        assert round(count * 20 * 2**20 / 1e9, 3) == answers["Frequency_GHz"]
+
+
+def test_the_docs_list_the_other_answers():
+    """The docs' table of the radar's other answers names the engine's keys in its order, and marks No exactly the
+    keys that never start a row."""
+    text = (REPO / "docs" / "data-and-payloads" / "setup-history.md").read_text()
+    section = text.split("### The radar's other answers", 1)[1].split("\n#", 1)[0]
+    rows = [[cell.strip() for cell in line.strip().strip("|").split("|")]
+            for line in section.splitlines() if line.startswith("| `")]
+    assert [(key.strip("`"), answer.strip("`")) for key, answer, *_ in rows] == [
+        (key, answer) for key, answer, _ in RADAR_OTHER]
+    assert {row[0].strip("`") for row in rows if row[-1] == "No"} == set(RADAR_STORED_ONLY)
+
+
+def test_every_recorded_key_is_accounted_for():
+    known = {answer for _, answer in RADAR_FACTS} | {"Unit"} | {answer for _, answer, _ in RADAR_OTHER}
+    assert len(RADAR_ROUNDS) == 2
+    for answers in RADAR_ROUNDS:
+        assert set(answers) <= known | RADAR_KEYS_LEFT_OUT
+        assert answers.get("SerialNumber", "SN-PLACEHOLDER") == "SN-PLACEHOLDER"
+
+
+@needs_node
+def test_the_radars_upload_rows_carry_the_other_answers_as_an_object():
+    run = radar_engine({RADAR: RADAR_ANSWERS}, config=UPLOAD_RADAR_CONFIG)
+    [row] = run.upload["payload"]["radars"]
+    assert row["other_answers"] == RADAR_ROW_OTHER
+    run = radar_engine({RADAR: RADAR_ANSWERS}, [open_radar()], config=UPLOAD_RADAR_CONFIG, flow={})
+    [row] = run.upload["payload"]["radars"]
+    assert row["id"] == "100-cccccccc-sr" and row["other_answers"] == RADAR_ROW_OTHER
+    run = radar_engine({RADAR: RADAR_ANSWERS}, [open_radar(other_answers="not json")], config=UPLOAD_RADAR_CONFIG,
+                       flow=radar_flow())
+    [closed] = [row for row in run.upload["payload"]["radars"] if row["id"] == "100-cccccccc-sr"]
+    assert closed["other_answers"] is None
 
 
 @needs_node
@@ -4639,17 +5005,18 @@ def strings_in(value):
 def test_the_serial_number_goes_nowhere():
     func = named(json.loads(FLOWS.read_text()), "radar setup engine")["func"]
     assert "serialnumber" not in func.lower().replace("_", "")
-    # the engine names no answer key but the eight and Unit
+    # the engine names no answer key but the eight, Unit, and the other answers' (those in lower case, rev, flash, and
+    # features, are held by test_setup_fields_agree)
     keys = set(re.findall(r'"([A-Z]\w*)"', func))
-    assert keys == {key for _, key in RADAR_FACTS} | {"Unit"}
+    assert keys == ({key for _, key in RADAR_FACTS} | {"Unit"}
+                    | {answer for _, answer, _ in RADAR_OTHER if answer[0].isupper()})
     for rows in ([], [open_radar(part_number="OPS243-C")]):
         run = radar_engine({RADAR: RADAR_ANSWERS, "TM_RADAR_SERIAL_PORT_01": {**RADAR_ANSWERS, "Version": "9"}}, rows,
                            then=[status_step()])
         assert run.insert
         for where in (run.written(), run.global_context["tm_status"], run.logged, run.results[1]["result"]):
-            texts = strings_in(where)
-            assert "0000" not in texts
-            assert not any("serialnumber" in text.lower().replace("_", "") for text in texts)
+            assert "SN-PLACEHOLDER" not in json.dumps(where)
+            assert not any("serialnumber" in text.lower().replace("_", "") for text in strings_in(where))
 
 
 @needs_node
@@ -4797,7 +5164,8 @@ def test_the_hourly_check_writes_no_row():
 def test_the_radars_upload_rows_hold_no_serial_number():
     run = radar_engine({RADAR: RADAR_ANSWERS}, [open_radar(part_number="OPS243-C")], config=UPLOAD_RADAR_CONFIG)
     texts = strings_in(run.upload)
-    assert "0000" not in texts and not any("serialnumber" in text.lower().replace("_", "") for text in texts)
+    assert "SN-PLACEHOLDER" not in json.dumps(run.upload)
+    assert not any("serialnumber" in text.lower().replace("_", "") for text in texts)
     assert run.logged == []
 
 
@@ -4847,8 +5215,32 @@ def test_status_carries_each_radars_answers():
 
 
 RADAR_INFO_PAYLOAD = "59d61701c38da429"  # capture-radar: create radarInfo payload
-RADAR_INFO_GLOBAL, RADAR_INFO_LINK = "9e95f569494a21dc", "50c56047654010ea"
+RADAR_INFO_GLOBAL = "9e95f569494a21dc"
 RADAR_INFO_GROUP = "805c5feafbb3610b"  # collect radarInfo, initialize
+# the radarinfo attribute's nodes, removed: the link out on capture-radar, and the link in and its function on
+# thingsboard
+RADARINFO_NODES = ("50c56047654010ea", "66bace5cf805a4fb", "22f397ac5c294b6e")
+RADAR_QUERY = "8c434de19f88fefc"  # init: query radar settings, ~4.5-sec each
+
+
+def test_nothing_makes_a_radarinfo_attribute():
+    text = FLOWS.read_text()
+    assert "radarinfo" not in text
+    flows = json.loads(text)
+    ids = {node["id"] for node in flows}
+    assert not ids & set(RADARINFO_NODES)
+    for node in flows:
+        assert not set(RADARINFO_NODES) & {target for output in node.get("wires") or [] for target in output}
+        assert not set(RADARINFO_NODES) & set(node.get("links") or [])
+        assert not set(RADARINFO_NODES) & set(node.get("nodes") or [])
+    assert {node["id"]: node for node in flows}[RADAR_INFO_PAYLOAD]["wires"] == [[RADAR_INFO_GLOBAL,
+                                                                                  "3b7d2f9c1e5a4086"]]
+
+
+def test_the_round_does_not_ask_for_the_serial_number():
+    func = {node["id"]: node for node in json.loads(FLOWS.read_text())}[RADAR_QUERY]["func"]
+    questions = re.findall(r'"([^"]*)"', re.search(r"const attribute_array = \[(.*?)\];", func, re.DOTALL)[1])
+    assert questions == ["PI", "?P", "?D", "?V", "?B", "??", "U?", "u?", "F?", "O?", "?F", "t?", "s?", "^?", "PA"]
 
 
 def test_the_radar_chain_is_wired():
@@ -4856,10 +5248,9 @@ def test_the_radar_chain_is_wired():
     by_id = {node["id"]: node for node in flows}
     tab = tab_id(flows, "capture-radar")
     [targets] = by_id[RADAR_INFO_PAYLOAD]["wires"]
-    assert RADAR_INFO_GLOBAL in targets and RADAR_INFO_LINK in targets and len(targets) == 3
+    assert RADAR_INFO_GLOBAL in targets and len(targets) == 2
     assert by_id[RADAR_INFO_GLOBAL]["rules"][0]["p"] == "deviceAttributes.radarInfo"
-    assert by_id[RADAR_INFO_LINK]["type"] == "link out" and by_id[RADAR_INFO_LINK]["links"]
-    [keep_id] = [target for target in targets if target not in (RADAR_INFO_GLOBAL, RADAR_INFO_LINK)]
+    [keep_id] = [target for target in targets if target != RADAR_INFO_GLOBAL]
     keep = by_id[keep_id]
     assert (keep["type"], keep["name"]) == ("change", "keep the radar's answers")
     assert [(rule["t"], rule["p"], rule["pt"], rule["to"], rule["tot"]) for rule in keep["rules"]] == [
@@ -6160,14 +6551,7 @@ LINK_PAGES = {"26223a9168dd0050": "async downloadUrl(files) {", "70073189458c716
 
 def download_url_body(node):
     """The body of the template's downloadUrl: from its opening line in LINK_PAGES to the matching brace, dedented."""
-    text = node["format"]
-    start = text.index(LINK_PAGES[node["id"]]) + len(LINK_PAGES[node["id"]])
-    depth = 1
-    for end in range(start, len(text)):
-        depth += {"{": 1, "}": -1}.get(text[end], 0)
-        if depth == 0:
-            return textwrap.dedent(text[start:end].strip("\n").rstrip() + "\n")
-    raise AssertionError(f"{node['id']}: downloadUrl has no closing brace")
+    return method_body(node, LINK_PAGES[node["id"]])
 
 
 def test_both_download_pages_ask_the_control_app_for_a_link():
@@ -6350,7 +6734,9 @@ SETUP_SENT_RADAR = {**dict.fromkeys(sent_columns(SETUP_RADAR_COLUMNS)),
                     "id": "100-cccccccc-sr", "started": 100, "ended": None, "radar": "TM_RADAR_SERIAL_PORT_00",
                     "part_number": "OPS243-A", "firmware_version": "1.2.1", "cosine_inbound_deg": 0.0,
                     "cosine_outbound_deg": 0.0, "speed_unit": "mph", "sampling_rate": 20000, "speed_min": 5.0,
-                    "magnitude_min": 20.0}
+                    "magnitude_min": 20.0,
+                    "other_answers": {key: RADAR_ROW_OTHER[key] for key in ("hardware_revision", "fft_size",
+                                                                             "clock_timezone")}}
 SETUP_VALUE = {"device": [SETUP_SENT_DEVICE], "cameras": [SETUP_SENT_CAMERA]}
 GATE_TELEMETRY = {
     "event": {"id": "1761800000.0-abc", "label": "car", "camera": "picam_h265", "frame_time": 1761800000.0},
@@ -6367,7 +6753,6 @@ GATE_ATTRIBUTES = {
                        "id": "1761800000000-0a1b2c3d-d"},
         "deploymentTopLevel": {"survey_id": "3f9a1c2e-si"},
     },
-    "radarinfo": {"TM_RADAR_SERIAL_PORT_00": {"Product": "OPS243-C", "SamplingRate": "20000"}},
     "sysinfo_tmVersion": "0.9.0",
     "sysinfo_osHostname": "traffic-monitor",
     "sysinfo_osRelease": "13",
@@ -6828,6 +7213,43 @@ def test_what_is_sent_is_what_the_gate_sends(place, database, level):
     assert shown_as_sent(SENT_PLACES[place], level, rows) == sent_by_the_gate(SENT_PLACES[place], level, rows)
 
 
+# What the public map is given is what the gate sends: the list the follow step writes for the place (public_map.entries,
+# through wanted_block and "init config defaults"), sent by the gate under the level and the upload's protocol, against
+# public_map.preview (the control app's answer for the deploy review and the Sharing form).
+MAP_CHOICES = [("off", 8), *(("area", size) for size in (1, 2, 4, 8, 32)), ("exact", 4)]
+MAP_CASES = [(display, size, level, protocol)
+             for display, size in MAP_CHOICES
+             for level in SENT_CHOICES
+             if the_public_map.allowed(MapDisplay(display, size), level, "maintainer")
+             for protocol in ("https", "http")]
+
+
+@needs_node
+@pytest.mark.parametrize("display, size, level, protocol", MAP_CASES,
+                         ids=[f"{display}-{size}-{level.location}-{level.size}-{protocol}"
+                              for display, size, level, protocol in MAP_CASES])
+def test_the_public_map_preview_is_what_the_gate_sends(display, size, level, protocol):
+    place = Survey(id="3f9a1c2e-si", description=None, lat=45.52252, lon=-122.6912, status="used", source="ui",
+                   created_at="", updated_at="", headings=[], timezone=None, keep_pictures=False,
+                   map_display=display, map_size=size)
+    deployment = SENT_PLACES["docs-point"]
+    block = wanted_block("maintainer", "tb.example.invalid", SENT_SHARE, level, deployment, True,
+                         the_public_map.entries([place], level, "maintainer").places)
+    config = new_device_config()
+    config["sharing"] = block.model_dump()
+    config["thingsboard"] = {"enabled": True, "host": "tb.example.invalid", "protocol": protocol}
+    config["deployment"] = {"survey_id": deployment.survey_id, "lat": deployment.lat, "lon": deployment.lon}
+    [step] = run_functions([(node_by_id(INIT_DEFAULTS), {"payload": config})],
+                           env={"TM_THINGSBOARD_ACCESS_TOKEN": "tb-placeholder-0001"})["results"]
+    loaded = step["result"]["payload"]
+    assert loaded["thingsboard"]["url"] == f"{protocol}://tb.example.invalid"
+    sent = attributes({"deployments": GATE_ATTRIBUTES["deployments"]}, sharing=loaded["sharing"],
+                      thingsboard=loaded["thingsboard"], deployment=loaded["deployment"])
+    asked = the_public_map.preview(place, MapDisplay(display, size), level, "maintainer", protocol == "https")
+    assert sent["public_map"] == asked.payload["public_map"]
+    assert asked.listed == bool(sent["public_map"]["places"])
+
+
 SHARING_NONE = {**SHARING_ON, "location": "none", "rounded_rows": False, "public_map": False, "public_places": {}}
 
 
@@ -7271,9 +7693,9 @@ def test_everything_uploaded_passes_the_gate():
 def test_upload_lists_file():
     lists = upload_lists()
     assert list(lists) == ["telemetry", "attributes", "event", "deployment", "watch_camera", "watch_radar",
-                           "setup_device", "setup_camera", "setup_radar"]
+                           "setup_device", "setup_camera", "setup_radar", "setup_radar_other_answers"]
     assert lists["telemetry"] == ["event", "radar", "airquality", "system_metrics", "deployments", "watch", "setup"]
-    assert lists["attributes"] == ["deployments", "radarinfo", "sysinfo_tmVersion", "sysinfo_osHostname",
+    assert lists["attributes"] == ["deployments", "sysinfo_tmVersion", "sysinfo_osHostname",
                                    "sysinfo_osRelease", "sysinfo_osTimeZone", "sysinfo_deviceName",
                                    "sysinfo_frigateVersion"]
     assert lists["event"] == [name for name in EVENT_COLUMNS if name not in KEPT_ON_THE_UNIT]
@@ -7282,9 +7704,15 @@ def test_upload_lists_file():
     assert lists["setup_device"] == sent_columns(SETUP_DEVICE_COLUMNS)
     assert lists["setup_camera"] == sent_columns(SETUP_CAMERA_COLUMNS)
     assert lists["setup_radar"] == sent_columns(SETUP_RADAR_COLUMNS) == SETUP_RADAR_COLUMNS
+    assert lists["setup_radar_other_answers"] == [key for key, _, _ in RADAR_OTHER]
     assert all(len(names) == len(set(names)) for names in lists.values())
     # one name per line, so two changes that each add a field merge without touching the same line
     assert all(line.count('"') <= 2 for line in UPLOAD_LISTS.read_text().splitlines())
+
+
+def test_the_lists_readme_names_every_list():
+    readme = (UPLOAD_LISTS.parent / "README.md").read_text()
+    assert [key for key in upload_lists() if f"`{key}`" not in readme] == []
 
 
 def test_the_gate_holds_no_list_of_its_own():
@@ -7306,9 +7734,12 @@ def test_the_gate_holds_no_list_of_its_own():
     {**upload_lists(), "setup_camera": ["id", 7]},
     {key: names for key, names in upload_lists().items() if key != "setup_radar"},
     {**upload_lists(), "setup_radar": ["id", 7]},
+    {key: names for key, names in upload_lists().items() if key != "setup_radar_other_answers"},
+    {**upload_lists(), "setup_radar_other_answers": ["clock", 7]},
 ], ids=["missing", "empty", "list", "text", "no-event-list", "telemetry-not-a-list", "a-name-that-is-not-text",
         "no-watch-camera-list", "watch-radar-name-not-text", "no-deployment-list", "deployment-name-not-text",
-        "no-setup-device-list", "setup-camera-name-not-text", "no-setup-radar-list", "setup-radar-name-not-text"])
+        "no-setup-device-list", "setup-camera-name-not-text", "no-setup-radar-list", "setup-radar-name-not-text",
+        "no-setup-radar-other-answers-list", "setup-radar-other-answers-name-not-text"])
 def test_gate_sends_nothing_without_readable_lists(lists):
     msgs = [{"type": "telemetry", "payload": {"ts": TS, "values": {"event": GATE_TELEMETRY["event"]}}},
             {"type": "attributes", "payload": {"sysinfo_tmVersion": "0.9.0"}}]
@@ -7490,14 +7921,80 @@ def test_gate_cuts_setup_radar_rows_to_their_list():
     assert out["payload"]["values"]["setup"] == {**SETUP_VALUE, "radars": [SETUP_SENT_RADAR]}
 
 
+OTHER_NOT_A_MAPPING = "ThingsBoard upload: left out a radar's other answers that aren't a mapping."
+OTHER_VALUE = "ThingsBoard upload: left out one of a radar's other answers that isn't text or a number."
+
+
+def radar_setup_item(other):
+    return setup_item({"radars": [{**SETUP_SENT_RADAR, "other_answers": other}]})
+
+
+def sent_radar(step):
+    [row] = step["result"]["payload"]["values"]["setup"]["radars"]
+    return row
+
+
+@needs_node
+def test_gate_leaves_out_a_radarinfo_attribute():
+    out, logged = gate({"type": "attributes",
+                        "payload": {"radarinfo": {RADAR: {"Product": "OPS243-C", "SerialNumber": "SN-PLACEHOLDER"}}}})
+    assert out is None
+    assert [text for _, text, _ in logged] == [
+        "ThingsBoard upload: left out radarinfo, which isn't on the list of what is shared."]
+
+
+@needs_node
+def test_gate_keeps_only_the_listed_other_answers():
+    other = {**SETUP_SENT_RADAR["other_answers"], "serial_number": "SN-PLACEHOLDER", "Surprise": 1}
+    run = gate_run([radar_setup_item(other), radar_setup_item(other)])
+    for step in run["results"]:
+        assert sent_radar(step) == SETUP_SENT_RADAR
+    warnings = [text for step in run["results"] for _, text, _ in step["logged"]]
+    assert sorted(warnings) == sorted(
+        f"ThingsBoard upload: left out setup_radar_other_answers.{key}, which isn't on the list of what is shared."
+        for key in ("serial_number", "Surprise"))
+    assert "SN-PLACEHOLDER" not in json.dumps(run["results"]) + json.dumps(run["global"])
+
+
+@needs_node
+@pytest.mark.parametrize("other, warning", [
+    ("text", OTHER_NOT_A_MAPPING), (["a"], OTHER_NOT_A_MAPPING), (7, OTHER_NOT_A_MAPPING), (True, OTHER_NOT_A_MAPPING),
+    ({}, None), ({"Surprise": 1},
+                 "ThingsBoard upload: left out setup_radar_other_answers.Surprise, which isn't on the list of what is "
+                 "shared."),
+], ids=["text", "list", "number", "true", "empty", "nothing-listed"])
+def test_gate_leaves_out_other_answers_it_cannot_read(other, warning):
+    out, logged = gate(radar_setup_item(other))
+    [row] = out["payload"]["values"]["setup"]["radars"]
+    assert row == {**SETUP_SENT_RADAR, "other_answers": None}
+    assert [text for _, text, _ in logged] == ([] if warning is None else [warning])
+
+
+@needs_node
+@pytest.mark.parametrize("value", [{"a": 1}, [1], None, True], ids=["mapping", "list", "null", "true"])
+def test_gate_leaves_out_an_other_answer_that_is_not_text_or_a_number(value):
+    other = {"fft_size": 1024, "build": value}
+    run = gate_run([radar_setup_item(other), radar_setup_item(other)])
+    for step in run["results"]:
+        assert sent_radar(step)["other_answers"] == {"fft_size": 1024}
+    assert [text for step in run["results"] for _, text, _ in step["logged"]] == [OTHER_VALUE]
+
+
+@needs_node
+def test_gate_passes_a_radar_row_without_other_answers():
+    out, logged = gate(radar_setup_item(None))
+    assert out["payload"]["values"]["setup"]["radars"] == [{**SETUP_SENT_RADAR, "other_answers": None}]
+    assert logged == []
+
+
 @needs_node
 def test_every_setup_radar_column_is_on_the_upload_list():
-    """The table's twelve columns are on the list, in the table's order, and the engine's row has no others."""
+    """The table's thirteen columns are on the list, in the table's order, and the engine's row has no others."""
     db = sqlite3.connect(":memory:")
     db.executescript(SCHEMA_SQL.read_text())
     table = [row[1] for row in db.execute("PRAGMA table_info(setup_radar)")]
     db.close()
-    assert len(table) == 12 and upload_lists()["setup_radar"] == table
+    assert len(table) == 13 and upload_lists()["setup_radar"] == table
     run = radar_engine({RADAR: RADAR_ANSWERS}, config=UPLOAD_RADAR_CONFIG)
     [row] = run.upload["payload"]["radars"]
     assert list(row) == table
@@ -8612,21 +9109,21 @@ SPEED_STATS = "584504e6c8935eaf"  # ui-monitoring: query events, daily cum car c
 
 
 @needs_node
-def test_the_car_speed_statistics_count_each_source():
-    [step] = run_functions([(node_by_id(SPEED_STATS), {"payload": {}})],
-                           flow={"camera_selection": "camera_1_3fa9c2"})["results"]
+def test_the_car_speed_statistics_count_each_source(clock_zone):
+    clock_zone("UTC")
     con = sqlite3.connect(":memory:")
     con.executescript(SCHEMA_SQL.read_text())
-    # 05:00 today, local time: inside "since 04:00 today" whenever the test runs
-    today = datetime.now().replace(hour=5, minute=0, second=0, microsecond=0).timestamp()
+    # 11:00 on the day that started at 04:00; a car at 03:00 belongs to the day before and is left out
+    today = epoch("2026-06-10T11:00:00", "UTC")
     zones = '["zone_capture", "zone_radar"]'
     rows = [("a", 22.0, "radar"), ("b", -31.0, "radar"), ("c", 27.0, None), ("d", 24.5, "frigate"),
             ("e", -19.0, "frigate"), ("f", None, None)]
     con.executemany("INSERT INTO events (id, camera, label, frame_time, entered_zones, speed_calc, speed_source) "
                     "VALUES (?, 'camera_1_3fa9c2', 'car', ?, ?, ?, ?)",
-                    [(name, today, zones, speed, source) for name, speed, source in rows])
+                    [(name, today, zones, speed, source) for name, speed, source in rows]
+                    + [("before 04:00", epoch("2026-06-10T03:00:00", "UTC"), zones, 40.0, "radar")])
     con.row_factory = sqlite3.Row
-    result = dict(con.execute(step["result"]["topic"]).fetchone())
+    result = dict(con.execute(daily_query(SPEED_STATS, "2026-06-10 12:00:00")).fetchone())
     assert list(result)[:3] == ["count", "count_radar", "count_frigate"]
     assert (result["count"], result["count_radar"], result["count_frigate"]) == (5, 3, 2)
     assert result["max_speed"] == 31.0
@@ -10424,3 +10921,331 @@ def test_each_radar_has_one_port_one_receive_and_one_send():
         [receive] = [node for node in flows if node["type"] == "serial in" and node["serial"] == port["id"]]
         assert SERIAL_IN[receive["id"]] == port["serialport"][2:-1]
     assert sum(node["type"] in ("serial in", "serial out") for node in flows) == 8
+
+
+# Dashboard times. A range typed on a page is read in the browser's time zone and sent as epoch seconds; the device
+# takes numbers only.
+
+MOVEMENTS_PAGE = "44a8b86a7733445f"   # ui-movements: Show Traffic Movements
+MOVEMENTS_QUERY = "074231a725abbf5f"  # ui-movements: setup events query
+
+
+@needs_node
+@pytest.mark.parametrize("zone", ZONES)
+@pytest.mark.parametrize("start, end", [("2026-07-01T00:00", "2026-12-01T08:30"),
+                                        ("2026-03-08T02:30", "2026-03-08T12:00")], ids=["summer to winter", "skipped hour"])
+def test_movements_sends_the_range_in_the_browsers_zone(zone, start, end):
+    this = {"start": start, "end": end, "selectedZones": ["zone_a"], "pathOption": "initialFinal"}
+    [sent] = run_method(method_body(node_by_id(MOVEMENTS_PAGE), "refresh() {"), this, tz=zone)
+    assert sent == {"payload": {"start": epoch(start, zone), "end": epoch(end, zone)},
+                    "zones": ["zone_a"], "pathOption": "initialFinal"}
+
+
+def test_movements_builds_no_offset_by_hand():
+    assert "getTimezoneOffset" not in method_body(node_by_id(MOVEMENTS_PAGE), "refresh() {")
+
+
+@needs_node
+def test_the_movements_query_takes_two_numbers():
+    [step] = run_functions([(node_by_id(MOVEMENTS_QUERY), {"payload": {"start": 1782889200, "end": 1796112000.5}})])["results"]
+    assert step["result"]["topic"] == "SELECT * FROM events WHERE start_time >= 1782889200 AND end_time < 1796112000.5"
+
+
+@needs_node
+@pytest.mark.parametrize("payload", [{"start": "0 OR 1=1", "end": 5}, {"start": 1, "end": None}, {"start": "5", "end": 6},
+                                     {"end": 6}, {"start": [1], "end": 6}, {}])
+def test_a_movements_range_that_isnt_two_numbers_runs_no_query(payload):
+    [step] = run_functions([(node_by_id(MOVEMENTS_QUERY), {"payload": payload})])["results"]
+    assert step["result"] is None
+    assert step["logged"] == [["warn", "Movements: the time range isn't two numbers, so no query was run.", False]]
+
+
+EXPORT_PAGE = "5b38db870275158e"   # ui-database: Download JSON UI
+EXPORT_RANGE = "dbe100b9e5311dc4"  # ui-database: setup date & time part of SQL query
+DECEMBER = 1796299200000           # 2026-12-03T12:00:00Z, in milliseconds
+
+
+@needs_node
+@pytest.mark.parametrize("zone", ZONES)
+def test_the_export_sends_the_range_in_the_browsers_zone(zone):
+    this = {"start": "2026-07-01T00:00", "end": "2026-12-01T08:30", "selectedLabels": ["car"]}
+    [sent] = run_method(method_body(node_by_id(EXPORT_PAGE), "download() {"), this, tz=zone)
+    assert sent == {"payload": {"events": ["car"], "start": epoch("2026-07-01T00:00", zone),
+                                "end": epoch("2026-12-01T08:30", zone)}}
+
+
+@needs_node
+@pytest.mark.parametrize("zone", ZONES + ["UTC"])
+def test_the_export_range_doesnt_depend_on_the_devices_zone_or_the_date(zone):
+    """A July bound asked for in December was an hour off wherever the clocks change."""
+    msg = {"payload": {"events": ["all"], "start": 1782889200, "end": 1796112000}}
+    run = run_functions([(node_by_id(EXPORT_RANGE), msg, DECEMBER)], tz=zone)
+    assert run["flow"] == {
+        "download_events_date_time_query": " start_time >= 1782889200 AND end_time < 1796112000",
+        "download_radar_date_time_query": " time >= 1782889200 AND time < 1796112000",
+        "download_aq_date_time_query": "entryDateTime >= 1782889200 and entryDateTime < 1796112000",
+    }
+    assert run["results"][0]["result"]["payload"] == msg["payload"]
+
+
+# Runs a page's validateStart and validateEnd on THIS (the defaults: a week ago to now), the edits in STEPS in order
+# ([field, value]: sets it, then runs that field's validate method, as the input's change does); prints the end's
+# error after each step
+RANGE_CHECK_HARNESS = r"""
+const self = { ...THIS };
+self.validateStart = new Function(START);
+self.validateEnd = new Function(END);
+const errors = [];
+for (const [field, value] of STEPS) {
+    self[field] = value;
+    (field === "start" ? self.validateStart : self.validateEnd).call(self);
+    errors.push(self.endErrorMessage);
+}
+console.log(JSON.stringify(errors));
+"""
+
+
+def end_errors(page, steps):
+    node = node_by_id(page)
+    script = (RANGE_CHECK_HARNESS.replace("THIS", json.dumps({"start": "2026-11-27T06:30", "end": "2026-12-04T06:30",
+                                                         "endErrorMessage": None}))
+              .replace("START", json.dumps(method_body(node, "validateStart() {")))
+              .replace("END", json.dumps(method_body(node, "validateEnd() {")))
+              .replace("STEPS", json.dumps(steps)))
+    result = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+@needs_node
+@pytest.mark.parametrize("page", [EXPORT_PAGE, MOVEMENTS_PAGE], ids=["export", "movements"])
+def test_the_ranges_check_follows_a_change_of_either_end(page):
+    """A date and time input reports each part as it is typed, so an end typed one part at a time can pass at or
+    before the start; moving the start afterwards must clear the error, and moving it past the end must set it."""
+    after = "End date & time must be after start date and time"
+    assert end_errors(page, [["start", "2026-12-04T03:00"], ["end", "2026-12-03T04:00"], ["start", "2026-12-03T01:00"],
+                             ["end", "2026-12-04T04:00"], ["start", "2026-12-04T05:00"],
+                             ["start", "2026-12-04T03:00"]]) == [None, after, None, None, after, None]
+
+
+@needs_node
+@pytest.mark.parametrize("payload", [{"start": "2026-07-01T07:00", "end": "2026-12-01T08:00"},
+                                     {"start": 1, "end": "2 OR 1=1"}, {"start": None, "end": 2}, {}])
+def test_a_range_that_isnt_two_numbers_exports_nothing(payload):
+    run = run_functions([(node_by_id(EXPORT_RANGE), {"payload": {"events": ["all"], **payload}})])
+    [step] = run["results"]
+    assert step["result"] is None and run["flow"] == {}
+    assert step["logged"] == [["warn", "Data export: the time range isn't two numbers, so nothing was exported. "
+                                       "Reload the page and try again.", False]]
+
+
+# Comments: the form's dates and times are read in the device's time zone
+
+COMMENT_FORM = "185db28c3b65f6fc"     # ui-database: Create New Comment
+COMMENT_PAYLOAD = "e90591f39c2e3807"  # ui-database: create comment payload
+SAVED_AT = 1796320800000              # 2026-12-03T10:00:00 in Los Angeles (18:00Z)
+KOLKATA_NIGHT = 1796328000000         # 2026-12-03T20:00:00Z: 01:30 on 4 December in Kolkata
+
+
+def save_comment(form, zone="America/Los_Angeles", now=SAVED_AT):
+    payload = {"effective_date": "", "effective_time": "", "expiration_date": "", "expiration_time": "",
+               "comment": "bench", "name": "tester", **form}
+    [step] = run_functions([(node_by_id(COMMENT_PAYLOAD), {"payload": payload}, now)], tz=zone)["results"]
+    return step
+
+
+def test_the_comment_forms_keys_are_the_ones_the_function_reads():
+    form = node_by_id(COMMENT_FORM)
+    keys = ["effective_date", "effective_time", "expiration_date", "expiration_time", "comment", "name"]
+    assert [option["key"] for option in form["options"]] == keys and list(form["formValue"]) == keys
+    assert [option["label"] for option in form["options"]][1] == "Effective Time"
+    for key in keys[:4]:
+        assert f"msg.payload.{key}" in node_by_id(COMMENT_PAYLOAD)["func"]
+
+
+@needs_node
+@pytest.mark.parametrize("form, effective, expiration", [
+    ({"effective_date": "2026-06-01", "effective_time": "14:30"}, "2026-06-01T21:30:00.000Z", None),
+    ({"effective_date": "2026-06-01"}, "2026-06-01T07:00:00.000Z", None),
+    ({"effective_time": "09:15"}, "2026-12-03T17:15:00.000Z", None),
+    ({}, "2026-12-03T18:00:00.000Z", None),
+    ({"effective_date": "2026-06-01", "expiration_date": "2026-06-22", "expiration_time": "17:00"},
+     "2026-06-01T07:00:00.000Z", "2026-06-23T00:00:00.000Z"),
+    ({"effective_date": "2026-06-01", "expiration_date": "2026-06-22"},
+     "2026-06-01T07:00:00.000Z", "2026-06-23T06:59:59.999Z"),
+    ({"effective_date": "2026-06-01", "expiration_time": "15:00"}, "2026-06-01T07:00:00.000Z", "2026-06-01T22:00:00.000Z"),
+    ({"expiration_time": "15:00"}, "2026-12-03T18:00:00.000Z", "2026-12-03T23:00:00.000Z"),
+    ({"effective_time": "15:00", "expiration_time": "09:00"}, "2026-12-03T23:00:00.000Z", "2026-12-03T17:00:00.000Z"),
+    ({"effective_date": "2026-06-01", "effective_time": "14:30:45"}, "2026-06-01T21:30:45.000Z", None),
+], ids=["date and time", "date only", "time only", "neither", "end date and time", "end date only",
+        "end time on the effective day", "end time, no dates", "end before start", "seconds"])
+def test_a_comments_times_are_read_in_the_devices_zone(form, effective, expiration):
+    step = save_comment(form)
+    params = step["result"]["params"]
+    assert step["logged"] == []
+    assert params["$effectiveDateTime"] == effective and params.get("$expirationDateTime") == expiration
+    assert params["$entryDateTime"] == "2026-12-03T18:00:00.000Z"
+    assert (params["$comment"], params["$commenter_name"]) == ("bench", "tester")
+
+
+@needs_node
+def test_a_time_with_no_date_lands_on_the_devices_own_day():
+    """Kolkata after midnight: the device's day is already 4 December while UTC's is still the 3rd."""
+    step = save_comment({"effective_time": "09:15"}, zone="Asia/Kolkata", now=KOLKATA_NIGHT)
+    assert step["result"]["params"]["$effectiveDateTime"] == "2026-12-04T03:45:00.000Z"
+
+
+@needs_node
+@pytest.mark.parametrize("form, warned, effective", [
+    ({"effective_date": "2026-06-01", "effective_time": "half past two"}, ["effective_time"],
+     "2026-06-01T07:00:00.000Z"),
+    ({"effective_date": "2026-13-45", "expiration_date": "tomorrow"}, ["effective_date", "expiration_date"],
+     "2026-12-03T18:00:00.000Z"),
+    ({"effective_date": "2026-06-01", "effectiveTime": "14:30", "expirationTime": "15:00"}, [],
+     "2026-06-01T07:00:00.000Z"),
+], ids=["a bad time", "bad dates", "old keys"])
+def test_a_value_that_isnt_a_date_or_a_time_is_ignored(form, warned, effective):
+    step = save_comment(form)
+    assert [entry[1] for entry in step["logged"]] == [f"Comment: {key} wasn't a date or a time and was ignored."
+                                                      for key in warned]
+    params = step["result"]["params"]
+    assert params["$effectiveDateTime"] == effective and "$expirationDateTime" not in params
+
+
+# One day for the day's numbers: today's counts, the car speed statistics, and the MQTT counts run from 04:00 to
+# 04:00 in the device's time zone, by SQLite's localtime
+
+DAILY_COUNTS = "170ddffb726db9e0"  # ui-monitoring: query events, daily cumulative counts in zone_capture
+DAY_START = "unixepoch('now', 'localtime', '-4 hours', 'start of day', '+4 hours', 'utc')"
+CAMERA = {"camera_selection": "camera_1_3fa9c2"}
+
+
+@pytest.fixture
+def clock_zone(monkeypatch):
+    """clock_zone(zone) sets this process's time zone, which SQLite's localtime reads; put back afterwards."""
+    def set_zone(zone):
+        monkeypatch.setenv("TZ", zone)
+        time.tzset()
+    yield set_zone
+    monkeypatch.undo()
+    time.tzset()
+
+
+def daily_query(node_id, now_utc):
+    """The node's query with the clock stopped: its one 'now' becomes now_utc, 'YYYY-MM-DD HH:MM:SS' in UTC."""
+    [step] = run_functions([(node_by_id(node_id), {"payload": {}})], flow=dict(CAMERA))["results"]
+    topic = step["result"]["topic"]
+    assert topic.count("'now'") == 1 and topic.count(f"frame_time >= {DAY_START}") == 1
+    return topic.replace("'now'", f"'{now_utc}'")
+
+
+def utc_text(local, zone, fold=0):
+    return datetime.fromtimestamp(epoch(local, zone, fold), timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+
+
+@pytest.mark.parametrize("zone, now, fold, start", [
+    ("America/Los_Angeles", "2026-12-03T10:30:00", 0, "2026-12-03T04:00:00"),
+    ("America/Los_Angeles", "2026-12-03T02:30:00", 0, "2026-12-02T04:00:00"),
+    ("America/Los_Angeles", "2026-12-03T03:59:59", 0, "2026-12-02T04:00:00"),
+    ("America/Los_Angeles", "2026-12-03T04:00:00", 0, "2026-12-03T04:00:00"),
+    ("Asia/Kolkata", "2026-12-04T01:15:00", 0, "2026-12-03T04:00:00"),
+    ("America/St_Johns", "2026-07-01T23:45:00", 0, "2026-07-01T04:00:00"),
+    ("Europe/Berlin", "2026-03-29T03:30:00", 0, "2026-03-28T04:00:00"),
+    ("Europe/Berlin", "2026-03-29T05:00:00", 0, "2026-03-29T04:00:00"),
+    ("America/Los_Angeles", "2026-11-01T01:30:00", 1, "2026-10-31T04:00:00"),
+    ("America/Los_Angeles", "2026-11-01T04:30:00", 0, "2026-11-01T04:00:00"),
+], ids=["mid-morning", "before 04:00", "one second before", "at 04:00", "Kolkata after midnight", "half-hour zone",
+        "clocks forward, before", "clocks forward, after", "clocks back, the second 01:30", "clocks back, after"])
+def test_the_day_runs_from_0400_to_0400(clock_zone, zone, now, fold, start):
+    clock_zone(zone)
+    [value] = sqlite3.connect(":memory:").execute("SELECT " + DAY_START.replace("'now'", f"'{utc_text(now, zone, fold)}'")).fetchone()
+    assert value == epoch(start, zone)
+
+
+@needs_node
+def test_todays_counts_hold_the_hours_before_0400(clock_zone):
+    clock_zone("America/Los_Angeles")
+    con = sqlite3.connect(":memory:")
+    con.executescript(SCHEMA_SQL.read_text())
+    rows = [("left out", "2026-12-02T03:59:59"), ("first", "2026-12-02T04:00:00"), ("after midnight", "2026-12-03T01:00:00")]
+    con.executemany("INSERT INTO events (id, camera, label, frame_time, entered_zones) VALUES (?, 'camera_1_3fa9c2', 'car', ?, ?)",
+                    [(name, epoch(at, "America/Los_Angeles"), '["zone_capture"]') for name, at in rows])
+    topic = daily_query(DAILY_COUNTS, utc_text("2026-12-03T02:30:00", "America/Los_Angeles"))
+    assert con.execute(topic).fetchall() == [("car", 2)]
+
+
+def test_every_title_names_the_same_day():
+    flows = json.loads(FLOWS.read_text())
+    for node in flows:
+        shown = " ".join(str(node.get(key, "")) for key in ("name", "label", "format"))
+        assert "since 0400" not in shown and "midnight" not in shown.lower(), node["id"]
+    assert node_by_id("d077a9d3b85203c0")["label"] == "Cumulative Observations by Type since 04:00"
+    assert "Today's Car Counts and Speeds, since 04:00" in node_by_id("c0e4e6adcc7a5782")["format"]
+    assert "car speed stats for today, since 04:00" in node_by_id("5417aae0d14fa661")["format"]
+    assert node_by_id("6d738ed81fefbedc")["label"] == "cumulative events by object since 04:00"
+
+
+def test_the_day_starts_on_a_timer():
+    flows = json.loads(FLOWS.read_text())
+    [inject] = [node for node in flows if node["type"] == "inject" and node.get("crontab") == "00 04 * * *"]
+    counts = node_by_id(DAILY_COUNTS)
+    assert inject["wires"] == [[DAILY_COUNTS, SPEED_STATS]] and (inject["z"], inject["g"]) == (counts["z"], counts["g"])
+    assert inject["id"] in node_by_id(counts["g"])["nodes"] and inject["repeat"] == "" and inject["once"] is False
+
+
+CAMERA_PICKED = ["c7f00f59861cd00f", "5442ec8b3a493c72"]  # set flow.camera_selection: the legacy dashboard's, Dashboard 2.0's
+
+
+def test_a_camera_selection_runs_the_days_queries_again():
+    """A picker's message holds no event, so it reaches both queries past no switch: "only for zone_capture" passes
+    events only, and the counts and the MQTT message would keep the camera before until the next object."""
+    by_id = {node["id"]: node for node in json.loads(FLOWS.read_text())}
+    for picked in CAMERA_PICKED:
+        assert any((rule["p"], rule["pt"]) == ("camera_selection", "flow") for rule in by_id[picked]["rules"])
+        seen, todo = set(), [picked]
+        while todo:
+            node = by_id[todo.pop()]
+            if node["id"] not in seen:
+                seen.add(node["id"])
+                if node["id"] == picked or node["type"] in ("junction", "link in", "link out"):
+                    todo.extend(target for output in node.get("wires", []) for target in output)
+                    todo.extend(node.get("links", []) if node["type"] == "link out" else [])
+        assert {DAILY_COUNTS, SPEED_STATS} <= seen, picked
+
+
+@needs_node
+def test_an_empty_day_breaks_nothing(clock_zone):
+    """The 04:00 run finds nothing: the chart and MQTT functions and the speed table take the empty answers."""
+    clock_zone("UTC")
+    con = sqlite3.connect(":memory:")
+    con.executescript(SCHEMA_SQL.read_text())
+    con.row_factory = sqlite3.Row
+    counts = [dict(row) for row in con.execute(daily_query(DAILY_COUNTS, "2026-06-10 04:00:00"))]
+    speeds = [dict(row) for row in con.execute(daily_query(SPEED_STATS, "2026-06-10 04:00:00"))]
+    assert counts == [] and len(speeds) == 1
+    run = run_functions([(node_by_id("13a061996f9322f3"), {"payload": counts}),
+                         (node_by_id("98571c77b9801a83"), {"payload": counts}),
+                         (node_by_id("6d81c8e3c89b68f6"), {"payload": speeds})], flow={"event_latest": "car"})
+    assert [step["logged"] for step in run["results"]] == [[], [], []]
+    assert run["results"][1]["result"]["payload"] == {"event_latest": "car"}
+
+
+def test_todays_counts_go_out_under_both_names():
+    """tm/counts/today is the topic's name; tm/events is the older one, kept for the subscribers that have it."""
+    flows = json.loads(FLOWS.read_text())
+    by_id = {node["id"]: node for node in flows}
+    [targets] = by_id["98571c77b9801a83"]["wires"]
+    outs = [by_id[target] for target in targets]
+    assert sorted(node["topic"] for node in outs) == ["tm/counts/today", "tm/events"]
+    assert {(node["type"], node["qos"], node["retain"], node["broker"]) for node in outs} == {
+        ("mqtt out", "1", "true", "a5d65dd0e3566daa")}
+    assert by_id["d856c68660eb2202"]["topic"] == "tm/events"
+    assert all(node["id"] in by_id[node["g"]]["nodes"] for node in outs)
+    assert sorted(node["topic"] for node in flows if node["type"] == "mqtt out" and node["topic"].startswith("tm/")) == [
+        "tm/counts/today", "tm/events"]
+
+
+def test_the_dashboard_opens_on_monitoring():
+    pages = [node for node in json.loads(FLOWS.read_text()) if node["type"] == "ui-page"]
+    assert [(page["name"], page["order"]) for page in sorted(pages, key=lambda page: page["order"])] == [
+        ("Monitoring", 1), ("Movements", 2), ("Database", 3)]

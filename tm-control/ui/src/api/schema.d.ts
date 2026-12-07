@@ -647,7 +647,9 @@ export interface paths {
         /**
          * Delete Place
          * @description Delete a place, its pictures, and its corrections (409 in_use for the place in use), then every hand-over folder
-         *     that waits for a download. Node-RED's rows keep its id.
+         *     that waits for a download. Node-RED's rows keep its id. While the public map is on, the sharing: block's list is
+         *     made from the places less this one and saved first (when it changed), so a place that is gone is never listed; with
+         *     the map off no file is written.
          */
         delete: operations["delete_place_api_v1_surveys__survey_id__delete"];
         options?: never;
@@ -678,6 +680,12 @@ export interface paths {
          *     the values last saved there, and `previous` names the sensors whose values wait to be confirmed by a mounting
          *     save.
          *
+         *     The public map: the sharing: block's list is made in the same save from the places as the deploy leaves them (the
+         *     new place first, the one that was in use next), so the new place is listed at once when its display says so. A
+         *     `map` in the body is the place's display, stored after the file is saved: refused before anything is written (409
+         *     `map_off`, 409 `no_location`, 422 with the field `map`); left out, the place's display stays as it is, and a place
+         *     nobody chose for is not shown. A `map` that changes the display also records a `survey.map` audit row.
+         *
          *     Node-RED not answering isn't an error: the file is written, and `reloaded` is false. The reconcile runs first (see
          *     _reconciled), so a file tmsetup.sh -f reset gets its id back before the deploy writes the new one beside it.
          */
@@ -707,6 +715,59 @@ export interface paths {
          *     went).
          */
         put: operations["set_place_pictures_api_v1_surveys__survey_id__pictures_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/surveys/{survey_id}/map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Place Map
+         * @description Choose what the place shows on the public map: off, an area of the size (and no finer than the server
+         *     receives), or its street block (`exact`, at the place in use or a place already shown that way). The refusals, in
+         *     order: 404, 409 `map_off` (the map isn't on), 409 `not_used` (a planned place is chosen at its deploy), 409
+         *     `no_location` (an area or block for a place with no point), 422 (finer than the server receives: field `size` for a
+         *     size, `display` for a kind that isn't allowed), and 409 `not_here` (a block for a used place that isn't one
+         *     already). The sharing: block's list is written first, then the place and the server it was chosen for in one
+         *     transaction, then an audit row (`survey.map`: the place's id, the kind, and the size). A choice the place already
+         *     has writes nothing.
+         */
+        put: operations["set_place_map_api_v1_surveys__survey_id__map_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/surveys/{survey_id}/map/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview Place Map
+         * @description What the public map would be given for this place and this choice, as the upload gate sends it for the place
+         *     alone (`public_map.preview`), for the deploy review and the Sharing form, which ask before the choice is saved or
+         *     the map is on: a planned place and a map that is off are answered. The level is the query's `location` (and
+         *     `location_size`, for an approximate one) when given, else the one in force; the server is the one the upload goes
+         *     to, else Traffic Monitor's, so a first deploy still gets an answer. 404 for an unknown place; 422 for a choice finer
+         *     than that level receives (field `size` or `display`); a place with no location is no refusal: it lists nothing.
+         *     The answer holds coordinates: `no-store`, and nothing is kept, audited, or logged.
+         */
+        get: operations["preview_place_map_api_v1_surveys__survey_id__map_preview_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -769,7 +830,9 @@ export interface paths {
          *     and Node-RED's rows, re-rounded to the precision each was stored at. A 502 means the store and the file changed
          *     and the rows didn't; correcting again with the same pair re-rounds them. The reconcile runs first (see
          *     _reconciled), and for the place in use a file that no longer names it by the time the lock is held is refused (409
-         *     config_changed).
+         *     config_changed). While the public map is on, the sharing: block's list is made from the places with the corrected
+         *     point and saved in the same save as the place in use's own point (or, for a used place, alone, when it changed),
+         *     before the store; with the map off a used place's correction writes no file.
          */
         post: operations["correct_location_api_v1_surveys__survey_id__location_post"];
         delete?: never;
@@ -896,8 +959,11 @@ export interface paths {
         get: operations["get_sharing_api_v1_sharing_get"];
         /**
          * Save Sharing
-         * @description Save the server and the choices: config.yml first, the consent rows second. Changing the server withdraws
-         *     every choice recorded for any other one.
+         * @description Save the server and the choices, and the public map's places: config.yml first, the consent rows second, the
+         *     places' displays third. Changing the server withdraws every choice recorded for any other one and clears every
+         *     place's display. Everything is judged before the file is written (_plan_places), so a refused save, the 409
+         *     `places_change` included, saves nothing; should the rows or the displays fail, the follow step writes the file
+         *     back to what the store holds.
          */
         put: operations["save_sharing_api_v1_sharing_put"];
         post?: never;
@@ -2143,6 +2209,7 @@ export interface components {
             headings?: components["schemas"]["SensorHeading"][];
             /** Keep Pictures */
             keep_pictures?: boolean | null;
+            map?: components["schemas"]["MapChoice"] | null;
         };
         /** DeployOut */
         DeployOut: {
@@ -2574,6 +2641,81 @@ export interface components {
             /** Notice Version */
             notice_version: string | null;
         };
+        /** MapChoice */
+        MapChoice: {
+            /**
+             * Display
+             * @enum {string}
+             */
+            display: "off" | "area" | "exact";
+            /**
+             * Size
+             * @enum {integer}
+             */
+            size: 1 | 2 | 4 | 8 | 32;
+        };
+        /**
+         * MapLimit
+         * @description The most exact display the server may receive: `off` with no size under no location.
+         */
+        MapLimit: {
+            /**
+             * Display
+             * @enum {string}
+             */
+            display: "off" | "area" | "exact";
+            /** Size */
+            size: (1 | 2 | 4 | 8 | 32) | null;
+        };
+        /**
+         * MapPlace
+         * @description The place in use and where its choice for the public map starts: its own display, the device default (there is
+         *     no other place in use to copy), held to the level in force.
+         */
+        MapPlace: {
+            /** Survey Id */
+            survey_id: string;
+            /**
+             * Display
+             * @enum {string}
+             */
+            display: "off" | "area" | "exact";
+            /**
+             * Size
+             * @enum {integer}
+             */
+            size: 1 | 2 | 4 | 8 | 32;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "own" | "last_place" | "default";
+            /** Has Location */
+            has_location: boolean;
+        };
+        /**
+         * MapPlaces
+         * @description How many places are chosen to show on the public map, and how many of those the list doesn't hold.
+         */
+        MapPlaces: {
+            /** Shown */
+            shown: number;
+            /** Left Out */
+            left_out: number;
+        };
+        /**
+         * MapPreview
+         * @description What the public map would be given for one place and one choice: whether the place is on the list, and the
+         *     attribute the upload gate would send (`{"public_map": {"places": {…}}}`, the place alone or no place).
+         */
+        MapPreview: {
+            /** Listed */
+            listed: boolean;
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+        };
         /**
          * MapSources
          * @description Where the browser gets the map; null is off (the install's setting is empty or not https).
@@ -2582,6 +2724,46 @@ export interface components {
             /** Style Url */
             style_url: string | null;
             region?: components["schemas"]["LatLon"] | null;
+        };
+        /**
+         * MapStart
+         * @description Where a deploy's choice for the place would start, and from what: its own display, the display of the place in
+         *     use, or the device's default. Null on a place while the map is off.
+         */
+        MapStart: {
+            /**
+             * Display
+             * @enum {string}
+             */
+            display: "off" | "area" | "exact";
+            /**
+             * Size
+             * @enum {integer}
+             */
+            size: 1 | 2 | 4 | 8 | 32;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "own" | "last_place" | "default";
+        };
+        /**
+         * MapState
+         * @description The public map as the places see it: whether it is live and on, for whose server, what it allows, how many
+         *     places are chosen to show, and how many of those the list doesn't hold.
+         */
+        MapState: {
+            /** Live */
+            live: boolean;
+            /** On */
+            on: boolean;
+            /** Target */
+            target: ("maintainer" | "own") | null;
+            limit: components["schemas"]["MapLimit"];
+            /** Shown */
+            shown: number;
+            /** Left Out */
+            left_out: number;
         };
         /** Memory */
         Memory: {
@@ -2928,6 +3110,37 @@ export interface components {
             /** Waiting */
             waiting: components["schemas"]["WaitingOut"][];
         };
+        /**
+         * PlaceMap
+         * @description What a place shows on the public map: `display` and `size` are null for none chosen, and `listed` says whether
+         *     the sharing: block lists the place now.
+         */
+        PlaceMap: {
+            /** Display */
+            display: ("off" | "area" | "exact") | null;
+            /** Size */
+            size: (1 | 2 | 4 | 8 | 32) | null;
+            /** Listed */
+            listed: boolean;
+        };
+        /**
+         * PlaceMapIn
+         * @description The place in use's display, named by the place it was chosen for (`GET /sharing`'s `map_place.survey_id`).
+         */
+        PlaceMapIn: {
+            /** Survey Id */
+            survey_id: string;
+            /**
+             * Display
+             * @enum {string}
+             */
+            display: "off" | "area" | "exact";
+            /**
+             * Size
+             * @enum {integer}
+             */
+            size: 1 | 2 | 4 | 8 | 32;
+        };
         /** PlacesState */
         PlacesState: {
             /** In Use */
@@ -2946,6 +3159,7 @@ export interface components {
             /** Nodered */
             nodered: boolean;
             map: components["schemas"]["MapSources"];
+            public_map: components["schemas"]["MapState"];
             /** Clock Timezone */
             clock_timezone: string | null;
         };
@@ -3381,6 +3595,12 @@ export interface components {
             public_map: boolean;
             /** Notice Version */
             notice_version?: string | null;
+            place_map?: components["schemas"]["PlaceMapIn"] | null;
+            /**
+             * Confirm Places
+             * @default false
+             */
+            confirm_places: boolean;
         };
         /** SharingState */
         SharingState: {
@@ -3418,6 +3638,8 @@ export interface components {
             server: components["schemas"]["ServerStatus"];
             download: components["schemas"]["DownloadFacts"] | null;
             default: components["schemas"]["DefaultLocation"];
+            map_places: components["schemas"]["MapPlaces"];
+            map_place: components["schemas"]["MapPlace"] | null;
         };
         /**
          * SharingSummary
@@ -3551,6 +3773,8 @@ export interface components {
             pictures: number;
             /** Areas */
             areas: components["schemas"]["AreaSize"][];
+            map: components["schemas"]["PlaceMap"];
+            map_start: components["schemas"]["MapStart"] | null;
         };
         /** SystemInfo */
         SystemInfo: {
@@ -4879,6 +5103,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SurveyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_place_map_api_v1_surveys__survey_id__map_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                survey_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MapChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_place_map_api_v1_surveys__survey_id__map_preview_get: {
+        parameters: {
+            query: {
+                display: "off" | "area" | "exact";
+                size: 1 | 2 | 4 | 8 | 32;
+                location?: ("none" | "approximate" | "exact") | null;
+                location_size?: 1 | 2 | 4 | 8 | 32;
+            };
+            header?: never;
+            path: {
+                survey_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapPreview"];
                 };
             };
             /** @description Validation Error */

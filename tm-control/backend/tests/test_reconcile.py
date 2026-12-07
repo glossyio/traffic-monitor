@@ -16,9 +16,9 @@ from tm_control.fake import FakeNodeRed
 from tm_control.modules.location import reconcile
 from tm_control.modules.location.config import NodeRedConfig
 from tm_control.modules.location.mounting import Mounting, cosines
-from tm_control.modules.location.places import Places, SensorHeading
-from tm_control.modules.sharing import follow
-from tm_control.modules.sharing.consents import MAINTAINER, PRE_CONSENT, Consents
+from tm_control.modules.location.places import MapDisplay, Places, SensorHeading
+from tm_control.modules.sharing import follow, public_map
+from tm_control.modules.sharing.consents import MAINTAINER, PRE_CONSENT, Consents, Level
 
 FIXTURES = Path(__file__).parent / "fixtures"
 FIXTURE_POINT = "lat: 45.0\n    lon: -122.0\n"
@@ -1406,3 +1406,63 @@ def test_the_zone_is_put_back_when_the_fake_is_down(unit, caplog, monkeypatch):
         assert reconcile.ensure(unit).followed == "restored"
     assert file_deployment(unit)["timezone"] == NEW_YORK and Places(unit.state).in_use().id == place.id
     assert "NodeRedError" in caplog.text and NEW_YORK not in caplog.text and BERLIN not in caplog.text
+
+
+# The public map: the reconcile never chooses what a place shows
+
+
+HOST = "tb.example.invalid"
+
+
+def map_on(unit):
+    """The upload on for the maintainer's server, Share data and the public map granted at approximate 8, and the file's
+    sharing: block as the Sharing page's save leaves it (the follow step withdraws the map from a file with none)."""
+    edit(unit, "    enabled: false\n    host:", "    enabled: true\n    host:")
+    consents = Consents(unit.state)
+    level = Level("approximate", 8)
+    for name in ("share_data", "public_map"):
+        consents.record(MAINTAINER, name, True, "2026-11", None)
+    consents.record(MAINTAINER, "location", True, "2026-11", None, level=level)
+    config = NodeRedConfig(unit.config_path)
+    share = consents.latest(MAINTAINER)["share_data"]
+    config.set_sharing(follow.wanted_block(MAINTAINER, HOST, share, level, config.deployment(), True))
+    config.save()
+
+
+def listed_ids(unit) -> list:
+    return list((NodeRedConfig(unit.config_path).sharing_block().public_places))
+
+
+def test_a_place_put_in_use_by_a_hand_edit_gets_no_display(unit):
+    reconcile.ensure(unit)  # the first place, from the file
+    places = Places(unit.state)
+    first = places.in_use().id
+    places.create("3f9a1c2e-si", None, 45.52252, -122.6912, [], "ui", "planned", None)
+    map_on(unit)
+    public_map.store(unit.state, MAINTAINER, {first: MapDisplay("area", 8)})
+    edit(unit, f"\n    survey_id: {first}\n", "\n    survey_id: 3f9a1c2e-si\n")  # the deployment's, not the area's
+    reconcile.ensure(unit, user_id=unit.admin)
+    assert places.in_use().id == "3f9a1c2e-si" and places.get(first).status == "used"
+    assert places.get("3f9a1c2e-si").shown_as is None
+    assert places.get(first).shown_as == MapDisplay("area", 8)
+    assert listed_ids(unit) == [first]  # the place that was chosen, not the one that was put in use
+
+
+def test_a_first_place_gets_no_display(unit):
+    map_on(unit)
+    reconcile.ensure(unit)  # a fresh unit's first place, from the file
+    assert [each.shown_as for each in Places(unit.state).list()] == [None]
+    assert listed_ids(unit) == []
+
+
+def test_an_imported_place_and_a_first_place_get_no_display(unit):
+    """An upgraded unit with no location: two imported places and the one put in use for the file; none is shown."""
+    write_backup(unit, BACKUP_ROWS)
+    answer_usage(unit.nodered)
+    edit(unit, FIXTURE_POINT, "lat:\n    lon:\n")
+    map_on(unit)
+    outcome = reconcile.ensure(unit, user_id=unit.admin)
+    assert outcome.imported == 2
+    found = Places(unit.state).list()
+    assert len(found) == 3 and all(each.shown_as is None for each in found)
+    assert listed_ids(unit) == []

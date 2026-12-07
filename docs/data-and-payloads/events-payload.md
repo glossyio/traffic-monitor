@@ -11,7 +11,7 @@ An event is one object that Frigate detected and tracked until it left the frame
 1. Frigate publishes messages on the device's MQTT topic `frigate/events` for each tracked object: `new` when it starts following the object, `update` while it follows it, and `end` when the object leaves the frame. The `end` message holds everything Frigate knows about the object. From the `new` and `update` messages, the Traffic Monitor adds up how long the object stood still and how long it was in each zone (see [Time stopped and time in each zone](#time-stopped-and-time-in-each-zone)).
 2. The Traffic Monitor keeps the `end` message if the camera has an enabled entry in [config.yml](../configuration/node-red-config.md#sensorscameras) and the object moved. From here on, the camera goes by its entry's name.
 3. If the object entered any zone, it works out the direction from the zones, and the speed from the camera's radar, or from Frigate's own estimate when the radar gave none, as described below. It adds `radar` to `provenance` when the radar's speed was used.
-4. It writes the row, publishes today's counts on `tm/events`, and uploads the event to ThingsBoard if that is on. See [MQTT and ThingsBoard](integrations.md).
+4. It writes the row, publishes today's counts on `tm/counts/today`, and uploads the event to ThingsBoard if that is on. See [MQTT and ThingsBoard](integrations.md).
 
 [First-time setup](../setup-guide.md#3-adjust-the-zones) describes the four zones.
 
