@@ -144,10 +144,66 @@ One row for each radar and period. The primary key is `id`; the rows of one rada
 | `sampling_rate` | INTEGER | The samples the radar takes each second, from `SamplingRate` | |
 | `speed_min` | REAL | The lowest speed the radar reports, from `RequiredMinSpeed`, in `speed_unit` | |
 | `magnitude_min` | REAL | The lowest signal strength the radar reports, from `MagnitudeMin` | |
+| `other_answers` | TEXT | The rest of what the radar answered about itself and its settings, as one JSON object | The keys in [the radar's other answers](#the-radars-other-answers). A key the radar didn't answer is left out, and the column is empty when it answered none of them. |
 
-After each setup of a radar, which runs when Node-RED starts and whenever you save `config.yml`, the device asks the radar these questions and compares the answers with the radar's open row. It ends the row and starts a new one only when an answer differs, so a radar nobody touches has one row for months. An answer the radar doesn't give is empty and never `0`, because a radar that said `0` is not a radar that said nothing. A round of answers with no part number, as when the radar was unplugged or slow to answer, changes nothing, and the row in force stays. The radar's serial number isn't asked for or kept.
+After each setup of a radar, which runs when Node-RED starts and whenever you save `config.yml`, the device asks the radar these questions and compares the answers with the radar's open row. It ends the row and starts a new one only when a column's answer differs, or one of the other answers marked **Yes** below, so a radar nobody touches has one row for months. An answer the radar doesn't give is empty and never `0`, because a radar that said `0` is not a radar that said nothing; in `other_answers` its key is left out. A round of answers with no part number, as when the radar was unplugged or slow to answer, changes nothing, and the row in force stays. The radar's serial number isn't asked for or kept.
 
 The two angle columns say what the radar was using, which can differ from what `config.yml` asks for until the next setup. The [`cosine_inbound_deg` and `cosine_outbound_deg` settings](../configuration/node-red-config.md#the-radars-cosine-angles) are the ones you change.
+
+### The radar's other answers
+
+`other_answers` is text that holds one JSON object. Its keys are these, in this order, each from the answer named beside it.
+
+| Key | From the radar's | Meaning | A change starts a new row |
+|---|---|---|---|
+| `hardware_revision` | `rev` | The radar board's hardware revision | Yes |
+| `flash` | `flash` | The size of the radar's flash memory, as it reports it | Yes |
+| `features` | `features` | The connections the board has, as it names them | Yes |
+| `build` | `Build` | The firmware's build | Yes |
+| `manufacture_date` | `MfgDate` | When the radar was made, as the radar writes it | Yes |
+| `frequency_ghz` | `Frequency_GHz` | The frequency the radar transmits on, in GHz, as the radar measures it | No |
+| `power` | `Power` | The radar's transmit power setting | Yes |
+| `operation_mode` | `OperationMode` | The mode the radar is set to work in, in the radar's own words | Yes |
+| `speed_max` | `RequiredMaxSpeed` | The highest speed the radar reports, in `speed_unit`. Left out while the radar has no maximum speed. | Yes |
+| `magnitude_max` | `MagnitudeMax` | The highest signal strength the radar reports | Yes |
+| `required_direction` | `RequiredDirection` | Which directions of travel the radar reports | Yes |
+| `inbound_velocity_factor` | `InboundVelocityFactor` | The factor the radar multiplies speeds coming toward it by, from `cosine_inbound_deg` | Yes |
+| `outbound_velocity_factor` | `OutboundVelocityFactor` | The same for speeds going away, from `cosine_outbound_deg` | Yes |
+| `sample_size` | `SampleSize` | The samples in each measurement | Yes |
+| `fft_size` | `FFTSize` | The size of the transform the radar runs on them | Yes |
+| `fft_scale` | `FFTScale` | The scale it applies to the transform | Yes |
+| `resolution` | `Resolution` | The smallest difference in speed the radar can tell apart, in `speed_unit` | Yes |
+| `report_count` | `ReportCount` | How many readings the radar sends for each measurement | Yes |
+| `format_digits` | `FormatDigits` | How many decimal places the radar writes a speed with | Yes |
+| `output_speed` | `OutputSpeed` | Whether the radar reports speeds: `enabled` or `disabled`, as the radar says | Yes |
+| `output_json` | `OutputJSON` | Whether it writes its readings as JSON | Yes |
+| `output_time` | `OutputTime` | Whether each reading carries the radar's time | Yes |
+| `output_human_readable_time` | `OutputHumanReadableTime` | Whether that time is written as a date and time | Yes |
+| `output_magnitude` | `OutputMagnitude` | Whether each reading carries its signal strength | Yes |
+| `output_units` | `OutputUnits` | Whether each reading carries its unit | Yes |
+| `output_leds` | `OutputLEDs` | Whether the radar's lights are on | Yes |
+| `output_binary` | `OutputBinary` | Whether it sends readings in binary form | Yes |
+| `output_classifier` | `OutputClassifier` | Whether it sends its classifier's output | Yes |
+| `output_radar_object` | `OutputRadarObject` | Whether it sends its radar object output | Yes |
+| `output_detected_object` | `OutputDetectedObject` | Whether it reports a speed for each object it detects, which is what the device records | Yes |
+| `output_interval_report` | `OutputIntervalReport` | When it sends its reports, in the radar's word (`immediate`, for one) | Yes |
+| `ignore_watchdog_for_usb_tx` | `IgnoreWatchdogForUSBTX` | Whether the radar ignores its watchdog while it sends over USB | Yes |
+| `power_mode` | `PowerMode` | Whether the radar was active or idle when asked | No |
+| `clock` | `Clock` | The radar's clock when asked, in seconds since 1970 | No |
+| `clock_timezone` | `TZ` | The time zone the radar's clock is set to | No |
+| `q2_count` | `Q2COUNT` | A count the radar measures and reports when asked: the number its answer starts with | No |
+
+The device sets the radar's clock and its time zone at every setup and puts the radar idle while it asks, and `q2_count` and `frequency_ghz` are measurements that change by themselves (the radar works its frequency out from that count), so the five keys marked **No** are kept as they were when the row started and never start a row. Each `output_` key holds the radar's own word, `enabled` or `disabled` for all but `output_interval_report`. A key is left out when the radar didn't give its answer, so a radar of another model or firmware can have fewer.
+
+Read a key with SQLite's `json_extract`:
+
+```sql
+SELECT radar, datetime(started / 1000, 'unixepoch') AS since,
+       json_extract(other_answers, '$.build') AS build,
+       json_extract(other_answers, '$.fft_size') AS fft_size
+FROM setup_radar
+WHERE ended IS NULL;
+```
 
 ## events_with_setup
 
@@ -155,7 +211,7 @@ The view lists every column of `events`, then the setup in force when each event
 
 * `setup_device_id`, then the `setup_device` facts under a `setup_` prefix: `setup_tm_version`, `setup_model_file`, `setup_model_sha256`, and so on.
 * `setup_camera_id`, then the `setup_camera` facts under a `camera_` prefix: `camera_detect_width`, `camera_zones`, `camera_profile`, and so on.
-* `setup_radar_id`, then the `setup_radar` facts of the radar named in the event's `radarName` under a `radar_` prefix: `radar_part_number`, `radar_firmware_version`, `radar_cosine_inbound_deg`, `radar_cosine_outbound_deg`, `radar_speed_unit`, `radar_sampling_rate`, `radar_speed_min`, and `radar_magnitude_min`. An event with no radar has them empty.
+* `setup_radar_id`, then the `setup_radar` facts of the radar named in the event's `radarName` under a `radar_` prefix: `radar_part_number`, `radar_firmware_version`, `radar_cosine_inbound_deg`, `radar_cosine_outbound_deg`, `radar_speed_unit`, `radar_sampling_rate`, `radar_speed_min`, `radar_magnitude_min`, and `radar_other_answers`. An event with no radar has them empty.
 
 The setup in force is the row with `started` at or before the event's `start_time` and with no `ended`, or an `ended` after it. An event with no row in force has the columns of that setup empty.
 
@@ -218,7 +274,7 @@ With **Share data** on, the device sends the setup history to the server as one 
 * **A camera that isn't captured is sent without its zones.** If a camera's **Database capture** is off on the [Cameras](../use/cameras.md) page, its row still goes out, with its detection settings and masks, but without `zones`. When the cameras that are captured change, the open rows are sent again, so the same row can arrive with `zones` at one time and without them at another. A row without `zones` says nothing about the camera's zones.
 * **Every open row is sent again** after the cameras that are captured change, on the first complete snapshot after Node-RED starts, after the upload is turned on or its server changes, and once a day. A unit that starts sharing months after its rows opened still tells the server its setup, and an open row the server missed arrives again within a day at most. The radars' open rows are sent again after the radars' first setup when Node-RED starts, after the upload is turned on or its server changes, and once a day. The device checks every hour whether the radars' rows are due, so they arrive again within 25 hours.
 * **A row can arrive more than once.** A server should keep one row for each `id`. A row that closed while sharing was off, or while the server couldn't be reached, is never sent after the fact. The server learns the setup from the open rows, and a close it missed shows as the start of the next row.
-* **A radar's row** is sent with all twelve columns of `setup_radar`: the radar's key, model, firmware version, and the settings it runs with, among them the two angles that correct its speeds. It has no serial number, because the table has none.
+* **A radar's row** is sent with all thirteen columns of `setup_radar`: the radar's key, model, firmware version, the settings it runs with, among them the two angles that correct its speeds, and `other_answers` as an object with the keys above. It has no serial number, because the table has none.
 * **A sent row** has the table's columns in order, less the three names that stay on the device (a radar's row has none), with the JSON columns as lists and objects, `zones` as described above, and `ended` empty while the row is in force.
 
 ## What an operator typed
