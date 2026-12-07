@@ -29,7 +29,7 @@ from tm_control.core.secrets import DEVICE_SECRETS, MissingSecret, read_hotspot_
 from tm_control.modules.apps import probes
 from tm_control.modules.cameras.names import is_neutral
 from tm_control.modules.cameras.state import frigate_now
-from tm_control.modules.location.config import camera_entries
+from tm_control.modules.location.config import ConfigError, NodeRedConfig, camera_entries
 from tm_control.modules.services.units import read_units, service, units_for
 from tm_control.modules.system.info import SystemInfo
 
@@ -40,6 +40,7 @@ UPDATE_LOG_CAP = 512 * 1024  # bytes read from that log's end
 ENV_FILES = ("node-red-tm/node-red-tm.env", "frigate/frigate.env", "plate-recognizer/plate-recognizer.env")
 ENV_SECRET_KEY = re.compile(r"PASSWORD|PASSWD|SECRET|TOKEN|KEY", re.IGNORECASE)
 ENV_MIN_VALUE = 4  # shorter values would redact ordinary words
+RADAR_COMMAND_MIN = 6  # a shorter extra command (OL, R<60) is a common word, so it isn't replaced
 # A serial number this long and made only of hex digits is replaced; "unknown" (unreadable) isn't.
 _SERIAL = re.compile(r"[0-9a-fA-F]{8,}")
 # A saved change to Frigate's settings carries what it sets in the query string, and nginx's access log and Frigate's
@@ -69,6 +70,25 @@ def env_secret_values(codedir: Path) -> list[str]:
     return values
 
 
+def radar_command_values(config_path: Path) -> list[str]:
+    """A backstop for the radars' extra commands, which may hold a password: for every radar in config.yml, on or off,
+    each command of RADAR_COMMAND_MIN characters or more, and the part after its first = when that is as long. A file
+    that can't be read adds nothing."""
+    try:
+        radars = NodeRedConfig(config_path).radar_settings()
+    except ConfigError:
+        return []
+    values = []
+    for keys in radars.values():
+        for command in keys.extra_commands:
+            if len(command) >= RADAR_COMMAND_MIN:
+                values.append(command)
+            _, sep, after = command.partition("=")
+            if sep and len(after) >= RADAR_COMMAND_MIN:
+                values.append(after)
+    return values
+
+
 def secret_values(app_state) -> list[str]:
     """Every value to redact: each device secret that can be read, and on a device the .env files' secret values."""
     values = []
@@ -82,6 +102,7 @@ def secret_values(app_state) -> list[str]:
         password = app_state.fake_network.password
     if password:  # an empty file means no password: nothing to redact
         values.append(password)
+    values += radar_command_values(Path(app_state.config_path))
     if not app_state.settings.fake:
         values += env_secret_values(Path(app_state.manifest.codedir))
     return values
