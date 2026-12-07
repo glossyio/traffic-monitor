@@ -36,13 +36,13 @@ _location = importlib.import_module("tm_control.modules.location.router")
 router = APIRouter(prefix="/radars", tags=["radars"])
 
 
-class UnitChoice(BaseModel):
+class RadarUnitChoice(BaseModel):
     value: str  # the word the key holds
     label: str
     speed_min_default: float  # the same speed as 5 mph, in this unit
 
 
-class Limits(BaseModel):
+class RadarLimits(BaseModel):
     speed_min_max: int
     magnitude_min_max: int
     magnitude_min_default: int
@@ -50,7 +50,7 @@ class Limits(BaseModel):
     commands_max: int
 
 
-class Expected(BaseModel):
+class RadarExpected(BaseModel):
     """What the radar should answer for the file's keys: blanks filled in."""
 
     speed_unit: str
@@ -67,14 +67,14 @@ class RadarSettings(BaseModel):
     magnitude_min: int | None
     extra_commands: list[str]  # each without its own line ending; [] when the list can't be read
     commands_readable: bool
-    expected: Expected
+    expected: RadarExpected
     reported: RadarInForce | None  # None when the radar has no answer
     differs: bool | None  # None without an answer that carries any of the three
 
 
 class RadarSettingsState(BaseModel):
-    units: list[UnitChoice]
-    limits: Limits
+    units: list[RadarUnitChoice]
+    limits: RadarLimits
     reported: bool  # False when Node-RED didn't answer
     radars: list[RadarSettings]
 
@@ -126,7 +126,7 @@ def _radar(name: str, version: str, keys: RadarKeys, info: RadarInForce | None) 
         magnitude_min=keys.magnitude_min,
         extra_commands=keys.extra_commands,
         commands_readable=keys.commands_readable,
-        expected=Expected(speed_unit=expected[0], speed_min=expected[1], magnitude_min=expected[2]),
+        expected=RadarExpected(speed_unit=expected[0], speed_min=expected[1], magnitude_min=expected[2]),
         reported=info,
         differs=_differs(expected, info),
     )
@@ -145,10 +145,10 @@ def radar_settings(request: Request, admin: User = Depends(require_admin)):
         answers, answered = {}, False
     return RadarSettingsState(
         units=[
-            UnitChoice(value=word, label=unit.label, speed_min_default=unit.speed_min_default)
+            RadarUnitChoice(value=word, label=unit.label, speed_min_default=unit.speed_min_default)
             for word, unit in rules.UNITS.items()
         ],
-        limits=Limits(
+        limits=RadarLimits(
             speed_min_max=rules.SPEED_MIN_MAX,
             magnitude_min_max=rules.MAGNITUDE_MIN_MAX,
             magnitude_min_default=rules.MAGNITUDE_MIN_DEFAULT,

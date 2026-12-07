@@ -169,8 +169,12 @@ def test_radars_paths_are_declared_with_their_answers(settings):
     assert body["$ref"].endswith("/RadarSettingsIn")
     answer = save["put"]["responses"]["200"]["content"]["application/json"]["schema"]
     assert answer["$ref"].endswith("/RadarSettingsSaved")
-    for name in ("RadarSettingsState", "RadarSettingsIn", "RadarSettingsSaved", "RadarSettings"):
-        assert name in document["components"]["schemas"], name
+    schemas = document["components"]["schemas"]
+    for name in ("RadarSettingsState", "RadarSettingsIn", "RadarSettingsSaved", "RadarSettings", "RadarUnitChoice",
+                 "RadarLimits", "RadarExpected"):
+        assert name in schemas, name
+    for generic in ("UnitChoice", "Limits", "Expected"):  # names another module could want: never the radars'
+        assert generic not in schemas, generic
 
 
 def test_the_download_body_takes_the_pictures_and_that_they_were_looked_at(settings):
