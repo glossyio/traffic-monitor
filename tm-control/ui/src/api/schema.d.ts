@@ -976,12 +976,15 @@ export interface paths {
         /**
          * Save Radar Settings
          * @description Save one radar's settings: 404 `unknown_radar` when config.yml has no such radar (before any value is checked),
-         *     422 `validation` with every problem (see _checked), 409 `config_changed` when the file changed while it was being
-         *     saved. A blank number removes its key, mph removes speed_unit, and a key that already reads as the value is left
-         *     alone, so a form as loaded writes nothing: no backup, no audit row, no wait. When the file changed, one audit row
-         *     names the settings that changed and counts the commands; and when the radar is on, the answer waits for it to
-         *     confirm them (`confirmed`, None when there was no wait). `radar` is the radar as GET gives it, from the file as
-         *     saved and what Node-RED said last (asked once more when there was no wait; no answer when it doesn't answer).
+         *     409 `config_changed` when a `version` is sent and the radar's four keys no longer have it (before the values are
+         *     checked: a stale form's values are moot; without one, the save goes over a hand edit), 422 `validation` with every
+         *     problem (see _checked), 409 `config_changed` when the file changed while it was being saved. A blank number
+         *     removes its key, mph removes speed_unit, and a key that already reads as the value is left alone, so a form as
+         *     loaded writes nothing: no backup, no audit row, no wait. When the file changed, one audit row names the settings
+         *     that changed and counts the commands; and when the radar is on, the answer waits for it to confirm them
+         *     (`confirmed`, None when there was no wait). `radar` is the radar as GET gives it, with the file's new version, from
+         *     the file as saved and what Node-RED said last (asked once more when there was no wait; no answer when it doesn't
+         *     answer).
          */
         put: operations["save_radar_settings_api_v1_radars__name__settings_put"];
         post?: never;
@@ -2401,18 +2404,6 @@ export interface components {
             /** Last Event */
             last_event: number | null;
         };
-        /**
-         * Expected
-         * @description What the radar should answer for the file's keys: blanks filled in.
-         */
-        Expected: {
-            /** Speed Unit */
-            speed_unit: string;
-            /** Speed Min */
-            speed_min: number;
-            /** Magnitude Min */
-            magnitude_min: number;
-        };
         /** FetchOut */
         FetchOut: {
             /** Model Id */
@@ -2654,19 +2645,6 @@ export interface components {
             lat: number;
             /** Lon */
             lon: number;
-        };
-        /** Limits */
-        Limits: {
-            /** Speed Min Max */
-            speed_min_max: number;
-            /** Magnitude Min Max */
-            magnitude_min_max: number;
-            /** Magnitude Min Default */
-            magnitude_min_default: number;
-            /** Command Max */
-            command_max: number;
-            /** Commands Max */
-            commands_max: number;
         };
         /** Link */
         Link: {
@@ -3323,6 +3301,18 @@ export interface components {
             url: string;
         };
         /**
+         * RadarExpected
+         * @description What the radar should answer for the file's keys: blanks filled in.
+         */
+        RadarExpected: {
+            /** Speed Unit */
+            speed_unit: string;
+            /** Speed Min */
+            speed_min: number;
+            /** Magnitude Min */
+            magnitude_min: number;
+        };
+        /**
          * RadarInForce
          * @description What the radar last answered, from Node-RED's status: each None where it didn't say.
          */
@@ -3346,10 +3336,25 @@ export interface components {
             /** Answered At */
             answered_at: string | null;
         };
+        /** RadarLimits */
+        RadarLimits: {
+            /** Speed Min Max */
+            speed_min_max: number;
+            /** Magnitude Min Max */
+            magnitude_min_max: number;
+            /** Magnitude Min Default */
+            magnitude_min_default: number;
+            /** Command Max */
+            command_max: number;
+            /** Commands Max */
+            commands_max: number;
+        };
         /** RadarSettings */
         RadarSettings: {
             /** Name */
             name: string;
+            /** Version */
+            version: string;
             /** Enabled */
             enabled: boolean;
             /** Speed Unit */
@@ -3362,7 +3367,7 @@ export interface components {
             extra_commands: string[];
             /** Commands Readable */
             commands_readable: boolean;
-            expected: components["schemas"]["Expected"];
+            expected: components["schemas"]["RadarExpected"];
             reported: components["schemas"]["RadarInForce"] | null;
             /** Differs */
             differs: boolean | null;
@@ -3381,6 +3386,8 @@ export interface components {
             magnitude_min: number | null;
             /** Extra Commands */
             extra_commands: string[];
+            /** Version */
+            version?: string | null;
         };
         /** RadarSettingsSaved */
         RadarSettingsSaved: {
@@ -3393,12 +3400,21 @@ export interface components {
         /** RadarSettingsState */
         RadarSettingsState: {
             /** Units */
-            units: components["schemas"]["UnitChoice"][];
-            limits: components["schemas"]["Limits"];
+            units: components["schemas"]["RadarUnitChoice"][];
+            limits: components["schemas"]["RadarLimits"];
             /** Reported */
             reported: boolean;
             /** Radars */
             radars: components["schemas"]["RadarSettings"][];
+        };
+        /** RadarUnitChoice */
+        RadarUnitChoice: {
+            /** Value */
+            value: string;
+            /** Label */
+            label: string;
+            /** Speed Min Default */
+            speed_min_default: number;
         };
         /** ReferenceOut */
         ReferenceOut: {
@@ -4062,15 +4078,6 @@ export interface components {
             first_start: number | null;
             /** Last End */
             last_end: number | null;
-        };
-        /** UnitChoice */
-        UnitChoice: {
-            /** Value */
-            value: string;
-            /** Label */
-            label: string;
-            /** Speed Min Default */
-            speed_min_default: number;
         };
         /** UpdateLog */
         UpdateLog: {
