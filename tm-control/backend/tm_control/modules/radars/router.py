@@ -1,19 +1,37 @@
-"""GET /api/v1/radars/settings (admins): each radar's own settings in config.yml, what the radar last reported, and
-whether the two differ. Every sensors.radars entry that is a mapping is listed, on or off, in the file's order. The
-rules (units, limits, defaults, the 0.05) are core/radar_settings.py's; this module only reads and compares."""
+"""/api/v1/radars (admins): each radar's own settings in config.yml.
+
+GET /settings lists each radar's settings, what the radar last reported, and whether the two differ. Every
+sensors.radars entry that is a mapping is listed, on or off, in the file's order.
+
+PUT /{name}/settings checks one radar's settings (every problem listed by its field, the command's place, and a reason
+code), writes them to config.yml under app.state.reconcile_lock, and, when the file changed and the radar is on, waits
+for the radar to answer them, as the Mounting save waits for a radar's angles: the same interval and time limit, read
+from the Location router when the wait runs. A command's text, and any value sent, is in no log line, audit row, or
+error: the audit row names the settings that changed and counts the commands.
+
+The rules (units, limits, defaults, the 0.05, what a command may be) are core/radar_settings.py's; this module only
+reads, compares, and writes through NodeRedConfig."""
+
+import importlib
+import time
 
 from fastapi import APIRouter, Depends, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from tm_control.adapters.nodered import NodeRedError
 from tm_control.core import radar_settings as rules
-from tm_control.core.auth import User
+from tm_control.core.auth import Audit, User
+from tm_control.core.errors import ApiError
 from tm_control.modules import Module
 from tm_control.modules.auth.deps import require_admin
-from tm_control.modules.location.access import load_config
+from tm_control.modules.location.access import load_config, save_config
 from tm_control.modules.location.config import RadarKeys
-from tm_control.modules.radars.reported import RadarInForce
+from tm_control.modules.radars.reported import RadarInForce, answered_ms, reported_or_none
 from tm_control.modules.radars.reported import reported as read_reported
+
+# The Location router's module, whose POLL_INTERVAL, RADAR_TIMEOUT, and sleep the wait reads when it runs, so the two
+# waits are one setting. (The location package binds the name `router` to its APIRouter, so it is imported by name.)
+_location = importlib.import_module("tm_control.modules.location.router")
 
 router = APIRouter(prefix="/radars", tags=["radars"])
 
@@ -58,6 +76,24 @@ class RadarSettingsState(BaseModel):
     limits: Limits
     reported: bool  # False when Node-RED didn't answer
     radars: list[RadarSettings]
+
+
+class RadarSettingsIn(BaseModel):
+    """One radar's settings as the page sends them: every key, the two numbers null for blank. Strict, so '5' and true
+    are never taken for numbers (the framework's 422), while any number, 20.5 included, reaches the rules."""
+
+    model_config = ConfigDict(strict=True)
+
+    speed_unit: str
+    speed_min: float | None
+    magnitude_min: float | None  # a float, so 20.5 is the rules' refusal; 30.0 is 30
+    extra_commands: list[str]  # each trimmed before it is checked and stored
+
+
+class RadarSettingsSaved(BaseModel):
+    radar: RadarSettings  # as GET gives it, from the file as saved
+    saved: bool  # whether the file changed
+    confirmed: bool | None  # whether the radar answered the settings in time; None when there was no wait
 
 
 def _differs(expected: tuple[str, float, int], info: RadarInForce | None) -> bool | None:
@@ -118,6 +154,100 @@ def radar_settings(request: Request, admin: User = Depends(require_admin)):
         reported=answered,
         radars=[_radar(name, each, answers.get(name)) for name, each in keys.items()],
     )
+
+
+def _problem(field: str, reason: str, index: int | None = None) -> dict:
+    return {"field": field, "index": index, "reason": reason}
+
+
+def _checked(body: RadarSettingsIn) -> tuple[str, float | None, int | None, list[str]]:
+    """The settings as they are written: the unit, the two numbers as the rules read them (None for blank), and each
+    command trimmed. Raises 422 `validation` listing every problem by its field, a command's place in the list, and a
+    reason code (rules.SAVE_REASONS); nothing sent is in it."""
+    problems = []
+    unit = rules.read_unit(body.speed_unit)
+    if unit is None:
+        problems.append(_problem("speed_unit", "not_a_unit"))
+    speed_min = None if body.speed_min is None else rules.read_speed_min(body.speed_min)
+    if body.speed_min is not None and speed_min is None:
+        problems.append(_problem("speed_min", "speed_min_range"))
+    magnitude_min = None if body.magnitude_min is None else rules.read_magnitude_min(body.magnitude_min)
+    if body.magnitude_min is not None and magnitude_min is None:
+        problems.append(_problem("magnitude_min", "magnitude_min_range"))
+    commands = [each.strip() for each in body.extra_commands]
+    if len(commands) > rules.COMMANDS_MAX:
+        problems.append(_problem("extra_commands", "too_many"))
+    for index, command in enumerate(commands):
+        reason = rules.refusal(command)
+        if reason is not None:
+            problems.append(_problem("extra_commands", reason, index))
+    if problems:
+        raise ApiError(422, "validation", "Some values can't be saved.", detail={"errors": problems})
+    return unit, speed_min, magnitude_min, commands
+
+
+def _wait_for_radar(nodered, name: str, expected: tuple[str, float, int], saved_at: int):
+    """Ask Node-RED every POLL_INTERVAL, for up to RADAR_TIMEOUT (the Mounting save's, read from the Location router as
+    it runs), until the radar `name` has answered after `saved_at` (ms) with settings that don't differ from `expected`
+    (or with none of the three: a radar whose firmware doesn't report them confirms by answering). An answer after the
+    save that differs is the round that was running when the save landed, so the wait goes on. Stops at once when
+    Node-RED is unreachable. Returns whether the radar confirmed, and the radars' answers as last seen (None when
+    Node-RED never answered)."""
+
+    def confirmed(seen) -> bool:
+        info = seen.get(name)
+        answered = answered_ms(info)
+        return answered is not None and answered > saved_at and _differs(expected, info) is not True
+
+    deadline = time.monotonic() + _location.RADAR_TIMEOUT
+    seen = None
+    while True:
+        try:
+            seen = read_reported(nodered)
+        except NodeRedError as error:
+            if error.code == "unreachable" or time.monotonic() >= deadline:
+                return False, seen
+        else:
+            if confirmed(seen):
+                return True, seen
+            if time.monotonic() >= deadline:
+                return False, seen
+        _location.sleep(_location.POLL_INTERVAL)
+
+
+@router.put("/{name}/settings", response_model=RadarSettingsSaved)
+def save_radar_settings(name: str, body: RadarSettingsIn, request: Request, admin: User = Depends(require_admin)):
+    """Save one radar's settings: 404 `unknown_radar` when config.yml has no such radar (before any value is checked),
+    422 `validation` with every problem (see _checked), 409 `config_changed` when the file changed while it was being
+    saved. A blank number removes its key, mph removes speed_unit, and a key that already reads as the value is left
+    alone, so a form as loaded writes nothing: no backup, no audit row, no wait. When the file changed, one audit row
+    names the settings that changed and counts the commands; and when the radar is on, the answer waits for it to
+    confirm them (`confirmed`, None when there was no wait). `radar` is the radar as GET gives it, from the file as
+    saved and what Node-RED said last (asked once more when there was no wait; no answer when it doesn't answer)."""
+    app_state = request.app.state
+    unknown = ApiError(404, "unknown_radar", "There is no such radar in config.yml.")
+    with app_state.reconcile_lock:
+        config = load_config(app_state)
+        if name not in config.radar_settings():
+            raise unknown
+        unit, speed_min, magnitude_min, commands = _checked(body)
+        try:
+            changed = config.set_radar_settings(name, unit, speed_min, magnitude_min, commands)
+        except KeyError:  # an entry whose key isn't text, which GET lists by its text
+            raise unknown from None
+        saved_at = int(time.time() * 1000)
+        saved = save_config(app_state, config) if changed else False
+        keys = config.radar_settings()[name]
+    if saved:
+        detail = f"{name}: {', '.join(changed)}; commands={len(commands)}"
+        Audit(app_state.state).record(admin.id, "radar.settings", detail)
+    if saved and keys.enabled:  # after the lock, as the Mounting save waits
+        expected = rules.expected(keys.speed_unit, keys.speed_min, keys.magnitude_min)
+        confirmed, seen = _wait_for_radar(app_state.nodered, name, expected, saved_at)
+        answers = seen if seen is not None else {}
+    else:
+        confirmed, answers = None, reported_or_none(app_state.nodered)
+    return RadarSettingsSaved(radar=_radar(name, keys, answers.get(name)), saved=saved, confirmed=confirmed)
 
 
 module = Module("radars", router)
