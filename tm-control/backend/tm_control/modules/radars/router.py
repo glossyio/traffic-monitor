@@ -224,11 +224,13 @@ def save_radar_settings(name: str, body: RadarSettingsIn, request: Request, admi
     """Save one radar's settings: 404 `unknown_radar` when config.yml has no such radar (before any value is checked),
     409 `config_changed` when a `version` is sent and the radar's four keys no longer have it (before the values are
     checked: a stale form's values are moot; without one, the save goes over a hand edit), 422 `validation` with every
-    problem (see _checked), 409 `config_changed` when the file changed while it was being saved. A blank number removes its key, mph removes speed_unit, and a key that already reads as the value is left
-    alone, so a form as loaded writes nothing: no backup, no audit row, no wait. When the file changed, one audit row
-    names the settings that changed and counts the commands; and when the radar is on, the answer waits for it to
-    confirm them (`confirmed`, None when there was no wait). `radar` is the radar as GET gives it, from the file as
-    saved and what Node-RED said last (asked once more when there was no wait; no answer when it doesn't answer)."""
+    problem (see _checked), 409 `config_changed` when the file changed while it was being saved. A blank number
+    removes its key, mph removes speed_unit, and a key that already reads as the value is left alone, so a form as
+    loaded writes nothing: no backup, no audit row, no wait. When the file changed, one audit row names the settings
+    that changed and counts the commands; and when the radar is on, the answer waits for it to confirm them
+    (`confirmed`, None when there was no wait). `radar` is the radar as GET gives it, with the file's new version, from
+    the file as saved and what Node-RED said last (asked once more when there was no wait; no answer when it doesn't
+    answer)."""
     app_state = request.app.state
     unknown = ApiError(404, "unknown_radar", "There is no such radar in config.yml.")
     with app_state.reconcile_lock:

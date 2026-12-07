@@ -31,7 +31,7 @@ def audit_actions(settings):
         con.close()
 
 
-def test_status_module_comes_right_after_jobs_secrets_detection_location_sharing_cameras_and_pictures():
+def test_status_module_comes_right_after_jobs_secrets_detection_location_radars_sharing_cameras_and_pictures():
     ids = [m.id for m in MODULES]
     assert ids[ids.index("jobs") + 1:ids.index("jobs") + 9] == [
         "secrets", "detection", "location", "radars", "sharing", "cameras", "pictures", "status",
