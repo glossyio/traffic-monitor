@@ -9300,6 +9300,33 @@ def test_finalize_keeps_zones_intersection_and_still_drops_an_unknown_source(dir
 
 
 @needs_node
+@pytest.mark.parametrize("radars, units, expected", [
+    ({"TM_RADAR_SERIAL_PORT_00": {"enabled": True, "speed_unit": "kmph"}}, {}, {"speed_calc": 38.6, "speed_unit": "kmph"}),
+    ({"TM_RADAR_SERIAL_PORT_00": {"enabled": True, "speed_unit": "mps"}}, {}, {"speed_calc": 10.72, "speed_unit": "mps"}),
+    # the radar's own last reading still wins over the key
+    ({"TM_RADAR_SERIAL_PORT_00": {"enabled": True, "speed_unit": "kmph"}}, {"TM_RADAR_SERIAL_PORT_00": "mph"},
+     {"speed_calc": 23.98, "speed_unit": "mph"}),
+    # no key (or one the flow can't convert to) is miles per hour, as before
+    ({"TM_RADAR_SERIAL_PORT_00": {"enabled": True}}, {}, {"speed_calc": 23.98, "speed_unit": "mph"}),
+    ({"TM_RADAR_SERIAL_PORT_00": {"enabled": True, "speed_unit": 7}}, {}, {"speed_calc": 23.98, "speed_unit": "mph"}),
+], ids=["kmph", "mps", "reading-wins", "no-key", "bad-key"])
+def test_before_a_radars_first_reading_its_unit_key_is_the_unit(radars, units, expected):
+    payload, _, _ = finalize(finalize_msg("inbound", None, None, fields=FIELDS), radars=radars, units=units)
+    assert speed_of(payload) == {**expected, "speed_source": "frigate", "radar_readings": None}
+
+
+@needs_node
+def test_a_camera_whose_radar_has_a_unit_key_uses_it_before_the_first_reading():
+    radars = {"TM_RADAR_SERIAL_PORT_00": {"enabled": True, "speed_unit": "kmph"},
+              "TM_RADAR_SERIAL_PORT_01": {"enabled": True, "speed_unit": "fps"}}
+    msg = finalize_msg("inbound", None, None, fields=FIELDS)
+    msg["radarEnabled"] = True
+    msg["frigate_event"]["radarName"] = "TM_RADAR_SERIAL_PORT_01"
+    payload, _, _ = finalize(msg, radars=radars)
+    assert payload["speed_unit"] == "fps" and payload["speed_source"] == "frigate"
+
+
+@needs_node
 def test_a_radar_speed_of_zero_is_saved():
     payload, _, _ = finalize(finalize_msg("inbound", 0, 3, fields=FIELDS))
     assert speed_of(payload) == {"speed_calc": 0, "speed_unit": "mph", "speed_source": "radar", "radar_readings": 3}
