@@ -532,6 +532,21 @@ describe('the Download your data card', () => {
       expect(question()!.textContent).not.toContain('no pictures or video')
     })
 
+    it('puts the public map\'s paragraph after the pictures paragraph and before the copy first', async () => {
+      const { wrapper } = await mountTicked()
+      // The card's own facts, with the map's choices in the file
+      await wrapper.setProps({ facts: { ...FACTS, map_choices: true } })
+      await press(wrapper, 'Download')
+      await tickRow(A)
+      await clickInDialog('Continue')
+      const paragraphs = [...question()!.querySelectorAll('.v-card-text p')].map((p) => p.textContent)
+      expect(paragraphs.slice(-3)).toEqual([
+        ADDED('1 reference picture'),
+        "It also holds what you chose for the public map: whether the map is on, the kind of server that choice is for, and the places you chose to show, none more exactly than this copy's location.",
+        COPY_FIRST,
+      ])
+    })
+
     it('says "1 reference picture" for one', async () => {
       const { wrapper } = await mountTicked()
       await press(wrapper, 'Download')
@@ -713,6 +728,50 @@ describe('the Download your data card', () => {
       // Each paragraph reads as it did before, whatever is in bold
       expect([...body.querySelectorAll('p')].map((p) => p.textContent)).toEqual([WHAT_IT_HOLDS, ...between, COPY_FIRST])
       expect(body.querySelector('p')!.innerHTML).not.toContain('<')
+    })
+
+    describe('the public map\'s choices', () => {
+      const MAP_CHOICES =
+        "It also holds what you chose for the public map: whether the map is on, the kind of server that choice is for, and the places you chose to show, none more exactly than this copy's location."
+      const FACTS: DownloadFacts = { ...DOWNLOAD_FACTS, map_choices: true }
+      const paragraphsShown = () =>
+        [...document.querySelectorAll('.v-overlay-container .v-dialog .v-card-text p')].map((p) => p.textContent)
+
+      it.each([
+        ['an approximate copy', null, 4],
+        ['an exact copy', EXACT, null],
+      ] as [string, string | null, number | null][])(
+        'says the copy holds the map choices, after the location and before the copy first (%s)',
+        async (_name, label, size) => {
+          signedIn(ADMIN, answers())
+          const wrapper = mountCard(FACTS)
+          if (label) await pick(wrapper, label)
+          if (size !== null) await pickSize(wrapper, size)
+          await press(wrapper, 'Download')
+          const paragraphs = paragraphsShown()
+          expect(paragraphs.filter((p) => p === MAP_CHOICES)).toHaveLength(1)
+          expect(paragraphs.at(-1)).toBe(COPY_FIRST)
+          expect(paragraphs.at(-2)).toBe(MAP_CHOICES)
+          expect(paragraphs.indexOf(MAP_CHOICES)).toBeGreaterThan(1) // after what the file holds and the location's words
+        },
+      )
+
+      it('says nothing about the map for a copy with no location', async () => {
+        signedIn(ADMIN, answers())
+        const wrapper = mountCard(FACTS)
+        await pick(wrapper, NONE)
+        await press(wrapper, 'Download')
+        expect(paragraphsShown()).toEqual([WHAT_IT_HOLDS, expect.any(String), NO_MEDIA, COPY_FIRST])
+        expect(dialogText()).not.toContain('public map')
+      })
+
+      it('says nothing about the map when the facts say no', async () => {
+        signedIn(ADMIN, answers())
+        const wrapper = mountCard(DOWNLOAD_FACTS)
+        await pick(wrapper, EXACT)
+        await press(wrapper, 'Download')
+        expect(dialogText()).not.toContain('public map')
+      })
     })
 
     it('says nothing about plate numbers', async () => {
