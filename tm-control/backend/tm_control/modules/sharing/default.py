@@ -1,4 +1,5 @@
-"""The device's default location: where the Sharing page's controls start.
+"""The device's default location: where the Sharing page's controls start, and where a place's choice for the public
+map starts when neither the place nor the place in use has one (`public_map.start`).
 
 One row of the `device` table, `location_default`, holding `none` or `approximate:<size>` with the size one of the
 five, written as digits. A missing row, or one that holds anything else (`exact`, written by hand, included), reads as

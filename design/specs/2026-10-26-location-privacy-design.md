@@ -205,6 +205,8 @@ All location data leaves through one gate in the upload flow. It applies to ever
 
 ### 7. Public map **(maintainer)**
 
+> **Changed 2026-12-03, before any release:** a place is shown on the public map as an approximate location of a size the operator chooses, or as its street block, which the server works out from the exact location the operator chose to send. The device picks no block and no side. The sentence "the map never needs the exact location" below no longer holds for a place shown as its block.
+
 - **Block level.** The map highlights the street between two intersections, the way traffic-count reports name a count location: "Main St between 1st Ave and 2nd Ave". Segment shapes come from OpenStreetMap road data. The map shows no point and no house number.
 - The operator picks the block, and the side of the street, on a map when turning on the map opt-in.
   - Which tool hosts that pick, tm-control when online or the server's own page, is left to the location spec.

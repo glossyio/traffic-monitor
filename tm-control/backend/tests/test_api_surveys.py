@@ -6,6 +6,7 @@ engine's rules in memory. Nothing here logs or audits a coordinate or a descript
 (test_no_coordinate_in_any_log_line).
 """
 
+import dataclasses
 import errno
 import importlib
 import logging
@@ -17,10 +18,11 @@ from ruamel.yaml import YAML
 from tm_control.adapters.nodered import NodeRedError
 from tm_control.core.auth import Users
 from tm_control.core.manifest import MapInfo
+from tm_control.core.secrets import THINGSBOARD_ACCESS_TOKEN
 from tm_control.modules.location import region as region_module
 from tm_control.modules.location import square
 from tm_control.modules.location.mounting import AIM_FIELDS, COSINE_KEYS
-from tm_control.modules.location.places import Places
+from tm_control.modules.location.places import MapDisplay, Places
 from tm_control.modules.pictures.store import Pictures
 from tm_control.modules.pictures.takes import Takes
 
@@ -2186,3 +2188,534 @@ def test_the_switch_names_no_camera_or_place_in_a_log_line(admin, caplog):
     ours = [record for record in caplog.records if record.name.startswith("tm_control")]  # httpx logs the URL
     for record in ours:
         assert first not in record.getMessage() and "picam_h265" not in record.getMessage()
+
+
+# The public map: one place's display (PUT /surveys/{id}/map) and what GET /surveys answers about it
+
+
+def map_live(client, live: bool = True) -> None:
+    manifest = client.app.state.manifest
+    sharing = dataclasses.replace(manifest.sharing, public_map_live=live)
+    client.app.state.manifest = manifest.model_copy(update={"sharing": sharing})
+
+
+def map_on(client, **changes) -> None:
+    """Make the map live, set a placeholder token, and save Share data, the public map, and the level for Traffic
+    Monitor's server (approximate 4 unless `changes` say another level)."""
+    map_live(client)
+    client.app.state.secrets.entered[THINGSBOARD_ACCESS_TOKEN] = "tb-placeholder-0001"
+    choice = {
+        "target": "maintainer", "enabled": True, "location": "approximate", "size": 4, "public_map": True,
+        "notice_version": client.app.state.notice.version, **changes,
+    }
+    if choice["size"] is None:  # the size is kept for an approximate location only; the body wants one
+        choice["size"] = 8
+    r = client.put("/api/v1/sharing", json=choice, headers=ORIGIN)
+    assert r.status_code == 200, r.text
+
+
+def put_map(client, survey_id, display, size):
+    return client.put(f"/api/v1/surveys/{survey_id}/map", json={"display": display, "size": size}, headers=ORIGIN)
+
+
+def refused(r, status: int, code: str, field: str | None = None) -> dict:
+    assert r.status_code == status, r.text
+    found = r.json()["error"]
+    assert found["code"] == code, found
+    if field is not None:
+        assert found["detail"] == {"field": field}, found
+    return found
+
+
+def used_at_the_docs_point(client) -> str:
+    place = create(client)
+    deploy(client, place["id"])
+    return place["id"]
+
+
+def listed(client) -> dict:
+    return file_data(client).get("sharing", {}).get("public_places") or {}
+
+
+def map_audit(client) -> list:
+    return [row for row in audit_rows(client) if row[0] == "survey.map"]
+
+
+def test_setting_a_places_map_display_lists_it_in_the_same_save(admin):
+    map_on(admin)
+    here = used_at_the_docs_point(admin)
+    r = put_map(admin, here, "area", 4)
+    assert r.status_code == 200, r.text
+    assert r.json()["map"] == {"display": "area", "size": 4, "listed": True}
+    entry = listed(admin)[here]  # before any other request: the file holds it as this save left it
+    assert (entry["mode"], entry["lat"], entry["lon"], entry["radius_m"]) == ("area", 45.5225, -122.6925, 340)
+    assert map_audit(admin) == [("survey.map", f"{here} display=area size=4")]
+
+
+def test_an_unchanged_choice_writes_nothing(admin):
+    map_on(admin)
+    here = used_at_the_docs_point(admin)
+    assert put_map(admin, here, "area", 4).status_code == 200
+    files, rows_before = backups(admin), all_audit_rows(admin)
+    r = put_map(admin, here, "area", 4)
+    assert r.status_code == 200, r.text
+    assert r.json()["map"] == {"display": "area", "size": 4, "listed": True}
+    assert backups(admin) == files
+    assert all_audit_rows(admin) == rows_before
+
+
+@pytest.mark.parametrize(("display", "size", "field"), [("area", 2, "size"), ("exact", 4, "display"), ("off", 2, "size")])
+def test_a_place_is_never_set_finer_than_the_server_receives(admin, display, size, field):
+    map_on(admin)  # approximate 4
+    here = used_at_the_docs_point(admin)
+    files, rows_before = backups(admin), all_audit_rows(admin)
+    found = refused(put_map(admin, here, display, size), 422, "validation", field)
+    assert found["message"] == "A place can't show more exactly than the server receives."
+    assert Places(admin.app.state.state).get(here).shown_as is None
+    assert listed(admin) == {}
+    assert backups(admin) == files
+    assert all_audit_rows(admin) == rows_before
+
+
+def test_no_location_allows_nothing_but_off(admin):
+    map_on(admin, location="none", size=None)
+    here = used_at_the_docs_point(admin)
+    refused(put_map(admin, here, "area", 8), 422, "validation", "display")
+    assert put_map(admin, here, "off", 8).status_code == 200
+
+
+def kept(client) -> tuple:
+    """Everything a refused map request must leave alone: the file's backups (one is made by every write), the audit
+    rows, and each place's stored display."""
+    return (backups(client), all_audit_rows(client), [
+        (each.id, each.shown_as) for each in Places(client.app.state.state).list()
+    ])
+
+
+def test_the_refusals_of_a_places_map(admin):
+    first = first_place(admin)
+    assert admin.put("/api/v1/surveys/00000000-si/map", json={"display": "off", "size": 8}, headers=ORIGIN
+                     ).status_code == 404
+    before = kept(admin)
+    found = refused(put_map(admin, first, "area", 8), 409, "map_off")  # the map is off
+    assert found["message"] == "Turn on the public map on the Sharing page first."
+    assert kept(admin) == before
+    map_on(admin, location="exact", size=None)
+    planned = create(admin)["id"]
+    before = kept(admin)
+    found = refused(put_map(admin, planned, "area", 8), 409, "not_used")
+    assert found["message"] == "A planned place is chosen for when you deploy it."
+    assert kept(admin) == before
+    nowhere = create(admin, description="Nowhere", lat=None, lon=None)["id"]
+    deploy(admin, nowhere)
+    before = kept(admin)
+    found = refused(put_map(admin, nowhere, "area", 8), 409, "no_location")
+    assert found["message"] == "This place has no location, so there is nothing to show."
+    assert kept(admin) == before
+    assert put_map(admin, nowhere, "off", 8).status_code == 200  # nothing to show is a choice a place with none may make
+    deploy(admin, planned)  # the first place is a used one now
+    before = kept(admin)
+    found = refused(put_map(admin, first, "exact", 8), 409, "not_here")
+    assert found["message"] == "The street block is chosen while the device is at the place."
+    assert kept(admin) == before
+    assert put_map(admin, first, "area", 8).status_code == 200
+    assert Places(admin.app.state.state).get(planned).shown_as is None
+
+
+def test_a_viewer_may_not_set_a_places_map(admin, claimed_client, login):
+    first = first_place(admin)
+    Users(claimed_client.app.state.state).create(*VIEWER, "viewer")
+    login(claimed_client, *VIEWER)
+    assert put_map(claimed_client, first, "off", 8).status_code == 403
+
+
+def test_a_used_place_can_be_shown_as_an_area_and_turned_off(admin):
+    map_on(admin)
+    old = used_at_the_docs_point(admin)
+    here = deploy_another(admin)
+    assert old not in listed(admin)
+    assert put_map(admin, old, "area", 8).status_code == 200
+    assert listed(admin)[old]["mode"] == "area"
+    assert put_map(admin, old, "off", 8).status_code == 200
+    assert old not in listed(admin)
+    assert Places(admin.app.state.state).get(old).shown_as == MapDisplay("off", 8)
+    assert here != old
+
+
+def deploy_another(client) -> str:
+    place = create(client, description="Another", lat=45.0, lon=-122.0)
+    deploy(client, place["id"])
+    return place["id"]
+
+
+def test_a_place_shown_as_its_block_keeps_it_after_the_unit_moves(admin):
+    map_on(admin, location="exact", size=None)
+    here = used_at_the_docs_point(admin)
+    assert put_map(admin, here, "exact", 2).status_code == 200
+    assert listed(admin)[here]["mode"] == "block"
+    deploy_another(admin)
+    state = places(admin)
+    assert survey(state, here)["status"] == "used"
+    assert survey(state, here)["map"] == {"display": "exact", "size": 2, "listed": True}
+    assert listed(admin)[here]["mode"] == "block"
+    assert put_map(admin, here, "exact", 1).status_code == 200  # already its block: the size may change
+
+
+def test_places_answer_their_map_display_and_where_a_deploy_would_start(admin):
+    map_on(admin)
+    here = used_at_the_docs_point(admin)
+    assert put_map(admin, here, "area", 4).status_code == 200
+    planned = create(admin, description="Planned")["id"]
+    state = places(admin)
+    assert survey(state, planned)["map"] == {"display": None, "size": None, "listed": False}
+    assert survey(state, planned)["map_start"] == {"display": "area", "size": 4, "source": "last_place"}
+    assert survey(state, here)["map_start"] == {"display": "area", "size": 4, "source": "own"}
+    other = deploy_another(admin)  # the place in use has no display of its own: the default (area 8, held to 4)
+    state = places(admin)
+    assert survey(state, other)["map_start"] == {"display": "area", "size": 8, "source": "default"}
+    assert survey(state, planned)["map_start"] == {"display": "area", "size": 8, "source": "default"}
+    assert survey(state, here)["map_start"] == {"display": "area", "size": 4, "source": "own"}
+    assert put_map(admin, other, "off", 8).status_code == 200
+    state = places(admin)
+    assert survey(state, other)["map_start"] == {"display": "off", "size": 8, "source": "own"}
+    assert survey(state, planned)["map_start"] == {"display": "off", "size": 8, "source": "last_place"}
+
+
+def test_a_new_place_starts_at_the_default_held_to_the_level(admin):
+    map_on(admin, size=8)
+    assert admin.put("/api/v1/sharing/default", json={"location": "approximate", "size": 2}, headers=ORIGIN
+                     ).status_code == 200
+    planned = create(admin, description="Planned")["id"]
+    assert survey(places(admin), planned)["map_start"] == {"display": "area", "size": 8, "source": "default"}
+
+
+def test_map_start_is_null_while_the_map_is_off(admin):
+    first = first_place(admin)
+    state = places(admin)
+    assert all(each["map_start"] is None for each in state["surveys"])
+    assert survey(state, first)["map"] == {"display": None, "size": None, "listed": False}
+    map_on(admin)
+    assert survey(places(admin), first)["map_start"] is not None
+    assert admin.put("/api/v1/sharing", json={
+        "target": "maintainer", "enabled": True, "location": "approximate", "size": 4, "public_map": False,
+        "notice_version": admin.app.state.notice.version,
+    }, headers=ORIGIN).status_code == 200
+    assert survey(places(admin), first)["map_start"] is None
+
+
+def test_the_state_says_what_the_map_allows(admin):
+    state = places(admin)["public_map"]
+    assert state == {
+        "live": False, "on": False, "target": "maintainer", "limit": {"display": "area", "size": 8}, "shown": 0,
+        "left_out": 0,
+    }
+    map_on(admin)
+    assert places(admin)["public_map"] == {
+        "live": True, "on": True, "target": "maintainer", "limit": {"display": "area", "size": 4}, "shown": 0,
+        "left_out": 0,
+    }
+    map_on(admin, location="exact", size=None)
+    assert places(admin)["public_map"]["limit"] == {"display": "exact", "size": 1}
+    map_on(admin, location="none", size=None)
+    assert places(admin)["public_map"]["limit"] == {"display": "off", "size": None}
+    map_live(admin, False)
+    assert places(admin)["public_map"]["live"] is False
+
+
+def test_the_state_counts_the_places_left_out(admin):
+    map_on(admin)
+    here = used_at_the_docs_point(admin)
+    assert put_map(admin, here, "area", 4).status_code == 200
+    deploy_another(admin)  # the place in use is mirrored from the file, so spoil a used one
+    assert places(admin)["public_map"]["shown"] == 1
+    con = sqlite3.connect(admin.app.state.state.path)
+    with con:
+        con.execute("UPDATE surveys SET lat = 95 WHERE id = ?", (here,))
+    con.close()
+    state = places(admin)
+    assert (state["public_map"]["shown"], state["public_map"]["left_out"]) == (1, 1)
+    assert survey(state, here)["map"] == {"display": "area", "size": 4, "listed": False}
+
+
+def test_no_place_or_point_is_logged_or_audited_by_the_map(admin, caplog):
+    caplog.set_level(logging.DEBUG)
+    map_on(admin)
+    here = used_at_the_docs_point(admin)
+    assert put_map(admin, here, "area", 4).status_code == 200
+    refused(put_map(admin, here, "area", 2), 422, "validation", "size")
+    for record in caplog.records:
+        if record.name.startswith("tm_control"):
+            assert "45.52" not in record.getMessage() and here not in record.getMessage()
+    for _action, detail in all_audit_rows(admin):
+        assert "45.52" not in (detail or "")
+
+
+# A deploy, a correction, and a deletion keep the sharing: block's list right in the same save
+
+
+def deploy_with(client, survey_id, **body):
+    return client.post(f"/api/v1/surveys/{survey_id}/deploy", json={"headings": [], **body}, headers=ORIGIN)
+
+
+def corrected(client, survey_id, lat, lon):
+    r = client.post(
+        f"/api/v1/surveys/{survey_id}/location", json={"lat": lat, "lon": lon, "reason": "Typo"}, headers=ORIGIN
+    )
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def entry(found):
+    return (found["lat"], found["lon"], found["radius_m"])
+
+
+def test_a_deploy_lists_the_new_place_in_the_same_save(admin):
+    map_on(admin)
+    old = used_at_the_docs_point(admin)
+    assert put_map(admin, old, "area", 4).status_code == 200
+    new = create(admin, "Elsewhere", lat=45.0, lon=-122.0)["id"]
+    r = deploy_with(admin, new, map={"display": "area", "size": 4})
+    assert r.status_code == 200, r.text
+    found = listed(admin)  # before any other request: the file holds it as the deploy saved it
+    assert list(found) == [new, old]  # the place in use first
+    assert (found[new]["mode"], entry(found[new])) == ("area", (45.0025, -122.0025, 341))
+    assert (found[old]["mode"], entry(found[old])) == ("area", (45.5225, -122.6925, 340))
+    assert Places(admin.app.state.state).get(new).shown_as == MapDisplay("area", 4)
+    assert map_audit(admin) == [
+        ("survey.map", f"{old} display=area size=4"), ("survey.map", f"{new} display=area size=4"),
+    ]
+    assert [row[0] for row in audit_rows(admin)].count("survey.deploy") == 2
+
+
+def test_a_deploy_without_a_map_shows_no_place_nobody_chose(admin):
+    map_on(admin)
+    old = used_at_the_docs_point(admin)
+    assert put_map(admin, old, "area", 4).status_code == 200
+    new = create(admin, "Elsewhere", lat=45.0, lon=-122.0)["id"]
+    assert deploy_with(admin, new).status_code == 200
+    assert list(listed(admin)) == [old]
+    assert Places(admin.app.state.state).get(new).shown_as is None
+    assert len(map_audit(admin)) == 1  # the one for the first place's own choice
+
+
+def test_a_place_deployed_again_keeps_its_display(admin):
+    map_on(admin)
+    wide = used_at_the_docs_point(admin)
+    assert put_map(admin, wide, "area", 8).status_code == 200
+    quiet = deploy_another(admin)
+    assert put_map(admin, quiet, "off", 8).status_code == 200
+    deploy_another(admin)  # both are used places now
+    before = len(map_audit(admin))
+    assert deploy_with(admin, quiet).status_code == 200
+    assert Places(admin.app.state.state).get(quiet).shown_as == MapDisplay("off", 8)
+    assert list(listed(admin)) == [wide]
+    assert deploy_with(admin, wide).status_code == 200
+    assert Places(admin.app.state.state).get(wide).shown_as == MapDisplay("area", 8)
+    assert list(listed(admin)) == [wide]  # listed again, as it was, and first now
+    assert len(map_audit(admin)) == before  # neither deploy chose anything
+
+
+def deploy_refusal_cases():
+    return [
+        ("map_off", 409, "map_off", None),
+        ("too_fine", 422, "validation", "map"),
+        ("exact_not_allowed", 422, "validation", "map"),
+        ("no_location", 409, "no_location", None),
+    ]
+
+
+@pytest.mark.parametrize(("case", "status", "code", "field"), deploy_refusal_cases())
+def test_a_deploys_map_is_refused_as_a_places_is(admin, case, status, code, field):
+    here = first_place(admin)
+    if case != "map_off":
+        map_on(admin)  # approximate 4
+    target = create(admin, "Nowhere", lat=None, lon=None)["id"] if case == "no_location" else create(admin)["id"]
+    choice = {
+        "map_off": {"display": "area", "size": 8}, "too_fine": {"display": "area", "size": 2},
+        "exact_not_allowed": {"display": "exact", "size": 4}, "no_location": {"display": "area", "size": 8},
+    }[case]
+    before, text = kept(admin), admin.app.state.config_path.read_text()
+    found = refused(deploy_with(admin, target, map=choice), status, code, field)
+    if case == "map_off":
+        assert found["message"] == "Turn on the public map on the Sharing page first."
+    elif case == "no_location":
+        assert found["message"] == "This place has no location, so there is nothing to show."
+    else:
+        assert found["message"] == "A place can't show more exactly than the server receives."
+    assert places(admin)["in_use"] == here  # the unit hasn't moved
+    assert admin.app.state.config_path.read_text() == text
+    assert kept(admin) == before
+
+
+def test_a_deploy_can_choose_the_street_block(admin):
+    map_on(admin, location="exact", size=None)
+    first_place(admin)
+    planned = create(admin, "Elsewhere", lat=45.0, lon=-122.0)["id"]
+    assert deploy_with(admin, planned, map={"display": "exact", "size": 4}).status_code == 200
+    assert Places(admin.app.state.state).get(planned).shown_as == MapDisplay("exact", 4)
+    assert listed(admin)[planned]["mode"] == "block"
+    assert survey(places(admin), planned)["map"] == {"display": "exact", "size": 4, "listed": True}
+
+
+def test_correcting_a_used_place_moves_its_entry_in_the_same_save(admin):
+    map_on(admin, location="exact", size=None)
+    used = used_at_the_docs_point(admin)
+    assert put_map(admin, used, "area", 1).status_code == 200
+    deploy_another(admin)
+    here = square.area(45.52252, -122.6912, 1)
+    assert entry(listed(admin)[used]) == (here.lat, here.lon, here.radius_m)
+    corrected(admin, used, 45.0, -122.0)
+    moved = square.area(45.0, -122.0, 1)
+    assert moved.lat != here.lat
+    assert entry(listed(admin)[used]) == (moved.lat, moved.lon, moved.radius_m)  # read before any other request
+
+
+def test_correcting_a_used_place_with_the_map_off_writes_no_file(admin):
+    used = used_at_the_docs_point(admin)
+    deploy_another(admin)
+    files, text = backups(admin), admin.app.state.config_path.read_text()
+    corrected(admin, used, 45.0, -122.0)
+    assert backups(admin) == files
+    assert admin.app.state.config_path.read_text() == text
+
+
+def test_correcting_the_place_in_use_moves_its_entry_and_its_area(admin):
+    map_on(admin)
+    here = used_at_the_docs_point(admin)
+    assert put_map(admin, here, "area", 4).status_code == 200
+    corrected(admin, here, 45.0, -122.0)
+    moved = square.area(45.0, -122.0, 4)
+    data = file_data(admin)
+    assert entry(data["sharing"]["public_places"][here]) == (moved.lat, moved.lon, moved.radius_m)
+    assert (data["sharing"]["approximate_location"]["lat"], data["sharing"]["approximate_location"]["lon"]) == (
+        moved.lat, moved.lon
+    )
+
+
+def test_deleting_a_shown_place_takes_it_off_the_list(admin):
+    map_on(admin)
+    old = used_at_the_docs_point(admin)
+    assert put_map(admin, old, "area", 8).status_code == 200
+    deploy_another(admin)
+    assert old in listed(admin)
+    assert admin.delete(f"/api/v1/surveys/{old}", headers=JSON_HEADERS).status_code == 204
+    assert old not in listed(admin)  # in the file as the delete saved it
+    assert all(each["id"] != old for each in places(admin)["surveys"])
+
+
+def test_deleting_a_place_with_the_map_off_writes_no_file(admin):
+    old = used_at_the_docs_point(admin)
+    deploy_another(admin)
+    files, text = backups(admin), admin.app.state.config_path.read_text()
+    assert admin.delete(f"/api/v1/surveys/{old}", headers=JSON_HEADERS).status_code == 204
+    assert backups(admin) == files
+    assert admin.app.state.config_path.read_text() == text
+
+
+# What the public map would be given for one place and one choice (GET /surveys/{id}/map/preview)
+
+DOCS_CENTRES = {
+    1: (45.523125, -122.690625, 85), 2: (45.52375, -122.69125, 170), 4: (45.5225, -122.6925, 340),
+    8: (45.52, -122.69, 680), 32: (45.535, -122.695, 2719),
+}
+
+
+def map_preview(client, survey_id, display, size, **query):
+    return client.get(f"/api/v1/surveys/{survey_id}/map/preview", params={"display": display, "size": size, **query})
+
+
+def preview_places(r) -> dict:
+    assert r.status_code == 200, r.text
+    return r.json()["payload"]["public_map"]["places"]
+
+
+@pytest.mark.parametrize(("display", "size", "expected"), [
+    ("off", 4, None),
+    *[("area", size, ("area", *DOCS_CENTRES[size])) for size in (1, 2, 4, 8, 32)],
+    ("exact", 4, ("block", *DOCS_CENTRES[4])),
+])
+def test_the_map_preview_shows_each_choice(admin, display, size, expected):
+    share(admin, location="exact")
+    here = used_at_the_docs_point(admin)
+    r = map_preview(admin, here, display, size)
+    assert r.status_code == 200, r.text
+    found = r.json()
+    if expected is None:
+        assert found == {"listed": False, "payload": {"public_map": {"places": {}}}}
+        return
+    mode, lat, lon, radius = expected
+    assert found["listed"] is True
+    assert found["payload"] == {"public_map": {"places": {here: {"mode": mode, "lat": lat, "lon": lon, "radius_m": radius}}}}
+
+
+def test_the_map_preview_works_for_a_planned_place_and_while_the_map_is_off(admin):
+    share(admin, location="exact")
+    assert places(admin)["public_map"]["on"] is False
+    planned = create(admin)["id"]
+    assert survey(places(admin), planned)["status"] == "planned"
+    assert preview_places(map_preview(admin, planned, "area", 8)) == {
+        planned: {"mode": "area", "lat": 45.52, "lon": -122.69, "radius_m": 680}
+    }
+    assert Places(admin.app.state.state).get(planned).shown_as is None
+
+
+def test_the_map_preview_judges_by_the_level_it_is_given(admin):
+    share(admin, location="exact")
+    here = used_at_the_docs_point(admin)
+    found = refused(
+        map_preview(admin, here, "area", 2, location="approximate", location_size=4), 422, "validation", "size"
+    )
+    assert found["message"] == "A place can't show more exactly than the server receives."
+    assert preview_places(map_preview(admin, here, "area", 2, location="approximate", location_size=2))[here][
+        "radius_m"
+    ] == 170
+    # whatever is in force: the level given beats the exact one saved above
+    refused(map_preview(admin, here, "exact", 4, location="approximate", location_size=2), 422, "validation", "display")
+    assert preview_places(map_preview(admin, here, "exact", 4))[here]["mode"] == "block"
+    # no location: nothing may be shown but off
+    refused(map_preview(admin, here, "area", 32, location="none"), 422, "validation", "display")
+    assert preview_places(map_preview(admin, here, "off", 8, location="none")) == {}
+    # a location or size outside the lists
+    assert map_preview(admin, here, "area", 8, location="everywhere").status_code == 422
+    assert map_preview(admin, here, "area", 8, location="approximate", location_size=3).status_code == 422
+    assert map_preview(admin, here, "area", 3).status_code == 422
+    assert map_preview(admin, here, "wide", 8).status_code == 422
+
+
+def test_the_map_preview_judges_by_the_maintainers_server_when_no_server_is_set(admin):
+    here = used_at_the_docs_point(admin)  # no upload is set up: no server, no level in force
+    assert preview_places(map_preview(admin, here, "area", 8))[here]["radius_m"] == 680
+    # the installed file's upload is over http, where the gate sends no block
+    assert preview_places(map_preview(admin, here, "exact", 4, location="exact")) == {}
+
+
+def test_the_map_preview_of_a_place_with_no_location_lists_nothing(admin):
+    share(admin, location="exact")
+    nowhere = create(admin, description="Nowhere", lat=None, lon=None)["id"]
+    deploy(admin, nowhere)
+    assert map_preview(admin, nowhere, "area", 8).json() == {
+        "listed": False, "payload": {"public_map": {"places": {}}}
+    }
+
+
+def test_the_map_preview_of_an_unknown_place_is_404(admin):
+    assert map_preview(admin, "00000000-si", "off", 8).status_code == 404
+
+
+def test_the_map_preview_is_for_admins_and_is_not_kept(admin, claimed_client, login, caplog):
+    share(admin, location="exact")
+    here = used_at_the_docs_point(admin)
+    rows_before, files, text = all_audit_rows(admin), backups(admin), admin.app.state.config_path.read_text()
+    with caplog.at_level(logging.DEBUG):
+        r = map_preview(admin, here, "area", 4)
+    assert r.status_code == 200 and r.headers["Cache-Control"] == "no-store"
+    ours = "\n".join(record.getMessage() for record in caplog.records if record.name.startswith("tm_control"))
+    assert "45.52" not in ours and "122.69" not in ours and here not in ours
+    assert all_audit_rows(admin) == rows_before
+    assert (backups(admin), admin.app.state.config_path.read_text()) == (files, text)
+    assert Places(admin.app.state.state).get(here).shown_as is None
+    Users(claimed_client.app.state.state).create(*VIEWER, "viewer")
+    admin.cookies.clear()
+    assert map_preview(admin, here, "area", 4).status_code == 401
+    login(claimed_client, *VIEWER)
+    assert map_preview(claimed_client, here, "area", 4).status_code == 403

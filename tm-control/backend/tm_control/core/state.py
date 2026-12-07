@@ -269,6 +269,18 @@ MIGRATIONS = [
     ALTER TABLE sharing_consents_new RENAME TO sharing_consents;
     DELETE FROM device WHERE key = 'database_precision';
     """,
+    # What a place shows on the public map (map-area PR 2c). map_display is off, area, or exact (NULL for none chosen),
+    # and map_size is the area's width in the square's units: the area shown for `area`, the area the map shows when no
+    # block can be for `exact`, and kept for `off`. A place has both or neither. map_mode, map_block_ref and
+    # map_side were created with the places and nothing ever wrote them, so they go; every row is kept.
+    """
+    ALTER TABLE surveys DROP COLUMN map_mode;
+    ALTER TABLE survey_sensors DROP COLUMN map_block_ref;
+    ALTER TABLE survey_sensors DROP COLUMN map_side;
+    ALTER TABLE surveys ADD COLUMN map_display TEXT CHECK (map_display IN ('off', 'area', 'exact'));
+    ALTER TABLE surveys ADD COLUMN map_size INTEGER
+        CHECK (map_size IN (1, 2, 4, 8, 32) AND (map_size IS NULL) = (map_display IS NULL));
+    """,
 ]
 
 

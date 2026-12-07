@@ -7,7 +7,10 @@
   place in use has mounting values from the last time the unit was there (GET /surveys/{id}/mounting), the card says
   so. A used place or the place in use can have its location, or an ended deployment's heading, corrected in
   CorrectDialog. "Time zone" on a used place or the place in use opens TimeZoneDialog
-  (PUT /surveys/{id}/timezone). "Import places" adds
+  (PUT /surveys/{id}/timezone). While the public map is on (`public_map.on`), the same two also show how they show on
+  it (PlaceDetails) and have "Public map", which opens PlaceMapDialog (PUT /surveys/{id}/map); a saved choice loads
+  the page's state again, and a refusal because the map was turned off since shows its message
+  beside the place and loads the page's state again. "Import places" adds
   planned places from a CSV in ImportPlaces. A planned or used place can be deleted (DELETE /surveys/{id}) after a
   confirmation; the place in use can't. "Exact locations" saves the places' exact locations as a CSV (GET /surveys/export)
   after a confirmation. The download of a database copy that holds them is on the Sharing page (Download your data),
@@ -33,6 +36,7 @@ import { facing } from './heading'
 import ImportPlaces from './ImportPlaces.vue'
 import PlaceDetails, { type Details } from './PlaceDetails.vue'
 import PlaceForm from './PlaceForm.vue'
+import PlaceMapDialog from './PlaceMapDialog.vue'
 import type { PictureOut, WaitingOut } from './pictures'
 import TimeZoneDialog from './TimeZoneDialog.vue'
 import { loadTimeZones } from './timezones'
@@ -296,6 +300,28 @@ function openTimeZone(place: SurveyOut) {
   timeZoneOpen.value = true
 }
 
+// Changing how a place shows on the public map in PlaceMapDialog, for a used place or the place in use while the map is
+// on. `mapping` keeps the place after the dialog closes, as `timeZoning` does. A saved choice loads the places again, as
+// a time zone does: the save's answer has no usage facts, and the other places' starts and the map's counts follow the
+// change. A refusal because the map was turned off since is shown beside the place, which the dialog can't, closed.
+const mapOpen = ref(false)
+const mapping = ref<SurveyOut | null>(null)
+const mapOn = computed(() => state.value?.public_map.on === true)
+
+function openMap(place: SurveyOut) {
+  mapping.value = place
+  mapOpen.value = true
+}
+
+function mapSaved(saved: SurveyOut) {
+  placeErrors[saved.id] = ''
+  void load()
+}
+
+function mapRefused(message: string) {
+  if (mapping.value) placeErrors[mapping.value.id] = message
+}
+
 // Importing places from a CSV in ImportPlaces; `imports` counts the openings, so each one starts over
 const importOpen = ref(false)
 const imports = ref(0)
@@ -427,6 +453,7 @@ onMounted(() => {
                 :pictures-error="pictures[place.id]?.error"
                 :cameras="place.status === 'in_use' ? cameras : []"
                 :waiting="pictures[place.id]?.waiting ?? []"
+                :public-map="state.public_map"
                 @retry="loadDetails(place.id)"
                 @retry-pictures="loadPictures(place.id)"
                 @pictures-changed="picturesChanged(place.id)"
@@ -466,6 +493,15 @@ onMounted(() => {
                   @click="openTimeZone(place)"
                 >
                   Time zone
+                </v-btn>
+                <v-btn
+                  v-if="place.status !== 'planned' && mapOn"
+                  variant="outlined"
+                  color="primary"
+                  size="large"
+                  @click="openMap(place)"
+                >
+                  Public map
                 </v-btn>
                 <v-btn
                   v-if="place.status !== 'in_use'"
@@ -592,6 +628,15 @@ onMounted(() => {
       :clock-time-zone="clockTimeZone"
       @saved="load"
       @stale="load"
+    />
+    <PlaceMapDialog
+      v-if="mapping && state"
+      v-model:open="mapOpen"
+      :place="mapping"
+      :map="state.public_map"
+      @saved="mapSaved"
+      @stale="load"
+      @refused="mapRefused"
     />
     <!-- Scrollable: a long preview scrolls inside the dialog, and the title and buttons stay in view. Persistent: a
          click beside it doesn't hide a request in progress, or the result it ends with. -->

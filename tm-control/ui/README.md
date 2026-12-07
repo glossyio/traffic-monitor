@@ -40,6 +40,9 @@ backend with `TM_CONTROL_FAKE_RADAR=late` (the radar keeps the answer it gave at
 so a save waits and says the radar hasn't confirmed yet), `silent` (no answer at all), or `no_angles` (an answer
 without the two angles). Any other value stops the backend at start.
 
+To see the Sharing and Location pages' public map choices, which the test manifest keeps "Not live yet", start the
+backend with `TM_CONTROL_FAKE_MAP_LIVE=1`. It is ignored outside fake mode.
+
 To try the home button that nginx adds to each app's page, open `http://localhost:5173/home-button-demo.html` while
 `npm run dev` runs. It's a stand-in app page with the button on it; add `?app=nr` (or `dashboard`, `ui`, `feeds`) to
 try another app's spot. Drag it to either side, drop it at an edge to tuck it, and reload to see that it stays where
@@ -1081,6 +1084,27 @@ importing places open dialogs from this page, so they move nothing on it.
   is gone, and the page loads the places, which show whether the deploy happened.
 - When the API refuses a save or a deploy because something changed since the page loaded (409), the dialog shows
   its message and the page loads the places again behind it.
+- While the public map is on, the review has a block set apart, "On the public map", after what is shared: the place's
+  `PlaceMapChoice` with the API's start (`map_start`), disabled while it deploys, as the review's other controls are.
+  Deploy sends its value as `map`; with the map off there is no
+  block and no `map`. A deploy refused as `map_off` (409) or as a choice finer than the server receives (422 on `map`)
+  shows the API's message and says to close the review and open it again.
+- While the public map is on, a used place's and the place in use's panel says how it shows there ("Public map: its
+  street block", "an approximate location, 0.42 mi (680 m) across", or "not shown", which is also what a place nobody
+  chose for reads; a place chosen to show that the list leaves out says "chosen, but not listed" with the reason in a
+  line under it) and has a **Public map** button after Time zone. It opens `PlaceMapDialog.vue`: the control for a place
+  with its choices open, starting at the place's display (No location for a place with none), Save and Cancel. The
+  control is disabled while Save sends it. Save is always on, as in the Time zone dialog; the API writes nothing for a
+  choice the place already has. A listed place changing between an area and its street block is asked first in a
+  ConfirmDialog ("Change how it shows?", "Change it"); a size change, turning a place off, and showing a place the list
+  leaves out ask nothing. Vuetify returns no focus from a dialog opened without an activator, so the dialog puts it back
+  on Save when the question closes. A refusal shows the API's message in the dialog, and any 409, a 422 (a choice finer
+  than the server receives, which means the server's choice changed elsewhere), or a server failure also asks the page
+  to load again, so the open dialog greys what the new limit takes away; a 409 `map_off` closes the dialog, because the
+  map is off, and the page shows the message beside the place (the dialog's `refused` event). A saved choice loads the
+  page's places again, as a time zone does: the save's answer carries no usage facts, and the other places' starts and
+  the map's counts follow the change. No button or line shows for a planned place (its choice is made when it is
+  deployed) or while the map is off.
 - The deploy dialog keeps showing its review while it fades out, rather than emptying first, and each opening starts
   a fresh review. Both dialogs are named by their title for screen readers.
 
@@ -2970,8 +2994,28 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   line under it ("Set the access token first.", "Turn on Share data first.", "Not live yet."). A box that is already
   ticked is never disabled, so a choice can always be withdrawn where it was given: untick it and save. Unticking
   Share data unticks the map and puts the location back at its default. Changing the server does the same for the map
-  and the location (the choices were made for the old server) and asks first, in a dialog, when a location was chosen
-  or the map was on.
+  and the location (the choices were made for the old server) and asks first, in a dialog, when a location was chosen,
+  the map was on, or a place is shown ("Changing the server starts its choices again, and each place's choice for the
+  public map.").
+- **The public map's box and the place in use's choice, in `SharingForm` too.** The box is offered for both servers,
+  an own server's in its own words (it gets approximate locations only, so its control has no exact choice). Once the
+  map is live and the box is ticked, the control for the place in use (`PlaceMapChoice`) opens under it, headed with the
+  place's name, which the form reads from `GET /surveys` once for each place in use (again when `map_place` names another
+  place, keeping only the latest answer), together with the place's widths (a failed read shows the
+  API's message and the control goes on with `download.areas`; a place with no location has no widths, so the control
+  says so and the save sends `off`). The choice starts at `map_place`, or at the device's default after the server was
+  changed, held to what the server receives as the form has it (`limitFor` and `held`, the mirror of the API's rule,
+  because the form's server choice isn't saved yet); a coarser server choice moves it and the form says so, a finer one
+  leaves it. Ticking the box again gives the control a new `:key`, so it starts again. The body's `place_map` names the
+  place (`map_place.survey_id`) and is left out, not null, while the box is unticked, the map isn't live, or no place is
+  in use ("No place is in use, so nothing shows yet."). A 409 `places_change` opens a dialog with a line for each count
+  above zero (`turned_off` is street blocks unless the form's server choice is No location, when every shown place
+  goes and the line says so); its Save sends the same body with `confirm_places: true`, and Cancel leaves the form as
+  it was and sends nothing. Focus returns to the form's Save button when this dialog or the "Change the server?"
+  question closes, because neither has an activator for Vuetify to give it back to; after a save one of them started,
+  it returns once the save ends, unless the save opened the public map question, which keeps it until it closes. A 409
+  `place_changed` shows the API's message and asks the page to read `GET /sharing` again; `map_place` is part of what
+  makes the form start from the state again.
 - **What the server receives.** Under "What this device shares", the exact-location box became a `LocationChoice`
   labelled "Location the server receives": the control the Download your data card uses, because both answer one
   question, what location leaves the device, and every place a location leaves should read the same way. Each use
@@ -3022,7 +3066,14 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   they are for the device's latitude, so they would say roughly how far north it is. Without a width for the server's
   size, an approximate choice of another size than an approximate default says "An approximate location, a smaller
   area than the default" or "..., a larger area than the default" (`exactness` gives the direction), so the two rows
-  never read the same when they differ. The map's row is "Not live yet", "Shown", or "Not shown".
+  never read the same when they differ. The map's row is "Not live yet", "Not shown", "On; no place is shown yet",
+  "1 place shown", or "[n] places shown", with ", [k] not listed" when the list leaves some out (`map_places`, which a
+  viewer's answer holds too, so the row reads the same to everyone; its `shown` counts every place chosen to show, the
+  ones left out among them, so the row's count is `shown` less `left_out`). While the map is live a smaller line under
+  it says "Each place is set on the Location page."; before that there is nothing to set, so it says nothing. While the
+  map is live (`public_map_live`), one sentence under the table, for everyone, says "A copy of your data can be matched
+  to its place on the public map by its counts." (`SharingPage.vue`), because a copy's counts are what links it to a
+  place on the map, whatever location the copy carries; before that there is no map to match a copy to.
 - **The default is a starting value, compared, never followed.** A spot's line, "{choice}, the same as the default",
   shows when its value equals the default. Changing the default changes nothing already saved: a server's choice that
   followed the default live would let a change of the default send the server a finer area with no notice read. So
@@ -3171,6 +3222,40 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   `defaultChoice` moves it; ticked, the control keeps its own value. `noExact` leaves out the exact radio and its notes
   (the default's dialog), a missing `detailsTitle` leaves out the closed panel, and `disabled` turns the box off too.
   Without a default there is no line and no box, and the control reads as before.
+  - **The control for a place on the public map (`modules/location/PlaceMapChoice.vue`).** One control. A place's choice
+    for the public map uses `LocationChoice`, the same control as the server's choice, because it is the same decision:
+    how much of the location leaves the device. Sizes finer than the server receives are greyed with their reason and a
+    link to the Sharing page, never hidden, so the admin sees why. In the Sharing form (`noServerLink`) the reasons have
+    no link: the server's choice is the control just above, and the link would lead to the page it is on. The wrapper
+    holds the place's words, turns the API's `MapChoice` (`display` off, area, or exact) into the control's names and
+    back (`placeMap.ts`), and has the closed panel "What the public map is given", which asks `GET
+    /surveys/{id}/map/preview` for the choice as it stands (and for the Sharing form's unsaved server choice, as
+    `location` and `location_size`) and shows the place's entry, or "Nothing about this place." What a server's choice
+    allows is the API's (`limit` in `GET /surveys`'s `public_map`); `limitFor` and `held` in `placeMap.ts` repeat its
+    rule for a server choice a form hasn't saved, and their spec is the backend's own table of cases; the control holds
+    each pick to the limit with the same `held`, so the rule is written once. A choice is never held below the limit's
+    size, even `off`, which the API refuses.
+  - **The deploy review's block is set apart.** It names the kind in full even while its box is unticked: a choice
+  carried over from the last place can be the street block, and the review is where the admin sees that before it is
+  stored. That is why `LocationChoice` has a scoped slot `line` (slot props `{ different }`), which replaces the "the
+  same as the default" paragraph and shows whether or not the box is ticked, and why the sentence belongs to the
+  wrapper (`lineWords` in `placeMap.ts`), not to the control.
+  - **Nothing about the public map shows on the Location page or in the deploy review while the map isn't live or isn't
+  on.** A pointer to the Sharing page would be the only trace there of a feature that isn't live.
+  - **What `LocationChoice` gained for a place, all optional.** `finest` disables the sizes finer than it (a disabled
+    button, so a click or a key doesn't pick it), and `finestNote` shows under the sizes while any is disabled, each
+    disabled size naming it with `aria-describedby`; `exactNote` replaces the exact choice's own note; the slots
+    `finest-link` and `exact-off-link` follow the two reasons, and `exact` goes under the exact choice while it is on
+    (the size to fall back on when no street block can be shown; none is greyed there, because the exact choice is on
+    offer only where the limit is the street block, whose size is 1). `approximateOff` is `exactOff` for the approximate
+    choice (the radio is greyed unless it is the one on, the reason shows under it and the radio names it, and the slot
+    `approximate-off-link` follows), which the place's control uses when the server receives no location: both choices
+    are greyed with "The server doesn't receive a location." and the link to the Sharing page, and only No location is
+    left. A slot's wrapper is drawn only when the slot is given. A used place is offered the exact choice only while it
+    is shown that way when the control mounts, with a warning in place of the note. The radio stays live after the value
+    moves
+  away, until the parent saves: the API takes the block back until then, so a click to look at another choice gives
+  nothing up, and the dialog's "Change how it shows?" question still stands between the click and the save.
 
 #### What the screenshot review changed
 
