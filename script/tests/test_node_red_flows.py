@@ -23,11 +23,11 @@ from tmsetup_render import REPO, load_role_yaml, render
 sys.path.insert(0, str(REPO / "tm-control" / "backend"))
 
 from tm_control.modules.setup_history import snapshot  # noqa: E402  (needs tm-control/backend on sys.path)
-from tm_control.core import radar_settings  # noqa: E402
 from tm_control.modules.location import mounting  # noqa: E402
 from tm_control.modules.location.coordinates import read_heading  # noqa: E402
 from tm_control.modules.location.zones import read_zone  # noqa: E402
 from tm_control.adapters.nodered import NodeRedError  # noqa: E402
+from tm_control.core import radar_settings  # noqa: E402
 from tm_control.fake import FakeNodeRed  # noqa: E402
 from tm_control.modules.location.config import Deployment  # noqa: E402
 from tm_control.modules.location.places import MapDisplay, Survey  # noqa: E402
@@ -1525,9 +1525,24 @@ RADAR_PATH = f"sensors.radars.{RADAR_NAME}"
 FIXED_RADAR_COMMANDS = ["OJ", "US", "F2", "S2", "K+", "IG", "ON", "OU", "OT", "Oh", "Oc", "@O", "@|300\n", "OM",
                         "M>20\n", "OS", "R>5\n", "O3"]
 ZERO_COSINE = ["^/+0.0\n", "^/-0.0\n"]
-EXTRAS_NOT_A_LIST = (f"{RADAR_PATH}.opt_api_commands_array isn't a JSON list of text", True)
-EXTRAS_HOLD_A_COSINE = (f"{RADAR_PATH}.opt_api_commands_array holds a cosine command (^/), which is never sent from "
+EXTRAS = f"{RADAR_PATH}.opt_api_commands_array"
+EXTRAS_NOT_A_LIST = (f"{EXTRAS} isn't a list of text", True)
+EXTRAS_HOLD_A_COSINE = (f"{EXTRAS} holds a cosine command (^/), which is never sent from "
                         "there. Set cosine_inbound_deg and cosine_outbound_deg, or use the Mounting page.", True)
+EXTRAS_NOT_PRINTABLE = (f"{EXTRAS} holds an entry that isn't 1 to 80 printable characters, which is never sent.", True)
+EXTRAS_HOLD_A_SPEED_MIN = (f"{EXTRAS} holds a slowest-speed command (R>), which is never sent from there. Set "
+                           "speed_min.", True)
+EXTRAS_HOLD_A_MAGNITUDE_MIN = (f"{EXTRAS} holds a signal-threshold command (M>), which is never sent from there. Set "
+                               "magnitude_min.", True)
+EXTRAS_HOLD_A_SPEED_UNIT = (f"{EXTRAS} holds a speed unit command, which is never sent from there. Set speed_unit.",
+                            True)
+EXTRAS_TOO_MANY = (f"{EXTRAS} holds more than 20 commands; the rest are never sent.", True)
+# The list's error for each reason core/radar_settings gives for refusing an entry
+EXTRAS_ERROR = {
+    "empty": EXTRAS_NOT_PRINTABLE, "characters": EXTRAS_NOT_PRINTABLE, "too_long": EXTRAS_NOT_PRINTABLE,
+    "cosine": EXTRAS_HOLD_A_COSINE, "speed_min": EXTRAS_HOLD_A_SPEED_MIN, "magnitude_min": EXTRAS_HOLD_A_MAGNITUDE_MIN,
+    "speed_unit": EXTRAS_HOLD_A_SPEED_UNIT,
+}
 BAD_COSINE = ["20", True, -1, 90, 89.96, [20]]
 
 
@@ -1577,8 +1592,8 @@ def test_cosine_keys(given, expected, errors):
 @needs_node
 def test_the_cosine_commands_come_last():
     radar, logged = radar_setup(radar_config(cosine_inbound_deg=18.9, cosine_outbound_deg=18.6,
-                                             opt_api_commands_array='["OL", "R>3\\n"]'))
-    assert radar["api_commands"] == [*FIXED_RADAR_COMMANDS, "OL", "R>3\n", "^/+18.9\n", "^/-18.6\n"]
+                                             opt_api_commands_array='["OL", "R<60\\n"]'))
+    assert radar["api_commands"] == [*FIXED_RADAR_COMMANDS, "OL", "R<60\n", "^/+18.9\n", "^/-18.6\n"]
     assert logged == []
 
 
@@ -1596,21 +1611,128 @@ def test_a_cosine_command_in_the_extras_is_never_sent():
     """Each entry whose trimmed text starts with ^/ is left out; the radar is sent the keys' angles, and the list gets
     one error by its path."""
     radar, logged = radar_setup(radar_config(
-        cosine_inbound_deg=12.5, opt_api_commands_array='["OL", "^/+20.0\\n", "  ^/-20.0\\n", "R>3\\n"]'))
-    assert radar["api_commands"] == [*FIXED_RADAR_COMMANDS, "OL", "R>3\n", "^/+12.5\n", "^/-0.0\n"]
+        cosine_inbound_deg=12.5, opt_api_commands_array='["OL", "^/+20.0\\n", "  ^/-20.0\\n", "R<60\\n"]'))
+    assert radar["api_commands"] == [*FIXED_RADAR_COMMANDS, "OL", "R<60\n", "^/+12.5\n", "^/-0.0\n"]
     assert logged == [EXTRAS_HOLD_A_COSINE]
 
 
 @needs_node
-def test_the_flows_drop_what_the_control_app_calls_a_cosine_command():
-    """The flows and tm-control migrate read a ^/ command the same way: the extras the flows keep are exactly the
-    strings for which mounting.cosine_command is None (ordinary ASCII whitespace; JS trim and Python strip agree)."""
-    texts = ["OL", "R>3\n", "", " ", "^", "^/", "^/+", "^/+20.0\n", "^/-0.00\n", "  ^/-20.0\n", "\t^/+5", "^/+abc",
-             "^/+95", "^/20", "^/x", "x^/+20", "R^/+5\n", "OL ^/+5", "^ /+5", "/^+5", "^/+12.34\r\n", "\n^/-1"]
-    radar, _ = radar_setup(radar_config(opt_api_commands_array=json.dumps(texts)))
-    kept = radar["api_commands"][len(FIXED_RADAR_COMMANDS):-2]
-    assert kept == [text for text in texts if mounting.cosine_command(text) is None]
-    assert [text for text in texts if text not in kept]  # something was dropped
+def test_extra_commands_as_a_list():
+    """A YAML list of text is read: each entry is sent between the Traffic Monitor's own commands and the angles, a
+    command of three characters or more with a line feed after it."""
+    radar, logged = radar_setup(radar_config(opt_api_commands_array=["OL", "R<60"]))
+    assert radar["api_commands"] == [*FIXED_RADAR_COMMANDS, "OL", "R<60\n", *ZERO_COSINE]
+    assert logged == []
+
+
+@needs_node
+def test_extra_commands_in_the_old_string():
+    """A string that holds a JSON list of text, as older files have, is read the same way."""
+    radar, logged = radar_setup(radar_config(opt_api_commands_array='["OL", "R<60\\n"]'))
+    assert radar["api_commands"] == [*FIXED_RADAR_COMMANDS, "OL", "R<60\n", *ZERO_COSINE]
+    assert logged == []
+
+
+@needs_node
+def test_an_entry_keeps_its_own_ending():
+    radar, logged = radar_setup(radar_config(opt_api_commands_array=["OL\n", "K=2\r"]))
+    assert radar["api_commands"] == [*FIXED_RADAR_COMMANDS, "OL\n", "K=2\r", *ZERO_COSINE]
+    assert logged == []
+
+
+@needs_node
+@pytest.mark.parametrize("entry, error", [
+    ("R>3", EXTRAS_HOLD_A_SPEED_MIN), (" R>3\n", EXTRAS_HOLD_A_SPEED_MIN), ("M>30", EXTRAS_HOLD_A_MAGNITUDE_MIN),
+    ("UK", EXTRAS_HOLD_A_SPEED_UNIT), ("^/+20.0\n", EXTRAS_HOLD_A_COSINE),
+])
+def test_an_owned_command_in_the_extras_is_never_sent(entry, error):
+    """A command one of the radar's keys sets is left out, even listed twice; the entries beside it are sent, and the
+    list gets that kind's error once, by its path."""
+    radar, logged = radar_setup(radar_config(opt_api_commands_array=["OL", entry, "R<60", entry]))
+    assert radar["api_commands"] == [*FIXED_RADAR_COMMANDS, "OL", "R<60\n", *ZERO_COSINE]
+    assert logged == [error]
+
+
+@needs_node
+def test_entries_that_are_not_commands():
+    """A list that holds anything but text is no list: nothing extra is sent. In a list of text, an entry that isn't 1
+    to 80 printable characters is left out, and the list gets one error for all of them."""
+    not_commands = ["", "   ", "x" * 81, "R<60é"]
+    radar, logged = radar_setup(radar_config(opt_api_commands_array=["OL", *not_commands, 5, {"a": 1}]))
+    assert radar["api_commands"] == [*FIXED_RADAR_COMMANDS, *ZERO_COSINE]
+    assert logged == [EXTRAS_NOT_A_LIST]
+    for value in (["OL", *not_commands], json.dumps(["OL", *not_commands])):
+        radar, logged = radar_setup(radar_config(opt_api_commands_array=value))
+        assert radar["api_commands"] == [*FIXED_RADAR_COMMANDS, "OL", *ZERO_COSINE]
+        assert logged == [EXTRAS_NOT_PRINTABLE]
+
+
+@needs_node
+def test_the_twenty_first_command_is_not_sent():
+    """The first 20 entries are read; the rest are neither sent nor checked, and the list gets one error."""
+    entries = [f"K{n}" for n in range(1, 21)] + ["R>3", "K21", "", "K23", "K24"]
+    assert len(entries) == 25 and radar_settings.COMMANDS_MAX == 20
+    radar, logged = radar_setup(radar_config(opt_api_commands_array=entries))
+    assert radar["api_commands"] == [*FIXED_RADAR_COMMANDS, *[radar_settings.sent(entry) for entry in entries[:20]],
+                                     *ZERO_COSINE]
+    assert logged == [EXTRAS_TOO_MANY]
+    radar, logged = radar_setup(radar_config(opt_api_commands_array=entries[:20]))
+    assert len(radar["api_commands"]) == len(FIXED_RADAR_COMMANDS) + 20 + len(ZERO_COSINE)
+    assert logged == []
+
+
+@needs_node
+def test_each_kind_of_error_is_given_once_in_the_tables_order():
+    radar, logged = radar_setup(radar_config(opt_api_commands_array=[
+        "US", "M>1", "R>1", "^/+1", "x" * 81, "", "OL", "UK", "R<60é", "^/-1"] + ["OL"] * 11))
+    assert radar["api_commands"] == [*FIXED_RADAR_COMMANDS, *["OL"] * 11, *ZERO_COSINE]
+    assert logged == [EXTRAS_NOT_PRINTABLE, EXTRAS_HOLD_A_COSINE, EXTRAS_HOLD_A_SPEED_MIN, EXTRAS_HOLD_A_MAGNITUDE_MIN,
+                      EXTRAS_HOLD_A_SPEED_UNIT, EXTRAS_TOO_MANY]
+
+
+# Entries for the flows and core/radar_settings to agree on, each sent alone: a range of commands, every line ending,
+# the lengths about the limit, characters outside printable ASCII, and each reason's own cases and near misses.
+SHARED_EXTRAS = [
+    "OL", "O", "R<60", "R<60\n", "R<60\r\n", "OL\n", "K=2\r", "OL\r\n", " OL", "OL ", "$C=my network", "uC", "r>3",
+    "m>30", "UCC", "x" * radar_settings.COMMAND_MAX, "x" * radar_settings.COMMAND_MAX + "\n",
+    "x" * (radar_settings.COMMAND_MAX + 1), "", " ", "   ", "\n", "\r\n", "\n\n", "R<60é", "R>é", "A\tB", "OL\u00a0",
+    "\U0001f600", "R>3", " R>3\n", "  R>", "M>30", "M>", "UC", "UF", "UK", "UM", "US", " US ", "UK\n",
+    "^/" + "x" * radar_settings.COMMAND_MAX, "^", "^/", "^/+", "^/+20.0\n", "^/-0.00\n", "  ^/-20.0\n", "\t^/+5",
+    "^/+abc", "^/+95", "^/20", "^/x", "x^/+20", "R^/+5\n", "OL ^/+5", "^ /+5", "/^+5", "^/+12.34\r\n", "\n^/-1",
+]
+
+
+@needs_node
+def test_the_flows_send_what_the_control_app_says():
+    """Each entry, alone in a list in either form, is sent as radar_settings.sent gives it, or left out when that is
+    None, with the error for radar_settings' reason; no error holds the entry."""
+    assert set(EXTRAS_ERROR) == set(radar_settings.REASONS)
+    defaults = named(json.loads(FLOWS.read_text()), "init config defaults")
+    values = [value for entry in SHARED_EXTRAS for value in ([entry], json.dumps([entry]))]
+    steps = [(defaults, {"payload": radar_config(opt_api_commands_array=value)}) for value in values]
+    refused = set()
+    for value, step in zip(values, run_functions(steps)["results"]):
+        [entry] = value if isinstance(value, list) else json.loads(value)
+        reason = radar_settings.refusal(radar_settings.split_ending(entry)[0])
+        commands = step["result"]["payload"]["sensors"]["radars"][RADAR_NAME]["api_commands"]
+        errors = [(text, with_msg) for level, text, with_msg in step["logged"] if level == "error"]
+        line = radar_settings.sent(entry)
+        assert commands == [*FIXED_RADAR_COMMANDS, *([] if line is None else [line]), *ZERO_COSINE], repr(value)
+        assert errors == ([] if reason is None else [EXTRAS_ERROR[reason]]), repr(value)
+        if len(entry.strip()) >= 4:
+            assert all(entry.strip() not in text for text, _ in errors), repr(value)
+        refused.add(reason)
+    assert refused == {None, *radar_settings.REASONS}  # every reason, and some entries sent
+
+
+@needs_node
+def test_no_debug_node_on_the_radar_tabs_writes_to_the_journal():
+    """A debug node with console on writes what it is given to Node-RED's log, which can hold a radar's command."""
+    flows = json.loads(FLOWS.read_text())
+    tabs = {tab_id(flows, label) for label in ("capture-radar", "init-config")}
+    debug = [node for node in flows if node["type"] == "debug" and node.get("z") in tabs]
+    assert debug  # the tabs are found
+    assert [node["id"] for node in debug if node.get("console") in (True, "true")] == []
 
 
 @needs_node
@@ -1619,18 +1741,28 @@ def test_the_flows_drop_what_the_control_app_calls_a_cosine_command():
     ('{"a": 1}', [], [EXTRAS_NOT_A_LIST]),
     ('"OL"', [], [EXTRAS_NOT_A_LIST]),
     (5, [], [EXTRAS_NOT_A_LIST]),
-    (["OL"], [], [EXTRAS_NOT_A_LIST]),
+    ("   ", [], [EXTRAS_NOT_A_LIST]),
+    (True, [], [EXTRAS_NOT_A_LIST]),
+    ({"a": "OL"}, [], [EXTRAS_NOT_A_LIST]),
+    (["OL"], ["OL"], []),
     ('["OL", 5]', [], [EXTRAS_NOT_A_LIST]),
     ('["^/+1.0\\n", 5]', [], [EXTRAS_NOT_A_LIST]),
+    (["OL", 5], [], [EXTRAS_NOT_A_LIST]),
+    (["OL", {"a": 1}], [], [EXTRAS_NOT_A_LIST]),
+    (["OL", None], [], [EXTRAS_NOT_A_LIST]),
+    (["OL", ["R<60"]], [], [EXTRAS_NOT_A_LIST]),
+    ('[["OL"]]', [], [EXTRAS_NOT_A_LIST]),
     ("[]", [], []),
+    ([], [], []),
     ("", [], []),
     (None, [], []),
     (MISSING, [], []),
-], ids=["not-json", "json-object", "json-text", "number", "yaml-list", "an-item-not-text", "an-item-not-text-beside-a-cosine", "empty-list",
-        "empty", "null", "missing"])
+], ids=["not-json", "json-object", "json-text", "number", "spaces", "true", "yaml-mapping", "yaml-list",
+        "an-item-not-text", "an-item-not-text-beside-a-cosine", "yaml-number", "yaml-mapping-in-a-list", "yaml-null",
+        "yaml-list-in-a-list", "json-list-in-a-list", "empty-list", "empty-yaml-list", "empty", "null", "missing"])
 def test_extra_commands_that_do_not_parse(value, extras, errors):
-    """A value that isn't a JSON list of text, even one item that isn't text, sends no extra command and is one error
-    for the radar; a blank value, or an empty list, is no extra commands and no error."""
+    """A value that isn't a list of text, in either form, even one item that isn't text, sends no extra command and is
+    one error for the radar; a blank value, or an empty list, is no extra commands and no error."""
     radar, logged = radar_setup(radar_config(opt_api_commands_array=value))
     assert radar["api_commands"] == [*FIXED_RADAR_COMMANDS, *extras, *ZERO_COSINE]
     assert logged == errors
@@ -1699,7 +1831,8 @@ def test_radar_setting_keys(given, unit, speed_min, magnitude_min):
     is in force: the unit's word, and the two numbers as sent (no trailing .0)."""
     radar, logged = radar_setup(radar_config(**given))
     assert radar["api_commands"] == settings_commands(unit[1], magnitude_min[1], speed_min[1])
-    assert (radar["speed_unit"], radar["speed_min"], radar["magnitude_min"]) == (unit[0], speed_min[0], magnitude_min[0])
+    assert (radar["speed_unit"], radar["speed_min"], radar["magnitude_min"]) == (
+        unit[0], speed_min[0], magnitude_min[0])
     assert logged == []
 
 

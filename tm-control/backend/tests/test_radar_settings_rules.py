@@ -85,6 +85,8 @@ def test_owner(text, kind):
     (" ^/+20", "cosine"), ("R>3", "speed_min"), ("M>30", "magnitude_min"),
     ("UC", "speed_unit"), ("UF", "speed_unit"), ("UK", "speed_unit"), ("UM", "speed_unit"), ("US", "speed_unit"),
     ("r>3", None), ("m>30", None), ("uC", None), ("R<60", None), ("OL", None), ("$C=my network", None),
+    # the checks run in REASONS order: characters and length come before what a command sets
+    ("R>é", "characters"), ("^/" + "x" * 80, "too_long"),
 ])
 def test_refusal(text, reason):
     assert rs.refusal(text) == reason
@@ -92,7 +94,7 @@ def test_refusal(text, reason):
 
 @pytest.mark.parametrize("entry, line", [
     ("OL", "OL"), ("R<60", "R<60\n"), ("R<60\n", "R<60\n"), ("OL\n", "OL\n"), ("K=2\r", "K=2\r"), ("O", "O"),
-    ("R>3\n", None), ("", None), ("  ", None), ("^/+5", None),
+    ("R>3\n", None), ("", None), ("  ", None), ("^/+5", None), (" OL", " OL\n"), ("R<60\r\n", "R<60\r\n"),
 ])
 def test_sent(entry, line):
     assert rs.sent(entry) == line
