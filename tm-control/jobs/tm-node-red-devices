@@ -1,0 +1,150 @@
+#!/usr/bin/python3
+"""List the radar ports that exist, for the start of Node-RED's container.
+
+node-red-tm.service runs this as root (`python -EP`), as the last step before each start:
+`tm-node-red-devices --out FILE [--last LAST --wait SECONDS] [PATH ...]`. Of the paths it is given (the radar ports
+the unit names), it lists those that are character devices right then, in the order given and once each, and writes
+FILE as one line: `TM_NODE_RED_DEVICES=`, then a `--device=<path>` word for each, one space between words. With no
+port the line is `TM_NODE_RED_DEVICES=`. The unit reads FILE as an EnvironmentFile= and passes the words to Podman, so
+a radar that is unplugged never keeps Node-RED from starting: Podman stops at a listed device that is missing.
+
+At a boot this can run before a radar's port appears. So it first waits, up to SECONDS, for each port that the last
+start passed and that is missing now: LAST holds the last start's line, and is written again with this start's after
+FILE. It looks every half second and prints `waited <seconds> s for <the ports, one space between>` when it waited. A
+port that doesn't come in time isn't listed, and isn't waited for at the next start. Without LAST, or when it can't
+be read, nothing is waited for.
+
+A path is listed only when it is a plain /dev/ name (letters, digits, dot, underscore, and hyphen in each part, no
+part `.` or `..`), so nothing it is given can add an option or a container path to Podman's arguments.
+
+FILE is written under a temporary name in its own folder, mode 0644, and renamed. A file left under that name by a run
+that was cut off is removed first. It prints `passed: <the paths, one space between>` or `passed: none` and exits 0.
+When it can't write FILE, it prints `could not write <FILE>: <the error's class name>` on stderr, leaves nothing behind,
+writes no LAST, and exits 1; when it can't write LAST, the same sentence names LAST, after the `passed:` line, and it
+exits 1. It never makes a folder (the unit's RuntimeDirectory= makes FILE's, and the installer LAST's) and runs no other
+program.
+
+Standard library only, and no tm_control imports: this runs from the root-owned copy in
+/usr/local/libexec/traffic-monitor/.
+"""
+
+import argparse
+import os
+import re
+import stat
+import sys
+import time
+
+NAME = "TM_NODE_RED_DEVICES"
+PLAIN = re.compile(r"/dev(/[A-Za-z0-9._-]+)+")
+LOOK_EVERY = 0.5
+clock = time.monotonic
+sleep = time.sleep
+
+
+def is_char_device(path: str) -> bool:
+    """Whether `path`, following links, is a character device now; false when it can't be looked at."""
+    try:
+        return stat.S_ISCHR(os.stat(path).st_mode)
+    except OSError:
+        return False
+
+
+def plain(path: str) -> bool:
+    return PLAIN.fullmatch(path) is not None and not {".", ".."} & set(path.split("/"))
+
+
+def devices_named(paths: list[str]) -> list[str]:
+    """The paths that are plain /dev/ names, in the order given, once each, whether or not they exist."""
+    named: list[str] = []
+    for path in paths:
+        if path not in named and plain(path):
+            named.append(path)
+    return named
+
+
+def devices(paths: list[str]) -> list[str]:
+    """The paths that are plain /dev/ names and character devices, in the order given, once each."""
+    return [path for path in devices_named(paths) if is_char_device(path)]
+
+
+def remembered(last: str) -> list[str]:
+    """The paths of the `--device=` words on LAST's line; none when it can't be read or has no such line."""
+    try:
+        with open(last, encoding="utf-8") as file:
+            lines = file.read().splitlines()
+    except (OSError, ValueError):
+        return []
+    for line in lines:
+        if line.startswith(f"{NAME}="):
+            return [word.removeprefix("--device=") for word in line[len(NAME) + 1:].split()
+                    if word.startswith("--device=")]
+    return []
+
+
+def wait_for(paths: list[str], seconds: float) -> float:
+    """Look every LOOK_EVERY seconds until each path is a character device or `seconds` have passed; the time waited."""
+    start = clock()
+    while True:
+        waited = clock() - start
+        if all(is_char_device(path) for path in paths) or waited >= seconds:
+            return waited
+        sleep(min(LOOK_EVERY, seconds - waited))
+
+
+def write(out: str, text: str) -> None:
+    """Write `text` to `out` whole: a temporary file in the same folder, 0644, renamed into place. A file left under the
+    temporary name by a run that was cut off is removed first."""
+    temporary = os.path.join(os.path.dirname(out) or ".", f".{os.path.basename(out)}.{os.getpid()}.tmp")
+    try:
+        os.unlink(temporary)
+    except OSError:
+        pass
+    fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
+    try:
+        try:
+            os.fchmod(fd, 0o644)
+            os.write(fd, text.encode())
+        finally:
+            os.close(fd)
+        os.replace(temporary, out)
+    except OSError:
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
+        raise
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(prog="tm-node-red-devices")
+    parser.add_argument("--out", required=True)
+    parser.add_argument("--last")
+    parser.add_argument("--wait", type=float, default=0.0)
+    parser.add_argument("paths", nargs="*")
+    args = parser.parse_args(argv)
+    if args.last and args.wait > 0:
+        expected = [path for path in devices_named(remembered(args.last)) if path in args.paths]
+        missing = [path for path in expected if not is_char_device(path)]
+        if missing:
+            waited = wait_for(missing, args.wait)
+            print(f"waited {waited:.1f} s for {' '.join(missing)}")
+    listed = devices(args.paths)
+    text = f"{NAME}={' '.join(f'--device={path}' for path in listed)}\n"
+    try:
+        write(args.out, text)
+    except OSError as error:
+        print(f"could not write {args.out}: {type(error).__name__}", file=sys.stderr)
+        return 1
+    print(f"passed: {' '.join(listed) or 'none'}")
+    if args.last:
+        try:
+            write(args.last, text)
+        except OSError as error:
+            print(f"could not write {args.last}: {type(error).__name__}", file=sys.stderr)
+            return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
