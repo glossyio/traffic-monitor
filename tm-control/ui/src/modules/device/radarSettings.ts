@@ -67,8 +67,18 @@ export function placeRefusals(errors: Refusal[]): Refusals {
   return placed
 }
 
-// The refusals of a 422 that names each one (`detail.errors`), or null for any other error
+// The refusals of a 422 that names each one (`detail.errors`), or null for any other error. An element that isn't a
+// refusal (an object with a text `field` and `reason`, and an `index` that is a number or absent) is ignored.
 export function refusalsIn(detail: unknown): Refusal[] | null {
   const errors = (detail as { errors?: unknown } | null)?.errors
-  return Array.isArray(errors) ? (errors as Refusal[]) : null
+  if (!Array.isArray(errors)) return null
+  const usable = errors.filter(
+    (each): each is Refusal =>
+      typeof each === 'object' &&
+      each !== null &&
+      typeof each.field === 'string' &&
+      typeof each.reason === 'string' &&
+      (each.index === undefined || each.index === null || typeof each.index === 'number'),
+  )
+  return usable.length > 0 ? usable : null
 }

@@ -52,6 +52,12 @@ function load(radar: RadarSettings) {
 }
 watch(() => props.radar, load, { immediate: true })
 
+// Check again after a save the radar hasn't confirmed: the line goes, and the section loads the radar again
+function checkAgain() {
+  if (result.value === 'unconfirmed') result.value = null
+  emit('reload')
+}
+
 // Any edit clears what the last save said
 function edited() {
   refusals.value = noRefusals()
@@ -81,7 +87,7 @@ const ids = computed(() => {
 })
 
 const facts = computed(() => radarFacts(props.radar.reported))
-// Ruling: nothing is sent to a radar that is off, so a difference is expected there and isn't shown
+// Nothing is sent to a radar that is off, so a difference is expected there and isn't shown
 const reports = computed(() =>
   props.radar.enabled && props.radar.differs && props.radar.reported
     ? reportsSentence(props.radar.reported, props.units)
@@ -367,7 +373,7 @@ const RESULT = {
         <p v-if="saving" role="status" class="text-body-1">Waiting for the radar to confirm…</p>
         <div v-if="result" data-result class="d-flex flex-wrap align-center ga-3">
           <p role="status" class="text-body-1">{{ RESULT[result] }}</p>
-          <v-btn v-if="result === 'unconfirmed'" variant="text" color="primary" min-height="44" @click="emit('reload')">
+          <v-btn v-if="result === 'unconfirmed'" variant="text" color="primary" min-height="44" @click="checkAgain">
             Check again
           </v-btn>
         </div>

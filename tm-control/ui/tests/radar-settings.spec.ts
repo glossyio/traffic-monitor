@@ -407,6 +407,23 @@ describe('a radar settings form', () => {
       expect(wrapper.text()).toContain(CHANGED)
     })
 
+    it('shows the general failure sentence for a 422 whose errors cannot be read, without throwing', async () => {
+      fakeApi({
+        [`PUT ${PATH}`]: json(422, {
+          error: {
+            code: 'validation',
+            message: 'The settings were refused.',
+            detail: { errors: [null, 5, { field: 3 }] },
+          },
+        }),
+      })
+      const wrapper = mountForm()
+      await type(wrapper, SPEED, '12')
+      await click(wrapper, 'Save')
+      expect(wrapper.find('.v-alert').text()).toContain('The settings were refused.')
+      expect(wrapper.emitted('saved')).toBeUndefined()
+    })
+
     it("shows the API's own message for any other refusal, without a reload", async () => {
       fakeApi({ [`PUT ${PATH}`]: apiError(500, 'error', 'The device answered with an error (HTTP 500).') })
       const wrapper = mountForm()
@@ -535,6 +552,27 @@ describe('the radar settings section', () => {
     expect(gets()).toBe(2)
     expect(wrapper.text()).not.toContain('not the values saved')
     expect(wrapper.text()).not.toContain('Check again')
+  })
+
+  it("drops the unconfirmed line when Check again loads the radar and it now agrees", async () => {
+    let loads = 0
+    fakeApi({
+      [LIST]: () => {
+        loads += 1
+        return json(200, { ...RADAR_SETTINGS, radars: [RADAR_ON] })
+      },
+      [`PUT ${PATH}`]: saved(false),
+    })
+    const wrapper = mountAlone(RadarSettings_, {})
+    await click(wrapper, 'Radar settings')
+    await type(wrapper, SPEED, '13')
+    await click(wrapper, 'Save')
+    expect(wrapper.find('[data-result]').text()).toContain("Saved. The radar hasn't confirmed yet.")
+    expect(loads).toBe(1)
+    await click(wrapper, 'Check again')
+    expect(loads).toBe(2)
+    expect(wrapper.find('[data-result]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain("hasn't confirmed")
   })
 
   it('puts the answer of a save in place of that radar, with no second request', async () => {

@@ -2138,7 +2138,7 @@ Each row opened shows its part under the title, at the page's full width:
 |   In force on the radar: 18.9°   |  correction.in_force
 |   inbound, 18.6° outbound.       |
 |   OPS243-A, firmware 1.2.1.      |  the model line
-+----------------------------------+
+|                                  |
 | This radar's other settings are  |  after the rows, always in view;
 | under Radar settings on the      |  the last words are the link
 | Device page.                     |
