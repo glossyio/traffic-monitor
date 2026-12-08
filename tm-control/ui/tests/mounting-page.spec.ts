@@ -2181,7 +2181,10 @@ describe('the Mounting page', () => {
         const { wrapper } = await open(mounting([CAMERA, AIMED]))
         const text = radar(wrapper).text()
         expect(text).toContain('In force on the radar: 18.9° inbound, 18.6° outbound.')
-        expect(text).toContain('OPS243-A, firmware 1.2.1. Slowest speed reported: 5 mph. Signal threshold: 20.')
+        expect(text).toContain(
+          'OPS243-A, firmware 1.2.1. Its other settings are under Radar settings on the Device page.',
+        )
+        expect(text.endsWith('Radar settings on the Device page.')).toBe(true)
         expect(radar(wrapper).findAll('button').some((b) => b.text().trim() === 'Check again')).toBe(false)
         wrapper.unmount()
 
@@ -2189,8 +2192,32 @@ describe('the Mounting page', () => {
         const half = await open(mounting([CAMERA, { ...AIMED, correction: correction({ in_force: one, differs: null }) }]))
         const said = radar(half.wrapper).text()
         expect(said).toContain("In force on the radar: 18.9° inbound. It didn't report the outbound angle.")
-        expect(said).toContain('OPS243-A. Slowest speed reported: 5 mph.')
+        expect(said).toContain('OPS243-A. Its other settings are under Radar settings on the Device page.')
+        expect(said).not.toContain('Slowest speed reported')
         expect(said).not.toContain('Signal threshold')
+      })
+
+      it('the row links to the Device page\'s radar settings and no longer shows the speed or the threshold', async () => {
+        const { wrapper, router } = await open(mounting([CAMERA, AIMED]))
+        expect(wrapper.text()).not.toContain('Slowest speed reported')
+        expect(wrapper.text()).not.toContain('Signal threshold')
+        const link = radar(wrapper).findAll('a').find((a) => a.text() === 'Radar settings on the Device page')
+        expect(link).toBeDefined()
+        expect(link!.attributes('href')).toBe('/device#radar-settings')
+        await link!.trigger('click')
+        await flushPromises()
+        expect(router.currentRoute.value.path).toBe('/device')
+        expect(router.currentRoute.value.hash).toBe('#radar-settings')
+      })
+
+      it('with no model and no firmware the sentence about the settings still shows', async () => {
+        const bare = { ...IN_FORCE, part_number: null, firmware_version: null }
+        const { wrapper } = await open(mounting([CAMERA, { ...AIMED, correction: correction({ in_force: bare, differs: null }) }]))
+        const text = radar(wrapper).text()
+        expect(text).toContain('Its other settings are under Radar settings on the Device page.')
+        expect(text).not.toContain('null')
+        const link = radar(wrapper).findAll('a').find((a) => a.text() === 'Radar settings on the Device page')
+        expect(link!.attributes('href')).toBe('/device#radar-settings')
       })
 
       it('a radar whose angles differ shows the note', async () => {

@@ -2,20 +2,15 @@
 // radar that reports other values, and where each refusal of a save goes. Nothing here is a rule: the numbers and
 // the codes are the API's, and the sentences for the codes are radarSettingsWords.json's.
 import type { components } from '../../api/schema'
+import { radarFacts as locationFacts } from '../location/radarAim'
 import WORDS from './radarSettingsWords.json'
 
 type RadarInForce = components['schemas']['RadarInForce']
 type RadarUnitChoice = components['schemas']['RadarUnitChoice']
 
-// "OPS243-A, firmware 1.2.1.", as the Mounting page's row says it; with only one of the two, that one
+// The model and firmware line, as the Mounting page's row says it (one formatter, in the location module)
 export function radarFacts(reported: RadarInForce | null): string {
-  if (!reported) return 'No answer from the radar yet.'
-  const part = reported.part_number
-  const firmware = reported.firmware_version
-  if (part && firmware) return `${part}, firmware ${firmware}.`
-  if (part) return `${part}.`
-  if (firmware) return `Firmware ${firmware}.`
-  return ''
+  return reported ? locationFacts(reported) : 'No answer from the radar yet.'
 }
 
 // A unit by its label ("km/h"), or the radar's own word for a unit the API doesn't list
