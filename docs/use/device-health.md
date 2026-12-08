@@ -143,7 +143,12 @@ If the radar answers with other values than the saved ones, the form says "The r
 
     Taking a command out of the list stops it being sent. The radar keeps what the command set until another command changes it. To undo a command, send the command that reverses it, such as `R<0` for `R<60`.
 
-A command is kept as typed in `config.yml` and in every saved copy of it, such as the [copies you save](backup.md#save-the-settings), so don't put a password in one. The diagnostics blank a command of six characters or more. If the page can't read the list in the file, it says so, and saving replaces the list with the one on the page. If the page can't load the settings, it says "Couldn't load the radar settings." and offers **Try again**; the rest of the page keeps working. If the file changes between opening the section and **Save**, because someone else saved or the file was edited by hand, the page says "The settings changed since this page loaded. They have been loaded again." and nothing is written.
+A command is kept as typed in `config.yml` and in every saved copy of it, such as the [copies you save](backup.md#save-the-settings), so don't put a password in one. The diagnostics blank a command of six characters or more.
+
+??? info "When something doesn't go as planned"
+    * If the page can't read the list in the file, it says so, and saving replaces the list with the one on the page.
+    * If the file changes between opening the section and **Save**, because someone else saved or the file was edited by hand, the page says "The settings changed since this page loaded. They have been loaded again." and nothing is written.
+    * If the page can't load the settings, it says "Couldn't load the radar settings." and offers **Try again**; the rest of the page keeps working.
 
 ### Download diagnostics
 
