@@ -1,5 +1,6 @@
-// The help button of one field on the Mounting page: a button at the end of the field's row that shows the field's
-// help in a paragraph under the row, and hides it again. It holds only whether it is open and sends nothing.
+// The help button of one field, on the Mounting page and in the Device page's radar settings: a button at the end of
+// the field's row that shows the field's help in a paragraph under the row, and hides it again. It holds only whether
+// it is open and sends nothing.
 import type { VueWrapper } from '@vue/test-utils'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { h } from 'vue'
