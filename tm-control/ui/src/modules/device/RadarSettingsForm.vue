@@ -59,11 +59,12 @@ function edited() {
   errorText.value = ''
 }
 
-// A box as typed: blank is null; text that isn't a number is `bad` (a comma may be the decimal mark: "12,5")
+// A box as typed: blank is null; text that isn't a number is `bad` (a comma may be the decimal mark: "12,5"). So is a
+// number too large to hold, which reads as Infinity and would go out in JSON as null, the same as blank.
 function read(text: string): { value: number | null; bad: boolean } {
   if (!text.trim()) return { value: null, bad: false }
   const value = decimal(text)
-  return { value, bad: value === null }
+  return value !== null && Number.isFinite(value) ? { value, bad: false } : { value: null, bad: true }
 }
 
 const ids = computed(() => {
@@ -92,8 +93,12 @@ const label = computed(() => unitLabel(props.units, unit.value))
 const speedHint = computed(() => (chosen.value ? `Blank uses ${chosen.value.speed_min_default} ${label.value}.` : ''))
 const readInNewUnit = computed(() => unit.value !== props.radar.speed_unit && read(speedText.value).value !== null)
 
-// A loaded command no longer in the list: removing one doesn't undo what it set
-const commandGone = computed(() => props.radar.extra_commands.some((command) => !commands.value.includes(command)))
+// A loaded command the list now holds fewer times (one of two the same counts): removing one doesn't undo what it set
+const commandGone = computed(() => {
+  const count = (list: string[], command: string) => list.filter((each) => each === command).length
+  const loaded = props.radar.extra_commands
+  return loaded.some((command) => count(commands.value, command) < count(loaded, command))
+})
 
 // Save is off while the form is as loaded. A list the file holds in a shape that can't be read is never as loaded:
 // saving is what puts it right.
@@ -199,7 +204,7 @@ const RESULT = {
     <p v-if="!radar.enabled" class="text-body-1 mt-2">
       This radar is off. Its settings are saved, and sent when it is turned on.
     </p>
-    <v-alert v-if="reports" class="mt-4">
+    <v-alert v-if="reports" variant="tonal" class="mt-4">
       {{ reports }}
       <template #append>
         <v-btn variant="text" min-height="44" @click="emit('reload')">Check again</v-btn>
@@ -291,7 +296,7 @@ const RESULT = {
       <p class="text-body-2 text-secondary mb-3">
         Sent after the Traffic Monitor's own, top to bottom, each time the radar is set up.
       </p>
-      <v-alert v-if="!radar.commands_readable" type="warning" class="mb-3">
+      <v-alert v-if="!radar.commands_readable" variant="tonal" class="mb-3">
         The extra commands in the settings file can't be read. Saving replaces them with the list here.
       </v-alert>
       <!-- A command is kept as typed, spaces and all: the API trims it before it checks and stores it -->
@@ -332,7 +337,7 @@ const RESULT = {
       >
         Add a command
       </v-btn>
-      <v-alert v-if="commands.length" :icon="mdiAlertOutline" class="mt-4">
+      <v-alert v-if="commands.length" variant="tonal" :icon="mdiAlertOutline" class="mt-4">
         A command can change the kind of report the radar sends. The Traffic Monitor may then record no speeds, or wrong
         ones.
       </v-alert>

@@ -197,6 +197,13 @@ describe('a radar settings form', () => {
       expect(wrapper.text()).not.toContain(WARNING)
     })
 
+    it('says removing undoes nothing when one of two same loaded commands is removed', async () => {
+      const wrapper = mountForm({ ...RADAR_ON, extra_commands: ['BZ', 'BZ'] })
+      await removeButton(wrapper, 2).trigger('click')
+      expect(field(wrapper, 'Command 1').element.value).toBe('BZ')
+      expect(wrapper.text()).toContain(REMOVED)
+    })
+
     it('says when the list in the file cannot be read, and starts with no rows', () => {
       const wrapper = mountForm({ ...RADAR_ON, commands_readable: false, extra_commands: [] })
       expect(wrapper.text()).toContain(
@@ -205,6 +212,25 @@ describe('a radar settings form', () => {
       expect(wrapper.findAll('label').some((l) => l.text().trim() === 'Command 1')).toBe(false)
       // Saving is how the list is put right, so Save is on as loaded
       expect(saveButton(wrapper).attributes('disabled')).toBeUndefined()
+    })
+  })
+
+  describe('notes', () => {
+    // A note is a tonal alert with no type, as the Mounting page's are: no colour of a warning or an error
+    function isNote(wrapper: VueWrapper, text: string) {
+      const alert = wrapper.findAll('.v-alert').find((a) => a.text().includes(text))
+      expect(alert, text).toBeTruthy()
+      const classes = [...alert!.element.classList]
+      expect(classes, text).toContain('v-alert--variant-tonal')
+      expect(classes.filter((c) => /^(text|bg)-(warning|error|info|success)$/.test(c)), text).toEqual([])
+    }
+
+    it('shows the unreadable list, the command warning, and what the radar reports as notes', async () => {
+      const unreadable = mountForm({ ...RADAR_ON, commands_readable: false, extra_commands: [] })
+      isNote(unreadable, "The extra commands in the settings file can't be read.")
+      const wrapper = mountForm({ ...differing({ speed_min: 7 }), extra_commands: ['BZ'] })
+      isNote(wrapper, 'A command can change the kind of report the radar sends.')
+      isNote(wrapper, 'The radar reports 7 mph and 20, not the values saved.')
     })
   })
 
@@ -318,6 +344,15 @@ describe('a radar settings form', () => {
       expect(messages(wrapper, THRESHOLD)).toContain('A whole number from 0 to 65535.')
     })
 
+    it('sends nothing for a number too large to hold, which would otherwise be sent as blank', async () => {
+      const api = fakeApi({})
+      const wrapper = mountForm()
+      await type(wrapper, SPEED, '9'.repeat(400))
+      await click(wrapper, 'Save')
+      expect(api.sent).toEqual([])
+      expect(messages(wrapper, SPEED)).toContain('A number from 0 to 10000.')
+    })
+
     it("puts each refusal under its own box or row, and keeps what was typed", async () => {
       fakeApi({
         [`PUT ${PATH}`]: refused([
@@ -398,6 +433,10 @@ describe('a radar settings form', () => {
       )
       expect(mountForm(differing({ speed_unit: 'knots', speed_min: 7 })).text()).toContain(
         'The radar reports 7 knots and 20, not the values saved.',
+      )
+      // The unit is a fact the answer carries, so it is named even with no slowest speed
+      expect(mountForm(differing({ speed_unit: 'mph', speed_min: null })).text()).toContain(
+        'The radar reports mph and 20, not the values saved.',
       )
     })
 
