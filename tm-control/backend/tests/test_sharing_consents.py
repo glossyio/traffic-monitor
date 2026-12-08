@@ -5,8 +5,11 @@ from tm_control.core.state import State
 from tm_control.modules.sharing.consents import (
     CONSENTS,
     DATABASE_LEVEL,
+    FILE,
+    FILE_LEVEL,
     LEGACY_EXACT,
     MAINTAINER,
+    NOTICED,
     OWN_SERVER,
     PRE_CONSENT,
     Consents,
@@ -220,6 +223,15 @@ def test_a_deleted_user_leaves_the_row_with_no_user(consents, state):
 )
 def test_target_key(host, maintainer_host, expected):
     assert target_key(host, maintainer_host) == expected
+
+
+def test_an_own_server_named_file_is_not_the_file_target():
+    assert target_key("file", "tb.example.invalid") == "own:file"
+    assert target_key("file", "tb.example.invalid") != FILE
+
+
+def test_the_file_target_and_its_level():
+    assert (FILE, FILE_LEVEL, NOTICED) == ("file", Level("exact", None), (MAINTAINER, FILE))
 
 
 def test_targets_lists_every_target_with_a_row_in_the_order_first_recorded(consents):
