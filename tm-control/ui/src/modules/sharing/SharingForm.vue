@@ -32,6 +32,16 @@
   is opened and whenever the choice changes while it is open, and shows what the upload would carry of the location
   for the choice on the form, from this device's stored rows. A failed read is shown in the section and the rest of
   the form works. The widths are `state.download.areas`, which only an admin gets.
+  By file ("I send my data by file", `target` `file`) is the third choice of server, offered while the public map is live
+  and also whenever it is in force (so it can be turned off on a device whose map is no longer live), and never in first
+  run. Nothing is uploaded, so `state.enabled` is false by file: the form reads a state as sharing when the upload is
+  on or by file is in force. By file changes what each section shows and adds none: no token section, and Share data
+  is never greyed for a missing token; under the heading "Location", one sentence in place of the control, because
+  each copy carries the location chosen when it is downloaded, and nothing asks GET /sharing/preview; the public map
+  box and the place's control as for Traffic Monitor's server, the street block offered (no server's level holds it,
+  so the limit is the exact one); the notice as for Traffic Monitor's server, with no location to measure, since by
+  file has none to choose. The save sends `target` `file`, no host, https, no port, and the device's default as the location and
+  size, which a by-file save ignores. A change to or from by file is a change of server, and asks as one.
 -->
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
@@ -53,7 +63,7 @@ type SharingState = components['schemas']['SharingState']
 type ConsentOut = components['schemas']['ConsentOut']
 type Notice = components['schemas']['NoticeOut']
 type SentPreview = components['schemas']['SentPreview']
-type Target = 'maintainer' | 'own'
+type Target = 'maintainer' | 'own' | 'file'
 type PlacesState = components['schemas']['PlacesState']
 
 const props = defineProps<{ state: SharingState; firstRun?: boolean }>()
@@ -63,6 +73,12 @@ const NOT_ON: ConsentOut = { granted: false, at: null, notice_version: null }
 // What the server receives when nothing is chosen: the database's own rounding, as an approximate location of size 8.
 // This is the level the notice rule measures against; the device's default is only where the control starts.
 const DATABASE_CHOICE: Choice = { location: 'approximate', size: 8 }
+// Whether a state shares: the upload is on, or by file is in force (with the upload off, since nothing is uploaded)
+const sharing = (state: SharingState) => state.enabled || state.target === 'file'
+// The targets the maintainer's notice applies to
+const noticed = (target: Target) => target !== 'own'
+// What a place's map choice is held to by file: nothing but each copy's own choice, so the street block is offered
+const BY_FILE: Choice = { location: 'exact', size: 1 }
 const kept = (state: SharingState) => state.enabled && state.location.recorded
 // The choice in force for the server, or the database's level when none is (or the upload is off)
 const choiceOf = (state: SharingState): Choice =>
@@ -93,13 +109,13 @@ function startOver(start: Choice) {
 }
 
 function load(state: SharingState) {
-  target.value = state.target === 'own' ? 'own' : 'maintainer' // by file has no choice of its own here yet
+  target.value = state.target === 'own' || state.target === 'file' ? state.target : 'maintainer'
   host.value = state.target === 'own' ? (state.host ?? '') : ''
   protocol.value = state.protocol
   port.value = state.port === null ? '' : String(state.port)
-  shareData.value = state.enabled
+  shareData.value = sharing(state)
   startOver(startOf(state))
-  publicMap.value = state.enabled && state.public_map.granted
+  publicMap.value = sharing(state) && state.public_map.granted
   noticeRead.value = false
 }
 load(props.state)
@@ -143,13 +159,19 @@ const chosenAt = computed(() => {
 })
 watch(serverChanged, (changed) => {
   startOver(changed ? { ...props.state.default } : startOf(props.state))
-  publicMap.value = !changed && props.state.enabled && props.state.public_map.granted
+  publicMap.value = !changed && sharing(props.state) && props.state.public_map.granted
 })
+
+// By file is offered while the public map is live, and whenever it is in force, so it can always be turned off
+const fileOffered = computed(() => !props.firstRun && (props.state.public_map_live || props.state.target === 'file'))
+const byFile = computed(() => target.value === 'file')
 
 // The public map's control is open while the map is live and its box is ticked, which needs Share data
 const mapOpen = computed(() => props.state.public_map_live && shareData.value && publicMap.value)
 // What the server's choice, as the form has it, lets the map show
-const limit = computed(() => limitFor(choice.value, target.value))
+const limit = computed(() => (byFile.value ? limitFor(BY_FILE, 'file') : limitFor(choice.value, target.value)))
+// The server's choice for the place's preview: by file, no location limits the place
+const mapServer = computed(() => (byFile.value ? BY_FILE : choice.value))
 
 // Where the place's choice starts: its own display, or the device's default after the server is changed, held to the
 // limit; a place with no location shows nothing
@@ -238,7 +260,7 @@ const placeAreas = computed(() => {
 })
 
 // Why a box can't be ticked now, or ''. A box that is already ticked stays enabled, so it can always be withdrawn.
-const shareDataReason = computed(() => (props.state.token?.set ? '' : 'Set the access token first.'))
+const shareDataReason = computed(() => (byFile.value || props.state.token?.set ? '' : 'Set the access token first.'))
 const locationReason = computed(() => (shareData.value ? '' : 'Turn on Share data first.'))
 // The exact location goes only over https; an own server may be set up for http
 const exactOff = computed(() =>
@@ -260,21 +282,23 @@ watch(shareData, (on) => {
 // turned on, or a location more exact than the one in force). A save that only keeps or coarsens never needs it. It
 // is offered, though not needed, whenever sharing is on under a notice that has changed, so an admin can read it and
 // have the grants recorded under it.
+// By file has no location of its own to add: each copy chooses one.
 const addsChoice = computed(
   () =>
-    exactness(choice.value) > exactness(inForce.value) || (publicMap.value && !props.state.public_map.granted),
+    (!byFile.value && exactness(choice.value) > exactness(inForce.value)) ||
+    (publicMap.value && !props.state.public_map.granted),
 )
 const noticeNeeded = computed(
   () =>
-    target.value === 'maintainer' &&
+    noticed(target.value) &&
     shareData.value &&
-    (!props.state.enabled ||
+    (!sharing(props.state) ||
       !props.state.share_data.granted ||
-      props.state.target !== 'maintainer' ||
+      props.state.target !== target.value ||
       (!props.state.notice_current && addsChoice.value)),
 )
 const noticeOffered = computed(
-  () => noticeNeeded.value || (target.value === 'maintainer' && shareData.value && !props.state.notice_current),
+  () => noticeNeeded.value || (noticed(target.value) && shareData.value && !props.state.notice_current),
 )
 // A box that goes away comes back unticked: the notice is read again each time it is asked for
 watch(noticeOffered, (offered) => {
@@ -349,6 +373,15 @@ const NO_PLACE = 'Nothing is sent until the place in use has a location.'
 const MAP_TEXT =
   'Each place you choose, as an approximate location or as its street block. You choose them on the Location page.'
 const OWN_MAP_TEXT = 'Each place you choose, as an approximate location. What your server does with it is up to you.'
+const FILE_MAP_TEXT = `${MAP_TEXT} A copy lists them no more exactly than its own location.`
+const SHARE_DATA_TEXT =
+  'Counts, speeds, radar and air-quality readings, and system health. Turning this off stops all uploads.'
+const FILE_SHARE_DATA_TEXT =
+  'The data in each copy you send: counts, speeds, radar and air-quality readings, and system health. Nothing is uploaded.'
+const BY_FILE_TEXT =
+  'Nothing is uploaded, and no access token is needed. You download a copy of your data and send it yourself. Each copy carries the location you choose when you download it.'
+const FILE_LOCATION = 'Each copy carries the location you choose when you download it.'
+const mapText = computed(() => (target.value === 'own' ? OWN_MAP_TEXT : byFile.value ? FILE_MAP_TEXT : MAP_TEXT))
 const NO_PLACE_IN_USE = 'No place is in use, so nothing shows yet. You choose each place when you deploy it.'
 const KINDS =
   "An approximate location shows this place's counts and no street. The exact location names the street, shows the road's details such as its speed limit, and is what a neighbour looking for their street will find."
@@ -397,6 +430,11 @@ async function readSent() {
 // for the choice alone, as Traffic Monitor's server is sent it: the exact choice is off for an own server over http.
 watch([detailsOpen, () => choice.value.location, () => choice.value.size], ([open]) => {
   if (open) void readSent()
+})
+// By file there is no control and nothing is sent: the section closes, so neither the change to by file nor coming
+// back to a server asks what is sent
+watch(byFile, (file) => {
+  if (file) detailsOpen.value = false
 })
 
 // Other places a save would change, which the API answers with 409 `places_change`
@@ -456,14 +494,16 @@ async function save(confirm = false) {
   done.value = false
   const own = target.value === 'own'
   const place = mapOpen.value ? props.state.map_place : null
+  // By file the location is each copy's own: the body's is the device's default, which the API ignores
+  const location = byFile.value ? props.state.default : choice.value
   const body = {
     target: target.value,
     host: own ? host.value.trim() : null,
     protocol: own ? protocol.value : ('https' as const),
     port: own ? portNumber.value : null,
     enabled: shareData.value,
-    location: choice.value.location,
-    size: choice.value.size,
+    location: location.location,
+    size: location.size,
     public_map: shareData.value && publicMap.value,
     notice_version: noticeOffered.value && noticeRead.value ? props.state.notice_version : null,
     confirm_places: confirm,
@@ -516,7 +556,9 @@ if (mapOpen.value) void readPlaces()
       <v-radio-group v-model="target" aria-label="Server" hide-details>
         <v-radio value="maintainer" :label="`Traffic Monitor's server (${state.maintainer_host})`" />
         <v-radio value="own" label="Your own ThingsBoard server" />
+        <v-radio v-if="fileOffered" value="file" label="I send my data by file" />
       </v-radio-group>
+      <p v-if="byFile" class="text-body-1 mt-2">{{ BY_FILE_TEXT }}</p>
       <template v-if="target === 'own'">
         <v-text-field
           v-model="host"
@@ -545,7 +587,7 @@ if (mapOpen.value) void readPlaces()
       </template>
     </section>
 
-    <section id="token" class="mt-10 token">
+    <section v-if="!byFile" id="token" class="mt-10 token">
       <h2 class="text-h6 mb-1">Access token</h2>
       <p class="text-body-2 text-secondary mb-3">{{ tokenLine }}</p>
       <p class="text-body-1 mb-4">
@@ -562,13 +604,18 @@ if (mapOpen.value) void readPlaces()
       <ConsentBox
         v-model="shareData"
         title="Share data"
-        text="Counts, speeds, radar and air-quality readings, and system health. Turning this off stops all uploads."
+        :text="byFile ? FILE_SHARE_DATA_TEXT : SHARE_DATA_TEXT"
         :example="SHARE_DATA_EXAMPLE"
         :disabled="!!shareDataReason && !shareData"
         :disabled-reason="shareDataReason"
         :recorded="state.share_data"
       />
-      <div data-part="server-location" class="mt-6">
+      <!-- By file each copy carries the location chosen when it is downloaded: a sentence stands in for the control -->
+      <div v-if="byFile" data-part="file-location" class="mt-6">
+        <h3 class="text-subtitle-1 font-weight-medium mb-1">Location</h3>
+        <p class="text-body-1 mb-0">{{ FILE_LOCATION }}</p>
+      </div>
+      <div v-else data-part="server-location" class="mt-6">
         <h3 class="text-subtitle-1 font-weight-medium mb-1">Location the server receives</h3>
         <p v-if="locationReason" class="text-body-1 font-weight-medium mb-1">{{ locationReason }}</p>
         <p v-if="notChosen" class="text-body-1 mb-2">{{ NOT_CHOSEN }}</p>
@@ -604,7 +651,7 @@ if (mapOpen.value) void readPlaces()
         v-model="publicMap"
         class="mt-6"
         title="Show this device on the public map"
-        :text="target === 'maintainer' ? MAP_TEXT : OWN_MAP_TEXT"
+        :text="mapText"
         :example="PUBLIC_MAP_EXAMPLE"
         :disabled="!!mapReason && !publicMap"
         :disabled-reason="mapReason"
@@ -624,7 +671,7 @@ if (mapOpen.value) void readPlaces()
             :limit="limit"
             :unit="unit"
             :target="target"
-            :server="choice"
+            :server="mapServer"
             :server-changing="serverChanged"
             no-server-link
             @update:model-value="pickPlace"
@@ -636,7 +683,7 @@ if (mapOpen.value) void readPlaces()
       </div>
     </section>
 
-    <section v-if="target === 'maintainer'" class="mt-10">
+    <section v-if="noticed(target)" class="mt-10">
       <h2 class="text-h6 mb-2">The notice</h2>
       <v-btn
         variant="text"
