@@ -447,12 +447,14 @@ function errors(field: { bad: boolean }, name: string): string[] {
             <v-btn variant="text" min-height="44" :disabled="!canCheck" @click="emit('check')">Check again</v-btn>
           </template>
         </v-alert>
-        <p class="text-body-1 mt-2">
-          <template v-if="facts">{{ facts + ' ' }}</template>Its other settings are under
-          <router-link to="/device#radar-settings" class="text-primary">Radar settings on the Device page</router-link
-          >.
-        </p>
+        <p v-if="facts" class="text-body-1 mt-2">{{ facts }}</p>
       </FoldRow>
     </div>
+
+    <p class="text-body-2 text-secondary mt-6">
+      This radar's other settings are under
+      <router-link to="/device#radar-settings" class="text-primary">Radar settings on the Device page</router-link
+      >.
+    </p>
   </div>
 </template>
