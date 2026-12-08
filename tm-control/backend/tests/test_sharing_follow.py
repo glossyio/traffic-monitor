@@ -15,7 +15,7 @@ from tm_control.modules.location.config import Deployment, NodeRedConfig, PlaceA
 from tm_control.modules.location.places import MapDisplay, Places
 from tm_control.modules.sharing import follow, public_map
 from tm_control.modules.sharing.consents import (
-    DATABASE_LEVEL, MAINTAINER, OWN_SERVER, PRE_CONSENT, Consent, Consents, Level,
+    DATABASE_LEVEL, FILE, MAINTAINER, OWN_SERVER, PRE_CONSENT, Consent, Consents, Level,
 )
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -25,6 +25,7 @@ OFF_NOTE = "the upload was off in config.yml"
 FOUND_NOTE = "the upload was on in config.yml with no choice recorded on the Sharing page"
 CHANGED_NOTE = "the server changed in config.yml"
 NO_BLOCK_NOTE = "config.yml had no sharing block"
+UPLOAD_ON_NOTE = "the upload was turned on in config.yml"
 SURVEY = "3f9a1c2e-si"
 SECOND, TYPED = "5b7d9e1a-si", "7c1e3a5b-si"
 NONE, EXACT = Level("none", None), Level("exact", None)
@@ -108,12 +109,12 @@ def place(unit, survey_id=SURVEY, lat=45.0, lon=-122.0):
     assert config.save()
 
 
-def show(unit, survey_id, display, size, status="in_use", lat=45.0, lon=-122.0):
+def show(unit, survey_id, display, size, status="in_use", lat=45.0, lon=-122.0, target=MAINTAINER):
     """A place in the store (the fixtures' point unless told otherwise) that shows `display` at `size` on the public
-    map for the maintainer's server."""
+    map, chosen for `target` (the maintainer's server unless told otherwise)."""
     places = Places(unit.app_state.state)
     places.create(survey_id, None, lat, lon, [], "ui", status, None)
-    public_map.store(unit.app_state.state, MAINTAINER, {survey_id: MapDisplay(display, size)})
+    public_map.store(unit.app_state.state, target, {survey_id: MapDisplay(display, size)})
 
 
 def save(unit, *names, level=None):
@@ -838,4 +839,126 @@ def test_no_coordinate_in_any_log_line_when_displays_are_cleared(unit, caplog):
     messages = [record.getMessage() for record in caplog.records]
     assert any("map choices cleared" in message for message in messages)
     for text in ("example.invalid", "45.", "122", SURVEY, "own:", "radius", "area"):
+        assert not [message for message in messages if text in message], text
+
+
+# Sharing by file: the record's third target, in force while the upload is off. It lives only in state.sqlite.
+
+NOTHING_SHARED = SharingBlock(target="maintainer", host=HOST, location="approximate", rounded_rows=True)
+
+
+def by_file(unit):
+    """By file in force, with the map on and the place in use shown as its street block, chosen for by file."""
+    grant(unit, "share_data", "public_map", target=FILE)
+    show(unit, SURVEY, "exact", 4, target=FILE)
+
+
+def test_by_file_stays_while_the_upload_is_off(unit):
+    by_file(unit)
+    count = len(rows(unit))
+    before = unit.path.read_bytes()
+    for _ in range(2):
+        assert follow.run(unit.app_state) is False
+        assert len(rows(unit)) == count
+        assert Places(unit.app_state.state).get(SURVEY).shown_as == MapDisplay("exact", 4)
+        assert public_map.chosen_for(unit.app_state.state) == FILE
+    assert unit.consents.granted(FILE, "share_data") and unit.consents.granted(FILE, "public_map")
+    assert unit.path.read_bytes() == before and unit.writes == []
+
+
+def test_by_file_lists_no_place_in_the_block(unit):
+    by_file(unit)
+    assert follow.run(unit.app_state) is False
+    assert block(unit) is None  # a file with no block still has none
+
+    place(unit)
+    config = NodeRedConfig(unit.path)
+    config.set_sharing(SharingBlock(
+        target="maintainer", host=HOST, location="exact", rounded_rows=True,
+        approximate_location=PlaceArea(survey_id=SURVEY, lat=45.0, lon=-122.0, radius_m=682), public_map=True,
+        public_places={SURVEY: PublicPlace(mode="block", lat=45.0, lon=-122.0, radius_m=341)}, notice_version=NOTICE,
+    ))
+    assert config.save()
+    assert follow.run(unit.app_state) is True
+    assert block(unit) == NOTHING_SHARED  # no map, no place, no area, no notice
+    assert unit.consents.granted(FILE, "share_data") and unit.consents.granted(FILE, "public_map")
+    assert Places(unit.app_state.state).get(SURVEY).shown_as == MapDisplay("exact", 4)
+    assert follow.run(unit.app_state) is False
+
+
+def test_turning_the_upload_on_by_hand_ends_by_file(unit):
+    by_file(unit)
+    follow.run(unit.app_state)
+    count = len(rows(unit))
+
+    turn_on(unit)
+    assert follow.run(unit.app_state) is True
+    added = rows(unit)[count:]
+    assert (MAINTAINER, "share_data", 1, PRE_CONSENT, None, FOUND_NOTE) in added
+    assert sorted(row for row in added if row[0] == FILE) == [
+        (FILE, name, 0, NOTICE, None, UPLOAD_ON_NOTE) for name in ("public_map", "share_data")
+    ]
+    assert not unit.consents.granted(FILE, "share_data") and not unit.consents.granted(FILE, "public_map")
+    assert Places(unit.app_state.state).get(SURVEY).shown_as is None
+    assert public_map.chosen_for(unit.app_state.state) is None
+    assert unit.consents.review_needed()
+    assert block(unit).target == "maintainer" and block(unit).public_places == {}
+    assert follow.run(unit.app_state) is False
+
+
+def test_by_file_survives_a_reset_file(unit):
+    by_file(unit)
+    unit.path.write_text(unit.path.read_text() + HAND_BLOCK)
+    follow.run(unit.app_state)
+    assert block(unit) == NOTHING_SHARED
+    count = len(rows(unit))
+    writes = len(unit.writes)
+
+    reset(unit)  # as tmsetup.sh -f leaves it: the upload off, no sharing: block
+    before = unit.path.read_bytes()
+    assert follow.run(unit.app_state) is False
+    assert len(rows(unit)) == count
+    assert unit.path.read_bytes() == before and len(unit.writes) == writes
+    assert unit.consents.granted(FILE, "share_data") and unit.consents.granted(FILE, "public_map")
+    assert public_map.chosen_for(unit.app_state.state) == FILE
+
+
+def test_a_hand_edit_cannot_grant_by_file(unit):
+    unit.path.write_text(
+        unit.path.read_text()
+        + "\nsharing:\n    target: file\n    host: tb.example.invalid\n    location: exact\n    rounded_rows: true\n"
+        "    public_map: true\n    notice_version: '2026-11'\n"
+    )
+    assert follow.run(unit.app_state) is True
+    assert [row for row in rows(unit) if row[0] == FILE] == []
+    assert not unit.consents.granted(FILE, "share_data")
+    assert block(unit) == NOTHING_SHARED
+    assert follow.run(unit.app_state) is False
+
+
+def test_another_servers_rows_are_still_withdrawn_by_file(unit):
+    grant(unit, "share_data", target="own:" + OTHER, version=OWN_SERVER)
+    by_file(unit)
+    assert follow.run(unit.app_state) is False
+    own = unit.consents.latest("own:" + OTHER)
+    assert not own["share_data"].granted and own["share_data"].note == CHANGED_NOTE
+    assert unit.consents.granted(FILE, "share_data") and unit.consents.granted(FILE, "public_map")
+    assert public_map.chosen_for(unit.app_state.state) == FILE
+
+
+def test_no_host_note_or_notice_in_any_log_line_by_file(unit, caplog):
+    caplog.set_level(logging.DEBUG)
+    grant(unit, "share_data", target="own:" + OTHER, version=OWN_SERVER)
+    by_file(unit)
+    follow.run(unit.app_state)  # another server's rows withdrawn, by file kept
+    turn_on(unit)
+    follow.run(unit.app_state)  # by file ended, the displays cleared
+
+    messages = [record.getMessage() for record in caplog.records]
+    assert any("sharing by file ended" in message for message in messages)  # it does log, by counts
+    texts = (
+        "example.invalid", NOTICE, PRE_CONSENT, OWN_SERVER, UPLOAD_ON_NOTE, CHANGED_NOTE, FOUND_NOTE, "own:", "45.",
+        "122", SURVEY,
+    )
+    for text in texts:
         assert not [message for message in messages if text in message], text
