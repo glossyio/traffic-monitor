@@ -101,7 +101,7 @@ from tm_control.modules.sharing import default as sharing_default
 from tm_control.modules.sharing import follow, in_force
 from tm_control.modules.sharing import public_map
 from tm_control.modules.sharing.consents import (
-    DATABASE_LEVEL, MAINTAINER, Consents, Level, normalize_host, target_key,
+    DATABASE_LEVEL, FILE, MAINTAINER, Consents, Level, normalize_host, target_key,
 )
 from tm_control.modules.time.router import _clock, _timezones
 
@@ -162,7 +162,7 @@ class MapState(BaseModel):
 
     live: bool
     on: bool
-    target: Literal["maintainer", "own"] | None
+    target: Literal["maintainer", "own", "file"] | None
     limit: MapLimit
     shown: int
     left_out: int
@@ -205,8 +205,8 @@ class MapSources(BaseModel):
 class SharingSummary(BaseModel):
     """What the upload sends of the location, read as the gate reads config.yml (NodeRedConfig.sharing)."""
 
-    kind: Literal["none", "no_location", "approximate", "exact"]
-    target: Literal["maintainer", "own"] | None  # whose server the upload goes to; None without a host
+    kind: Literal["none", "no_location", "approximate", "exact", "file"]
+    target: Literal["maintainer", "own", "file"] | None  # whose server, or "file"; None without a host
     size: Size | None  # the approximate area's size in force (8 with none chosen); None for any other kind
 
 
@@ -519,13 +519,22 @@ class _MapView:
         return MapState(
             live=self.live,
             on=self.on,
-            target=None if self.target is None else ("maintainer" if self.target == MAINTAINER else "own"),
+            target=_target_kind(self.target),
             limit=(
                 MapLimit(display="off", size=None) if most is None else MapLimit(display=most.display, size=most.size)
             ),
             shown=self.listing.shown,
             left_out=self.listing.left_out,
         )
+
+
+def _target_kind(target: str | None) -> Literal["maintainer", "own", "file"] | None:
+    """A consent row's target key as the API says it: never an operator's host."""
+    if target is None:
+        return None
+    if target == MAINTAINER:
+        return "maintainer"
+    return "file" if target == FILE else "own"
 
 
 def _map_context(app_state, config: NodeRedConfig | None) -> tuple[str | None, Level | None, bool]:
@@ -684,16 +693,17 @@ def _region(app_state, zone: str | None) -> LatLon | None:
 
 def _sharing_summary(app_state, config: NodeRedConfig) -> SharingSummary:
     """What the upload sends of the location, and for whose server; the size comes from the record (the block holds
-    the area, not its size)."""
+    the area, not its size). By file, while it is in force, the upload is off and nothing is sent: the kind is "file"."""
+    found = in_force.read(Consents(app_state.state), config.upload(), app_state.manifest.sharing.maintainer_host)
+    if found.target == FILE:
+        return SharingSummary(kind="file", target="file", size=None)
     kind = config.sharing()
     target = target_key(normalize_host(config.upload().host), app_state.manifest.sharing.maintainer_host)
     size = None
     if kind == "approximate":
         level = Consents(app_state.state).level(target) if target is not None else None
         size = level.size if level is not None and level.location == "approximate" else DATABASE_LEVEL.size
-    return SharingSummary(
-        kind=kind, target=None if target is None else ("maintainer" if target == MAINTAINER else "own"), size=size
-    )
+    return SharingSummary(kind=kind, target=_target_kind(target), size=size)
 
 
 def _state(request: Request, admin: User) -> PlacesState:
@@ -1200,7 +1210,7 @@ def preview_place_map(
         level = Level(location, location_size if location == "approximate" else None)
     chosen = MapDisplay(display, size)
     require_map_allowed(chosen, level, target)
-    https = config is None or config.upload().protocol == "https"
+    https = config is None or config.upload().protocol == "https" or target == FILE  # nothing is sent by file
     response.headers["Cache-Control"] = "no-store"
     return public_map.preview(place, chosen, level, target, https)
 

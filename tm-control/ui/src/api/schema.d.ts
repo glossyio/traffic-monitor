@@ -2767,7 +2767,7 @@ export interface components {
             /** On */
             on: boolean;
             /** Target */
-            target: ("maintainer" | "own") | null;
+            target: ("maintainer" | "own" | "file") | null;
             limit: components["schemas"]["MapLimit"];
             /** Shown */
             shown: number;
@@ -3669,9 +3669,9 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "none" | "no_location" | "approximate" | "exact";
+            kind: "none" | "no_location" | "approximate" | "exact" | "file";
             /** Target */
-            target: ("maintainer" | "own") | null;
+            target: ("maintainer" | "own" | "file") | null;
             /** Size */
             size: (1 | 2 | 4 | 8 | 32) | null;
         };

@@ -52,7 +52,7 @@ def test_the_sharing_body_asks_for_a_location_and_not_the_old_exact_box(settings
     assert "areas" in schemas["SurveyOut"]["properties"]
     assert schemas["SurveyOut"]["properties"]["areas"]["items"]["$ref"].endswith("/AreaSize")
     summary = schemas["SharingSummary"]
-    assert summary["properties"]["kind"]["enum"] == ["none", "no_location", "approximate", "exact"]
+    assert summary["properties"]["kind"]["enum"] == ["none", "no_location", "approximate", "exact", "file"]
 
 
 def test_the_copy_is_asked_of_the_sharing_page_only(settings):

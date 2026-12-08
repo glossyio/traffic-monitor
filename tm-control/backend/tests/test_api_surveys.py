@@ -2719,3 +2719,88 @@ def test_the_map_preview_is_for_admins_and_is_not_kept(admin, claimed_client, lo
     assert map_preview(admin, here, "area", 4).status_code == 401
     login(claimed_client, *VIEWER)
     assert map_preview(claimed_client, here, "area", 4).status_code == 403
+
+
+# Sharing by file: nothing is uploaded, and the places still choose what the public map shows
+
+def by_file(client, **changes):
+    """Save the Sharing page by file (the map live first): Share data and, unless `changes` say otherwise, the map."""
+    map_live(client)
+    choice = {
+        "target": "file", "enabled": True, "location": "approximate", "size": 8, "public_map": True,
+        "notice_version": client.app.state.notice.version, **changes,
+    }
+    r = client.put("/api/v1/sharing", json=choice, headers=ORIGIN)
+    assert r.status_code == 200, r.text
+
+
+def test_the_places_say_by_file(admin):
+    by_file(admin)
+    state = places(admin)
+    assert state["sharing"] == {"kind": "file", "target": "file", "size": None}
+    assert state["public_map"]["target"] == "file"
+    assert state["public_map"]["on"] is True
+    assert state["public_map"]["limit"] == {"display": "exact", "size": 1}
+    by_file(admin, public_map=False)
+    state = places(admin)
+    assert state["sharing"] == {"kind": "file", "target": "file", "size": None}
+    assert (state["public_map"]["target"], state["public_map"]["on"]) == ("file", False)
+
+
+def test_the_places_say_the_server_again_once_by_file_is_withdrawn(admin):
+    by_file(admin)
+    by_file(admin, enabled=False, public_map=False)  # Share data off: not sharing, and the page shows Traffic Monitor's server
+    state = places(admin)
+    assert state["sharing"] == {"kind": "none", "target": "maintainer", "size": None}
+    assert state["public_map"]["target"] == "maintainer"
+
+
+def test_a_deploy_by_file_stores_the_street_block(admin):
+    by_file(admin)
+    old = used_at_the_docs_point(admin)
+    new = create(admin, "Elsewhere", lat=45.0, lon=-122.0)["id"]
+    assert deploy_with(admin, new, map={"display": "exact", "size": 4}).status_code == 200
+    assert Places(admin.app.state.state).get(new).shown_as == MapDisplay("exact", 4)
+    assert Places(admin.app.state.state).get(old).shown_as is None
+
+
+def test_a_deploy_by_file_writes_no_place_into_the_block(admin):
+    by_file(admin)
+    old = used_at_the_docs_point(admin)
+    new = create(admin, "Elsewhere", lat=45.0, lon=-122.0)["id"]
+    assert deploy_with(admin, new, map={"display": "exact", "size": 4}).status_code == 200
+    assert put_map(admin, old, "area", 8).status_code == 200  # a used place now
+    assert Places(admin.app.state.state).get(old).shown_as == MapDisplay("area", 8)
+    data = file_data(admin)
+    assert data["thingsboard"]["enabled"] is False
+    assert listed(admin) == {}
+    assert (data["sharing"].get("public_places") or {}) == {}
+
+
+def test_the_place_preview_by_file_answers_as_over_https(admin):
+    by_file(admin)
+    here = used_at_the_docs_point(admin)
+    path = admin.app.state.config_path
+    yaml = YAML()
+    data = yaml.load(path.read_text())
+    data["thingsboard"]["protocol"] = "http"
+    with path.open("w") as handle:
+        yaml.dump(data, handle)
+    assert file_data(admin)["thingsboard"]["protocol"] == "http"
+    found = map_preview(admin, here, "exact", 4).json()
+    assert found["listed"] is True
+    assert found["payload"]["public_map"]["places"][here]["mode"] == "block"
+
+
+def test_the_map_is_off_by_file_without_its_grant(admin):
+    by_file(admin, public_map=False)
+    here = used_at_the_docs_point(admin)
+    refused(put_map(admin, here, "area", 8), 409, "map_off")
+    assert Places(admin.app.state.state).get(here).shown_as is None
+
+
+def test_a_server_save_after_by_file_is_not_read_as_by_file(admin):
+    by_file(admin)
+    share(admin, location="approximate", size=4)
+    state = places(admin)
+    assert state["sharing"]["target"] == "maintainer" and state["public_map"]["target"] == "maintainer"

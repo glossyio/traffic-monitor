@@ -6390,7 +6390,8 @@
                 "type": "string",
                 "enum": [
                   "maintainer",
-                  "own"
+                  "own",
+                  "file"
                 ]
               },
               {
@@ -9650,7 +9651,8 @@
               "none",
               "no_location",
               "approximate",
-              "exact"
+              "exact",
+              "file"
             ],
             "title": "Kind"
           },
@@ -9660,7 +9662,8 @@
                 "type": "string",
                 "enum": [
                   "maintainer",
-                  "own"
+                  "own",
+                  "file"
                 ]
               },
               {

@@ -590,6 +590,19 @@ export const MAP_ON: PlacesState = {
   clock_timezone: null,
 }
 
+// GET /surveys while sharing by file is in force and the map is on (SHARING_BY_FILE's): MAP_ON's places, the place in
+// use shown as its street block, which by file a place may take, and no server's level to hold the list to.
+export const MAP_BY_FILE: PlacesState = {
+  ...MAP_ON,
+  sharing: { kind: 'file', target: 'file', size: null },
+  surveys: MAP_ON.surveys.map((place) =>
+    place.id === MAP_IN_USE_ID
+      ? { ...place, map: { display: 'exact', size: 4, listed: true }, map_start: { display: 'exact', size: 4, source: 'own' } }
+      : place,
+  ),
+  public_map: { ...MAP_ON.public_map, target: 'file', limit: { display: 'exact', size: 1 } },
+}
+
 // What GET /surveys/{id}/map/preview answers: the place's entry on the list (an area, or a street block's shape), or an
 // empty list when the place isn't listed. The point is the fixtures' 45.0, -122.0; a radius is half a width of
 // DOWNLOAD_FACTS.

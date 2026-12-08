@@ -63,6 +63,7 @@ const SHARING_WORDS = {
   no_location: 'Data, with no location',
   approximate: 'Data, with an approximate location',
   exact: 'Data and the exact location',
+  file: 'By file',
 }
 
 const state = ref<PlacesState | null>(null)
