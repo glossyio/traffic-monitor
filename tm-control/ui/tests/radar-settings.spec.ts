@@ -3,6 +3,7 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { components } from '../src/api/schema'
+import RadarSettings_ from '../src/modules/device/RadarSettings.vue'
 import RadarSettingsForm from '../src/modules/device/RadarSettingsForm.vue'
 import { RADAR_OFF, RADAR_ON, RADAR_SETTINGS, apiError, fakeApi, json } from './fake-api'
 import { button, click, field, mountAlone, typeInto } from './mount'
@@ -504,5 +505,45 @@ describe('a radar settings form', () => {
       for (const name of ['Save', 'Add a command', 'Remove', 'Check again']) expect(texts).toContain(name)
       for (const b of buttons) expect(b.attributes('style'), b.text()).toContain('44px')
     })
+  })
+})
+
+// The section that holds one form per radar: what it does with a form's `saved` and `reload`
+describe('the radar settings section', () => {
+  beforeEach(() => document.body.replaceChildren())
+
+  const LIST = 'GET /api/v1/radars/settings'
+
+  async function openSection(answer: () => Response) {
+    const api = fakeApi({ [LIST]: answer, [`PUT ${PATH}`]: saved(true) })
+    const wrapper = mountAlone(RadarSettings_, {})
+    await click(wrapper, 'Radar settings')
+    const gets = () => api.sent.filter((r) => r.method === 'GET' && r.path === '/api/v1/radars/settings').length
+    return { wrapper, gets }
+  }
+
+  it("loads the section again when a form asks for it", async () => {
+    let loads = 0
+    const { wrapper, gets } = await openSection(() => {
+      loads += 1
+      // the second answer has the radar answering as saved, so "Check again" goes away
+      return json(200, { ...RADAR_SETTINGS, radars: [loads === 1 ? differing({ speed_min: 7 }) : RADAR_ON] })
+    })
+    expect(gets()).toBe(1)
+    expect(wrapper.text()).toContain('The radar reports 7 mph and 20, not the values saved.')
+    await click(wrapper, 'Check again')
+    expect(gets()).toBe(2)
+    expect(wrapper.text()).not.toContain('not the values saved')
+    expect(wrapper.text()).not.toContain('Check again')
+  })
+
+  it('puts the answer of a save in place of that radar, with no second request', async () => {
+    const { wrapper, gets } = await openSection(() => json(200, { ...RADAR_SETTINGS, radars: [RADAR_ON] }))
+    await type(wrapper, SPEED, '13') // the answer says 12, which is what the form must then show
+    await click(wrapper, 'Save')
+    expect(gets()).toBe(1)
+    expect(wrapper.text()).toContain('Saved. The radar confirmed.')
+    expect(field(wrapper, SPEED).element.value).toBe('12')
+    expect(wrapper.findAll('h3').map((h) => h.text().trim())).toEqual([RADAR_ON.name])
   })
 })
