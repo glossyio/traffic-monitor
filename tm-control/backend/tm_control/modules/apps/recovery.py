@@ -32,6 +32,8 @@ STUCK_FOR = 120  # seconds a camera is stuck on every reading before Frigate is 
 RESTARTS_MAX = 3  # restarts in any WINDOW
 WINDOW = 86400
 NOTE_FOR = 86400  # how long the Cameras check says a restart happened
+SETTLE = 60  # seconds after a restart before a stuck camera means the restart didn't help: the restart doesn't
+             # wait, so a report can still see the Frigate that is stopping
 
 WATCHING, WAITING, SPENT = "watching", "waiting", "spent"
 

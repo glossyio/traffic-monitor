@@ -18,6 +18,7 @@ from tm_control.modules import MODULES
 from tm_control.modules.apps import checks as apps_checks
 from tm_control.modules.apps import probes
 from tm_control.modules.apps.checks import DIAGNOSTICS, newest_migration
+from tm_control.modules.apps.recovery import SPENT, WAITING, WATCHING, Summary
 from tm_control.modules.services import units
 
 from frigate_log import (
@@ -265,6 +266,62 @@ def test_the_camera_streams_row_is_unchanged_while_a_camera_is_stuck(apps):
 def test_the_cameras_check_asks_go2rtc_once_per_report(apps):
     apps_group(apps)
     assert apps.asked(GO2RTC_STREAMS) == 1
+
+
+def cameras_check(apps, feed, stuck=False):
+    if stuck:
+        apps.edit_json(GO2RTC_STREAMS, lambda streams: streams["picam_h265_detect"].update(consumers=None))
+    group = run_group(apps_checks.GROUP, apps.context(feed=feed))
+    return {check.id: check for check in group.checks}["apps.frigate.cameras"]
+
+
+def test_a_stuck_camera_says_the_device_will_restart_frigate(apps):
+    check = cameras_check(apps, Summary(WATCHING, None), stuck=True)
+    assert check.detail == f"{STUCK_SENTENCE} If this lasts 2 minutes, the device restarts Frigate by itself."
+    assert check.fix == Fix(kind="restart", text="Restart Frigate", unit="frigate.service")
+
+
+def test_a_stuck_camera_after_a_restart_says_it_did_not_help(apps):
+    check = cameras_check(apps, Summary(WAITING, 600.0), stuck=True)
+    assert check.detail == (f"{STUCK_SENTENCE} The device restarted Frigate 10 minutes ago and that didn't help, so "
+                            "it won't restart it again by itself. Download the diagnostics on the Device page.")
+    assert check.status == "error" and check.fix == DIAGNOSTICS
+
+
+@pytest.mark.parametrize("ago", [0.0, 20.0, 59.9])
+def test_a_stuck_camera_just_after_a_restart_says_it_should_clear(apps, ago):
+    """restart_unit doesn't wait, so a report can still see the old Frigate: no "didn't help" and no second button."""
+    check = cameras_check(apps, Summary(WAITING, ago), stuck=True)
+    assert check.detail == (f"{STUCK_SENTENCE} The device just restarted Frigate, so this should clear within a "
+                            "minute.")
+    assert check.status == "error" and check.fix is None
+
+
+def test_a_stuck_camera_a_minute_after_a_restart_says_it_did_not_help(apps):
+    check = cameras_check(apps, Summary(WAITING, 60.0), stuck=True)
+    assert check.detail == (f"{STUCK_SENTENCE} The device restarted Frigate 1 minute ago and that didn't help, so "
+                            "it won't restart it again by itself. Download the diagnostics on the Device page.")
+    assert check.status == "error" and check.fix == DIAGNOSTICS
+
+
+def test_a_stuck_camera_after_three_restarts_says_the_device_stopped_trying(apps):
+    check = cameras_check(apps, Summary(SPENT, 3600.0), stuck=True)
+    assert check.detail == (f"{STUCK_SENTENCE} The device has restarted Frigate 3 times in the last 24 hours, so it "
+                            "won't again by itself. Download the diagnostics on the Device page.")
+    assert check.status == "error" and check.fix == DIAGNOSTICS
+
+
+def test_the_cameras_row_says_the_device_restarted_frigate(apps):
+    check = cameras_check(apps, Summary(WATCHING, 10800.0))
+    assert check.status == "ok" and check.detail == (
+        "Frigate gets frames from picam_h265. The device restarted Frigate 3 hours ago, because it had stopped "
+        "reading a camera's stream.")
+    assert check.fix is None
+
+
+def test_the_cameras_row_without_a_restart_keeps_todays_text(apps):
+    check = cameras_check(apps, Summary(WATCHING, None))
+    assert (check.status, check.detail, check.fix) == ("ok", "Frigate gets frames from picam_h265.", None)
 
 
 SAFE_MODE_FIX = (

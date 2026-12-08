@@ -19,6 +19,7 @@ from tm_control.modules.apps.recovery import (
     INTERVAL,
     NOTE_FOR,
     RESTARTS_MAX,
+    SETTLE,
     SPENT,
     STUCK_FOR,
     WAITING,
@@ -252,7 +253,7 @@ def test_restart_frigate_says_when_systemd_did_not_take_it(monkeypatch, result):
 
 
 def test_the_numbers():
-    assert (INTERVAL, STUCK_FOR, RESTARTS_MAX, WINDOW, NOTE_FOR) == (30, 120, 3, 86400, 86400)
+    assert (INTERVAL, STUCK_FOR, RESTARTS_MAX, WINDOW, NOTE_FOR, SETTLE) == (30, 120, 3, 86400, 86400, 60)
     assert inspect.signature(FeedRecovery).parameters["clock"].default is time.monotonic
 
 

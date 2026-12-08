@@ -11,7 +11,7 @@ from pathlib import Path
 from tm_control.adapters import mqtt
 from tm_control.core.checks import Check, CheckGroup, Context, Fix
 from tm_control.core.secrets import FRIGATE_PLUS_API_KEY, VALUE_PATTERNS
-from tm_control.modules.apps import probes
+from tm_control.modules.apps import probes, recovery
 from tm_control.modules.apps.feed import STREAM, STUCK, feed_states, has_reader
 from tm_control.modules.pictures.checks import reference_pictures
 from tm_control.modules.services.units import RESTART_LOOP_SPACING, restart_fix, restart_loop
@@ -191,12 +191,12 @@ def cameras(context: Context) -> list[Check]:
     stuck = [name for name in names if states.get(name) == STUCK]
     if stuck:
         one = len(stuck) == 1
+        tail, fix = _stuck_tail(context.feed)
         return check(
             "error",
             f"Frigate reports frames from {listed(stuck)} but isn't reading {'its stream' if one else 'their streams'}"
-            f", so {'its' if one else 'their'} numbers are old and nothing is counted. Restart Frigate; if that "
-            "doesn't help, download the diagnostics on the Device page.",
-            restart_fix("frigate.service"),
+            f", so {'its' if one else 'their'} numbers are old and nothing is counted.{tail}",
+            fix,
         )
     stalled = [name for name in names if not fps(name) > 0]
     if stalled:
@@ -206,7 +206,31 @@ def cameras(context: Context) -> list[Check]:
             "camera and the Camera streams check.",
             restart_fix("frigate.service"),
         )
+    ago = context.feed.restarted_ago if context.feed is not None else None
+    if ago is not None:
+        return check("ok", f"Frigate gets frames from {listed(names)}. The device restarted Frigate "
+                           f"{duration(int(ago))} ago, because it had stopped reading a camera's stream.")
     return check("ok", f"Frigate gets frames from {listed(names)}.")
+
+
+def _stuck_tail(feed: recovery.Summary | None) -> tuple[str, Fix | None]:
+    """What follows the Cameras check's sentence on a stuck camera, by the feed recovery's summary (None while its
+    thread isn't running), and the check's fix."""
+    restart = restart_fix("frigate.service")
+    if feed is None:
+        return " Restart Frigate; if that doesn't help, download the diagnostics on the Device page.", restart
+    if feed.state == recovery.WAITING and feed.restarted_ago is not None and feed.restarted_ago < recovery.SETTLE:
+        # No button: a second restart now would only start Frigate over
+        return " The device just restarted Frigate, so this should clear within a minute.", None
+    if feed.state == recovery.WAITING:
+        when = f" {duration(int(feed.restarted_ago))} ago" if feed.restarted_ago is not None else ""
+        return (f" The device restarted Frigate{when} and that didn't help, so it won't restart it again by itself. "
+                "Download the diagnostics on the Device page.", DIAGNOSTICS)
+    if feed.state == recovery.SPENT:
+        return (f" The device has restarted Frigate {plural(recovery.RESTARTS_MAX, 'time')} in the last "
+                f"{plural(recovery.WINDOW // 3600, 'hour')}, so it won't again by itself. Download the diagnostics on "
+                "the Device page.", DIAGNOSTICS)
+    return f" If this lasts {duration(recovery.STUCK_FOR)}, the device restarts Frigate by itself.", restart
 
 
 # Node-RED
