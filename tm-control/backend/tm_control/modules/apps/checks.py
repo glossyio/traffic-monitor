@@ -12,12 +12,12 @@ from tm_control.adapters import mqtt
 from tm_control.core.checks import Check, CheckGroup, Context, Fix
 from tm_control.core.secrets import FRIGATE_PLUS_API_KEY, VALUE_PATTERNS
 from tm_control.modules.apps import probes
+from tm_control.modules.apps.feed import STREAM, has_reader
 from tm_control.modules.pictures.checks import reference_pictures
 from tm_control.modules.services.units import RESTART_LOOP_SPACING, restart_fix, restart_loop
 from tm_control.modules.sharing.server import seconds_since, server_status
 
 MIGRATION = re.compile(r"(\d{4})_.*\.sql")
-STREAM = re.compile(r":8554/([^?#]+)")  # a go2rtc stream in a Frigate input path: rtsp://*:*@host...:8554/<name>
 ERRORS_SHOWN = 3
 MESSAGE_MAX = 200
 DIAGNOSTICS = Fix(kind="link", href="/device", text="Diagnostics")
@@ -283,11 +283,6 @@ def _running(producer) -> bool:
     return isinstance(producer, dict) and any(key != "url" for key in producer)
 
 
-def _read(stream) -> bool:
-    """go2rtc lists the stream's readers under consumers; null or empty means nobody, Frigate included, reads it."""
-    return bool(probes.mapping(stream).get("consumers"))
-
-
 def camera_streams(context: Context) -> list[Check]:
     """Each go2rtc stream that a camera enabled in Frigate reads has a reader (Frigate itself; a `/feeds` viewer also
     counts) and a running source. Without a reader go2rtc never starts an `exec:` source, so the reader is judged
@@ -319,7 +314,7 @@ def camera_streams(context: Context) -> list[Check]:
     for stream, camera_name in reads.items():
         if stream not in streams:
             problems.append(f"go2rtc has no stream {stream}, which camera {camera_name} reads")
-        elif not _read(streams[stream]):
+        elif not has_reader(streams[stream]):
             problems.append(f"Frigate isn't reading stream {stream} for camera {camera_name}, so it gets no video")
             frigates = True
         elif not any(_running(p) for p in probes.mapping(streams[stream]).get("producers") or []):
