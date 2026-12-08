@@ -217,8 +217,9 @@
     tmsetup_radar_env_ports: "{{ dict(radar_names | zip(tmsetup_radar_paths + ['', '', '', '']))
       | combine(dict(env_text | regex_findall(radar_line, multiline=true))) }}"
 
-# A radar whose port wasn't there isn't passed into the container either (node-red-tm.container.j2), so its serial
-# nodes are switched off below. A radar plugged in later needs this run again: tmsetup.sh -t node-red-tm.
+# Node-RED's unit passes the radar ports that exist at each start (tm-node-red-devices). The serial nodes of a radar
+# name whose port isn't there now are switched off below, so a radar new to the device needs this run again:
+# tmsetup.sh -t node-red-tm.
 - name: TMSetup - Node-RED-TM Setup - List the radar names whose port isn't there
   ansible.builtin.set_fact:
     tmsetup_radars_missing: "{{ tmsetup_radar_env_ports | dict2items

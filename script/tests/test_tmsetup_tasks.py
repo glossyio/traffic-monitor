@@ -72,6 +72,20 @@ def test_the_control_apps_tasks_make_the_handover_folder_too():
     assert folder["ansible.builtin.file"] == HANDOVER_FILE
 
 
+def test_node_reds_start_step_is_installed_under_its_tag_before_its_unit():
+    """Node-RED's unit runs tm-node-red-devices from the root-owned folder, so -t node-red-tm alone must put it there
+    before the unit is written, in update mode too."""
+    imports = [(index, task) for index, task in enumerate(load_role_yaml("tasks/main.yml"))
+               if "ansible.builtin.import_tasks" in task]
+    by_file = {task["ansible.builtin.import_tasks"]["file"]: (index, task) for index, task in imports}
+    scripts_at, scripts = by_file["tm-control_setup.yml"]
+    assert "node-red-tm" in scripts["tags"] and scripts_at < by_file["node-red-tm_setup.yml"][0]
+    [copy] = [task for task in load_role_yaml("tasks/tm-control_setup.yml")
+              if task["name"] == "TMSetup - tm-control Setup - Copy the job scripts"]
+    assert copy["ansible.builtin.copy"]["src"] == "tm-control/jobs/" and "when" not in copy
+    assert (REPO / "tm-control" / "jobs" / "tm-node-red-devices").is_file()
+
+
 def secrets_tasks():
     return {task["name"]: task for task in load_role_yaml("tasks/secrets.yml")}
 
