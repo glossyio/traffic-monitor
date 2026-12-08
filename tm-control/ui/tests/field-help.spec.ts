@@ -3,7 +3,7 @@
 import type { VueWrapper } from '@vue/test-utils'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { h } from 'vue'
-import FieldHelp from '../src/modules/location/FieldHelp.vue'
+import FieldHelp from '../src/components/FieldHelp.vue'
 import { mountAlone } from './mount'
 
 // A small page around the component: a plain input in the default slot, one sentence in the help slot
