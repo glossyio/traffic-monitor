@@ -3112,6 +3112,19 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   it returns once the save ends, unless the save opened the public map question, which keeps it until it closes. A 409
   `place_changed` shows the API's message and asks the page to read `GET /sharing` again; `map_place` is part of what
   makes the form start from the state again.
+- **By file is the third choice of server** ("I send my data by file", `target` `file`): nothing is uploaded, no token
+  is needed, and each copy the admin downloads carries the location chosen for it. It is offered only while the public
+  map is live (and while it is in force, so it can be turned off after the map is not), and never in first run. The API
+  keeps `enabled` as "the upload is on", so by file `enabled` is false; every part of the page that asks "is this
+  device sharing?" therefore asks `enabled || target === 'file'`, and none reads `enabled` alone. The form's by-file
+  words, and what it leaves out (the token section, the location control, the preview), are in `SharingForm`'s header
+  comment. The other parts follow it: the section's header line says "Traffic Monitor's server, by file · Nothing is
+  uploaded · Sharing data" (there is no upload to say how it last answered, so the page leaves out its "Off", and a
+  save by file starts no wait for a first upload); the table's server row is named "Traffic Monitor's server, by file"
+  and says "Each copy carries the location you choose for it" (there is no location of its own to compare with the
+  default), and its public map row counts places as it does for a server; the Download your data card, which is how
+  the data leaves, says "You share by file. Download a copy here and send it yourself." above its control
+  (`byFile`, set by the page from `target`; the card says nothing of it otherwise).
 - **What the server receives.** Under "What this device shares", the exact-location box became a `LocationChoice`
   labelled "Location the server receives": the control the Download your data card uses, because both answer one
   question, what location leaves the device, and every place a location leaves should read the same way. Each use
@@ -3162,7 +3175,8 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   they are for the device's latitude, so they would say roughly how far north it is. Without a width for the server's
   size, an approximate choice of another size than an approximate default says "An approximate location, a smaller
   area than the default" or "..., a larger area than the default" (`exactness` gives the direction), so the two rows
-  never read the same when they differ. The map's row is "Not live yet", "Not shown", "On; no place is shown yet",
+  never read the same when they differ. By file the row is named "Traffic Monitor's server, by file" and says "Each
+  copy carries the location you choose for it". The map's row is "Not live yet", "Not shown", "On; no place is shown yet",
   "1 place shown", or "[n] places shown", with ", [k] not listed" when the list leaves some out (`map_places`, which a
   viewer's answer holds too, so the row reads the same to everyone; its `shown` counts every place chosen to show, the
   ones left out among them, so the row's count is `shown` less `left_out`). While the map is live a smaller line under
@@ -3331,6 +3345,13 @@ so the Status page's "Check the token" link doesn't land under the app bar).
     rule for a server choice a form hasn't saved, and their spec is the backend's own table of cases; the control holds
     each pick to the limit with the same `held`, so the rule is written once. A choice is never held below the limit's
     size, even `off`, which the API refuses.
+  - **By file, the control is given `target` `file`.** A place may then take any display, the street block included,
+    because each copy holds the list to its own location: the API's `limit` is the street block at size 1 (the form uses
+    the same, since no server's level holds it), so `held` changes no pick and nothing is greyed. A place that isn't
+    shown says what a copy carries ("This place isn't on the public map. A copy you send still carries the location you
+    choose for it.") in place of the sentence about a server. The deploy review says "By file: nothing is uploaded, and
+    each copy you send carries the location you choose for it." in place of "{server} receives: ...", the Location page's
+    summary says "By file", and the review's block offers the street block.
   - **The deploy review's block is set apart.** It names the kind in full even while its box is unticked: a choice
   carried over from the last place can be the street block, and the review is where the admin sees that before it is
   stored. That is why `LocationChoice` has a scoped slot `line` (slot props `{ different }`), which replaces the "the

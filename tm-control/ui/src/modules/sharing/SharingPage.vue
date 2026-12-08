@@ -5,7 +5,8 @@
   default's dialog (DefaultDialog), with one sentence under it for everyone (a copy can be matched to its place on the
   public map by its counts); and "Sharing with a server", one expansion panel that holds the form (SharingForm:
   server, access token, what the device shares, the notice, and its own Save). Closed, its header says the three things
-  a closed section must: which server, how it last answered, and whether data is shared. For a viewer the header is
+  a closed section must: which server, how it last answered, and whether data is shared. By file it says "Nothing is
+  uploaded" in place of how the server answered, and a save by file starts no wait for a first upload. For a viewer the header is
   plain text with one sentence under it, since there is nothing to open.
   The section's open state is the page's own, and nothing but the admin closes it: a refused save, the token's note,
   and the first-upload check all show inside it, and each makes the page read the state again, so a section that
@@ -163,6 +164,8 @@ const serverLine = computed(() => {
   const current = state.value
   if (!current) return ''
   const name = current.target ? SERVER_NAMES[current.target] : 'No server chosen'
+  // By file the upload is off, so its status would read "Off": the line says what is true, nothing is uploaded
+  if (current.target === 'file') return [name, 'Nothing is uploaded', 'Sharing data'].join(' \u00b7 ')
   return [name, serverStatus(current.server), current.enabled ? 'Sharing data' : 'Not sharing'].join(' \u00b7 ')
 })
 </script>
@@ -192,6 +195,7 @@ const serverLine = computed(() => {
         v-if="session.isAdmin && state.download"
         :facts="state.download"
         :default-choice="state.default"
+        :by-file="state.target === 'file'"
         class="mb-6"
       />
 
