@@ -148,6 +148,7 @@ def device_client(settings, monkeypatch):
     monkeypatch.setattr(hardware, "path_exists", lambda path: False)
     monkeypatch.setattr(hardware, "USB_DEVICES", settings.state_dir / "no-usb")
     monkeypatch.setattr(hardware, "UNIT_DIR", settings.state_dir / "no-units")
+    monkeypatch.setattr(hardware, "NODE_RED_DEVICES", settings.state_dir / "no-node-red-devices")
     monkeypatch.setattr(hardware, "PROC_MODULES", settings.state_dir / "no-modules")
     monkeypatch.setattr(hardware, "MEDIA_DEVICES", settings.state_dir / "no-media")
     monkeypatch.setattr(hardware, "radar_ports", lambda codedir: None)

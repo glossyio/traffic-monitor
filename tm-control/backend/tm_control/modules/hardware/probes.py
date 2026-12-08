@@ -10,6 +10,7 @@ from tm_control.core.checks import Context
 USB_IDS = "hardware.usb_ids"
 LSPCI = "hardware.lspci"
 RADAR_PORTS = "hardware.radar_ports"
+NODE_RED_DEVICES = "hardware.node_red_devices"
 
 
 class Probe(NamedTuple):
@@ -51,3 +52,8 @@ def radar_names(context: Context) -> dict[str, str]:
     for name, path in sorted(ports.items()):
         names.setdefault(path, name)
     return names
+
+
+def node_red_devices(context: Context) -> set[str] | None:
+    """The radar ports Node-RED's last start passed to its container; None when its list can't be read."""
+    return context.probe(NODE_RED_DEVICES, lambda: hardware.node_red_devices())

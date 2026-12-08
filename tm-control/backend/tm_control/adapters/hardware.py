@@ -1,6 +1,7 @@
 """The hardware as the host shows it: the USB devices' ids and the PCI device list, loaded kernel modules, device
-paths, the devices the Quadlet units pass to their containers, the HEVC decoder, and the radar ports node-red-tm.env
-names.
+paths, the devices the Quadlet units pass to their containers, the HEVC decoder, the radar ports node-red-tm.env
+names, and the radar ports Node-RED's last start passed to its container (node-red-devices.env, which its unit's start
+step tm-node-red-devices writes).
 
 None of these raises: a source that can't be read gives None.
 """
@@ -20,6 +21,9 @@ MEDIA_DEVICES = Path("/sys/bus/media/devices")  # mediaN/model names each media 
 HEVC_MODEL = "rpi-hevc-dec"
 # Only these lines of node-red-tm.env are read: the rest of the file holds secrets.
 RADAR_PORT = re.compile(r"(TM_RADAR_SERIAL_PORT_\d+)=(.*)")
+# Written by tm-node-red-devices before each start of Node-RED: one TM_NODE_RED_DEVICES= line of --device=<port> words.
+NODE_RED_DEVICES = Path("/run/traffic-monitor/node-red-devices.env")
+NODE_RED_DEVICES_NAME = "TM_NODE_RED_DEVICES"
 
 PROBE_TIMEOUT = 4  # seconds; these are status probes
 PROBE_MAX_OUTPUT = 65536
@@ -123,3 +127,20 @@ def radar_ports(codedir) -> dict[str, str] | None:
         if match:
             ports[match[1]] = match[2].strip().strip("\"'")
     return ports
+
+
+def node_red_devices() -> set[str] | None:
+    """The ports of the --device=<port> words on NODE_RED_DEVICES' TM_NODE_RED_DEVICES= line: the radar ports Node-RED's
+    last start passed to its container. None when the file can't be read or has no such line; a word of another form
+    is not a device."""
+    try:
+        text = NODE_RED_DEVICES.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    prefix = f"{NODE_RED_DEVICES_NAME}="
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith(prefix):
+            return {word.removeprefix("--device=") for word in line.removeprefix(prefix).split()
+                    if word.startswith("--device=") and word != "--device="}
+    return None
