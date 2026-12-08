@@ -1845,7 +1845,7 @@ and the value goes under the label when they don't.
 | The street | A radar | "Not filled in", or the lanes ("1 lane each way", "2 lanes each way and a turning lane", "No lanes yet") | The six fields |
 | Intersection | A radar; a camera no radar serves | "Yes" or "No" | The box and its notes |
 | Speed correction | A radar | "Worked out from the angle", or "Typed:" and the two typed angles ("Typed" while either field is empty) | Its two choices, and the two fields while the angles are typed |
-| The radar reports | A radar, once the API has a `correction` | The two angles, or "No answer yet", "Other angles than saved", "No angles" | The whole sentence, **Check again** where it applies, and the radar's facts |
+| The radar reports | A radar, once the API has a `correction` | The two angles, or "No answer yet", "Other angles than saved", "No angles" | The whole sentence, **Check again** where it applies, and the radar's model and firmware |
 
 - **Plain rows, not boxed.** A line above, then the title and its value on one button, then the part at the page's
   full width. The value shares the title's line (inside the button, so a press anywhere on it folds the row) and
@@ -2137,9 +2137,11 @@ Each row opened shows its part under the title, at the page's full width:
 | ^ The radar reports              |  the report, opened
 |   In force on the radar: 18.9°   |  correction.in_force
 |   inbound, 18.6° outbound.       |
-|   OPS243-A, firmware 1.2.1. Its  |  the model line, then a link
-|   other settings are under Radar |
-|   settings on the Device page.   |
+|   OPS243-A, firmware 1.2.1.      |  the model line
++----------------------------------+
+| This radar's other settings are  |  after the rows, always in view;
+| under Radar settings on the      |  the last words are the link
+| Device page.                     |
 ```
 
 - The order follows the work, as the rest of the page does. The angle into the road comes first, with its help button,
@@ -2274,9 +2276,11 @@ Each row opened shows its part under the title, at the page's full width:
   report the outbound angle."; when that one doesn't agree, the differing note names the missing one as "no outbound
   angle" ("The radar reports 0.0° inbound and no outbound angle, not the angles saved. ..."). Then the radar's facts,
   after the angles: "OPS243-A, firmware 1.2.1." (`part_number`, `firmware_version`; a fact the radar didn't give is
-  left out), then "Its other settings are under Radar settings on the Device page.", the last words a link to
-  `/device#radar-settings` (a `router-link`). The slowest speed and the signal threshold aren't shown here: they are
-  the Device page's, where they can be changed.
+  left out, and with none the row has no line for it). The link is not in the row: the last thing in a radar's
+  section, outside every fold and shown for every radar, is the paragraph "This radar's other settings are under
+  Radar settings on the Device page.", the last words a link to `/device#radar-settings` (a `router-link`; the
+  quiet `text-body-2 text-secondary mt-6` sentence the page uses between rows). The slowest speed and the signal
+  threshold aren't shown here: they are the Device page's, where they can be changed.
 - **Check again** is a text button 44 px tall (`min-height`), in the append slot of the differing note and of the
   no-answer note, top right, as **Try again** does on the page's errors, and after the result's "hasn't confirmed"
   sentence (below). It sends the form as it stands as a dry run, at once (a dry run already waiting goes now instead
