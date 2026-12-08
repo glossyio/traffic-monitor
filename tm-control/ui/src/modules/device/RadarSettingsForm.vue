@@ -52,7 +52,7 @@ function load(radar: RadarSettings) {
 }
 watch(() => props.radar, load, { immediate: true })
 
-// Check again after a save the radar hasn't confirmed: the line goes, and the section loads the radar again
+// Either Check again: a line saying the radar hasn't confirmed goes, and the section loads the radar again
 function checkAgain() {
   if (result.value === 'unconfirmed') result.value = null
   emit('reload')
@@ -213,7 +213,7 @@ const RESULT = {
     <v-alert v-if="reports" variant="tonal" class="mt-4">
       {{ reports }}
       <template #append>
-        <v-btn variant="text" min-height="44" @click="emit('reload')">Check again</v-btn>
+        <v-btn variant="text" min-height="44" @click="checkAgain">Check again</v-btn>
       </template>
     </v-alert>
 

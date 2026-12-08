@@ -575,6 +575,29 @@ describe('the radar settings section', () => {
     expect(wrapper.text()).not.toContain("hasn't confirmed")
   })
 
+  it("drops the unconfirmed line when the note's Check again loads the radar and it now agrees", async () => {
+    let loads = 0
+    fakeApi({
+      [LIST]: () => {
+        loads += 1
+        return json(200, { ...RADAR_SETTINGS, radars: [RADAR_ON] })
+      },
+      [`PUT ${PATH}`]: saved(false, { ...differing({ speed_min: 5 }), version: 'v-00-2', speed_min: 13 }),
+    })
+    const wrapper = mountAlone(RadarSettings_, {})
+    await click(wrapper, 'Radar settings')
+    await type(wrapper, SPEED, '13')
+    await click(wrapper, 'Save')
+    expect(wrapper.find('[data-result]').text()).toContain("Saved. The radar hasn't confirmed yet.")
+    const note = wrapper.findAll('.v-alert').find((alert) => alert.text().includes('not the values saved'))
+    expect(note).toBeDefined()
+    await note!.findAll('button').find((button) => button.text() === 'Check again')!.trigger('click')
+    await flushPromises()
+    expect(loads).toBe(2)
+    expect(wrapper.find('[data-result]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain("hasn't confirmed")
+  })
+
   it('puts the answer of a save in place of that radar, with no second request', async () => {
     const { wrapper, gets } = await openSection(() => json(200, { ...RADAR_SETTINGS, radars: [RADAR_ON] }))
     await type(wrapper, SPEED, '13') // the answer says 12, which is what the form must then show
