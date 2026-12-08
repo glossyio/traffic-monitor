@@ -101,7 +101,7 @@ from tm_control.modules.sharing import default as sharing_default
 from tm_control.modules.sharing import follow, in_force
 from tm_control.modules.sharing import public_map
 from tm_control.modules.sharing.consents import (
-    DATABASE_LEVEL, FILE, MAINTAINER, Consents, Level, normalize_host, target_key,
+    DATABASE_LEVEL, FILE, MAINTAINER, Consents, Level, TargetKind, api_kind, normalize_host, target_key,
 )
 from tm_control.modules.time.router import _clock, _timezones
 
@@ -162,7 +162,7 @@ class MapState(BaseModel):
 
     live: bool
     on: bool
-    target: Literal["maintainer", "own", "file"] | None
+    target: TargetKind | None
     limit: MapLimit
     shown: int
     left_out: int
@@ -206,7 +206,7 @@ class SharingSummary(BaseModel):
     """What the upload sends of the location, read as the gate reads config.yml (NodeRedConfig.sharing)."""
 
     kind: Literal["none", "no_location", "approximate", "exact", "file"]
-    target: Literal["maintainer", "own", "file"] | None  # whose server, or "file"; None without a host
+    target: TargetKind | None  # whose server, or "file"; None without a host
     size: Size | None  # the approximate area's size in force (8 with none chosen); None for any other kind
 
 
@@ -519,22 +519,13 @@ class _MapView:
         return MapState(
             live=self.live,
             on=self.on,
-            target=_target_kind(self.target),
+            target=api_kind(self.target),
             limit=(
                 MapLimit(display="off", size=None) if most is None else MapLimit(display=most.display, size=most.size)
             ),
             shown=self.listing.shown,
             left_out=self.listing.left_out,
         )
-
-
-def _target_kind(target: str | None) -> Literal["maintainer", "own", "file"] | None:
-    """A consent row's target key as the API says it: never an operator's host."""
-    if target is None:
-        return None
-    if target == MAINTAINER:
-        return "maintainer"
-    return "file" if target == FILE else "own"
 
 
 def _map_context(app_state, config: NodeRedConfig | None) -> tuple[str | None, Level | None, bool]:
@@ -703,7 +694,7 @@ def _sharing_summary(app_state, config: NodeRedConfig) -> SharingSummary:
     if kind == "approximate":
         level = Consents(app_state.state).level(target) if target is not None else None
         size = level.size if level is not None and level.location == "approximate" else DATABASE_LEVEL.size
-    return SharingSummary(kind=kind, target=_target_kind(target), size=size)
+    return SharingSummary(kind=kind, target=api_kind(target), size=size)
 
 
 def _state(request: Request, admin: User) -> PlacesState:

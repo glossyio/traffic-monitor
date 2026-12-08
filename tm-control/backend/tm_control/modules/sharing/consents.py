@@ -6,7 +6,7 @@ row). A host named "file" is 'own:file', never the file target. Nothing in this 
 is part of a target key and stays in the database.
 """
 
-from typing import NamedTuple
+from typing import Literal, NamedTuple
 
 from pydantic import BaseModel
 
@@ -22,6 +22,18 @@ OWN_SERVER = "own-server"  # a row's notice_version for a consent given for an o
 PRE_CONSENT = "pre-consent"  # a row's notice_version for a share that began before consent was recorded
 
 _REVIEW_KEY = "sharing_review_needed"
+
+
+TargetKind = Literal["maintainer", "own", "file"]  # what the API calls a target key
+
+
+def api_kind(target: str | None) -> TargetKind | None:
+    """What the API calls a consent target key: 'own' for any `own:<host>`, never its host; None for no target."""
+    if target is None:
+        return None
+    if target == MAINTAINER:
+        return "maintainer"
+    return "file" if target == FILE else "own"
 
 
 class Level(NamedTuple):

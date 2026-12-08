@@ -22,9 +22,12 @@ from tm_control.core.secrets import THINGSBOARD_ACCESS_TOKEN
 from tm_control.modules.location import region as region_module
 from tm_control.modules.location import square
 from tm_control.modules.location.mounting import AIM_FIELDS, COSINE_KEYS
+from tm_control.modules.location.config import NodeRedConfig
 from tm_control.modules.location.places import MapDisplay, Places
 from tm_control.modules.pictures.store import Pictures
 from tm_control.modules.pictures.takes import Takes
+from tm_control.modules.sharing import follow
+from tm_control.modules.sharing.consents import MAINTAINER
 
 BASE = "http://tm-test.local"
 ORIGIN = {"Origin": BASE}
@@ -2765,16 +2768,30 @@ def test_a_deploy_by_file_stores_the_street_block(admin):
 
 
 def test_a_deploy_by_file_writes_no_place_into_the_block(admin):
+    """By file the file's block is the one of a device that shares nothing: no place, no area, no map, no notice."""
     by_file(admin)
     old = used_at_the_docs_point(admin)
     new = create(admin, "Elsewhere", lat=45.0, lon=-122.0)["id"]
+
+    def nothing_is_shared():
+        config = NodeRedConfig(admin.app.state.config_path)
+        assert config.sharing_block() == follow.wanted_block(
+            MAINTAINER, admin.app.state.manifest.sharing.maintainer_host, None, None, config.deployment(), False
+        )
+        data = file_data(admin)
+        assert data["thingsboard"]["enabled"] is False
+        assert data["sharing"]["public_places"] == {}
+        assert data["sharing"]["approximate_location"] is None
+        assert data["sharing"]["public_map"] is False
+        assert data["sharing"]["notice_version"] is None
+
+    nothing_is_shared()
     assert deploy_with(admin, new, map={"display": "exact", "size": 4}).status_code == 200
+    assert Places(admin.app.state.state).get(new).shown_as == MapDisplay("exact", 4)
+    nothing_is_shared()
     assert put_map(admin, old, "area", 8).status_code == 200  # a used place now
     assert Places(admin.app.state.state).get(old).shown_as == MapDisplay("area", 8)
-    data = file_data(admin)
-    assert data["thingsboard"]["enabled"] is False
-    assert listed(admin) == {}
-    assert (data["sharing"].get("public_places") or {}) == {}
+    nothing_is_shared()
 
 
 def test_the_place_preview_by_file_answers_as_over_https(admin):

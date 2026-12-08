@@ -9,7 +9,7 @@ Three readers ask: the Sharing page (`router._state`), the Location page's publi
 and the database download, whose copy carries the choices that were in force when it was made, so a copy can't hold a
 choice the page doesn't show. The Sharing page's save reads it too, before anything is written, for what the map lists
 now and the audit row's "before". `target` is a consent row's key, `own:<host>` for an operator's server: a reader that
-names the server never names its host (router._kind, download.map_part), and none logs or audits it.
+names the server never names its host (consents.api_kind, download.map_part), and none logs or audits it.
 """
 
 from typing import NamedTuple

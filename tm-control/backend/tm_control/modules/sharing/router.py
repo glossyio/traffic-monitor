@@ -67,6 +67,8 @@ from tm_control.modules.sharing.consents import (
     Consent,
     Consents,
     Level,
+    TargetKind,
+    api_kind,
     exactness,
     normalize_host,
     target_key,
@@ -145,7 +147,7 @@ class MapPlace(BaseModel):
 
 class SharingState(BaseModel):
     enabled: bool  # the upload is on (Share data)
-    target: Literal["maintainer", "own", "file"] | None  # the target in force (in_force.read); None without a host
+    target: TargetKind | None  # the target in force (in_force.read); None without a host
     host: str | None  # the upload's, normalised; for a viewer, only the maintainer's
     protocol: Literal["http", "https"]
     port: int | None
@@ -185,7 +187,7 @@ class PlaceMapIn(BaseModel):
 
 
 class SharingIn(BaseModel):
-    target: Literal["maintainer", "own", "file"]  # by file, host, protocol, port, location, and size are ignored
+    target: TargetKind  # by file, host, protocol, port, location, and size are ignored
     host: str | None = Field(None, max_length=253)
     protocol: Literal["http", "https"] = "https"
     port: int | None = Field(None, ge=1, le=65535)
@@ -203,15 +205,6 @@ def _invalid(message: str, field: str) -> ApiError:
 
 
 # Reading
-
-
-def _kind(target: str | None) -> Literal["maintainer", "own", "file"] | None:
-    """What the API calls a target key: 'own' for any `own:<host>`, never its host."""
-    if target is None:
-        return None
-    if target == MAINTAINER:
-        return "maintainer"
-    return "file" if target == FILE else "own"
 
 
 def _granted(found: Consent | None) -> bool:
@@ -315,7 +308,7 @@ def _state(app_state, user: User, report: dict | None) -> SharingState:
     map_places, map_place = _map_facts(app_state, target, found.level, found.map_on, admin)
     return SharingState(
         enabled=upload.enabled,
-        target=_kind(target),
+        target=api_kind(target),
         host=host if admin or target_key(host, maintainer_host) == MAINTAINER else None,
         protocol=upload.protocol,
         port=upload.port,
@@ -347,7 +340,7 @@ def _settings(app_state, upload: Upload, found: InForce) -> dict:
     latest = Consents(app_state.state).latest(found.target) if found.target is not None else {}
     by_file = found.target == FILE
     return {
-        "target": _kind(found.target),
+        "target": api_kind(found.target),
         "host": normalize_host(upload.host),
         "protocol": upload.protocol,
         "port": upload.port,
