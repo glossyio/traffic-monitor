@@ -93,7 +93,7 @@ function startOver(start: Choice) {
 }
 
 function load(state: SharingState) {
-  target.value = state.target ?? 'maintainer'
+  target.value = state.target === 'own' ? 'own' : 'maintainer' // by file has no choice of its own here yet
   host.value = state.target === 'own' ? (state.host ?? '') : ''
   protocol.value = state.protocol
   port.value = state.port === null ? '' : String(state.port)

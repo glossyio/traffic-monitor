@@ -629,6 +629,24 @@ export const SHARING_LIVE: SharingState = sharingState({
   map_place: { survey_id: MAP_IN_USE_ID, display: 'area', size: 4, source: 'own', has_location: true },
 })
 
+// GET /sharing while sharing by file is in force, the public map live: the upload off with the maintainer's host and no
+// token, Share data and the map granted for `file` under the current notice, no location recorded (each copy carries
+// its own), and the place in use (MAP_ON's) shown as its street block, which by file may be chosen.
+export const SHARING_BY_FILE: SharingState = sharingState({
+  enabled: false,
+  target: 'file',
+  host: 'tb.example.invalid',
+  share_data: { granted: true, at: '2026-11-01T12:00:00+00:00', notice_version: '1' },
+  location: LOCATION_DEFAULT,
+  public_map: { granted: true, at: '2026-11-01T12:00:00+00:00', notice_version: '1' },
+  public_map_live: true,
+  notice_current: true,
+  server: { state: 'off', at: null },
+  download: DOWNLOAD_FACTS,
+  map_places: { shown: 1, left_out: 0 },
+  map_place: { survey_id: MAP_IN_USE_ID, display: 'exact', size: 4, source: 'own', has_location: true },
+})
+
 // What PUT /sharing answers when the save would change what the public map shows for places that aren't the one in
 // use: a 409 whose detail counts them
 export function placesChange(shown: number, resized: number, turned_off: number): Response {

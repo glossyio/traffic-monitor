@@ -20,9 +20,10 @@ from tm_control.adapters.nodered import NodeRedError
 from tm_control.core.auth import Users
 from tm_control.core.secrets import THINGSBOARD_ACCESS_TOKEN
 from tm_control.modules.location import square
+from tm_control.modules.location.config import NodeRedConfig
 from tm_control.modules.location.places import MapDisplay, Places
 from tm_control.modules.sharing import follow, public_map
-from tm_control.modules.sharing.consents import MAINTAINER, OWN_SERVER, Consents, target_key
+from tm_control.modules.sharing.consents import FILE, MAINTAINER, OWN_SERVER, Consents, target_key
 
 BASE = "http://tm-test.local"
 ORIGIN = {"Origin": BASE}
@@ -1409,3 +1410,313 @@ def test_no_host_or_token_in_any_log_line(admin, caplog, monkeypatch):
         message = record.getMessage()
         for secret in (OTHER, MAINTAINER_HOST, TOKEN):
             assert secret not in message, message
+
+
+# Sharing by file
+
+
+def by_file(client, **changes):
+    """A by-file save (the map live first): Share data on, the notice read, the map off, changed by `changes`."""
+    map_live(client)
+    return put(client, target="file", **changes)
+
+
+def granted(client, target: str) -> list[str]:
+    """The consents granted for `target` now."""
+    return [name for name, row in Consents(client.app.state.state).latest(target).items() if row.granted]
+
+
+def test_by_file_is_refused_while_the_map_is_not_live(admin):
+    before = admin.app.state.config_path.read_text()
+    found = error(put(admin, target="file"), 409, "map_not_live")  # no token set either: the map is what counts
+    assert found["message"] == "Sharing by file isn't offered until the public map is live."
+    assert rows(admin) == []
+    assert admin.app.state.config_path.read_text() == before
+
+
+def test_by_file_needs_no_token_and_turns_the_upload_off(admin):
+    assert not admin.app.state.secrets.is_set(THINGSBOARD_ACCESS_TOKEN)
+    r = by_file(admin)
+    assert r.status_code == 200, r.text
+    data = file_data(admin)["thingsboard"]
+    assert data["enabled"] is False
+    assert (data["host"], data["protocol"]) == (MAINTAINER_HOST, "https")  # the fixture's upload was http
+    assert "port" not in data
+
+
+def test_by_file_records_its_own_rows_and_no_location(admin):
+    r = by_file(admin, public_map=True)
+    assert r.status_code == 200, r.text
+    me = admin_id(admin)
+    assert rows(admin) == [
+        (FILE, "share_data", 1, notice(admin), me, None),
+        (FILE, "public_map", 1, notice(admin), me, None),
+    ]
+    assert levels(admin) == []  # no `location` row for any target
+    assert old_exact_rows(admin) == []
+
+
+def test_by_file_needs_the_notice(admin):
+    map_live(admin)
+    for version in (None, "2000-01"):
+        found = error(put(admin, target="file", notice_version=version), 422, "validation")
+        assert found["message"] == "That isn't the current notice. Reload the page to read it."
+        assert found["detail"] == {"field": "notice_version"}
+    assert rows(admin) == []
+    assert by_file(admin).status_code == 200
+
+    admin.app.state.notice = dataclasses.replace(admin.app.state.notice, version="2099-01")
+    assert get(admin)["notice_current"] is False
+    count = len(rows(admin))
+    found = error(by_file(admin, public_map=True, notice_version=None), 422, "validation")  # the map is more
+    assert found["detail"] == {"field": "notice_version"}
+    assert rows(admin)[count:] == []
+    r = by_file(admin, notice_version=None)  # keeps everything as it is
+    assert r.status_code == 200, r.text
+    assert rows(admin)[count:] == []
+    assert r.json()["notice_current"] is False
+
+    r = by_file(admin, public_map=True)
+    assert r.status_code == 200, r.text
+    me = admin_id(admin)
+    assert rows(admin)[count:] == [
+        (FILE, "share_data", 1, "2099-01", me, None),
+        (FILE, "public_map", 1, "2099-01", me, None),
+    ]
+    assert r.json()["notice_current"] is True
+
+
+def test_by_file_leaves_the_file_as_not_sharing(admin):
+    map_on(admin, location="exact")
+    here = place(admin, "area", 8)
+    get(admin)
+    assert listed(admin) == {here}
+    assert file_data(admin)["sharing"]["location"] == "exact"
+
+    r = by_file(admin, public_map=True)
+    assert r.status_code == 200, r.text
+    config = NodeRedConfig(admin.app.state.config_path)
+    assert config.sharing_block() == follow.wanted_block(
+        MAINTAINER, MAINTAINER_HOST, None, None, config.deployment(), False
+    )
+    data = file_data(admin)
+    assert data["thingsboard"]["enabled"] is False
+    assert data["sharing"]["public_places"] == {}
+    assert data["sharing"]["public_map"] is False
+    assert data["sharing"]["approximate_location"] is None
+    assert data["sharing"]["notice_version"] is None
+    assert listed(admin) == set()
+
+    text, before_rows, before_backups = admin.app.state.config_path.read_text(), rows(admin), backups(admin)
+    assert get(admin)["target"] == "file"
+    assert admin.app.state.config_path.read_text() == text
+    assert rows(admin) == before_rows
+    assert backups(admin) == before_backups
+
+
+def test_by_file_withdraws_the_servers_choices(admin):
+    map_on(admin, location="exact")
+    assert by_file(admin).status_code == 200
+    assert granted(admin, MAINTAINER) == []
+    me = admin_id(admin)
+    found = rows(admin)
+    for name in ("share_data", "location", "public_map"):
+        assert (MAINTAINER, name, 0, notice(admin), me, CHANGED_NOTE) in found
+    assert granted(admin, FILE) == ["share_data"]
+
+    # An own server's the same
+    assert put(admin, target="own", host=OTHER, notice_version=None).status_code == 200
+    assert by_file(admin).status_code == 200
+    assert granted(admin, "own:" + OTHER) == []
+    assert granted(admin, FILE) == ["share_data"]
+
+
+@pytest.mark.parametrize("server", [
+    {},
+    {"enabled": False, "notice_version": None},
+    {"target": "own", "host": OTHER, "notice_version": None},
+])
+def test_saving_a_server_withdraws_by_file(admin, server):
+    assert by_file(admin, public_map=True).status_code == 200
+    set_token(admin)
+    r = put(admin, **server)
+    assert r.status_code == 200, r.text
+    assert granted(admin, FILE) == []
+    me = admin_id(admin)
+    assert rows(admin)[2:4] == [
+        (FILE, "share_data", 0, notice(admin), me, CHANGED_NOTE),
+        (FILE, "public_map", 0, notice(admin), me, CHANGED_NOTE),
+    ]
+    assert r.json()["target"] == ("own" if server.get("target") == "own" else "maintainer")
+
+
+def test_switching_to_or_from_by_file_clears_the_places_choices(admin):
+    map_on(admin)
+    here = place(admin, "area", 8)
+    get(admin)
+    state = admin.app.state.state
+    assert public_map.chosen_for(state) == MAINTAINER
+
+    r = by_file(admin)  # the map off by file: the server's choices go, and none is stored
+    assert r.status_code == 200, r.text
+    assert displays(admin) == {here: None}
+    assert public_map.chosen_for(state) is None
+    r = by_file(admin, public_map=True, place_map={"survey_id": here, "display": "exact", "size": 8})
+    assert r.status_code == 200, r.text
+    assert displays(admin) == {here: ("exact", 8)}
+    assert public_map.chosen_for(state) == FILE
+
+    # The reverse: the street block chosen by file doesn't follow to the server
+    r = put(admin, public_map=True)
+    assert r.status_code == 200, r.text  # no confirmation: the server's choices start again
+    assert displays(admin) == {here: None}
+    assert public_map.chosen_for(state) is None
+    assert listed(admin) == set()
+    r = put(admin, public_map=True, place_map={"survey_id": here, "display": "area", "size": 8})
+    assert r.status_code == 200, r.text
+    assert public_map.chosen_for(state) == MAINTAINER
+
+
+def test_the_state_says_file_while_by_file_is_in_force(admin):
+    r = by_file(admin, public_map=True)
+    assert r.status_code == 200, r.text
+    for state in (r.json(), get(admin)):
+        assert state["target"] == "file"
+        assert state["enabled"] is False
+        assert state["host"] == MAINTAINER_HOST
+        assert state["share_data"]["granted"] is True
+        assert state["share_data"]["notice_version"] == notice(admin)
+        assert state["public_map"]["granted"] is True
+        assert state["location"] == {
+            "location": "approximate", "size": 8, "recorded": False, "at": None, "notice_version": None,
+        }
+        assert state["notice_current"] is True
+        assert state["server"]["state"] == "off"
+        assert state["public_map_live"] is True
+
+
+def test_by_file_with_share_data_off_is_not_sharing(admin):
+    assert by_file(admin, public_map=True).status_code == 200
+    found = error(by_file(admin, enabled=False, public_map=True, notice_version=None), 422, "validation")
+    assert found["message"] == "Turn on Share data first."
+    assert found["detail"] == {"field": "public_map"}
+
+    r = by_file(admin, enabled=False, notice_version=None)
+    assert r.status_code == 200, r.text
+    assert granted(admin, FILE) == []
+    me = admin_id(admin)
+    assert rows(admin)[-2:] == [
+        (FILE, "share_data", 0, notice(admin), me, None),
+        (FILE, "public_map", 0, notice(admin), me, None),
+    ]
+    state = r.json()
+    assert state["target"] == "maintainer"
+    assert state["enabled"] is False
+    assert state["share_data"]["granted"] is False
+    assert state["public_map"]["granted"] is False
+    assert file_data(admin)["thingsboard"]["host"] == MAINTAINER_HOST
+
+
+def test_by_file_can_be_turned_off_while_the_map_is_not_live(admin):
+    assert by_file(admin, public_map=True).status_code == 200
+    map_live(admin, False)
+    state = get(admin)
+    assert state["target"] == "file"
+    assert state["share_data"]["granted"] is True
+    assert state["public_map_live"] is False
+    count = len(rows(admin))
+    found = error(put(admin, target="file", notice_version=None), 409, "map_not_live")
+    assert found["message"] == "Sharing by file isn't offered until the public map is live."
+    assert rows(admin)[count:] == []
+
+    r = put(admin, target="file", enabled=False, notice_version=None)
+    assert r.status_code == 200, r.text
+    assert granted(admin, FILE) == []
+    assert r.json()["target"] == "maintainer"
+
+
+def test_the_map_by_file_takes_the_street_block(admin):
+    here = place(admin)
+    r = by_file(admin, public_map=True, place_map={"survey_id": here, "display": "exact", "size": 1})
+    assert r.status_code == 200, r.text
+    assert displays(admin) == {here: ("exact", 1)}
+    assert public_map.chosen_for(admin.app.state.state) == FILE
+    state = r.json()
+    assert state["map_place"]["display"] == "exact"
+    assert state["map_places"] == {"shown": 1, "left_out": 0}
+    assert listed(admin) == set()  # nothing is sent: a copy carries the list
+    assert get(admin)["map_place"]["display"] == "exact"
+
+
+def test_a_by_file_save_asks_before_other_places_change(admin):
+    here = place(admin)
+    assert by_file(admin, public_map=True, place_map={"survey_id": here, "display": "exact", "size": 4}
+                   ).status_code == 200
+    assert by_file(admin).status_code == 200  # the map off by file: the display stays
+    assert displays(admin) == {here: ("exact", 4)}
+    count, before = len(rows(admin)), admin.app.state.config_path.read_text()
+    found = error(by_file(admin, public_map=True), 409, "places_change")
+    assert found["detail"] == {"shown": 1, "resized": 0, "turned_off": 0}
+    assert rows(admin)[count:] == []
+    assert admin.app.state.config_path.read_text() == before
+
+    r = by_file(admin, public_map=True, confirm_places=True)
+    assert r.status_code == 200, r.text
+    assert r.json()["public_map"]["granted"] is True
+    assert r.json()["map_places"] == {"shown": 1, "left_out": 0}
+    assert displays(admin) == {here: ("exact", 4)}
+    assert listed(admin) == set()
+
+
+def test_a_viewer_sees_by_file_and_no_host_of_an_own_server(admin, viewer_login, login):
+    assert by_file(admin).status_code == 200
+    viewer_login()
+    state = get(admin)
+    assert (state["target"], state["host"]) == ("file", MAINTAINER_HOST)  # the maintainer's host is no secret
+
+    login(admin, *ADMIN)
+    edit_file(admin, f"    host: {MAINTAINER_HOST}\n", f"    host: {OTHER}\n")  # the upload stays off
+    viewer_login()
+    r = admin.get("/api/v1/sharing")
+    assert r.status_code == 200, r.text
+    assert (r.json()["target"], r.json()["host"]) == ("file", None)
+    assert OTHER not in r.text
+    login(admin, *ADMIN)
+    state = get(admin)
+    assert (state["target"], state["host"]) == ("file", OTHER)
+
+
+def test_the_audit_row_names_the_change_to_by_file(admin):
+    set_token(admin)
+    assert put(admin).status_code == 200
+    assert by_file(admin).status_code == 200  # the upload was on: sharing goes on, by file
+    assert by_file(admin, public_map=True).status_code == 200
+    assert put(admin, target="own", host=OTHER, notice_version=None).status_code == 200
+    assert by_file(admin).status_code == 200
+    assert by_file(admin, enabled=False, notice_version=None).status_code == 200
+    found = [detail for action, detail in audit_rows(admin) if action == "sharing.update"]
+    assert found == [
+        "protocol,enabled,location",
+        "target,location",  # each copy chooses its own location now
+        "public_map",
+        "target,host,location,public_map",
+        "target,host,location",
+        "target,enabled,location",  # by file off: Traffic Monitor's server, not sharing
+    ]
+    for detail in found:
+        for secret in (OTHER, MAINTAINER_HOST, notice(admin), "own:"):
+            assert secret not in detail
+
+
+def test_by_file_ignores_a_host_and_a_location_in_the_body(admin):
+    r = by_file(admin, host="host:8080", protocol="http", port=8080, location="exact", size=1)
+    assert r.status_code == 200, r.text
+    data = file_data(admin)["thingsboard"]
+    assert (data["host"], data["protocol"], "port" in data) == (MAINTAINER_HOST, "https", False)
+    assert levels(admin) == []
+    assert file_data(admin)["sharing"]["location"] == "approximate"
+    # Turning it off is the same: the exact location without Share data, and over http, isn't judged
+    r = by_file(admin, enabled=False, host=OTHER, protocol="http", location="exact", notice_version=None)
+    assert r.status_code == 200, r.text
+    assert levels(admin) == []
+    assert file_data(admin)["thingsboard"]["host"] == MAINTAINER_HOST

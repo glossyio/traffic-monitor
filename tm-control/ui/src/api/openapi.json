@@ -1846,7 +1846,7 @@
           "sharing"
         ],
         "summary": "Save Sharing",
-        "description": "Save the server and the choices, and the public map's places: config.yml first, the consent rows second, the\nplaces' displays third. Changing the server withdraws every choice recorded for any other one and clears every\nplace's display. Everything is judged before the file is written (_plan_places), so a refused save, the 409\n`places_change` included, saves nothing; should the rows or the displays fail, the follow step writes the file\nback to what the store holds.",
+        "description": "Save the server and the choices, and the public map's places: config.yml first, the consent rows second, the\nplaces' displays third. Changing the server (by file included) withdraws every choice recorded for any other one\nand clears every place's display. Everything is judged before the file is written (_plan_places), so a refused\nsave, the 409 `places_change` included, saves nothing; should the rows or the displays fail, the follow step\nwrites the file back to what the store holds.\n\nBy file (`target: \"file\"`) the file gets the upload off with the maintainer's host, https, and no port, and a\nblock that says nothing is shared; the rows are `file`'s, with no level, and the places are held to FILE_LEVEL\nand stored for `file`, with no list in the block (each copy carries its own).",
         "operationId": "save_sharing_api_v1_sharing_put",
         "requestBody": {
           "content": {
@@ -9382,7 +9382,8 @@
             "type": "string",
             "enum": [
               "maintainer",
-              "own"
+              "own",
+              "file"
             ],
             "title": "Target"
           },
@@ -9498,7 +9499,8 @@
                 "type": "string",
                 "enum": [
                   "maintainer",
-                  "own"
+                  "own",
+                  "file"
                 ]
               },
               {

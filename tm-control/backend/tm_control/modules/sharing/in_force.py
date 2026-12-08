@@ -7,10 +7,9 @@ target, as the upload names it.
 
 Three readers ask: the Sharing page (`router._state`), the Location page's public map (`location.router._map_context`),
 and the database download, whose copy carries the choices that were in force when it was made, so a copy can't hold a
-choice the page doesn't show. `router._state` still works out the target and the level itself beside this answer, from
-the same reads; a change to the rule here must change it there too. `target` is a consent row's key, `own:<host>` for
-an operator's server: a reader that names the server says only 'maintainer' or 'own' (download.map_part), and none
-logs or audits it.
+choice the page doesn't show. The Sharing page's save reads it too, before anything is written, for what the map lists
+now and the audit row's "before". `target` is a consent row's key, `own:<host>` for an operator's server: a reader that
+names the server never names its host (router._kind, download.map_part), and none logs or audits it.
 """
 
 from typing import NamedTuple
@@ -22,7 +21,7 @@ from tm_control.modules.sharing.consents import FILE, FILE_LEVEL, Consents, Leve
 
 class InForce(NamedTuple):
     target: str | None  # the consent rows' key: 'maintainer', 'own:<host>', or 'file'; None with no host, no by file
-    sharing: bool  # Share data is granted for the target, and the upload is on (by file: off)
+    sharing: bool  # Share data is granted for the target: with the upload on, or by file (where the upload is off)
     level: Level | None  # the location level in force for the target; None reads as the database's size
     map_on: bool  # sharing, and the public map is granted for the target
     notice_version: str | None  # the Share data grant's notice version while sharing, else None

@@ -17,7 +17,11 @@ is held to the level a save that leaves the map on asks for, 409 `places_change`
 the map lists, and the displays are stored after the rows; the `sharing.update` audit row names `places`, never a
 place, a kind, or a size, and a `survey.map` row after it names each display stored (the place's id, the kind, and the
 size). GET also carries the map's counts, and for an admin the place in use's
-choice.
+choice. GET's target and level are in_force.read's.
+Sharing by file (`target: "file"`, offered while the public map is live and always taken to turn it off) needs no
+token and records `file`'s share_data and public_map rows under the notice and no level; the file gets the upload off
+with the maintainer's host and a block that says nothing is shared, and the places may take any display, the street
+block included (FILE_LEVEL), stored for `file`. A save for a server withdraws by file's choices, and a by-file save every server's.
 POST /reviewed clears the review an upload found on asks for. For an admin, GET and PUT also carry `download` (the
 download card's facts). POST /download (admins) takes the location a copy of the database carries (none, an approximate
 area of one of five sizes, or the exact one), hands Node-RED the copy's request under a ticket, and answers a one-time
@@ -54,8 +58,11 @@ from tm_control.modules.secrets.router import SecretState, secret_state
 from tm_control.modules.sharing import default, download, follow, in_force, public_map, sent
 from tm_control.modules.sharing.consents import (
     DATABASE_LEVEL,
+    FILE,
+    FILE_LEVEL,
     LEGACY_EXACT,
     MAINTAINER,
+    NOTICED,
     OWN_SERVER,
     Consent,
     Consents,
@@ -73,6 +80,7 @@ from tm_control.modules.sharing.download import (
     QuerySize,
     Size,
 )
+from tm_control.modules.sharing.in_force import InForce
 from tm_control.modules.sharing.sent import SentPreview
 from tm_control.modules.sharing.server import ServerStatus, server_status
 
@@ -137,8 +145,8 @@ class MapPlace(BaseModel):
 
 class SharingState(BaseModel):
     enabled: bool  # the upload is on (Share data)
-    target: Literal["maintainer", "own"] | None  # None without a host
-    host: str | None  # normalised; for a viewer, only the maintainer's
+    target: Literal["maintainer", "own", "file"] | None  # the target in force (in_force.read); None without a host
+    host: str | None  # the upload's, normalised; for a viewer, only the maintainer's
     protocol: Literal["http", "https"]
     port: int | None
     maintainer_host: str
@@ -177,7 +185,7 @@ class PlaceMapIn(BaseModel):
 
 
 class SharingIn(BaseModel):
-    target: Literal["maintainer", "own"]
+    target: Literal["maintainer", "own", "file"]  # by file, host, protocol, port, location, and size are ignored
     host: str | None = Field(None, max_length=253)
     protocol: Literal["http", "https"] = "https"
     port: int | None = Field(None, ge=1, le=65535)
@@ -197,8 +205,13 @@ def _invalid(message: str, field: str) -> ApiError:
 # Reading
 
 
-def _kind(target: str | None) -> Literal["maintainer", "own"] | None:
-    return None if target is None else ("maintainer" if target == MAINTAINER else "own")
+def _kind(target: str | None) -> Literal["maintainer", "own", "file"] | None:
+    """What the API calls a target key: 'own' for any `own:<host>`, never its host."""
+    if target is None:
+        return None
+    if target == MAINTAINER:
+        return "maintainer"
+    return "file" if target == FILE else "own"
 
 
 def _granted(found: Consent | None) -> bool:
@@ -240,7 +253,7 @@ def _effective(level: Level | None) -> Level:
 def _notice_current(target: str | None, latest: dict[str, Consent], version: str) -> bool:
     if target is None:
         return False
-    if target != MAINTAINER:
+    if target not in NOTICED:
         return True  # the notice doesn't apply to an operator's own server
     share = latest.get("share_data")
     return _granted(share) and share.notice_version == version
@@ -284,30 +297,33 @@ def _map_facts(
 
 
 def _state(app_state, user: User, report: dict | None) -> SharingState:
+    """The page's state. The target and the level are in_force.read's: by file while it is in force, else the
+    upload's server. `enabled` is the upload's own (false by file), and `host` the upload's, which a viewer sees only
+    when it is the maintainer's."""
     config = load_config(app_state)
     maintainer_host = app_state.manifest.sharing.maintainer_host
     upload = config.upload()
     host = normalize_host(upload.host)
-    target = target_key(host, maintainer_host)
     consents = Consents(app_state.state)
+    found = in_force.read(consents, upload, maintainer_host)
+    target = found.target
     latest = consents.latest(target) if target is not None else {}
-    level = consents.level(target) if target is not None else None
     admin = user.role == "admin"
     place = config.deployment()  # the place in use, as Node-RED reads it
     notice_version = app_state.notice.version
-    found = in_force.read(consents, upload, maintainer_host)
     live = app_state.manifest.sharing.public_map_live
-    map_places, map_place = _map_facts(app_state, target, level, found.map_on, admin)
+    map_places, map_place = _map_facts(app_state, target, found.level, found.map_on, admin)
     return SharingState(
         enabled=upload.enabled,
         target=_kind(target),
-        host=host if admin or target == MAINTAINER else None,
+        host=host if admin or target_key(host, maintainer_host) == MAINTAINER else None,
         protocol=upload.protocol,
         port=upload.port,
         maintainer_host=maintainer_host,
         token=secret_state(app_state, THINGSBOARD_ACCESS_TOKEN) if admin else None,
         share_data=_consent_out(latest.get("share_data")),
-        location=_location_out(latest, level),
+        # by file records no level: each copy carries its own, so none is shown as recorded
+        location=_location_out(latest, None if target == FILE else found.level),
         public_map=_consent_out(latest.get("public_map")),
         public_map_live=live,
         notice_version=notice_version,
@@ -323,16 +339,20 @@ def _state(app_state, user: User, report: dict | None) -> SharingState:
     )
 
 
-def _settings(upload: Upload, target: str | None, latest: dict[str, Consent], level: Level | None) -> dict:
-    """The file's and the store's settings, by the names in FIELDS, to tell what a save changed. The location is the
-    level the server receives (the database's size with no choice in force), compared and never named."""
+def _settings(app_state, upload: Upload, found: InForce) -> dict:
+    """The file's and the store's settings, by the names in FIELDS, to tell what a save changed, for `found`, what is
+    in force with `upload`. By file counts as sharing (`enabled`), and its location is None, each copy's own; else the
+    location is the level the server receives (the database's size with no choice in force), compared and never
+    named."""
+    latest = Consents(app_state.state).latest(found.target) if found.target is not None else {}
+    by_file = found.target == FILE
     return {
-        "target": _kind(target),
+        "target": _kind(found.target),
         "host": normalize_host(upload.host),
         "protocol": upload.protocol,
         "port": upload.port,
-        "enabled": upload.enabled,
-        "location": _effective(level),
+        "enabled": upload.enabled or by_file,
+        "location": None if by_file else _effective(found.level),
         "public_map": _granted(latest.get("public_map")),
     }
 
@@ -342,7 +362,10 @@ def _settings(upload: Upload, target: str | None, latest: dict[str, Consent], le
 
 def _server_for(body: SharingIn, maintainer_host: str) -> tuple[str, str, Literal["http", "https"], int | None]:
     """(target key, host, protocol, port) the save is for. The maintainer's server, chosen or typed as an own one, is
-    its host, https, and no port, whatever was sent."""
+    its host, https, and no port, whatever was sent; by file is the target `file` with the maintainer's host, https,
+    and no port, the upload the file gets (off)."""
+    if body.target == "file":
+        return FILE, maintainer_host, "https", None
     if body.target == "own":
         host = (body.host or "").strip().lower()
         if HOST.fullmatch(host) is None:
@@ -358,23 +381,30 @@ def _server_for(body: SharingIn, maintainer_host: str) -> tuple[str, str, Litera
 
 
 def _check(app_state, body: SharingIn, target: str, protocol: str) -> None:
-    if body.enabled and not app_state.secrets.is_set(THINGSBOARD_ACCESS_TOKEN):
+    """The checks that need no store. By file nothing is uploaded, so no token is asked for and the body's location
+    isn't judged (it is ignored), and Share data on needs the map live; turning it off is taken whether or not."""
+    by_file = target == FILE
+    live = app_state.manifest.sharing.public_map_live
+    if body.enabled and not by_file and not app_state.secrets.is_set(THINGSBOARD_ACCESS_TOKEN):
         raise ApiError(409, "no_token", "Set the access token first.")
-    if not body.enabled and body.location == "exact":
+    if not body.enabled and not by_file and body.location == "exact":
         raise _invalid("Turn on Share data first.", "location")
     if not body.enabled and body.public_map:
         raise _invalid("Turn on Share data first.", "public_map")
-    if body.location == "exact" and protocol == "http":
+    if not by_file and body.location == "exact" and protocol == "http":
         raise _invalid("The exact location is only sent over https.", "location")
-    if body.public_map and not app_state.manifest.sharing.public_map_live:
+    if by_file and body.enabled and not live:
+        raise ApiError(409, "map_not_live", "Sharing by file isn't offered until the public map is live.")
+    if body.public_map and not live:
         raise ApiError(409, "map_not_live", "The public map isn't live yet.")
     if body.place_map is not None and not body.public_map:
         raise _invalid("Turn on the public map first.", "place_map")
 
 
-def _wanted_level(body: SharingIn) -> Level | None:
-    """The level the save asks for: None with Share data off. A size is kept for an approximate location only."""
-    if not body.enabled:
+def _wanted_level(body: SharingIn, target: str) -> Level | None:
+    """The level the save asks for: None with Share data off, and by file, which records none. A size is kept for an
+    approximate location only."""
+    if not body.enabled or target == FILE:
         return None
     return Level(body.location, body.size if body.location == "approximate" else None)
 
@@ -388,19 +418,20 @@ def _check_notice(
     level_now: Level | None,
     version: str,
 ) -> None:
-    """The maintainer's server, upload on: the current notice version is needed only when the save turns Share data on
-    or the map on, or chooses a more exact level than the one in force (the database's size when none is). A save
-    that leaves the version out and only keeps or coarsens the choices or withdraws them passes, whatever notice they
-    were given under (a new notice asks again without pausing sharing; only added data waits). A save that leaves
-    the version out also passes while Share data is granted under the current notice."""
-    if target != MAINTAINER or not body.enabled:
+    """The maintainer's server or by file (NOTICED), Share data on: the current notice version is needed only when the
+    save turns Share data on or the map on, or chooses a more exact level than the one in force (the database's size
+    when none is; by file has no level, so never). A save that leaves the version out and only keeps or coarsens the
+    choices or withdraws them passes, whatever notice they were given under (a new notice asks again without pausing
+    sharing; only added data waits). A save that leaves the version out also passes while Share data is granted under
+    the current notice."""
+    if target not in NOTICED or not body.enabled:
         return
     if body.notice_version == version:
         return
     if body.notice_version is None:
         if _notice_current(target, latest, version):
             return
-        more = exactness(level) > exactness(_effective(level_now))
+        more = level is not None and exactness(level) > exactness(_effective(level_now))
         if not (more or any(wanted[name] and not _granted(latest.get(name)) for name in ("share_data", "public_map"))):
             return
     raise _invalid("That isn't the current notice. Reload the page to read it.", "notice_version")
@@ -473,9 +504,7 @@ def _unchosen(surveys: list[Survey]) -> list[Survey]:
     return [each.model_copy(update={"map_display": None, "map_size": None}) for each in surveys]
 
 
-def _plan_places(
-    app_state, body: SharingIn, target: str, level: Level | None, upload: Upload, old_target: str | None
-) -> _PlacesPlan:
+def _plan_places(app_state, body: SharingIn, target: str, level: Level | None, old: InForce) -> _PlacesPlan:
     """Judge a save's effect on the public map's places before anything is written. The places are judged as stored,
     or with every display dropped when they were chosen for another server than this save's (the save clears them).
     `place_map` sets the place in use's display under the level and server this save asks for: 409 `no_place`, 409
@@ -483,7 +512,9 @@ def _plan_places(
     isn't addressed to a place, so there is no 404), 409 `no_location`, 422 with the field `place_map`. A save that
     leaves the map off changes no display. One that leaves it on holds every display to the level (public_map.changes)
     and, unless `confirm_places`, answers 409 `places_change` when that lists a place not listed now (other than its
-    own), takes a larger area, or turns a place off. "Listed now" is what the record lists before the save, which the file holds after the follow step."""
+    own), takes a larger area, or turns a place off. `level` is the level the places are held to (FILE_LEVEL by
+    file). "Listed now" is what the record lists before the save for `old`, what was in force after the follow step
+    (in_force.read): by file the file holds no list, so it is what a copy would list."""
     state = app_state.state
     surveys = Places(state).list()
     chosen_for = public_map.chosen_for(state)
@@ -500,10 +531,7 @@ def _plan_places(
         own[in_use.id] = chosen
     if not body.public_map:
         return _PlacesPlan(None, {})
-    consents = Consents(state)
-    listed_now: dict[str, PublicPlace] = {}
-    if old_target is not None and upload.enabled and public_map.on(consents, old_target):
-        listed_now = public_map.entries(surveys, consents.level(old_target), old_target).places
+    listed_now = public_map.entries(surveys, old.level, old.target).places if old.map_on else {}
     found = public_map.changes(judged, listed_now, level, target, own)
     if not body.confirm_places and (found.shown or found.resized or found.turned_off):
         raise ApiError(
@@ -543,18 +571,23 @@ def get_notice(request: Request, user: User = Depends(current_user)):
 @router.put("", response_model=SharingState)
 def save_sharing(body: SharingIn, request: Request, admin: User = Depends(require_admin)):
     """Save the server and the choices, and the public map's places: config.yml first, the consent rows second, the
-    places' displays third. Changing the server withdraws every choice recorded for any other one and clears every
-    place's display. Everything is judged before the file is written (_plan_places), so a refused save, the 409
-    `places_change` included, saves nothing; should the rows or the displays fail, the follow step writes the file
-    back to what the store holds."""
+    places' displays third. Changing the server (by file included) withdraws every choice recorded for any other one
+    and clears every place's display. Everything is judged before the file is written (_plan_places), so a refused
+    save, the 409 `places_change` included, saves nothing; should the rows or the displays fail, the follow step
+    writes the file back to what the store holds.
+
+    By file (`target: "file"`) the file gets the upload off with the maintainer's host, https, and no port, and a
+    block that says nothing is shared; the rows are `file`'s, with no level, and the places are held to FILE_LEVEL
+    and stored for `file`, with no list in the block (each copy carries its own)."""
     app_state = request.app.state
     maintainer_host = app_state.manifest.sharing.maintainer_host
     target, host, protocol, port = _server_for(body, maintainer_host)
+    by_file = target == FILE
     _check(app_state, body, target, protocol)
     notice_version = app_state.notice.version
-    version = notice_version if target == MAINTAINER else OWN_SERVER  # what the rows for this server record
+    version = notice_version if target in NOTICED else OWN_SERVER  # what the rows for this target record
     wanted = {"share_data": body.enabled, "public_map": body.public_map}
-    level = _wanted_level(body)
+    level = _wanted_level(body, target)
     consents = Consents(app_state.state)
     with app_state.reconcile_lock:
         # The store first follows the file, so a hand edit since the page was read (the upload turned off, another
@@ -567,14 +600,13 @@ def save_sharing(body: SharingIn, request: Request, admin: User = Depends(requir
         level_now = consents.level(target)
         _check_notice(body, target, latest, wanted, level, level_now, notice_version)
         # Without the version a save keeps the grants as they are, under the notice they were given under
-        regrant = target != MAINTAINER or body.notice_version is not None
+        regrant = target not in NOTICED or body.notice_version is not None
         config = load_config(app_state)
         upload = config.upload()
-        old_target = target_key(upload.host, maintainer_host)
-        old_latest = latest if old_target == target else (consents.latest(old_target) if old_target else {})
-        old_level = level_now if old_target == target else (consents.level(old_target) if old_target else None)
-        before = _settings(upload, old_target, old_latest, old_level)
-        plan = _plan_places(app_state, body, target, level, upload, old_target)
+        old = in_force.read(consents, upload, maintainer_host)  # what is in force before anything is written
+        old_share = consents.latest(old.target).get("share_data") if old.target is not None else None
+        before = _settings(app_state, upload, old)
+        plan = _plan_places(app_state, body, target, FILE_LEVEL if by_file else level, old)
 
         # The file, from the state the rows below will record.
         share = None
@@ -584,11 +616,14 @@ def save_sharing(body: SharingIn, request: Request, admin: User = Depends(requir
             share = Consent(
                 consent="share_data", granted=True, notice_version=share_version, at="", user_id=admin.id, note=None
             )
-        block = follow.wanted_block(
-            target, host, share, level, config.deployment(), wanted["public_map"], plan.listing
-        )
+        if by_file:  # nothing is uploaded: the block of a device that shares nothing
+            block = follow.wanted_block(MAINTAINER, host, None, None, config.deployment(), False)
+        else:
+            block = follow.wanted_block(
+                target, host, share, level, config.deployment(), wanted["public_map"], plan.listing
+            )
         try:
-            config.set_upload(body.enabled, host, protocol, port)
+            config.set_upload(body.enabled and not by_file, host, protocol, port)
             config.set_sharing(block)
         except ConfigError as error:
             raise config_error(error) from None
@@ -610,19 +645,17 @@ def save_sharing(body: SharingIn, request: Request, admin: User = Depends(requir
                 follow.run(app_state)
             raise
 
-        after = {
-            "target": _kind(target), "host": normalize_host(host), "protocol": protocol, "port": port,
-            "enabled": body.enabled, "location": _effective(level), "public_map": wanted["public_map"],
-        }
-        # `location` is named when the level the server receives changes and when a `location` row is recorded or
-        # withdrawn (the first save of the default, a legacy exact row written as the first `location` row)
+        # Read as `before` was, from what is in force now: by file turned off reads as the maintainer's, not sharing
+        after = _settings(app_state, config.upload(), in_force.read(consents, config.upload(), maintainer_host))
+        # `location` is named when the level the server receives changes (to or from by file too) and when a
+        # `location` row is recorded or withdrawn (the first save of the default, a legacy exact row written as the
+        # first `location` row)
         changed = [
             name for name in FIELDS if before[name] != after[name] or (name == "location" and wrote_location)
         ]
         if cleared or plan.store:
             changed.append("places")  # never a place, a kind, or a size
-        old_share = old_latest.get("share_data")
-        if regrant and old_target == target and before["enabled"] and body.enabled and _granted(old_share) and (
+        if regrant and old.target == target and before["enabled"] and body.enabled and _granted(old_share) and (
             old_share.notice_version != version
         ):
             changed.append("notice_version")
