@@ -12,7 +12,7 @@ from tm_control.adapters import mqtt
 from tm_control.core.checks import Check, CheckGroup, Context, Fix
 from tm_control.core.secrets import FRIGATE_PLUS_API_KEY, VALUE_PATTERNS
 from tm_control.modules.apps import probes
-from tm_control.modules.apps.feed import STREAM, has_reader
+from tm_control.modules.apps.feed import STREAM, STUCK, feed_states, has_reader
 from tm_control.modules.pictures.checks import reference_pictures
 from tm_control.modules.services.units import RESTART_LOOP_SPACING, restart_fix, restart_loop
 from tm_control.modules.sharing.server import seconds_since, server_status
@@ -164,7 +164,8 @@ def frigate(context: Context) -> list[Check]:
 
 
 def cameras(context: Context) -> list[Check]:
-    """Each camera enabled in Frigate gets frames (camera_fps above 0)."""
+    """Each camera enabled in Frigate gets frames (camera_fps above 0), and Frigate reads the go2rtc stream of each
+    camera that reads one (feed_states)."""
 
     def check(status, detail, fix=None):
         return [Check(id="apps.frigate.cameras", title="Cameras", status=status, detail=detail, fix=fix)]
@@ -184,6 +185,19 @@ def cameras(context: Context) -> list[Check]:
         value = probes.mapping(stats_cameras.get(name)).get("camera_fps")
         return value if isinstance(value, (int, float)) and not isinstance(value, bool) else 0
 
+    # Frigate's stats keep a camera's last frame rate when its capture stops (issue 288); nothing reading the
+    # camera's go2rtc stream is what shows it. A camera read directly isn't judged, and keeps the text below.
+    states = feed_states(config, stats, probes.go2rtc_streams(context))
+    stuck = [name for name in names if states.get(name) == STUCK]
+    if stuck:
+        one = len(stuck) == 1
+        return check(
+            "error",
+            f"Frigate reports frames from {listed(stuck)} but isn't reading {'its stream' if one else 'their streams'}"
+            f", so {'its' if one else 'their'} numbers are old and nothing is counted. Restart Frigate; if that "
+            "doesn't help, download the diagnostics on the Device page.",
+            restart_fix("frigate.service"),
+        )
     stalled = [name for name in names if not fps(name) > 0]
     if stalled:
         return check(
