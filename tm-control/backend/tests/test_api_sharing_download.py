@@ -1181,6 +1181,71 @@ def test_an_approximate_map_part_lists_no_place_the_servers_list_leaves_out():
     assert listed == [place.id for place in places[10:200]]
 
 
+def by_file(client, **changes) -> None:
+    """Sharing by file in force on a device where the public map is live: the notice read, no token."""
+    map_live(client)
+    r = put(client, target="file", **changes)
+    assert r.status_code == 200, r.text
+
+
+def test_a_by_file_copy_says_traffic_monitors_server(admin):
+    locate_in_use(admin)
+    by_file(admin, public_map=True)
+    found = found_for(admin)
+    assert found.target == "file"
+    part = map_part(Places(admin.app.state.state).list(), "exact", 8, found, True)
+    assert part["consent"] == {
+        "target": "maintainer", "location": "exact", "public_map": True,
+        "notice_version": admin.app.state.notice.version}
+    assert "file" not in json.dumps(part["consent"])
+    assert all("file" not in json.dumps(place) for place in part["places"])
+
+
+# (the place's display, the copy's location and size, the place expected: its mode and the size of its area, or None)
+BY_FILE_CASES = [
+    pytest.param(("exact", 1), ("exact", 8), ("block", 1), id="block-in-an-exact-copy"),
+    pytest.param(("exact", 1), ("approximate", 4), None, id="block-dropped-by-an-approximate-copy"),
+    pytest.param(("area", 1), ("approximate", 4), ("area", 4), id="area-held-to-the-copy"),
+    pytest.param(("area", 1), ("exact", 8), ("area", 1), id="area-kept-in-an-exact-copy"),
+]
+
+
+@pytest.mark.parametrize("display, copy, expected", BY_FILE_CASES)
+def test_a_by_file_copy_is_held_to_its_own_choice(display, copy, expected):
+    place = survey(display=display[0], size=display[1])
+    found = InForce("file", True, Level("exact", None), True, "2026-12")
+    part = map_part([place], copy[0], copy[1], found, True)
+    assert part["consent"]["target"] == "maintainer"
+    if expected is None:
+        assert part["places"] == []
+        return
+    mode, size = expected
+    held = area(*POINT, size)
+    assert part["places"] == [
+        {"survey_id": place.id, "mode": mode, "lat": held.lat, "lon": held.lon, "radius_m": held.radius_m}]
+
+
+def test_the_facts_say_a_by_file_copy_carries_the_map_choices(admin):
+    locate_in_use(admin)
+    by_file(admin, public_map=True)
+    assert sharing(admin)["download"]["map_choices"] is True
+    map_live(admin, False)
+    assert sharing(admin)["download"]["map_choices"] is False
+
+
+def test_a_by_file_download_is_audited_as_any_other(admin):
+    in_use = locate_in_use(admin)
+    by_file(admin, public_map=True)
+    public_map.store(admin.app.state.state, "file", {in_use: MapDisplay("exact", 1)})
+    r = admin.post(URL, json={"location": "exact"}, headers=JSON_HEADERS)
+    assert r.status_code == 200, r.text
+    ticket = LINK.match(r.json()["url"]).group(1)
+    part = request_kept(admin, ticket)["map"]
+    assert part["consent"]["target"] == "maintainer"
+    assert [(place["survey_id"], place["mode"]) for place in part["places"]] == [(in_use, "block")]
+    assert audit_rows(admin)[-1] == ("sharing.download", "exact places=1 map_places=1")
+
+
 def test_a_copy_without_the_map_part_is_posted_as_before(admin, monkeypatch):
     locate_in_use(admin)
     sharing_on(admin, location="exact", public_map=True)
