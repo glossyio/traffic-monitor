@@ -118,7 +118,7 @@ Node-RED flow changes made in the editor on the device are replaced on every upd
 
 ## Update one component
 
-Each installer tag reruns one component, plus anything that has to change with it; see [Tags](../reference/tmsetup.md#tags). For example, after plugging in a radar:
+Each installer tag reruns one component, plus anything that has to change with it; see [Tags](../reference/tmsetup.md#tags). For example, after adding a radar the device wasn't installed with:
 
 ```bash
 bash script/tmsetup.sh -t node-red-tm

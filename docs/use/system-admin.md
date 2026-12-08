@@ -56,7 +56,8 @@ sudo podman ps                                  # running containers
 | Change the MQTT broker login in `node-red-tm.env` | `bash traffic-monitor/script/tmsetup.sh -t node-red-tm`. A restart isn't enough; [Env file settings](../configuration/environment.md#node-red-tmenv) explains why. |
 | Rename a camera in Frigate | Choose **Save & Restart** in Frigate's config editor, then point the camera's entry at the new name on the [Cameras page](cameras.md#after-renaming-a-camera-in-frigate). |
 | Change Frigate's config in its UI | Choose **Save & Restart** in Frigate's config editor, or restart `frigate.service`. |
-| Plug in a radar | Rerun the installer for Node-RED so the radar is passed to the container: `bash traffic-monitor/script/tmsetup.sh -t node-red-tm`. |
+| Plug a radar back in, or swap one on the same port | Restart Node-RED. The [Status page](device-health.md#the-radar-check)'s radar row offers **Restart Node-RED**; `sudo systemctl restart node-red-tm.service` does the same. Node-RED gets the radars that are plugged in when it starts. |
+| Add a radar the device wasn't installed with | Rerun the installer for Node-RED, which switches the radar's serial port on in the flows: `bash traffic-monitor/script/tmsetup.sh -t node-red-tm`. |
 | Add or change an AI accelerator | Rerun the installer with `-t detectors -t frigate`, then update Frigate's detector settings. See [Add an accelerator later](../reference/tmsetup.md#add-an-accelerator-later). |
 | See a page saying the control app isn't answering | `sudo systemctl restart tm-control.service`, or restart it in Cockpit on port 9090. See [If the control app is down](control-app.md#if-the-control-app-is-down). |
 | Move the device to a new site | Choose **Deploy here** on the new place on the [Location page](location.md#move-or-turn-the-device), then adjust the zones as in [First-time setup](../setup-guide.md#3-adjust-the-zones). |
