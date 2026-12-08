@@ -103,7 +103,7 @@ from an existing lockfile without trouble, so the image still builds and tests t
   heading dial (`HeadingDial.vue`), the side view (`MountSideView.vue`), and the lengths in feet or metres
   (`lengths.ts`); a radar's section adds its aim (`RadarAim.vue`), with the road from above (`RoadTopView.vue`), the
   two directions' table (`DirectionsTable.vue`), and the aim's sentences in `radarAim.ts`. The page's help buttons are
-  `FieldHelp.vue`, its rows that fold are `FoldRow.vue`, and `rows.ts` holds which rows are open and what each title
+  `FieldHelp.vue` (in `src/components/`, because the Device page's radar settings use it too), its rows that fold are `FoldRow.vue`, and `rows.ts` holds which rows are open and what each title
   shows (see "The help buttons and the rows that fold"). Its `coordinates.ts` shows coordinates,
   checks a pasted pair (`parsePair`) before the form sends it, and measures how far a correction moves a point
   (`distanceKm`). It never rounds: the API sends the stored coordinates already rounded, and its answer wins over the
@@ -515,6 +515,22 @@ Device:
 |   Set, ending in 0001.           |
 |   [ Plate Recognizer token   (o)]|
 |   [Save] [Remove]                |
+| +------------------------------+ |
+| | Radar settings      (h6)  v  | |
+| +------------------------------+ |
+|   opened (one form per radar):   |
+|   TM_RADAR_SERIAL_PORT_00        |
+|   OPS243-A, firmware 1.2.1.      |
+|   [ Speed unit       mph    v ](?)|
+|   [ Slowest speed   mph      ](?)|
+|    Blank uses 5 mph.             |
+|   [ Signal threshold         ](?)|
+|    Blank uses 20.                |
+|   Extra commands             (?) |
+|   [ R<60            ]    Remove  |
+|   Add a command                  |
+|   (!) A command can change ...   |
+|   [ Save ]                       |
 | Diagnostics                 (h6) |
 | [Download diagnostics] [Copy]    |
 | Power                       (h6) |
@@ -556,6 +572,48 @@ Device:
   lines. When the log says the secret is written (an app failed to restart after the write), the headline says "The
   value was saved, but a restart failed." instead, so it doesn't contradict the log. Or, when the device never reports (the page waits five minutes, because the job can wait out two
   restarts), a warning to reload the page in a minute.
+- Radar settings is for admins only, between Tokens and keys and Diagnostics (`RadarSettings.vue`, one
+  `RadarSettingsForm.vue` for each radar `GET /radars/settings` lists). It is one expansion panel built as Tokens and
+  keys is, closed when the page opens, with the title inside the `h2`; a link to `/device#radar-settings` opens it,
+  loads it, then scrolls to it (one `scroll-margin-top` rule clears the app bar). It asks the API only when first
+  opened, so a closed section costs the page no request, and again for Check again, for Try again, and after a 409.
+  When the route is missing (the page and the API at different versions during an update) the section says "Couldn't
+  load the radar settings." with Try again and the rest of the page works.
+  A device with no radar in the file says "This device has no radar set up."
+- A form is the radar's name, its model line ("OPS243-A, firmware 1.2.1.", or "No answer from the radar yet."; the
+  Mounting row's formatter), then the Speed unit select (the API's `units`, `FieldHelp` on each field), the Slowest
+  speed reported and Signal threshold boxes, the Extra commands, and Save. The two boxes are text fields with
+  `inputmode="decimal"` read by `decimal()` from `lengths.ts` (a comma is a decimal mark, as on the Mounting page);
+  blank sends null, a number goes as a JSON number, and text that isn't a number shows the box's range sentence and
+  sends nothing, so the framework's 422 can't be caused. The hints are the API's defaults ("Blank uses 5 mph." for the
+  unit chosen in the form, "Blank uses 20."). Ranges stay the API's: a 422 puts each sentence under its box or its
+  row. The form works out no default, limit, or comparison.
+- Changing the unit while a slowest speed is typed keeps the number and says "This number is now read in km/h. Check
+  it." The number isn't converted: the device keeps the number when the unit changes.
+- Extra commands are one text field and a text Remove button for each row (at least 44 px tall, 56 px to sit level with the field), then
+  Add a command (off at the API's `commands_max`). A refused row shows its sentence under it after Save and the save
+  writes nothing; the list's own refusal (too many) shows under the list. A tonal warning shows whenever the list has
+  a row, and a plain sentence when a loaded command is gone from the list ("Removing a command stops sending it. It
+  doesn't undo it ..."), because removing a command doesn't reset the radar. A list the file holds in a shape that
+  can't be read starts empty, says so, and keeps Save on, because saving is what puts it right. The commands'
+  sentences are `radarSettingsWords.json` (the SAVE_REASONS codes and nothing else; `script/tests/
+  test_radar_settings_words.py` holds it to `core/radar_settings.py`), and the section's other sentences are in the
+  templates.
+- Save sends `{speed_unit, speed_min, magnitude_min, extra_commands, version}` and waits up to 20 seconds with
+  "Waiting for the radar to confirm..." beside it; the result is "Saved. The radar confirmed.", "Saved. The radar
+  hasn't confirmed yet." with Check again, or "Saved." for a radar that is off. It is off while the form is as loaded.
+  A 409 (`config_changed`: the version is stale or the file changed in the save) shows "The settings changed since
+  this page loaded. They have been loaded again." and loads the section again; any other error shows the API's
+  message above Save. After a save, the radar the API gives back replaces that radar in the list, and the form starts
+  its fields from it but keeps its result line until the next edit.
+- A radar that is off shows "This radar is off. Its settings are saved, and sent when it is turned on." and, when
+  Node-RED still holds an answer, its model line, but never "The radar reports ..., not the values saved.": nothing is
+  sent to an off radar, so a difference is expected, and the off sentence says when they're sent. For a
+  radar that is on, `differs` shows that sentence as a tonal alert (no `type`, as the Mounting row's) with Check
+  again, leaving out what the answer doesn't carry.
+- The notes are tonal alerts and plain text, never toasts: no color but the theme's, and nothing depends on hover.
+  Checked in fake mode at 375 and 320 px with one radar and with two: no horizontal scroll, every button and link at
+  least 44 px.
 - Reboot and Shut down each ask first. After the device accepts, the page says "Rebooting. This page will stop
   answering for about two minutes." in place of the buttons. When something such as an update holds the shutdown off,
   the API's message shows there instead.
@@ -1733,7 +1791,7 @@ the road, the table, the effect of saving) and folds what is rarely changed. Thr
 behind a field's help button, or in the docs only; the docs' "Record how the unit is mounted" is the third. Four new
 files do it, each starting with a comment that says what it is for (summarized here):
 
-- `FieldHelp.vue` is the help button of one field. The default slot holds the field and anything beside it (such as
+- `FieldHelp.vue` (in `src/components/`, shared with the Device page's radar settings) is the help button of one field. The default slot holds the field and anything beside it (such as
   **Clear**); a help button ends the row. While the button is pressed in, the `help` slot's text shows in a paragraph
   under the row. The paragraph stays in the page while it is hidden, so the field can name it in `aria-describedby`
   (`helpId`) and a screen reader still reads it. The caller gives its field a `min-width`, which is what makes the
@@ -2079,9 +2137,9 @@ Each row opened shows its part under the title, at the page's full width:
 | ^ The radar reports              |  the report, opened
 |   In force on the radar: 18.9°   |  correction.in_force
 |   inbound, 18.6° outbound.       |
-|   OPS243-A, firmware 1.2.1.      |
-|   Slowest speed reported: 5 mph. |
-|   Signal threshold: 20.          |
+|   OPS243-A, firmware 1.2.1. Its  |  the model line, then a link
+|   other settings are under Radar |
+|   settings on the Device page.   |
 ```
 
 - The order follows the work, as the rest of the page does. The angle into the road comes first, with its help button,
@@ -2215,9 +2273,10 @@ Each row opened shows its part under the title, at the page's full width:
   null while that one agrees) shows it and says the other is missing: "In force on the radar: 18.9° inbound. It didn't
   report the outbound angle."; when that one doesn't agree, the differing note names the missing one as "no outbound
   angle" ("The radar reports 0.0° inbound and no outbound angle, not the angles saved. ..."). Then the radar's facts,
-  after the angles: "OPS243-A, firmware 1.2.1. Slowest speed reported: 5 mph. Signal threshold: 20." (`part_number`,
-  `firmware_version`, `speed_min` with `speed_unit`, `magnitude_min`); a fact the radar didn't give is left out of the
-  sentence.
+  after the angles: "OPS243-A, firmware 1.2.1." (`part_number`, `firmware_version`; a fact the radar didn't give is
+  left out), then "Its other settings are under Radar settings on the Device page.", the last words a link to
+  `/device#radar-settings` (a `router-link`). The slowest speed and the signal threshold aren't shown here: they are
+  the Device page's, where they can be changed.
 - **Check again** is a text button 44 px tall (`min-height`), in the append slot of the differing note and of the
   no-answer note, top right, as **Try again** does on the page's errors, and after the result's "hasn't confirmed"
   sentence (below). It sends the form as it stands as a dry run, at once (a dry run already waiting goes now instead
