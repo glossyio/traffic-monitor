@@ -9,7 +9,8 @@
   (sizes finer than it are greyed with their reason and a link to the Sharing page, never hidden; the exact choice is
   greyed the same way; `off` as the limit, a server that receives no location, greys both the approximate and the exact
   choice with "The server doesn't receive a location." and the same link, and leaves No location); `target`, `own` for an operator's own server, which
-  is never offered the exact choice; and `unit`.
+  is never offered the exact choice, and `file` for sharing by file, which is offered it as Traffic Monitor's server is
+  and has its own words for a place that isn't shown (a copy carries the location chosen for it, not a server); and `unit`.
 
   `start` is where a deploy's choice starts (`MapStart`). With it, the control says what the place will show as, where
   that came from while the box is unticked ("Show this place differently"), and opens the choices only when it is
@@ -53,10 +54,12 @@ const props = defineProps<{
 }>()
 
 const NONE_NOTE = "This place isn't on the public map. The server still receives what you chose for it."
+const NONE_NOTE_BY_FILE =
+  "This place isn't on the public map. A copy you send still carries the location you choose for it."
 const AREA_NOTE = 'The map shows a circle this size. Your device is somewhere in it, and can be near its edge.'
 const EXACT_NOTE =
   'On the public map, Roadway Biome shows the street block, never the exact spot. Its server works the block out, and a block can take a while to appear. To see it or have it corrected, contact Roadway Biome.'
-const FALLBACK = 'If no block can be shown:'
+const FALLBACK = "Until the block is ready, or if it can't be found, show a circle this size:"
 const FINER_NOTE = "The server receives a larger area, so the map can't show a smaller one."
 const NO_EXACT = "The server doesn't receive the exact location."
 const NO_LOCATION_AT_ALL = "The server doesn't receive a location."
@@ -86,6 +89,7 @@ const shownExactAtMount = model.value.display === 'exact'
 const noExact = computed(() => props.target === 'own' || (!!props.usedPlace && !shownExactAtMount))
 const lockedExact = !!props.usedPlace && shownExactAtMount
 const exactNote = computed(() => (lockedExact ? USED_EXACT_NOTE : EXACT_NOTE))
+const noneNote = computed(() => (props.target === 'file' ? NONE_NOTE_BY_FILE : NONE_NOTE))
 const noLocationAllowed = computed(() => props.limit.display === 'off')
 const approximateOff = computed(() => (noLocationAllowed.value ? NO_LOCATION_AT_ALL : undefined))
 const exactOff = computed(() => {
@@ -184,7 +188,7 @@ const entry = computed<[string, string][] | null>(() => {
       :areas="areas"
       :unit="unit"
       label="Public map"
-      :none-note="NONE_NOTE"
+      :none-note="noneNote"
       :area-note="AREA_NOTE"
       :exact-note="exactNote"
       :exact-off="exactOff"
