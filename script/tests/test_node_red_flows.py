@@ -27,6 +27,7 @@ from tm_control.modules.location import mounting  # noqa: E402
 from tm_control.modules.location.coordinates import read_heading  # noqa: E402
 from tm_control.modules.location.zones import read_zone  # noqa: E402
 from tm_control.adapters.nodered import NodeRedError  # noqa: E402
+from tm_control.core import radar_settings  # noqa: E402
 from tm_control.fake import FakeNodeRed  # noqa: E402
 from tm_control.modules.location.config import Deployment  # noqa: E402
 from tm_control.modules.location.places import MapDisplay, Survey  # noqa: E402
@@ -1524,9 +1525,24 @@ RADAR_PATH = f"sensors.radars.{RADAR_NAME}"
 FIXED_RADAR_COMMANDS = ["OJ", "US", "F2", "S2", "K+", "IG", "ON", "OU", "OT", "Oh", "Oc", "@O", "@|300\n", "OM",
                         "M>20\n", "OS", "R>5\n", "O3"]
 ZERO_COSINE = ["^/+0.0\n", "^/-0.0\n"]
-EXTRAS_NOT_A_LIST = (f"{RADAR_PATH}.opt_api_commands_array isn't a JSON list of text", True)
-EXTRAS_HOLD_A_COSINE = (f"{RADAR_PATH}.opt_api_commands_array holds a cosine command (^/), which is never sent from "
+EXTRAS = f"{RADAR_PATH}.opt_api_commands_array"
+EXTRAS_NOT_A_LIST = (f"{EXTRAS} isn't a list of text", True)
+EXTRAS_HOLD_A_COSINE = (f"{EXTRAS} holds a cosine command (^/), which is never sent from "
                         "there. Set cosine_inbound_deg and cosine_outbound_deg, or use the Mounting page.", True)
+EXTRAS_NOT_PRINTABLE = (f"{EXTRAS} holds an entry that isn't 1 to 80 printable characters, which is never sent.", True)
+EXTRAS_HOLD_A_SPEED_MIN = (f"{EXTRAS} holds a slowest-speed command (R>), which is never sent from there. Set "
+                           "speed_min.", True)
+EXTRAS_HOLD_A_MAGNITUDE_MIN = (f"{EXTRAS} holds a signal-threshold command (M>), which is never sent from there. Set "
+                               "magnitude_min.", True)
+EXTRAS_HOLD_A_SPEED_UNIT = (f"{EXTRAS} holds a speed unit command, which is never sent from there. Set speed_unit.",
+                            True)
+EXTRAS_TOO_MANY = (f"{EXTRAS} holds more than 20 commands; the rest are never sent.", True)
+# The list's error for each reason core/radar_settings gives for refusing an entry
+EXTRAS_ERROR = {
+    "empty": EXTRAS_NOT_PRINTABLE, "characters": EXTRAS_NOT_PRINTABLE, "too_long": EXTRAS_NOT_PRINTABLE,
+    "cosine": EXTRAS_HOLD_A_COSINE, "speed_min": EXTRAS_HOLD_A_SPEED_MIN, "magnitude_min": EXTRAS_HOLD_A_MAGNITUDE_MIN,
+    "speed_unit": EXTRAS_HOLD_A_SPEED_UNIT,
+}
 BAD_COSINE = ["20", True, -1, 90, 89.96, [20]]
 
 
@@ -1576,14 +1592,15 @@ def test_cosine_keys(given, expected, errors):
 @needs_node
 def test_the_cosine_commands_come_last():
     radar, logged = radar_setup(radar_config(cosine_inbound_deg=18.9, cosine_outbound_deg=18.6,
-                                             opt_api_commands_array='["OL", "R>3\\n"]'))
-    assert radar["api_commands"] == [*FIXED_RADAR_COMMANDS, "OL", "R>3\n", "^/+18.9\n", "^/-18.6\n"]
+                                             opt_api_commands_array='["OL", "R<60\\n"]'))
+    assert radar["api_commands"] == [*FIXED_RADAR_COMMANDS, "OL", "R<60\n", "^/+18.9\n", "^/-18.6\n"]
     assert logged == []
 
 
 @needs_node
-def test_a_new_devices_radar_is_sent_zero_as_before():
-    """The installer's file sends the radar the same 0 in both directions that its old extra commands did."""
+def test_a_new_devices_radar_is_sent_what_it_was():
+    """The installer's file sends the radar the same 0 in both directions that its old extra commands did, and the
+    unit, threshold, and slowest speed it was always sent."""
     radar, logged = radar_setup(new_device_config())
     assert radar["api_commands"] == [*FIXED_RADAR_COMMANDS, *ZERO_COSINE]
     assert logged == []
@@ -1594,21 +1611,128 @@ def test_a_cosine_command_in_the_extras_is_never_sent():
     """Each entry whose trimmed text starts with ^/ is left out; the radar is sent the keys' angles, and the list gets
     one error by its path."""
     radar, logged = radar_setup(radar_config(
-        cosine_inbound_deg=12.5, opt_api_commands_array='["OL", "^/+20.0\\n", "  ^/-20.0\\n", "R>3\\n"]'))
-    assert radar["api_commands"] == [*FIXED_RADAR_COMMANDS, "OL", "R>3\n", "^/+12.5\n", "^/-0.0\n"]
+        cosine_inbound_deg=12.5, opt_api_commands_array='["OL", "^/+20.0\\n", "  ^/-20.0\\n", "R<60\\n"]'))
+    assert radar["api_commands"] == [*FIXED_RADAR_COMMANDS, "OL", "R<60\n", "^/+12.5\n", "^/-0.0\n"]
     assert logged == [EXTRAS_HOLD_A_COSINE]
 
 
 @needs_node
-def test_the_flows_drop_what_the_control_app_calls_a_cosine_command():
-    """The flows and tm-control migrate read a ^/ command the same way: the extras the flows keep are exactly the
-    strings for which mounting.cosine_command is None (ordinary ASCII whitespace; JS trim and Python strip agree)."""
-    texts = ["OL", "R>3\n", "", " ", "^", "^/", "^/+", "^/+20.0\n", "^/-0.00\n", "  ^/-20.0\n", "\t^/+5", "^/+abc",
-             "^/+95", "^/20", "^/x", "x^/+20", "R^/+5\n", "OL ^/+5", "^ /+5", "/^+5", "^/+12.34\r\n", "\n^/-1"]
-    radar, _ = radar_setup(radar_config(opt_api_commands_array=json.dumps(texts)))
-    kept = radar["api_commands"][len(FIXED_RADAR_COMMANDS):-2]
-    assert kept == [text for text in texts if mounting.cosine_command(text) is None]
-    assert [text for text in texts if text not in kept]  # something was dropped
+def test_extra_commands_as_a_list():
+    """A YAML list of text is read: each entry is sent between the Traffic Monitor's own commands and the angles, a
+    command of three characters or more with a line feed after it."""
+    radar, logged = radar_setup(radar_config(opt_api_commands_array=["OL", "R<60"]))
+    assert radar["api_commands"] == [*FIXED_RADAR_COMMANDS, "OL", "R<60\n", *ZERO_COSINE]
+    assert logged == []
+
+
+@needs_node
+def test_extra_commands_in_the_old_string():
+    """A string that holds a JSON list of text, as older files have, is read the same way."""
+    radar, logged = radar_setup(radar_config(opt_api_commands_array='["OL", "R<60\\n"]'))
+    assert radar["api_commands"] == [*FIXED_RADAR_COMMANDS, "OL", "R<60\n", *ZERO_COSINE]
+    assert logged == []
+
+
+@needs_node
+def test_an_entry_keeps_its_own_ending():
+    radar, logged = radar_setup(radar_config(opt_api_commands_array=["OL\n", "K=2\r"]))
+    assert radar["api_commands"] == [*FIXED_RADAR_COMMANDS, "OL\n", "K=2\r", *ZERO_COSINE]
+    assert logged == []
+
+
+@needs_node
+@pytest.mark.parametrize("entry, error", [
+    ("R>3", EXTRAS_HOLD_A_SPEED_MIN), (" R>3\n", EXTRAS_HOLD_A_SPEED_MIN), ("M>30", EXTRAS_HOLD_A_MAGNITUDE_MIN),
+    ("UK", EXTRAS_HOLD_A_SPEED_UNIT), ("^/+20.0\n", EXTRAS_HOLD_A_COSINE),
+])
+def test_an_owned_command_in_the_extras_is_never_sent(entry, error):
+    """A command one of the radar's keys sets is left out, even listed twice; the entries beside it are sent, and the
+    list gets that kind's error once, by its path."""
+    radar, logged = radar_setup(radar_config(opt_api_commands_array=["OL", entry, "R<60", entry]))
+    assert radar["api_commands"] == [*FIXED_RADAR_COMMANDS, "OL", "R<60\n", *ZERO_COSINE]
+    assert logged == [error]
+
+
+@needs_node
+def test_entries_that_are_not_commands():
+    """A list that holds anything but text is no list: nothing extra is sent. In a list of text, an entry that isn't 1
+    to 80 printable characters is left out, and the list gets one error for all of them."""
+    not_commands = ["", "   ", "x" * 81, "R<60é"]
+    radar, logged = radar_setup(radar_config(opt_api_commands_array=["OL", *not_commands, 5, {"a": 1}]))
+    assert radar["api_commands"] == [*FIXED_RADAR_COMMANDS, *ZERO_COSINE]
+    assert logged == [EXTRAS_NOT_A_LIST]
+    for value in (["OL", *not_commands], json.dumps(["OL", *not_commands])):
+        radar, logged = radar_setup(radar_config(opt_api_commands_array=value))
+        assert radar["api_commands"] == [*FIXED_RADAR_COMMANDS, "OL", *ZERO_COSINE]
+        assert logged == [EXTRAS_NOT_PRINTABLE]
+
+
+@needs_node
+def test_the_twenty_first_command_is_not_sent():
+    """The first 20 entries are read; the rest are neither sent nor checked, and the list gets one error."""
+    entries = [f"K{n}" for n in range(1, 21)] + ["R>3", "K21", "", "K23", "K24"]
+    assert len(entries) == 25 and radar_settings.COMMANDS_MAX == 20
+    radar, logged = radar_setup(radar_config(opt_api_commands_array=entries))
+    assert radar["api_commands"] == [*FIXED_RADAR_COMMANDS, *[radar_settings.sent(entry) for entry in entries[:20]],
+                                     *ZERO_COSINE]
+    assert logged == [EXTRAS_TOO_MANY]
+    radar, logged = radar_setup(radar_config(opt_api_commands_array=entries[:20]))
+    assert len(radar["api_commands"]) == len(FIXED_RADAR_COMMANDS) + 20 + len(ZERO_COSINE)
+    assert logged == []
+
+
+@needs_node
+def test_each_kind_of_error_is_given_once_in_the_tables_order():
+    radar, logged = radar_setup(radar_config(opt_api_commands_array=[
+        "US", "M>1", "R>1", "^/+1", "x" * 81, "", "OL", "UK", "R<60é", "^/-1"] + ["OL"] * 11))
+    assert radar["api_commands"] == [*FIXED_RADAR_COMMANDS, *["OL"] * 11, *ZERO_COSINE]
+    assert logged == [EXTRAS_NOT_PRINTABLE, EXTRAS_HOLD_A_COSINE, EXTRAS_HOLD_A_SPEED_MIN, EXTRAS_HOLD_A_MAGNITUDE_MIN,
+                      EXTRAS_HOLD_A_SPEED_UNIT, EXTRAS_TOO_MANY]
+
+
+# Entries for the flows and core/radar_settings to agree on, each sent alone: a range of commands, every line ending,
+# the lengths about the limit, characters outside printable ASCII, and each reason's own cases and near misses.
+SHARED_EXTRAS = [
+    "OL", "O", "R<60", "R<60\n", "R<60\r\n", "OL\n", "K=2\r", "OL\r\n", " OL", "OL ", "$C=my network", "uC", "r>3",
+    "m>30", "UCC", "x" * radar_settings.COMMAND_MAX, "x" * radar_settings.COMMAND_MAX + "\n",
+    "x" * (radar_settings.COMMAND_MAX + 1), "", " ", "   ", "\n", "\r\n", "\n\n", "R<60é", "R>é", "A\tB", "OL\u00a0",
+    "\U0001f600", "R>3", " R>3\n", "  R>", "M>30", "M>", "UC", "UF", "UK", "UM", "US", " US ", "UK\n",
+    "^/" + "x" * radar_settings.COMMAND_MAX, "^", "^/", "^/+", "^/+20.0\n", "^/-0.00\n", "  ^/-20.0\n", "\t^/+5",
+    "^/+abc", "^/+95", "^/20", "^/x", "x^/+20", "R^/+5\n", "OL ^/+5", "^ /+5", "/^+5", "^/+12.34\r\n", "\n^/-1",
+]
+
+
+@needs_node
+def test_the_flows_send_what_the_control_app_says():
+    """Each entry, alone in a list in either form, is sent as radar_settings.sent gives it, or left out when that is
+    None, with the error for radar_settings' reason; no error holds the entry."""
+    assert set(EXTRAS_ERROR) == set(radar_settings.REASONS)
+    defaults = named(json.loads(FLOWS.read_text()), "init config defaults")
+    values = [value for entry in SHARED_EXTRAS for value in ([entry], json.dumps([entry]))]
+    steps = [(defaults, {"payload": radar_config(opt_api_commands_array=value)}) for value in values]
+    refused = set()
+    for value, step in zip(values, run_functions(steps)["results"]):
+        [entry] = value if isinstance(value, list) else json.loads(value)
+        reason = radar_settings.refusal(radar_settings.split_ending(entry)[0])
+        commands = step["result"]["payload"]["sensors"]["radars"][RADAR_NAME]["api_commands"]
+        errors = [(text, with_msg) for level, text, with_msg in step["logged"] if level == "error"]
+        line = radar_settings.sent(entry)
+        assert commands == [*FIXED_RADAR_COMMANDS, *([] if line is None else [line]), *ZERO_COSINE], repr(value)
+        assert errors == ([] if reason is None else [EXTRAS_ERROR[reason]]), repr(value)
+        if len(entry.strip()) >= 4:
+            assert all(entry.strip() not in text for text, _ in errors), repr(value)
+        refused.add(reason)
+    assert refused == {None, *radar_settings.REASONS}  # every reason, and some entries sent
+
+
+@needs_node
+def test_no_debug_node_on_the_radar_tabs_writes_to_the_journal():
+    """A debug node with console on writes what it is given to Node-RED's log, which can hold a radar's command."""
+    flows = json.loads(FLOWS.read_text())
+    tabs = {tab_id(flows, label) for label in ("capture-radar", "init-config")}
+    debug = [node for node in flows if node["type"] == "debug" and node.get("z") in tabs]
+    assert debug  # the tabs are found
+    assert [node["id"] for node in debug if node.get("console") in (True, "true")] == []
 
 
 @needs_node
@@ -1617,18 +1741,28 @@ def test_the_flows_drop_what_the_control_app_calls_a_cosine_command():
     ('{"a": 1}', [], [EXTRAS_NOT_A_LIST]),
     ('"OL"', [], [EXTRAS_NOT_A_LIST]),
     (5, [], [EXTRAS_NOT_A_LIST]),
-    (["OL"], [], [EXTRAS_NOT_A_LIST]),
+    ("   ", [], [EXTRAS_NOT_A_LIST]),
+    (True, [], [EXTRAS_NOT_A_LIST]),
+    ({"a": "OL"}, [], [EXTRAS_NOT_A_LIST]),
+    (["OL"], ["OL"], []),
     ('["OL", 5]', [], [EXTRAS_NOT_A_LIST]),
     ('["^/+1.0\\n", 5]', [], [EXTRAS_NOT_A_LIST]),
+    (["OL", 5], [], [EXTRAS_NOT_A_LIST]),
+    (["OL", {"a": 1}], [], [EXTRAS_NOT_A_LIST]),
+    (["OL", None], [], [EXTRAS_NOT_A_LIST]),
+    (["OL", ["R<60"]], [], [EXTRAS_NOT_A_LIST]),
+    ('[["OL"]]', [], [EXTRAS_NOT_A_LIST]),
     ("[]", [], []),
+    ([], [], []),
     ("", [], []),
     (None, [], []),
     (MISSING, [], []),
-], ids=["not-json", "json-object", "json-text", "number", "yaml-list", "an-item-not-text", "an-item-not-text-beside-a-cosine", "empty-list",
-        "empty", "null", "missing"])
+], ids=["not-json", "json-object", "json-text", "number", "spaces", "true", "yaml-mapping", "yaml-list",
+        "an-item-not-text", "an-item-not-text-beside-a-cosine", "yaml-number", "yaml-mapping-in-a-list", "yaml-null",
+        "yaml-list-in-a-list", "json-list-in-a-list", "empty-list", "empty-yaml-list", "empty", "null", "missing"])
 def test_extra_commands_that_do_not_parse(value, extras, errors):
-    """A value that isn't a JSON list of text, even one item that isn't text, sends no extra command and is one error
-    for the radar; a blank value, or an empty list, is no extra commands and no error."""
+    """A value that isn't a list of text, in either form, even one item that isn't text, sends no extra command and is
+    one error for the radar; a blank value, or an empty list, is no extra commands and no error."""
     radar, logged = radar_setup(radar_config(opt_api_commands_array=value))
     assert radar["api_commands"] == [*FIXED_RADAR_COMMANDS, *extras, *ZERO_COSINE]
     assert logged == errors
@@ -1643,6 +1777,149 @@ def test_a_radar_that_is_off_gets_its_commands_too():
     payload, logged = init_defaults(config)
     radars = payload["sensors"]["radars"]
     assert radars[RADAR_NAME]["api_commands"] == [*FIXED_RADAR_COMMANDS, "OL", "^/+12.5\n", "^/-0.0\n"]
+    assert radars["TM_RADAR_SERIAL_PORT_01"] is None
+    assert logged == []
+
+
+# A radar's own settings: its speed unit, slowest speed, and signal threshold are typed keys, sent where US, R>5, and
+# M>20 stand in the fixed list. Nothing set is the list as it was.
+UNIT_AT = FIXED_RADAR_COMMANDS.index("US")
+SPEED_MIN_AT = FIXED_RADAR_COMMANDS.index("R>5\n")
+MAGNITUDE_MIN_AT = FIXED_RADAR_COMMANDS.index("M>20\n")
+
+
+def setting_error(key, text):
+    return (f"{RADAR_PATH}.{key} {text}", True)
+
+
+UNIT_ERROR = setting_error("speed_unit", f"isn't one of {', '.join(radar_settings.UNITS)}")
+SPEED_MIN_ERROR = setting_error("speed_min", "isn't a number from 0 to 10000")
+MAGNITUDE_MIN_ERROR = setting_error("magnitude_min", "isn't a whole number from 0 to 65535")
+
+
+def settings_commands(unit, magnitude_min, speed_min):
+    """The fixed list with the three commands in place."""
+    commands = list(FIXED_RADAR_COMMANDS)
+    commands[UNIT_AT], commands[MAGNITUDE_MIN_AT], commands[SPEED_MIN_AT] = unit, magnitude_min, speed_min
+    return [*commands, *ZERO_COSINE]
+
+
+def unit_case(word):
+    """(the word, its command) and (the unit's default slowest speed, its command), as the control app's table has them."""
+    unit = radar_settings.UNITS[word]
+    return (word, unit.command), (unit.speed_min_default, f"R>{radar_settings.number_text(unit.speed_min_default)}\n")
+
+
+DEFAULT = radar_settings.DEFAULT_UNIT
+OTHER_UNITS = [word for word in radar_settings.UNITS if word != DEFAULT]
+NO_BLANK_THRESHOLD = (radar_settings.MAGNITUDE_MIN_DEFAULT, f"M>{radar_settings.MAGNITUDE_MIN_DEFAULT}\n")
+
+
+@needs_node
+@pytest.mark.parametrize("given, unit, speed_min, magnitude_min", [
+    ({}, *unit_case(DEFAULT), NO_BLANK_THRESHOLD),
+    *[({"speed_unit": word}, *unit_case(word), NO_BLANK_THRESHOLD) for word in OTHER_UNITS],
+    ({"speed_min": 7, "magnitude_min": 30}, unit_case(DEFAULT)[0], (7, "R>7\n"), (30, "M>30\n")),
+    ({"speed_min": 2.24}, unit_case(DEFAULT)[0], (2.2, "R>2.2\n"), NO_BLANK_THRESHOLD),
+    ({"speed_min": 0, "magnitude_min": 0}, unit_case(DEFAULT)[0], (0, "R>0\n"), (0, "M>0\n")),
+    ({"speed_unit": None, "speed_min": "", "magnitude_min": MISSING}, *unit_case(DEFAULT), NO_BLANK_THRESHOLD),
+    ({"speed_unit": OTHER_UNITS[-1], "speed_min": 300.04, "magnitude_min": 65535}, unit_case(OTHER_UNITS[-1])[0],
+     (300, "R>300\n"), (65535, "M>65535\n")),
+], ids=["nothing", *OTHER_UNITS, "typed", "rounded", "zeros", "blanks", "last-unit-typed"])
+def test_radar_setting_keys(given, unit, speed_min, magnitude_min):
+    """Each key sets its own command in the list's own place; a blank key is the unit's default. The entry holds what
+    is in force: the unit's word, and the two numbers as sent (no trailing .0)."""
+    radar, logged = radar_setup(radar_config(**given))
+    assert radar["api_commands"] == settings_commands(unit[1], magnitude_min[1], speed_min[1])
+    assert (radar["speed_unit"], radar["speed_min"], radar["magnitude_min"]) == (
+        unit[0], speed_min[0], magnitude_min[0])
+    assert logged == []
+
+
+BAD_SETTINGS = [
+    ("speed_unit", "kmh", UNIT_ERROR), ("speed_unit", "km-per-hr", UNIT_ERROR), ("speed_unit", "US", UNIT_ERROR),
+    ("speed_unit", "MPH", UNIT_ERROR),
+    ("speed_unit", " mph", UNIT_ERROR), ("speed_unit", 5, UNIT_ERROR), ("speed_unit", True, UNIT_ERROR),
+    ("speed_unit", ["mph"], UNIT_ERROR), ("speed_unit", "constructor", UNIT_ERROR),
+    ("speed_min", "5", SPEED_MIN_ERROR), ("speed_min", True, SPEED_MIN_ERROR), ("speed_min", -0.1, SPEED_MIN_ERROR),
+    ("speed_min", 10000.06, SPEED_MIN_ERROR), ("speed_min", [5], SPEED_MIN_ERROR), ("speed_min", 1e300, SPEED_MIN_ERROR),
+    ("magnitude_min", 20.5, MAGNITUDE_MIN_ERROR), ("magnitude_min", -1, MAGNITUDE_MIN_ERROR),
+    ("magnitude_min", 65536, MAGNITUDE_MIN_ERROR), ("magnitude_min", "20", MAGNITUDE_MIN_ERROR),
+    ("magnitude_min", True, MAGNITUDE_MIN_ERROR), ("magnitude_min", [20], MAGNITUDE_MIN_ERROR),
+]
+
+
+@needs_node
+@pytest.mark.parametrize("key, bad, error", BAD_SETTINGS, ids=[f"{key}-{bad!r}" for key, bad, _ in BAD_SETTINGS])
+def test_radar_setting_keys_that_do_not_read(key, bad, error):
+    """A value that doesn't count is read as blank: the default's command, and one config error, given with msg, that
+    names the key's path and holds no value."""
+    radar, logged = radar_setup(radar_config(**{key: bad}))
+    assert not (isinstance(bad, str) and bad in radar_settings.UNITS)  # a unit's own word would read
+    (word, command), (speed_min, speed_min_command) = unit_case(DEFAULT)
+    assert radar["api_commands"] == settings_commands(command, NO_BLANK_THRESHOLD[1], speed_min_command)
+    assert (radar["speed_unit"], radar["speed_min"], radar["magnitude_min"]) == (
+        word, speed_min, radar_settings.MAGNITUDE_MIN_DEFAULT)
+    assert logged == [error]
+
+
+@needs_node
+def test_a_bad_unit_still_gives_the_other_keys_their_say():
+    """A unit that isn't read is the default unit; a typed slowest speed stays."""
+    radar, logged = radar_setup(radar_config(speed_unit="kmh", speed_min=9, magnitude_min=-1))
+    assert radar["api_commands"] == settings_commands(unit_case(DEFAULT)[0][1], NO_BLANK_THRESHOLD[1], "R>9\n")
+    assert logged == [UNIT_ERROR, MAGNITUDE_MIN_ERROR]
+
+
+SPEED_MIN_VALUES = [MISSING, None, "", 0, 5, 7, 2.2, 2.24, 2.25, 0.04, 0.05, 0.049999, 9999.94, 9999.95, 10000, 10000.04,
+                    10000.05, 10000.06, -0.04, -0.05, -0.06, 1e300, 224.0, 7.25, 1.005, "5", True, False, [5]]
+MAGNITUDE_MIN_VALUES = [MISSING, None, "", 0, 20, 20.0, 20.5, 65535, 65535.0, 65535.5, 65536, -1, -0.0, 1e300, "20",
+                        True, False, [20]]
+
+
+@needs_node
+def test_radar_setting_tables_match_the_control_apps():
+    """The unit table, the defaults, and both limits are the control app's: every unit's command and default, and each
+    value over the lists above, go through the node and through core/radar_settings, and give the same answers."""
+    configs = [{"speed_unit": word} for word in radar_settings.UNITS]
+    configs += [{"speed_min": value} for value in SPEED_MIN_VALUES]
+    configs += [{"magnitude_min": value} for value in MAGNITUDE_MIN_VALUES]
+    configs += [{"speed_unit": word, "speed_min": 1.25} for word in radar_settings.UNITS]
+    defaults = named(json.loads(FLOWS.read_text()), "init config defaults")
+    steps = [(defaults, {"payload": radar_config(**given)}) for given in configs]
+    for given, step in zip(configs, run_functions(steps)["results"]):
+        radar = step["result"]["payload"]["sensors"]["radars"][RADAR_NAME]
+        read = {key: value for key, value in given.items() if value is not MISSING}
+        word, speed_min, magnitude_min = radar_settings.expected(
+            radar_settings.read_unit(read.get("speed_unit")), radar_settings.read_speed_min(read.get("speed_min")),
+            radar_settings.read_magnitude_min(read.get("magnitude_min")))
+        assert (radar["speed_unit"], radar["speed_min"], radar["magnitude_min"]) == (word, speed_min, magnitude_min), given
+        commands = radar["api_commands"]
+        assert commands[UNIT_AT] == radar_settings.UNITS[word].command, given
+        assert commands[SPEED_MIN_AT] == f"R>{radar_settings.number_text(speed_min)}\n", given
+        assert commands[MAGNITUDE_MIN_AT] == f"M>{radar_settings.number_text(magnitude_min)}\n", given
+        # a blank or unread slowest speed is the unit's own default, which the table fixes
+        if "speed_min" not in given or radar_settings.read_speed_min(read.get("speed_min")) is None:
+            assert speed_min == radar_settings.UNITS[word].speed_min_default
+    # one step past each limit is refused by both
+    assert radar_settings.read_speed_min(radar_settings.SPEED_MIN_MAX + 0.1) is None
+    assert radar_settings.read_magnitude_min(radar_settings.MAGNITUDE_MIN_MAX + 1) is None
+    assert radar_settings.read_speed_min(radar_settings.SPEED_MIN_MAX) == radar_settings.SPEED_MIN_MAX
+    assert radar_settings.read_magnitude_min(radar_settings.MAGNITUDE_MIN_MAX) == radar_settings.MAGNITUDE_MIN_MAX
+
+
+@needs_node
+def test_a_radar_that_is_off_is_settled_too():
+    """A radar that is off has its three settings read and its list built as one that is on; an entry with nothing under
+    it stays as it is."""
+    word = OTHER_UNITS[0]
+    config = radar_config(enabled=False, speed_unit=word, speed_min=10, magnitude_min=45)
+    config["sensors"]["radars"]["TM_RADAR_SERIAL_PORT_01"] = None
+    payload, logged = init_defaults(config)
+    radars = payload["sensors"]["radars"]
+    assert radars[RADAR_NAME]["api_commands"] == settings_commands(radar_settings.UNITS[word].command, "M>45\n", "R>10\n")
+    assert (radars[RADAR_NAME]["speed_unit"], radars[RADAR_NAME]["speed_min"],
+            radars[RADAR_NAME]["magnitude_min"]) == (word, 10, 45)
     assert radars["TM_RADAR_SERIAL_PORT_01"] is None
     assert logged == []
 
@@ -4520,7 +4797,8 @@ RADAR_STORED_ONLY = ["frequency_ghz", "power_mode", "clock", "clock_timezone", "
 # what a radar says that isn't kept: the serial number, a question it didn't know, the question echoed, the flow's own
 # deployment id, and the radar's note that it restored its saved settings
 RADAR_KEYS_LEFT_OUT = {"SerialNumber", "UnknownCommand", "OutputFeature", "deployment_id", "INFO"}
-# two rounds of one bench radar's answers, a few minutes apart with nothing changed; the serial number a placeholder
+# three recorded rounds: two of an OPS9243-A a few minutes apart with nothing changed (mph), then one of the bench's
+# OPS243-A set to km/h; no serial number is in a round
 RADAR_ROUNDS = json.loads((REPO / "script" / "tests" / "fixtures" / "radar_rounds.json").read_text())["rounds"]
 # the eight answers of an OPS243-A on firmware 1.2.1, and the other answers of the recorded round 1
 RADAR_ANSWERS = {
@@ -4815,9 +5093,33 @@ def test_only_listed_answers_are_kept():
 
 @needs_node
 def test_the_recorded_rounds_make_one_row():
-    first, second = RADAR_ROUNDS
+    """Two rounds of the same radar in the same settings make one row."""
+    first, second = RADAR_ROUNDS[:2]
     [insert] = radar_engine({RADAR: first}).insert
     assert radar_engine({RADAR: second}, [as_open_row(insert)]).written() == []
+
+
+@needs_node
+def test_the_kmph_round_closes_the_mph_row_and_opens_its_own():
+    """The third recorded round is the bench radar in km/h. Against a row of the same radar in mph with the minimum
+    speed the control app defaults to for mph, nothing differs but the unit's answers, so it closes that row and opens
+    one in km/h with the unit's own minimum speed."""
+    mph = {**RADAR_ROUNDS[2], "Unit": "mph", "Units": "mph", "RequiredMinSpeed": 5}
+    [first] = radar_engine({RADAR: mph}).insert
+    run = radar_engine({RADAR: RADAR_ROUNDS[2]}, [as_open_row(first)])
+    [closed] = run.close
+    [opened] = run.insert
+    assert closed["params"]["$id"] == first["params"]["$id"]
+    assert opened["params"]["$speed_unit"] == "kmph"
+    assert opened["params"]["$speed_min"] == 8
+    assert opened["params"]["$magnitude_min"] == 20
+
+
+def test_the_kmph_round_has_the_control_apps_default_minimum_speed():
+    """The round's unit answers are km/h, and its minimum speed is the control app's default for that unit."""
+    kmph = RADAR_ROUNDS[2]
+    assert kmph["Unit"] == "kmph" and kmph["Units"] == "kmph"
+    assert kmph["RequiredMinSpeed"] == radar_settings.UNITS["kmph"].speed_min_default
 
 
 @needs_node
@@ -4849,7 +5151,7 @@ def test_the_docs_list_the_other_answers():
 
 def test_every_recorded_key_is_accounted_for():
     known = {answer for _, answer in RADAR_FACTS} | {"Unit"} | {answer for _, answer, _ in RADAR_OTHER}
-    assert len(RADAR_ROUNDS) == 2
+    assert len(RADAR_ROUNDS) == 3
     for answers in RADAR_ROUNDS:
         assert set(answers) <= known | RADAR_KEYS_LEFT_OUT
         assert answers.get("SerialNumber", "SN-PLACEHOLDER") == "SN-PLACEHOLDER"
@@ -9049,6 +9351,33 @@ def test_the_tick_is_read_from_the_cameras_own_block(radar, camera, top, expecte
 def test_finalize_keeps_zones_intersection_and_still_drops_an_unknown_source(direction, source, expected):
     payload, step, _ = finalize(finalize_msg(direction, None, None, fields=FIELDS, source=source))
     assert payload["direction_source"] == expected and step["logged"] == []
+
+
+@needs_node
+@pytest.mark.parametrize("radars, units, expected", [
+    ({"TM_RADAR_SERIAL_PORT_00": {"enabled": True, "speed_unit": "kmph"}}, {}, {"speed_calc": 38.6, "speed_unit": "kmph"}),
+    ({"TM_RADAR_SERIAL_PORT_00": {"enabled": True, "speed_unit": "mps"}}, {}, {"speed_calc": 10.72, "speed_unit": "mps"}),
+    # the radar's own last reading still wins over the key
+    ({"TM_RADAR_SERIAL_PORT_00": {"enabled": True, "speed_unit": "kmph"}}, {"TM_RADAR_SERIAL_PORT_00": "mph"},
+     {"speed_calc": 23.98, "speed_unit": "mph"}),
+    # no key (or one the flow can't convert to) is miles per hour, as before
+    ({"TM_RADAR_SERIAL_PORT_00": {"enabled": True}}, {}, {"speed_calc": 23.98, "speed_unit": "mph"}),
+    ({"TM_RADAR_SERIAL_PORT_00": {"enabled": True, "speed_unit": 7}}, {}, {"speed_calc": 23.98, "speed_unit": "mph"}),
+], ids=["kmph", "mps", "reading-wins", "no-key", "bad-key"])
+def test_before_a_radars_first_reading_its_unit_key_is_the_unit(radars, units, expected):
+    payload, _, _ = finalize(finalize_msg("inbound", None, None, fields=FIELDS), radars=radars, units=units)
+    assert speed_of(payload) == {**expected, "speed_source": "frigate", "radar_readings": None}
+
+
+@needs_node
+def test_a_camera_whose_radar_has_a_unit_key_uses_it_before_the_first_reading():
+    radars = {"TM_RADAR_SERIAL_PORT_00": {"enabled": True, "speed_unit": "kmph"},
+              "TM_RADAR_SERIAL_PORT_01": {"enabled": True, "speed_unit": "fps"}}
+    msg = finalize_msg("inbound", None, None, fields=FIELDS)
+    msg["radarEnabled"] = True
+    msg["frigate_event"]["radarName"] = "TM_RADAR_SERIAL_PORT_01"
+    payload, _, _ = finalize(msg, radars=radars)
+    assert payload["speed_unit"] == "fps" and payload["speed_source"] == "frigate"
 
 
 @needs_node

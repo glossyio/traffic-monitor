@@ -1,0 +1,13 @@
+{
+  "not_a_unit": "Choose one of the listed units.",
+  "speed_min_range": "A number from 0 to 10000.",
+  "magnitude_min_range": "A whole number from 0 to 65535.",
+  "too_many": "20 commands at most.",
+  "empty": "Type a command, or remove this row.",
+  "characters": "Use letters, digits, and symbols only.",
+  "too_long": "Too long: 80 characters at most.",
+  "cosine": "This sets the speed correction. Change the angle on the Mounting page.",
+  "speed_min": "This sets the slowest speed. Use the box above.",
+  "magnitude_min": "This sets the signal threshold. Use the box above.",
+  "speed_unit": "This sets the speed unit. Use the box above."
+}

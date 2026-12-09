@@ -16,6 +16,7 @@ from ruamel.yaml.scalarstring import DoubleQuotedScalarString, SingleQuotedScala
 from ruamel.yaml.tokens import CommentToken
 
 from tm_control.adapters.yamlfile import ConcurrentEditError, RoundTripFile, back_up, read_text, write_atomic
+from tm_control.core import radar_settings
 from tm_control.core.secrets import FRIGATE_PLUS_API_KEY, PLATE_RECOGNIZER_LICENSE_KEY, PLATE_RECOGNIZER_TOKEN
 from tm_control.core.secrets import THINGSBOARD_ACCESS_TOKEN
 from tm_control.core.secrets import VALUE_RULES, is_valid_value
@@ -818,36 +819,25 @@ def _radars(config):
             if isinstance(radar, dict)]
 
 
-def _extra_commands(value):
-    """The JSON list of text in an opt_api_commands_array string, or None when it isn't one (or there is none)."""
-    if not isinstance(value, str) or not value.strip():
-        return None
-    try:
-        commands = json.loads(value)
-    except ValueError:
-        return None
-    return commands if isinstance(commands, list) and all(isinstance(item, str) for item in commands) else None
-
-
 def _cosine_change(radar, dotted, config_path):
-    """What to do about the ^/ entries in one radar's opt_api_commands_array: (kept list, {direction: angle to write
-    or None for "no key"}) or None when nothing changes. An entry that doesn't read is kept, and the list gets one
-    warning by its key path. A direction's last entry that reads is the one that counts, a 0 included."""
+    """What to do about the ^/ entries in one radar's opt_api_commands_array: (the entries kept, as (index, entry)
+    pairs, {direction: angle to write}) or None when nothing changes. An entry that doesn't read is kept, and the list
+    gets one warning by its key path. A direction's last entry that reads is the one that counts, a 0 included."""
     value = radar.get("opt_api_commands_array")
     if _unset(value):
         return None
-    commands = _extra_commands(value)
+    commands = radar_settings.read_list(value)
     path = f"{dotted}.opt_api_commands_array"
     if commands is None:
-        _warn_secret(config_path, f"{path} isn't a JSON list of text; left as it is.")
+        _warn_secret(config_path, f"{path} isn't a list of text; left as it is.")
         return None
-    kept, angles, unreadable = [], {}, False
-    for command in commands:
+    kept, angles, unreadable = [], {}, False  # kept: (index, entry) pairs
+    for index, command in enumerate(commands):
         read = cosine_command(command)
         if read is None:
-            kept.append(command)
+            kept.append((index, command))
         elif read[0] is None or read[1] is None:
-            kept.append(command)
+            kept.append((index, command))
             unreadable = True
         else:
             angles[read[0]] = read[1]
@@ -865,18 +855,72 @@ def _move_after(mapping, key, new):
     the next entry."""
     keys = list(mapping)
     after_key = key if key in mapping else keys[-1]
-    tokens = mapping.ca.items.get(after_key)
+    tokens, slot = _end_slot(mapping, after_key)
     moved = None
-    if tokens and tokens[2] is not None:
-        line_end, newline, rest = tokens[2].value.partition("\n")
+    if tokens and tokens[slot] is not None:
+        line_end, newline, rest = tokens[slot].value.partition("\n")
         if rest:
             moved = CommentToken("\n" + rest, CommentMark(0), None)
-            tokens[2].value = line_end + newline
+            tokens[slot].value = line_end + newline
     position = keys.index(after_key) + 1
     for offset, (name, value) in enumerate(new):
         mapping.insert(position + offset, name, value)
     if moved is not None:
         mapping.ca.items[new[-1][0]] = [None, None, moved, None]
+
+
+def _end_slot(mapping, key):
+    """(comment tokens, index) of the slot that holds what follows an entry: the line's end, then any comment and
+    blank lines below it. For a block list that is its last item's, else the entry's own."""
+    value = mapping[key]
+    if isinstance(value, CommentedSeq) and value and not value.fa.flow_style():
+        return value.ca.items.get(len(value) - 1), 0
+    return mapping.ca.items.get(key), 2
+
+
+def _yaml_list(mapping, key, kept):
+    """Put the entries kept, (index in the old list, entry) pairs, in the mapping's key as a block-style YAML list
+    ([] when empty), whatever form the old value had. The comment on the value's line goes to the key's line, a kept
+    entry keeps its own comment, and the comment and blank lines below the old value stay below the new one."""
+    old = mapping[key]
+    tokens = mapping.ca.items.pop(key, None)
+    own = tokens[2] if tokens else None  # a block list's key line; a scalar's or flow list's line and those below
+    before = list(tokens[:2]) if tokens else [None, None]  # the comment lines above the key, which stay above it
+    line, _, below = own.value.partition("\n") if own else ("", "", "")
+    comments = {}  # the old entries' comment tokens by index, for a block list
+    if isinstance(old, CommentedSeq) and old and not old.fa.flow_style():
+        comments = {index: item[0] for index, item in old.ca.items.items() if item and item[0] is not None}
+        below = ""
+        last = comments.get(len(old) - 1)
+        if last is not None:
+            last_line, _, below = last.value.partition("\n")
+            last.value = last_line + "\n"
+    new = CommentedSeq(entry for _, entry in kept)
+    if not kept:
+        new.fa.set_flow_style()
+        if line or below:
+            mark = own.start_mark if own else CommentMark(0)
+            mapping.ca.items[key] = [*before, CommentToken(f"{line}\n{below}", mark, None), None]
+        elif any(before):
+            mapping.ca.items[key] = [*before, None, None]
+        mapping[key] = new
+        return
+    new.fa.set_block_style()
+    if line:
+        mark = CommentMark(mapping.lc.col + len(key) + 3)  # two spaces after "key:"
+        mapping.ca.items[key] = [*before, CommentToken(line + "\n", mark, None), None]
+    elif any(before):
+        mapping.ca.items[key] = [*before, None, None]
+    for new_index, (old_index, _) in enumerate(kept):
+        if old_index in comments:
+            new.ca.items[new_index] = [comments[old_index], None, None, None]
+    if below:
+        last = new.ca.items.get(len(kept) - 1)
+        if last is None:
+            new.ca.items[len(kept) - 1] = [CommentToken("\n" + below, CommentMark(0), None), None, None, None]
+        else:
+            last[0].value += below
+    mapping[key] = new
 
 
 def _requoted_list(old, text):
@@ -890,7 +934,7 @@ def _requoted_list(old, text):
 
 def _apply_cosine_change(radar, kept, angles):
     """Write each direction's angle into its key when the key is blank and the angle isn't 0, and the list without
-    its ^/ entries, in the quotes it had."""
+    its ^/ entries in the form it had: a string in the quotes it had, a YAML list as a YAML list."""
     new = []
     for direction in ("inbound", "outbound"):
         key = COSINE_KEYS[direction]
@@ -902,7 +946,11 @@ def _apply_cosine_change(radar, kept, angles):
             new.append((key, angles[direction]))
     if new:
         _move_after(radar, "enabled", new)
-    radar["opt_api_commands_array"] = _requoted_list(radar["opt_api_commands_array"], json.dumps(kept))
+    if isinstance(radar["opt_api_commands_array"], str):
+        radar["opt_api_commands_array"] = _requoted_list(radar["opt_api_commands_array"],
+                                                          json.dumps([entry for _, entry in kept]))
+    else:
+        _yaml_list(radar, "opt_api_commands_array", kept)
 
 
 def _cosine_steps(dotted, radar, angles):
@@ -951,6 +999,118 @@ def _run_node_red_cosine(config_path, dry_run):
         return 0
     for radar, kept, angles in changes:
         _apply_cosine_change(radar, kept, angles)
+    return _save_node_red(document, config_path, steps)
+
+
+# A radar's own settings that the list may no longer send: each key, in the order new keys are written, and how a
+# printed line names its command (never the command itself). The rules are core/radar_settings.py's.
+RADAR_SETTING_COMMANDS = {
+    "speed_unit": "the speed unit command",
+    "speed_min": "the R> command",
+    "magnitude_min": "the M> command",
+}
+_RADAR_SETTING_ANCHORS = ("enabled", *COSINE_KEYS.values())
+
+
+def _radar_settings_change(radar, dotted, config_path):
+    """What to do about the R>, M>, and unit entries in one radar's opt_api_commands_array: (the entries kept, as
+    (index, entry) pairs, {key: value read}) or None when nothing changes. Only an entry the flows refuse as one of
+    the three keys' is taken; the last that reads counts. An R> or M> entry that doesn't read is kept, and the list
+    gets one warning by its key path. A list that doesn't read is left without a word: the cosine step, which runs
+    just before, warns of it."""
+    value = radar.get("opt_api_commands_array")
+    commands = None if _unset(value) else radar_settings.read_list(value)
+    if commands is None:
+        return None
+    kept, values, unreadable = [], {}, False
+    for index, command in enumerate(commands):
+        text, _ = radar_settings.split_ending(command)
+        if radar_settings.refusal(text) not in RADAR_SETTING_COMMANDS:
+            kept.append((index, command))
+            continue
+        key, read = radar_settings.owned_value(command)
+        if read is None:
+            kept.append((index, command))
+            unreadable = True
+        else:
+            values[key] = read
+    if unreadable:
+        _warn_secret(config_path, f"{dotted}.opt_api_commands_array holds an R> or M> command whose number doesn't "
+                                  "read; left as it is. Set speed_min or magnitude_min.")
+    if not values:
+        return None
+    return kept, values
+
+
+def _radar_setting_written(key, value, radar):
+    """Whether the value goes into its key: the key is blank, and the value isn't what a blank means (mph)."""
+    return _unset(radar.get(key)) and not (key == "speed_unit" and value == radar_settings.DEFAULT_UNIT)
+
+
+def _apply_radar_settings_change(radar, kept, values):
+    """Write each value into its blank key, a new key after the last of enabled and the two cosine keys that the
+    radar has, and the list without the entries taken, as a YAML list."""
+    new = []
+    for key in RADAR_SETTING_COMMANDS:
+        if key not in values or not _radar_setting_written(key, values[key], radar):
+            continue
+        value = values[key]
+        if isinstance(value, float) and value.is_integer():
+            value = int(value)  # speed_min: 3, as a person writes it
+        if key in radar:
+            radar[key] = value
+        else:
+            new.append((key, value))
+    if new:
+        anchors = [key for key in radar if key in _RADAR_SETTING_ANCHORS]
+        _move_after(radar, anchors[-1] if anchors else None, new)
+    _yaml_list(radar, "opt_api_commands_array", kept)
+
+
+def _radar_settings_steps(dotted, radar, values):
+    steps = []
+    list_path = f"{dotted}.opt_api_commands_array"
+    for key, command in RADAR_SETTING_COMMANDS.items():
+        if key not in values:
+            continue
+        if _radar_setting_written(key, values[key], radar):
+            steps.append((f"move {command} in {list_path} into {dotted}.{key}",
+                          f"moved {command} in {list_path} into {dotted}.{key}"))
+        else:
+            why = f"which sits beside {dotted}.{key}" if not _unset(radar.get(key)) else "which adds nothing"
+            steps.append((f"remove {command} from {list_path}, {why}", f"removed {command} from {list_path}, {why}"))
+    return steps
+
+
+def run_node_red_radar_settings(config_path, dry_run=False):
+    """Node-RED's start, before any flow runs, after the cosine step: move a hand-set R>n, M>n, or speed unit command
+    out of each radar's opt_api_commands_array into its blank speed_min, magnitude_min, or speed_unit, and write the
+    list back without it as a YAML list. An entry beside a key that is set is removed, as is US beside a blank
+    speed_unit; an R> or M> entry that doesn't read is left, with a warning by key path. A list it doesn't change
+    keeps its form. Return a process exit code. It needs no secrets, so the code owner can run it. Nothing printed
+    holds a value or a command."""
+    return _unexpected(config_path, _run_node_red_radar_settings, Path(config_path), dry_run)
+
+
+def _run_node_red_radar_settings(config_path, dry_run):
+    document = _load_node_red(config_path)
+    if document is None:
+        return 1
+    steps, changes = [], []  # steps: (what a dry run would do, what was done)
+    for name, radar in _radars(document.data):
+        dotted = f"sensors.radars.{name}"
+        change = _radar_settings_change(radar, dotted, config_path)
+        if change is not None:
+            steps.extend(_radar_settings_steps(dotted, radar, change[1]))
+            changes.append((radar, *change))
+    if not steps:
+        print(f"{PREFIX} {config_path}: up to date")
+        return 0
+    if dry_run:
+        print(f"{PREFIX} {config_path}: would " + ", ".join(would for would, _ in steps))
+        return 0
+    for radar, kept, values in changes:
+        _apply_radar_settings_change(radar, kept, values)
     return _save_node_red(document, config_path, steps)
 
 
