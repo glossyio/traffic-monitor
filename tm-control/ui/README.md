@@ -3126,7 +3126,8 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   the data leaves, says "You share by file. Download a copy here and send it yourself." above its control
   (`byFile`, set by the page from `target`; the card says nothing of it otherwise). Turning by file off (Share data
   unticked while by file is in force and still chosen) leaves Traffic Monitor's server in force, and the API clears
-  every place's choice for the map in that save, so the form asks first when the map is on or a place is shown, in a
+  every place's choice for the map in that save, so the form asks first when the map is on, a place is shown, or a
+  place holds a choice for by file (`map_places.stored`, counted also while the map is withdrawn or no longer live), in a
   `ConfirmDialog` in the primary colour as "Change the server?" is: "Turn off sharing by file?", "Turning it off clears each place's choice for the public map. A street block can be chosen again only while the device is at the place.",
   and "Turn it off". With nothing to lose it saves at once. A change of server asks its own question, never this one.
 - **What the server receives.** Under "What this device shares", the exact-location box became a `LocationChoice`

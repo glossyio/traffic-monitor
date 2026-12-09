@@ -43,8 +43,9 @@
   file has none to choose. The save sends `target` `file`, no host, https, no port, and the device's default as the location and
   size, which a by-file save ignores. A change to or from by file is a change of server, and asks as one. Turning by
   file off (Share data unticked, by file still chosen) leaves Traffic Monitor's server in force, so the save clears
-  every place's choice for the map too: with the map on or a place shown, Save asks first, "Turn off sharing by
-  file?", with its own words and the button "Turn it off".
+  every place's choice for the map too: with the map on, a place shown, or a place holding a choice for by file
+  (`map_places.stored`, which counts while the map is withdrawn or no longer live), Save asks first, "Turn off sharing
+  by file?", with its own words and the button "Turn it off".
 -->
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
@@ -352,10 +353,11 @@ function ask() {
   // A choice of location and the public map were made for the server in use; a new server starts without them
   const mapChosen = props.state.public_map.granted || props.state.map_places.shown > 0
   const given = (props.state.enabled && props.state.location.recorded) || mapChosen
-  // Turning by file off leaves Traffic Monitor's server in force, so the places' choices for the map go too
+  // Turning by file off leaves Traffic Monitor's server in force, so the places' choices for the map go too, also the
+  // choices stored while the map is withdrawn or no longer live, which no place shows
   const turningOff = props.state.target === 'file' && byFile.value && !shareData.value
   if (serverChanged.value && given) confirmOpen.value = true
-  else if (turningOff && mapChosen) turnOffOpen.value = true
+  else if (turningOff && (mapChosen || props.state.map_places.stored > 0)) turnOffOpen.value = true
   else void save()
 }
 

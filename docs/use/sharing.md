@@ -225,7 +225,7 @@ One way of sharing is in force at a time:
 
 * Saving by file withdraws every choice recorded for a server, and saving a server withdraws the choices recorded for sharing by file. Every place's choice for the map is cleared, as for any change of server, after the same question.
 * Turning the upload on by editing `config.yml` ends sharing by file the next time the control app reads the file, which it does whenever a page that shows sharing opens, and the upload is then treated as a share found on, as under [After an update](#after-an-update). Editing the file never turns sharing by file on.
-* Unticking **Share data** and saving withdraws sharing by file, and the page then shows Traffic Monitor's server with sharing off. Every place's choice for the map is cleared too, because those choices were made for sharing by file. When the public map is on or a place is shown on it, the page asks first: "Turn off sharing by file?" and "Turning it off clears each place's choice for the public map. A street block can be chosen again only while the device is at the place." Turning it off never needs the map to be live.
+* Unticking **Share data** and saving withdraws sharing by file, and the page then shows Traffic Monitor's server with sharing off. Every place's choice for the map is cleared too, because those choices were made for sharing by file. When the public map is on, or any place has a choice for it, even while the map is off or no longer live, the page asks first: "Turn off sharing by file?" and "Turning it off clears each place's choice for the public map. A street block can be chosen again only while the device is at the place." Turning it off never needs the map to be live.
 
 ## Set the access token
 

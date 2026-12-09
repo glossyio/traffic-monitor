@@ -1738,6 +1738,34 @@ describe('the sharing form', () => {
       expect(dialogText()).toContain(TURN_OFF)
     })
 
+    it('asks before turning by file off on a device no longer live when a place still holds a choice', async () => {
+      // The map withdrawn and no longer live: no place is shown, but two places hold a choice the save clears
+      const notLive = { ...SHARING_BY_FILE, ...NO_MAP, public_map_live: false }
+      const api = fakeApi(answers({ [PUT]: json(200, SHARING_ON) }))
+      const wrapper = mountForm({ ...notLive, map_places: { shown: 0, left_out: 0, stored: 2 } })
+      await flushPromises()
+      await field(wrapper, 'Share data').setValue(false)
+      await click(wrapper, 'Save')
+      expect(dialogText()).toContain(TURN_OFF)
+      expect(dialogText()).toContain(TURN_OFF_TEXT)
+      await clickInDialog('Cancel')
+      expect(api.sent.filter((r) => r.method === 'PUT')).toHaveLength(0)
+
+      await click(wrapper, 'Save')
+      await clickInDialog('Turn it off')
+      expect(api.sent.filter((r) => r.method === 'PUT')).toHaveLength(1)
+      expect(body(api)).toMatchObject({ target: 'file', enabled: false, public_map: false })
+      document.body.replaceChildren()
+
+      // With no choice stored, nothing would be lost, so nothing is asked
+      const none = mountForm(notLive)
+      await flushPromises()
+      await field(none, 'Share data').setValue(false)
+      await click(none, 'Save')
+      expect(dialogText()).toBe('')
+      expect(api.sent.filter((r) => r.method === 'PUT')).toHaveLength(2)
+    })
+
     it('turns by file off without asking when no choice for the public map would be lost', async () => {
       const api = fakeApi(answers({ [PUT]: json(200, SHARING_ON) }))
       const wrapper = mountForm({ ...SHARING_BY_FILE, ...NO_MAP })
