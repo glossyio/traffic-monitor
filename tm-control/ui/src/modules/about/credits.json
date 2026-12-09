@@ -139,15 +139,6 @@
     ]
   },
   {
-    "name": "node-red-contrib-os",
-    "license": "BSD-3-Clause",
-    "url": "https://flows.nodered.org/node/node-red-contrib-os",
-    "group": "data",
-    "covers": [
-      "node-red:node-red-contrib-os"
-    ]
-  },
-  {
     "name": "node-red-contrib-image-output",
     "license": "MIT",
     "url": "https://flows.nodered.org/node/node-red-contrib-image-output",

@@ -1,8 +1,8 @@
 // What each sharing choice sends, as the person sees it before ticking the box. The values are made up (the
 // coordinates are an example, not a place this device is); the shapes are the ones the upload uses.
 
-// Share data: an event with its speed, its path across the picture, its box, and how long it stood still and spent in
-// each zone (stationary_time, stops, zone_times), a deployment row whose location goes as chosen under it and which
+// Share data: an event with its speed and how long it stood still and spent in each zone (stationary_time, stops,
+// zone_times), a deployment row whose location goes as chosen under it and which
 // says how the sensor is mounted (heading_deg, pitch_deg, height_m, view_distance_m, mount), the place's time zone
 // (timezone), and, for a radar, where it points across the road and the lanes entered (road_angle_deg,
 // lane_distance_m, lane_width_m, lanes_inbound, lanes_outbound, turn_lane, inbound_side), and for a radar or camera
@@ -24,11 +24,6 @@ export const SHARE_DATA_EXAMPLE = JSON.stringify(
       speed_unit: 'mph',
       speed_source: 'radar',
       radar_readings: 7,
-      path_data: [
-        [[0.25, 0.5], 1_793_000_000.2],
-        [[0.75, 0.55], 1_793_000_003.9],
-      ],
-      box: [0.75, 0.5, 0.25, 0.25],
       stationary_time: 0,
       stops: 0,
       zone_times: { zone_near: { time: 1.2, stationary: 0 }, zone_far: { time: 1.4, stationary: 0 } },
