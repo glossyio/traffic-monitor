@@ -3107,8 +3107,8 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   in use ("No place is in use, so nothing shows yet."). A 409 `places_change` opens a dialog with a line for each count
   above zero (`turned_off` is street blocks unless the form's server choice is No location, when every shown place
   goes and the line says so); its Save sends the same body with `confirm_places: true`, and Cancel leaves the form as
-  it was and sends nothing. Focus returns to the form's Save button when this dialog or the "Change the server?"
-  question closes, because neither has an activator for Vuetify to give it back to; after a save one of them started,
+  it was and sends nothing. Focus returns to the form's Save button when this dialog, the "Change the server?"
+  question, or the "Turn off sharing by file?" question closes, because neither has an activator for Vuetify to give it back to; after a save one of them started,
   it returns once the save ends, unless the save opened the public map question, which keeps it until it closes. A 409
   `place_changed` shows the API's message and asks the page to read `GET /sharing` again; `map_place` is part of what
   makes the form start from the state again.
@@ -3124,7 +3124,11 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   and says "Each copy carries the location you choose for it" (there is no location of its own to compare with the
   default), and its public map row counts places as it does for a server; the Download your data card, which is how
   the data leaves, says "You share by file. Download a copy here and send it yourself." above its control
-  (`byFile`, set by the page from `target`; the card says nothing of it otherwise).
+  (`byFile`, set by the page from `target`; the card says nothing of it otherwise). Turning by file off (Share data
+  unticked while by file is in force and still chosen) leaves Traffic Monitor's server in force, and the API clears
+  every place's choice for the map in that save, so the form asks first when the map is on or a place is shown, in a
+  `ConfirmDialog` in the primary colour as "Change the server?" is: "Turn off sharing by file?", "Turning it off clears each place's choice for the public map. A street block can be chosen again only while the device is at the place.",
+  and "Turn it off". With nothing to lose it saves at once. A change of server asks its own question, never this one.
 - **What the server receives.** Under "What this device shares", the exact-location box became a `LocationChoice`
   labelled "Location the server receives": the control the Download your data card uses, because both answer one
   question, what location leaves the device, and every place a location leaves should read the same way. Each use

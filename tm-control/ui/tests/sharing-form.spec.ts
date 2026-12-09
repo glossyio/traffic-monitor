@@ -1436,6 +1436,13 @@ describe('the sharing form', () => {
     const MAP_BOX = 'Show this device on the public map'
     const PLACE = '[data-part="public-map-place"]'
     const READ = "I've read the notice"
+    const TURN_OFF = 'Turn off sharing by file?'
+    const TURN_OFF_TEXT =
+      "Turning it off clears each place's choice for the public map. A street block can be chosen again only while the device is at the place."
+    const NO_MAP: Partial<typeof SHARING_ON> = {
+      public_map: { granted: false, at: null, notice_version: null },
+      map_places: { shown: 0, left_out: 0 },
+    }
     const offered = (wrapper: ReturnType<typeof mountForm>) => wrapper.findAll('label').some((l) => l.text() === BY_FILE)
     const answers = (more: Record<string, unknown> = {}) => ({ [SURVEYS]: MAP_BY_FILE, [PUT]: json(200, SHARING_BY_FILE), ...more })
     const previews = (api: ReturnType<typeof fakeApi>) => api.sent.filter((r) => r.path === '/api/v1/sharing/preview')
@@ -1662,6 +1669,7 @@ describe('the sharing form', () => {
       await field(wrapper, READ).setValue(true)
       await click(wrapper, 'Save')
       expect(dialogText()).toContain(CHANGE_SERVER)
+      expect(dialogText()).not.toContain(TURN_OFF)
       await clickInDialog('Cancel')
       expect(api.sent.filter((r) => r.method === 'PUT')).toHaveLength(0)
       document.body.replaceChildren()
@@ -1688,8 +1696,45 @@ describe('the sharing form', () => {
       expect(checked(wrapper, MAP_BOX)).toBe(false)
       expect(wrapper.find(PLACE).exists()).toBe(false)
       await click(wrapper, 'Save')
+      await clickInDialog('Turn it off')
       expect(body(api)).toMatchObject({ target: 'file', enabled: false, public_map: false, notice_version: null })
       expect(body(api)).not.toHaveProperty('place_map')
+    })
+
+    it('asks before turning by file off when a choice for the public map would be lost', async () => {
+      const api = fakeApi(answers({ [PUT]: json(200, SHARING_ON) }))
+      const wrapper = mountForm(SHARING_BY_FILE) // the map is on, and a place is shown
+      await flushPromises()
+      await field(wrapper, 'Share data').setValue(false)
+      await click(wrapper, 'Save')
+      expect(dialogText()).toContain(TURN_OFF)
+      expect(dialogText()).toContain(TURN_OFF_TEXT)
+      expect(dialogText()).not.toContain('Change the server?')
+      await clickInDialog('Cancel')
+      expect(api.sent.filter((r) => r.method === 'PUT')).toHaveLength(0)
+
+      await click(wrapper, 'Save')
+      await clickInDialog('Turn it off')
+      expect(api.sent.filter((r) => r.method === 'PUT')).toHaveLength(1)
+      expect(body(api)).toMatchObject({ target: 'file', enabled: false, public_map: false })
+      document.body.replaceChildren()
+
+      // A place shown is a choice too, with the map's box already unticked
+      const shown = mountForm({ ...SHARING_BY_FILE, public_map: NO_MAP.public_map })
+      await flushPromises()
+      await field(shown, 'Share data').setValue(false)
+      await click(shown, 'Save')
+      expect(dialogText()).toContain(TURN_OFF)
+    })
+
+    it('turns by file off without asking when no choice for the public map would be lost', async () => {
+      const api = fakeApi(answers({ [PUT]: json(200, SHARING_ON) }))
+      const wrapper = mountForm({ ...SHARING_BY_FILE, ...NO_MAP })
+      await flushPromises()
+      await field(wrapper, 'Share data').setValue(false)
+      await click(wrapper, 'Save')
+      expect(dialogText()).toBe('')
+      expect(body(api)).toMatchObject({ target: 'file', enabled: false, public_map: false })
     })
 
     it('says the refusal when by file is not offered', async () => {

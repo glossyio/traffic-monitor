@@ -41,7 +41,10 @@
   box and the place's control as for Traffic Monitor's server, the street block offered (no server's level holds it,
   so the limit is the exact one); the notice as for Traffic Monitor's server, with no location to measure, since by
   file has none to choose. The save sends `target` `file`, no host, https, no port, and the device's default as the location and
-  size, which a by-file save ignores. A change to or from by file is a change of server, and asks as one.
+  size, which a by-file save ignores. A change to or from by file is a change of server, and asks as one. Turning by
+  file off (Share data unticked, by file still chosen) leaves Traffic Monitor's server in force, so the save clears
+  every place's choice for the map too: with the map on or a place shown, Save asks first, "Turn off sharing by
+  file?", with its own words and the button "Turn it off".
 -->
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
@@ -337,6 +340,7 @@ const error = ref('')
 const hostError = ref('')
 const done = ref(false)
 const confirmOpen = ref(false)
+const turnOffOpen = ref(false)
 
 watch(host, () => (hostError.value = ''))
 // "Saved." describes the form as it was saved
@@ -346,11 +350,12 @@ watch([target, host, protocol, port, shareData, choice, publicMap, placeChoice],
 
 function ask() {
   // A choice of location and the public map were made for the server in use; a new server starts without them
-  const given =
-    (props.state.enabled && props.state.location.recorded) ||
-    props.state.public_map.granted ||
-    props.state.map_places.shown > 0
+  const mapChosen = props.state.public_map.granted || props.state.map_places.shown > 0
+  const given = (props.state.enabled && props.state.location.recorded) || mapChosen
+  // Turning by file off leaves Traffic Monitor's server in force, so the places' choices for the map go too
+  const turningOff = props.state.target === 'file' && byFile.value && !shareData.value
   if (serverChanged.value && given) confirmOpen.value = true
+  else if (turningOff && mapChosen) turnOffOpen.value = true
   else void save()
 }
 
@@ -447,8 +452,8 @@ function focusSave() {
   void nextTick(() => saveButton.value?.$el.focus())
 }
 // A dialog took the focus; Save gets it back when the dialog closes, or after the save it started
-watch([placesOpen, confirmOpen], ([places, server]) => {
-  const open = places || server
+watch([placesOpen, confirmOpen, turnOffOpen], ([places, server, turnOff]) => {
+  const open = places || server || turnOff
   if (open) return
   if (saving.value) focusAfterSave = true
   else focusSave()
@@ -728,6 +733,14 @@ if (mapOpen.value) void readPlaces()
       title="Change the server?"
       text="Changing the server starts its choices again, and each place's choice for the public map."
       confirm-text="Change the server"
+      confirm-color="primary"
+      @confirm="save()"
+    />
+    <ConfirmDialog
+      v-model="turnOffOpen"
+      title="Turn off sharing by file?"
+      text="Turning it off clears each place's choice for the public map. A street block can be chosen again only while the device is at the place."
+      confirm-text="Turn it off"
       confirm-color="primary"
       @confirm="save()"
     />

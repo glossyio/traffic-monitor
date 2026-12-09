@@ -27,7 +27,7 @@ What each task produced:
 - **Task 8:** the Sharing form by file.
 - **Task 9:** the Sharing page's header, table, and download card, and the deploy review's and Location page's lines, by file.
 
-Eight rulings were made while it was built and reviewed:
+Nine rulings were made while it was built and reviewed:
 
 - **R1, an operator's own server in the tests.** It is `other.example.invalid`, because the test manifest's maintainer host is `tb.example.invalid`.
 - **R2, the location of a by-file save.** A by-file save ignores the body's location and size, so turning by file off is never refused for a location the form sent. Only the public map ticked with Share data off is refused (422 "Turn on Share data first.").
@@ -37,6 +37,7 @@ Eight rulings were made while it was built and reviewed:
 - **R6, a copy's record never says `file`.** It says `maintainer` for every target the notice applies to (`NOTICED`), and it doesn't use `api_kind`.
 - **R7, withdrawing by file takes all its rows at once.** No lone public map grant is left for the follow step to end with the wrong note.
 - **R8, the page's reading of "sharing".** The Sharing page treats a device as sharing when the upload is on or by file is in force (`enabled || target === 'file'`), so the header, the table, and the form read it the same way. The UI's `limitFor` takes its target type from the generated schema.
+- **R9, turning by file off asks first.** Turning by file off leaves Traffic Monitor's server in force, so the save clears every place's choice for the public map itself (the places' displays are kept only for the target in force once the rows are written), and its answer starts the place in use from the default. The form asks first when the map is on or a place is shown, in its own words (point 14). Share data unticked for a server keeps the places' choices, as before.
 
 **Size:** 2,000 to 2,600 changed lines, a bit over half of them tests; about a third is the UI. No migration and no new route. What it adds to keep up: a third value of `target` everywhere the API names one, one more branch in the rule that says what is in force, and the form's by-file state.
 
@@ -88,7 +89,8 @@ The words in quotes are final: the maintainer approved them as drafted at Task 1
     - the public map box and the place in use's control as for Traffic Monitor's server, the street block offered; the box's sentence gains "A copy lists them no more exactly than its own location.";
     - a place that isn't shown says: "This place isn't on the public map. A copy you send still carries the location you choose for it.";
     - the notice section, with its box, as for Traffic Monitor's server;
-    - a change to or from by file asks "Change the server?" when a choice would be lost, with today's text.
+    - a change to or from by file asks "Change the server?" when a choice would be lost, with today's text;
+    - turning by file off (Share data unticked) clears every place's choice for the map in the same save, and asks first when the map is on or a place is shown: "Turn off sharing by file?", "Turning it off clears each place's choice for the public map. A street block can be chosen again only while the device is at the place.", and the button "Turn it off" (R9).
 15. **The rest of the page by file:**
     - the section's header line: "Traffic Monitor's server, by file · Nothing is uploaded · Sharing data";
     - the table's server row is named "Traffic Monitor's server, by file" and says "Each copy carries the location you choose for it"; its map row counts as it does for a server;
