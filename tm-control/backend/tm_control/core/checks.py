@@ -65,15 +65,19 @@ class Context:
 
     `setup` is the setup poster's summary (whether a snapshot was gathered, and which names it flagged); None where a
     check has no use for it.
+
+    `feed` is the feed recovery's summary (whether it will restart Frigate, did, or has stopped trying, and how long
+    ago its last restart was); None while its thread isn't running.
     """
 
-    def __init__(self, settings, manifest, secrets, state=None, notice_version=None, setup=None):
+    def __init__(self, settings, manifest, secrets, state=None, notice_version=None, setup=None, feed=None):
         self.settings = settings
         self.manifest = manifest
         self.secrets = secrets
         self.state = state
         self.notice_version = notice_version
         self.setup = setup
+        self.feed = feed
         self.probes: dict[str, Any] = {}
         self._errors: dict[str, Exception] = {}
         self._locks: dict[str, threading.Lock] = {}

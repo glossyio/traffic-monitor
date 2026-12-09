@@ -32,7 +32,6 @@ import math
 import re
 import time
 from collections.abc import Sequence
-from datetime import datetime, timezone
 from functools import cache
 from time import sleep
 from typing import Annotated, Literal
@@ -97,6 +96,7 @@ from tm_control.modules.location.square import SIZES, across_m
 from tm_control.modules.location.zones import ZONE_MAX, read_zone
 from tm_control.modules.pictures.errors import storage_error
 from tm_control.modules.pictures.takes import Takes
+from tm_control.modules.radars.reported import RadarInForce, answered_ms, in_force, reported, reported_or_none
 from tm_control.modules.sharing import default as sharing_default
 from tm_control.modules.sharing import follow, in_force
 from tm_control.modules.sharing import public_map
@@ -323,20 +323,6 @@ class PreviousMounting(BaseModel):
     cosine_typed: bool
     cosine_inbound_deg: float | None
     cosine_outbound_deg: float | None
-
-
-class RadarInForce(BaseModel):
-    """What the radar last answered, from Node-RED's status: each None where it didn't say."""
-
-    part_number: str | None
-    firmware_version: str | None
-    cosine_inbound_deg: float | None
-    cosine_outbound_deg: float | None
-    speed_unit: str | None
-    sampling_rate: int | None
-    speed_min: float | None
-    magnitude_min: float | None
-    answered_at: str | None
 
 
 class Correction(BaseModel):
@@ -1535,66 +1521,10 @@ def _open_rows(rows: list[DeploymentOut]) -> dict[tuple[str, str], DeploymentOut
 # The radars' angles
 
 
-def _in_force(raw) -> RadarInForce | None:
-    """A radar's `info` from Node-RED's status, each value kept only when it has its type; None for no answer."""
-    if not isinstance(raw, dict):
-        return None
-
-    def text(key):
-        value = raw.get(key)
-        return value if isinstance(value, str) else None
-
-    def number(key):
-        value = raw.get(key)
-        return float(value) if _finite(value) else None
-
-    rate = number("sampling_rate")
-    return RadarInForce(
-        part_number=text("part_number"),
-        firmware_version=text("firmware_version"),
-        cosine_inbound_deg=number("cosine_inbound_deg"),
-        cosine_outbound_deg=number("cosine_outbound_deg"),
-        speed_unit=text("speed_unit"),
-        sampling_rate=int(rate) if rate is not None and rate.is_integer() else None,
-        speed_min=number("speed_min"),
-        magnitude_min=number("magnitude_min"),
-        answered_at=text("answered_at"),
-    )
-
-
-def _reported(nodered) -> dict[str, RadarInForce | None]:
-    """What each radar last answered, by its name, from Node-RED's status. Raises NodeRedError."""
-    radars = nodered.report().get("radars")
-    if not isinstance(radars, dict):
-        return {}
-    return {str(name): _in_force(entry.get("info")) for name, entry in radars.items() if isinstance(entry, dict)}
-
-
-def _reported_or_none(nodered) -> dict[str, RadarInForce | None]:
-    """_reported, or nothing said when Node-RED doesn't answer."""
-    try:
-        return _reported(nodered)
-    except NodeRedError:
-        return {}
-
-
 def _differs(info: RadarInForce | None, file: tuple[float, float]) -> bool | None:
     """Whether the angles the radar answered aren't the file's (mounting.answered_differs); None when it hasn't
     answered."""
     return None if info is None else answered_differs(tuple(getattr(info, key) for key in COSINE_FIELDS), file)
-
-
-def _answered_ms(info: RadarInForce | None) -> int | None:
-    """When the radar answered, in Unix milliseconds; None when it hasn't or the time can't be read."""
-    if info is None or info.answered_at is None:
-        return None
-    try:
-        at = datetime.fromisoformat(info.answered_at)
-    except ValueError:
-        return None
-    if at.tzinfo is None:
-        at = at.replace(tzinfo=timezone.utc)
-    return round(at.timestamp() * 1000)
 
 
 class _Radars:
@@ -1666,24 +1596,24 @@ def _wait_for_radars(nodered, changed: dict[str, tuple[float, float]], saved_at:
     def confirmed(reported) -> bool:
         for name, pair in changed.items():
             info = reported.get(name)
-            answered = _answered_ms(info)
+            answered = answered_ms(info)
             if answered is None or answered <= saved_at or _differs(info, pair) is True:
                 return False
         return True
 
     deadline = time.monotonic() + RADAR_TIMEOUT
-    reported = None
+    seen = None
     while True:
         try:
-            reported = _reported(nodered)
+            seen = reported(nodered)
         except NodeRedError as error:
             if error.code == "unreachable" or time.monotonic() >= deadline:
-                return False, reported
+                return False, seen
         else:
-            if confirmed(reported):
-                return True, reported
+            if confirmed(seen):
+                return True, seen
             if time.monotonic() >= deadline:
-                return False, reported
+                return False, seen
         sleep(POLL_INTERVAL)
 
 
@@ -1926,7 +1856,7 @@ def place_mounting(survey_id: str, request: Request, admin: User = Depends(requi
     kept, waiting = _stored(app_state, place.id)
     found = _current(config, kept, cameras)
     served = config.camera_radars()
-    radars = _Radars(config.radar_cosines(), _reported_or_none(app_state.nodered), kept)
+    radars = _Radars(config.radar_cosines(), reported_or_none(app_state.nodered), kept)
     try:
         open_rows = _open_rows(_deployments(app_state.nodered.deployments(place.id)))
         recorded = app_state.nodered.recorded(place.id)
@@ -1994,7 +1924,7 @@ def save_mounting(survey_id: str, body: MountingIn, request: Request, admin: Use
         except NodeRedError:
             recorded = {}  # every sensor unknown
         files = config.radar_cosines()
-        radars = _Radars(files, _reported_or_none(app_state.nodered), kept)
+        radars = _Radars(files, reported_or_none(app_state.nodered), kept)
         found = review(old, new, {key: recorded.get(row.id) for key, row in open_rows.items()}, body.moved)
         answer = {
             "changes": found.changes, "ask": found.ask, "suggested": found.suggested,

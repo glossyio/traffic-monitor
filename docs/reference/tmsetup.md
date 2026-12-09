@@ -55,7 +55,7 @@ A tag runs only from a folder at the version the device runs; see [A folder at a
 | `detectors` | Detects the Coral or Hailo accelerator, installs its driver, and writes the boot configuration. See [Add an accelerator later](#add-an-accelerator-later). |
 | `podman` | The container runtime and the pod |
 | `frigate` | Frigate's container, settings, and the devices it needs |
-| `node-red-tm` | Node-RED's container, flows, settings, and the radars it needs. The flows it writes have the serial nodes of each radar port that isn't there switched off, so Node-RED opens no port for a radar that isn't plugged in. Rerun it after plugging in a radar. |
+| `node-red-tm` | Node-RED's container, flows, and settings. The flows it writes have the serial nodes of each radar port that isn't there switched off, so Node-RED opens no port for a radar the device doesn't have. Rerun it after adding a radar. A radar the device was installed with needs no rerun after it is unplugged and plugged back in: restart Node-RED. The exception is a radar that was unplugged while the installer or an update ran: rerun this tag once it is back. |
 | `plate-recognizer` | The optional Plate Recognizer container |
 | `revproxy` | The reverse proxy, with the home page built into its image |
 | `tm-control` | The [control app](../use/control-app.md) and its service, the `tm-control` command, the record of what was installed that the control app reads, and the setup code while the device isn't claimed. It also updates Frigate's `config.yml` from earlier versions: the stream login and the settings for the device's login. |

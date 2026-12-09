@@ -344,3 +344,115 @@ def test_a_file_that_is_not_there_is_an_error(tmp_path, capsys):
     assert migrate.run_node_red_cosine(tmp_path / "missing.yml") == 1
     assert "ERROR" in output(capsys)
 
+
+# The list as a YAML list, which the control app and the radar settings' start step write: read the same way, and
+# written back as a YAML list.
+
+YAML_KEY = "            opt_api_commands_array:\n"
+
+
+def yaml_lines(entries, item_comments=None):
+    """The block list's lines, each entry in double quotes (JSON's quoting is YAML's for these), with an optional
+    comment after an entry by its index."""
+    comments = item_comments or {}
+    return "".join(f"                - {json.dumps(entry)}" + (f"  # {comments[index]}" if index in comments else "")
+                   + "\n" for index, entry in enumerate(entries))
+
+
+def config_with_yaml_list(tmp_path, entries, item_comments=None):
+    path = config_with(tmp_path, [])
+    if entries:
+        path.write_text(path.read_text().replace("            opt_api_commands_array: '[]'\n",
+                                                 YAML_KEY + yaml_lines(entries, item_comments)))
+    else:
+        path.write_text(path.read_text().replace("opt_api_commands_array: '[]'", "opt_api_commands_array: []"))
+    assert radar_of(path)["opt_api_commands_array"] == entries
+    return path
+
+
+def test_a_yaml_list_moves_an_angle_and_stays_a_yaml_list(tmp_path, capsys):
+    config = config_with_yaml_list(tmp_path, ["OL", "^/+12.5\n", "R<60\n"])
+    assert migrate.run_node_red_cosine(config) == 0
+    assert "WARNING" not in output(capsys)
+    assert radar_of(config) == {"enabled": True, "cosine_inbound_deg": 12.5, "opt_api_commands_array": ["OL", "R<60\n"]}
+    # the blank line after the radar stays after it
+    assert ("            enabled: true\n            cosine_inbound_deg: 12.5\n" + YAML_KEY
+            + yaml_lines(["OL", "R<60\n"]) + "\n    airquality_monitors:\n") in config.read_text()
+
+
+def test_a_yaml_list_left_empty_is_written_as_an_empty_list(tmp_path):
+    config = config_with_yaml_list(tmp_path, ["^/+12.5\n", "^/-0\n"])
+    assert migrate.run_node_red_cosine(config) == 0
+    assert radar_of(config)["opt_api_commands_array"] == []
+    assert ("            cosine_inbound_deg: 12.5\n            opt_api_commands_array: []\n\n"
+            "    airquality_monitors:\n") in config.read_text()
+
+
+def test_a_yaml_list_keeps_the_comments_of_the_entries_it_keeps(tmp_path):
+    config = config_with_yaml_list(tmp_path, ["OL", "^/+12.5\n", "R<60\n"], {0: "first", 1: "angle", 2: "last"})
+    config.write_text(config.read_text().replace(YAML_KEY, "            opt_api_commands_array:  # extras\n"))
+    assert migrate.run_node_red_cosine(config) == 0
+    after = config.read_text()
+    assert ("            opt_api_commands_array:  # extras\n"
+            + yaml_lines(["OL", "R<60\n"], {0: "first", 1: "last"}) + "\n    airquality_monitors:\n") in after
+    assert "angle" not in after
+
+
+def test_a_yaml_list_at_the_end_of_a_radar_with_no_enabled_key(tmp_path):
+    """The angle's key goes after the list, and the blank line that followed the list follows the key."""
+    config = config_with_yaml_list(tmp_path, ["OL", "^/+12.5\n"])
+    config.write_text(config.read_text().replace("            enabled: true\n" + YAML_KEY, YAML_KEY))
+    assert migrate.run_node_red_cosine(config) == 0
+    assert radar_of(config) == {"opt_api_commands_array": ["OL"], "cosine_inbound_deg": 12.5}
+    assert (YAML_KEY + yaml_lines(["OL"]) + "            cosine_inbound_deg: 12.5\n\n"
+            "    airquality_monitors:\n") in config.read_text()
+
+
+def test_a_flow_style_yaml_list_is_written_back_in_block_style(tmp_path):
+    config = config_with(tmp_path, [])
+    config.write_text(config.read_text().replace("'[]'", '["OL", "^/+12.5\\n"]  # extras'))
+    assert migrate.run_node_red_cosine(config) == 0
+    assert radar_of(config)["opt_api_commands_array"] == ["OL"]
+    after = re.sub(r": +# extras", ":  # extras", config.read_text())
+    assert ("            opt_api_commands_array:  # extras\n" + yaml_lines(["OL"])
+            + "\n    airquality_monitors:\n") in after
+
+
+@pytest.mark.parametrize("entries", [["OL", "R<60\n"], []])
+def test_a_yaml_list_with_no_angle_is_up_to_date_and_silent(tmp_path, capsys, entries):
+    config = config_with_yaml_list(tmp_path, entries)
+    original = config.read_text()
+    assert migrate.run_node_red_cosine(config) == 0
+    assert config.read_text() == original
+    assert output(capsys) == f"tm-control migrate: {config}: up to date\n"
+
+
+@pytest.mark.parametrize("lines", [
+    "                - OL\n                - 5\n",
+    "                - OL\n                - [R<60]\n",
+    "                - OL\n                -\n",
+])
+def test_a_yaml_list_with_an_entry_that_is_not_text_is_left_with_a_warning(tmp_path, capsys, lines):
+    config = config_with_yaml_list(tmp_path, ["^/+12.5\n"])
+    config.write_text(config.read_text().replace(yaml_lines(["^/+12.5\n"]), lines + yaml_lines(["^/+12.5\n"])))
+    original = config.read_text()
+    assert migrate.run_node_red_cosine(config) == 0
+    assert config.read_text() == original
+    warnings = [line for line in output(capsys).splitlines() if "WARNING" in line]
+    assert len(warnings) == 1
+    assert f"{LIST_PATH} isn't a list of text; left as it is." in warnings[0]
+
+
+def test_a_list_of_only_spaces_is_not_a_list(tmp_path, capsys):
+    config = config_with(tmp_path, [])
+    config.write_text(config.read_text().replace("'[]'", "'   '"))
+    assert migrate.run_node_red_cosine(config) == 0
+    assert f"{LIST_PATH} isn't a list of text; left as it is." in output(capsys)
+
+
+def test_a_comment_line_above_the_list_key_stays_where_it_was(tmp_path):
+    config = config_with_yaml_list(tmp_path, ["OL", "^/+12.5\n"])
+    config.write_text(config.read_text().replace("            opt_api", "            note:\n            # kept\n            opt_api"))
+    assert migrate.run_node_red_cosine(config) == 0
+    assert radar_of(config)["cosine_inbound_deg"] == 12.5
+    assert "            note:\n            # kept\n" + YAML_KEY in config.read_text()

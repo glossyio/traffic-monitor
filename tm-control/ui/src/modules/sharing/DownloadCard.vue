@@ -49,7 +49,7 @@ const NO_EXACT = 'No place this device has been at has an exact location yet.'
 const DASH = '\u2014'
 
 const WHAT_IT_HOLDS =
-  "The file holds everything in this device's database: the events, radar readings, and air quality readings it recorded, its deployments, its watch log and setup history, and any comments."
+  "The file holds everything in this device's database: the events, radar readings, and air quality readings it recorded, its deployments, and its watch log and setup history."
 const COPY_FIRST = 'The device makes a copy first, so the download can take a few minutes to start.'
 // Said only for a copy with a location, when GET /sharing's `download.map_choices` says the file would hold them
 const MAP_CHOICES =

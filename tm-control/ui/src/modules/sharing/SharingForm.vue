@@ -562,7 +562,7 @@ if (mapOpen.value) void readPlaces()
       <ConsentBox
         v-model="shareData"
         title="Share data"
-        text="Counts, speeds, radar and air-quality readings, and system health. Turning this off stops all uploads."
+        text="Counts, speeds, radar and air-quality readings, and whether each sensor was working. Turning this off stops all uploads."
         :example="SHARE_DATA_EXAMPLE"
         :disabled="!!shareDataReason && !shareData"
         :disabled-reason="shareDataReason"

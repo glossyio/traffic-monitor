@@ -63,13 +63,15 @@ def test_0013_adds_the_table_and_rewrites_nothing(tmp_path):
     assert user_version(db_path) == 12
     assert migrate("--db", db_path, "--backup-dir", tmp_path / "backup") == 0
     assert user_version(db_path) == LATEST_VERSION
-    assert tables(db_path) == set(before_tables) | {"setup_radar"}
+    assert tables(db_path) == (set(before_tables) | {"setup_radar"}) - {"comments"}  # 0017 drops comments
     assert "setup_radar" in ALL_TABLES
     info = query(db_path, "PRAGMA table_info(setup_radar)")
     assert [(row[1], row[2]) for row in info][:12] == list(SETUP_RADAR.items())  # later migrations may add columns after these
     assert [row[1] for row in info if row[5]] == ["id"]
     assert {row[1] for row in info if row[3]} == {"started", "radar"}
     for name, expected in before_tables.items():
+        if name == "comments":
+            continue  # 0017 drops it
         assert query(db_path, f"PRAGMA table_info({name})")[:len(expected)] == expected  # later migrations may add columns after these
     for name, rows in before_rows.items():
         assert len(rows) == 1

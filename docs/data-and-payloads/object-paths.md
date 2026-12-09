@@ -6,6 +6,8 @@ description: The path each object took across the camera's picture, as stored in
 
 For every object it tracks, Frigate keeps a short list of points that says where the object went in the camera's picture. The Traffic Monitor stores that list with the event, in the `path_data` column of the [events](events-payload.md) table. A path is numbers only, never a picture.
 
+Paths stay on the device. They are in the database and in a copy of it that you download, and they aren't uploaded to a server.
+
 ## Format
 
 A path is a JSON array of points, each `[[x, y], t]`:
