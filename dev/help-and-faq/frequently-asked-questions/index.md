@@ -8,7 +8,7 @@ Follow the checklist in [First-time setup](https://docs.trafficmonitor.ai/dev/se
 
 Counts, but no speeds
 
-The radar must be enabled in [config.yml](https://docs.trafficmonitor.ai/dev/configuration/node-red-config/#sensorsradars) and named in the camera's `camera_radar`, `zone_radar` must cover the road, and the device must be at a shallow angle to the traffic. If the radar was plugged in after the software was installed, rerun `bash traffic-monitor/script/tmsetup.sh -t node-red-tm` so the container can see it.
+The radar must be enabled in [config.yml](https://docs.trafficmonitor.ai/dev/configuration/node-red-config/#sensorsradars) and named in the camera's `camera_radar`, `zone_radar` must cover the road, and the device must be at a shallow angle to the traffic. The Status page's [radar row](https://docs.trafficmonitor.ai/dev/use/device-health/#the-radar-check) says whether the radar is plugged in and read: a radar plugged in after Node-RED started needs a restart of Node-RED, and one added after the software was installed needs `bash traffic-monitor/script/tmsetup.sh -t node-red-tm`.
 
 Frigate shows no camera image
 

@@ -2516,7 +2516,7 @@
 </details>
 <details class="question">
 <summary>Counts, but no speeds</summary>
-<p>The radar must be enabled in <a href="../../configuration/node-red-config/#sensorsradars">config.yml</a> and named in the camera's <code>camera_radar</code>, <code>zone_radar</code> must cover the road, and the device must be at a shallow angle to the traffic. If the radar was plugged in after the software was installed, rerun <code>bash traffic-monitor/script/tmsetup.sh -t node-red-tm</code> so the container can see it.</p>
+<p>The radar must be enabled in <a href="../../configuration/node-red-config/#sensorsradars">config.yml</a> and named in the camera's <code>camera_radar</code>, <code>zone_radar</code> must cover the road, and the device must be at a shallow angle to the traffic. The Status page's <a href="../../use/device-health/#the-radar-check">radar row</a> says whether the radar is plugged in and read: a radar plugged in after Node-RED started needs a restart of Node-RED, and one added after the software was installed needs <code>bash traffic-monitor/script/tmsetup.sh -t node-red-tm</code>.</p>
 </details>
 <details class="question">
 <summary>Frigate shows no camera image</summary>

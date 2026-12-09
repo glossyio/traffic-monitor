@@ -2558,8 +2558,12 @@ sudo<span class="w"> </span>podman<span class="w"> </span>ps<span class="w">    
 <td>Choose <strong>Save &amp; Restart</strong> in Frigate's config editor, or restart <code>frigate.service</code>.</td>
 </tr>
 <tr>
-<td>Plug in a radar</td>
-<td>Rerun the installer for Node-RED so the radar is passed to the container: <code>bash traffic-monitor/script/tmsetup.sh -t node-red-tm</code>.</td>
+<td>Plug a radar back in, or swap one on the same port</td>
+<td>Restart Node-RED. The <a href="../device-health/#the-radar-check">Status page</a>'s radar row offers <strong>Restart Node-RED</strong>; <code>sudo systemctl restart node-red-tm.service</code> does the same. Node-RED gets the radars that are plugged in when it starts.</td>
+</tr>
+<tr>
+<td>Add a radar the device wasn't installed with</td>
+<td>Rerun the installer for Node-RED, which switches the radar's serial port on in the flows: <code>bash traffic-monitor/script/tmsetup.sh -t node-red-tm</code>.</td>
 </tr>
 <tr>
 <td>Add or change an AI accelerator</td>

@@ -1020,6 +1020,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#the-radar-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The radar check
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-reference-pictures-check" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2522,6 +2533,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#the-radar-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The radar check
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-reference-pictures-check" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2809,6 +2831,42 @@
 </table>
 <p>The check names an entry by its name in <code>config.yml</code> and, when that differs, Frigate's name for the camera in brackets. The <strong>Zones</strong> check looks at the same pairs: it warns when a camera that is on in Frigate and enabled in <code>config.yml</code> lacks one of the zones the flows expect, or has one turned off in Frigate (in its configuration or from its live view), because an object never enters a zone that is off. Zones are drawn in Frigate, so when one camera has the problem, its link, <strong>Edit its zones in Frigate</strong>, opens Frigate's masks and zones settings at that camera; with several, it opens the Cameras page, which links each one. The <strong>Zone names</strong> check warns when one of those cameras has a zone that is on and whose name looks like an address or a person's name, because the name is saved with every event that enters the zone. It counts the names and doesn't show them, because the <a href="#download-diagnostics">diagnostics file</a> includes the checks; the Cameras page shows which, and <a href="../cameras/#zone-names-are-saved-with-your-data">Zone names are saved with your data</a> says what it looks for. The <strong>Radar names</strong> check warns when a camera is paired with a radar that is missing from <code>sensors.radars</code> or turned off. The camera is still recorded, but it gets no speed or direction from a radar. A radar named differently from the <code>node-red-tm.env</code> variables is a problem, and has no link, because you fix that name in <code>config.yml</code>.</p>
 <p>The control app can't restart itself. If it stops, see <a href="../control-app/#if-the-control-app-is-down">If the control app is down</a>.</p>
+<h3 id="the-radar-check">The radar check<a class="headerlink" href="#the-radar-check" title="Permanent link">&para;</a></h3>
+<p>The Hardware group has a row for each radar that is plugged in or turned on in <code>config.yml</code>. The device counts without a radar: when one is unplugged or fails, the camera keeps counting, and no radar speed is recorded until the radar is back.</p>
+<table>
+<thead>
+<tr>
+<th>Result</th>
+<th>Meaning and what to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Passed: open in Node-RED</td>
+<td>Node-RED reads the radar. The row gives the time since its last reading.</td>
+</tr>
+<tr>
+<td>Problem: its radar is not plugged in</td>
+<td><code>config.yml</code> turns on a radar whose port isn't there: its cable is out, or the radar has failed. Plug it in, or turn the radar off in <code>config.yml</code>.</td>
+</tr>
+<tr>
+<td>Problem: it wasn't there when Node-RED last started</td>
+<td>Node-RED gets the radars that are plugged in when it starts. Choose <strong>Restart Node-RED</strong>; counting stops for about a minute. Restarting the device does the same.</td>
+</tr>
+<tr>
+<td>Problem: Node-RED hasn't opened the port</td>
+<td>Choose <strong>Restart Node-RED</strong>. If that doesn't help, unplug the radar and plug it back in. A radar added after the software was installed, or unplugged while the installer or an update ran, needs the installer first: <code>tmsetup.sh -t node-red-tm</code> (see <a href="../../reference/tmsetup/">Installer options</a>).</td>
+</tr>
+<tr>
+<td>Warning</td>
+<td>The radar is plugged in but not turned on in <code>config.yml</code>, or no line in <code>node-red-tm.env</code> names its port. The row says which.</td>
+</tr>
+<tr>
+<td>Couldn't run</td>
+<td>Something the check reads couldn't be read. The row says what; choose <strong>Restart Node-RED</strong> when it offers it.</td>
+</tr>
+</tbody>
+</table>
 <h3 id="the-reference-pictures-check">The reference pictures check<a class="headerlink" href="#the-reference-pictures-check" title="Permanent link">&para;</a></h3>
 <p>At a place where you turned on <a href="../location/#pictures-the-device-takes-on-its-own">pictures the device takes on its own</a>, the <strong>Reference pictures</strong> check, in the Apps group, says whether the device can keep taking them. It reads the place in use only, and links to the Location page.</p>
 <table>
