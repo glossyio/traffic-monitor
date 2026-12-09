@@ -3663,7 +3663,8 @@ export interface components {
         };
         /**
          * SharingSummary
-         * @description What the upload sends of the location, read as the gate reads config.yml (NodeRedConfig.sharing).
+         * @description What the upload sends of the location, read as the gate reads config.yml (NodeRedConfig.sharing); by file,
+         *     which config.yml doesn't hold, it is read from the record (in_force.read), and the kind is "file".
          */
         SharingSummary: {
             /**
