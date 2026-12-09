@@ -1246,6 +1246,21 @@ def test_a_by_file_download_is_audited_as_any_other(admin):
     assert audit_rows(admin)[-1] == ("sharing.download", "exact places=1 map_places=1")
 
 
+def test_a_by_file_copy_carries_no_map_while_the_map_is_not_live(admin):
+    in_use = locate_in_use(admin)
+    by_file(admin, public_map=True)
+    public_map.store(admin.app.state.state, "file", {in_use: MapDisplay("exact", 1)})
+    map_live(admin, False)  # by file stays in force
+    assert sharing(admin)["target"] == "file"
+    r = admin.post(URL, json={"location": "exact"}, headers=JSON_HEADERS)
+    assert r.status_code == 200, r.text
+    ticket = LINK.match(r.json()["url"]).group(1)
+    assert request_kept(admin, ticket)["map"] is None
+    action, detail = audit_rows(admin)[-1]
+    assert action == "sharing.download"
+    assert "map_places" not in detail
+
+
 def test_a_copy_without_the_map_part_is_posted_as_before(admin, monkeypatch):
     locate_in_use(admin)
     sharing_on(admin, location="exact", public_map=True)

@@ -1707,6 +1707,23 @@ def test_by_file_can_be_turned_off_while_the_map_is_not_live(admin):
     assert found["message"] == "Sharing by file isn't offered until the public map is live."
 
 
+def test_turning_by_file_off_under_an_own_server_leaves_traffic_monitors_server_not_sharing(admin):
+    set_token(admin)
+    assert put(admin, target="own", host=OTHER, notice_version=None).status_code == 200
+    own = "own:" + OTHER
+    assert "share_data" in granted(admin, own)
+
+    r = put(admin, target="file", enabled=False, notice_version=None)
+    assert r.status_code == 200, r.text
+    assert granted(admin, own) == []
+    assert granted(admin, FILE) == []
+    data = file_data(admin)["thingsboard"]
+    assert (data["enabled"], data["host"], data["protocol"], "port" in data) == (False, MAINTAINER_HOST, "https", False)
+    state = r.json()
+    assert (state["target"], state["enabled"], state["share_data"]["granted"]) == ("maintainer", False, False)
+    assert get(admin)["target"] == "maintainer"
+
+
 def test_the_map_by_file_takes_the_street_block(admin):
     here = place(admin)
     r = by_file(admin, public_map=True, place_map={"survey_id": here, "display": "exact", "size": 1})
