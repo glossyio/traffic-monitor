@@ -410,6 +410,12 @@ A release that records which way each sensor faces in whole degrees replaces the
 
 A dashboard or script that read `bearing`, from the database or from ThingsBoard, has to read `heading_deg` now; see [Integrations](https://docs.trafficmonitor.ai/dev/data-and-payloads/integrations/#thingsboard).
 
+## Comments after an update
+
+Versions before 0.8.0 had a comment form on the Data export page. The form is gone, and when Node-RED first starts after the update, the database migration removes the `comments` table and overwrites its rows. Keep notes about a site, such as road work or a settings change, in your own records.
+
+To keep the notes a device already holds, download the database before you update; that file has the `comments` table. The copy of the database that the migration saves first, when there is room for one, has it too, until the next update that changes the database replaces that copy; see [Schema versions](https://docs.trafficmonitor.ai/dev/data-and-payloads/data-overview/#schema-versions). Don't share that copy: it is the database as it was before the update, with everything an earlier version stored.
+
 ## Sharing after an update
 
 A device that was already uploading to ThingsBoard keeps uploading after an update, with the location as the database stores it, about 1 km. Nothing finer is sent, and the exact location stops until an administrator chooses it under **Location the server receives**. Open the control app's [Sharing page](https://docs.trafficmonitor.ai/dev/use/sharing/index.md), check the choices, and choose **I've reviewed this** or **Save**; until then the Status page shows **Review sharing**. A device that doesn't upload isn't affected. An old placeholder server address in `config.yml` (`tb.server.com`) changes to Traffic Monitor's server, and only while the upload is off.
@@ -2255,7 +2261,7 @@ The page has four parts, from the top. If the device was found uploading before 
 
 The **Download your data** card is the first thing on the page, and only an administrator sees it. It saves a copy of the device's database on the computer or phone you're using. Nothing is uploaded, and the page works the same whether or not **Share data** is on. The card shows the **Database size**, a control headed **Location in this copy** that sets which location the copy carries, the closed section **What this copy holds**, a box **Include reference pictures** with the number of [reference pictures](https://docs.trafficmonitor.ai/dev/use/location/#reference-pictures) the device stores, such as **Include reference pictures (4 stored)**, and one **Download** button. The box is off whenever the page opens. It is off and greyed, with "No reference picture is stored on this device." under it, when the device stores none. The copy holds pictures only when you tick the box and include them, one at a time, as [Include reference pictures](#include-reference-pictures) describes. Otherwise the copy holds no pictures, and a picture leaves the device only from its place on the Location page, after you look at it.
 
-Choose **Download** and read the question. Its title names the choice: **Download the database without locations?**, **Download the database with approximate locations?**, or **Download the database with exact locations?**. It says what the file holds: everything in the device's database, which is the events, radar readings, and air quality readings it recorded, its deployments, its watch log and setup history, and any comments. It says what location the file carries and what it doesn't, and that the file holds no pictures or video, and no passwords or tokens. With pictures included, it names how many in the title and says "no video" instead, and a paragraph says what the pictures are. The part of those words that changes with your choice is in bold. It ends by saying that the device makes a copy first, so the download can take a few minutes to start. Nothing is asked of the device until you choose **Download** in the question; **Cancel** closes it.
+Choose **Download** and read the question. Its title names the choice: **Download the database without locations?**, **Download the database with approximate locations?**, or **Download the database with exact locations?**. It says what the file holds: everything in the device's database, which is the events, radar readings, and air quality readings it recorded, its deployments, and its watch log and setup history. It says what location the file carries and what it doesn't, and that the file holds no pictures or video, and no passwords or tokens. With pictures included, it names how many in the title and says "no video" instead, and a paragraph says what the pictures are. The part of those words that changes with your choice is in bold. It ends by saying that the device makes a copy first, so the download can take a few minutes to start. Nothing is asked of the device until you choose **Download** in the question; **Cancel** closes it.
 
 The device then makes a consistent copy of the database, so the download starts after a wait, which can take a few minutes for a large database, and the card says so. The copy needs free space about the size of the database, as the [Data export](https://docs.trafficmonitor.ai/dev/ui/database/#download-the-database) page's download does. A copy with **No location**, or with the fifth size (3.4 mi, 5.4 km), needs about twice that while it is made, because the device then writes the copy again so that no location stays anywhere in the file. The device's counting pauses while it does, for about as long again as the wait before it. If the device can't make the copy, the browser has already left the Sharing page and shows a plain text page with the reason instead of a file: go back to the Sharing page, and reload it before you try again. Once a download has started, **Download** and the control stay off until you reload the page, so that a second copy isn't started by mistake while the first is still being made. On a phone joined to the unit's hotspot, see [Phones](https://docs.trafficmonitor.ai/dev/use/wifi-hotspot/#phones) for how downloads save.
 
@@ -2894,32 +2900,11 @@ The change applies at once, with no reboot. The Status page warns while no count
 - A network the unit is also connected to that uses `10.42.0.x` addresses clashes with the hotspot's fixed address. Give that network another range.
 - The hotspot runs on the built-in radio, `wlan0`. If a USB Wi-Fi adapter takes that name, the hotspot stays off, and the Status page says so. Unplug the adapter and reboot.
 
-______________________________________________________________________
-
-## description: The Data export dashboard: download the database or a JSON export, and add comments for whoever analyzes the data.
-
 # Data export
 
-Open `http://<device>/dashboard/database`, or **Database** in the dashboard's sidebar. This page gets data off the device and lets you leave notes in it. Both downloads need the device's administrator login; a [viewer](https://docs.trafficmonitor.ai/dev/use/control-app/#administrators-and-viewers) can open the page but not download.
+Open `http://<device>/dashboard/database`, or **Database** in the dashboard's sidebar. This page gets data off the device. Both downloads need the device's administrator login; a [viewer](https://docs.trafficmonitor.ai/dev/use/control-app/#administrators-and-viewers) can open the page but not download.
 
 The Data export page
-
-## Comments
-
-A comment is a timestamped note stored in the `comments` table, for whoever analyzes the data later: a settings change, road work, an event in the area. Give it the text and your name; only the name is required. The dates and times say when the note applies, in the [device's time zone](https://docs.trafficmonitor.ai/dev/use/device-health/index.md):
-
-| You fill in                 | The comment applies                   |
-| --------------------------- | ------------------------------------- |
-| An effective date and time  | from that moment                      |
-| An effective date only      | from the start of that day            |
-| An effective time only      | from that time today                  |
-| Neither                     | from the moment you save it           |
-| An expiration date and time | until that moment                     |
-| An expiration date only     | through the end of that day           |
-| An expiration time only     | until that time on the effective date |
-| Neither                     | with no end                           |
-
-[Data and privacy](https://docs.trafficmonitor.ai/dev/data-and-payloads/data-overview/#comments) lists the columns.
 
 ## Download the database
 
@@ -3708,11 +3693,11 @@ The Traffic Monitor is a data collection tool. Everything it collects is process
 
 ## What the device stores
 
-| Where                                             | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | How long                                                                                                                |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| `/opt/traffic-monitor/node-red-tm/db/tmdb.sqlite` | The database: [events](https://docs.trafficmonitor.ai/dev/data-and-payloads/events-payload/index.md), [radar readings](https://docs.trafficmonitor.ai/dev/data-and-payloads/radar-payload/index.md), [air quality readings](https://docs.trafficmonitor.ai/dev/data-and-payloads/air-quality-aq-payload/index.md), the device's deployment history, the [watch log](https://docs.trafficmonitor.ai/dev/data-and-payloads/watch-log/index.md) of whether each camera and radar was working, the [setup history](https://docs.trafficmonitor.ai/dev/data-and-payloads/setup-history/index.md) of which model, versions, and camera settings were in force, and operator comments | Until you delete it                                                                                                     |
-| `/opt/traffic-monitor/frigate/storage/`           | Frigate's cropped snapshots of each detection, and recordings of alerts and detections                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | About an hour, by default                                                                                               |
-| Your ThingsBoard server                           | A copy of the data above, less each event's path and boxes and the operator comments                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | If you turn on the [ThingsBoard upload](https://docs.trafficmonitor.ai/dev/data-and-payloads/integrations/#thingsboard) |
+| Where                                             | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | How long                                                                                                                |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `/opt/traffic-monitor/node-red-tm/db/tmdb.sqlite` | The database: [events](https://docs.trafficmonitor.ai/dev/data-and-payloads/events-payload/index.md), [radar readings](https://docs.trafficmonitor.ai/dev/data-and-payloads/radar-payload/index.md), [air quality readings](https://docs.trafficmonitor.ai/dev/data-and-payloads/air-quality-aq-payload/index.md), the device's deployment history, the [watch log](https://docs.trafficmonitor.ai/dev/data-and-payloads/watch-log/index.md) of whether each camera and radar was working, and the [setup history](https://docs.trafficmonitor.ai/dev/data-and-payloads/setup-history/index.md) of which model, versions, and camera settings were in force | Until you delete it                                                                                                     |
+| `/opt/traffic-monitor/frigate/storage/`           | Frigate's cropped snapshots of each detection, and recordings of alerts and detections                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | About an hour, by default                                                                                               |
+| Your ThingsBoard server                           | A copy of the data above, less each event's path and boxes and the operator comments                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | If you turn on the [ThingsBoard upload](https://docs.trafficmonitor.ai/dev/data-and-payloads/integrations/#thingsboard) |
 
 ## Privacy
 
@@ -3730,7 +3715,7 @@ The database stops being de-identified if you:
 
 - Install the [Plate Recognizer](https://docs.trafficmonitor.ai/dev/add-ons/plate-recognizer/index.md) add-on. Plate numbers go into the `plate_recognizer` table. Don't share a database from a device that has ever had the add-on on.
 - Keep a database that an earlier version of the Traffic Monitor recorded while Frigate's face recognition or license plate recognition was on. The `sub_label` column keeps only delivery companies' logos, so a recognized person's or a known plate's name isn't saved, but rows recorded earlier can still hold one.
-- Write identifying details into operator comments.
+- Keep a copy of the database from a version before 0.8.0, when the Data export page had a comment form. The copy's `comments` table holds whatever was typed there. The update removes the table from the device's database; a download made before the update, and the copy the update leaves in `db/backup/`, still have it.
 - Name a zone in Frigate after a street, a house number, or a person. Zone names are saved with every event; see [Zone names are saved with your data](https://docs.trafficmonitor.ai/dev/use/cameras/#zone-names-are-saved-with-your-data).
 - Keep the copy of the database that an upgrade leaves in `db/backup/`. It can hold the exact coordinates from before they were rounded (see [deployment](#deployment)), so don't share it.
 
@@ -3758,10 +3743,9 @@ Tables for sensors the device doesn't have stay empty.
 | `setup_camera`                     | Each camera's detect size, zones, masks, and filters, and when they were in force. See [Setup history](https://docs.trafficmonitor.ai/dev/data-and-payloads/setup-history/index.md).                                        | Only text a person chose: a zone's key and the key of a profile                                                                                                                                                         |
 | `setup_radar`                      | What each radar answered about its model, firmware, and settings, such as the cosine angles it corrects by, and when. See [Setup history](https://docs.trafficmonitor.ai/dev/data-and-payloads/setup-history/#setup_radar). | No                                                                                                                                                                                                                      |
 | `events_with_setup` (a view)       | Every column of `events`, with the setup in force when the event started. See [Setup history](https://docs.trafficmonitor.ai/dev/data-and-payloads/setup-history/index.md).                                                 | The same as `events` and the setup tables above                                                                                                                                                                         |
-| `comments`                         | Notes typed on the [Data export](https://docs.trafficmonitor.ai/dev/ui/database/index.md) page                                                                                                                              | Possibly, if the operator types names                                                                                                                                                                                   |
 | `plate_recognizer`                 | Plate reads from the [Plate Recognizer](https://docs.trafficmonitor.ai/dev/add-ons/plate-recognizer/index.md) add-on                                                                                                        | Yes                                                                                                                                                                                                                     |
 
-The [radar](https://docs.trafficmonitor.ai/dev/data-and-payloads/radar-payload/index.md) tables are described on their own page. The two tables below have no other page.
+The [radar](https://docs.trafficmonitor.ai/dev/data-and-payloads/radar-payload/index.md) tables are described on their own page. The `deployment` table below has no other page.
 
 ### deployment
 
@@ -3830,21 +3814,6 @@ printf '%s' 'traffic-monitor device id v1:1000000089abcdef' | sha256sum | cut -c
 ```
 
 prints `1abebab24d3db63d`, so the ID is `tm-1abebab24d3db63d`. You can tell the two apart by look: an ID starts with `tm-`, and a serial number doesn't.
-
-### comments
-
-Free-text notes an operator adds on the [Data export](https://docs.trafficmonitor.ai/dev/ui/database/index.md) page, for example "threshold lowered to 0.4" or "road work on the north side", so that whoever analyzes the data later knows what changed and when.
-
-| Column               | Type              | Meaning                                                             |
-| -------------------- | ----------------- | ------------------------------------------------------------------- |
-| `id`                 | TEXT, primary key |                                                                     |
-| `effectiveDateTime`  | TIMESTAMP         | When the note starts to apply, in milliseconds since 1970-01-01 UTC |
-| `expirationDateTime` | TIMESTAMP         | When it stops applying, the same way; empty if open-ended           |
-| `entryDateTime`      | TIMESTAMP         | When it was written, the same way                                   |
-| `comment`            | TEXT              | The note                                                            |
-| `commenter_name`     | TEXT              | Who wrote it                                                        |
-
-A comment saved before version 0.8.0 holds only its dates, each as midnight UTC, whatever time was typed with it.
 
 ### The location in a database copy
 

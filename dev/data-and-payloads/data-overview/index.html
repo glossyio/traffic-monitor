@@ -1684,17 +1684,6 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#comments" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        comments
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#the-location-in-a-database-copy" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2485,17 +2474,6 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#comments" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        comments
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#the-location-in-a-database-copy" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2578,7 +2556,7 @@
 <tbody>
 <tr>
 <td><code>/opt/traffic-monitor/node-red-tm/db/tmdb.sqlite</code></td>
-<td>The database: <a href="../events-payload/">events</a>, <a href="../radar-payload/">radar readings</a>, <a href="../air-quality-aq-payload/">air quality readings</a>, the device's deployment history, the <a href="../watch-log/">watch log</a> of whether each camera and radar was working, the <a href="../setup-history/">setup history</a> of which model, versions, and camera settings were in force, and operator comments</td>
+<td>The database: <a href="../events-payload/">events</a>, <a href="../radar-payload/">radar readings</a>, <a href="../air-quality-aq-payload/">air quality readings</a>, the device's deployment history, the <a href="../watch-log/">watch log</a> of whether each camera and radar was working, and the <a href="../setup-history/">setup history</a> of which model, versions, and camera settings were in force</td>
 <td>Until you delete it</td>
 </tr>
 <tr>
@@ -2603,7 +2581,7 @@
 <ul>
 <li>Install the <a href="../../add-ons/plate-recognizer/">Plate Recognizer</a> add-on. Plate numbers go into the <code>plate_recognizer</code> table. Don't share a database from a device that has ever had the add-on on.</li>
 <li>Keep a database that an earlier version of the Traffic Monitor recorded while Frigate's face recognition or license plate recognition was on. The <code>sub_label</code> column keeps only delivery companies' logos, so a recognized person's or a known plate's name isn't saved, but rows recorded earlier can still hold one.</li>
-<li>Write identifying details into operator comments.</li>
+<li>Keep a copy of the database from a version before 0.8.0, when the Data export page had a comment form. The copy's <code>comments</code> table holds whatever was typed there. The update removes the table from the device's database; a download made before the update, and the copy the update leaves in <code>db/backup/</code>, still have it.</li>
 <li>Name a zone in Frigate after a street, a house number, or a person. Zone names are saved with every event; see <a href="../../use/cameras/#zone-names-are-saved-with-your-data">Zone names are saved with your data</a>.</li>
 <li>Keep the copy of the database that an upgrade leaves in <code>db/backup/</code>. It can hold the exact coordinates from before they were rounded (see <a href="#deployment">deployment</a>), so don't share it.</li>
 </ul>
@@ -2691,18 +2669,13 @@
 <td>The same as <code>events</code> and the setup tables above</td>
 </tr>
 <tr>
-<td><code>comments</code></td>
-<td>Notes typed on the <a href="../../ui/database/">Data export</a> page</td>
-<td>Possibly, if the operator types names</td>
-</tr>
-<tr>
 <td><code>plate_recognizer</code></td>
 <td>Plate reads from the <a href="../../add-ons/plate-recognizer/">Plate Recognizer</a> add-on</td>
 <td>Yes</td>
 </tr>
 </tbody>
 </table>
-<p>The <a href="../radar-payload/">radar</a> tables are described on their own page. The two tables below have no other page.</p>
+<p>The <a href="../radar-payload/">radar</a> tables are described on their own page. The <code>deployment</code> table below has no other page.</p>
 <h3 id="deployment">deployment<a class="headerlink" href="#deployment" title="Permanent link">&para;</a></h3>
 <p>A row for each combination of sensor, survey, and mounting the device has had, taken from the <code>deployment</code> settings in <a href="../../configuration/node-red-config/#deployment">config.yml</a>. A new row starts when the survey id, the sensor's heading, how the sensor is mounted, or a radar's angle into the road changes; moving the coordinates alone does not start one. A correction made on the Location page, and a change of the place's time zone, change the row in place instead, and start no new row. Removing a sensor's entry from <code>config.yml</code> ends its row; disabling the sensor doesn't. Every other table's <code>deployment_id</code> column holds the <code>id</code> of one of these rows, so you can tell where a reading was taken after the device has moved. The database declares no foreign key; it's a plain text column.</p>
 <table>
@@ -2863,50 +2836,6 @@
 </code></pre></div>
 <p>prints <code>1abebab24d3db63d</code>, so the ID is <code>tm-1abebab24d3db63d</code>. You can tell the two apart by look: an ID starts with <code>tm-</code>, and a serial number doesn't.</p>
 </details>
-<h3 id="comments">comments<a class="headerlink" href="#comments" title="Permanent link">&para;</a></h3>
-<p>Free-text notes an operator adds on the <a href="../../ui/database/">Data export</a> page, for example "threshold lowered to 0.4" or "road work on the north side", so that whoever analyzes the data later knows what changed and when.</p>
-<table>
-<thead>
-<tr>
-<th>Column</th>
-<th>Type</th>
-<th>Meaning</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>id</code></td>
-<td>TEXT, primary key</td>
-<td></td>
-</tr>
-<tr>
-<td><code>effectiveDateTime</code></td>
-<td>TIMESTAMP</td>
-<td>When the note starts to apply, in milliseconds since 1970-01-01 UTC</td>
-</tr>
-<tr>
-<td><code>expirationDateTime</code></td>
-<td>TIMESTAMP</td>
-<td>When it stops applying, the same way; empty if open-ended</td>
-</tr>
-<tr>
-<td><code>entryDateTime</code></td>
-<td>TIMESTAMP</td>
-<td>When it was written, the same way</td>
-</tr>
-<tr>
-<td><code>comment</code></td>
-<td>TEXT</td>
-<td>The note</td>
-</tr>
-<tr>
-<td><code>commenter_name</code></td>
-<td>TEXT</td>
-<td>Who wrote it</td>
-</tr>
-</tbody>
-</table>
-<p>A comment saved before version 0.8.0 holds only its dates, each as midnight UTC, whatever time was typed with it.</p>
 <h3 id="the-location-in-a-database-copy">The location in a database copy<a class="headerlink" href="#the-location-in-a-database-copy" title="Permanent link">&para;</a></h3>
 <p>The database on the device never holds an exact location or an area. A copy made with <a href="../../use/sharing/#choose-the-location-in-the-copy"><strong>Download your data</strong></a> on the Sharing page carries one of three kinds of location, and the device writes it into the copy only. The database itself, and the download on the <a href="../../ui/database/">Data export</a> page, never have the tables and views below. The file's name ends in the kind: <code>tmdb-no-locations</code>, <code>tmdb-approximate-locations</code>, or <code>tmdb-exact-locations</code>.</p>
 <ul>

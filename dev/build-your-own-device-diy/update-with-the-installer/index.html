@@ -699,6 +699,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#comments-after-an-update" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Comments after an update
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#sharing-after-an-update" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2443,6 +2454,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#comments-after-an-update" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Comments after an update
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#sharing-after-an-update" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2582,6 +2604,9 @@ bash<span class="w"> </span>script/tmsetup.sh
 <li>The control app's places keep their sensors' headings in the same way.</li>
 </ul>
 <p>A dashboard or script that read <code>bearing</code>, from the database or from ThingsBoard, has to read <code>heading_deg</code> now; see <a href="../../data-and-payloads/integrations/#thingsboard">Integrations</a>.</p>
+<h2 id="comments-after-an-update">Comments after an update<a class="headerlink" href="#comments-after-an-update" title="Permanent link">&para;</a></h2>
+<p>Versions before 0.8.0 had a comment form on the Data export page. The form is gone, and when Node-RED first starts after the update, the database migration removes the <code>comments</code> table and overwrites its rows. Keep notes about a site, such as road work or a settings change, in your own records.</p>
+<p>To keep the notes a device already holds, download the database before you update; that file has the <code>comments</code> table. The copy of the database that the migration saves first, when there is room for one, has it too, until the next update that changes the database replaces that copy; see <a href="../../data-and-payloads/data-overview/#schema-versions">Schema versions</a>. Don't share that copy: it is the database as it was before the update, with everything an earlier version stored.</p>
 <h2 id="sharing-after-an-update">Sharing after an update<a class="headerlink" href="#sharing-after-an-update" title="Permanent link">&para;</a></h2>
 <p>A device that was already uploading to ThingsBoard keeps uploading after an update, with the location as the database stores it, about 1 km. Nothing finer is sent, and the exact location stops until an administrator chooses it under <strong>Location the server receives</strong>. Open the control app's <a href="../../use/sharing/">Sharing page</a>, check the choices, and choose <strong>I've reviewed this</strong> or <strong>Save</strong>; until then the Status page shows <strong>Review sharing</strong>. A device that doesn't upload isn't affected. An old placeholder server address in <code>config.yml</code> (<code>tb.server.com</code>) changes to Traffic Monitor's server, and only while the upload is off.</p>
 <p>The device doesn't upload its settings files, and the legacy dashboard has no Backup &amp; Restore section. To keep a copy of your settings, see <a href="../../use/backup/">Back up the device</a>.</p>

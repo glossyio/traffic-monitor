@@ -1,29 +1,8 @@
-______________________________________________________________________
-
-## description: The Data export dashboard: download the database or a JSON export, and add comments for whoever analyzes the data.
-
 # Data export
 
-Open `http://<device>/dashboard/database`, or **Database** in the dashboard's sidebar. This page gets data off the device and lets you leave notes in it. Both downloads need the device's administrator login; a [viewer](https://docs.trafficmonitor.ai/dev/use/control-app/#administrators-and-viewers) can open the page but not download.
+Open `http://<device>/dashboard/database`, or **Database** in the dashboard's sidebar. This page gets data off the device. Both downloads need the device's administrator login; a [viewer](https://docs.trafficmonitor.ai/dev/use/control-app/#administrators-and-viewers) can open the page but not download.
 
 The Data export page
-
-## Comments
-
-A comment is a timestamped note stored in the `comments` table, for whoever analyzes the data later: a settings change, road work, an event in the area. Give it the text and your name; only the name is required. The dates and times say when the note applies, in the [device's time zone](https://docs.trafficmonitor.ai/dev/use/device-health/index.md):
-
-| You fill in                 | The comment applies                   |
-| --------------------------- | ------------------------------------- |
-| An effective date and time  | from that moment                      |
-| An effective date only      | from the start of that day            |
-| An effective time only      | from that time today                  |
-| Neither                     | from the moment you save it           |
-| An expiration date and time | until that moment                     |
-| An expiration date only     | through the end of that day           |
-| An expiration time only     | until that time on the effective date |
-| Neither                     | with no end                           |
-
-[Data and privacy](https://docs.trafficmonitor.ai/dev/data-and-payloads/data-overview/#comments) lists the columns.
 
 ## Download the database
 
