@@ -49,6 +49,11 @@ ExecStartPre=-/usr/sbin/runuser -u {{ tmsetup_codeowner }} -- /usr/bin/timeout 6
 # and inbound_side) while no flow runs. It runs at every start, not once in the installer's pass, which runs while the
 # old Node-RED is up, so a config.yml put back from an old backup is converted too. The "-" starts Node-RED anyway.
 ExecStartPre=-/usr/sbin/runuser -u {{ tmsetup_codeowner }} -- /usr/bin/timeout 60 /usr/local/bin/tm-control migrate --node-red-street {{ tmsetup_codedir }}/node-red-tm/config/config.yml
+# Move a hand-set R>, M>, or speed unit command from a radar's opt_api_commands_array into its speed_min, magnitude_min,
+# or speed_unit while no flow runs, after the cosine line, which reads the list first. It runs at every start, not once
+# in the installer's pass, so a config.yml put back from an old backup is converted too. The "-" starts Node-RED anyway;
+# the flows never send those commands from the list.
+ExecStartPre=-/usr/sbin/runuser -u {{ tmsetup_codeowner }} -- /usr/bin/timeout 60 /usr/local/bin/tm-control migrate --node-red-radar-settings {{ tmsetup_codedir }}/node-red-tm/config/config.yml
 # Put the device id in place of the Raspberry Pi's serial number in deployment rows written before the id existed,
 # while no flow runs. It runs at every start, not once in the installer's pass, so a database put back from an older
 # backup is converted too; after the first time it finds no row. It reads two lines of node-red-tm.env and prints a
@@ -61,9 +66,9 @@ ExecStartPre=-/usr/sbin/runuser -u {{ tmsetup_codeowner }} -- /usr/bin/timeout 3
 # /var/lib/traffic-monitor, which the installer makes).
 ExecStartPre=-/usr/bin/rm -f /run/traffic-monitor/node-red-devices.env
 ExecStartPre=-/usr/bin/python3 -EP {{ tmsetup_libexec_dir }}/tm-node-red-devices --out /run/traffic-monitor/node-red-devices.env --last /var/lib/traffic-monitor/node-red-devices.last --wait 15 {{ tmsetup_radar_paths | join(' ') }}
-# Backing up and migrating a large database can take minutes. The start lines' own limits, with the radar ports' 15 s
-# wait, leave Node-RED 90 seconds.
-TimeoutStartSec=30min 15s
+# Backing up and migrating a large database can take minutes. The start lines' own limits add up to 29.5 minutes, and
+# with the radar ports' 15 s wait they leave Node-RED 90 seconds.
+TimeoutStartSec=31min 15s
 
 [Install]
 WantedBy=default.target plate-recognizer.service

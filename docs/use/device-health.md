@@ -131,6 +131,38 @@ Administrators set the credentials the device uses for outside services in **Tok
 
 An older device may have kept a token in `config.yml` or in the add-on's env file, or a Frigate+ key in `frigate.env`. The installer moves it to the device's secrets, so uploads, plate reads, and Frigate+ keep working, and the Sharing page, the Device page, and the Detection page show each as set. A warning on the Status page's ThingsBoard upload check says when `config.yml` still holds a token key, which nothing reads, or when the upload is on without a token.
 
+### Radar settings
+
+Administrators change what a radar reports in **Radar settings**. The section is closed when the page opens; select its heading to open it. It has a form for each radar listed under `sensors.radars` in `config.yml`, a radar that is turned off included, headed by the radar's name and, when the radar has answered, its model and firmware, such as "OPS243-A, firmware 1.2.1." Until it has answered, the form says "No answer from the radar yet." The angles that correct the radar's speeds aren't here: they belong to how the radar is aimed at the road, on the [Location page](location.md#what-the-radar-reports).
+
+![The Device page's Radar settings opened on a phone: the speed unit, the slowest speed and the signal threshold with their hints, one extra command with its Remove button, Add a command, the warning about commands, and Save](../assets/images/device-radar-settings.png){ width="300" }
+
+* **Speed unit** is the unit the radar reports speeds in: mph, km/h, m/s, ft/s, or cm/s. The device sets mph unless you change it. Speeds recorded after a change are in the new unit, and earlier records keep theirs.
+* **Slowest speed reported** is a number in that unit. The radar reports nothing slower. `0` turns the limit off. Leave the box blank for the default, which the hint under the box names: 5 mph, or the same speed in the unit you chose. When you change the unit, the number stays as typed, and the form says "This number is now read in km/h. Check it."
+* **Signal threshold** is a whole number with no unit, from 0 to 65535. The radar reports nothing with a weaker signal, which keeps small or distant objects out of the tables. A lower number lets more through. `0` turns the limit off. Leave it blank for the default, 20. The radar's maker calls this setting magnitude.
+* **Extra commands** are commands for the radar that no box covers, written as the radar's maker writes them in its [API note](https://omnipresense.com/wp-content/uploads/2026/09/AN-010-AF_API_Interface.pdf), such as `R<60`, which sets the fastest speed the radar reports to 60 in its unit. Type each one without a line ending: the device adds the ending a command needs. They are sent after the device's own commands, from the top of the list down, each time the radar is set up. A command is 1 to 80 letters, digits, spaces, and symbols, and the list holds 20 commands at most. **Add a command** adds an empty row, and **Remove** takes its row out of the list.
+
+The page refuses a command that sets something a box already sets, and says so under its row: a command that sets the speed correction (change the angle on the [Location page](location.md#what-the-radar-reports)), the slowest speed, the signal threshold, or the speed unit. When any row is refused, **Save** writes nothing. The [`config.yml` settings](../configuration/node-red-config.md#the-radars-own-settings) name the keys behind the boxes, and [Extra commands](../configuration/node-red-config.md#extra-commands) lists what a command may be.
+
+**Save** sends the settings to the radar now, and the device sends them again each time it sets the radar up. It starts no new deployment, and the [setup history](../data-and-payloads/setup-history.md#setup_radar) notes what changed. Save stays off while the form is as loaded. After a save, the page waits up to about 20 seconds for the radar to answer, and says "Waiting for the radar to confirm…" meanwhile. It then says "Saved. The radar confirmed." or, when the radar hasn't answered in time, "Saved. The radar hasn't confirmed yet." with **Check again**. A radar that is turned off keeps its settings, which are sent when it is turned on; its form says so, and a save there says only "Saved."
+
+If the radar answers with other values than the saved ones, the form says "The radar reports 7 mph and 20, not the values saved." with **Check again**. Right after a save this lasts a few seconds. **Check again** loads the saved settings and what the radar last reported, and asks the radar nothing; it puts back the saved values in any box you changed and didn't save. If it still shows after a minute, reboot the device: the radar is set up again when it starts.
+
+!!! warning "A command can stop the device from reading the radar"
+
+    A command can change the kind of report the radar sends. The device may then record no speeds, or wrong ones. The form says so whenever the list has a row. Use only commands you have looked up in the maker's note, and look at the radar's speeds afterwards.
+
+!!! warning "Removing a command doesn't undo it"
+
+    Taking a command out of the list stops it being sent. The radar keeps what the command set until another command changes it. To undo a command, send the command that reverses it, such as `R<0` for `R<60`.
+
+A command is kept as typed in `config.yml` and in every saved copy of it, such as the [copies you save](backup.md#save-the-settings), so don't put a password in one. The diagnostics blank a command of six characters or more.
+
+??? info "When something doesn't go as planned"
+    * If the page can't read the list in the file, it says so, and saving replaces the list with the one on the page.
+    * If the file changes between opening the section and **Save**, because someone else saved or the file was edited by hand, the page says "The settings changed since this page loaded. They have been loaded again." and nothing is written.
+    * If the page can't load the settings, it says "Couldn't load the radar settings." and offers **Try again**; the rest of the page keeps working.
+
 ### Download diagnostics
 
 When you ask for help, send the diagnostics with your question. It's a text file with the device's facts, its date and time settings, every status check, the services' states, what the installer installed and found, the software update's state file, a line for each of the last 50 updates the control app has recorded, the last 200 lines of its newest log, and the last 50 lines of each service's log, including the two services that run an update. Passwords, keys, tokens, and the setup code are replaced with `<redacted>`. So are the names Frigate uses for cameras whenever they differ from the camera's name in `config.yml`, because the name in `config.yml` is the one the device records and shares, and Frigate's own name stays on the device. What a saved change to Frigate's settings held, such as a zone's name, is replaced too. The Raspberry Pi's serial number is replaced as well. The file still holds the device's name and [ID](../data-and-payloads/data-overview.md#the-device-id), the names of its Wi-Fi network and hotspot, and the user name it was installed under; replace any you don't want to share.
@@ -174,7 +206,7 @@ Moving the clock ahead by more than about 20 seconds stops Frigate's camera feed
 Viewers see all five pages, and the [Sharing](sharing.md) page, but can't change anything:
 
 * **Status**: the same checks, without the Restart and Re-scan buttons.
-* **Device**: the card and the software versions, without **Tokens and keys**, **Diagnostics**, and **Power**.
+* **Device**: the card and the software versions, without **Tokens and keys**, **Radar settings**, **Diagnostics**, and **Power**.
 * **Detection**: the models and the label lists, without the action buttons and the Frigate+ key form; see [Choose the detection model](detection.md#the-detection-page).
 * **Date and time**: the clocks, the time zone, and where the time comes from, without the button, the zone picker, or the switch.
 * **Network**: the addresses and the hotspot's state, without the hotspot's password or any control.

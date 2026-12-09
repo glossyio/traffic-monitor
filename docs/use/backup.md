@@ -50,7 +50,7 @@ When you have them, remove the copies from the device's home folder: `rm ~/node-
 
 !!! warning "Keep these copies private"
 
-    Node-RED's `config.yml` holds the device's exact location. Keep the copy where only people who should know where the device is can read it, and don't post it or attach it to a question. Frigate's `config.yml` holds a camera's login if you typed one into a stream's address. The device's own tokens and keys are not in these two files, because the device keeps them apart. After a fresh install, enter them again on their pages: the ThingsBoard token on the [Sharing page](sharing.md#set-the-access-token), the Plate Recognizer token and license key on the [Device page](device-health.md#tokens-and-keys), and the Frigate+ key on the [Detection page](detection.md#frigate-plus).
+    Node-RED's `config.yml` holds the device's exact location. Keep the copy where only people who should know where the device is can read it, and don't post it or attach it to a question. A radar's extra commands are in it as typed, so a password typed into one is in the copy. Frigate's `config.yml` holds a camera's login if you typed one into a stream's address. The device's own tokens and keys are not in these two files, because the device keeps them apart. After a fresh install, enter them again on their pages: the ThingsBoard token on the [Sharing page](sharing.md#set-the-access-token), the Plate Recognizer token and license key on the [Device page](device-health.md#tokens-and-keys), and the Frigate+ key on the [Detection page](detection.md#frigate-plus).
 
 ## What these copies leave out
 

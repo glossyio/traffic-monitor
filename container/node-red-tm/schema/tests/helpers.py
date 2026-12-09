@@ -14,7 +14,7 @@ LEGACY_SCHEMA = Path(__file__).resolve().parent / "fixtures" / "legacy_v0_schema
 FLOWS_JSON = SCHEMA_DIR.parent / "data" / "flows.json"
 
 # The newest migration's number, which a fully migrated database has as its user_version.
-LATEST_VERSION = 16
+LATEST_VERSION = 17
 
 # The tables 0001_baseline.sql defines, listed by hand.
 BASELINE_TABLES = {
@@ -30,8 +30,10 @@ BASELINE_TABLES = {
     "radar_timed_speed_counts",
 }
 
-# Every table a fully migrated database has: the baseline's, and the ones later migrations add.
-ALL_TABLES = BASELINE_TABLES | {"watch_camera", "watch_radar", "setup_device", "setup_camera", "setup_radar"}
+# Every table a fully migrated database has: the baseline's, less comments, which 0017 drops, and the ones later
+# migrations add.
+ALL_TABLES = (BASELINE_TABLES - {"comments"}) | {"watch_camera", "watch_radar", "setup_device", "setup_camera",
+                                                "setup_radar"}
 
 
 def migrate(*args):
