@@ -130,10 +130,13 @@ class DefaultIn(BaseModel):
 
 
 class MapPlaces(BaseModel):
-    """How many places are chosen to show on the public map, and how many of those the list doesn't hold."""
+    """How many places are chosen to show on the public map, and how many of those the list doesn't hold, both 0
+    while the map is off; and how many places hold a choice stored for the target in force (`off` included), listed
+    or not and whether or not the map is on or live, which a change of target clears."""
 
     shown: int
     left_out: int
+    stored: int
 
 
 class MapPlace(BaseModel):
@@ -272,12 +275,14 @@ def _default(app_state) -> DefaultLocation:
 def _map_facts(
     app_state, target: str | None, level: Level | None, on: bool, admin: bool
 ) -> tuple[MapPlaces, MapPlace | None]:
-    """The map's counts, from the places the record chooses to show while the map is on, and for an admin the place
-    in use's choice (public_map.start, with no other place in use to copy)."""
+    """The map's counts, from the places the record chooses to show while the map is on and from the choices stored
+    for `target`, and for an admin the place in use's choice (public_map.start, with no other place in use to copy)."""
     places = Places(app_state.state)
     surveys = places.list()
     listing = public_map.entries(surveys, level, target) if on else public_map.NOTHING
-    counts = MapPlaces(shown=listing.shown, left_out=listing.left_out)
+    mine = target is not None and public_map.chosen_for(app_state.state) == target
+    stored = sum(1 for each in surveys if each.shown_as is not None) if mine else 0
+    counts = MapPlaces(shown=listing.shown, left_out=listing.left_out, stored=stored)
     in_use = next((each for each in surveys if each.status == "in_use"), None)
     if not admin or in_use is None:
         return counts, None

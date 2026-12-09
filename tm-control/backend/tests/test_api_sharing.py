@@ -475,7 +475,7 @@ def test_turning_the_map_on_with_a_choice_shows_the_place_in_use(admin):
     assert r.status_code == 200, r.text
     assert displays(admin) == {here: ("area", 8)}
     assert listed(admin) == {here}
-    assert r.json()["map_places"] == {"shown": 1, "left_out": 0}
+    assert r.json()["map_places"] == {"shown": 1, "left_out": 0, "stored": 1}
     assert public_map.chosen_for(admin.app.state.state) == MAINTAINER
 
 
@@ -487,7 +487,7 @@ def test_turning_the_map_on_with_no_choice_shows_no_place(admin):
     assert r.status_code == 200, r.text
     assert displays(admin) == {here: None}
     assert listed(admin) == set()
-    assert r.json()["map_places"] == {"shown": 0, "left_out": 0}
+    assert r.json()["map_places"] == {"shown": 0, "left_out": 0, "stored": 0}
 
 
 def test_turning_the_map_on_again_asks_before_places_show(admin):
@@ -560,7 +560,7 @@ def test_a_save_that_leaves_the_map_off_changes_no_display(admin):
     r = put(admin, location="approximate", size=8)
     assert r.status_code == 200, r.text
     assert displays(admin) == {first: ("area", 1), second: ("exact", 1)}
-    assert r.json()["map_places"] == {"shown": 0, "left_out": 0}
+    assert r.json()["map_places"] == {"shown": 0, "left_out": 0, "stored": 2}
 
 
 def test_an_old_pages_save_turns_the_map_off(admin):
@@ -763,7 +763,7 @@ def test_the_state_carries_the_map_counts_for_everyone_and_the_place_for_admins(
     here = place(admin)
     viewer_login()
     state = get(admin)
-    assert state["map_places"] == {"shown": 0, "left_out": 0}
+    assert state["map_places"] == {"shown": 0, "left_out": 0, "stored": 0}
     assert state["map_place"] is None
     login(admin, *ADMIN)
     state = get(admin)
@@ -772,13 +772,13 @@ def test_the_state_carries_the_map_counts_for_everyone_and_the_place_for_admins(
     }
     assert put(admin, public_map=True, place_map={"survey_id": here, "display": "area", "size": 8}).status_code == 200
     viewer_login()
-    assert get(admin)["map_places"] == {"shown": 1, "left_out": 0}
+    assert get(admin)["map_places"] == {"shown": 1, "left_out": 0, "stored": 1}
     login(admin, *ADMIN)
 
 
 def test_the_state_has_no_map_place_with_no_place_in_use(admin):
     assert get(admin)["map_place"] is None
-    assert get(admin)["map_places"] == {"shown": 0, "left_out": 0}
+    assert get(admin)["map_places"] == {"shown": 0, "left_out": 0, "stored": 0}
 
 
 def test_an_old_notice_version_is_refused(admin):
@@ -1737,6 +1737,44 @@ def test_by_file_can_be_turned_off_while_the_map_is_not_live(admin):
     assert found["message"] == "Sharing by file isn't offered until the public map is live."
 
 
+def test_the_places_stored_choices_are_counted_while_the_map_is_not_live(admin):
+    """`map_places.stored` counts the places that hold a choice for the target in force, listed or not, so the form
+    can ask before a by-file turn-off clears them on a device that is no longer live, where `shown` is 0."""
+    here = place(admin)
+    used = place(admin, status="used")
+    r = by_file(admin, public_map=True, place_map={"survey_id": here, "display": "exact", "size": 8})
+    assert r.status_code == 200, r.text
+    public_map.store(admin.app.state.state, FILE, {used: MapDisplay("off", 8)})  # a choice, though not shown
+    assert r.json()["map_places"] == {"shown": 1, "left_out": 0, "stored": 1}
+    assert get(admin)["map_places"] == {"shown": 1, "left_out": 0, "stored": 2}
+
+    map_live(admin, False)
+    r = put(admin, target="file", notice_version=None)  # the map withdrawn, by file kept
+    assert r.status_code == 200, r.text
+    assert r.json()["public_map"]["granted"] is False
+    assert r.json()["map_places"] == {"shown": 0, "left_out": 0, "stored": 2}
+    assert get(admin)["map_places"] == {"shown": 0, "left_out": 0, "stored": 2}
+
+    r = put(admin, target="file", enabled=False, notice_version=None)
+    assert r.status_code == 200, r.text
+    assert r.json()["map_places"] == {"shown": 0, "left_out": 0, "stored": 0}
+
+
+def test_choices_stored_for_another_server_are_not_counted(admin):
+    map_on(admin)
+    place(admin, "area", 8)
+    assert get(admin)["map_places"]["stored"] == 1
+    # The row names another server: the next save for the one in force clears them, so none is its choice
+    con = admin.app.state.state.connect()
+    try:
+        con.execute("UPDATE device SET value = 'own:other.example.invalid' WHERE key = ?", (public_map.KEY,))
+        con.commit()
+    finally:
+        con.close()
+    assert list(displays(admin).values()) == [("area", 8)]  # still stored
+    assert get(admin)["map_places"]["stored"] == 0
+
+
 def test_turning_by_file_off_under_an_own_server_leaves_traffic_monitors_server_not_sharing(admin):
     set_token(admin)
     assert put(admin, target="own", host=OTHER, notice_version=None).status_code == 200
@@ -1762,7 +1800,7 @@ def test_the_map_by_file_takes_the_street_block(admin):
     assert public_map.chosen_for(admin.app.state.state) == FILE
     state = r.json()
     assert state["map_place"]["display"] == "exact"
-    assert state["map_places"] == {"shown": 1, "left_out": 0}
+    assert state["map_places"] == {"shown": 1, "left_out": 0, "stored": 1}
     assert listed(admin) == set()  # nothing is sent: a copy carries the list
     assert get(admin)["map_place"]["display"] == "exact"
 
@@ -1782,7 +1820,7 @@ def test_a_by_file_save_asks_before_other_places_change(admin):
     r = by_file(admin, public_map=True, confirm_places=True)
     assert r.status_code == 200, r.text
     assert r.json()["public_map"]["granted"] is True
-    assert r.json()["map_places"] == {"shown": 1, "left_out": 0}
+    assert r.json()["map_places"] == {"shown": 1, "left_out": 0, "stored": 1}
     assert displays(admin) == {here: ("exact", 4)}
     assert listed(admin) == set()
 

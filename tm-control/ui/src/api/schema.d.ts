@@ -2705,13 +2705,17 @@ export interface components {
         };
         /**
          * MapPlaces
-         * @description How many places are chosen to show on the public map, and how many of those the list doesn't hold.
+         * @description How many places are chosen to show on the public map, and how many of those the list doesn't hold, both 0
+         *     while the map is off; and how many places hold a choice stored for the target in force (`off` included), listed
+         *     or not and whether or not the map is on or live, which a change of target clears.
          */
         MapPlaces: {
             /** Shown */
             shown: number;
             /** Left Out */
             left_out: number;
+            /** Stored */
+            stored: number;
         };
         /**
          * MapPreview

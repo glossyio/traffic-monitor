@@ -880,7 +880,7 @@ describe('the sharing form', () => {
     const granted = { granted: true, at: '2026-11-02T12:00:00+00:00', notice_version: '1' }
     const mountLive = (changes: Partial<typeof SHARING_ON> = {}) => mountForm({ ...SHARING_LIVE, ...changes })
     const ticked = (changes: Partial<typeof SHARING_ON> = {}) =>
-      mountLive({ public_map: granted, map_places: { shown: 1, left_out: 0 }, ...changes })
+      mountLive({ public_map: granted, map_places: { shown: 1, left_out: 0, stored: 1 }, ...changes })
     const tick = async (wrapper: ReturnType<typeof mountForm>, on = true) => {
       await field(wrapper, MAP_BOX).setValue(on)
       await flushPromises()
@@ -963,13 +963,13 @@ describe('the sharing form', () => {
       const after = {
         ...SHARING_LIVE,
         public_map: granted,
-        map_places: { shown: 1, left_out: 0 },
+        map_places: { shown: 1, left_out: 0, stored: 1 },
         map_place: { ...SHARING_LIVE.map_place!, size: 8 as const },
       }
       fakeApi(answers({ [PUT]: json(200, after) }))
       let wrapper: ReturnType<typeof mountForm> | null = null
       wrapper = mountForm(
-        { ...SHARING_LIVE, public_map: granted, map_places: { shown: 1, left_out: 0 } },
+        { ...SHARING_LIVE, public_map: granted, map_places: { shown: 1, left_out: 0, stored: 1 } },
         { onSaved: (state: typeof SHARING_LIVE) => wrapper!.setProps({ state }) },
       )
       await placeSize(wrapper, 8)
@@ -1269,7 +1269,7 @@ describe('the sharing form', () => {
       // Nothing recorded for the server, but a place is shown: the question is asked
       const wrapper = mountLive({
         location: { location: 'approximate', size: 8, recorded: false, at: null, notice_version: null },
-        map_places: { shown: 1, left_out: 0 },
+        map_places: { shown: 1, left_out: 0, stored: 1 },
       })
       await field(wrapper, 'Your own ThingsBoard server').setValue()
       await typeInto(field(wrapper, 'Host').element, OWN)
@@ -1441,7 +1441,7 @@ describe('the sharing form', () => {
       "Turning it off clears each place's choice for the public map. A street block can be chosen again only while the device is at the place."
     const NO_MAP: Partial<typeof SHARING_ON> = {
       public_map: { granted: false, at: null, notice_version: null },
-      map_places: { shown: 0, left_out: 0 },
+      map_places: { shown: 0, left_out: 0, stored: 0 },
     }
     const offered = (wrapper: ReturnType<typeof mountForm>) => wrapper.findAll('label').some((l) => l.text() === BY_FILE)
     const answers = (more: Record<string, unknown> = {}) => ({ [SURVEYS]: MAP_BY_FILE, [PUT]: json(200, SHARING_BY_FILE), ...more })
@@ -1649,7 +1649,7 @@ describe('the sharing form', () => {
         ...SHARING_BY_FILE,
         notice_current: false,
         public_map: { granted: false, at: null, notice_version: null },
-        map_places: { shown: 0, left_out: 0 },
+        map_places: { shown: 0, left_out: 0, stored: 0 },
       })
       expect(button(wrapper, 'Save').attributes('disabled')).toBeUndefined()
       await field(wrapper, MAP_BOX).setValue(true)
@@ -1690,7 +1690,7 @@ describe('the sharing form', () => {
         ...SHARING_BY_FILE,
         token: TOKEN_SET,
         public_map: { granted: false, at: null, notice_version: null },
-        map_places: { shown: 0, left_out: 0 },
+        map_places: { shown: 0, left_out: 0, stored: 0 },
       })
       await field(alone, MAINTAINER).setValue()
       await field(alone, READ).setValue(true)

@@ -449,7 +449,7 @@ export const SHARING_STATE: SharingState = {
   server: { state: 'off', at: null },
   download: null,
   default: { location: 'approximate', size: 8 },
-  map_places: { shown: 0, left_out: 0 },
+  map_places: { shown: 0, left_out: 0, stored: 0 },
   map_place: null,
 }
 
@@ -638,7 +638,7 @@ export const SHARING_LIVE: SharingState = sharingState({
   public_map_live: true,
   location: { location: 'approximate', size: 4, recorded: true, at: '2026-11-02T12:00:00+00:00', notice_version: '1' },
   download: DOWNLOAD_FACTS,
-  map_places: { shown: 0, left_out: 0 },
+  map_places: { shown: 0, left_out: 0, stored: 1 },
   map_place: { survey_id: MAP_IN_USE_ID, display: 'area', size: 4, source: 'own', has_location: true },
 })
 
@@ -656,7 +656,7 @@ export const SHARING_BY_FILE: SharingState = sharingState({
   notice_current: true,
   server: { state: 'off', at: null },
   download: DOWNLOAD_FACTS,
-  map_places: { shown: 1, left_out: 0 },
+  map_places: { shown: 1, left_out: 0, stored: 1 },
   map_place: { survey_id: MAP_IN_USE_ID, display: 'exact', size: 4, source: 'own', has_location: true },
 })
 

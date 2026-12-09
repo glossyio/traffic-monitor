@@ -115,8 +115,8 @@ describe('the table of who can see where the device is', () => {
     })
 
     it('counts the places shown by file', () => {
-      expect(row(mountTable(byFile({ map_places: { shown: 3, left_out: 1 } })), MAP)).toBe('2 places shown, 1 not listed')
-      expect(row(mountTable(byFile({ map_places: { shown: 0, left_out: 0 } })), MAP)).toBe('On; no place is shown yet')
+      expect(row(mountTable(byFile({ map_places: { shown: 3, left_out: 1, stored: 3 } })), MAP)).toBe('2 places shown, 1 not listed')
+      expect(row(mountTable(byFile({ map_places: { shown: 0, left_out: 0, stored: 0 } })), MAP)).toBe('On; no place is shown yet')
     })
 
     it('says not shown by file with the map off', () => {
@@ -130,7 +130,7 @@ describe('the table of who can see where the device is', () => {
     const live = { public_map_live: true }
     const granted = { ...live, public_map: { ...CHOICE, granted: true } }
     // The API's `shown` counts every place chosen to show, the ones the list leaves out among them
-    const places = (shown: number, left_out = 0) => on({ ...granted, map_places: { shown, left_out } })
+    const places = (shown: number, left_out = 0) => on({ ...granted, map_places: { shown, left_out, stored: shown } })
 
     it('says the map is not live yet, or live and not shown', () => {
       expect(row(mountTable(on()), MAP)).toBe('Not live yet')
