@@ -27,7 +27,7 @@ What each task produced:
 - **Task 8:** the Sharing form by file.
 - **Task 9:** the Sharing page's header, table, and download card, and the deploy review's and Location page's lines, by file.
 
-Nine rulings were made while it was built and reviewed:
+Ten rulings were made while it was built and reviewed:
 
 - **R1, an operator's own server in the tests.** It is `other.example.invalid`, because the test manifest's maintainer host is `tb.example.invalid`.
 - **R2, the location of a by-file save.** A by-file save ignores the body's location and size, so turning by file off is never refused for a location the form sent. Only the public map ticked with Share data off is refused (422 "Turn on Share data first.").
@@ -38,6 +38,7 @@ Nine rulings were made while it was built and reviewed:
 - **R7, withdrawing by file takes all its rows at once.** No lone public map grant is left for the follow step to end with the wrong note.
 - **R8, the page's reading of "sharing".** The Sharing page treats a device as sharing when the upload is on or by file is in force (`enabled || target === 'file'`), so the header, the table, and the form read it the same way. The UI's `limitFor` takes its target type from the generated schema.
 - **R9, turning by file off asks first.** Turning by file off leaves Traffic Monitor's server in force, so the save clears every place's choice for the public map itself (the places' displays are kept only for the target in force once the rows are written), and its answer starts the place in use from the default. The form asks first when the map is on or a place is shown, in its own words (point 14). Share data unticked for a server keeps the places' choices, as before.
+- **R10, a device that is no longer live refuses only a grant.** By file with Share data on while the map isn't live is 409 `map_not_live`, "Sharing by file isn't offered until the public map is live.", only when Share data isn't granted for `file` once the file has been followed; the check is made after the follow step for that reason. A save that keeps by file is taken with the public map unticked, so its map can be withdrawn on its own, as a server's can; with the map ticked it is 409 `map_not_live`, "The public map isn't live yet." The device test that sends a by-file save to a unit that isn't live skips on a unit where by file is in force.
 
 **Size:** 2,000 to 2,600 changed lines, a bit over half of them tests; about a third is the UI. No migration and no new route. What it adds to keep up: a third value of `target` everywhere the API names one, one more branch in the rule that says what is in force, and the form's by-file state.
 
@@ -46,7 +47,7 @@ Nine rulings were made while it was built and reviewed:
 1. *(The maintainer's.)* By file is its own consent target, `file`, with its own `share_data` and `public_map` rows under the notice's version and no `location` row: each copy chooses its own location. Nothing of it is written to `config.yml`.
 2. *(The maintainer's.)* One way of sharing at a time. By file means the upload is off. A by-file save withdraws the choices recorded for a server; a save for a server, or the upload turned on in the file, withdraws by file's. A hand edit can end by file and can never grant it.
 3. *(The maintainer's.)* Switching between a server and by file clears every place's map choice, as any change of server does, behind the same question.
-4. *(The maintainer's.)* By file is offered only once the public map is live. Until then the form doesn't show it and the API refuses it.
+4. *(The maintainer's.)* By file is offered only once the public map is live. Until then the form doesn't show it and the API refuses to grant it; a device where it is already in force can keep it with the map unticked (R10).
 5. *(The maintainer's.)* By file, a place may take any display, the street block included, because no server level limits it. Each copy holds the list to its own choice (PR 3a). "The street block is chosen while the device is at the place" stays as it is.
 6. *(The maintainer's.)* The notice's words about sharing by file, and how a copy is sent, come with the notice's next version when the map goes live. This PR changes no word of `NOTICE.md`.
 7. *(The maintainer's.)* Issue #455 is done here (Task 7): it is three files of wording in the control this PR rewords for by file, this PR has the stop where the maintainer reads the words, and the control is out of sight until the map is live, so nothing is gained by a pull request of its own. Issue #436 (the area drawn on the real map) stays out.
@@ -66,7 +67,7 @@ The words in quotes are final: the maintainer approved them as drafted at Task 1
 1. **A third choice.** The Sharing form's "Server" group has a third choice, "I send my data by file", shown while the public map is live, and also whenever by file is in force. Under it, when chosen: "Nothing is uploaded, and no access token is needed. You download a copy of your data and send it yourself. Each copy carries the location you choose when you download it."
 2. **In force.** By file is in force while the upload is off in `config.yml` and Share data is granted for the target `file`.
 3. **A by-file save** (`PUT /sharing` with `target: "file"`, `enabled: true`):
-   - needs the map to be live: otherwise 409 `map_not_live`, "Sharing by file isn't offered until the public map is live.";
+   - needs the map to be live to grant by file: otherwise 409 `map_not_live`, "Sharing by file isn't offered until the public map is live.", before "The public map isn't live yet." and the notice's 422; a save that keeps by file in force while the map isn't live is taken with the public map unticked (it withdraws `public_map` and leaves Share data), and is 409 `map_not_live`, "The public map isn't live yet.", with it ticked (R10);
    - needs no access token;
    - needs the current notice version as a save for Traffic Monitor's server does (turning Share data on, turning the map on, or switching to by file), and records its rows under the notice's version;
    - writes `config.yml` with the upload off, the maintainer's host, https, no port, and a `sharing:` block that says nothing is shared;

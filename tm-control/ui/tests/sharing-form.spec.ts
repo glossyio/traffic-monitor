@@ -1469,6 +1469,17 @@ describe('the sharing form', () => {
       expect(disabled(wrapper, 'Share data')).toBe(false) // it can be turned off
     })
 
+    it('keeps by file with the map unticked though the map is not live', async () => {
+      const api = fakeApi(answers())
+      const wrapper = mountForm({ ...SHARING_BY_FILE, public_map_live: false })
+      await flushPromises()
+      expect(disabled(wrapper, MAP_BOX)).toBe(false) // a ticked box can always be withdrawn
+      await field(wrapper, MAP_BOX).setValue(false)
+      await click(wrapper, 'Save')
+      expect(dialogText()).toBe('')
+      expect(body(api)).toMatchObject({ target: 'file', enabled: true, public_map: false, notice_version: null })
+    })
+
     it('does not offer by file in first run', () => {
       expect(offered(mountForm(SHARING_LIVE, { firstRun: true }))).toBe(false)
     })

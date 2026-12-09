@@ -1662,14 +1662,30 @@ def test_by_file_can_be_turned_off_while_the_map_is_not_live(admin):
     assert state["share_data"]["granted"] is True
     assert state["public_map_live"] is False
     count = len(rows(admin))
-    found = error(put(admin, target="file", notice_version=None), 409, "map_not_live")
-    assert found["message"] == "Sharing by file isn't offered until the public map is live."
+
+    # Keeping by file with the map ticked: the map isn't live, as for a server
+    found = error(put(admin, target="file", public_map=True, notice_version=None), 409, "map_not_live")
+    assert found["message"] == "The public map isn't live yet."
     assert rows(admin)[count:] == []
+
+    # Keeping it with the map unticked is taken: the map's grant goes, Share data stays
+    r = put(admin, target="file", notice_version=None)
+    assert r.status_code == 200, r.text
+    assert granted(admin, FILE) == ["share_data"]
+    assert rows(admin)[count:] == [(FILE, "public_map", 0, notice(admin), admin_id(admin), None)]
+    state = r.json()
+    assert state["target"] == "file"
+    assert state["share_data"]["granted"] is True
+    assert state["public_map"]["granted"] is False
 
     r = put(admin, target="file", enabled=False, notice_version=None)
     assert r.status_code == 200, r.text
     assert granted(admin, FILE) == []
     assert r.json()["target"] == "maintainer"
+
+    # Granting it again is what is refused
+    found = error(put(admin, target="file"), 409, "map_not_live")
+    assert found["message"] == "Sharing by file isn't offered until the public map is live."
 
 
 def test_the_map_by_file_takes_the_street_block(admin):

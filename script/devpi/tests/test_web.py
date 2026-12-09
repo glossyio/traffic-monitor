@@ -2712,11 +2712,13 @@ def test_sharing_by_file_is_refused_while_the_map_is_not_live(address, admin_ses
     """On a unit whose manifest says the public map isn't live, a save for sharing by file with Share data on is
     refused (409 `map_not_live`), whatever the unit's token or state, since by file needs no token and is offered
     only once the map is live, and the state read after it is the one read before. Skipped on a unit where the map is
-    live."""
+    live, and on one where by file is in force, where such a save keeps it and is taken."""
     status, state = sharing_answer(address, admin_session)
     assert status == 200 and state is not None, f"GET {API}/sharing with the admin session: HTTP {status}"
     if state.get("public_map_live") is True:
         pytest.skip("the unit's manifest says the public map is live")
+    if state.get("target") == "file":
+        pytest.skip("sharing by file is in force on the unit: a save that keeps it is taken")
     body = {"target": "file", "enabled": True, "location": "approximate", "size": 8, "public_map": False}
     refused = request_from_this_machine(address, f"{API}/sharing", "PUT", admin_session, body)
     found = refused.json()

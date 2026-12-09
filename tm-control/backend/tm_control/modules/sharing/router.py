@@ -18,7 +18,8 @@ the map lists, and the displays are stored after the rows; the `sharing.update` 
 place, a kind, or a size, and a `survey.map` row after it names each display stored (the place's id, the kind, and the
 size). GET also carries the map's counts, and for an admin the place in use's
 choice. GET's target and level are in_force.read's.
-Sharing by file (`target: "file"`, offered while the public map is live and always taken to turn it off) needs no
+Sharing by file (`target: "file"`, granted only while the public map is live; kept with the map unticked, and turned
+off, whether or not) needs no
 token and records `file`'s share_data and public_map rows under the notice and no level; the file gets the upload off
 with the maintainer's host and a block that says nothing is shared, and the places may take any display, the street
 block included (FILE_LEVEL), stored for `file`. A save for a server withdraws by file's choices, and a by-file save every
@@ -376,7 +377,7 @@ def _server_for(body: SharingIn, maintainer_host: str) -> tuple[str, str, Litera
 
 def _check(app_state, body: SharingIn, target: str, protocol: str) -> None:
     """The checks that need no store. By file nothing is uploaded, so no token is asked for and the body's location
-    isn't judged (it is ignored), and Share data on needs the map live; turning it off is taken whether or not."""
+    isn't judged (it is ignored); whether the map must be live by file needs the record (_check_live_by_file)."""
     by_file = target == FILE
     live = app_state.manifest.sharing.public_map_live
     if body.enabled and not by_file and not app_state.secrets.is_set(THINGSBOARD_ACCESS_TOKEN):
@@ -387,12 +388,23 @@ def _check(app_state, body: SharingIn, target: str, protocol: str) -> None:
         raise _invalid("Turn on Share data first.", "public_map")
     if not by_file and body.location == "exact" and protocol == "http":
         raise _invalid("The exact location is only sent over https.", "location")
-    if by_file and body.enabled and not live:
-        raise ApiError(409, "map_not_live", "Sharing by file isn't offered until the public map is live.")
-    if body.public_map and not live:
+    if body.public_map and not live and not by_file:
         raise ApiError(409, "map_not_live", "The public map isn't live yet.")
     if body.place_map is not None and not body.public_map:
         raise _invalid("Turn on the public map first.", "place_map")
+
+
+def _check_live_by_file(app_state, body: SharingIn, latest: dict[str, Consent]) -> None:
+    """By file with Share data on while the map isn't live, judged once the file has been followed (`latest` is `file`'s
+    rows): a save that would grant by file is 409 `map_not_live`, and one that keeps it is taken, though not with the
+    public map ticked, which is 409 `map_not_live` as for a server. Turning by file off is taken whether or not. Both
+    come before the notice's 422."""
+    if not body.enabled or app_state.manifest.sharing.public_map_live:
+        return
+    if not _granted(latest.get("share_data")):
+        raise ApiError(409, "map_not_live", "Sharing by file isn't offered until the public map is live.")
+    if body.public_map:
+        raise ApiError(409, "map_not_live", "The public map isn't live yet.")
 
 
 def _wanted_level(body: SharingIn, target: str) -> Level | None:
@@ -593,6 +605,8 @@ def save_sharing(body: SharingIn, request: Request, admin: User = Depends(requir
             raise config_error(error) from None
         latest = consents.latest(target)
         level_now = consents.level(target)
+        if by_file:
+            _check_live_by_file(app_state, body, latest)
         _check_notice(body, target, latest, wanted, level, level_now, notice_version)
         # Without the version a save keeps the grants as they are, under the notice they were given under
         regrant = target not in NOTICED or body.notice_version is not None
