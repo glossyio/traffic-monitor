@@ -19,11 +19,11 @@ place, a kind, or a size, and a `survey.map` row after it names each display sto
 size). GET also carries the map's counts, and for an admin the place in use's
 choice. GET's target and level are in_force.read's.
 Sharing by file (`target: "file"`, granted only while the public map is live; kept with the map unticked, and turned
-off, whether or not) needs no
-token and records `file`'s share_data and public_map rows under the notice and no level; the file gets the upload off
-with the maintainer's host and a block that says nothing is shared, and the places may take any display, the street
-block included (FILE_LEVEL), stored for `file`. A save for a server withdraws by file's choices, and a by-file save every
-server's. Turning by file off leaves Traffic Monitor's server in force, so the same save clears every place's display.
+off, whether or not) needs no token and records `file`'s share_data and public_map rows under the notice and no level;
+the file gets the upload off with the maintainer's host and a block that says nothing is shared, and the places may
+take any display, the street block included (FILE_LEVEL), stored for `file`. A save for a server withdraws by file's
+choices, and a by-file save every server's. Turning by file off leaves Traffic Monitor's server in force, so the same
+save clears every place's display.
 POST /reviewed clears the review an upload found on asks for. For an admin, GET and PUT also carry `download` (the
 download card's facts). POST /download (admins) takes the location a copy of the database carries (none, an approximate
 area of one of five sizes, or the exact one), hands Node-RED the copy's request under a ticket, and answers a one-time
@@ -584,9 +584,9 @@ def save_sharing(body: SharingIn, request: Request, admin: User = Depends(requir
     """Save the server and the choices, and the public map's places: config.yml first, the consent rows second, the
     places' displays third. Changing the server (by file included) withdraws every choice recorded for any other one
     and clears every place's display, and so does turning by file off: the displays kept are only those chosen for the
-    server in force once the rows are written (in_force.read). Everything is judged before the file is written (_plan_places), so a refused
-    save, the 409 `places_change` included, saves nothing; should the rows or the displays fail, the follow step
-    writes the file back to what the store holds.
+    server in force once the rows are written (in_force.read). Everything is judged before the file is written
+    (_plan_places), so a refused save, the 409 `places_change` included, saves nothing; should the rows or the displays
+    fail, the follow step writes the file back to what the store holds.
 
     By file (`target: "file"`) the file gets the upload off with the maintainer's host, https, and no port, and a
     block that says nothing is shared; the rows are `file`'s, with no level, and the places are held to FILE_LEVEL
