@@ -2466,6 +2466,7 @@
   <h1 id="object-paths">Object paths<a class="headerlink" href="#object-paths" title="Permanent link">&para;</a></h1>
 <p class="tm-description">The path each object took across the camera&#39;s picture, as stored in the events table, and how to draw it or place it on the road.</p>
 <p>For every object it tracks, Frigate keeps a short list of points that says where the object went in the camera's picture. The Traffic Monitor stores that list with the event, in the <code>path_data</code> column of the <a href="../events-payload/">events</a> table. A path is numbers only, never a picture.</p>
+<p>Paths stay on the device. They are in the database and in a copy of it that you download, and they aren't uploaded to a server.</p>
 <h2 id="format">Format<a class="headerlink" href="#format" title="Permanent link">&para;</a></h2>
 <p>A path is a JSON array of points, each <code>[[x, y], t]</code>:</p>
 <ul>
