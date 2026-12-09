@@ -1581,10 +1581,32 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#the-radars-own-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The radar's own settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-radars-cosine-angles" class="md-nav__link">
     <span class="md-ellipsis">
       
         The radar's cosine angles
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#extra-commands" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Extra commands
       
     </span>
   </a>
@@ -2628,10 +2650,32 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#the-radars-own-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The radar's own settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-radars-cosine-angles" class="md-nav__link">
     <span class="md-ellipsis">
       
         The radar's cosine angles
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#extra-commands" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Extra commands
       
     </span>
   </a>
@@ -2703,7 +2747,7 @@
 <ul>
 <li>A camera or radar without <code>enabled</code> is off.</li>
 <li>A camera without <code>frigate_camera</code> is the Frigate camera with the same name as its entry.</li>
-<li>A radar without <code>opt_api_commands_array</code> gets no extra commands.</li>
+<li>A radar without <code>speed_unit</code>, <code>speed_min</code>, or <code>magnitude_min</code> uses the default in the table below, and one without <code>opt_api_commands_array</code> gets no extra commands.</li>
 <li>ThingsBoard without <code>host</code> stays off.</li>
 <li>A device without a <code>sharing</code> section shares the rounded location only.</li>
 <li>A camera whose <code>camera_radar</code> names a radar that isn't in the file records its events without a radar, and Node-RED logs a warning. On a device without a radar, remove <code>camera_radar</code> or keep the radar's entry with <code>enabled: false</code>.</li>
@@ -3078,10 +3122,28 @@
 <td>The same for traffic going away from the unit.</td>
 </tr>
 <tr>
+<td><code>speed_unit</code></td>
+<td><code>mph</code>, <code>kmph</code>, <code>mps</code>, <code>fps</code>, or <code>cmps</code></td>
+<td>blank, which is <code>mph</code></td>
+<td>The unit of the radar's speeds: miles per hour, kilometers per hour, meters per second, feet per second, or centimeters per second. See <a href="#the-radars-own-settings">The radar's own settings</a>.</td>
+</tr>
+<tr>
+<td><code>speed_min</code></td>
+<td>a number from 0 to 10000</td>
+<td>blank, which is the same speed as 5 mph: <code>5</code>, <code>8</code>, <code>2.2</code>, <code>7.3</code>, or <code>224</code> for the five units</td>
+<td>The slowest speed the radar reports, in the radar's unit. One decimal is kept. <code>0</code> turns the limit off.</td>
+</tr>
+<tr>
+<td><code>magnitude_min</code></td>
+<td>a whole number from 0 to 65535</td>
+<td>blank, which is <code>20</code></td>
+<td>The weakest signal the radar reports. <code>0</code> turns the limit off.</td>
+</tr>
+<tr>
 <td><code>opt_api_commands_array</code></td>
-<td>a JSON array in a string</td>
-<td><code>'[]'</code></td>
-<td>Extra <a href="https://omnipresense.com/wp-content/uploads/2023/06/AN-010-Y_API_Interface.pdf">OPS243 API</a> commands sent to the radar when the service starts and whenever you save this file, after the Traffic Monitor's own setup commands and before the two cosine angles. A command that starts with <code>^/</code> is not sent from here: it is a cosine command, and the two keys above set the angles. The <a href="../../use/device-health/">Status</a> page's <strong>Node-RED configuration</strong> check reports it as a problem and names the key.</td>
+<td>a list of text</td>
+<td><code>[]</code></td>
+<td>Extra <a href="https://omnipresense.com/wp-content/uploads/2026/09/AN-010-AF_API_Interface.pdf">OPS243 API</a> commands, one to an entry. See <a href="#extra-commands">Extra commands</a>.</td>
 </tr>
 <tr>
 <td><code>deployment</code></td>
@@ -3091,6 +3153,16 @@
 </tr>
 </tbody>
 </table>
+<h3 id="the-radars-own-settings">The radar's own settings<a class="headerlink" href="#the-radars-own-settings" title="Permanent link">&para;</a></h3>
+<p>The three keys set what the radar reports. A key that is blank or missing uses its default, and a radar with none of them set is sent miles per hour, a slowest speed of 5, and a signal threshold of 20.</p>
+<ul>
+<li><code>speed_unit</code> sets the unit of every speed the radar reports, so it sets the unit in the <a href="../../data-and-payloads/radar-payload/">radar tables</a> and in an <a href="../../data-and-payloads/events-payload/">event's</a> <code>speed_calc</code>. The five words are the ones the radar itself answers with.</li>
+<li><code>speed_min</code> is a speed in the radar's unit, whatever the unit is. The radar ignores anything slower. The radar keeps the number when the unit changes: with a slowest speed of 5, a change from <code>mph</code> to <code>kmph</code> makes it 5 km/h, not 8. A blank <code>speed_min</code> follows the unit, which is why the default is 8 for <code>kmph</code>.</li>
+<li><code>magnitude_min</code> is a signal strength with no unit. The radar ignores a reading with a weaker signal, which keeps small or distant objects out of the tables. A lower number lets more through.</li>
+<li>A value that doesn't count is read as blank. The <a href="../../use/device-health/">Status</a> page's <strong>Node-RED configuration</strong> check reports the key's path, and never its value.</li>
+<li>The settings are sent each time the radar is set up, after the Traffic Monitor's own commands. A radar that is switched off is sent nothing.</li>
+</ul>
+<p>The <a href="https://omnipresense.com/wp-content/uploads/2026/09/AN-010-AF_API_Interface.pdf">maker's API note</a> lists every command the radar takes.</p>
 <h3 id="the-radars-cosine-angles">The radar's cosine angles<a class="headerlink" href="#the-radars-cosine-angles" title="Permanent link">&para;</a></h3>
 <p>A radar measures the speed along its beam. A vehicle that crosses the beam at an angle is moving faster than the radar reports, by the cosine of that angle, and the radar corrects for it when you tell it the angle. The two keys give the angle for each direction because a radar can face the road at a different angle for traffic coming and going. A blank key is <code>0</code>, which leaves the speed as measured.</p>
 <ul>
@@ -3100,7 +3172,23 @@
 <li>The control app sets these keys when it saves a radar's mounting: it writes the pair worked out from the angle into the road, the street, the height, and the tilt, or the pair a person typed, and <code>0</code> and <code>0</code> when the radar has no angle into the road (a file with no keys stays without them, which reads the same). A pair you set by hand is kept, and shown as typed, until a save changes it. A move to another place removes both keys, so the radar is sent <code>0</code> and <code>0</code> until the new place is measured. On the Mounting page you enter the angle into the road, or type the two angles; see <a href="../../use/location/#aim-the-radar">Aim the radar</a>. You can also set the keys by editing this file.</li>
 <li>Each time you save this file the radar is set up again, one setup at a time. A save waits until two seconds pass with no newer save, so several quick edits set the radar up once. A save made while a setup is running waits for it to finish, and only the latest of those is used. If a radar never reports that its setup is done, the next one goes ahead after 30 seconds for each enabled radar, counted from the start of the setup.</li>
 </ul>
-<p>An angle in <code>opt_api_commands_array</code>, such as <code>^/+20.0</code> or <code>^/-20.0</code>, belongs in its key. When Node-RED starts, it moves each one into its key, unless the key already has a value or the angle is 0, and removes it from the list. It saves the file, with a backup beside it, only when something changed. A <code>^/</code> entry it can't read is left in the list, and Node-RED's start-up log names the key it is in.</p>
+<h3 id="extra-commands">Extra commands<a class="headerlink" href="#extra-commands" title="Permanent link">&para;</a></h3>
+<p><code>opt_api_commands_array</code> holds commands for the radar that no key above covers, such as the ones in the maker's API note. Write one command to an entry. This one sets the fastest speed the radar reports, in the radar's unit, to 60:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">radars</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">TM_RADAR_SERIAL_PORT_00</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">        </span><span class="nt">opt_api_commands_array</span><span class="p">:</span>
+<span class="w">            </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"R&lt;60"</span>
+</code></pre></div>
+<p>The commands are sent in order, after the Traffic Monitor's own commands and the radar's own settings, and before the two cosine angles.</p>
+<ul>
+<li>A command is sent as you wrote it. A command of one or two characters is sent as it is; a longer one gets a line ending, because a command that sets a number isn't complete without one. An entry in double quotes can end with its own line ending (<code>"R&lt;60\n"</code>), and that one is sent instead.</li>
+<li>A command that sets something a key covers is never sent from the list: a <code>^/</code> command (the cosine angles), an <code>R&gt;</code> command (<code>speed_min</code>), an <code>M&gt;</code> command (<code>magnitude_min</code>), and a unit command (<code>US</code>, <code>UK</code>, <code>UM</code>, <code>UF</code>, <code>UC</code>; <code>speed_unit</code>). Set the key instead. The Status page's <strong>Node-RED configuration</strong> check names the list's key for each kind, once.</li>
+<li>An entry is never sent if it is empty or only spaces, is longer than 80 characters, or has a character that isn't printable ASCII (a space, a letter, a digit, or a symbol, up to <code>~</code>). Spaces inside a command are fine. An entry after the twentieth is not sent either.</li>
+<li>An older file may hold the list as a string, <code>'["R&lt;60"]'</code>. It is read the same way.</li>
+<li>Taking a command out of the list doesn't undo it. The setup saves the radar's settings in the radar, and it doesn't reset them first. To undo a command, send the command that reverses it: for example, <code>R&lt;0</code> turns off a fastest-speed limit set with <code>R&lt;60</code>.</li>
+</ul>
+<p>When Node-RED starts, it moves a hand-set <code>^/+n</code> or <code>^/-n</code> into <code>cosine_inbound_deg</code> or <code>cosine_outbound_deg</code>, and an <code>R&gt;</code>, <code>M&gt;</code>, or unit command into <code>speed_min</code>, <code>magnitude_min</code>, or <code>speed_unit</code>. A key that is blank takes the number or unit from the last such entry; a key that is set keeps its own value, and the entry is removed either way. A <code>US</code> entry beside a blank <code>speed_unit</code> is only removed, because blank already means <code>mph</code>. An entry that doesn't read is left in the list, and the start-up log names its key. The step saves the file, with a backup beside it, only when something changed.</p>
 <h2 id="sensorsairquality_monitors">sensors.airquality_monitors<a class="headerlink" href="#sensorsairquality_monitors" title="Permanent link">&para;</a></h2>
 <p>One entry per <a href="../../add-ons/air-quality/">air quality sensor</a>, named as the middle part of the topic the sensor publishes to: <code>aq/&lt;name&gt;/readings</code>.</p>
 <table>
