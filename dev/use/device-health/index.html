@@ -1020,6 +1020,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#when-a-cameras-feed-stops" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When a camera's feed stops
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-radar-check" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2533,6 +2544,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#when-a-cameras-feed-stops" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When a camera's feed stops
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-radar-check" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2737,7 +2759,7 @@
 </tr>
 <tr>
 <td>Apps</td>
-<td>Frigate answers, isn't in safe mode (with no cameras because of a config error), and gets frames from each camera. When Frigate stopped on an error, the Frigate check quotes it. When Frigate isn't answering because it keeps stopping itself, the check says so and points at the Hardware group and the diagnostics. Node-RED answers, loaded <code>config.yml</code> without errors, and has its database at the version this install expects. The camera streams run, and Frigate reads them. The MQTT broker requires its login while port 1883 is open to the network. The Sharing server check says how the server the device uploads to last answered; see <a href="../sharing/#check-that-the-server-gets-the-data">Check that the server gets the data</a>. The Setup history check says whether the device is recording the detection model and camera settings; see <a href="#the-setup-history-checks">The setup history checks</a>.</td>
+<td>Frigate answers, isn't in safe mode (with no cameras because of a config error), and gets frames from each camera. The Cameras check also says when Frigate reports frames from a camera whose stream it has stopped reading; see <a href="#when-a-cameras-feed-stops">When a camera's feed stops</a>. When Frigate stopped on an error, the Frigate check quotes it. When Frigate isn't answering because it keeps stopping itself, the check says so and points at the Hardware group and the diagnostics. Node-RED answers, loaded <code>config.yml</code> without errors, and has its database at the version this install expects. The camera streams run, and Frigate reads them. The MQTT broker requires its login while port 1883 is open to the network. The Sharing server check says how the server the device uploads to last answered; see <a href="../sharing/#check-that-the-server-gets-the-data">Check that the server gets the data</a>. The Setup history check says whether the device is recording the detection model and camera settings; see <a href="#the-setup-history-checks">The setup history checks</a>.</td>
 </tr>
 <tr>
 <td>Configuration</td>
@@ -2830,6 +2852,16 @@
 </tbody>
 </table>
 <p>The check names an entry by its name in <code>config.yml</code> and, when that differs, Frigate's name for the camera in brackets. The <strong>Zones</strong> check looks at the same pairs: it warns when a camera that is on in Frigate and enabled in <code>config.yml</code> lacks one of the zones the flows expect, or has one turned off in Frigate (in its configuration or from its live view), because an object never enters a zone that is off. Zones are drawn in Frigate, so when one camera has the problem, its link, <strong>Edit its zones in Frigate</strong>, opens Frigate's masks and zones settings at that camera; with several, it opens the Cameras page, which links each one. The <strong>Zone names</strong> check warns when one of those cameras has a zone that is on and whose name looks like an address or a person's name, because the name is saved with every event that enters the zone. It counts the names and doesn't show them, because the <a href="#download-diagnostics">diagnostics file</a> includes the checks; the Cameras page shows which, and <a href="../cameras/#zone-names-are-saved-with-your-data">Zone names are saved with your data</a> says what it looks for. The <strong>Radar names</strong> check warns when a camera is paired with a radar that is missing from <code>sensors.radars</code> or turned off. The camera is still recorded, but it gets no speed or direction from a radar. A radar named differently from the <code>node-red-tm.env</code> variables is a problem, and has no link, because you fix that name in <code>config.yml</code>.</p>
+<h3 id="when-a-cameras-feed-stops">When a camera's feed stops<a class="headerlink" href="#when-a-cameras-feed-stops" title="Permanent link">&para;</a></h3>
+<p>Frigate can stop reading a camera's stream and not start again by itself. This has been seen after the clock moved ahead by several minutes, as it does when a device that was off for a while gets its time from the internet. Frigate then keeps reporting the last frame rate it measured, and nothing is counted for that camera. The <strong>Cameras</strong> check is a problem while this lasts.</p>
+<p>The device looks for this every 30 seconds. When a camera has been in that state for 2 minutes, the device restarts Frigate, and traffic is counted again about a minute later. Every camera stops for that restart. Right after the restart, the <strong>Cameras</strong> check may say that the device just restarted Frigate and that this should clear within a minute. For the next 24 hours it says that the device restarted Frigate, and how long ago.</p>
+<p>The device doesn't keep restarting Frigate. After a restart it waits until it has seen a camera work before it would restart Frigate again, and it restarts Frigate at most 3 times in 24 hours. When a restart didn't help, or it has reached that limit, the <strong>Cameras</strong> check says so and links to the diagnostics. The <strong>Camera streams</strong> check still offers <strong>Restart Frigate</strong>.</p>
+<p>Three cases aren't covered:</p>
+<ul>
+<li>A camera that Frigate reads from the camera's own address, not through the device's camera streams. Its <strong>Cameras</strong> check works as before.</li>
+<li>A camera whose stream someone is watching on the <a href="../home-page/">Camera feeds</a> page. The device sees the stream being read, and waits until they leave.</li>
+<li>Two cameras that read the same stream. While one of them works, the other one's stream is being read too, so the device sees nothing wrong.</li>
+</ul>
 <p>The control app can't restart itself. If it stops, see <a href="../control-app/#if-the-control-app-is-down">If the control app is down</a>.</p>
 <h3 id="the-radar-check">The radar check<a class="headerlink" href="#the-radar-check" title="Permanent link">&para;</a></h3>
 <p>The Hardware group has a row for each radar that is plugged in or turned on in <code>config.yml</code>. The device counts without a radar: when one is unplugged or fails, the camera keeps counting, and no radar speed is recorded until the radar is back.</p>
@@ -2978,7 +3010,7 @@
 </ul>
 </details>
 <h3 id="download-diagnostics">Download diagnostics<a class="headerlink" href="#download-diagnostics" title="Permanent link">&para;</a></h3>
-<p>When you ask for help, send the diagnostics with your question. It's a text file with the device's facts, its date and time settings, every status check, the services' states, what the installer installed and found, the software update's state file, a line for each of the last 50 updates the control app has recorded, the last 200 lines of its newest log, and the last 50 lines of each service's log, including the two services that run an update. Passwords, keys, tokens, and the setup code are replaced with <code>&lt;redacted&gt;</code>. So are the names Frigate uses for cameras whenever they differ from the camera's name in <code>config.yml</code>, because the name in <code>config.yml</code> is the one the device records and shares, and Frigate's own name stays on the device. What a saved change to Frigate's settings held, such as a zone's name, is replaced too. The Raspberry Pi's serial number is replaced as well. The file still holds the device's name and <a href="../../data-and-payloads/data-overview/#the-device-id">ID</a>, the names of its Wi-Fi network and hotspot, and the user name it was installed under; replace any you don't want to share.</p>
+<p>When you ask for help, send the diagnostics with your question. It's a text file with the device's facts, its date and time settings, every status check, the services' states, what the installer installed and found, the software update's state file, a line for each of the last 50 updates the control app has recorded, the last 200 lines of its newest log, and the last 50 lines of each service's log, including the two services that run an update. Frigate's log gets the last 200 lines, because Frigate writes a few lines each time the device <a href="#when-a-cameras-feed-stops">checks its cameras' feeds</a>, every 30 seconds. Passwords, keys, tokens, and the setup code are replaced with <code>&lt;redacted&gt;</code>. So are the names Frigate uses for cameras whenever they differ from the camera's name in <code>config.yml</code>, because the name in <code>config.yml</code> is the one the device records and shares, and Frigate's own name stays on the device. What a saved change to Frigate's settings held, such as a zone's name, is replaced too. The Raspberry Pi's serial number is replaced as well. The file still holds the device's name and <a href="../../data-and-payloads/data-overview/#the-device-id">ID</a>, the names of its Wi-Fi network and hotspot, and the user name it was installed under; replace any you don't want to share.</p>
 <ul>
 <li><strong>Download diagnostics</strong> saves the file.</li>
 <li><strong>Copy</strong> puts the text on the clipboard, ready to paste into a message. If the browser doesn't allow it, the page shows the text in a box, already selected, for you to copy.</li>
@@ -3007,7 +3039,7 @@
 <p>Moving the clock ahead by more than about 20 seconds stops Frigate's camera feed, and a move of a few minutes can stop it until Frigate restarts. So when a change moves the clock ahead by that much, the device restarts Frigate and the page says so. Traffic isn't counted for about a minute. Moving the clock back restarts nothing, unless internet time briefly puts the device's later time back while it's being set, and then the page says so.</p>
 <div class="admonition info">
 <p class="admonition-title">When the device has no internet</p>
-<p>A Raspberry Pi keeps no time while it's off, unless it has a clock battery. A device without internet then starts with a clock that may be wrong. The Status page's <strong>Clock</strong> check shows a warning that no time source is reachable, or a problem if the date is before 2026. Open <strong>Date and time</strong> on your phone or computer and choose <strong>Set from this browser</strong>. The clock is usually behind after a power-off, so this moves it ahead and restarts Frigate; the camera is back in about a minute. Internet time stays on, so the device corrects its clock by itself once it's online; until then the warning stays. If the device's clock was ahead, turning internet time back on puts that wrong time back, so the device sets your time again, leaves internet time off, and the page says so. Turn on <strong>Keep time from the internet</strong> once the device is online. If that puts the wrong time back for a moment, the device restarts Frigate; the camera is back in about a minute. If a later correction stops the camera, the Status page offers <strong>Restart Frigate</strong>. A device that is never online keeps time from its own clock, which drifts; set it again now and then.</p>
+<p>A Raspberry Pi keeps no time while it's off, unless it has a clock battery. A device without internet then starts with a clock that may be wrong. The Status page's <strong>Clock</strong> check shows a warning that no time source is reachable, or a problem if the date is before 2026. Open <strong>Date and time</strong> on your phone or computer and choose <strong>Set from this browser</strong>. The clock is usually behind after a power-off, so this moves it ahead and restarts Frigate; the camera is back in about a minute. Internet time stays on, so the device corrects its clock by itself once it's online; until then the warning stays. If the device's clock was ahead, turning internet time back on puts that wrong time back, so the device sets your time again, leaves internet time off, and the page says so. Turn on <strong>Keep time from the internet</strong> once the device is online. If that puts the wrong time back for a moment, the device restarts Frigate; the camera is back in about a minute. If a later correction stops the camera, the device restarts Frigate by itself within a few minutes; see <a href="#when-a-cameras-feed-stops">When a camera's feed stops</a>. A device that is never online keeps time from its own clock, which drifts; set it again now and then.</p>
 </div>
 <h2 id="what-viewers-see">What viewers see<a class="headerlink" href="#what-viewers-see" title="Permanent link">&para;</a></h2>
 <p>Viewers see all five pages, and the <a href="../sharing/">Sharing</a> page, but can't change anything:</p>

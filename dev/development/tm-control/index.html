@@ -2344,6 +2344,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#the-feed-recovery" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The feed recovery
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#node-reds-internal-status" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2839,6 +2850,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#the-feed-recovery" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The feed recovery
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#node-reds-internal-status" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3274,7 +3296,7 @@
 <li>Start, and only start, the units in <code>start_only_units</code>: <code>tm-job-update.service</code>. It can't be stopped or restarted from the control app, because a stop in the middle of an update's switch would leave the device half installed.</li>
 <li>Seven actions: <code>org.freedesktop.timedate1.set-time</code>, <code>set-timezone</code>, and <code>set-ntp</code> for the Date and time page, and <code>org.freedesktop.login1.reboot</code>, <code>reboot-multiple-sessions</code>, <code>power-off</code>, and <code>power-off-multiple-sessions</code> for the Device page. The <code>-ignore-inhibit</code> variants aren't granted, so tm-control asks logind (<code>CanReboot</code>, <code>CanPowerOff</code>) first and answers 409 while an inhibitor, such as an update, holds the device up.</li>
 </ul>
-<p>A time zone change restarts <code>traffic-monitor.service</code> and <code>revproxy.service</code> after the response, because the containers bind-mount <code>/etc/localtime</code> and keep the old zone until they restart. A time change that moved the clock ahead by more than 20 seconds (<code>FRIGATE_JUMP_SECONDS</code> in <code>modules/time/router.py</code>), by <code>set-time</code> or by NTP while the request watched, restarts <code>frigate.service</code> the same way, or at once when a later step of the request fails. Frigate's capture stops on such a step and, from a few minutes, may not recover by itself. A time zone change in the same request restarts the pod instead, which covers Frigate. Each admin action records an audit row. For work that needs root, tm-control writes a request to <code>/run/tm-control/jobs/&lt;name&gt;.json</code> and starts <code>tm-job-&lt;name&gt;.service</code>, a fixed root-owned oneshot unit. Its script in <code>tm-control/jobs/</code> checks the request strictly, does one thing, and deletes the request. tm-control follows the run through the unit and the journal, and <code>GET /api/v1/jobs/{id}</code> reports its status and log lines. There are five jobs:</p>
+<p>A time zone change restarts <code>traffic-monitor.service</code> and <code>revproxy.service</code> after the response, because the containers bind-mount <code>/etc/localtime</code> and keep the old zone until they restart. A time change that moved the clock ahead by more than 20 seconds (<code>FRIGATE_JUMP_SECONDS</code> in <code>modules/time/router.py</code>), by <code>set-time</code> or by NTP while the request watched, restarts <code>frigate.service</code> the same way, or at once when a later step of the request fails. Frigate's capture stops on such a step and, from a few minutes, may not recover by itself. A step the control app doesn't make, such as internet time's own, is covered by <a href="#the-feed-recovery">the feed recovery</a>. A time zone change in the same request restarts the pod instead, which covers Frigate. Each admin action records an audit row. For work that needs root, tm-control writes a request to <code>/run/tm-control/jobs/&lt;name&gt;.json</code> and starts <code>tm-job-&lt;name&gt;.service</code>, a fixed root-owned oneshot unit. Its script in <code>tm-control/jobs/</code> checks the request strictly, does one thing, and deletes the request. tm-control follows the run through the unit and the journal, and <code>GET /api/v1/jobs/{id}</code> reports its status and log lines. There are five jobs:</p>
 <table>
 <thead>
 <tr>
@@ -3356,6 +3378,17 @@
 <li>Test each status it can return, with synthetic data. The backend tests' <code>device_client</code> fixture builds the app as on a device (fake mode off, synthetic secrets, the test manifest), with the apps not answering and the hardware absent, so an API test runs the real code with only the outside world stubbed.</li>
 <li>Add the check to <code>tests/fixtures/status_fake.json</code> if fake mode should show a new status or kind of fix.</li>
 </ol>
+<h3 id="the-feed-recovery">The feed recovery<a class="headerlink" href="#the-feed-recovery" title="Permanent link">&para;</a></h3>
+<p>Frigate's capture of a camera can stop and stay stopped, most often after the clock steps ahead by a few minutes. Its stats then keep the last frame rate they measured, so the camera still seems to get frames, and nothing is counted until Frigate restarts. The feed recovery finds that state and restarts Frigate.</p>
+<ul>
+<li><strong>The rule.</strong> <code>feed_states(config, stats, streams)</code> in <code>modules/apps/feed.py</code> judges each camera from Frigate's config, Frigate's stats, and go2rtc's streams. A camera is <em>stuck</em> when it is on in Frigate's config, Frigate isn't in safe mode, its <code>camera_fps</code> is above 0, and the go2rtc stream its <code>detect</code> input reads is listed but has no reader. It is <em>working</em> when that stream has a reader. Anything else is <em>not judged</em> and left out: an answer that didn't come, safe mode, a frame rate of 0 or none, an input that isn't a go2rtc stream, or a stream go2rtc doesn't list. A camera that is turned off must be read from Frigate's config, as Frigate runs it now (<code>frigate.config()</code> reads past its API cache), because Frigate stops its capture and keeps repeating the last frame rate, which in the stats looks just like a stuck camera. The Cameras check (<code>apps.frigate.cameras</code>) and the thread both call this one function, and the Camera streams check shares its stream pattern and reader test.</li>
+<li><strong>The thread.</strong> <code>FeedRecovery</code> in <code>modules/apps/recovery.py</code> is built in <code>create_app</code> as <code>app.state.feed_recovery</code> in both modes; <code>tm-control serve</code> starts its daemon thread, <code>feed-recovery</code>, on a device only. Every <code>INTERVAL</code> (30 seconds) it takes one reading: Frigate's stats first, so a Frigate that doesn't answer costs one timeout, then its config and go2rtc's streams. When a camera has been stuck on every reading for <code>STUCK_FOR</code> (120 seconds), it restarts <code>frigate.service</code> with <code>restart_or_log</code>, as the Restart buttons do. A reading that shows the camera working or doesn't judge it starts its wait over. Every wait is counted on <code>time.monotonic()</code>, because a clock that just jumped is the usual cause.</li>
+<li><strong>The limits.</strong> After a restart it does nothing more until a reading has a camera working and none stuck, so a restart that didn't help, or a reading that is always wrong, costs one restart. It restarts Frigate at most <code>RESTARTS_MAX</code> (3) times in any <code>WINDOW</code> (24 hours). Both are held in memory, so a restart of the control app forgets them.</li>
+<li><strong>What it can't see.</strong> A camera Frigate reads directly, not through a go2rtc stream, is never judged. The stream pattern takes <code>:8554/&lt;name&gt;</code> on any host, as the Camera streams check does. Any reader counts, so while someone watches the stream on <code>/feeds/</code> the camera reads as working, and the wait starts when they leave. A viewer's reader also counts as the feed seen working after a restart that didn't help, so it arms the thread again, within the limit of <code>RESTARTS_MAX</code>. Two cameras that read the same stream share its reader.</li>
+<li><strong>When Frigate or go2rtc changes.</strong> The rule rests on how they behave: a stopped capture keeps its frame rate, a camera turned off shows in Frigate's config, and go2rtc lists readers as <code>consumers</code>. Nothing checks that off the device. After a Frigate or go2rtc version change, run the two feed recovery tests in the device suite's <code>test_disruptive.py</code> (<code>script/devpi/README.md</code>): one stops a capture with <code>SIGSTOP</code> and checks that the device restarts Frigate, the other turns a camera off and checks that nothing restarts.</li>
+<li><strong>What it records.</strong> Each restart is one warning in the control app's journal and one audit row, <code>frigate.auto_restart</code>, with no user and no detail. Neither names a camera. <code>restart_or_log</code> returns whether systemd took the request; a restart it didn't take is one error and no row, and still counts toward the limits, so a restart that keeps failing can't loop. A reading that fails is logged by its exception's class once when it starts or its class changes, and once when reads work again. Frigate logs each request a reading makes, a few lines every 30 seconds, so the diagnostics take Frigate's last 200 journal lines rather than 50 (<code>JOURNAL_LINES_BY_UNIT</code> in <code>modules/system/diagnostics.py</code>).</li>
+<li><strong>What the Status page shows.</strong> <code>summary()</code> gives a <code>Summary</code> of the state (<code>WATCHING</code>, <code>WAITING</code> after a restart it hasn't seen work, or <code>SPENT</code> at the limit) and <code>restarted_ago</code>, the seconds since the last restart, kept for <code>NOTE_FOR</code> (24 hours) once the feed has been seen working, and for as long as it hasn't. It reaches the checks as <code>Context.feed</code>, which is <code>None</code> while the thread isn't running, as in fake mode and the tests. The Cameras check words a stuck camera by it, and for 24 hours after a restart its ok row says when the device restarted Frigate. <code>restart_unit</code> doesn't wait for the restart, so for <code>SETTLE</code> (60 seconds) after one a report can still see the Frigate that is stopping: while <code>WAITING</code> with <code>restarted_ago</code> below <code>SETTLE</code>, a stuck camera's row says the device just restarted Frigate and offers no button, and only after that does it say the restart didn't help. After a restart systemd didn't take, the row and its note still say that the device restarted Frigate; the error line in the control app's journal is the record.</li>
+</ul>
 <h3 id="node-reds-internal-status">Node-RED's internal status<a class="headerlink" href="#node-reds-internal-status" title="Permanent link">&para;</a></h3>
 <p>Node-RED answers <code>GET /tm-internal/status</code> on <code>127.0.0.1:1880</code> with its uptime, the errors from its last <code>config.yml</code> load, the database's schema version, the size of <code>tmdb.sqlite</code> in bytes (<code>database_bytes</code>: a whole number from 0 up, or <code>null</code> when the file can't be read), each radar's port, last reading, and <code>info</code> (null until the radar has answered after its setup, then the eight answers the <code>setup_radar</code> table keeps as columns, and <code>answered_at</code>; never <code>other_answers</code> or its serial number), and an <code>upload</code> section (see <a href="#the-sharing-module">The Sharing module</a>). A flow on the <code>init-config</code> tab serves it. It checks the <code>X-TM-Internal-Token</code> header against <code>TM_INTERNAL_TOKEN</code> in <code>node-red-tm.env</code>, which the installer fills from the <code>node_red_internal_token</code> secret on every run, and refuses every request when that variable is unset or empty. <code>adapters/nodered.py</code> reads it, and calls the Location module's endpoints on the same port with the same token (see <a href="#the-location-module">The Location module</a>). nginx answers 404 for <code>/nr/tm-internal/</code> in any letter case, because Node-RED matches paths whatever their case. The JSON fields are a contract between the flow and the checks: <code>script/tests/test_node_red_flows.py</code> and <code>tests/fixtures/nodered_status.json</code> pin them.</p>
 <h3 id="the-detection-module">The Detection module<a class="headerlink" href="#the-detection-module" title="Permanent link">&para;</a></h3>
