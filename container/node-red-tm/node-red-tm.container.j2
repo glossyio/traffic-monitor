@@ -17,15 +17,19 @@ GroupAdd=dialout
 GroupAdd={{ tmsetup_codeowner_uid }}
 User={{ tmsetup_codeowner_uid }}
 EnvironmentFile={{ tmsetup_codedir }}/node-red-tm/node-red-tm.env
-{% if tmsetup_radars_confirmed is defined and tmsetup_radars_confirmed is iterable %}
-{% for rad in tmsetup_radars_confirmed %}
-AddDevice={{ rad }}
-{% endfor %}
-{% endif %}
+# The radars' serial ports aren't written here at install: a listed port that is missing keeps Podman from starting
+# the container. The last two start lines below list the ports that exist at each start, and systemd puts them here.
+# AddDevice=- isn't used, because Quadlet checks that form when it generates the unit, not at a start.
+PodmanArgs=$TM_NODE_RED_DEVICES
 
 
 [Service]
 Restart=on-failure
+# The folder is the one the network jobs' units name, kept when the unit stops. The file is read before each command,
+# so ExecStart= sees what the last start line wrote.
+RuntimeDirectory=traffic-monitor
+RuntimeDirectoryPreserve=yes
+EnvironmentFile=-/run/traffic-monitor/node-red-devices.env
 # The hand-over folder is a mount's source and must exist. The installer makes it; this makes it again if it was
 # removed by hand. "-" ignores its result, so a failure here never keeps Node-RED down (counting stops with it).
 ExecStartPre=-/usr/bin/install -d -o {{ tmsetup_codeowner }} -g {{ tmsetup_codegroup }} -m 0700 {{ tmsetup_tm_control_handover_dir }}
@@ -55,9 +59,16 @@ ExecStartPre=-/usr/sbin/runuser -u {{ tmsetup_codeowner }} -- /usr/bin/timeout 6
 # backup is converted too; after the first time it finds no row. It reads two lines of node-red-tm.env and prints a
 # count, never a value. The "-" starts Node-RED anyway.
 ExecStartPre=-/usr/sbin/runuser -u {{ tmsetup_codeowner }} -- /usr/bin/timeout 30 /usr/bin/python3 {{ tmsetup_codedir }}/node-red-tm/schema/tmdb_device_id.py --db {{ tmsetup_codedir }}/node-red-tm/db/tmdb.sqlite --env {{ tmsetup_codedir }}/node-red-tm/node-red-tm.env
-# Backing up and migrating a large database can take minutes. The start lines' own limits add up to 29.5 minutes,
-# which leaves Node-RED 90 seconds.
-TimeoutStartSec=31min
+# List the radar ports that exist now, for PodmanArgs= above. These run last, so the list is as fresh as it can be.
+# The first removes the old list, so a step that can't run leaves none rather than one naming a port that has gone.
+# The "-" starts Node-RED anyway, with no radar. The Status page's radar check reads the same file. At a boot the step
+# can run before a radar's port appears, so it waits up to 15 s for a port the last start passed (kept in
+# /var/lib/traffic-monitor, which the installer makes).
+ExecStartPre=-/usr/bin/rm -f /run/traffic-monitor/node-red-devices.env
+ExecStartPre=-/usr/bin/python3 -EP {{ tmsetup_libexec_dir }}/tm-node-red-devices --out /run/traffic-monitor/node-red-devices.env --last /var/lib/traffic-monitor/node-red-devices.last --wait 15 {{ tmsetup_radar_paths | join(' ') }}
+# Backing up and migrating a large database can take minutes. The start lines' own limits add up to 29.5 minutes, and
+# with the radar ports' 15 s wait they leave Node-RED 90 seconds.
+TimeoutStartSec=31min 15s
 
 [Install]
 WantedBy=default.target plate-recognizer.service

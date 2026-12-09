@@ -12,7 +12,7 @@ description: Fixes for a device that doesn't count or measure speeds, and answer
 
 ??? question "Counts, but no speeds"
 
-    The radar must be enabled in [config.yml](../configuration/node-red-config.md#sensorsradars) and named in the camera's `camera_radar`, `zone_radar` must cover the road, and the device must be at a shallow angle to the traffic. If the radar was plugged in after the software was installed, rerun `bash traffic-monitor/script/tmsetup.sh -t node-red-tm` so the container can see it.
+    The radar must be enabled in [config.yml](../configuration/node-red-config.md#sensorsradars) and named in the camera's `camera_radar`, `zone_radar` must cover the road, and the device must be at a shallow angle to the traffic. The Status page's [radar row](../use/device-health.md#the-radar-check) says whether the radar is plugged in and read: a radar plugged in after Node-RED started needs a restart of Node-RED, and one added after the software was installed needs `bash traffic-monitor/script/tmsetup.sh -t node-red-tm`.
 
 ??? question "Frigate shows no camera image"
 

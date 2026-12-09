@@ -10,7 +10,7 @@ from pathlib import Path
 import pins
 import pytest
 import yaml
-from required_tools import needs
+from required_tools import missing_tool, needs
 from tmsetup_render import REPO, load_role_yaml, render
 
 needs_node = needs("node")
@@ -54,6 +54,10 @@ def test_pod_opens_mqtt_to_the_network_only_with_a_broker_login():
 
 
 HANDOVER_DIR = load_role_yaml("vars/main.yml").get("tmsetup_tm_control_handover_dir", "")
+DEVICES_FILE = "/run/traffic-monitor/node-red-devices.env"
+DEVICES_LAST = "/var/lib/traffic-monitor/node-red-devices.last"
+DEVICES_WAIT = 15
+QUADLET = next((p for p in ("/usr/libexec/podman/quadlet", "/usr/lib/podman/quadlet") if Path(p).exists()), None)
 
 
 def node_red_unit():
@@ -64,12 +68,16 @@ def node_red_unit():
         tmsetup_codegroup="tmgroup",
         tmsetup_codeowner_uid=1000,
         tmsetup_tm_control_handover_dir=HANDOVER_DIR,
+        tmsetup_libexec_dir=load_role_yaml("vars/main.yml")["tmsetup_libexec_dir"],
+        tmsetup_radar_paths=load_role_yaml("defaults/main.yml")["tmsetup_radar_paths"],
     ).splitlines()
 
 
 def migration_starts():
-    """The ExecStartPre= lines that run the schema and the config conversions, without the folder's."""
-    return [line for line in node_red_unit() if line.startswith("ExecStartPre=") and HANDOVER_DIR not in line]
+    """The ExecStartPre= lines that run the schema and the config conversions, without the folder's and the radar
+    ports' list."""
+    return [line for line in node_red_unit()
+            if line.startswith("ExecStartPre=") and HANDOVER_DIR not in line and DEVICES_FILE not in line]
 
 
 def test_node_red_converts_a_bearing_at_its_start_after_the_schema():
@@ -190,7 +198,10 @@ def test_node_red_replaces_the_serial_in_old_rows_at_its_start():
 
 
 def seconds(limit):
-    """A limit as systemd or timeout(1) writes it here: whole seconds, or with an m or min suffix."""
+    """A limit as systemd or timeout(1) writes it here: whole seconds, or with an m, min, or s suffix, or several such
+    parts with a space between, as systemd adds them up."""
+    if " " in limit:
+        return sum(seconds(part) for part in limit.split())
     for suffix, factor in (("min", 60), ("m", 60), ("s", 1)):
         if limit.endswith(suffix):
             return int(limit[:-len(suffix)]) * factor
@@ -206,7 +217,82 @@ def test_node_reds_start_lines_fit_its_start_timeout():
     for line in migration_starts():
         assert "/usr/bin/timeout " in line
         limits.append(seconds(line.split("/usr/bin/timeout ", 1)[1].split()[0]))
+    # The radar ports' step has no timeout(1): its only wait is its --wait for a port the last start passed.
+    [step] = [line for line in unit if line.startswith("ExecStartPre=") and "tm-node-red-devices" in line]
+    words = step.split()
+    limits.append(int(words[words.index("--wait") + 1]))
     assert sum(limits) <= seconds(timeout) - 90
+
+
+def test_node_reds_unit_names_no_radar_port():
+    """A listed port that is missing keeps Podman from starting the container, and the broker and every count with
+    it, so the installer writes none; the optional form is checked when the unit is generated, not at a start."""
+    assert not [line for line in node_red_unit() if line.startswith("AddDevice=")]
+    template = (REPO / "container" / "node-red-tm" / "node-red-tm.container.j2").read_text()
+    assert "tmsetup_radars_confirmed" not in template
+
+
+def test_node_red_is_given_the_radar_ports_that_exist_at_each_start():
+    unit = node_red_unit()
+    container, service = unit[unit.index("[Container]"):unit.index("[Service]")], unit[unit.index("[Service]"):]
+    assert "PodmanArgs=$TM_NODE_RED_DEVICES" in container
+    assert f"EnvironmentFile=-{DEVICES_FILE}" in service
+    pre = [line for line in service if line.startswith("ExecStartPre=")]
+    assert pre[-2:] == [
+        f"ExecStartPre=-/usr/bin/rm -f {DEVICES_FILE}",
+        "ExecStartPre=-/usr/bin/python3 -EP /usr/local/libexec/traffic-monitor/tm-node-red-devices "
+        f"--out {DEVICES_FILE} --last {DEVICES_LAST} --wait {DEVICES_WAIT} /dev/ttyACM0 /dev/ttyACM1 /dev/ttyACM2 "
+        "/dev/ttyACM3",
+    ]
+    assert "Restart=on-failure" in service
+    above = []
+    for line in reversed(unit[:unit.index(pre[-2])]):
+        if not line.startswith("#"):
+            break
+        above.append(line)
+    comment = " ".join(above)
+    assert "last" in comment and "Node-RED anyway" in comment
+
+
+def test_the_last_starts_list_is_kept_in_the_folder_the_installer_makes():
+    """The step never makes a folder; the one the last start's list is kept in is the update folder's, which the
+    installer makes (revproxy_setup.yml) under every edge tag."""
+    assert str(Path(DEVICES_LAST).parent) == str(Path(load_role_yaml("vars/main.yml")["tmsetup_update_dir"]).parent)
+
+
+def test_node_reds_unit_keeps_the_run_folder_the_network_jobs_use():
+    """The Wi-Fi jobs keep their lock and files in /run/traffic-monitor; a stop of Node-RED must not remove them."""
+    unit = node_red_unit()
+    service = unit[unit.index("[Service]"):]
+    assert "RuntimeDirectory=traffic-monitor" in service and "RuntimeDirectoryPreserve=yes" in service
+
+
+def test_quadlet_leaves_the_variable_for_systemd(tmp_path):
+    """A Quadlet dry run of the lines under test: the variable reaches ExecStart= as written, no --device is baked
+    in, and the [Service] lines are passed on. Of [Container] only ContainerName= and PodmanArgs= are kept, with
+    Image=localhost/node-red-tm:test: the CI runner's Podman 4 doesn't know .build images, and may not know every
+    other key of the unit."""
+    if QUADLET is None:
+        missing_tool("no Quadlet generator on this machine (install podman)")
+    unit, section = [], None
+    for line in node_red_unit():
+        if line.startswith("["):
+            section = line
+            unit.append(line)
+            if line == "[Container]":
+                unit.append("Image=localhost/node-red-tm:test")
+        elif section != "[Container]" or line.startswith(("ContainerName=", "PodmanArgs=")):
+            unit.append(line)
+    units = tmp_path / "units"
+    units.mkdir()
+    (units / "node-red-tm.container").write_text("\n".join(unit) + "\n")
+    result = subprocess.run([QUADLET, "-dryrun"], env={"QUADLET_UNIT_DIRS": str(units), "PATH": "/usr/bin:/bin"},
+                            capture_output=True, text=True)
+    exec_start = next(line for line in result.stdout.splitlines() if line.startswith("ExecStart="))
+    assert " $TM_NODE_RED_DEVICES " in exec_start and "--device" not in exec_start
+    lines = result.stdout.splitlines()
+    assert f"EnvironmentFile=-{DEVICES_FILE}" in lines and "RuntimeDirectoryPreserve=yes" in lines
+    assert "error" not in result.stderr.lower(), result.stderr
 
 
 def revproxy_unit():

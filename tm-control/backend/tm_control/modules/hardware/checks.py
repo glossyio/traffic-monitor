@@ -17,7 +17,6 @@ from tm_control.modules.services.units import restart_fix, unit_states
 
 RESCAN = Fix(kind="rescan", text="Re-scan hardware")
 FRIGATE_UNIT = "frigate.container"
-NODE_RED_UNIT = "node-red-tm.container"
 BUS_NAMES = {"usb": "USB", "pci": "PCIe"}
 
 
@@ -204,13 +203,20 @@ def _radar(context: Context, path: str, name: str | None, radars: dict | None) -
             return check("error", f"{name} is enabled in config.yml, but its radar is not plugged in. Plug it in, "
                                   f"or disable sensors.radars.{name} in config.yml.")
         return None
-    passed = hardware.unit_adds_device(NODE_RED_UNIT, path)
+    passed = probes.node_red_devices(context)
+    if passed is None or path not in passed:
+        # While Node-RED starts, its list is missing (from a boot until its last start lines run) or still the last
+        # start's (a restart removes it only as its last step but one), and a restart then would end a running
+        # migration.
+        if (unit_states(context).get("node-red-tm.service") or {}).get("ActiveState") == "activating":
+            return check("unknown", "Node-RED is starting, so its list of ports isn't written yet. This row fills in "
+                                    "when it has started.")
     if passed is None:
-        return check("unknown", "Node-RED's unit file couldn't be read, so it's unknown whether Node-RED gets the "
-                                "radar.")
-    if not passed:
-        return check("error", "A radar is plugged in, but isn't passed to Node-RED. Re-run the installer with "
-                              "tmsetup.sh -t node-red-tm.")
+        return check("unknown", "Node-RED's list of the ports it started with couldn't be read, so it's unknown "
+                                "whether it has this radar. Restart Node-RED.", restart_fix("node-red-tm.service"))
+    if path not in passed:
+        return check("error", "A radar is plugged in, but it wasn't there when Node-RED last started. Restart "
+                              "Node-RED to use it.", restart_fix("node-red-tm.service"))
     if name is None:
         return check("warn", "A radar is plugged in, but no TM_RADAR_SERIAL_PORT_ line in node-red-tm.env names "
                              "this port, so Node-RED doesn't read it. Name it there, then re-run the installer with "
@@ -227,9 +233,10 @@ def _radar(context: Context, path: str, name: str | None, radars: dict | None) -
                                 "port.")
     radar = apps.mapping(apps.mapping(report.get("radars")).get(name))
     if radar.get("port_open") is not True:
-        return check("error", f"Node-RED hasn't opened {name}'s port. If its line in node-red-tm.env changed since "
-                              "the install, re-run the installer with tmsetup.sh -t node-red-tm. Otherwise restart "
-                              "Node-RED; if that doesn't help, unplug the radar and plug it back in.",
+        return check("error", f"Node-RED hasn't opened {name}'s port. Restart Node-RED; if that doesn't help, "
+                              "unplug the radar and plug it back in. If the radar was added after the install, was "
+                              "unplugged when the installer or an update last ran, or its line in node-red-tm.env "
+                              "changed since, re-run the installer with tmsetup.sh -t node-red-tm.",
                      restart_fix("node-red-tm.service"))
     return check("ok", f"{name}, open in Node-RED. {_last_reading(radar.get('last_reading_at'))}")
 
