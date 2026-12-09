@@ -28,7 +28,7 @@ sudo systemctl restart node-red-tm.service
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `TM_VERSION` | the installed version, such as `0.8.0`, or `0.8.0-dev` on an install made from the `dev` branch | The Traffic Monitor version, shown on the dashboards and sent with telemetry. The installer sets it; don't edit it. |
+| `TM_VERSION` | the installed version, such as `0.8.0`, or `0.8.0-dev` on an install made from the `dev` branch | The Traffic Monitor version, shown on the old dashboard's system tab and in Node-RED's internal status. The installer sets it; don't edit it. |
 | `TM_DEVICE_ID` | worked out from the Raspberry Pi's serial number | The [device ID](../data-and-payloads/data-overview.md#the-device-id), which fills `deviceName` in [deployment](../data-and-payloads/data-overview.md#deployment) records. The installer sets it on every run; don't edit it. |
 | `TM_RPI_SN` | the Raspberry Pi's serial number | Read only when Node-RED starts, to find deployment records that still hold the serial number and put the device ID in its place. Set by the installer. |
 | `TM_HOSTNAME` | the device's hostname at install | Prefix for the file names of [data exports](../ui/database.md). Set by the installer. |
@@ -42,7 +42,7 @@ sudo systemctl restart node-red-tm.service
 | `TM_MQTT_BROKER_PORT` | `1883` | The broker's port. |
 | `TM_MQTT_BROKER_USERNAME` | empty | The broker's login username. When it and the password are both set, the broker requires the login from every client, and port 1883 opens to the network. Letters, digits, `.`, `_`, and `-` only, with no quotes and no comment after the value. See [Connect from other devices](../data-and-payloads/integrations.md#connect-from-other-devices). |
 | `TM_MQTT_BROKER_PASSWORD` | empty | The broker's login password, with the same rules as the username. |
-| `TM_RADAR_SERIAL_PORT_00` to `TM_RADAR_SERIAL_PORT_03` | `/dev/ttyACM0` to `/dev/ttyACM3` | The serial port of each radar. The variable's name is the radar's name in [config.yml](node-red-config.md#sensorsradars). The installer passes only the ports that exist at install time into the container, so after plugging in a radar rerun `bash traffic-monitor/script/tmsetup.sh -t node-red-tm`. Changing one of these lines also needs that run; a restart of Node-RED isn't enough. |
+| `TM_RADAR_SERIAL_PORT_00` to `TM_RADAR_SERIAL_PORT_03` | `/dev/ttyACM0` to `/dev/ttyACM3` | The serial port of each radar. The variable's name is the radar's name in [config.yml](node-red-config.md#sensorsradars). Node-RED gets the ports that are there each time it starts, so a radar that is unplugged doesn't stop it, and one that is plugged back in is used after a restart of Node-RED. A radar added after the install, one that was unplugged while the installer or an update ran, or a change to one of these lines, needs `bash traffic-monitor/script/tmsetup.sh -t node-red-tm`; a restart of Node-RED isn't enough. |
 
 ## frigate.env
 

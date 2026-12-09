@@ -11,13 +11,13 @@ from pathlib import Path
 from tm_control.adapters import mqtt
 from tm_control.core.checks import Check, CheckGroup, Context, Fix
 from tm_control.core.secrets import FRIGATE_PLUS_API_KEY, VALUE_PATTERNS
-from tm_control.modules.apps import probes
+from tm_control.modules.apps import probes, recovery
+from tm_control.modules.apps.feed import STREAM, STUCK, feed_states, has_reader
 from tm_control.modules.pictures.checks import reference_pictures
 from tm_control.modules.services.units import RESTART_LOOP_SPACING, restart_fix, restart_loop
 from tm_control.modules.sharing.server import seconds_since, server_status
 
 MIGRATION = re.compile(r"(\d{4})_.*\.sql")
-STREAM = re.compile(r":8554/([^?#]+)")  # a go2rtc stream in a Frigate input path: rtsp://*:*@host...:8554/<name>
 ERRORS_SHOWN = 3
 MESSAGE_MAX = 200
 DIAGNOSTICS = Fix(kind="link", href="/device", text="Diagnostics")
@@ -164,7 +164,8 @@ def frigate(context: Context) -> list[Check]:
 
 
 def cameras(context: Context) -> list[Check]:
-    """Each camera enabled in Frigate gets frames (camera_fps above 0)."""
+    """Each camera enabled in Frigate gets frames (camera_fps above 0), and Frigate reads the go2rtc stream of each
+    camera that reads one (feed_states)."""
 
     def check(status, detail, fix=None):
         return [Check(id="apps.frigate.cameras", title="Cameras", status=status, detail=detail, fix=fix)]
@@ -184,6 +185,19 @@ def cameras(context: Context) -> list[Check]:
         value = probes.mapping(stats_cameras.get(name)).get("camera_fps")
         return value if isinstance(value, (int, float)) and not isinstance(value, bool) else 0
 
+    # Frigate's stats keep a camera's last frame rate when its capture stops (issue 288); nothing reading the
+    # camera's go2rtc stream is what shows it. A camera read directly isn't judged, and keeps the text below.
+    states = feed_states(config, stats, probes.go2rtc_streams(context))
+    stuck = [name for name in names if states.get(name) == STUCK]
+    if stuck:
+        one = len(stuck) == 1
+        tail, fix = _stuck_tail(context.feed)
+        return check(
+            "error",
+            f"Frigate reports frames from {listed(stuck)} but isn't reading {'its stream' if one else 'their streams'}"
+            f", so {'its' if one else 'their'} numbers are old and nothing is counted.{tail}",
+            fix,
+        )
     stalled = [name for name in names if not fps(name) > 0]
     if stalled:
         return check(
@@ -192,7 +206,31 @@ def cameras(context: Context) -> list[Check]:
             "camera and the Camera streams check.",
             restart_fix("frigate.service"),
         )
+    ago = context.feed.restarted_ago if context.feed is not None else None
+    if ago is not None:
+        return check("ok", f"Frigate gets frames from {listed(names)}. The device restarted Frigate "
+                           f"{duration(int(ago))} ago, because it had stopped reading a camera's stream.")
     return check("ok", f"Frigate gets frames from {listed(names)}.")
+
+
+def _stuck_tail(feed: recovery.Summary | None) -> tuple[str, Fix | None]:
+    """What follows the Cameras check's sentence on a stuck camera, by the feed recovery's summary (None while its
+    thread isn't running), and the check's fix."""
+    restart = restart_fix("frigate.service")
+    if feed is None:
+        return " Restart Frigate; if that doesn't help, download the diagnostics on the Device page.", restart
+    if feed.state == recovery.WAITING and feed.restarted_ago is not None and feed.restarted_ago < recovery.SETTLE:
+        # No button: a second restart now would only start Frigate over
+        return " The device just restarted Frigate, so this should clear within a minute.", None
+    if feed.state == recovery.WAITING:
+        when = f" {duration(int(feed.restarted_ago))} ago" if feed.restarted_ago is not None else ""
+        return (f" The device restarted Frigate{when} and that didn't help, so it won't restart it again by itself. "
+                "Download the diagnostics on the Device page.", DIAGNOSTICS)
+    if feed.state == recovery.SPENT:
+        return (f" The device has restarted Frigate {plural(recovery.RESTARTS_MAX, 'time')} in the last "
+                f"{plural(recovery.WINDOW // 3600, 'hour')}, so it won't again by itself. Download the diagnostics on "
+                "the Device page.", DIAGNOSTICS)
+    return f" If this lasts {duration(recovery.STUCK_FOR)}, the device restarts Frigate by itself.", restart
 
 
 # Node-RED
@@ -283,11 +321,6 @@ def _running(producer) -> bool:
     return isinstance(producer, dict) and any(key != "url" for key in producer)
 
 
-def _read(stream) -> bool:
-    """go2rtc lists the stream's readers under consumers; null or empty means nobody, Frigate included, reads it."""
-    return bool(probes.mapping(stream).get("consumers"))
-
-
 def camera_streams(context: Context) -> list[Check]:
     """Each go2rtc stream that a camera enabled in Frigate reads has a reader (Frigate itself; a `/feeds` viewer also
     counts) and a running source. Without a reader go2rtc never starts an `exec:` source, so the reader is judged
@@ -319,7 +352,7 @@ def camera_streams(context: Context) -> list[Check]:
     for stream, camera_name in reads.items():
         if stream not in streams:
             problems.append(f"go2rtc has no stream {stream}, which camera {camera_name} reads")
-        elif not _read(streams[stream]):
+        elif not has_reader(streams[stream]):
             problems.append(f"Frigate isn't reading stream {stream} for camera {camera_name}, so it gets no video")
             frigates = True
         elif not any(_running(p) for p in probes.mapping(streams[stream]).get("producers") or []):

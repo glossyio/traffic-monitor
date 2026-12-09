@@ -68,5 +68,6 @@ def test_0015_leaves_the_view_and_the_indexes(tmp_path):
     before = query(db_path, listed)
     assert ("view", "events_with_setup") in before
     assert migrate("--db", db_path, "--backup-dir", tmp_path / "backup") == 0
-    assert query(db_path, listed) == before
+    # 0017 drops comments, and its primary key's index with it.
+    assert query(db_path, listed) == [row for row in before if row != ("index", "sqlite_autoindex_comments_1")]
     query(db_path, "SELECT * FROM events_with_setup LIMIT 1")

@@ -16,6 +16,7 @@ import time
 import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import quote
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -851,6 +852,258 @@ def test_set_time_from_the_api(host, address, expect, tm_login):
     assert not fell_back, f"POST {API}/time didn't turn NTP back on; it was turned on with timedatectl"
     assert ntp_enabled(address, cookie), f"GET {API}/time doesn't show NTP on {NTP_READ_SECONDS} s after it was"
     assert back in (None, []), f"setting the clock back restarted {back}"
+
+
+# The feed recovery (issue 288). Its rule rests on how Frigate and go2rtc behave: a capture that stops keeps its last
+# camera_fps in Frigate's stats, a camera turned off shows in Frigate's /api/config, and go2rtc lists a stream's readers
+# as consumers. Nothing ties those to the control app off the device, so run these two on every Frigate or go2rtc pin
+# bump. Neither turns on detection, snapshots, or recording, and neither reads an image.
+FRIGATE_UNIT = "frigate.service"
+FRIGATE_CONTAINER = "frigate"  # ContainerName= in container/frigate/frigate.container.j2
+GO2RTC_STREAM = re.compile(r":8554/([^?#]+)")  # STREAM in tm-control's modules/apps/feed.py
+CAMERAS_CHECK = "apps.frigate.cameras"
+FEED_WORKING_SECONDS = 120  # a camera read through go2rtc gets frames and is read, after Frigate's (re)start
+FEED_STUCK_SECONDS = 90  # from the SIGSTOP until go2rtc drops the reader and the Cameras row says so (bench: ~45 s)
+# From then until the feed recovery restarts Frigate: up to 30 s to its first stuck reading, 120 s of stuck readings,
+# and the restart itself (about 15 s on the bench; Podman stops a container within 10 s), with a minute to spare.
+FEED_RESTART_SECONDS = 240
+FEED_RECOVERED_SECONDS = 120  # from the restart until the feed is read again and the row says the device restarted it
+CAMERA_OFF_SECONDS = 180  # longer than the 2 minutes, with a reading's 30 s on either side
+HEALTH_SECONDS = 60
+
+
+def pi_json_or_none(host, url, fresh=False):
+    """GET a URL on the Pi and parse the JSON; None while it doesn't answer (Frigate restarting). fresh reads past
+    Frigate's API cache."""
+    header = "-H 'X-Cache-Bypass: 1' " if fresh else ""
+    result = host.run(f"curl -fsS --max-time 10 {header}{shlex.quote(url)}")
+    if result.rc != 0:
+        return None
+    try:
+        found = json.loads(result.stdout)
+    except ValueError:
+        return None
+    return found if isinstance(found, dict) else None
+
+
+def detect_stream(camera_config):
+    """The go2rtc stream a Frigate camera's detect input reads, or None, as tm-control's feed.detect_stream."""
+    for stream_input in (camera_config.get("ffmpeg") or {}).get("inputs") or []:
+        if isinstance(stream_input, dict) and "detect" in (stream_input.get("roles") or []):
+            found = GO2RTC_STREAM.search(str(stream_input.get("path", "")))
+            return found[1] if found else None
+    return None
+
+
+def camera_feed(host, camera):
+    """Numbers only: the camera's switch and detection in Frigate's running config, its camera_fps and capture_pid,
+    its detect stream, and how many readers go2rtc lists on it (None when go2rtc doesn't list it or an answer didn't
+    come)."""
+    config = pi_json_or_none(host, "http://127.0.0.1:5000/api/config", fresh=True) or {}
+    entry = (config.get("cameras") or {}).get(camera) or {}
+    numbers = ((pi_json_or_none(host, "http://127.0.0.1:5000/api/stats") or {}).get("cameras") or {}).get(camera) or {}
+    streams = pi_json_or_none(host, "http://127.0.0.1:1984/api/streams") or {}
+    stream = detect_stream(entry)
+    listed = streams.get(stream) if stream else None
+    return {
+        "enabled": entry.get("enabled"),
+        "detect": (entry.get("detect") or {}).get("enabled"),
+        "fps": numbers.get("camera_fps"),
+        "capture_pid": numbers.get("capture_pid"),
+        "stream": stream,
+        "readers": len(listed.get("consumers") or []) if isinstance(listed, dict) else None,
+    }
+
+
+def is_working(look):
+    fps = look["fps"]
+    return (look["enabled"] is True and isinstance(fps, (int, float)) and fps > 0 and bool(look["readers"]))
+
+
+def working_camera(host, timeout):
+    """A camera Frigate reads through a go2rtc stream that gets frames and is read, waiting up to timeout seconds for
+    one; None when there is none."""
+    deadline = time.monotonic() + timeout
+    while True:
+        config = pi_json_or_none(host, "http://127.0.0.1:5000/api/config", fresh=True) or {}
+        for camera in sorted(config.get("cameras") or {}):
+            if is_working(camera_feed(host, camera)):
+                return camera
+        if time.monotonic() >= deadline:
+            return None
+        time.sleep(STATUS_POLL_SECONDS)
+
+
+def restart_tm_control(host):
+    """Restart the control app, so the feed recovery's memory (its wait after a restart and its limit of 3) starts
+    clean, and wait for its health."""
+    with host.sudo():
+        host.check_output("systemctl restart tm-control.service")
+    deadline = time.monotonic() + HEALTH_SECONDS
+    health = f"curl -fsS -o /dev/null --max-time 5 http://localhost:{TM_CONTROL_PORT}{API}/health"
+    while host.run(health).rc != 0:
+        assert time.monotonic() < deadline, f"tm-control didn't answer its health {HEALTH_SECONDS} s after a restart"
+        time.sleep(2)
+
+
+def wait_for_detail(address, cookie, check_id, wanted, text, timeout):
+    """Read the status report until check_id has the status wanted and text in its detail, for at most timeout
+    seconds; its last (status, detail)."""
+    deadline = time.monotonic() + timeout
+    while True:
+        found = status_checks(address, cookie).get(check_id, ("missing", None))
+        if (found[0] == wanted and text in (found[1] or "")) or time.monotonic() >= deadline:
+            return found
+        time.sleep(STATUS_POLL_SECONDS)
+
+
+def frigate_signal(host, signal, pid):
+    """Send a signal to a process in Frigate's container; whether it was sent."""
+    with host.sudo():
+        return host.run(f"podman exec {FRIGATE_CONTAINER} sh -c {shlex.quote(f'kill -{signal} {int(pid)}')}").rc == 0
+
+
+def capture_pid(host, camera, timeout):
+    """The pid of the camera's capture process in Frigate's container, once Frigate's stats and the container agree on
+    it, waiting up to timeout seconds; None when they don't. For a while after Frigate starts, its stats still name the
+    previous run's processes, so a pid from them alone could be another process's."""
+    deadline = time.monotonic() + timeout
+    while True:
+        pid = camera_feed(host, camera)["capture_pid"]
+        if isinstance(pid, int) and not isinstance(pid, bool) and pid > 0:
+            with host.sudo():
+                found = host.run(f"podman exec {FRIGATE_CONTAINER} ps -o args= -p {pid}")
+            if found.rc == 0 and found.stdout.strip() == f"frigate.capture:{camera}":
+                return pid
+        if time.monotonic() >= deadline:
+            return None
+        time.sleep(STATUS_POLL_SECONDS)
+
+
+def restarted_lines(host, since):
+    """How many 'Restarted Frigate' warnings the control app has logged since the epoch second since."""
+    with host.sudo():
+        lines = host.check_output(f"journalctl -u tm-control.service --since @{int(since)} -o cat --no-pager")
+    return sum("Restarted Frigate" in line for line in lines.splitlines())
+
+
+def set_camera(host, camera, on, feature="enabled"):
+    """Turn a camera's feature on or off with Frigate's own switch, as its live view does (enabled: the camera itself);
+    whether Frigate took it."""
+    body = json.dumps({"value": "ON" if on else "OFF"})
+    url = f"http://127.0.0.1:5000/api/camera/{quote(camera, safe='')}/set/{feature}"
+    answer = host.run(f"curl -fsS --max-time 10 -X PUT -H 'Content-Type: application/json' "
+                      f"-d {shlex.quote(body)} {shlex.quote(url)}")
+    try:
+        return answer.rc == 0 and json.loads(answer.stdout).get("success") is True
+    except (ValueError, AttributeError):
+        return False
+
+
+def test_a_stalled_camera_feed_gets_frigate_restarted(host, address, expect, tm_login):
+    """The feed recovery restarts Frigate when a camera's capture has stopped while Frigate keeps its last frame rate.
+    Stops the capture with SIGSTOP inside Frigate's container, which makes go2rtc drop its reader, as a clock step
+    ahead can; then the Cameras row is an error that says the device will restart Frigate, the control app restarts
+    Frigate about 2 minutes later, and the row is ok and says it did. Counting stops for about 4 minutes."""
+    if not expect["pii_free"]:
+        pytest.skip("stops a camera's capture for about 4 minutes and restarts Frigate; set tm_expect.pii_free: true "
+                    "(bench units only)")
+    cookie = session(address, *tm_login)
+    camera = working_camera(host, FEED_WORKING_SECONDS)
+    if camera is None:
+        pytest.skip("no camera that Frigate reads through a go2rtc stream gets frames and is read")
+    began = pi_now(host)
+    restart_tm_control(host)
+    before = invocation(host, FRIGATE_UNIT)
+    pid = capture_pid(host, camera, FEED_WORKING_SECONDS)
+    assert pid is not None, (f"Frigate's stats name no capture_pid that is {camera}'s capture process in its container "
+                             f"{FEED_WORKING_SECONDS} s on: {camera_feed(host, camera)}")
+    try:
+        assert frigate_signal(host, "STOP", pid), f"couldn't stop {camera}'s capture in Frigate's container"
+        stuck = wait_for_detail(address, cookie, CAMERAS_CHECK, "error", "If this lasts 2 minutes", FEED_STUCK_SECONDS)
+        look = camera_feed(host, camera)
+        assert stuck[0] == "error" and "If this lasts 2 minutes" in (stuck[1] or ""), (
+            f"{CAMERAS_CHECK} {FEED_STUCK_SECONDS} s after {camera}'s capture stopped: {stuck}; the feed: {look}")
+        assert look["readers"] == 0 and isinstance(look["fps"], (int, float)) and look["fps"] > 0, (
+            f"a stopped capture no longer looks as the rule expects (no reader, the last frame rate kept): {look}")
+        waiting = not_restarted(host, {FRIGATE_UNIT: before}, FEED_RESTART_SECONDS)
+        assert not waiting, f"{FEED_RESTART_SECONDS} s after the Cameras row said so, Frigate hadn't been restarted"
+        back = wait_for_detail(address, cookie, CAMERAS_CHECK, "ok", "The device restarted Frigate",
+                               FEED_RECOVERED_SECONDS)
+        assert back[0] == "ok" and "The device restarted Frigate" in (back[1] or ""), (
+            f"{CAMERAS_CHECK} {FEED_RECOVERED_SECONDS} s after the restart: {back}")
+        look = camera_feed(host, camera)
+        assert is_working(look), f"{camera}'s feed after the restart: {look}"
+        assert restarted_lines(host, began) == 1, "the control app didn't log exactly one 'Restarted Frigate'"
+    finally:
+        if invocation(host, FRIGATE_UNIT) == before:  # never restarted: the stopped capture is still there
+            frigate_signal(host, "CONT", pid)
+            with host.sudo():
+                host.run(f"systemctl restart {FRIGATE_UNIT}")
+            wait_until_ready(host, RESTART_TIMEOUT_SECONDS)
+        restart_tm_control(host)  # forget this restart, so a run of this test alone leaves nothing counted
+
+
+def put_camera_back(host, camera, detect):
+    """Turn the camera back on, trying again while Frigate doesn't answer (it may be restarting, and it replays the
+    camera's switch at start), then put detection back as it was (detect) and wait for this camera's feed; what
+    couldn't be put back, as sentences."""
+    deadline = time.monotonic() + RESTART_TIMEOUT_SECONDS
+    while True:
+        set_camera(host, camera, True)
+        look = camera_feed(host, camera)
+        if look["enabled"] is True or time.monotonic() >= deadline:
+            break
+        time.sleep(STATUS_POLL_SECONDS)
+    left = []
+    if look["enabled"] is not True:
+        left.append(f"{camera} is still turned off {RESTART_TIMEOUT_SECONDS} s on: {look}")
+    if look["detect"] is True and detect is not True:  # never leave detection on (CLAUDE.md, dev Pis)
+        set_camera(host, camera, False, "detect")
+        look = camera_feed(host, camera)
+    if look["detect"] != detect:
+        left.append(f"{camera}'s detection was {detect} before and is {look['detect']} now")
+    deadline = time.monotonic() + FEED_WORKING_SECONDS
+    while not is_working(look) and time.monotonic() < deadline:
+        time.sleep(STATUS_POLL_SECONDS)
+        look = camera_feed(host, camera)
+    if not is_working(look):
+        left.append(f"{camera}'s feed isn't working {FEED_WORKING_SECONDS} s after it was turned back on: {look}")
+    return left
+
+
+def test_a_camera_turned_off_gets_no_restart(host, address, expect, tm_login):
+    """Frigate repeats a turned-off camera's last frame rate and nothing reads its stream, which is the stuck state's
+    look; the feed recovery reads the camera's switch and leaves Frigate alone. Turns the camera off with Frigate's own
+    switch for 3 minutes, then on again; detection stays as it was."""
+    if not expect["pii_free"]:
+        pytest.skip("turns a camera off for 3 minutes; set tm_expect.pii_free: true (bench units only)")
+    cookie = session(address, *tm_login)
+    camera = working_camera(host, FEED_WORKING_SECONDS)
+    if camera is None:
+        pytest.skip("no camera that Frigate reads through a go2rtc stream gets frames and is read")
+    detect = camera_feed(host, camera)["detect"]
+    restart_tm_control(host)  # so the feed recovery would restart Frigate, were it to judge the camera stuck
+    before = invocation(host, FRIGATE_UNIT)
+    rows, look, restarted = [], None, None
+    try:
+        assert set_camera(host, camera, False), f"Frigate didn't take turning {camera} off"
+        deadline = time.monotonic() + CAMERA_OFF_SECONDS
+        while time.monotonic() < deadline:
+            rows.append(status_checks(address, cookie).get(CAMERAS_CHECK))
+            time.sleep(STATUS_POLL_SECONDS)
+        look = camera_feed(host, camera)
+        restarted = invocation(host, FRIGATE_UNIT) != before
+    finally:
+        # Fails here, whichever assert failed first, so what is left on the unit is always in the output.
+        left = put_camera_back(host, camera, detect)
+        assert not left, "not put back: " + "; ".join(left)
+    assert not restarted, f"Frigate was restarted while {camera} was turned off"
+    stuck = [row for row in rows if row and "isn't reading" in (row[1] or "")]
+    assert not stuck, f"{CAMERAS_CHECK} said a camera turned off was stuck: {stuck[0]}"
+    assert look["enabled"] is False and look["readers"] == 0 and isinstance(look["fps"], (int, float)) \
+        and look["fps"] > 0, (f"a camera turned off no longer looks stuck in Frigate's stats ({look}), so this test "
+                              "no longer checks the rule's guard; see the rule in tm-control's modules/apps/feed.py")
 
 
 # Clears node-red-tm.service's ExecStartPre, which is tmdb_migrate.py and tm-control migrate --node-red-headings, for the

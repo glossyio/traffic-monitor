@@ -1281,13 +1281,14 @@ MINUTE = timedelta(minutes=1)
     (upload(ok=3 * MINUTE, failed=4 * MINUTE, failure="rejected"), "ok", 3 * MINUTE),
     (upload(ok=MINUTE, failed=2 * MINUTE, failure="server_error"), "ok", MINUTE),
     (upload(ok=MINUTE), "ok", MINUTE),
-    (upload(ok=16 * MINUTE), "stale", 16 * MINUTE),
+    (upload(ok=19 * MINUTE), "ok", 19 * MINUTE),  # one late mark costs two watch log uploads
+    (upload(ok=21 * MINUTE), "stale", 21 * MINUTE),
     (upload(ok=MINUTE, failed=0 * MINUTE, failure="server_error"), "server_error", 0 * MINUTE),
 ])
 def test_server_status(report, state, at):
     from tm_control.modules.sharing.server import STALE_AFTER, server_status
 
-    assert STALE_AFTER == 900
+    assert STALE_AFTER == 1200
     found = server_status(report, NOW.timestamp())
     assert found.state == state
     if at is None:

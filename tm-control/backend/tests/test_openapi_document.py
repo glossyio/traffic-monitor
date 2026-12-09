@@ -156,6 +156,27 @@ def test_pictures_paths_are_declared_with_their_answers(settings):
     assert "204" in paths["/api/v1/pictures/{picture_id}"]["delete"]["responses"]
 
 
+def test_radars_paths_are_declared_with_their_answers(settings):
+    """The radars' settings: the read answers the state, the save takes its body and answers the saved radar."""
+    document = create_app(settings).openapi()
+    paths = document["paths"]
+    read = paths["/api/v1/radars/settings"]
+    assert set(read) == {"get"}
+    assert read["get"]["responses"]["200"]["content"]["application/json"]["schema"]["$ref"].endswith("/RadarSettingsState")
+    save = paths["/api/v1/radars/{name}/settings"]
+    assert set(save) == {"put"}
+    body = save["put"]["requestBody"]["content"]["application/json"]["schema"]
+    assert body["$ref"].endswith("/RadarSettingsIn")
+    answer = save["put"]["responses"]["200"]["content"]["application/json"]["schema"]
+    assert answer["$ref"].endswith("/RadarSettingsSaved")
+    schemas = document["components"]["schemas"]
+    for name in ("RadarSettingsState", "RadarSettingsIn", "RadarSettingsSaved", "RadarSettings", "RadarUnitChoice",
+                 "RadarLimits", "RadarExpected"):
+        assert name in schemas, name
+    for generic in ("UnitChoice", "Limits", "Expected"):  # names another module could want: never the radars'
+        assert generic not in schemas, generic
+
+
 def test_the_download_body_takes_the_pictures_and_that_they_were_looked_at(settings):
     document = create_app(settings).openapi()
     body = document["components"]["schemas"]["DownloadIn"]["properties"]

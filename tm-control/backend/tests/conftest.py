@@ -148,6 +148,7 @@ def device_client(settings, monkeypatch):
     monkeypatch.setattr(hardware, "path_exists", lambda path: False)
     monkeypatch.setattr(hardware, "USB_DEVICES", settings.state_dir / "no-usb")
     monkeypatch.setattr(hardware, "UNIT_DIR", settings.state_dir / "no-units")
+    monkeypatch.setattr(hardware, "NODE_RED_DEVICES", settings.state_dir / "no-node-red-devices")
     monkeypatch.setattr(hardware, "PROC_MODULES", settings.state_dir / "no-modules")
     monkeypatch.setattr(hardware, "MEDIA_DEVICES", settings.state_dir / "no-media")
     monkeypatch.setattr(hardware, "radar_ports", lambda codedir: None)
@@ -247,13 +248,13 @@ class FakeApps:
     def asked(self, url) -> int:
         return sum(1 for asked, _ in self.requests if asked == url)
 
-    def context(self, state=None, notice_version=None, setup=HEALTHY_SETUP):
+    def context(self, state=None, notice_version=None, setup=HEALTHY_SETUP, feed=None):
         from tm_control.core.checks import Context
         from tm_control.core.manifest import load_manifest
 
         manifest = load_manifest(FIXTURES / "manifest.json").model_copy(update={"codedir": str(self.codedir)})
         return Context(settings=None, manifest=manifest, secrets=self.secrets, state=state,
-                       notice_version=notice_version, setup=setup)
+                       notice_version=notice_version, setup=setup, feed=feed)
 
 
 @pytest.fixture

@@ -1,9 +1,9 @@
 <!--
-  The help button of one field on the Mounting page. The default slot holds the field and anything beside it (such as
-  Clear); a help button ends the row. While the button is pressed in, the `help` slot's text shows in a paragraph under
-  the row. The paragraph stays in the page while it is hidden, so the field can name it in `aria-describedby`
-  (`helpId`) and a screen reader still reads it. The caller gives its field a `min-width`, which is what makes the
-  button drop under the field when the row is too tight.
+  The help button of one field, on the Mounting page and in the Device page's radar settings. The default slot holds the
+  field and anything beside it (such as Clear); a help button ends the row. While the button is pressed in, the `help`
+  slot's text shows in a paragraph under the row. The paragraph stays in the page while it is hidden, so the field can
+  name it in `aria-describedby` (`helpId`) and a screen reader still reads it. The caller gives its field a `min-width`,
+  which is what makes the button drop under the field when the row is too tight.
 -->
 <script setup lang="ts">
 import { mdiHelpCircleOutline } from '@mdi/js'

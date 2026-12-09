@@ -74,17 +74,20 @@ class Service(BaseModel):
     restartable: bool
 
 
-def restart_or_log(unit: str) -> None:
+def restart_or_log(unit: str) -> bool:
     """Restart the unit, as a background task after the response has been sent: restarting revproxy stops the nginx
     that carries it. A failure can only be logged, by its exit status (systemctl's stderr is no business of the log);
-    the Status page shows the unit's state on its next refresh."""
+    the Status page shows the unit's state on its next refresh. Returns whether systemd took the request, for the feed
+    recovery; the routes ignore it."""
     try:
         result = systemd.restart_unit(unit)
     except Exception as exc:
         log.error("systemctl restart %s failed (%s)", unit, type(exc).__name__)
-        return
+        return False
     if result.returncode != 0 or result.timed_out:
         log.error("systemctl restart %s failed with exit status %s", unit, result.returncode)
+        return False
+    return True
 
 
 def read_units(settings, units: list[Unit]) -> dict[str, dict[str, str]]:

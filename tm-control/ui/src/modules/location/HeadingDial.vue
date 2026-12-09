@@ -8,7 +8,7 @@
 -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
-import FieldHelp from './FieldHelp.vue'
+import FieldHelp from '../../components/FieldHelp.vue'
 import { POINTS, POINT_WORDS, angleAt, centreOf, facingWords, type Point } from './heading'
 
 const props = defineProps<{ heading: number | null; label: string; disabled?: boolean }>()

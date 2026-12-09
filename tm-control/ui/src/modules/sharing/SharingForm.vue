@@ -382,9 +382,9 @@ const MAP_TEXT =
 const OWN_MAP_TEXT = 'Each place you choose, as an approximate location. What your server does with it is up to you.'
 const FILE_MAP_TEXT = `${MAP_TEXT} A copy lists them no more exactly than its own location.`
 const SHARE_DATA_TEXT =
-  'Counts, speeds, radar and air-quality readings, and system health. Turning this off stops all uploads.'
+  'Counts, speeds, radar and air-quality readings, and whether each sensor was working. Turning this off stops all uploads.'
 const FILE_SHARE_DATA_TEXT =
-  'The data in each copy you send: counts, speeds, radar and air-quality readings, and system health. Nothing is uploaded.'
+  'The data in each copy you send: counts, speeds, radar and air-quality readings, and whether each sensor was working. Nothing is uploaded.'
 const BY_FILE_TEXT =
   'Nothing is uploaded, and no access token is needed. You download a copy of your data and send it yourself. Each copy carries the location you choose when you download it.'
 const FILE_LOCATION = 'Each copy carries the location you choose when you download it.'

@@ -102,6 +102,12 @@ A release that records which way each sensor faces in whole degrees replaces the
 
 A dashboard or script that read `bearing`, from the database or from ThingsBoard, has to read `heading_deg` now; see [Integrations](../data-and-payloads/integrations.md#thingsboard).
 
+## Comments after an update
+
+Versions before 0.8.0 had a comment form on the Data export page. The form is gone, and when Node-RED first starts after the update, the database migration removes the `comments` table and overwrites its rows. Keep notes about a site, such as road work or a settings change, in your own records.
+
+To keep the notes a device already holds, download the database before you update; that file has the `comments` table. The copy of the database that the migration saves first, when there is room for one, has it too, until the next update that changes the database replaces that copy; see [Schema versions](../data-and-payloads/data-overview.md#schema-versions). Don't share that copy: it is the database as it was before the update, with everything an earlier version stored.
+
 ## Sharing after an update
 
 A device that was already uploading to ThingsBoard keeps uploading after an update, with the location as the database stores it, about 1 km. Nothing finer is sent, and the exact location stops until an administrator chooses it under **Location the server receives**. Open the control app's [Sharing page](../use/sharing.md), check the choices, and choose **I've reviewed this** or **Save**; until then the Status page shows **Review sharing**. A device that doesn't upload isn't affected. An old placeholder server address in `config.yml` (`tb.server.com`) changes to Traffic Monitor's server, and only while the upload is off.
@@ -118,7 +124,7 @@ Node-RED flow changes made in the editor on the device are replaced on every upd
 
 ## Update one component
 
-Each installer tag reruns one component, plus anything that has to change with it; see [Tags](../reference/tmsetup.md#tags). For example, after plugging in a radar:
+Each installer tag reruns one component, plus anything that has to change with it; see [Tags](../reference/tmsetup.md#tags). For example, after adding a radar the device wasn't installed with:
 
 ```bash
 bash script/tmsetup.sh -t node-red-tm

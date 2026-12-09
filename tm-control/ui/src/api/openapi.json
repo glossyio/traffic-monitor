@@ -1820,6 +1820,81 @@
         }
       }
     },
+    "/api/v1/radars/settings": {
+      "get": {
+        "tags": [
+          "radars"
+        ],
+        "summary": "Radar Settings",
+        "description": "Each radar's settings as config.yml has them, with what it last reported. Node-RED not answering isn't an\nerror: `reported` is false and no radar has an answer.",
+        "operationId": "radar_settings_api_v1_radars_settings_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RadarSettingsState"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/radars/{name}/settings": {
+      "put": {
+        "tags": [
+          "radars"
+        ],
+        "summary": "Save Radar Settings",
+        "description": "Save one radar's settings: 404 `unknown_radar` when config.yml has no such radar (before any value is checked),\n409 `config_changed` when a `version` is sent and the radar's four keys no longer have it (before the values are\nchecked: a stale form's values are moot; without one, the save goes over a hand edit), 422 `validation` with every\nproblem (see _checked), 409 `config_changed` when the file changed while it was being saved. A blank number\nremoves its key, mph removes speed_unit, and a key that already reads as the value is left alone, so a form as\nloaded writes nothing: no backup, no audit row, no wait. When the file changed, one audit row names the settings\nthat changed and counts the commands; and when the radar is on, the answer waits for it to confirm them\n(`confirmed`, None when there was no wait). `radar` is the radar as GET gives it, with the file's new version, from\nthe file as saved and what Node-RED said last (asked once more when there was no wait; no answer when it doesn't\nanswer).",
+        "operationId": "save_radar_settings_api_v1_radars__name__settings_put",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RadarSettingsIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RadarSettingsSaved"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sharing": {
       "get": {
         "tags": [
@@ -8114,6 +8189,30 @@
         ],
         "title": "PullRequest"
       },
+      "RadarExpected": {
+        "properties": {
+          "speed_unit": {
+            "type": "string",
+            "title": "Speed Unit"
+          },
+          "speed_min": {
+            "type": "number",
+            "title": "Speed Min"
+          },
+          "magnitude_min": {
+            "type": "integer",
+            "title": "Magnitude Min"
+          }
+        },
+        "type": "object",
+        "required": [
+          "speed_unit",
+          "speed_min",
+          "magnitude_min"
+        ],
+        "title": "RadarExpected",
+        "description": "What the radar should answer for the file's keys: blanks filled in."
+      },
       "RadarInForce": {
         "properties": {
           "part_number": {
@@ -8230,6 +8329,273 @@
         ],
         "title": "RadarInForce",
         "description": "What the radar last answered, from Node-RED's status: each None where it didn't say."
+      },
+      "RadarLimits": {
+        "properties": {
+          "speed_min_max": {
+            "type": "integer",
+            "title": "Speed Min Max"
+          },
+          "magnitude_min_max": {
+            "type": "integer",
+            "title": "Magnitude Min Max"
+          },
+          "magnitude_min_default": {
+            "type": "integer",
+            "title": "Magnitude Min Default"
+          },
+          "command_max": {
+            "type": "integer",
+            "title": "Command Max"
+          },
+          "commands_max": {
+            "type": "integer",
+            "title": "Commands Max"
+          }
+        },
+        "type": "object",
+        "required": [
+          "speed_min_max",
+          "magnitude_min_max",
+          "magnitude_min_default",
+          "command_max",
+          "commands_max"
+        ],
+        "title": "RadarLimits"
+      },
+      "RadarSettings": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "speed_unit": {
+            "type": "string",
+            "title": "Speed Unit"
+          },
+          "speed_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speed Min"
+          },
+          "magnitude_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Magnitude Min"
+          },
+          "extra_commands": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Extra Commands"
+          },
+          "commands_readable": {
+            "type": "boolean",
+            "title": "Commands Readable"
+          },
+          "expected": {
+            "$ref": "#/components/schemas/RadarExpected"
+          },
+          "reported": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RadarInForce"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "differs": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Differs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "version",
+          "enabled",
+          "speed_unit",
+          "speed_min",
+          "magnitude_min",
+          "extra_commands",
+          "commands_readable",
+          "expected",
+          "reported",
+          "differs"
+        ],
+        "title": "RadarSettings"
+      },
+      "RadarSettingsIn": {
+        "properties": {
+          "speed_unit": {
+            "type": "string",
+            "title": "Speed Unit"
+          },
+          "speed_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speed Min"
+          },
+          "magnitude_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Magnitude Min"
+          },
+          "extra_commands": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Extra Commands"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "speed_unit",
+          "speed_min",
+          "magnitude_min",
+          "extra_commands"
+        ],
+        "title": "RadarSettingsIn",
+        "description": "One radar's settings as the page sends them: every key, the two numbers null for blank. Strict, so '5' and true\nare never taken for numbers (the framework's 422), while any number, 20.5 included, reaches the rules."
+      },
+      "RadarSettingsSaved": {
+        "properties": {
+          "radar": {
+            "$ref": "#/components/schemas/RadarSettings"
+          },
+          "saved": {
+            "type": "boolean",
+            "title": "Saved"
+          },
+          "confirmed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "radar",
+          "saved",
+          "confirmed"
+        ],
+        "title": "RadarSettingsSaved"
+      },
+      "RadarSettingsState": {
+        "properties": {
+          "units": {
+            "items": {
+              "$ref": "#/components/schemas/RadarUnitChoice"
+            },
+            "type": "array",
+            "title": "Units"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/RadarLimits"
+          },
+          "reported": {
+            "type": "boolean",
+            "title": "Reported"
+          },
+          "radars": {
+            "items": {
+              "$ref": "#/components/schemas/RadarSettings"
+            },
+            "type": "array",
+            "title": "Radars"
+          }
+        },
+        "type": "object",
+        "required": [
+          "units",
+          "limits",
+          "reported",
+          "radars"
+        ],
+        "title": "RadarSettingsState"
+      },
+      "RadarUnitChoice": {
+        "properties": {
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "speed_min_default": {
+            "type": "number",
+            "title": "Speed Min Default"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "label",
+          "speed_min_default"
+        ],
+        "title": "RadarUnitChoice"
       },
       "ReferenceOut": {
         "properties": {

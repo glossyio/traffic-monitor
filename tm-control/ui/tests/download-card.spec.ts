@@ -24,7 +24,7 @@ const NO_EXACT = 'No place this device has been at has an exact location yet.'
 
 const SUBTITLE = "Save a copy of this device's database on the computer or phone you're using. Nothing is uploaded."
 const WHAT_IT_HOLDS =
-  "The file holds everything in this device's database: the events, radar readings, and air quality readings it recorded, its deployments, its watch log and setup history, and any comments."
+  "The file holds everything in this device's database: the events, radar readings, and air quality readings it recorded, its deployments, and its watch log and setup history."
 const COPY_FIRST = 'The device makes a copy first, so the download can take a few minutes to start.'
 const WARNING =
   'This copy of the database includes the exact location of each place the device has been at. The database on this device keeps its rounded locations. Give the copy only to someone who should know where the device was.'

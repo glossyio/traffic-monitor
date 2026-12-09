@@ -31,7 +31,7 @@ def test_migrate_requires_a_config_option(capsys):
     assert exit_info.value.code == 2
     err = capsys.readouterr().err
     for option in ("--frigate-config", "--node-red-config", "--node-red-headings", "--node-red-cosine",
-                   "--node-red-street", "--plate-recognizer-env", "--frigate-env"):
+                   "--node-red-street", "--node-red-radar-settings", "--plate-recognizer-env", "--frigate-env"):
         assert option in err
 
 
@@ -163,6 +163,57 @@ def test_migrate_node_red_street_runs_after_the_cosine_step_when_given_with_it(t
     assert order == ["cosine", "street"]
 
 
+def test_migrate_node_red_radar_settings_alone_moves_a_command_and_reads_no_secrets(tmp_path, monkeypatch, capsys):
+    """Node-RED's start runs it as the code owner, who can't read the secrets directory."""
+    monkeypatch.setenv("TM_CONTROL_SECRETS_DIR", str(tmp_path / "no-such-secrets"))
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("--node-red-radar-settings has no secrets to move")
+
+    monkeypatch.setattr(migrate, "_read_secret", refuse)
+    config = tmp_path / "config.yml"
+    config.write_text("sensors:\n    radars:\n        TM_RADAR_SERIAL_PORT_00:\n            enabled: true\n"
+                      "            opt_api_commands_array: '[\"OL\", \"R>3\\n\"]'\n")
+    assert main(["migrate", "--node-red-radar-settings", str(config)]) == 0
+    assert config.read_text() == (
+        "sensors:\n    radars:\n        TM_RADAR_SERIAL_PORT_00:\n            enabled: true\n"
+        "            speed_min: 3\n            opt_api_commands_array:\n                - OL\n"
+    )
+    assert "sensors.radars.TM_RADAR_SERIAL_PORT_00.speed_min" in capsys.readouterr().out
+
+
+def test_migrate_node_red_radar_settings_dry_run_writes_nothing(tmp_path, capsys):
+    config = tmp_path / "config.yml"
+    text = "sensors:\n    radars:\n        R:\n            opt_api_commands_array: [M>30]\n"
+    config.write_text(text)
+    assert main(["migrate", "--node-red-radar-settings", str(config), "--dry-run"]) == 0
+    assert config.read_text() == text
+    assert capsys.readouterr().out == (
+        f"tm-control migrate: {config}: would move the M> command in sensors.radars.R.opt_api_commands_array into "
+        "sensors.radars.R.magnitude_min\n"
+    )
+
+
+def test_migrate_node_red_radar_settings_calls_the_step_with_its_path_and_the_dry_run(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(migrate, "run_node_red_radar_settings",
+                        lambda path, dry_run=False: calls.append((path, dry_run)) or 0)
+    assert main(["migrate", "--node-red-radar-settings", str(tmp_path / "config.yml"), "--dry-run"]) == 0
+    assert calls == [(tmp_path / "config.yml", True)]
+
+
+def test_migrate_node_red_radar_settings_runs_after_the_cosine_and_street_steps(tmp_path, monkeypatch):
+    order = []
+    monkeypatch.setattr(migrate, "run_node_red_cosine", lambda path, dry_run=False: order.append("cosine") or 0)
+    monkeypatch.setattr(migrate, "run_node_red_street", lambda path, dry_run=False: order.append("street") or 0)
+    monkeypatch.setattr(migrate, "run_node_red_radar_settings",
+                        lambda path, dry_run=False: order.append("radar settings") or 0)
+    path = str(tmp_path / "config.yml")
+    assert main(["migrate", "--node-red-radar-settings", path, "--node-red-street", path,
+                 "--node-red-cosine", path]) == 0
+    assert order == ["cosine", "street", "radar settings"]
+
+
 def test_migrate_plate_recognizer_env_moves_the_values(tmp_path, monkeypatch):
     """--secrets-dir defaults to TM_CONTROL_SECRETS_DIR, as the web app's setting does."""
     secrets = entered_secrets_dir(tmp_path)
@@ -289,9 +340,9 @@ def test_serve_hides_tickets_in_the_access_log(monkeypatch, settings):
 
 
 def _serve_with(monkeypatch, settings, sweep=None, clear=None):
-    """Run serve with uvicorn and the app's poster, taker, pictures, and hand-over replaced; the list records the order
-    of the pictures' sweep, the hand-over's clear, the poster's and the taker's start, and the server's run. `sweep`
-    and `clear` replace what those do."""
+    """Run serve with uvicorn and the app's poster, feed recovery, taker, pictures, and hand-over replaced; the list
+    records the order of the pictures' sweep, the hand-over's clear, the poster's, the feed recovery's, and the taker's
+    start, and the server's run. `sweep` and `clear` replace what those do."""
     import uvicorn
 
     from tm_control import app as app_module
@@ -299,11 +350,13 @@ def _serve_with(monkeypatch, settings, sweep=None, clear=None):
 
     started = []
     poster = SimpleNamespace(start=lambda: started.append("poster"))
+    feed = SimpleNamespace(start=lambda: started.append("feed"))
     taker = SimpleNamespace(start=lambda: started.append("taker"))
     pictures = SimpleNamespace(sweep=sweep or (lambda: started.append("sweep") or (3, 2)))
     handover = SimpleNamespace(clear=clear or (lambda: started.append("clear") or 1))
     fake_app = SimpleNamespace(
-        state=SimpleNamespace(setup_poster=poster, picture_taker=taker, pictures=pictures, handover=handover)
+        state=SimpleNamespace(setup_poster=poster, feed_recovery=feed, picture_taker=taker, pictures=pictures,
+                              handover=handover)
     )
     monkeypatch.setattr(Settings, "from_env", classmethod(lambda cls: settings))
     monkeypatch.setattr(app_module, "create_app", lambda given: fake_app)
@@ -315,13 +368,14 @@ def _serve_with(monkeypatch, settings, sweep=None, clear=None):
 def test_serve_starts_the_setup_poster_on_a_device_before_the_server_runs(monkeypatch, settings):
     import dataclasses
 
+    # the taker drops other power-ons' takes as it starts, after both
     assert _serve_with(monkeypatch, dataclasses.replace(settings, fake=False)) == [
-        "sweep", "clear", "poster", "taker", "run"]  # the taker drops other power-ons' takes as it starts, after both
+        "sweep", "clear", "poster", "feed", "taker", "run"]
 
 
 def test_serve_does_not_start_the_setup_poster_in_fake_mode(monkeypatch, settings):
     monkeypatch.delenv("TM_CONTROL_FAKE_PICTURES", raising=False)
-    assert _serve_with(monkeypatch, settings) == ["sweep", "clear", "run"]  # nor the taker
+    assert _serve_with(monkeypatch, settings) == ["sweep", "clear", "run"]  # nor the feed recovery, nor the taker
 
 
 def test_serve_starts_only_the_taker_in_fake_mode_for_screenshots(monkeypatch, settings):
@@ -351,7 +405,7 @@ def test_serve_starts_when_the_pictures_sweep_fails_and_logs_only_the_class(monk
 
     caplog.set_level("INFO", logger="tm_control")
     started = _serve_with(monkeypatch, dataclasses.replace(settings, fake=False), sweep=sweep)
-    assert started == ["clear", "poster", "taker", "run"]  # the web app and its login come up anyway
+    assert started == ["clear", "poster", "feed", "taker", "run"]  # the web app and its login come up anyway
     assert [record.getMessage() for record in caplog.records if record.name == "tm_control.cli"] == [
         "pictures sweep failed: PermissionError", "pictures handover: 1 folders removed"]
     assert all(record.exc_info is None for record in caplog.records)

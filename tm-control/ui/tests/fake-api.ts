@@ -150,6 +150,59 @@ export const SYSTEM_INFO: components['schemas']['SystemInfo'] = {
   throttled: { raw: '0x0', now: [], since_boot: [] },
 }
 
+// GET /radars/settings: the Device page's radar settings. TM_RADAR_SERIAL_PORT_00 is on, set as installed, and has
+// answered with those values; TM_RADAR_SERIAL_PORT_01 is off and has never answered.
+type RadarSettings = components['schemas']['RadarSettings']
+export const RADAR_ON: RadarSettings = {
+  name: 'TM_RADAR_SERIAL_PORT_00',
+  version: 'v-00-1',
+  enabled: true,
+  speed_unit: 'mph',
+  speed_min: null,
+  magnitude_min: null,
+  extra_commands: [],
+  commands_readable: true,
+  expected: { speed_unit: 'mph', speed_min: 5, magnitude_min: 20 },
+  reported: {
+    part_number: 'OPS243-A',
+    firmware_version: '1.2.1',
+    cosine_inbound_deg: 0,
+    cosine_outbound_deg: 0,
+    speed_unit: 'mph',
+    sampling_rate: 10000,
+    speed_min: 5,
+    magnitude_min: 20,
+    answered_at: '2026-12-06T12:00:00+00:00',
+  },
+  differs: false,
+}
+export const RADAR_OFF: RadarSettings = {
+  ...RADAR_ON,
+  name: 'TM_RADAR_SERIAL_PORT_01',
+  version: 'v-01-1',
+  enabled: false,
+  reported: null,
+  differs: null,
+}
+export const RADAR_SETTINGS: components['schemas']['RadarSettingsState'] = {
+  units: [
+    { value: 'mph', label: 'mph', speed_min_default: 5 },
+    { value: 'kmph', label: 'km/h', speed_min_default: 8 },
+    { value: 'mps', label: 'm/s', speed_min_default: 2.2 },
+    { value: 'fps', label: 'ft/s', speed_min_default: 7.3 },
+    { value: 'cmps', label: 'cm/s', speed_min_default: 224 },
+  ],
+  limits: {
+    speed_min_max: 10000,
+    magnitude_min_max: 65535,
+    magnitude_min_default: 20,
+    command_max: 80,
+    commands_max: 20,
+  },
+  reported: true,
+  radars: [RADAR_ON, RADAR_OFF],
+}
+
 // GET /time: the device's clock, 3 minutes behind a phone at 2026-10-28T21:35:12Z
 export const PHONE_NOW = new Date('2026-10-28T21:35:12Z')
 type TimeResult = components['schemas']['TimeResult']

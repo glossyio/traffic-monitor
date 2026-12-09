@@ -106,6 +106,17 @@ def test_create_app_builds_the_setup_poster_and_starts_no_thread(settings):
     assert app.state.setup_poster._thread is None
 
 
+def test_create_app_builds_the_feed_recovery_and_starts_no_thread(settings):
+    import threading
+
+    from tm_control.modules.apps.recovery import FeedRecovery
+
+    app = create_app(settings)
+    assert isinstance(app.state.feed_recovery, FeedRecovery)
+    assert app.state.feed_recovery.started is False
+    assert [t for t in threading.enumerate() if t.name == "feed-recovery"] == []
+
+
 def test_create_app_builds_the_picture_taker_and_starts_no_thread(settings, monkeypatch):
     import threading
 

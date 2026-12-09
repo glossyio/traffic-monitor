@@ -21,6 +21,7 @@ from tm_control.modules import (  # noqa: E402
     system, time, update,
 )
 from tm_control.modules.pictures.router import module as pictures_module  # noqa: E402  (see pictures/__init__.py)
+from tm_control.modules.radars.router import module as radars_module  # noqa: E402  (see radars/__init__.py)
 from tm_control.modules.sharing.router import module as sharing_module  # noqa: E402  (see sharing/__init__.py)
 
 MODULES: list[Module] = [
@@ -31,6 +32,7 @@ MODULES: list[Module] = [
     secrets.module,
     detection.module,
     location.module,
+    radars_module,
     sharing_module,
     cameras.module,
     pictures_module,
