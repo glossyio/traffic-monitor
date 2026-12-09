@@ -2026,7 +2026,7 @@
           "sharing"
         ],
         "summary": "Start Download",
-        "description": "A one-time link to a copy of the database that carries no location, an approximate one (an area of `size` for\neach place the device has been at that has a location), or the exact one, for the Sharing page's Download your\ndata card. The places are read after the reconcile; Node-RED is handed the copy's request first and makes the\ncopy when the link is fetched. The body's `pictures` (stored picture ids, each once, none by default) puts those\npictures in the archive, and `looked` must then be true: 422 otherwise. A picture that is gone is 409\n`picture_gone`, too little free space 409 `no_space`, two pictures that would have one file name 409\n`same_name`, and a Node-RED that doesn't take the pictures 502 `nodered_old`. The audit row's detail is the choice\nand the count of places, and ` pictures=<n>` when it carries pictures, never a picture; the link is in no log.",
+        "description": "A one-time link to a copy of the database that carries no location, an approximate one (an area of `size` for\neach place the device has been at that has a location), or the exact one, for the Sharing page's Download your\ndata card. The places are read after the reconcile; Node-RED is handed the copy's request first and makes the\ncopy when the link is fetched. The body's `pictures` (stored picture ids, each once, none by default) puts those\npictures in the archive, and `looked` must then be true: 422 otherwise. A picture that is gone is 409\n`picture_gone`, too little free space 409 `no_space`, two pictures that would have one file name 409\n`same_name`, and a Node-RED that doesn't take the pictures 502 `nodered_old`. While the public map is live and the\ndevice is sharing, a copy with a location carries the map's choices (download.map_part), and a Node-RED that\ndoesn't take them is 502 `nodered_old` too. The audit row's detail is the choice and the count of places, then\n` map_places=<n>` when it carries the map's choices and ` pictures=<n>` when it carries pictures, never a picture,\na place, or a host; the link is in no log.",
         "operationId": "start_download_api_v1_sharing_download_post",
         "requestBody": {
           "content": {
@@ -5091,6 +5091,10 @@
             },
             "type": "array",
             "title": "Areas"
+          },
+          "map_choices": {
+            "type": "boolean",
+            "title": "Map Choices"
           }
         },
         "type": "object",
@@ -5098,7 +5102,8 @@
           "database_bytes",
           "exact_places",
           "pictures",
-          "areas"
+          "areas",
+          "map_choices"
         ],
         "title": "DownloadFacts"
       },

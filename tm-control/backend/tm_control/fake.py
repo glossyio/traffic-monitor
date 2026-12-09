@@ -22,7 +22,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from tm_control.adapters import frigate
 from tm_control.adapters.command import CommandResult
-from tm_control.adapters.nodered import NodeRed, NodeRedError, config_file_path
+from tm_control.adapters.nodered import CopyTaken, NodeRed, NodeRedError, config_file_path
 from tm_control.adapters.yamlfile import ConfigRead
 from tm_control.adapters.timedate import Ntp, TimeState
 from tm_control.core.auth import Device, SetupCode
@@ -639,6 +639,7 @@ class FakeNodeRed(NodeRed):
         self.rows: list[dict] = []
         self.copies: dict[str, dict] = {}  # ticket -> the request a database copy was asked for
         self.old_flows = False  # True: flows from before the pictures, which ignore that key and answer 204
+        self.flows_before_map = False  # True: flows from before the map part, which ignore that key and never say map
         self.setup: dict | None = None  # the last setup snapshot posted
         self._setup_received_at: str | None = None
         self._lock = threading.RLock()
@@ -917,15 +918,17 @@ class FakeNodeRed(NodeRed):
                 if row["survey_id"] == survey_id:
                     row["timezone"] = zone
 
-    def keep_copy(self, ticket: str, request: dict) -> bool:
+    def keep_copy(self, ticket: str, request: dict) -> CopyTaken:
         """What the flows' "tm-internal: validate database copy" refuses is refused, naming nothing: a ticket that
         isn't 32 lowercase hex characters, `pictures` that is present and isn't 32 lowercase hex characters (a null
         too), a location that isn't none, approximate, or exact, rounded_rows that isn't
         what the location takes, or places that aren't a list of the right length of a survey id and finite
-        coordinates in range (and for approximate a whole radius from 1 to 5000), each survey id once. A request is
-        kept as the flows keep it: each place with its own keys only, and `pictures` (None when absent). True when the
-        request has pictures, as the flows answer; False for one without. With `old_flows` set the key is ignored
-        and the answer is False, as flows from before the pictures give."""
+        coordinates in range (and for approximate a whole radius from 1 to 5000), each survey id once, and a `map`
+        that is present and isn't the public map's choices as the flows take them (see _map_part). A request is kept
+        as the flows keep it: each place with its own keys only, `pictures` and `map` (None when absent). The answer
+        says which of the two the request had, as the flows answer. With `flows_before_map` set the map key is
+        ignored and the answer never says map; with `old_flows` set both keys are, as flows from before the pictures
+        give."""
         from tm_control.modules.location.coordinates import SURVEY_ID
 
         def whole(value) -> bool:  # JavaScript can't tell 340.0 from 340
@@ -952,6 +955,9 @@ class FakeNodeRed(NodeRed):
         if not self.old_flows and "pictures" in body and (
                 not isinstance(pictures, str) or not re.fullmatch(r"[0-9a-f]{32}", pictures)):
             raise NodeRedError("bad_request", 400)
+        map_part = None
+        if not self.old_flows and not self.flows_before_map and "map" in body:  # older flows never look at the key
+            map_part = self._map_part(body["map"], location)
         kept, seen = [], set()
         for place in places:
             if (not isinstance(place, Mapping) or not isinstance(place.get("survey_id"), str)
@@ -967,8 +973,56 @@ class FakeNodeRed(NodeRed):
             seen.add(place["survey_id"])
             kept.append(one)
         self.copies[ticket] = {"location": location, "rounded_rows": rounded_rows, "places": kept,
-                               "pictures": pictures}
-        return pictures is not None
+                               "pictures": pictures, "map": map_part}
+        return CopyTaken(pictures=pictures is not None, map=map_part is not None)
+
+    @staticmethod
+    def _map_part(part, location: str) -> dict:
+        """The public map's choices as the flows' validator takes them, or a 400: only for a copy with a location; a
+        consent whose target is maintainer or own, whose location is the copy's, whose public_map is a boolean, and
+        whose notice_version is None or a short version name; at most 200 places, none while public_map is false,
+        each a survey id (once), a mode of area or block (no block in an approximate copy), a finite lat and lon in
+        range, and a whole radius from 1 to 5000. Only the listed keys are kept."""
+        from tm_control.modules.location.coordinates import SURVEY_ID
+
+        def number(value, limit) -> bool:
+            return (not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(value)
+                    and -limit <= value <= limit)
+
+        def whole(value) -> bool:  # JavaScript can't tell 340.0 from 340
+            return not isinstance(value, bool) and (isinstance(value, int) or (isinstance(value, float)
+                                                                                 and value.is_integer()))
+
+        if location == "none" or not isinstance(part, Mapping):
+            raise NodeRedError("bad_request", 400)
+        consent, places = part.get("consent"), part.get("places")
+        if not isinstance(consent, Mapping) or not isinstance(places, list):
+            raise NodeRedError("bad_request", 400)
+        target, notice = consent.get("target"), consent.get("notice_version")
+        if ("notice_version" not in consent  # the flows refuse a consent without the key: undefined isn't null
+                or not isinstance(target, str) or target not in ("maintainer", "own")
+                or not isinstance(consent.get("location"), str) or consent["location"] != location
+                or not isinstance(consent.get("public_map"), bool)
+                or (notice is not None and (not isinstance(notice, str)
+                                            or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,31}", notice)))):
+            raise NodeRedError("bad_request", 400)
+        if len(places) > 200 or (places and consent["public_map"] is not True):
+            raise NodeRedError("bad_request", 400)
+        kept, seen = [], set()
+        for place in places:
+            if (not isinstance(place, Mapping) or not isinstance(place.get("survey_id"), str)
+                    or not SURVEY_ID.fullmatch(place["survey_id"]) or place["survey_id"] in seen
+                    or not isinstance(place.get("mode"), str) or place["mode"] not in ("area", "block")
+                    or (place["mode"] == "block" and location == "approximate")
+                    or not number(place.get("lat"), 90) or not number(place.get("lon"), 180)
+                    or not whole(place.get("radius_m")) or not 1 <= place["radius_m"] <= 5000):
+                raise NodeRedError("bad_request", 400)
+            seen.add(place["survey_id"])
+            kept.append({"survey_id": place["survey_id"], "mode": place["mode"], "lat": place["lat"],
+                         "lon": place["lon"], "radius_m": int(place["radius_m"])})
+        return {"consent": {"target": target, "location": location, "public_map": consent["public_map"],
+                            "notice_version": notice},
+                "places": kept}
 
     def correct_heading(self, deployment_id: str, heading_deg) -> None:
         from tm_control.modules.location.coordinates import DEPLOYMENT_ID

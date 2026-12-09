@@ -8,6 +8,7 @@ status and never what was sent or answered, because that can hold a survey's coo
 import json
 from collections.abc import Mapping
 from pathlib import Path
+from typing import NamedTuple
 from urllib.parse import quote, urlencode
 
 from tm_control.adapters import httpjson
@@ -54,6 +55,14 @@ def config_file_path(settings, manifest) -> Path:
 def open_config(path) -> RoundTripFile:
     """config.yml for a round-trip edit, in the file's own 4-space indent."""
     return RoundTripFile(path, mapping_indent=4)
+
+
+class CopyTaken(NamedTuple):
+    """Which optional parts of a database copy's request Node-RED said it took: the folder of pictures and the public
+    map's choices. Flows that predate a key ignore it and leave it out of their answer, so it reads False."""
+
+    pictures: bool
+    map: bool
 
 
 class NodeRedError(RuntimeError):
@@ -173,13 +182,17 @@ class NodeRed:
             raise NodeRedError("unexpected")
         return [{"label": one["label"], "stationary": one["stationary"]} for one in objects]
 
-    def keep_copy(self, ticket: str, request: dict) -> bool:
+    def keep_copy(self, ticket: str, request: dict) -> CopyTaken:
         """Hand Node-RED the request for one database copy (its location, whether the deployment rows keep their
-        rounded location, the places' points or areas, and the name of a folder of pictures to put in the archive),
-        under a ticket it keeps for ten minutes. True when it answered {"pictures": true}, which these flows do for a
-        request with pictures; False for any other answer, as flows from before the pictures give (204, no body)."""
+        rounded location, the places' points or areas, the name of a folder of pictures to put in the archive, and the
+        public map's choices), under a ticket it keeps for ten minutes. Says which optional parts it took: a part is
+        taken when the answer is an object that holds `true` under its key ({"pictures": true, "map": true}), as
+        these flows answer for a request with that part. Any other answer takes neither, as flows from before the
+        pictures give (204, no body)."""
         answer = self._call("POST", "/database/copy", body={"ticket": ticket, **request})
-        return isinstance(answer, dict) and answer.get("pictures") is True
+        if not isinstance(answer, dict):
+            return CopyTaken(pictures=False, map=False)
+        return CopyTaken(pictures=answer.get("pictures") is True, map=answer.get("map") is True)
 
     def post_setup(self, body: dict) -> _Keys:
         """Hand Node-RED a setup snapshot (the control app's setup history). It answers 200 with {"changed": n,

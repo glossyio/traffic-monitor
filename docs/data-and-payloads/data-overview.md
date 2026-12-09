@@ -159,6 +159,27 @@ The database on the device never holds an exact location or an area. A copy made
 
 `deployment_exact` is the `deployment` table with two more columns after its own, `exact_lat` and `exact_lon`, taken from `survey_exact_location` by `survey_id`. They are empty for a row whose place has no row in the table: a place with no location, a place deleted from the Location page, and a deployment from before any place was recorded. A planned place is never in the table. The table holds what the `exact_location` attribute holds when the server [receives the exact location](../use/sharing.md#choose-the-location-the-server-receives): a place's id and its coordinates. [Share data](../use/sharing.md#what-the-copy-adds) has example queries.
 
+Once the public map is live and the device is sharing, a copy with an approximate or an exact location also holds what you chose for the map, in two more tables. A copy with no location never has them. `sharing_consent` has exactly one row:
+
+| Column | Type | Meaning |
+|---|---|---|
+| `target` | TEXT | `maintainer` for Traffic Monitor's server, or `own` for a server of your own. Never a host. |
+| `location` | TEXT | `approximate` or `exact`, the copy's own location |
+| `public_map` | INTEGER | 1 when the public map is on for the server, else 0 |
+| `notice_version` | TEXT | The version of the notice that Share data was granted under, as the `consents` attribute says it. It is `own-server` for a server of your own, which has no notice, and `pre-consent` when the device was already uploading before it asked for your choice. Empty when there is none. |
+
+`survey_public_map` has one row for each place you chose to show on the map, at most 200, and no row while `public_map` is 0:
+
+| Column | Type | Meaning |
+|---|---|---|
+| `survey_id` | TEXT, primary key | The place, as in `deployment.survey_id`. A place the `deployment` table doesn't name has no row. |
+| `mode` | TEXT | `area` for an area, or `block` for the street block |
+| `lat` | REAL | Latitude of the centre of the area, in decimal degrees |
+| `lon` | REAL | Longitude of the centre of the area, in decimal degrees |
+| `radius_m` | INTEGER | The area's radius, in whole metres |
+
+No place is listed more exactly than the copy: an approximate copy lists only areas of its own size or larger, and no `block`. Neither table is in `tmdb.sqlite`, and no migration adds one. See [The public map's choices](../use/sharing.md#the-public-maps-choices) for when a copy has them.
+
 ### Schema versions
 
 The tables are defined by numbered migrations in the repository's [`container/node-red-tm/schema/`](https://github.com/glossyio/traffic-monitor/tree/main/container/node-red-tm/schema) folder, and `schema.sql` there shows the whole current schema. Each time the Node-RED service starts, it applies any migrations the database doesn't have yet and records the schema version in the database. Before it does, it saves a copy of the database in `/opt/traffic-monitor/node-red-tm/db/backup/` and keeps only the most recent copy. It makes no copy of a new database, or when the disk has less free space than about 1.2 times the database's size. It also makes none when the only migration to apply is the first, which only adds missing tables. You can read the version with `PRAGMA user_version;`.

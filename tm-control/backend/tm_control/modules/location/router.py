@@ -98,7 +98,7 @@ from tm_control.modules.pictures.errors import storage_error
 from tm_control.modules.pictures.takes import Takes
 from tm_control.modules.radars.reported import RadarInForce, answered_ms, in_force, reported, reported_or_none
 from tm_control.modules.sharing import default as sharing_default
-from tm_control.modules.sharing import follow
+from tm_control.modules.sharing import follow, in_force
 from tm_control.modules.sharing import public_map
 from tm_control.modules.sharing.consents import (
     DATABASE_LEVEL, MAINTAINER, Consents, Level, normalize_host, target_key,
@@ -520,12 +520,8 @@ def _map_context(app_state, config: NodeRedConfig | None) -> tuple[str | None, L
     both granted. The follow step reads the file the same way. No readable file or no host: no target, and off."""
     if config is None:
         return None, None, False
-    upload = config.upload()
-    target = target_key(normalize_host(upload.host), app_state.manifest.sharing.maintainer_host)
-    if target is None:
-        return None, None, False
-    consents = Consents(app_state.state)
-    return target, consents.level(target), upload.enabled and public_map.on(consents, target)
+    found = in_force.read(Consents(app_state.state), config.upload(), app_state.manifest.sharing.maintainer_host)
+    return found.target, found.level, found.map_on
 
 
 def _readable_config(app_state) -> NodeRedConfig | None:

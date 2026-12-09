@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from tm_control.adapters import httpjson, nodered
-from tm_control.adapters.nodered import NodeRed, NodeRedError
+from tm_control.adapters.nodered import CopyTaken, NodeRed, NodeRedError
 
 TOKEN = "placeholder-token"
 SURVEY = "3f9a1c2e-si"
@@ -206,7 +206,7 @@ def test_keep_copy_posts_the_ticket_and_the_request(wire):
         "location": "approximate", "rounded_rows": True,
         "places": [{"survey_id": SURVEY, "lat": 45.5225, "lon": -122.6925, "radius_m": 340}],
     }
-    assert NodeRed(TOKEN).keep_copy(ticket, request) is False  # flows from before the pictures answer 204
+    assert NodeRed(TOKEN).keep_copy(ticket, request).pictures is False  # flows from before the pictures answer 204
     method, url, headers, body, content_type = wire.calls[0]
     assert (method, url, content_type) == ("POST", f"{BASE}/database/copy", "application/json")
     assert headers == {"X-TM-Internal-Token": TOKEN}
@@ -227,8 +227,22 @@ def test_keep_copy_says_whether_the_pictures_were_taken(wire, answer, expected):
     wire.answer = answer
     ticket = "0123456789abcdef0123456789abcdef"
     request = {"location": "none", "rounded_rows": False, "places": [], "pictures": "f" * 32}
-    assert NodeRed(TOKEN).keep_copy(ticket, request) is expected
+    assert NodeRed(TOKEN).keep_copy(ticket, request).pictures is expected
     assert json.loads(wire.calls[0][3]) == {"ticket": ticket, **request}
+
+
+@pytest.mark.parametrize("answer, expected", [
+    ((204, b""), CopyTaken(False, False)),
+    ((200, b'{"pictures": true}'), CopyTaken(True, False)),
+    ((200, b'{"map": true}'), CopyTaken(False, True)),
+    ((200, b'{"pictures": true, "map": true}'), CopyTaken(True, True)),
+    ((200, b'{"map": "yes"}'), CopyTaken(False, False)),
+    ((200, b'[]'), CopyTaken(False, False)),
+], ids=["none", "pictures", "map", "both", "map-not-true", "a-list"])
+def test_keep_copy_reads_which_parts_were_taken(wire, answer, expected):
+    wire.answer = answer
+    request = {"location": "none", "rounded_rows": False, "places": []}
+    assert NodeRed(TOKEN).keep_copy("0123456789abcdef0123456789abcdef", request) == expected
 
 
 def test_a_refused_copy_raises_without_the_body(wire):

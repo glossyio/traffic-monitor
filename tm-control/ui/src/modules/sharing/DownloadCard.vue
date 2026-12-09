@@ -10,6 +10,8 @@
   POST /sharing/download, with the choice; the answer is a link, which the browser opens (openDownload) and the device
   then makes the copy, which can take minutes. Once a download has started, Download and the control stay off until
   the page is reloaded, because each download makes a full copy of the database on the device.
+  When the device would put the public map's choices in the file (`facts.map_choices`) and the copy has a location,
+  the question adds a paragraph that says so, after the location's and the pictures' and before the copy-first sentence.
   Under the control, "What this copy holds" is closed until it is opened. Opened, and again whenever the choice
   changes while it is open, it asks GET /sharing/download/preview for the rows the copy would hold and shows them as
   small tables. A failed read shows the API's message in the section and leaves the rest of the card working.
@@ -49,6 +51,9 @@ const DASH = '\u2014'
 const WHAT_IT_HOLDS =
   "The file holds everything in this device's database: the events, radar readings, and air quality readings it recorded, its deployments, and its watch log and setup history."
 const COPY_FIRST = 'The device makes a copy first, so the download can take a few minutes to start.'
+// Said only for a copy with a location, when GET /sharing's `download.map_choices` says the file would hold them
+const MAP_CHOICES =
+  "It also holds what you chose for the public map: whether the map is on, the kind of server that choice is for, and the places you chose to show, none more exactly than this copy's location."
 const PICTURES_WHEN_TICKED = 'You choose the pictures, and look at each one, after you press Download.'
 const NO_PICTURES = 'No reference picture is stored on this device.'
 // The exact copy's warning, which the Location page showed before the button moved here, is word for word in `question`
@@ -181,6 +186,7 @@ const question = computed(() => {
       `It also holds the ${words} you included, in a folder named reference-pictures. Each has its two views, a data file, and a drawing of the zones.`,
     )
   }
+  if (props.facts.map_choices && location !== 'none') between.push(MAP_CHOICES)
   return { title, paragraphs: [WHAT_IT_HOLDS, ...between, COPY_FIRST] }
 })
 

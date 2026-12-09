@@ -413,6 +413,9 @@ ADDED_BY_THE_COPY = {
     "exact": ("survey_exact_location", "deployment_exact", "exact_lat"),
 }
 ADDED_NAMES = [name for table, view, _ in ADDED_BY_THE_COPY.values() for name in (table, view)]
+# The two tables a copy with a location adds for the public map's choices, once the map is live and the device shares
+MAP_TABLES = ("sharing_consent", "survey_public_map")
+MOST_MAP_PLACES = 200
 
 
 def counts_in_the_copy(path):
@@ -437,6 +440,15 @@ def counts_in_the_copy(path):
         if "survey_approximate_location" in found["added"]:
             found["survey_approximate_location with a radius_m"] = copy.execute(
                 "SELECT count(*) FROM survey_approximate_location WHERE radius_m > 0").fetchone()[0]
+        # The public map's two tables: which the copy has, and counts of their rows (never a lat or a lon)
+        found["map tables"] = sorted(row[0] for row in copy.execute(
+            f"SELECT name FROM sqlite_master WHERE name IN ({', '.join('?' * len(MAP_TABLES))})", MAP_TABLES))
+        if "sharing_consent" in found["map tables"]:
+            found["sharing_consent"] = copy.execute("SELECT count(*) FROM sharing_consent").fetchone()[0]
+        if "survey_public_map" in found["map tables"]:
+            found["survey_public_map"] = copy.execute("SELECT count(*) FROM survey_public_map").fetchone()[0]
+            found["survey_public_map with a radius_m"] = copy.execute(
+                "SELECT count(*) FROM survey_public_map WHERE radius_m > 0").fetchone()[0]
         return found
 
 
@@ -447,10 +459,13 @@ def test_a_copy_holds_the_location_that_was_chosen(host, address, admin_session,
     chosen: none, no lat in `deployment` and no added table; approximate, the table survey_approximate_location and
     its view with a radius_m above 0 for each place, and, from size 32 up, a `deployment` table with no lat (it is
     finer than the area); exact, survey_exact_location and deployment_exact, and a `deployment` table that still
-    carries its rounding. The device's own database never gets a table or a view, and keeps its rows' lat. No copy is
-    left behind. An added table must have a row only when the database's deployment table names a place: the writer
-    adds a place only when the copy's deployment rows name it, so a located place with no row (a unit with every
-    sensor off) has none.
+    carries its rounding. Once the public map is live and the device is sharing (`download.map_choices` in
+    GET /sharing), a copy with a location also has the two tables of the public map's choices: sharing_consent with
+    one row, and survey_public_map with at most 200 rows, each with a radius_m above 0; any other copy has neither.
+    The device's own database never gets a table or a view, and keeps its rows' lat. No copy is left behind. An
+    added table must have a row only when the database's deployment table names a place: the writer adds a place
+    only when the copy's deployment rows name it, so a located place with no row (a unit with every sensor off) has
+    none.
 
     Only counts are read and printed. The archive is fetched into a temporary folder here, removed afterwards, and
     not above 500 MB.
@@ -459,6 +474,8 @@ def test_a_copy_holds_the_location_that_was_chosen(host, address, admin_session,
     sharing = sharing_answer(address, admin_session)[1] or {}
     download = sharing.get("download") or {}
     places, bytes_ = download.get("exact_places"), download.get("database_bytes")
+    # Whether the map is live and sharing is in force, read before the download starts
+    map_choices = download.get("map_choices") is True
     if not isinstance(bytes_, int) or bytes_ > 500 * 1024 * 1024:
         pytest.skip("the database is over 500 MB or its size is unknown; the download isn't started by a test")
     if location == "exact" and places == 0:
@@ -501,6 +518,17 @@ def test_a_copy_holds_the_location_that_was_chosen(host, address, admin_session,
         assert before <= found["deployment with a lat"] <= after, (
             f"rows of the copy's deployment table with a lat: {found['deployment with a lat']}, "
             f"the database's: {before} before the download and {after} after it")
+    if map_choices and location != "none":
+        assert found["map tables"] == sorted(MAP_TABLES), (
+            f"the copy has the public map's tables {found['map tables']}, not {sorted(MAP_TABLES)}")
+        assert found["sharing_consent"] == 1, f"sharing_consent has {found['sharing_consent']} rows, not 1"
+        shown = found["survey_public_map"]
+        assert shown <= MOST_MAP_PLACES, f"survey_public_map has {shown} rows, over {MOST_MAP_PLACES}"
+        assert found["survey_public_map with a radius_m"] == shown, (
+            f"{shown - found['survey_public_map with a radius_m']} rows of survey_public_map have no radius_m above 0")
+        print(f"{location} copy: sharing_consent {found['sharing_consent']} row, survey_public_map {shown} rows")
+    else:
+        assert found["map tables"] == [], f"the copy has the public map's tables {found['map tables']}, and shouldn't"
     if location == "approximate":
         rows = found["survey_approximate_location"]
         assert (1 if places and named else 0) <= rows <= places, (
@@ -522,7 +550,7 @@ def test_a_copy_holds_the_location_that_was_chosen(host, address, admin_session,
     # The device's own database never holds a table or a view a copy adds, nor loses a lat, and the copy on the Pi is
     # gone
     holding = db_query(host, codedir, "SELECT count(*) FROM sqlite_master WHERE name IN "
-                                      f"({', '.join(repr(name) for name in ADDED_NAMES)})")[0][0]
+                                      f"({', '.join(repr(name) for name in ADDED_NAMES + list(MAP_TABLES))})")[0][0]
     assert holding == 0, f"the device's tmdb.sqlite holds {holding} of the tables and views a copy adds"
     assert after >= before, f"the device's deployment table has {after} rows with a lat, after {before} before"
     # The copy is removed when the download ends, which can be a moment after the last byte reaches this machine
@@ -533,6 +561,20 @@ def test_a_copy_holds_the_location_that_was_chosen(host, address, admin_session,
             break
         time.sleep(1)
     assert left == [], f"db/snapshot holds {len(left)} entries after the download"
+
+
+def test_no_copy_carries_map_choices_while_the_map_is_not_live(address, admin_session):
+    """On a unit whose manifest says the public map isn't live, GET /sharing says no copy carries the map's choices
+    (`download.map_choices` is false), so a download adds neither sharing_consent nor survey_public_map. Skipped on a
+    unit where the map is live; test_a_copy_holds_the_location_that_was_chosen reads that case's archive."""
+    status, state = sharing_answer(address, admin_session)
+    assert status == 200 and state is not None, f"GET {API}/sharing with the admin session: HTTP {status}"
+    if state.get("public_map_live") is True:
+        pytest.skip("the unit's manifest says the public map is live")
+    download = state.get("download")
+    assert isinstance(download, dict), f"GET {API}/sharing gave an admin no download facts"
+    assert download.get("map_choices") is False, (
+        f"download.map_choices is {download.get('map_choices')!r} while public_map_live is false")
 
 
 def test_camera_stream_needs_credentials(address):

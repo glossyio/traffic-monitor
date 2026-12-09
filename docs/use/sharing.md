@@ -16,7 +16,7 @@ The **Download your data** card is the first thing on the page, and only an admi
 
 ![The Download your data card on a phone: the choice of location, the closed What this copy holds section, the box Include reference pictures (4 stored), ticked, with the line "You choose the pictures, and look at each one, after you press Download.", and Download](../assets/images/sharing-download-pictures.png){ width="300" }
 
-Choose **Download** and read the question. Its title names the choice: **Download the database without locations?**, **Download the database with approximate locations?**, or **Download the database with exact locations?**. It says what the file holds: everything in the device's database, which is the events, radar readings, and air quality readings it recorded, its deployments, and its watch log and setup history. It says what location the file carries and what it doesn't, and that the file holds no pictures or video, and no passwords or tokens. With pictures included, it names how many in the title and says "no video" instead, and a paragraph says what the pictures are. The part of those words that changes with your choice is in bold. It ends by saying that the device makes a copy first, so the download can take a few minutes to start. Nothing is asked of the device until you choose **Download** in the question; **Cancel** closes it.
+Choose **Download** and read the question. Its title names the choice: **Download the database without locations?**, **Download the database with approximate locations?**, or **Download the database with exact locations?**. It says what the file holds: everything in the device's database, which is the events, radar readings, and air quality readings it recorded, its deployments, and its watch log and setup history. It says what location the file carries and what it doesn't, and that the file holds no pictures or video, and no passwords or tokens. Once the public map is live and the device is sharing, a copy with a location adds a paragraph: "It also holds what you chose for the public map: whether the map is on, the kind of server that choice is for, and the places you chose to show, none more exactly than this copy's location." It is described under [What the copy adds](#what-the-copy-adds). With pictures included, it names how many in the title and says "no video" instead, and a paragraph says what the pictures are. The part of those words that changes with your choice is in bold. It ends by saying that the device makes a copy first, so the download can take a few minutes to start. Nothing is asked of the device until you choose **Download** in the question; **Cancel** closes it.
 
 The device then makes a consistent copy of the database, so the download starts after a wait, which can take a few minutes for a large database, and the card says so. The copy needs free space about the size of the database, as the [Data export](../ui/database.md#download-the-database) page's download does. A copy with **No location**, or with the fifth size (3.4 mi, 5.4 km), needs about twice that while it is made, because the device then writes the copy again so that no location stays anywhere in the file. The device's counting pauses while it does, for about as long again as the wait before it. If the device can't make the copy, the browser has already left the Sharing page and shows a plain text page with the reason instead of a file: go back to the Sharing page, and reload it before you try again. Once a download has started, **Download** and the control stay off until you reload the page, so that a second copy isn't started by mistake while the first is still being made. On a phone joined to the unit's hotspot, see [Phones](wifi-hotspot.md#phones) for how downloads save.
 
@@ -52,7 +52,7 @@ Under the sizes, a made-up street grid shows what a circle of the chosen size ta
 
 #### What this copy holds
 
-The closed section **What this copy holds** shows, once you open it, what the file would hold for the choice, so you can look before you download. Its first line says it in a sentence, such as "Each place's location rounded to about 1 km (0.6 mi), as the database stores it." Under it are the rows for up to three places, the one in use first, and "and 4 more places" for the rest: the `deployment` table's `survey_id`, `lat`, `lon`, and `location_precision`, and the table the copy adds. The place in use is there even when it has no location: its `deployment` rows show with their location empty, and the added table has no row for it. The `deployment` rows are the database's own, so a place that was given its location after it started can show more than one row, each with the location it was stored with. The section asks the device again when you change the choice while it is open, and nothing in it is saved or sent.
+The closed section **What this copy holds** shows, once you open it, what the file would hold for the choice, so you can look before you download. Its first line says it in a sentence, such as "Each place's location rounded to about 1 km (0.6 mi), as the database stores it." Under it are the rows for up to three places, the one in use first, and "and 4 more places" for the rest: the `deployment` table's `survey_id`, `lat`, `lon`, and `location_precision`, and the table the copy adds. Once the public map is live and the device is sharing, a copy with a location also shows its `sharing_consent` row, and the `survey_public_map` rows of the places the section shows that the `deployment` table names. The place in use is there even when it has no location: its `deployment` rows show with their location empty, and the added table has no row for it. The `deployment` rows are the database's own, so a place that was given its location after it started can show more than one row, each with the location it was stored with. The section asks the device again when you change the choice while it is open, and nothing in it is saved or sent.
 
 ### Include reference pictures
 
@@ -102,7 +102,9 @@ The audit log records the download with how many pictures it held, and never whi
 
 ### What the copy adds
 
-A copy with an approximate or an exact location is the database as it is, with two more things in it, one table and one view:
+A copy with an approximate or an exact location is the database as it is, with two more things in it, one table and one view. Once the public map is live, it can also hold two tables for the map's choices, described under [The public map's choices](#the-public-maps-choices).
+
+The table and the view are:
 
 | Copy | Table | View |
 |---|---|---|
@@ -141,7 +143,28 @@ The table holds the places the device has been at that have a location, and that
 
 A [correction](location.md#correct-a-wrong-location-or-heading) shows in the copy as corrected: the place has one point, and a corrected place has the new one, with its rows' rounded location corrected the same way, and its area is the one for the new point. A copy you downloaded earlier keeps the values it had, so two copies of the same device can differ, and the newer one is right. The copy doesn't hold the record of corrections.
 
-The database on the device is unchanged: it never holds either table or view, and the **Download the database** button on the Data export page still saves rounded locations only. The device removes its working copy when the download ends, and a copy that leaves a location out holds no trace of it in the file's free space. The file you saved with an exact location says where the device was, so give it only to people who should know. The `survey_exact_location` table holds what the [`exact_location`](../data-and-payloads/data-overview.md#the-location-in-a-database-copy) attribute holds when the server receives the exact location, and `survey_approximate_location` holds what the `approximate_location` attribute holds for an area.
+The database on the device is unchanged: it never holds a table or view that a copy adds, and the **Download the database** button on the Data export page still saves rounded locations only. The device removes its working copy when the download ends, and a copy that leaves a location out holds no trace of it in the file's free space. The file you saved with an exact location says where the device was, so give it only to people who should know. The `survey_exact_location` table holds what the [`exact_location`](../data-and-payloads/data-overview.md#the-location-in-a-database-copy) attribute holds when the server receives the exact location, and `survey_approximate_location` holds what the `approximate_location` attribute holds for an area.
+
+#### The public map's choices
+
+!!! info "Not until the public map is live"
+
+    Until a release opens the public map, no copy holds the two tables below, and every copy is as described above.
+
+Once the public map is live and the device is sharing, a copy with a location also holds what you chose for the map. It has two more tables:
+
+| Table | What it holds |
+|---|---|
+| `sharing_consent` | One row, saying what the choices were made for: `target` (`maintainer` for Traffic Monitor's server, or `own` for a server of your own), `location` (`approximate` or `exact`, the copy's own choice), `public_map` (1 when the public map is on for the server, else 0), and `notice_version` (the version of the notice that Share data was granted under; `own-server` for a server of your own, which has no notice, and `pre-consent` when the device was already uploading before it asked for your choice; empty when there is none) |
+| `survey_public_map` | One row for each place you chose to show on the map, at most 200: `survey_id`, `mode` (`area` or `block`), the centre of the area as `lat` and `lon`, and its radius in metres as `radius_m` |
+
+The copy never names your own server: it says only that the choice is for a server of your own. With the map off, `survey_public_map` is in the file with no row, and the record says the map is off. A server that receives no location lists no place, and the record still says whether the map is on.
+
+A copy never lists a place more exactly than the copy itself. An approximate copy lists only areas of its own size or larger, and no street-block place, even when the map shows the place's street block. An exact copy lists what the server's list holds, and a place is shown as its street block only for Traffic Monitor's server. Neither lists a place the server's list leaves out. A place is listed only when the copy's `deployment` table has a row for it. A copy with no location holds neither table, and neither does a copy made while the device isn't sharing.
+
+The device's own database never holds either table. A script can read them to tell which places were on the map, and for which kind of server, when you made the copy.
+
+If Node-RED on the device is older than the control app, as it can be in the middle of a software update, the download doesn't start. The page says: "The download wasn't started. Node-RED on this device is older than the control app and can't add the public map's choices. Finish the software update, or download with no location." The audit log records the download with how many places it listed for the map, and never which, or the server.
 
 ## Who can see where this device is
 

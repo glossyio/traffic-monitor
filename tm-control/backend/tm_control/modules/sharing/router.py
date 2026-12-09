@@ -47,11 +47,11 @@ from tm_control.modules.auth.deps import client_ip, current_user, require_admin
 from tm_control.modules.location import reconcile
 from tm_control.modules.location.access import config_error, load_config, save_config
 from tm_control.modules.location.areas import BodySize
-from tm_control.modules.location.config import ConfigError, PublicPlace, Upload
+from tm_control.modules.location.config import ConfigError, NodeRedConfig, PublicPlace, Upload
 from tm_control.modules.location.places import MapDisplay, Places, Survey
 from tm_control.modules.location.router import NODERED_MESSAGES, MapKind, require_map_choice
 from tm_control.modules.secrets.router import SecretState, secret_state
-from tm_control.modules.sharing import default, download, follow, public_map, sent
+from tm_control.modules.sharing import default, download, follow, in_force, public_map, sent
 from tm_control.modules.sharing.consents import (
     DATABASE_LEVEL,
     LEGACY_EXACT,
@@ -295,8 +295,9 @@ def _state(app_state, user: User, report: dict | None) -> SharingState:
     admin = user.role == "admin"
     place = config.deployment()  # the place in use, as Node-RED reads it
     notice_version = app_state.notice.version
-    on = target is not None and upload.enabled and public_map.on(consents, target)
-    map_places, map_place = _map_facts(app_state, target, level, on, admin)
+    found = in_force.read(consents, upload, maintainer_host)
+    live = app_state.manifest.sharing.public_map_live
+    map_places, map_place = _map_facts(app_state, target, level, found.map_on, admin)
     return SharingState(
         enabled=upload.enabled,
         target=_kind(target),
@@ -308,14 +309,14 @@ def _state(app_state, user: User, report: dict | None) -> SharingState:
         share_data=_consent_out(latest.get("share_data")),
         location=_location_out(latest, level),
         public_map=_consent_out(latest.get("public_map")),
-        public_map_live=app_state.manifest.sharing.public_map_live,
+        public_map_live=live,
         notice_version=notice_version,
         notice_current=_notice_current(target, latest, notice_version),
         review_needed=consents.review_needed(),
         has_location=place.lat is not None and place.lon is not None,
         writable=admin,
         server=server_status(report, time.time()),
-        download=download.facts(app_state, report) if admin else None,
+        download=download.facts(app_state, report, map_choices=live and found.sharing) if admin else None,
         default=_default(app_state),
         map_places=map_places,
         map_place=map_place,
@@ -384,7 +385,7 @@ def _check_notice(
     latest: dict[str, Consent],
     wanted: dict[str, bool],
     level: Level | None,
-    in_force: Level | None,
+    level_now: Level | None,
     version: str,
 ) -> None:
     """The maintainer's server, upload on: the current notice version is needed only when the save turns Share data on
@@ -399,7 +400,7 @@ def _check_notice(
     if body.notice_version is None:
         if _notice_current(target, latest, version):
             return
-        more = exactness(level) > exactness(_effective(in_force))
+        more = exactness(level) > exactness(_effective(level_now))
         if not (more or any(wanted[name] and not _granted(latest.get(name)) for name in ("share_data", "public_map"))):
             return
     raise _invalid("That isn't the current notice. Reload the page to read it.", "notice_version")
@@ -411,7 +412,7 @@ def _record(
     latest: dict[str, Consent],
     wanted: dict[str, bool],
     level: Level | None,
-    in_force: Level | None,
+    level_now: Level | None,
     version: str,
     kept_version: str | None,
     user_id: int,
@@ -438,15 +439,15 @@ def _record(
     wrote_location = False
     if level is not None:
         # An old exact_location row is no `location` row: a save that keeps it writes the first one.
-        kept = in_force == level and "location" in latest
+        kept = level_now == level and "location" in latest
         if not kept or (regrant and row.notice_version != version):
             recorded = version if regrant else (row.notice_version if _granted(row) else kept_version)
             consents.record(target, "location", True, recorded, user_id, level=level)
             wrote_location = True
-    elif in_force is not None:
+    elif level_now is not None:
         consents.record(
             target, "location", False, row.notice_version, user_id,
-            level=Level(row.level or in_force.location, row.size),
+            level=Level(row.level or level_now.location, row.size),
         )
         wrote_location = True
 
@@ -563,15 +564,15 @@ def save_sharing(body: SharingIn, request: Request, admin: User = Depends(requir
         except ConfigError as error:
             raise config_error(error) from None
         latest = consents.latest(target)
-        in_force = consents.level(target)
-        _check_notice(body, target, latest, wanted, level, in_force, notice_version)
+        level_now = consents.level(target)
+        _check_notice(body, target, latest, wanted, level, level_now, notice_version)
         # Without the version a save keeps the grants as they are, under the notice they were given under
         regrant = target != MAINTAINER or body.notice_version is not None
         config = load_config(app_state)
         upload = config.upload()
         old_target = target_key(upload.host, maintainer_host)
         old_latest = latest if old_target == target else (consents.latest(old_target) if old_target else {})
-        old_level = in_force if old_target == target else (consents.level(old_target) if old_target else None)
+        old_level = level_now if old_target == target else (consents.level(old_target) if old_target else None)
         before = _settings(upload, old_target, old_latest, old_level)
         plan = _plan_places(app_state, body, target, level, upload, old_target)
 
@@ -598,7 +599,7 @@ def save_sharing(body: SharingIn, request: Request, admin: User = Depends(requir
         # display is undone at once, not at the next GET.
         try:
             wrote_location = _record(
-                consents, target, latest, wanted, level, in_force, version,
+                consents, target, latest, wanted, level, level_now, version,
                 share.notice_version if share is not None else None, admin.id, regrant,
             )
             cleared = public_map.forget_other(app_state.state, target)
@@ -652,6 +653,19 @@ def save_default(body: DefaultIn, request: Request, admin: User = Depends(requir
         return _state(app_state, admin, report)
 
 
+def _chosen_map(app_state, location: str, size: int) -> dict | None:
+    """The public map's choices a copy of this kind carries (download.map_part), from config.yml's upload, the record,
+    the manifest's public_map_live, and the places; None when the file can't be read."""
+    try:
+        config = NodeRedConfig(app_state.config_path)
+    except ConfigError:
+        return None
+    found = in_force.read(Consents(app_state.state), config.upload(), app_state.manifest.sharing.maintainer_host)
+    return download.map_part(
+        Places(app_state.state).list(), location, size, found, app_state.manifest.sharing.public_map_live
+    )
+
+
 @router.post("/download", response_model=DownloadOut)
 def start_download(body: DownloadIn, request: Request, response: Response, admin: User = Depends(require_admin)):
     """A one-time link to a copy of the database that carries no location, an approximate one (an area of `size` for
@@ -660,14 +674,18 @@ def start_download(body: DownloadIn, request: Request, response: Response, admin
     copy when the link is fetched. The body's `pictures` (stored picture ids, each once, none by default) puts those
     pictures in the archive, and `looked` must then be true: 422 otherwise. A picture that is gone is 409
     `picture_gone`, too little free space 409 `no_space`, two pictures that would have one file name 409
-    `same_name`, and a Node-RED that doesn't take the pictures 502 `nodered_old`. The audit row's detail is the choice
-    and the count of places, and ` pictures=<n>` when it carries pictures, never a picture; the link is in no log."""
+    `same_name`, and a Node-RED that doesn't take the pictures 502 `nodered_old`. While the public map is live and the
+    device is sharing, a copy with a location carries the map's choices (download.map_part), and a Node-RED that
+    doesn't take them is 502 `nodered_old` too. The audit row's detail is the choice and the count of places, then
+    ` map_places=<n>` when it carries the map's choices and ` pictures=<n>` when it carries pictures, never a picture,
+    a place, or a host; the link is in no log."""
     app_state = request.app.state
     try:
         reconcile.ensure(app_state, admin.id)
     except ConfigError as error:
         raise config_error(error) from None
-    url, detail = download.link(app_state, admin, client_ip(request), body)
+    chosen_map = _chosen_map(app_state, body.location, body.size)
+    url, detail = download.link(app_state, admin, client_ip(request), body, chosen_map)
     Audit(app_state.state).record(admin.id, "sharing.download", detail)
     response.headers["Cache-Control"] = "no-store"
     return {"url": url}
@@ -697,7 +715,7 @@ def preview_download(
     except NodeRedError as error:
         raise ApiError(502, "nodered_error", NODERED_MESSAGES.get(error.code, "Node-RED answered an error.")) from None
     response.headers["Cache-Control"] = "no-store"
-    return download.preview(located, in_use, location, size, rows)
+    return download.preview(located, in_use, location, size, rows, _chosen_map(app_state, location, size))
 
 
 @router.get("/preview", response_model=SentPreview)
