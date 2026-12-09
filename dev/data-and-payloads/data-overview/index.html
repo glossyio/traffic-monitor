@@ -2904,6 +2904,76 @@
 </tbody>
 </table>
 <p><code>deployment_exact</code> is the <code>deployment</code> table with two more columns after its own, <code>exact_lat</code> and <code>exact_lon</code>, taken from <code>survey_exact_location</code> by <code>survey_id</code>. They are empty for a row whose place has no row in the table: a place with no location, a place deleted from the Location page, and a deployment from before any place was recorded. A planned place is never in the table. The table holds what the <code>exact_location</code> attribute holds when the server <a href="../../use/sharing/#choose-the-location-the-server-receives">receives the exact location</a>: a place's id and its coordinates. <a href="../../use/sharing/#what-the-copy-adds">Share data</a> has example queries.</p>
+<p>Once the public map is live and the device is sharing, a copy with an approximate or an exact location also holds what you chose for the map, in two more tables. A copy with no location never has them. <code>sharing_consent</code> has exactly one row:</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Type</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>target</code></td>
+<td>TEXT</td>
+<td><code>maintainer</code> for Traffic Monitor's server, or <code>own</code> for a server of your own. Never a host.</td>
+</tr>
+<tr>
+<td><code>location</code></td>
+<td>TEXT</td>
+<td><code>approximate</code> or <code>exact</code>, the copy's own location</td>
+</tr>
+<tr>
+<td><code>public_map</code></td>
+<td>INTEGER</td>
+<td>1 when the public map is on for the server, else 0</td>
+</tr>
+<tr>
+<td><code>notice_version</code></td>
+<td>TEXT</td>
+<td>The version of the notice that Share data was granted under, as the <code>consents</code> attribute says it. It is <code>own-server</code> for a server of your own, which has no notice, and <code>pre-consent</code> when the device was already uploading before it asked for your choice. Empty when there is none.</td>
+</tr>
+</tbody>
+</table>
+<p><code>survey_public_map</code> has one row for each place you chose to show on the map, at most 200, and no row while <code>public_map</code> is 0:</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Type</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>survey_id</code></td>
+<td>TEXT, primary key</td>
+<td>The place, as in <code>deployment.survey_id</code>. A place the <code>deployment</code> table doesn't name has no row.</td>
+</tr>
+<tr>
+<td><code>mode</code></td>
+<td>TEXT</td>
+<td><code>area</code> for an area, or <code>block</code> for the street block</td>
+</tr>
+<tr>
+<td><code>lat</code></td>
+<td>REAL</td>
+<td>Latitude of the centre of the area, in decimal degrees</td>
+</tr>
+<tr>
+<td><code>lon</code></td>
+<td>REAL</td>
+<td>Longitude of the centre of the area, in decimal degrees</td>
+</tr>
+<tr>
+<td><code>radius_m</code></td>
+<td>INTEGER</td>
+<td>The area's radius, in whole metres</td>
+</tr>
+</tbody>
+</table>
+<p>No place is listed more exactly than the copy: an approximate copy lists only areas of its own size or larger, and no <code>block</code>. Neither table is in <code>tmdb.sqlite</code>, and no migration adds one. See <a href="../../use/sharing/#the-public-maps-choices">The public map's choices</a> for when a copy has them.</p>
 <h3 id="schema-versions">Schema versions<a class="headerlink" href="#schema-versions" title="Permanent link">&para;</a></h3>
 <p>The tables are defined by numbered migrations in the repository's <a href="https://github.com/glossyio/traffic-monitor/tree/main/container/node-red-tm/schema"><code>container/node-red-tm/schema/</code></a> folder, and <code>schema.sql</code> there shows the whole current schema. Each time the Node-RED service starts, it applies any migrations the database doesn't have yet and records the schema version in the database. Before it does, it saves a copy of the database in <code>/opt/traffic-monitor/node-red-tm/db/backup/</code> and keeps only the most recent copy. It makes no copy of a new database, or when the disk has less free space than about 1.2 times the database's size. It also makes none when the only migration to apply is the first, which only adds missing tables. You can read the version with <code>PRAGMA user_version;</code>.</p>
 <p>If a migration fails, it's rolled back, and Node-RED starts on the previous version, which may not be able to save new data. The control app's <a href="../../use/device-health/#the-status-page">Status page</a> then shows <strong>Database schema</strong> as a problem. To see why, run <code>sudo journalctl -u node-red-tm | grep tmdb-migrate</code>, or download the diagnostics on the Device page. See <a href="../../help-and-faq/frequently-asked-questions/#troubleshooting">the FAQ entry</a>.</p>
