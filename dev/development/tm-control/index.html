@@ -2460,6 +2460,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#the-radars-module" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The Radars module
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-sharing-module" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2944,6 +2955,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#the-radars-module" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The Radars module
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-sharing-module" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3242,7 +3264,7 @@
                  nodered, go2rtc), github (the one way to the internet), mqtt,
                  redact, yamlfile
   modules/       one folder per feature, each with a router: auth, setup, account, jobs, status, services, apps,
-                 hardware, network, secrets, system, time, detection, cameras, location, sharing, pictures, update
+                 hardware, network, secrets, system, time, detection, cameras, location, radars, sharing, pictures, update
 </code></pre></div>
 <p>Rules live in the backend; the UI shows what the API returns and posts what the operator types. <code>tm-control/ui/README.md</code> describes the UI's layout and design.</p>
 <h3 id="root-jobs-and-polkit">Root jobs and polkit<a class="headerlink" href="#root-jobs-and-polkit" title="Permanent link">&para;</a></h3>
@@ -3612,6 +3634,28 @@
 <p><strong>The mount.</strong> Node-RED's unit has <code>Volume=/var/lib/tm-control/handover:/handover:ro</code>, and the container runs as the code owner, the control app's user, so it reads the folder's 0600 and 0700 entries. It sees this folder and nothing else of the state directory. Podman can't start a container whose mount source is missing, so the installer makes the folder (the code owner's, mode 0700) before it writes Node-RED's unit, in a full run and with <code>-t node-red-tm</code> alone, and the unit makes it again before each start with <code>ExecStartPre=-/usr/bin/install -d</code>, as the revproxy's unit does for the update folder. The <code>-</code> means a failure of that step doesn't keep Node-RED down: counting stops when Node-RED does. The path is one value, <code>tmsetup_tm_control_handover_dir</code>, which a test ties to <code>HANDOVER</code> in <code>modules/pictures/handover.py</code>. This folder is not the updater's <a href="../software-update/#the-hand-over-file">hand-over file</a>; the two share a word and nothing else.</p>
 <p><strong>Node-RED's side.</strong> "tm-internal: validate database copy" takes an optional <code>pictures</code>: 32 lowercase hex characters, and anything else under that key, <code>null</code> included, is a 400 that names <code>pictures</code>. "tm-internal: keep database copy request" keeps it with the request under its ticket and answers <code>200 {"pictures": true}</code> for a request with pictures, and 204 with no body for one without. In "Validate filenames, setup tar", a request with pictures must find <code>/handover/&lt;name&gt;/reference-pictures</code> a directory. If it isn't, the answer is 404, "The reference pictures for this download are no longer waiting on the device. Start the download again from the Sharing page.", with one fixed error line in the log, and no copy is started. Otherwise <code>tar</code>'s arguments are <code>-C /handover/&lt;name&gt; reference-pictures -C &lt;snapshot&gt; -- &lt;copy name&gt;.sqlite</code>, the pictures first and then the database, and the archive's name ends <code>&lt;copy name&gt;-with-pictures.tar.gz</code>. The request stays under its ticket until it expires, so a second fetch, which Android's sign-in window makes, gets the same pictures. No flow code reads a picture: the function only checks that the folder is a directory and names it to <code>tar</code>, which reads the files where they are. No function node lists the folder, opens a file in it, or copies it.</p>
 <p><strong>Fake mode.</strong> The route, the folder, and the Sharing page's review work on a laptop, on fake mode's drawings. <code>FakeNodeRed.keep_copy</code> takes and refuses what the flows do and answers as they do. Fake mode has no <code>/storefiles</code>, so the link itself goes nowhere.</p>
+<h3 id="the-radars-module">The Radars module<a class="headerlink" href="#the-radars-module" title="Permanent link">&para;</a></h3>
+<p>The <code>radars</code> module keeps each radar's own settings in Node-RED's <code>config.yml</code>: the speed unit, the slowest speed, the threshold, and the extra commands. It's for admins only. The rules (the five units, the limits, the defaults, the 0.05 that tells two slowest speeds apart, and what a command may be) are in <code>core/radar_settings.py</code>, and <code>modules/radars/reported.py</code> holds the readers of the radar's answer that the Mounting routes use too.</p>
+<table>
+<thead>
+<tr>
+<th>Route</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /radars/settings</code></td>
+<td>The units and limits, and for each entry of <code>sensors.radars</code> that is a mapping, on or off, in the file's order: the settings as typed, the values the radar should answer for them (<code>expected</code>, blanks filled in), what it last reported, <code>differs</code>, and <code>version</code>. <code>differs</code> compares the unit's word, the slowest speed, and the threshold, and is null when the radar has no answer or the answer carries none of the three. <code>version</code> is a short code that changes whenever the file's unit, slowest speed, threshold, or command list for that radar changes, by hand or by a save; it holds none of their text. <code>reported</code> is false when Node-RED doesn't answer, which isn't an error</td>
+</tr>
+<tr>
+<td><code>PUT /radars/{name}/settings</code></td>
+<td>Saves one radar's four settings, and may also send back the <code>version</code> the form was loaded with. The checks come in this order. 404 <code>unknown_radar</code> for a name the file lacks, before any value is looked at. Then, when a <code>version</code> is sent and the file's is no longer that one, 409 <code>config_changed</code>, and nothing is written; a save without a <code>version</code> goes over a hand edit. Then the values. A body of the wrong JSON types, such as a number sent as text or a missing key, gets the framework's 422, whose <code>detail</code> is a list of <code>loc</code>, <code>msg</code>, and <code>type</code>. A value the rules refuse gets 422 <code>validation</code>, whose <code>detail</code> is <code>{errors: [{field, index, reason}]}</code>: every problem, with its field, a command's place in the list, and a reason code (<code>SAVE_REASONS</code>). Nothing that was sent is in either answer. Each command is trimmed before it is checked and stored. 409 <code>config_changed</code> also when the file changed during the save. It writes through <code>NodeRedConfig.set_radar_settings</code>, with a backup beside the file, and writes nothing when the form is as loaded. When the file changed and the radar is on, the answer waits up to 20 seconds for the radar to confirm the settings, using the Mounting save's interval and time limit; <code>confirmed</code> is null when there was no wait. The answer's <code>radar</code> carries the file's new <code>version</code></td>
+</tr>
+</tbody>
+</table>
+<p>A save that changes the file adds one audit row, <code>radar.settings</code>, with the radar's name, the names of the settings that changed, and the number of commands. A command's text is in no audit row, log line, or error.</p>
+<p>The diagnostics hold <code>config.yml</code> out, and as a backstop <code>secret_values</code> also blanks each extra command of six characters or more, and the part after its first <code>=</code>, trimmed, when that is six or more. <a href="../../use/backup/">Back up the device</a> tells people that a saved copy of <code>config.yml</code> holds the commands as typed.</p>
 <h3 id="the-sharing-module">The Sharing module<a class="headerlink" href="#the-sharing-module" title="Permanent link">&para;</a></h3>
 <p>The <code>sharing</code> module serves the <a href="../../use/sharing/">Sharing page</a>. Its routes sit under <code>/api/v1/sharing</code>; any signed-in user can read, and only an admin can write. A viewer's answer has no host for an operator's own server, no token state, and no <code>download</code>; the <code>default</code> is in every answer.</p>
 <table>
