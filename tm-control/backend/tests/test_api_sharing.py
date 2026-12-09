@@ -23,7 +23,9 @@ from tm_control.modules.location import square
 from tm_control.modules.location.config import NodeRedConfig
 from tm_control.modules.location.places import MapDisplay, Places
 from tm_control.modules.sharing import follow, public_map
-from tm_control.modules.sharing.consents import FILE, MAINTAINER, OWN_SERVER, Consents, target_key
+from tm_control.modules.sharing.consents import FILE, MAINTAINER, OWN_SERVER, Consents, Level, target_key
+
+sharing_router = importlib.import_module("tm_control.modules.sharing.router")
 
 BASE = "http://tm-test.local"
 ORIGIN = {"Origin": BASE}
@@ -1761,18 +1763,21 @@ def test_the_places_stored_choices_are_counted_while_the_map_is_not_live(admin):
 
 
 def test_choices_stored_for_another_server_are_not_counted(admin):
+    """`stored` counts the choices only for the target they were made for. _map_facts is called itself, because a
+    request's follow step first clears every choice made for another target and would leave nothing to count."""
     map_on(admin)
     place(admin, "area", 8)
-    assert get(admin)["map_places"]["stored"] == 1
-    # The row names another server: the next save for the one in force clears them, so none is its choice
-    con = admin.app.state.state.connect()
-    try:
-        con.execute("UPDATE device SET value = 'own:other.example.invalid' WHERE key = ?", (public_map.KEY,))
-        con.commit()
-    finally:
-        con.close()
-    assert list(displays(admin).values()) == [("area", 8)]  # still stored
-    assert get(admin)["map_places"]["stored"] == 0
+    app_state = admin.app.state
+    assert public_map.chosen_for(app_state.state) == MAINTAINER
+    level = Level("approximate", 8)
+
+    def stored(target):
+        return sharing_router._map_facts(app_state, target, level, True, False)[0].stored
+
+    assert stored(MAINTAINER) == 1
+    assert stored(target_key(OTHER, MAINTAINER_HOST)) == 0
+    assert stored(None) == 0
+    assert list(displays(admin).values()) == [("area", 8)]  # still stored: only the count differs
 
 
 def test_turning_by_file_off_under_an_own_server_leaves_traffic_monitors_server_not_sharing(admin):
