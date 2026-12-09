@@ -77,7 +77,7 @@ Choose **Settings** on a camera's row. The row opens to its settings. Change the
 The drop-down lists the radars the device was installed with, each with its state:
 
 * **off in config.yml**: the radar's entry has `enabled: false`, so it reads nothing.
-* **port closed**: Node-RED hasn't opened the radar's serial port, for example because the radar was plugged in after the install. A radar that is off in `config.yml` shows both marks. See [First-time setup](../setup-guide.md#5-check-the-counts).
+* **port closed**: Node-RED hasn't opened the radar's serial port, for example because the radar is unplugged, or was plugged in after Node-RED started. The Status page's radar row says which; see [The radar check](device-health.md#the-radar-check). A radar that is off in `config.yml` shows both marks. See [First-time setup](../setup-guide.md#5-check-the-counts).
 * **not set up in config.yml**: the radar has no entry under `sensors.radars`, so it can't be chosen. Pairing a camera with it would record no speeds.
 * **missing**: the camera's current radar isn't one of the device's radars. Choose another, or **No radar**.
 

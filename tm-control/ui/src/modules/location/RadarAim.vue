@@ -11,7 +11,7 @@ import { computed, useId } from 'vue'
 import type { components } from '../../api/schema'
 import { both, shown, type Unit } from './lengths'
 import DirectionsTable from './DirectionsTable.vue'
-import FieldHelp from './FieldHelp.vue'
+import FieldHelp from '../../components/FieldHelp.vue'
 import FoldRow from './FoldRow.vue'
 import Marked from './Marked.vue'
 import MarkedLine from './MarkedLine.vue'
@@ -450,5 +450,11 @@ function errors(field: { bad: boolean }, name: string): string[] {
         <p v-if="facts" class="text-body-1 mt-2">{{ facts }}</p>
       </FoldRow>
     </div>
+
+    <p class="text-body-2 text-secondary mt-6">
+      This radar's other settings are under
+      <router-link to="/device#radar-settings" class="text-primary">Radar settings on the Device page</router-link
+      >.
+    </p>
   </div>
 </template>

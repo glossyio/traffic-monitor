@@ -28,6 +28,7 @@ from tm_control.adapters.timedate import Ntp, TimeState
 from tm_control.core.auth import Device, SetupCode
 from tm_control.core.checks import Check, CheckGroup, Group
 from tm_control.core.claim_cli import CommandError
+from tm_control.core.radar_settings import expected
 from tm_control.core.settings import EULA_PATH, FAKE_FIXTURES, FAKE_MANIFEST, FAKE_STATUS, Settings
 from tm_control.core.state import State
 
@@ -646,6 +647,7 @@ class FakeNodeRed(NodeRed):
         self._upload = False  # config.yml's thingsboard.enabled as last read
         self._clock = time.time  # tests replace it; the radars' answers are timed by it
         self._radars: dict[str, tuple[bool, float, float]] = {}  # each radar's enabled and two keys, as last read
+        self._radar_keys: dict = {}  # each radar's RadarKeys (the unit, two numbers, and commands), as last read
         self._radars_changed_at: float | None = None  # when the file last changed (None before the first read)
         self._radars_answered = True  # whether the radars have answered what the file held at that time
         self._radar_info: dict[str, dict | None] = {}  # what each radar answered last
@@ -682,6 +684,7 @@ class FakeNodeRed(NodeRed):
         self._engine(self._deployment, config.mountings(), config.listed_sensors())
         enabled, cosines = config.radars(), config.radar_cosines()
         self._radars = {name: (enabled[name], *cosines[name]) for name in enabled}
+        self._radar_keys = config.radar_settings()
         first = self._radars_changed_at is None
         self._radars_changed_at = self._clock()
         self._radars_answered = False
@@ -691,18 +694,30 @@ class FakeNodeRed(NodeRed):
     def _answer_radars(self, at: float) -> None:
         """The radars answer what the file holds: an enabled one with a made-up OPS243-A's answers, whose two angles
         are the file's keys; one that is off, or that the file no longer lists, with none. Never a serial number.
+        The unit, slowest speed, and threshold are what the file's keys ask for (core.radar_settings.expected).
         In the "silent" mode none answers, and in "no_angles" the answer leaves the two angles out."""
         angles = self.radar != "no_angles"
         self._radar_info = {
             name: {
                 "part_number": "OPS243-A", "firmware_version": "1.2.1",
                 **({"cosine_inbound_deg": inbound, "cosine_outbound_deg": outbound} if angles else {}),
-                "speed_unit": "mph", "sampling_rate": 20000, "speed_min": 5, "magnitude_min": 20,
+                "speed_unit": (asked := self._expected(name))[0], "sampling_rate": 20000,
+                "speed_min": asked[1], "magnitude_min": asked[2],
                 "answered_at": _iso(at),
             } if enabled and self.radar != "silent" else None
             for name, (enabled, inbound, outbound) in self._radars.items()
         }
         self._radars_answered = True
+
+    def _expected(self, name: str) -> tuple:
+        keys = self._radar_keys.get(name)
+        return expected(*((keys.speed_unit, keys.speed_min, keys.magnitude_min) if keys else (None, None, None)))
+
+    def set_radar_answer(self, name: str, info: dict | None) -> None:
+        """A test hook: from now on the radar `name` answers `info` as given (None: no answer), whatever the file holds."""
+        with self._lock:
+            self._radar_info[name] = info
+            self._radars_answered = True
 
     def _radar_report(self) -> dict:
         """Node-RED's `radars` of the status: every radar the file lists. After RADAR_ANSWERS_AFTER seconds the file

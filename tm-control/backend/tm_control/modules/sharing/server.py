@@ -10,7 +10,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-STALE_AFTER = 900  # seconds: three of the five-minute system metrics missed
+STALE_AFTER = 1200  # seconds: a five-minute mark that comes late costs two watch log uploads; this leaves one more mark
 FAILURES = ("refused", "rejected", "server_error", "unreachable")
 
 

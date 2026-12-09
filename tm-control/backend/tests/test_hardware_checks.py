@@ -36,10 +36,16 @@ AddDevice=/dev/bus/usb:/dev/bus/usb
 AddDevice=/dev/rpi-hevc-dec
 AddDevice=/dev/video19:/dev/video19
 """
-NODE_RED_UNIT = """[Container]
-ContainerName=node-red-tm
-AddDevice=/dev/ttyACM0
-"""
+LISTED = "TM_NODE_RED_DEVICES=--device=/dev/ttyACM0\n"
+PLUGGED_IN_LATE = ("A radar is plugged in, but it wasn't there when Node-RED last started. Restart Node-RED to use "
+                   "it.")
+NO_LIST = ("Node-RED's list of the ports it started with couldn't be read, so it's unknown whether it has this "
+           "radar. Restart Node-RED.")
+STARTING = "Node-RED is starting, so its list of ports isn't written yet. This row fills in when it has started."
+NOT_OPEN = ("Node-RED hasn't opened TM_RADAR_SERIAL_PORT_00's port. Restart Node-RED; if that doesn't help, unplug "
+            "the radar and plug it back in. If the radar was added after the install, was unplugged when the "
+            "installer or an update last ran, or its line in node-red-tm.env changed since, re-run the installer "
+            "with tmsetup.sh -t node-red-tm.")
 NODE_RED_ENV = """NODE_RED_CREDENTIAL_SECRET=test-credential-secret
 TM_MQTT_BROKER_PASSWORD=test-broker-password
 TM_RADAR_SERIAL_PORT_00=/dev/ttyACM0
@@ -68,7 +74,8 @@ class FakeHardware:
         self.units = tmp_path / "systemd"
         self.units.mkdir()
         (self.units / "frigate.container").write_text(FRIGATE_UNIT)
-        (self.units / "node-red-tm.container").write_text(NODE_RED_UNIT)
+        self.devices = tmp_path / "node-red-devices.env"
+        self.devices.write_text(LISTED)
         self.proc_modules = tmp_path / "modules"
         self.proc_modules.write_text(PROC_MODULES)
         self.media = tmp_path / "media"
@@ -88,6 +95,7 @@ class FakeHardware:
 
         monkeypatch.setattr(hardware, "usb_ids", counted_usb_ids)
         monkeypatch.setattr(hardware, "UNIT_DIR", self.units)
+        monkeypatch.setattr(hardware, "NODE_RED_DEVICES", self.devices)
         monkeypatch.setattr(hardware, "PROC_MODULES", self.proc_modules)
         monkeypatch.setattr(hardware, "MEDIA_DEVICES", self.media)
         monkeypatch.setattr(hardware, "path_exists", lambda path: path in self.paths)
@@ -351,9 +359,8 @@ def test_hevc_passed_needs_the_unit_line_and_a_running_frigate(hw):
 
 def test_unreadable_unit_file_is_unknown(hw):
     (hw.units / "frigate.container").unlink()
-    (hw.units / "node-red-tm.container").unlink()
     checks = hardware_group(hw)
-    for check_id in ("hardware.detector.edgetpu_usb", "hardware.hevc.passed", "hardware.radar.ttyACM0"):
+    for check_id in ("hardware.detector.edgetpu_usb", "hardware.hevc.passed"):
         assert (checks[check_id].status, checks[check_id].fix) == ("unknown", RESCAN), check_id
 
 
@@ -371,8 +378,7 @@ def test_radar_layers(hw):
 
     hw.paths.add("/dev/ttyACM1")
     check = hardware_group(hw)["hardware.radar.ttyACM1"]
-    assert (check.status, check.fix) == ("error", RESCAN)
-    assert "tmsetup.sh -t node-red-tm" in check.detail
+    assert (check.status, check.fix, check.detail) == ("error", RESTART_NODE_RED, PLUGGED_IN_LATE)
     hw.paths.discard("/dev/ttyACM1")
 
     hw.paths.discard("/dev/ttyACM0")
@@ -425,17 +431,75 @@ def test_a_radar_on_a_port_no_name_points_at_says_to_re_run_the_installer(hw):
     assert "restart Node-RED" not in check.detail
 
 
-def test_a_port_node_red_hasnt_opened_names_the_installer_too(hw):
+@pytest.mark.parametrize("state", ["active", "failed", "inactive", "deactivating", "reloading", None])
+def test_a_radar_plugged_in_after_the_start_offers_the_restart(hw, state):
+    hw.devices.write_text("TM_NODE_RED_DEVICES=\n")
+    if state is not None:
+        hw.service_states["node-red-tm.service"] = {"LoadState": "loaded", "ActiveState": state}
+    check = _radar(hw)
+    assert (check.status, check.fix, check.detail) == ("error", RESTART_NODE_RED, PLUGGED_IN_LATE)
+
+
+@pytest.mark.parametrize("listed", [LISTED, "TM_NODE_RED_DEVICES=\n", None])
+def test_an_unplugged_radar_is_not_plugged_in_whatever_the_list_says(hw, listed):
+    hw.paths.discard("/dev/ttyACM0")
+    hw.devices.unlink() if listed is None else hw.devices.write_text(listed)
+    check = _radar(hw)
+    assert (check.status, check.fix) == ("error", RESCAN) and "not plugged in" in check.detail
+
+
+@pytest.mark.parametrize("text", [None, "", "OTHER=1\n"])
+def test_a_list_that_cant_be_read_is_unknown_with_the_restart(hw, text):
+    hw.devices.unlink() if text is None else hw.devices.write_text(text)
+    check = _radar(hw)
+    assert (check.status, check.fix, check.detail) == ("unknown", RESTART_NODE_RED, NO_LIST)
+
+
+def test_a_list_not_written_yet_while_node_red_starts_offers_no_restart(hw):
+    """From a boot until Node-RED's last start lines run there is no list; a restart then would end a running
+    migration, so the row says Node-RED is starting and offers the group's re-scan."""
+    hw.devices.unlink()
+    hw.service_states["node-red-tm.service"] = {"LoadState": "loaded", "ActiveState": "activating"}
+    check = _radar(hw)
+    assert (check.status, check.fix, check.detail) == ("unknown", RESCAN, STARTING)
+
+
+def test_a_radar_the_last_starts_list_doesnt_name_while_node_red_starts_offers_no_restart(hw):
+    """A restart removes the last start's list only as its last step but one, so while Node-RED starts the list can
+    still be the last start's: a radar plugged in since then gets the starting row, not the restart."""
+    hw.devices.write_text("TM_NODE_RED_DEVICES=\n")
+    hw.service_states["node-red-tm.service"] = {"LoadState": "loaded", "ActiveState": "activating"}
+    check = _radar(hw)
+    assert (check.status, check.fix, check.detail) == ("unknown", RESCAN, STARTING)
+
+    hw.devices.write_text(LISTED)  # a port in the list goes on to the later layers
+    assert _radar(hw).detail != STARTING
+
+
+@pytest.mark.parametrize("state", ["active", "failed", "inactive", "deactivating", "reloading", None])
+def test_a_missing_list_offers_the_restart_unless_node_red_is_starting(hw, state):
+    hw.devices.unlink()
+    if state is not None:
+        hw.service_states["node-red-tm.service"] = {"LoadState": "loaded", "ActiveState": state}
+    check = _radar(hw)
+    assert (check.status, check.fix, check.detail) == ("unknown", RESTART_NODE_RED, NO_LIST)
+
+
+def test_a_port_node_red_hasnt_opened_names_the_restart_then_the_installer(hw):
     """A name whose line in node-red-tm.env moved since the install has its serial nodes off, so Node-RED never opens
-    its port: the check names the installer before the restart."""
+    its port: after the restart, the check names the installer."""
     hw.apps.edit_json(NODE_RED_STATUS, lambda body: body["radars"]["TM_RADAR_SERIAL_PORT_00"].update(port_open=False))
     check = _radar(hw)
-    assert (check.status, check.fix) == ("error", RESTART_NODE_RED)
-    assert check.detail.startswith("Node-RED hasn't opened TM_RADAR_SERIAL_PORT_00's port. If its line in "
-                                   "node-red-tm.env changed since the install, re-run the installer with "
-                                   "tmsetup.sh -t node-red-tm.")
-    assert check.detail.endswith("Otherwise restart Node-RED; if that doesn't help, unplug the radar and plug it "
-                                 "back in.")
+    assert (check.status, check.fix, check.detail) == ("error", RESTART_NODE_RED, NOT_OPEN)
+
+
+def test_the_list_is_read_once_for_every_radar(hw, monkeypatch):
+    hw.paths |= {"/dev/ttyACM1", "/dev/ttyACM2", "/dev/ttyACM3"}
+    reads = []
+    read = hardware.node_red_devices
+    monkeypatch.setattr(hardware, "node_red_devices", lambda: reads.append(1) or read())
+    assert len([check_id for check_id in hardware_group(hw) if check_id.startswith("hardware.radar.")]) == 4
+    assert reads == [1]
 
 
 def test_every_check_that_isnt_ok_has_a_fix(hw):
@@ -532,3 +596,19 @@ def test_radar_ports_reads_only_the_radar_lines(tmp_path, monkeypatch):
         "TM_RADAR_SERIAL_PORT_03": "/dev/ttyACM3",
     }
     assert "test-broker-password" not in repr(ports) and "test-credential-secret" not in repr(ports)
+
+
+@pytest.mark.parametrize(("text", "expected"), [
+    (None, None), ("", None), ("OTHER=--device=/dev/ttyACM0\n", None),
+    ("TM_NODE_RED_DEVICES=\n", set()),
+    ("TM_NODE_RED_DEVICES=--device=/dev/ttyACM0\n", {"/dev/ttyACM0"}),
+    ("TM_NODE_RED_DEVICES=--device=/dev/ttyACM0 --device=/dev/ttyACM1\n", {"/dev/ttyACM0", "/dev/ttyACM1"}),
+    ("TM_NODE_RED_DEVICES=--device=/dev/ttyACM0 --privileged /dev/ttyACM1\n", {"/dev/ttyACM0"}),
+    ("# a note\nTM_NODE_RED_DEVICES=--device=/dev/ttyACM0\r\n", {"/dev/ttyACM0"}),
+])
+def test_node_red_devices_reads_the_device_words(tmp_path, monkeypatch, text, expected):
+    path = tmp_path / "node-red-devices.env"
+    if text is not None:
+        path.write_text(text)
+    monkeypatch.setattr(hardware, "NODE_RED_DEVICES", path)
+    assert hardware.node_red_devices() == expected

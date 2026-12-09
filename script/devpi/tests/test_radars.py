@@ -1,5 +1,5 @@
-"""Radars: on their serial ports, passed to Node-RED, and configured under the expected names; the serial nodes
-of the others switched off."""
+"""Radars: on their serial ports, passed to Node-RED at its start, and configured under the expected names; the
+serial nodes of the others switched off."""
 
 import json
 import re
@@ -9,6 +9,7 @@ import pytest
 from devpi_checks import radar_env_names, read_root_file, require_pii_free
 
 ENV_LINE = re.compile(r"^(TM_RADAR_SERIAL_PORT_0[0-3])=(.*)$", re.MULTILINE)
+DEVICES_FILE = "/run/traffic-monitor/node-red-devices.env"
 
 
 @pytest.fixture
@@ -30,11 +31,21 @@ def test_no_unexpected_serial_devices(host, expect):
 
 
 def test_node_red_gets_the_radars(host, expect):
+    """Node-RED's unit names no radar port; its last start listed the expected ports and no other, and the running
+    container has each of them."""
     unit = host.file("/etc/containers/systemd/node-red-tm.container").content_string
-    passed = set(re.findall(r"^AddDevice=(/dev/ttyACM[0-3])", unit, re.MULTILINE))
+    assert not re.findall(r"^AddDevice=", unit, re.MULTILINE), "node-red-tm.container still names a device"
+    devices = host.file(DEVICES_FILE)
+    assert devices.exists, (
+        f"{DEVICES_FILE} is missing: Node-RED hasn't started with this unit; restart node-red-tm.service")
+    listed = set(re.findall(r"--device=(\S+)", devices.content_string))
     expected = {radar["port"] for radar in expect["radars"]}
-    assert passed == expected, (
-        f"node-red-tm.container passes {sorted(passed)}, expected {sorted(expected)}; re-run tmsetup.sh -t node-red-tm")
+    assert listed == expected, (
+        f"Node-RED's last start listed {sorted(listed)}, expected {sorted(expected)}; restart node-red-tm.service")
+    with host.sudo():
+        missing = [port for port in sorted(expected)
+                   if host.run(f"podman exec node-red-tm test -c {shlex.quote(port)}").rc != 0]
+    assert not missing, f"the node-red-tm container doesn't have {missing}"
 
 
 def test_radar_names_match_ports(host, radars, expect, codedir, node_red_config):
