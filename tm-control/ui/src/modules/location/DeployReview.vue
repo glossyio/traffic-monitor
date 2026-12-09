@@ -104,6 +104,9 @@ const RECEIVES = {
 }
 function sharingWords(): string {
   if (sharing.kind === 'none') return 'Not sharing'
+  if (sharing.kind === 'file') {
+    return 'By file: nothing is uploaded, and each copy you send carries the location you choose for it.'
+  }
   const who = sharing.target === 'maintainer' ? "Traffic Monitor's server" : 'Your server'
   let what: string = RECEIVES[sharing.kind]
   if (sharing.kind === 'approximate') {

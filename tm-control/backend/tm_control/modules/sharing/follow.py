@@ -13,10 +13,11 @@ Each run, for the target the upload goes to (the thingsboard: block's host):
    review it. Nothing else is granted, so no level is in force and the block says the database's size.
 3. Every choice granted for any other target is withdrawn, the level too: the server changed in the file (whether or
    not the block changed with it), and choices are kept for one target at a time, so switching back never revives old
-   ones. With no host in the upload, that is every target. Then every place's public map display is cleared when it
-   was chosen for another server than this one, or no row says whose it is (public_map.forget_other), whatever the
-   upload's state: a host edited while the upload was off has no choice left to withdraw, and its displays go all the
-   same. A place's display is never otherwise changed here.
+   ones. With no host in the upload, that is every target. By file, while it is in force, is not another target (see
+   below). Then every place's public map display is cleared when it was chosen for another target than the one in
+   force (in_force.read), or no row says whose it is (public_map.forget_other), whatever the upload's state: a host
+   edited while the upload was off has no choice left to withdraw, and its displays go all the same. A place's display
+   is never otherwise changed here.
 4. A file with no block (one replaced by tmsetup.sh -f, or a block deleted by hand) means the database's size and
    nothing beside it: a save writes the block before its rows, so a grant of the public map, of a level finer than the
    database's, or of an old exact_location row next to no block is withdrawn, never restored. A coarser level stays.
@@ -25,6 +26,14 @@ Each run, for the target the upload goes to (the thingsboard: block's host):
    the upload off, or no host in it, a missing block stays missing. The block's public_places is the places the
    record chooses to show (public_map.entries, held to the level the block is written with) while the upload is on
    and share data and the public map are granted; in every other case it is empty, and the stored displays stay.
+
+Sharing by file (the target 'file') lives only in state.sqlite: its share_data and public_map rows and the places'
+displays chosen for it. It is in force while the upload is off and its Share data is granted (in_force.read), and the
+block never shows it: with the upload off the block says nothing is shared, whatever by file grants, and a missing
+block stays missing, so tmsetup.sh -f doesn't end it. While it is in force, rules 1 to 4 still read the upload's host
+and leave its rows and displays alone. The file ends it in one way, the upload turned on: by file is then another
+target, so rule 3 withdraws its choices (with UPLOAD_ON_NOTE) and clears its displays. A hand edit never grants it:
+nothing here records a grant from the block, and a block that names it reads as no target.
 
 `apply` is the last step on its own: it makes a NodeRedConfig's block equal to what the record and that config's own
 upload and place ask for, and records and saves nothing. The Location routes call it before they save a deploy or a
@@ -44,9 +53,10 @@ from tm_control.modules.location.config import (
     ConfigError, Deployment, NodeRedConfig, PlaceArea, PublicPlace, SharingBlock,
 )
 from tm_control.modules.location.places import Places, Survey
+from tm_control.modules.sharing import in_force
 from tm_control.modules.sharing import public_map as shown
 from tm_control.modules.sharing.consents import (
-    DATABASE_LEVEL, LEGACY_EXACT, MAINTAINER, PRE_CONSENT, Consent, Consents, Level, exactness, normalize_host,
+    DATABASE_LEVEL, FILE, LEGACY_EXACT, MAINTAINER, PRE_CONSENT, Consent, Consents, Level, exactness, normalize_host,
     target_key,
 )
 
@@ -56,6 +66,7 @@ OFF_NOTE = "the upload was off in config.yml"
 FOUND_NOTE = "the upload was on in config.yml with no choice recorded on the Sharing page"
 CHANGED_NOTE = "the server changed in config.yml"
 NO_BLOCK_NOTE = "config.yml had no sharing block"
+UPLOAD_ON_NOTE = "the upload was turned on in config.yml"
 
 
 def wanted_block(
@@ -149,6 +160,7 @@ def run(app_state) -> bool:
     host = normalize_host(upload.host)
     target = target_key(host, maintainer_host)
     current = config.sharing_block()
+    found = in_force.read(consents, upload, maintainer_host)  # before any row below is written
 
     if not upload.enabled:
         if target is not None:
@@ -162,13 +174,20 @@ def run(app_state) -> bool:
         consents.record(target, "share_data", True, PRE_CONSENT, None, note=FOUND_NOTE)
         consents.set_review_needed(True)
         log.info("sharing: an upload found on was recorded for review")
-    changed = 0
+    changed = ended = 0
     for other in consents.targets():
-        if other != target:  # the current target's rows were handled above, so no row is withdrawn twice
+        # the current target's rows were handled above, so no row is withdrawn twice; by file in force is kept
+        if other in (target, found.target):
+            continue
+        if other == FILE:
+            ended += len(consents.withdraw_all(other, None, UPLOAD_ON_NOTE))
+        else:
             changed += len(consents.withdraw_all(other, None, CHANGED_NOTE))
     if changed:
         log.info("sharing: %d choices withdrawn, as the server changed", changed)
-    cleared = shown.forget_other(app_state.state, target)
+    if ended:
+        log.info("sharing: %d choices withdrawn, as sharing by file ended", ended)
+    cleared = shown.forget_other(app_state.state, found.target)
     if cleared:
         log.info("sharing: %d places' map choices cleared, as the server changed", cleared)
 
@@ -176,22 +195,22 @@ def run(app_state) -> bool:
         # Rule 4: nothing is restored into a missing block
         latest = consents.latest(target)
         withdrawn = 0
-        found = latest.get("location")
-        if found is not None and found.granted and exactness(Level(found.level, found.size)) > exactness(
-            DATABASE_LEVEL
-        ):
+        location = latest.get("location")
+        if location is not None and location.granted and exactness(
+            Level(location.level, location.size)
+        ) > exactness(DATABASE_LEVEL):
             consents.record(
-                target, "location", False, found.notice_version, None, note=NO_BLOCK_NOTE,
-                level=Level(found.level, found.size),
+                target, "location", False, location.notice_version, None, note=NO_BLOCK_NOTE,
+                level=Level(location.level, location.size),
             )
             withdrawn += 1
         old = latest.get(LEGACY_EXACT)
-        if found is None and _granted(old):
+        if location is None and _granted(old):
             consents.record(target, LEGACY_EXACT, False, old.notice_version, None, note=NO_BLOCK_NOTE)
             withdrawn += 1
-        found = latest.get("public_map")
-        if _granted(found):
-            consents.record(target, "public_map", False, found.notice_version, None, note=NO_BLOCK_NOTE)
+        map_row = latest.get("public_map")
+        if _granted(map_row):
+            consents.record(target, "public_map", False, map_row.notice_version, None, note=NO_BLOCK_NOTE)
             withdrawn += 1
         if withdrawn:
             log.info("sharing: %d choices withdrawn, as the block was missing", withdrawn)

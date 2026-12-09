@@ -34,7 +34,7 @@ from tm_control.modules.location.square import SIZES, across_m, area
 from tm_control.modules.pictures.errors import storage_error
 from tm_control.modules.pictures.handover import SameName
 from tm_control.modules.sharing import public_map
-from tm_control.modules.sharing.consents import DATABASE_LEVEL, MAINTAINER, Level, exactness
+from tm_control.modules.sharing.consents import DATABASE_LEVEL, NOTICED, Level, exactness
 from tm_control.modules.sharing.in_force import InForce
 
 # The tables a copy adds (Node-RED's "write locations into the copy" creates them; a test ties the names together)
@@ -132,12 +132,14 @@ def map_part(surveys: Sequence[Survey], location: str, size: int, found: InForce
     """The public map's choices a copy carries, as Node-RED's "tm-internal: validate database copy" takes them, or None
     for a copy that carries none: the map isn't `live` on this device, the copy has no location, the device isn't
     sharing, or the upload has no server. `found` is in_force.read's answer and `surveys` the places in the list's
-    order (Places.list). The consent names the kind of server only (`maintainer` or `own`, never a host), the copy's
-    location, whether the map is on, and the notice Share data was granted under. While the map is on, the places are
-    the server's list (public_map.entries at the server's level, the database's size when none is in force, at most
-    public_map.MOST), each held to the coarser of the copy's level and the server's: an approximate copy lists no area
-    smaller than its own and no block, never a place the server's list leaves out, and a server that receives no
-    location lists none. While it is off there is no place. Nothing is read or written."""
+    order (Places.list). The consent names the kind of server only (`maintainer` for Traffic Monitor's server and for
+    sharing by file, whose copy never says `file`, and `own`; never a host), the copy's location, whether the map is
+    on, and the notice Share data was granted under. While the map is on, the places are the server's list
+    (public_map.entries at the server's level, the database's size when none is in force, at most public_map.MOST),
+    each held to the coarser of the copy's level and the server's: an approximate copy lists no area smaller than its
+    own and no block, never a place the server's list leaves out, and a server that receives no location lists none.
+    By file the server's level is exact, so the copy's own choice is the one that holds. While the map is off there is
+    no place. Nothing is read or written."""
     if not live or location == "none" or not found.sharing or found.target is None:
         return None
     places = []
@@ -154,7 +156,7 @@ def map_part(surveys: Sequence[Survey], location: str, size: int, found: InForce
                            "radius_m": place.radius_m})
     return {
         "consent": {
-            "target": "maintainer" if found.target == MAINTAINER else "own",
+            "target": "maintainer" if found.target in NOTICED else "own",
             "location": location,
             "public_map": found.map_on,
             "notice_version": found.notice_version,

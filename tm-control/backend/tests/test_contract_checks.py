@@ -962,6 +962,47 @@ def test_sharing_check_notices_a_new_notice_version(apps, state):
     assert (check.status, check.detail, check.fix) == ("ok", SHARING_APPROXIMATE, None)
 
 
+BY_FILE = "Sharing by file. Nothing is uploaded."
+
+
+def grant_by_file(state, version=NOTICE, map_on=False):
+    from tm_control.modules.sharing.consents import FILE, Consents
+
+    Consents(state).record(FILE, "share_data", True, version, None)
+    if map_on:
+        Consents(state).record(FILE, "public_map", True, version, None)
+
+
+def test_the_sharing_check_says_by_file(apps, state):
+    grant_by_file(state)  # the installed file's upload is off
+    check = sharing_check(apps, state)
+    assert (check.status, check.detail, check.fix) == ("ok", BY_FILE, None)
+
+
+def test_the_sharing_check_says_the_map_is_on_by_file(apps, state):
+    grant_by_file(state, map_on=True)
+    check = sharing_check(apps, state)
+    assert (check.status, check.detail, check.fix) == ("ok", BY_FILE + PUBLIC_MAP, None)
+
+
+def test_by_file_under_an_older_notice_warns(apps, state):
+    grant_by_file(state, version="2026-01")
+    check = sharing_check(apps, state)
+    assert (check.status, check.detail, check.fix) == ("warn", NOTICE_CHANGED, REVIEW_LINK)
+    grant_by_file(state)  # the notice was read and the choices saved again
+    assert sharing_check(apps, state).detail == BY_FILE
+    # without a notice version to judge by, the check says only what is shared
+    grant_by_file(state, version="2025-01")
+    assert sharing_check(apps, state, notice_version=None).detail == BY_FILE
+
+
+def test_by_file_ends_when_the_upload_is_on_in_the_file(apps, state):
+    grant_by_file(state, map_on=True)
+    share_with(apps, public_map=True)  # a hand edit: the upload is on, for the maintainer's server
+    check = sharing_check(apps, state)
+    assert BY_FILE not in check.detail  # the server's own checks apply
+
+
 def test_sharing_check_says_no_one_has_read_the_notice_when_no_share_is_recorded(apps, state):
     share_with(apps)  # the upload is on for the maintainer's server and nothing was ever granted
     check = sharing_check(apps, state)

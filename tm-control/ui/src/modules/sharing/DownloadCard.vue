@@ -6,6 +6,7 @@
   with a box, "Different for this copy", that opens the choices. The choice is the card's own state, as are the error,
   the open section, and "started": the page reads its state again after a save and after "I've reviewed this", and a
   new `facts` changes none of them. An unticked box follows a default that changes; a ticked one keeps its choice.
+  With `byFile` (sharing by file is in force) one line above the control says the copy is how the data leaves.
   Download asks first, in a question whose words depend on the choice. Either way it asks the one route,
   POST /sharing/download, with the choice; the answer is a link, which the browser opens (openDownload) and the device
   then makes the copy, which can take minutes. Once a download has started, Download and the control stay off until
@@ -36,8 +37,10 @@ import { sizeWords } from './size'
 type DownloadFacts = components['schemas']['DownloadFacts']
 type CopyPreview = components['schemas']['CopyPreview']
 
-const props = defineProps<{ facts: DownloadFacts; defaultChoice: Choice }>()
+const props = defineProps<{ facts: DownloadFacts; defaultChoice: Choice; byFile?: boolean }>()
 
+// Said above the control while sharing is by file, where this card is the way the data leaves
+const BY_FILE = 'You share by file. Download a copy here and send it yourself.'
 const SUBTITLE = "Save a copy of this device's database on the computer or phone you're using. Nothing is uploaded."
 
 // The words the control and the section ask for, which depend on where they sit
@@ -260,6 +263,7 @@ const more = computed(() => {
 
 <template>
   <StatusCard title="Download your data" :subtitle="SUBTITLE" :items="items">
+    <p v-if="byFile" class="text-body-1 mt-4" data-part="by-file">{{ BY_FILE }}</p>
     <h3 class="text-subtitle-1 font-weight-medium mt-4 mb-1">Location in this copy</h3>
     <LocationChoice
       v-model="choice"

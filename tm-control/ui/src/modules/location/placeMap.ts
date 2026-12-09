@@ -30,10 +30,11 @@ export function toMap(choice: Choice): MapChoice {
 
 // The most exact display a server's choice lets the map show. No location, and no server to send to, allow `off` only;
 // an approximate location allows an area no finer than its size; the exact location allows the street block on Traffic
-// Monitor's server, and an area at the finest size on an operator's own.
-export function limitFor(server: Choice, target: 'maintainer' | 'own' | null): MapLimit {
+// Monitor's server and by file (the same notice applies to both, and each copy holds the list to its own choice), and an
+// area at the finest size on an operator's own.
+export function limitFor(server: Choice, target: MapState['target'] | null): MapLimit {
   if (target === null || server.location === 'none') return { display: 'off', size: null }
-  if (server.location === 'exact') return { display: target === 'maintainer' ? 'exact' : 'area', size: 1 }
+  if (server.location === 'exact') return { display: target === 'own' ? 'area' : 'exact', size: 1 }
   return { display: 'area', size: server.size }
 }
 

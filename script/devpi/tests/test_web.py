@@ -2708,6 +2708,31 @@ def test_the_map_cannot_be_turned_on_while_it_is_not_live(address, admin_session
         f"PUT {API}/surveys/<place in use>/map while the map isn't on: {(refused.status, code)}")
 
 
+def test_sharing_by_file_is_refused_while_the_map_is_not_live(address, admin_session):
+    """On a unit whose manifest says the public map isn't live, a save for sharing by file with Share data on is
+    refused (409 `map_not_live`), whatever the unit's token or state, since by file needs no token and is offered
+    only once the map is live, and the state read after it is the one read before. Skipped on a unit where the map is
+    live, and on one where by file is in force, where such a save keeps it and is taken."""
+    status, state = sharing_answer(address, admin_session)
+    assert status == 200 and state is not None, f"GET {API}/sharing with the admin session: HTTP {status}"
+    if state.get("public_map_live") is True:
+        pytest.skip("the unit's manifest says the public map is live")
+    if state.get("target") == "file":
+        pytest.skip("sharing by file is in force on the unit: a save that keeps it is taken")
+    body = {"target": "file", "enabled": True, "location": "approximate", "size": 8, "public_map": False}
+    refused = request_from_this_machine(address, f"{API}/sharing", "PUT", admin_session, body)
+    found = refused.json()
+    error = found.get("error") if isinstance(found, dict) else None
+    code = error.get("code") if isinstance(error, dict) else None
+    assert (refused.status, code) == (409, "map_not_live"), (
+        f"PUT {API}/sharing for sharing by file with the public map not live: {(refused.status, code)}")
+    after_status, after = sharing_answer(address, admin_session)
+    assert after_status == 200 and after is not None, f"GET {API}/sharing after the refused PUT: HTTP {after_status}"
+    assert sharing_snapshot(after) == sharing_snapshot(state), (
+        f"(enabled, target, share_data and public_map granted, location, size) before and after the refused PUT: "
+        f"{sharing_snapshot(state)} and {sharing_snapshot(after)}")
+
+
 # Last in the module: it leaves this machine's address backing off for a few seconds.
 def test_login_backs_off(request, address):
     """After five failed logins, the next one must wait (tm_control/core/auth.py Backoff) and is told how long.

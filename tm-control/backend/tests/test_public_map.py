@@ -6,7 +6,7 @@ from tm_control.core.state import State
 from tm_control.modules.location.config import PublicPlace
 from tm_control.modules.location.places import MapDisplay, Places, Survey, write_maps
 from tm_control.modules.sharing import public_map
-from tm_control.modules.sharing.consents import DATABASE_LEVEL, MAINTAINER, Consents, Level
+from tm_control.modules.sharing.consents import DATABASE_LEVEL, FILE, MAINTAINER, Consents, Level
 
 OWN = "own:other.example.invalid"
 NONE = Level("none", None)
@@ -37,6 +37,9 @@ def state(tmp_path):
         (None, MAINTAINER, MapDisplay("area", 8)),
         (EXACT, MAINTAINER, MapDisplay("exact", 1)),
         (EXACT, OWN, MapDisplay("area", 1)),
+        (EXACT, FILE, MapDisplay("exact", 1)),
+        (Level("approximate", 4), FILE, MapDisplay("area", 4)),
+        (NONE, FILE, None),
         (NONE, None, None),
         (Level("approximate", 4), None, None),
         (EXACT, None, None),
@@ -62,6 +65,8 @@ def test_the_limit_for_each_level(level, target, expected):
         (MapDisplay("off", 2), EXACT, MAINTAINER, MapDisplay("off", 2)),
         (MapDisplay("exact", 2), EXACT, OWN, MapDisplay("off", 2)),
         (MapDisplay("area", 1), EXACT, OWN, MapDisplay("area", 1)),
+        (MapDisplay("exact", 1), EXACT, FILE, MapDisplay("exact", 1)),
+        (MapDisplay("exact", 1), Level("approximate", 4), FILE, MapDisplay("off", 4)),
         (MapDisplay("area", 2), None, MAINTAINER, MapDisplay("area", 8)),
         (MapDisplay("area", 32), Level("approximate", 8), MAINTAINER, MapDisplay("area", 32)),
         (MapDisplay("off", 1), Level("approximate", 32), MAINTAINER, MapDisplay("off", 32)),

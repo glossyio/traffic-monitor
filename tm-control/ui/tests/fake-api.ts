@@ -502,7 +502,7 @@ export const SHARING_STATE: SharingState = {
   server: { state: 'off', at: null },
   download: null,
   default: { location: 'approximate', size: 8 },
-  map_places: { shown: 0, left_out: 0 },
+  map_places: { shown: 0, left_out: 0, stored: 0 },
   map_place: null,
 }
 
@@ -643,6 +643,19 @@ export const MAP_ON: PlacesState = {
   clock_timezone: null,
 }
 
+// GET /surveys while sharing by file is in force and the map is on (SHARING_BY_FILE's): MAP_ON's places, the place in
+// use shown as its street block, which by file a place may take, and no server's level to hold the list to.
+export const MAP_BY_FILE: PlacesState = {
+  ...MAP_ON,
+  sharing: { kind: 'file', target: 'file', size: null },
+  surveys: MAP_ON.surveys.map((place) =>
+    place.id === MAP_IN_USE_ID
+      ? { ...place, map: { display: 'exact', size: 4, listed: true }, map_start: { display: 'exact', size: 4, source: 'own' } }
+      : place,
+  ),
+  public_map: { ...MAP_ON.public_map, target: 'file', limit: { display: 'exact', size: 1 } },
+}
+
 // What GET /surveys/{id}/map/preview answers: the place's entry on the list (an area, or a street block's shape), or an
 // empty list when the place isn't listed. The point is the fixtures' 45.0, -122.0; a radius is half a width of
 // DOWNLOAD_FACTS.
@@ -678,8 +691,26 @@ export const SHARING_LIVE: SharingState = sharingState({
   public_map_live: true,
   location: { location: 'approximate', size: 4, recorded: true, at: '2026-11-02T12:00:00+00:00', notice_version: '1' },
   download: DOWNLOAD_FACTS,
-  map_places: { shown: 0, left_out: 0 },
+  map_places: { shown: 0, left_out: 0, stored: 1 },
   map_place: { survey_id: MAP_IN_USE_ID, display: 'area', size: 4, source: 'own', has_location: true },
+})
+
+// GET /sharing while sharing by file is in force, the public map live: the upload off with the maintainer's host and no
+// token, Share data and the map granted for `file` under the current notice, no location recorded (each copy carries
+// its own), and the place in use (MAP_ON's) shown as its street block, which by file may be chosen.
+export const SHARING_BY_FILE: SharingState = sharingState({
+  enabled: false,
+  target: 'file',
+  host: 'tb.example.invalid',
+  share_data: { granted: true, at: '2026-11-01T12:00:00+00:00', notice_version: '1' },
+  location: LOCATION_DEFAULT,
+  public_map: { granted: true, at: '2026-11-01T12:00:00+00:00', notice_version: '1' },
+  public_map_live: true,
+  notice_current: true,
+  server: { state: 'off', at: null },
+  download: DOWNLOAD_FACTS,
+  map_places: { shown: 1, left_out: 0, stored: 1 },
+  map_place: { survey_id: MAP_IN_USE_ID, display: 'exact', size: 4, source: 'own', has_location: true },
 })
 
 // What PUT /sharing answers when the save would change what the public map shows for places that aren't the one in

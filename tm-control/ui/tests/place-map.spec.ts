@@ -24,12 +24,15 @@ const DATABASE: Choice = approximate(8)
 
 describe('the limit for a server choice', () => {
   // The same table as test_the_limit_for_each_level in tm-control/backend/tests/test_public_map.py, a case for a case
-  it.each<[string, Choice, 'maintainer' | 'own' | null, MapLimit]>([
+  it.each<[string, Choice, 'maintainer' | 'own' | 'file' | null, MapLimit]>([
     ['no location', NONE, 'maintainer', { display: 'off', size: null }],
     ['approximate at 4', approximate(4), 'maintainer', { display: 'area', size: 4 }],
     ['no choice in force', DATABASE, 'maintainer', { display: 'area', size: 8 }],
     ['exact, Traffic Monitor server', EXACT, 'maintainer', { display: 'exact', size: 1 }],
     ['exact, own server', EXACT, 'own', { display: 'area', size: 1 }],
+    ['exact, by file', EXACT, 'file', { display: 'exact', size: 1 }],
+    ['approximate at 4, by file', approximate(4), 'file', { display: 'area', size: 4 }],
+    ['no location, by file', NONE, 'file', { display: 'off', size: null }],
     ['no location, no target', NONE, null, { display: 'off', size: null }],
     ['approximate, no target', approximate(4), null, { display: 'off', size: null }],
     ['exact, no target', EXACT, null, { display: 'off', size: null }],
@@ -42,7 +45,7 @@ describe('the limit for a server choice', () => {
 describe('what is held to the limit', () => {
   // The same table as test_held_makes_a_choice_no_finer_than_the_level in tm-control/backend/tests/test_public_map.py,
   // a case for a case, the level written as the limit it gives
-  const at = (server: Choice, target: 'maintainer' | 'own' | null = 'maintainer') => limitFor(server, target)
+  const at = (server: Choice, target: 'maintainer' | 'own' | 'file' | null = 'maintainer') => limitFor(server, target)
   it.each<[string, MapChoice, MapLimit, MapChoice]>([
     ['area 2 at approximate 4', { display: 'area', size: 2 }, at(approximate(4)), { display: 'area', size: 4 }],
     ['area 8 at approximate 4', { display: 'area', size: 8 }, at(approximate(4)), { display: 'area', size: 8 }],
@@ -56,6 +59,8 @@ describe('what is held to the limit', () => {
     ['off 2 at exact', { display: 'off', size: 2 }, at(EXACT), { display: 'off', size: 2 }],
     ['exact 2 at exact, own server', { display: 'exact', size: 2 }, at(EXACT, 'own'), { display: 'off', size: 2 }],
     ['area 1 at exact, own server', { display: 'area', size: 1 }, at(EXACT, 'own'), { display: 'area', size: 1 }],
+    ['exact 1 at exact, by file', { display: 'exact', size: 1 }, at(EXACT, 'file'), { display: 'exact', size: 1 }],
+    ['exact 1 at approximate 4, by file', { display: 'exact', size: 1 }, at(approximate(4), 'file'), { display: 'off', size: 4 }],
     ['area 2 at no choice in force', { display: 'area', size: 2 }, at(DATABASE), { display: 'area', size: 8 }],
     ['area 32 at approximate 8', { display: 'area', size: 32 }, at(approximate(8)), { display: 'area', size: 32 }],
     ['off 1 at approximate 32', { display: 'off', size: 1 }, at(approximate(32)), { display: 'off', size: 32 }],

@@ -13,6 +13,8 @@
   viewer's rows say "An approximate location" with no width, as an admin's do while no place has a location. Then a
   server's approximate choice of another size than the default says "a smaller area" or "a larger area than the
   default", so that the two rows never read the same when they differ.
+  By file (`target` "file", the upload off) the server's row is named for it and says each copy carries the location
+  chosen when it is downloaded, and the public map's row counts as it does for a server.
   The public map's row says "Not live yet" until a release opens the map, "Not shown" while it is live and the
   upload or the map's choice is off, and once the map is on how many places it shows (`map_places`, which every
   user's answer holds, a viewer's too, so the row reads the same to all): "On; no place is shown yet", "1 place
@@ -37,8 +39,13 @@ const words = (choice: Choice) => choiceWords(choice, areas.value, unit)
 
 const AS_STORED = 'The location as the database stores it'
 
+// By file the upload is off and sharing is in force: each copy carries the location chosen when it is downloaded, so
+// there is no choice here to compare with the default
+const byFile = computed(() => props.state.target === 'file')
+
 const server = computed(() => {
   const { enabled, location, protocol, default: theDefault } = props.state
+  if (byFile.value) return 'Each copy carries the location you choose for it'
   if (!enabled) return 'Not sharing'
   if (!location.recorded) return `${AS_STORED}; not chosen yet`
   if (location.location === 'exact' && protocol !== 'https')
@@ -56,7 +63,7 @@ const server = computed(() => {
 const map = computed(() => {
   const { public_map_live: live, enabled, public_map, map_places: places } = props.state
   if (!live) return 'Not live yet'
-  if (!(enabled && public_map.granted)) return 'Not shown'
+  if (!((enabled || byFile.value) && public_map.granted)) return 'Not shown'
   // The API's `shown` counts every place chosen to show, the ones the list leaves out among them
   const listed = places.shown - places.left_out
   const shown = listed === 0 ? 'On; no place is shown yet' : `${listed} ${listed === 1 ? 'place' : 'places'} shown`

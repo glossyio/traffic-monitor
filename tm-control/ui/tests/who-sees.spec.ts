@@ -2,7 +2,7 @@
 import type { VueWrapper } from '@vue/test-utils'
 import { beforeEach, describe, expect, it } from 'vitest'
 import WhoSees from '../src/modules/sharing/WhoSees.vue'
-import { DOWNLOAD_FACTS, SHARING_ON, sharingState, type SharingState } from './fake-api'
+import { DOWNLOAD_FACTS, SHARING_BY_FILE, SHARING_ON, sharingState, type SharingState } from './fake-api'
 import { mountAlone } from './mount'
 
 const AT_DEFAULT = 'An approximate location, 0.8 mi (1.4 km)'
@@ -101,12 +101,36 @@ describe('the table of who can see where the device is', () => {
     expect(labels(mountTable(sharing({ target }))).slice(2, 3)).toEqual([name])
   })
 
+  describe('by file', () => {
+    const BY_FILE = "Traffic Monitor's server, by file"
+    const byFile = (changes: Partial<SharingState> = {}) => sharing({ ...SHARING_BY_FILE, download: DOWNLOAD_FACTS, ...changes })
+    const MAP = 'The public map'
+
+    it('names the by-file row and says each copy chooses', () => {
+      const wrapper = mountTable(byFile())
+      expect(labels(wrapper).slice(2, 3)).toEqual([BY_FILE])
+      expect(row(wrapper, BY_FILE)).toBe('Each copy carries the location you choose for it')
+      // Not "Not sharing", though the upload is off, and no location of its own to compare with the default
+      expect(row(wrapper, BY_FILE)).not.toContain('default')
+    })
+
+    it('counts the places shown by file', () => {
+      expect(row(mountTable(byFile({ map_places: { shown: 3, left_out: 1, stored: 3 } })), MAP)).toBe('2 places shown, 1 not listed')
+      expect(row(mountTable(byFile({ map_places: { shown: 0, left_out: 0, stored: 0 } })), MAP)).toBe('On; no place is shown yet')
+    })
+
+    it('says not shown by file with the map off', () => {
+      expect(row(mountTable(byFile({ public_map: { ...SHARING_BY_FILE.public_map, granted: false } })), MAP)).toBe('Not shown')
+      expect(row(mountTable(byFile({ public_map_live: false })), MAP)).toBe('Not live yet')
+    })
+  })
+
   describe("the public map's row", () => {
     const MAP = 'The public map'
     const live = { public_map_live: true }
     const granted = { ...live, public_map: { ...CHOICE, granted: true } }
     // The API's `shown` counts every place chosen to show, the ones the list leaves out among them
-    const places = (shown: number, left_out = 0) => on({ ...granted, map_places: { shown, left_out } })
+    const places = (shown: number, left_out = 0) => on({ ...granted, map_places: { shown, left_out, stored: shown } })
 
     it('says the map is not live yet, or live and not shown', () => {
       expect(row(mountTable(on()), MAP)).toBe('Not live yet')

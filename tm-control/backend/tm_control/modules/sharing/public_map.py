@@ -35,7 +35,7 @@ from tm_control.core.state import State
 from tm_control.modules.location import square
 from tm_control.modules.location.config import PublicPlace
 from tm_control.modules.location.places import MapDisplay, Survey, check_maps, clear_maps_in, write_maps
-from tm_control.modules.sharing.consents import DATABASE_LEVEL, MAINTAINER, Consents, Level
+from tm_control.modules.sharing.consents import DATABASE_LEVEL, NOTICED, Consents, Level
 
 MOST = 200  # the most places the list holds
 KEY = "public_map_target"  # the `device` row naming the server the stored displays were chosen for
@@ -46,14 +46,15 @@ _SHOWN = ("area", "exact")
 
 def limit(level: Level | None, target: str | None) -> MapDisplay | None:
     """The most exact display the server may receive: None for no location and when there is no target; area at the
-    approximate size; exact on Traffic Monitor's server, and area at size 1 on an operator's own."""
+    approximate size; exact on a target the maintainer's notice applies to (Traffic Monitor's server, or by file), and
+    area at size 1 on an operator's own."""
     if target is None:
         return None
     level = DATABASE_LEVEL if level is None else level
     if level.location == "none":
         return None
     if level.location == "exact":
-        return MapDisplay("exact", 1) if target == MAINTAINER else MapDisplay("area", 1)
+        return MapDisplay("exact", 1) if target in NOTICED else MapDisplay("area", 1)
     return MapDisplay("area", level.size)
 
 

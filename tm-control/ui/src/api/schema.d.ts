@@ -1010,10 +1010,15 @@ export interface paths {
         /**
          * Save Sharing
          * @description Save the server and the choices, and the public map's places: config.yml first, the consent rows second, the
-         *     places' displays third. Changing the server withdraws every choice recorded for any other one and clears every
-         *     place's display. Everything is judged before the file is written (_plan_places), so a refused save, the 409
-         *     `places_change` included, saves nothing; should the rows or the displays fail, the follow step writes the file
-         *     back to what the store holds.
+         *     places' displays third. Changing the server (by file included) withdraws every choice recorded for any other one
+         *     and clears every place's display, and so does turning by file off: the displays are kept only when chosen both for
+         *     the save's server and for the one in force once the rows are written (in_force.read). Everything is judged before
+         *     the file is written (_plan_places), so a refused save, the 409 `places_change` included, saves nothing; should the
+         *     rows or the displays fail, the follow step writes the file back to what the store holds.
+         *
+         *     By file (`target: "file"`) the file gets the upload off with the maintainer's host, https, and no port, and a
+         *     block that says nothing is shared; the rows are `file`'s, with no level, and the places are held to FILE_LEVEL
+         *     and stored for `file`, with no list in the block (each copy carries its own).
          */
         put: operations["save_sharing_api_v1_sharing_put"];
         post?: never;
@@ -2750,13 +2755,17 @@ export interface components {
         };
         /**
          * MapPlaces
-         * @description How many places are chosen to show on the public map, and how many of those the list doesn't hold.
+         * @description How many places are chosen to show on the public map, and how many of those the list doesn't hold, both 0
+         *     while the map is off; and how many places hold a choice stored for the target in force (`off` included), listed
+         *     or not and whether or not the map is on or live, which a change of target clears.
          */
         MapPlaces: {
             /** Shown */
             shown: number;
             /** Left Out */
             left_out: number;
+            /** Stored */
+            stored: number;
         };
         /**
          * MapPreview
@@ -2813,7 +2822,7 @@ export interface components {
             /** On */
             on: boolean;
             /** Target */
-            target: ("maintainer" | "own") | null;
+            target: ("maintainer" | "own" | "file") | null;
             limit: components["schemas"]["MapLimit"];
             /** Shown */
             shown: number;
@@ -3724,7 +3733,7 @@ export interface components {
              * Target
              * @enum {string}
              */
-            target: "maintainer" | "own";
+            target: "maintainer" | "own" | "file";
             /** Host */
             host?: string | null;
             /**
@@ -3764,7 +3773,7 @@ export interface components {
             /** Enabled */
             enabled: boolean;
             /** Target */
-            target: ("maintainer" | "own") | null;
+            target: ("maintainer" | "own" | "file") | null;
             /** Host */
             host: string | null;
             /**
@@ -3800,16 +3809,17 @@ export interface components {
         };
         /**
          * SharingSummary
-         * @description What the upload sends of the location, read as the gate reads config.yml (NodeRedConfig.sharing).
+         * @description What the upload sends of the location, read as the gate reads config.yml (NodeRedConfig.sharing); by file,
+         *     which config.yml doesn't hold, it is read from the record (in_force.read), and the kind is "file".
          */
         SharingSummary: {
             /**
              * Kind
              * @enum {string}
              */
-            kind: "none" | "no_location" | "approximate" | "exact";
+            kind: "none" | "no_location" | "approximate" | "exact" | "file";
             /** Target */
-            target: ("maintainer" | "own") | null;
+            target: ("maintainer" | "own" | "file") | null;
             /** Size */
             size: (1 | 2 | 4 | 8 | 32) | null;
         };

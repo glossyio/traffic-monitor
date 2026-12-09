@@ -29,7 +29,8 @@ from tm_control.modules.location.config import (
 )
 from tm_control.modules.location.coordinates import exact, point_centre, read_heading
 from tm_control.modules.location.places import Places
-from tm_control.modules.sharing.consents import MAINTAINER, PRE_CONSENT, Consents, target_key
+from tm_control.modules.sharing import in_force
+from tm_control.modules.sharing.consents import FILE, MAINTAINER, PRE_CONSENT, Consents, target_key
 
 ZONES = ("zone_capture", "zone_near", "zone_far", "zone_radar")  # the zone names the flows expect
 DIRECTION_ZONES = ("zone_near", "zone_far")
@@ -471,15 +472,21 @@ SHARING_WORDS = {
     "no_location": "Sharing data, with no location.",
     "approximate": "Sharing data, with an approximate location.",
     "exact": "Sharing data and the exact location.",
+    "file": "Sharing by file. Nothing is uploaded.",
 }
 
 
-def _notice_warning(context: Context, upload, consents: Consents) -> str | None:
+def _notice_warning(context: Context, upload, consents: Consents, found: in_force.InForce) -> str | None:
     """The warning for a unit whose upload is on for the maintainer's server and whose latest granted Share data isn't
     under the current notice; None when it is, or when this check doesn't apply. A pre-consent share, or none at all,
     means no one has read the notice yet; an older version means it changed. A pre-consent share is never under the
-    current notice: reviewing a share found on doesn't read it, so only saving the page clears this."""
-    if context.notice_version is None or not upload.enabled:
+    current notice: reviewing a share found on doesn't read it, so only saving the page clears this. Sharing by file
+    (in force while the upload is off and Share data is granted for it) is judged by its own grant's version."""
+    if context.notice_version is None:
+        return None
+    if found.target == FILE:
+        return SHARING_NOTICE if found.notice_version != context.notice_version else None
+    if not upload.enabled:
         return None
     if target_key(upload.host, context.manifest.sharing.maintainer_host) != MAINTAINER:
         return None
@@ -504,16 +511,21 @@ def sharing(context: Context) -> list[Check]:
         return check("unknown", f"{CONFIG_YML_PROBLEM[read.problem]}, so its sharing settings can't be checked.")
     upload, block = shared
     warnings = []
+    by_file = False
     if context.state is not None:
         consents = Consents(context.state)
+        found = in_force.read(consents, upload, context.manifest.sharing.maintainer_host)
+        by_file = found.target == FILE
         if consents.review_needed():
             warnings.append(SHARING_REVIEW)
-        elif notice := _notice_warning(context, upload, consents):
+        elif notice := _notice_warning(context, upload, consents, found):
             warnings.append(notice)
     if sharing_ignored(read.data):
         warnings.append(SHARING_IGNORED)
     if warnings:
         return check("warn", " ".join(warnings), SHARING_LINK)
+    if by_file:  # the file says the upload is off; the record says what is shared, and found.map_on the map
+        return check("ok", SHARING_WORDS["file"] + (" The public map is on." if found.map_on else ""))
     kind = sharing_kind(upload, block)
     detail = SHARING_WORDS[kind]
     if sends_public_map(upload, block):

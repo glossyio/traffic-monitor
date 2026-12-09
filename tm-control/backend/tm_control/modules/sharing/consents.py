@@ -1,10 +1,12 @@
 """What the owner agreed to share: one row per change, and the latest row per target and consent is the answer.
 
-A target is 'maintainer' (the maintainer's server) or 'own:<host>' (an operator's own server). Nothing in this module
-logs or audits a host; the host is part of a target key and stays in the database.
+A target is 'maintainer' (the maintainer's server), 'own:<host>' (an operator's own server), or 'file' (sharing by
+file: nothing is uploaded, and each copy downloaded carries the location chosen for it, so 'file' has no `location`
+row). A host named "file" is 'own:file', never the file target. Nothing in this module logs or audits a host; the host
+is part of a target key and stays in the database.
 """
 
-from typing import NamedTuple
+from typing import Literal, NamedTuple
 
 from pydantic import BaseModel
 
@@ -14,10 +16,24 @@ from tm_control.core.state import State
 CONSENTS = ("share_data", "location", "public_map")
 LEGACY_EXACT = "exact_location"  # old rows only: it reads as exact until a location row exists
 MAINTAINER = "maintainer"
+FILE = "file"  # the target of sharing by file: no upload, each copy chooses its own location
+NOTICED = (MAINTAINER, FILE)  # the targets the maintainer's notice applies to
 OWN_SERVER = "own-server"  # a row's notice_version for a consent given for an operator's own server
 PRE_CONSENT = "pre-consent"  # a row's notice_version for a share that began before consent was recorded
 
 _REVIEW_KEY = "sharing_review_needed"
+
+
+TargetKind = Literal["maintainer", "own", "file"]  # what the API calls a target key
+
+
+def api_kind(target: str | None) -> TargetKind | None:
+    """What the API calls a consent target key: 'own' for any `own:<host>`, never its host; None for no target."""
+    if target is None:
+        return None
+    if target == MAINTAINER:
+        return "maintainer"
+    return "file" if target == FILE else "own"
 
 
 class Level(NamedTuple):
@@ -28,6 +44,7 @@ class Level(NamedTuple):
     size: int | None
 
 
+FILE_LEVEL = Level("exact", None)  # what a place's map choice is held to by file: nothing but the copy's own choice
 DATABASE_LEVEL = Level("approximate", 8)  # what the database stores: about 1 km, as the rows go out unchanged
 
 _APPROXIMATE_SIZES = (32, 8, 4, 2, 1)  # coarse to exact

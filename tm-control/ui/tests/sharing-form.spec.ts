@@ -4,14 +4,17 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import SharingForm from '../src/modules/sharing/SharingForm.vue'
 import {
   DOWNLOAD_FACTS,
+  MAP_BY_FILE,
   MAP_IN_USE_ID,
   MAP_ON,
   SENT_PLACE,
+  SHARING_BY_FILE,
   SHARING_LIVE,
   SHARING_ON,
   apiError,
   fakeApi,
   json,
+  mapPreviewFor,
   placesChange,
   sentFor,
   sharingState,
@@ -886,7 +889,7 @@ describe('the sharing form', () => {
     const granted = { granted: true, at: '2026-11-02T12:00:00+00:00', notice_version: '1' }
     const mountLive = (changes: Partial<typeof SHARING_ON> = {}) => mountForm({ ...SHARING_LIVE, ...changes })
     const ticked = (changes: Partial<typeof SHARING_ON> = {}) =>
-      mountLive({ public_map: granted, map_places: { shown: 1, left_out: 0 }, ...changes })
+      mountLive({ public_map: granted, map_places: { shown: 1, left_out: 0, stored: 1 }, ...changes })
     const tick = async (wrapper: ReturnType<typeof mountForm>, on = true) => {
       await field(wrapper, MAP_BOX).setValue(on)
       await flushPromises()
@@ -969,13 +972,13 @@ describe('the sharing form', () => {
       const after = {
         ...SHARING_LIVE,
         public_map: granted,
-        map_places: { shown: 1, left_out: 0 },
+        map_places: { shown: 1, left_out: 0, stored: 1 },
         map_place: { ...SHARING_LIVE.map_place!, size: 8 as const },
       }
       fakeApi(answers({ [PUT]: json(200, after) }))
       let wrapper: ReturnType<typeof mountForm> | null = null
       wrapper = mountForm(
-        { ...SHARING_LIVE, public_map: granted, map_places: { shown: 1, left_out: 0 } },
+        { ...SHARING_LIVE, public_map: granted, map_places: { shown: 1, left_out: 0, stored: 1 } },
         { onSaved: (state: typeof SHARING_LIVE) => wrapper!.setProps({ state }) },
       )
       await placeSize(wrapper, 8)
@@ -1275,7 +1278,7 @@ describe('the sharing form', () => {
       // Nothing recorded for the server, but a place is shown: the question is asked
       const wrapper = mountLive({
         location: { location: 'approximate', size: 8, recorded: false, at: null, notice_version: null },
-        map_places: { shown: 1, left_out: 0 },
+        map_places: { shown: 1, left_out: 0, stored: 1 },
       })
       await field(wrapper, 'Your own ThingsBoard server').setValue()
       await typeInto(field(wrapper, 'Host').element, OWN)
@@ -1424,6 +1427,373 @@ describe('the sharing form', () => {
       await click(wrapper, 'Save')
       expect(body(api)).toMatchObject({ location: 'approximate', size: 8 })
       expect(wrapper.text()).toContain('Saved.')
+    })
+  })
+
+  describe('sharing by file', () => {
+    const BY_FILE = 'I send my data by file'
+    const MAINTAINER = "Traffic Monitor's server (tb.example.invalid)"
+    const BY_FILE_TEXT =
+      'Nothing is uploaded, and no access token is needed. You download a copy of your data and send it yourself. Each copy carries the location you choose when you download it.'
+    const FILE_SHARE_DATA =
+      'The data in each copy you send: counts, speeds, radar and air-quality readings, and whether each sensor was working. Nothing is uploaded.'
+    const FILE_LOCATION = 'Each copy carries the location you choose when you download it.'
+    const COPY_LISTS = 'A copy lists them no more exactly than its own location.'
+    const NOT_SHOWN_BY_FILE =
+      "This place isn't on the public map. A copy you send still carries the location you choose for it."
+    const MAP_NOT_LIVE = "Sharing by file isn't offered until the public map is live."
+    const MAP_BOX = 'Show this device on the public map'
+    const PLACE = '[data-part="public-map-place"]'
+    const READ = "I've read the notice"
+    const TURN_OFF = 'Turn off sharing by file?'
+    const TURN_OFF_TEXT =
+      "Turning it off clears each place's choice for the public map. A street block can be chosen again only while the device is at the place."
+    const NO_MAP: Partial<typeof SHARING_ON> = {
+      public_map: { granted: false, at: null, notice_version: null },
+      map_places: { shown: 0, left_out: 0, stored: 0 },
+    }
+    const offered = (wrapper: ReturnType<typeof mountForm>) => wrapper.findAll('label').some((l) => l.text() === BY_FILE)
+    const answers = (more: Record<string, unknown> = {}) => ({ [SURVEYS]: MAP_BY_FILE, [PUT]: json(200, SHARING_BY_FILE), ...more })
+    const previews = (api: ReturnType<typeof fakeApi>) => api.sent.filter((r) => r.path === '/api/v1/sharing/preview')
+    // A new device with the public map live: nothing chosen, no token
+    const fresh = () => mountForm({ public_map_live: true })
+
+    it('offers by file only while the public map is live', async () => {
+      expect(offered(mountForm(SHARING_ON))).toBe(false)
+      expect(offered(mountForm())).toBe(false)
+      const live = mountForm(SHARING_LIVE)
+      expect(offered(live)).toBe(true)
+      expect(checked(live, BY_FILE)).toBe(false)
+      expect(live.text()).not.toContain(BY_FILE_TEXT) // said under the choice once it is chosen
+      await field(live, BY_FILE).setValue()
+      expect(live.text()).toContain(BY_FILE_TEXT)
+    })
+
+    it('shows by file when it is in force though the map is not live', () => {
+      fakeApi(answers())
+      const wrapper = mountForm({ ...SHARING_BY_FILE, public_map_live: false })
+      expect(checked(wrapper, BY_FILE)).toBe(true)
+      expect(wrapper.text()).toContain(BY_FILE_TEXT)
+      expect(checked(wrapper, 'Share data')).toBe(true)
+      expect(disabled(wrapper, 'Share data')).toBe(false) // it can be turned off
+    })
+
+    it('keeps by file with the map unticked though the map is not live', async () => {
+      const api = fakeApi(answers())
+      const wrapper = mountForm({ ...SHARING_BY_FILE, public_map_live: false })
+      await flushPromises()
+      expect(disabled(wrapper, MAP_BOX)).toBe(false) // a ticked box can always be withdrawn
+      await field(wrapper, MAP_BOX).setValue(false)
+      await click(wrapper, 'Save')
+      expect(dialogText()).toBe('')
+      expect(body(api)).toMatchObject({ target: 'file', enabled: true, public_map: false, notice_version: null })
+    })
+
+    it('does not offer by file in first run', () => {
+      expect(offered(mountForm(SHARING_LIVE, { firstRun: true }))).toBe(false)
+    })
+
+    it('loads a by-file state with Share data and the map ticked', async () => {
+      fakeApi(answers())
+      const wrapper = mountForm(SHARING_BY_FILE)
+      await flushPromises()
+      expect(checked(wrapper, BY_FILE)).toBe(true)
+      expect(checked(wrapper, MAINTAINER)).toBe(false)
+      expect(checked(wrapper, 'Share data')).toBe(true)
+      expect(checked(wrapper, MAP_BOX)).toBe(true)
+      expect(wrapper.text()).toContain(FILE_SHARE_DATA)
+      expect(wrapper.text()).not.toContain(SHARE_DATA_TEXT)
+      expect(wrapper.text()).toContain(`${MAP_TEXT} ${COPY_LISTS}`)
+      expect(wrapper.get(PLACE).text()).toContain('Front of the school')
+      expect(wrapper.text()).toContain('Read the sharing notice (version 1)') // the notice, as for the server
+    })
+
+    it('by file shows no token section and never asks for a token', async () => {
+      fakeApi(answers())
+      const wrapper = mountForm(SHARING_BY_FILE) // no token set
+      expect(wrapper.find('#token').exists()).toBe(false)
+      expect(wrapper.text()).not.toContain('Set the access token first.')
+
+      const chosen = fresh()
+      expect(disabled(chosen, 'Share data')).toBe(true)
+      await field(chosen, BY_FILE).setValue()
+      expect(chosen.find('#token').exists()).toBe(false)
+      expect(disabled(chosen, 'Share data')).toBe(false)
+      expect(chosen.text()).not.toContain('Set the access token first.')
+      await field(chosen, 'Share data').setValue(true)
+      expect(checked(chosen, 'Share data')).toBe(true)
+      await field(chosen, MAINTAINER).setValue() // back to the server: its token again
+      expect(chosen.find('#token').exists()).toBe(true)
+    })
+
+    it('by file shows a line in place of the location control', async () => {
+      const api = fakeApi(answers())
+      const wrapper = mountForm(SHARING_BY_FILE)
+      await flushPromises()
+      const heading = wrapper.findAll('h3').find((h) => h.text() === 'Location')
+      expect(heading?.exists()).toBe(true)
+      expect(wrapper.text()).toContain(FILE_LOCATION)
+      expect(wrapper.text()).not.toContain(HEADING)
+      expect(wrapper.text()).not.toContain('Different for this server')
+      expect(wrapper.text()).not.toContain(WHAT_IS_SENT)
+      expect(wrapper.text()).not.toContain(NO_PLACE)
+      expect(previews(api)).toHaveLength(0)
+    })
+
+    it('asks nothing of what is sent once by file is chosen, though the panel was open', async () => {
+      const api = fakeApi({ ...answers(), [SENT]: json(200, sentFor('approximate', 4)) })
+      const wrapper = mountForm(SHARING_LIVE)
+      await control(wrapper).get('.v-expansion-panel-title').trigger('click')
+      await flushPromises()
+      expect(previews(api)).toHaveLength(1)
+      await field(wrapper, BY_FILE).setValue()
+      await flushPromises()
+      expect(wrapper.text()).toContain(FILE_LOCATION)
+      expect(previews(api)).toHaveLength(1)
+      await field(wrapper, MAINTAINER).setValue() // back: the panel starts closed and asks nothing
+      await flushPromises()
+      expect(previews(api)).toHaveLength(1)
+    })
+
+    it('by file offers the street block for the place in use', async () => {
+      fakeApi(answers())
+      const wrapper = mountForm(SHARING_BY_FILE) // the place's choice is its street block
+      await flushPromises()
+      const place = wrapper.get(PLACE).element
+      expect(fieldIn(place, EXACT).disabled).toBe(false)
+      expect(fieldIn(place, EXACT).checked).toBe(true)
+      expect(wrapper.get(PLACE).text()).not.toContain("The server doesn't receive the exact location.")
+    })
+
+    it("asks for the place's preview with no location holding it", async () => {
+      const queries: string[] = []
+      fakeApi(
+        answers({
+          [`GET /api/v1/surveys/${MAP_IN_USE_ID}/map/preview`]: (request: Request) => {
+            queries.push(new URL(request.url).search)
+            return json(200, mapPreviewFor(MAP_IN_USE_ID, 'block'))
+          },
+        }),
+      )
+      const wrapper = mountForm(SHARING_BY_FILE)
+      await flushPromises()
+      await wrapper.get(PLACE).get('.v-expansion-panel-title').trigger('click')
+      await flushPromises()
+      expect(queries).toHaveLength(1)
+      const query = new URLSearchParams(queries[0])
+      expect(query.get('display')).toBe('exact')
+      expect(query.get('location')).toBe('exact')
+    })
+
+    it("says a copy still carries a location for a place that isn't shown", async () => {
+      fakeApi(answers())
+      const wrapper = mountForm({ ...SHARING_BY_FILE, map_place: { ...SHARING_BY_FILE.map_place!, display: 'off' } })
+      await flushPromises()
+      expect(wrapper.get(PLACE).text()).toContain(NOT_SHOWN_BY_FILE)
+    })
+
+    it('by file sends target file and no host', async () => {
+      const api = fakeApi(answers())
+      // The location and size sent are the device's default, which a by-file save ignores
+      const wrapper = mountForm({ ...SHARING_BY_FILE, default: { location: 'approximate', size: 4 } })
+      await flushPromises()
+      await click(wrapper, 'Save')
+      expect(body(api)).toEqual({
+        target: 'file',
+        host: null,
+        protocol: 'https',
+        port: null,
+        enabled: true,
+        location: 'approximate',
+        size: 4,
+        public_map: true,
+        notice_version: null,
+        confirm_places: false,
+        place_map: { survey_id: MAP_IN_USE_ID, display: 'exact', size: 4 },
+      })
+      expect(api.sent.filter((r) => r.method === 'PUT')).toHaveLength(1)
+    })
+
+    it('by file needs the notice read before it is turned on', async () => {
+      const api = fakeApi(answers())
+      const wrapper = fresh()
+      await field(wrapper, BY_FILE).setValue()
+      await field(wrapper, 'Share data').setValue(true)
+      expect(wrapper.text()).toContain('Read the sharing notice (version 1)')
+      expect(button(wrapper, 'Save').attributes('disabled')).toBeDefined()
+      await field(wrapper, READ).setValue(true)
+      expect(button(wrapper, 'Save').attributes('disabled')).toBeUndefined()
+      await click(wrapper, 'Save')
+      expect(body(api)).toEqual({
+        target: 'file',
+        host: null,
+        protocol: 'https',
+        port: null,
+        enabled: true,
+        location: 'approximate',
+        size: 8,
+        public_map: false,
+        notice_version: '1',
+        confirm_places: false,
+      })
+    })
+
+    it('a by-file state that only keeps its choices needs no notice', async () => {
+      fakeApi(answers())
+      const current = mountForm(SHARING_BY_FILE)
+      expect(current.text()).not.toContain(READ)
+      expect(button(current, 'Save').attributes('disabled')).toBeUndefined()
+      document.body.replaceChildren()
+
+      // Under a changed notice the box is offered, never needed: a default finer than the database's is no choice by file
+      const changed = mountForm({ ...SHARING_BY_FILE, notice_current: false, default: { location: 'approximate', size: 2 } })
+      expect(changed.text()).toContain(READ)
+      expect(checked(changed, READ)).toBe(false)
+      expect(button(changed, 'Save').attributes('disabled')).toBeUndefined()
+    })
+
+    it('needs the notice to turn the map on by file under a changed notice', async () => {
+      fakeApi(answers())
+      const wrapper = mountForm({
+        ...SHARING_BY_FILE,
+        notice_current: false,
+        public_map: { granted: false, at: null, notice_version: null },
+        map_places: { shown: 0, left_out: 0, stored: 0 },
+      })
+      expect(button(wrapper, 'Save').attributes('disabled')).toBeUndefined()
+      await field(wrapper, MAP_BOX).setValue(true)
+      await flushPromises()
+      expect(button(wrapper, 'Save').attributes('disabled')).toBeDefined()
+    })
+
+    it('asks before changing to by file when a choice would be lost', async () => {
+      const api = fakeApi(answers())
+      const wrapper = mountForm({ ...SHARING_LIVE, default: { location: 'approximate', size: 32 } }) // a location is in force
+      await field(wrapper, BY_FILE).setValue()
+      await field(wrapper, READ).setValue(true) // switching to by file needs the notice
+      await click(wrapper, 'Save')
+      expect(dialogText()).toContain('Change the server?')
+      expect(dialogText()).toContain(CHANGE_SERVER)
+      await clickInDialog('Cancel')
+      expect(api.sent.filter((r) => r.method === 'PUT')).toHaveLength(0)
+
+      await click(wrapper, 'Save')
+      await clickInDialog('Change the server')
+      expect(body(api)).toMatchObject({ target: 'file', host: null, enabled: true, location: 'approximate', size: 32 })
+    })
+
+    it('asks before changing from by file', async () => {
+      const api = fakeApi(answers({ [PUT]: json(200, SHARING_ON) }))
+      const wrapper = mountForm(SHARING_BY_FILE) // the map is on
+      await field(wrapper, MAINTAINER).setValue()
+      await field(wrapper, READ).setValue(true)
+      await click(wrapper, 'Save')
+      expect(dialogText()).toContain(CHANGE_SERVER)
+      expect(dialogText()).not.toContain(TURN_OFF)
+      await clickInDialog('Cancel')
+      expect(api.sent.filter((r) => r.method === 'PUT')).toHaveLength(0)
+      document.body.replaceChildren()
+
+      // By file with Share data alone: nothing else would be lost, so nothing is asked
+      const alone = mountForm({
+        ...SHARING_BY_FILE,
+        token: TOKEN_SET,
+        public_map: { granted: false, at: null, notice_version: null },
+        map_places: { shown: 0, left_out: 0, stored: 0 },
+      })
+      await field(alone, MAINTAINER).setValue()
+      await field(alone, READ).setValue(true)
+      await click(alone, 'Save')
+      expect(dialogText()).toBe('')
+      expect(body(api)).toMatchObject({ target: 'maintainer', enabled: true, notice_version: '1' })
+    })
+
+    it('unticking Share data by file unticks the map', async () => {
+      const api = fakeApi(answers())
+      const wrapper = mountForm(SHARING_BY_FILE)
+      await flushPromises()
+      await field(wrapper, 'Share data').setValue(false)
+      expect(checked(wrapper, MAP_BOX)).toBe(false)
+      expect(wrapper.find(PLACE).exists()).toBe(false)
+      await click(wrapper, 'Save')
+      await clickInDialog('Turn it off')
+      expect(body(api)).toMatchObject({ target: 'file', enabled: false, public_map: false, notice_version: null })
+      expect(body(api)).not.toHaveProperty('place_map')
+    })
+
+    it('asks before turning by file off when a choice for the public map would be lost', async () => {
+      const api = fakeApi(answers({ [PUT]: json(200, SHARING_ON) }))
+      const wrapper = mountForm(SHARING_BY_FILE) // the map is on, and a place is shown
+      await flushPromises()
+      await field(wrapper, 'Share data').setValue(false)
+      await click(wrapper, 'Save')
+      expect(dialogText()).toContain(TURN_OFF)
+      expect(dialogText()).toContain(TURN_OFF_TEXT)
+      expect(dialogText()).not.toContain('Change the server?')
+      await clickInDialog('Cancel')
+      expect(api.sent.filter((r) => r.method === 'PUT')).toHaveLength(0)
+
+      await click(wrapper, 'Save')
+      await clickInDialog('Turn it off')
+      expect(api.sent.filter((r) => r.method === 'PUT')).toHaveLength(1)
+      expect(body(api)).toMatchObject({ target: 'file', enabled: false, public_map: false })
+      document.body.replaceChildren()
+
+      // A place shown is a choice too, with the map's box already unticked
+      const shown = mountForm({ ...SHARING_BY_FILE, public_map: NO_MAP.public_map })
+      await flushPromises()
+      await field(shown, 'Share data').setValue(false)
+      await click(shown, 'Save')
+      expect(dialogText()).toContain(TURN_OFF)
+    })
+
+    it('asks before turning by file off on a device no longer live when a place still holds a choice', async () => {
+      // The map withdrawn and no longer live: no place is shown, but two places hold a choice the save clears
+      const notLive = { ...SHARING_BY_FILE, ...NO_MAP, public_map_live: false }
+      const api = fakeApi(answers({ [PUT]: json(200, SHARING_ON) }))
+      const wrapper = mountForm({ ...notLive, map_places: { shown: 0, left_out: 0, stored: 2 } })
+      await flushPromises()
+      await field(wrapper, 'Share data').setValue(false)
+      await click(wrapper, 'Save')
+      expect(dialogText()).toContain(TURN_OFF)
+      expect(dialogText()).toContain(TURN_OFF_TEXT)
+      await clickInDialog('Cancel')
+      expect(api.sent.filter((r) => r.method === 'PUT')).toHaveLength(0)
+
+      await click(wrapper, 'Save')
+      await clickInDialog('Turn it off')
+      expect(api.sent.filter((r) => r.method === 'PUT')).toHaveLength(1)
+      expect(body(api)).toMatchObject({ target: 'file', enabled: false, public_map: false })
+      document.body.replaceChildren()
+
+      // With no choice stored, nothing would be lost, so nothing is asked
+      const none = mountForm(notLive)
+      await flushPromises()
+      await field(none, 'Share data').setValue(false)
+      await click(none, 'Save')
+      expect(dialogText()).toBe('')
+      expect(api.sent.filter((r) => r.method === 'PUT')).toHaveLength(2)
+    })
+
+    it('turns by file off without asking when no choice for the public map would be lost', async () => {
+      const api = fakeApi(answers({ [PUT]: json(200, SHARING_ON) }))
+      const wrapper = mountForm({ ...SHARING_BY_FILE, ...NO_MAP })
+      await flushPromises()
+      await field(wrapper, 'Share data').setValue(false)
+      await click(wrapper, 'Save')
+      expect(dialogText()).toBe('')
+      expect(body(api)).toMatchObject({ target: 'file', enabled: false, public_map: false })
+    })
+
+    it('says the refusal when by file is not offered', async () => {
+      fakeApi(answers({ [PUT]: apiError(409, 'map_not_live', MAP_NOT_LIVE) }))
+      const wrapper = fresh()
+      await field(wrapper, BY_FILE).setValue()
+      await field(wrapper, 'Share data').setValue(true)
+      await field(wrapper, READ).setValue(true)
+      await click(wrapper, 'Save')
+      expect(wrapper.text()).toContain(MAP_NOT_LIVE)
+      expect(wrapper.emitted('saved')).toBeUndefined()
     })
   })
 

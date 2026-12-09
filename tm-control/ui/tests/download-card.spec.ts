@@ -47,8 +47,8 @@ const answers = (extra: Record<string, unknown> = {}) => ({
 const NO_LOCATIONS: DownloadFacts = { ...DOWNLOAD_FACTS, exact_places: 0, areas: [] }
 
 const DEFAULT: Choice = { location: 'approximate', size: 8 }
-function mountCard(facts: DownloadFacts = DOWNLOAD_FACTS, defaultChoice: Choice = DEFAULT) {
-  return mountAlone(DownloadCard, { facts, defaultChoice })
+function mountCard(facts: DownloadFacts = DOWNLOAD_FACTS, defaultChoice: Choice = DEFAULT, byFile?: boolean) {
+  return mountAlone(DownloadCard, { facts, defaultChoice, ...(byFile === undefined ? {} : { byFile }) })
 }
 
 type Api = { sent: { method: string; path: string; body: unknown }[] }
@@ -109,6 +109,16 @@ describe('the Download your data card', () => {
     localStorage.clear()
   })
   afterEach(() => vi.restoreAllMocks())
+
+  it('says where a by-file copy goes', () => {
+    const wrapper = mountCard(DOWNLOAD_FACTS, DEFAULT, true)
+    expect(wrapper.text()).toContain('You share by file. Download a copy here and send it yourself.')
+    expect(wrapper.text()).toContain(SUBTITLE) // the card's own words stay
+  })
+
+  it.each([[undefined], [false]])('says nothing about by file otherwise (%s)', (byFile) => {
+    expect(mountCard(DOWNLOAD_FACTS, DEFAULT, byFile).text()).not.toContain('by file')
+  })
 
   it('names its control "Location in this copy"', async () => {
     const wrapper = mountCard()

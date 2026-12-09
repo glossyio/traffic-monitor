@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ADMIN,
   DOWNLOAD_FACTS,
+  SHARING_BY_FILE,
   SHARING_ON,
   VIEWER,
   apiError,
@@ -366,6 +367,43 @@ describe('the Sharing page', () => {
     signedIn(VIEWER, { [SHARING]: { ...FOR_VIEWER, server: { state, at } } })
     const { wrapper } = await mountApp('/sharing')
     expect(line(wrapper)).toBe(`Traffic Monitor's server \u00b7 ${words} \u00b7 Sharing data`)
+  })
+
+  it('heads the section with by file and no upload status', async () => {
+    // By file the upload is off, so the page's own sentence is the one the header makes: no "Off", no "Not sharing"
+    const words = "Traffic Monitor's server, by file \u00b7 Nothing is uploaded \u00b7 Sharing data"
+    signedIn(ADMIN, { [SHARING]: SHARING_BY_FILE })
+    const admin = await mountApp('/sharing')
+    expect(line(admin.wrapper)).toBe(words)
+    admin.wrapper.unmount()
+
+    signedIn(VIEWER, { [SHARING]: { ...SHARING_BY_FILE, token: null, writable: false } })
+    const viewer = await mountApp('/sharing')
+    expect(line(viewer.wrapper)).toBe(words)
+  })
+
+  it('says the table shares by file, and the card where the copy goes', async () => {
+    signedIn(ADMIN, { [SHARING]: SHARING_BY_FILE })
+    const { wrapper } = await mountApp('/sharing')
+    expect(row(wrapper, "Traffic Monitor's server, by file")).toBe('Each copy carries the location you choose for it')
+    expect(wrapper.text()).toContain('You share by file. Download a copy here and send it yourself.')
+  })
+
+  it('says nothing of by file when the upload goes to a server', async () => {
+    signedIn(ADMIN, { [SHARING]: { ...SHARING_ON, download: DOWNLOAD_FACTS } })
+    const { wrapper } = await mountApp('/sharing')
+    expect(wrapper.text()).not.toContain('by file')
+  })
+
+  it('starts no wait for a first upload after a by-file save', async () => {
+    vi.useFakeTimers()
+    const api = signedIn(ADMIN, { [SHARING]: SHARING_ON, [SAVE]: json(200, SHARING_BY_FILE) })
+    const { wrapper } = await mountApp('/sharing')
+    await openSection(wrapper)
+    await click(wrapper, 'Save')
+    expect(line(wrapper)).toBe("Traffic Monitor's server, by file \u00b7 Nothing is uploaded \u00b7 Sharing data")
+    await vi.advanceTimersByTimeAsync(120_000)
+    expect(api.sent.filter((r) => r.method === 'GET' && r.path === '/api/v1/sharing')).toHaveLength(1)
   })
 
   it('checks again after a save until the first upload has an answer', async () => {

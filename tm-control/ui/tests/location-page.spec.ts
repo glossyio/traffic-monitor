@@ -186,6 +186,14 @@ describe('the Location page', () => {
     wrapper.unmount()
   })
 
+  it('says By file in the summary', async () => {
+    signedIn(ADMIN, { [SURVEYS]: { ...PLACES, sharing: { kind: 'file', target: 'file', size: null } } })
+    const { wrapper } = await mountApp('/location')
+    const line = wrapper.find('.v-card').findAll('.text-body-2').find((d) => d.text() === 'Sharing')
+    expect(line?.element.nextElementSibling?.textContent?.trim()).toBe('By file')
+    wrapper.unmount()
+  })
+
   describe('Exact locations', () => {
     afterEach(() => vi.restoreAllMocks())
     const EXPORT = 'GET /api/v1/surveys/export'

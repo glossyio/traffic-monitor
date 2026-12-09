@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { components } from '../src/api/schema'
 import DeployReview from '../src/modules/location/DeployReview.vue'
 import TimeZonePick from '../src/modules/location/TimeZonePick.vue'
-import { apiError, fakeApi, json, MAP_ON, MAP_PLANNED_ID, PLACE_MAP_NONE, PUBLIC_MAP_OFF } from './fake-api'
+import { apiError, fakeApi, json, MAP_BY_FILE, MAP_ON, MAP_PLANNED_ID, PLACE_MAP_NONE, PUBLIC_MAP_OFF } from './fake-api'
 import { button, click, field, mountAlone } from './mount'
 
 type PlacesState = components['schemas']['PlacesState']
@@ -209,6 +209,15 @@ describe('the deploy review', () => {
       const wrapper = line(sharing)
       expect(wrapper.text()).toContain(words)
       expect(wrapper.text()).not.toContain('Sharing: data')
+    })
+
+    it('says sharing is by file', () => {
+      const wrapper = line({ kind: 'file', target: 'file', size: null })
+      expect(wrapper.text()).toContain(
+        'By file: nothing is uploaded, and each copy you send carries the location you choose for it.',
+      )
+      expect(wrapper.text()).not.toContain('receives')
+      expect(wrapper.text()).not.toContain('Not sharing')
     })
 
     it('says the width in metres first for a browser that remembers metres', () => {
@@ -740,6 +749,26 @@ describe('the public map in the deploy review', () => {
     const text = wrapper.text()
     expect(text.indexOf('receives:')).toBeLessThan(text.indexOf(HEADING))
     expect(text.indexOf(HEADING)).toBeLessThan(text.indexOf('Keep reference pictures at this place'))
+  })
+
+  it('by file the block offers the street block and deploys with it', async () => {
+    const api = fakeApi({ [PLANNED_DEPLOY]: DEPLOYED })
+    const wrapper = mapReview({}, MAP_BY_FILE)
+    expect(wrapper.text()).toContain('By file: nothing is uploaded')
+    expect(mapBlock(wrapper).text()).toContain(HEADING)
+    await field(wrapper, DIFFERENT).setValue(true)
+    await flushPromises()
+    const block = mapBlock(wrapper)
+    expect(block.findAll('input[type="radio"]')).toHaveLength(3)
+    const street = block.findAll('label').find((l) => l.text() === 'The exact location')!
+    expect(street, 'a radio for the exact location, which is the street block').toBeDefined()
+    const radio = block.get<HTMLInputElement>(`#${street.attributes('for')}`)
+    expect(radio.element.disabled).toBe(false)
+    await radio.setValue(true)
+    await flushPromises()
+    expect(block.text()).toContain(BLOCK_LINE)
+    await click(wrapper, 'Deploy')
+    expect(bodyOf(api)).toMatchObject({ map: { display: 'exact' } })
   })
 
   it('the line names the street block when it is only carried over', async () => {

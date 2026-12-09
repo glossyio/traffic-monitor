@@ -26,7 +26,11 @@ const NONE_NOTE = "This place isn't on the public map. The server still receives
 const AREA_NOTE = 'The map shows a circle this size. Your device is somewhere in it, and can be near its edge.'
 const EXACT_NOTE =
   'On the public map, Roadway Biome shows the street block, never the exact spot. Its server works the block out, and a block can take a while to appear. To see it or have it corrected, contact Roadway Biome.'
-const FALLBACK = 'If no block can be shown:'
+const FALLBACK = "Until the block is ready, or if it can't be found, show a circle this size:"
+const OLD_FALLBACK = 'If no block can be shown:'
+const NONE_NOTE_BY_FILE =
+  "This place isn't on the public map. A copy you send still carries the location you choose for it."
+
 const FINER_NOTE = "The server receives a larger area, so the map can't show a smaller one."
 const NO_EXACT = "The server doesn't receive the exact location."
 const CHANGE = 'Change what the server receives'
@@ -161,6 +165,29 @@ describe('the control for a place on the public map', () => {
     expect(noteOf(wrapper, NO_EXACT)).toHaveLength(1)
     // One link under the sizes' reason and one under the exact choice's
     expect(links(wrapper)).toHaveLength(2)
+  })
+
+  it('says what a copy carries when a place is not shown by file', () => {
+    const wrapper = mountMap({ target: 'file' })
+    expect(noteOf(wrapper, NONE_NOTE_BY_FILE)).toHaveLength(1)
+    expect(noteOf(wrapper, NONE_NOTE)).toHaveLength(0)
+    // The other targets keep the sentence about the server
+    expect(noteOf(mountMap({ target: 'own', limit: { display: 'area', size: 1 } }), NONE_NOTE)).toHaveLength(1)
+  })
+
+  it('offers the street block by file', async () => {
+    const wrapper = mountMap({ target: 'file', limit: { display: 'exact', size: 1 } })
+    expect(radios(wrapper)).toHaveLength(3)
+    expect(radioFor(wrapper, EXACT).element.disabled).toBe(false)
+    await pick(wrapper, EXACT)
+    expect(value(wrapper).display).toBe('exact')
+  })
+
+  it('heads the fallback sizes with what they are for', () => {
+    const wrapper = mountMap({ modelValue: { display: 'exact', size: 8 } })
+    expect(noteOf(wrapper, FALLBACK)).toHaveLength(1)
+    expect(noteOf(wrapper, OLD_FALLBACK)).toHaveLength(0)
+    expect(wrapper.text()).not.toContain(OLD_FALLBACK)
   })
 
   it('an own server is offered no exact choice', () => {
