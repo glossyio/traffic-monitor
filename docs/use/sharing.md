@@ -208,7 +208,7 @@ Changing the server starts its choices again: the location the server receives g
 
 !!! info "Not until the public map is live"
 
-    Until a release opens the public map, the form has no third choice under **Server** and the device refuses it. A device that already shares by file keeps showing it, so that you can untick **Show this device on the public map**, or turn sharing by file off; it refuses only to turn the map on again. This section describes what you will see once the map is live.
+    Until a release opens the public map, the form has no third choice under **Server** and the device refuses it. A device that already shares by file keeps showing it, so that you can untick **Show this device on the public map**, or turn sharing by file off. Until the map is live, it takes a save only with that box unticked, and once sharing by file is off it can't be chosen again. This section describes what you will see once the map is live.
 
 If your device has no internet, or you don't want it to upload, you can still share with Traffic Monitor's server: you read the notice, the device records what you chose, and you send copies of your data yourself. Nothing is uploaded, and you need no access token.
 
