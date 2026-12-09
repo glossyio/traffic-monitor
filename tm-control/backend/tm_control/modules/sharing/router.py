@@ -460,11 +460,16 @@ def _record(
     without, a grant that is already on keeps its row. A level that changes without `regrant` is recorded under the
     notice the choices before it were read under (`kept_version`). A withdrawal keeps the version of the grant it
     withdraws, as withdraw_all. The level is one `location` row, with its level and size; nothing grants an old
-    `exact_location` row, and one still granted is only ever withdrawn. True when a `location` row was recorded
-    (granted or withdrawn), for the audit row."""
+    `exact_location` row, and one still granted is only ever withdrawn. By file turned off withdraws all its rows in
+    one transaction (withdraw_all), so a failed write never leaves its public map granted alone. True when a
+    `location` row was recorded (granted or withdrawn), for the audit row."""
     for other in consents.targets():
         if other != target:
             consents.withdraw_all(other, user_id, CHANGED_NOTE)
+    if target == FILE and not wanted["share_data"]:
+        consents.withdraw_all(FILE, user_id, None)  # by file has no level: nothing below is left to record
+        consents.set_review_needed(False)
+        return False
     found = latest.get("share_data")
     if wanted["share_data"]:
         if not _granted(found) or (regrant and found.notice_version != version):

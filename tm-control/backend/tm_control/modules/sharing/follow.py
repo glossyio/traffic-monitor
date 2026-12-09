@@ -195,22 +195,22 @@ def run(app_state) -> bool:
         # Rule 4: nothing is restored into a missing block
         latest = consents.latest(target)
         withdrawn = 0
-        found = latest.get("location")
-        if found is not None and found.granted and exactness(Level(found.level, found.size)) > exactness(
-            DATABASE_LEVEL
-        ):
+        location = latest.get("location")
+        if location is not None and location.granted and exactness(
+            Level(location.level, location.size)
+        ) > exactness(DATABASE_LEVEL):
             consents.record(
-                target, "location", False, found.notice_version, None, note=NO_BLOCK_NOTE,
-                level=Level(found.level, found.size),
+                target, "location", False, location.notice_version, None, note=NO_BLOCK_NOTE,
+                level=Level(location.level, location.size),
             )
             withdrawn += 1
         old = latest.get(LEGACY_EXACT)
-        if found is None and _granted(old):
+        if location is None and _granted(old):
             consents.record(target, LEGACY_EXACT, False, old.notice_version, None, note=NO_BLOCK_NOTE)
             withdrawn += 1
-        found = latest.get("public_map")
-        if _granted(found):
-            consents.record(target, "public_map", False, found.notice_version, None, note=NO_BLOCK_NOTE)
+        map_row = latest.get("public_map")
+        if _granted(map_row):
+            consents.record(target, "public_map", False, map_row.notice_version, None, note=NO_BLOCK_NOTE)
             withdrawn += 1
         if withdrawn:
             log.info("sharing: %d choices withdrawn, as the block was missing", withdrawn)

@@ -1617,6 +1617,25 @@ def test_by_file_with_share_data_off_is_not_sharing(admin):
     assert file_data(admin)["thingsboard"]["host"] == MAINTAINER_HOST
 
 
+def test_turning_by_file_off_withdraws_its_rows_together(admin, monkeypatch):
+    """Should the second row's write fail, no lone map grant is left for the follow step to end with the note that the
+    upload was turned on, which it wasn't."""
+    assert by_file(admin, public_map=True).status_code == 200
+    record = Consents.record
+
+    def fails_for_the_map(self, target, consent, granted, *args, **kwargs):
+        if (target, consent, granted) == (FILE, "public_map", False):
+            raise RuntimeError("the database is locked")
+        return record(self, target, consent, granted, *args, **kwargs)
+
+    monkeypatch.setattr(Consents, "record", fails_for_the_map)
+    client = TestClient(admin.app, base_url=BASE, raise_server_exceptions=False, cookies=dict(admin.cookies))
+    client.put("/api/v1/sharing", json=body(admin, target="file", enabled=False, notice_version=None), headers=ORIGIN)
+    get(admin)
+    assert granted(admin, FILE) in ([], ["share_data", "public_map"])
+    assert [row for row in rows(admin) if row[5] == follow.UPLOAD_ON_NOTE] == []
+
+
 def test_turning_by_file_off_clears_the_places_choices_in_the_save(admin):
     here = place(admin)
     used = place(admin, status="used")
