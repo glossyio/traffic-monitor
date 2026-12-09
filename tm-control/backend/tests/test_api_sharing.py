@@ -1667,6 +1667,26 @@ def test_turning_by_file_off_clears_the_places_choices_in_the_save(admin):
     assert "places" in updated[0].split(",")
 
 
+def test_choosing_by_file_with_share_data_off_from_a_server_clears_the_places_choices(admin):
+    """The save leaves Traffic Monitor's server in force, not sharing, and is still a change of server: the choices
+    made for it go, as the form's "Change the server?" says."""
+    map_on(admin)
+    here = place(admin, "area", 8)
+    used = place(admin, "area", 32, status="used")
+    count = len(audit_rows(admin))
+
+    r = put(admin, target="file", enabled=False, notice_version=None)
+    assert r.status_code == 200, r.text
+    state = r.json()
+    assert (state["target"], state["enabled"]) == ("maintainer", False)
+    assert state["map_place"]["source"] == "default"
+    assert displays(admin) == {here: None, used: None}
+    assert public_map.chosen_for(admin.app.state.state) is None
+    updated = [detail for action, detail in audit_rows(admin)[count:] if action == "sharing.update"]
+    assert len(updated) == 1
+    assert "places" in updated[0].split(",")
+
+
 def test_turning_share_data_off_for_a_server_keeps_the_places_choices(admin):
     map_on(admin)
     here = place(admin, "area", 8)

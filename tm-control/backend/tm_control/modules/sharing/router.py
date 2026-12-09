@@ -583,10 +583,10 @@ def get_notice(request: Request, user: User = Depends(current_user)):
 def save_sharing(body: SharingIn, request: Request, admin: User = Depends(require_admin)):
     """Save the server and the choices, and the public map's places: config.yml first, the consent rows second, the
     places' displays third. Changing the server (by file included) withdraws every choice recorded for any other one
-    and clears every place's display, and so does turning by file off: the displays kept are only those chosen for the
-    server in force once the rows are written (in_force.read). Everything is judged before the file is written
-    (_plan_places), so a refused save, the 409 `places_change` included, saves nothing; should the rows or the displays
-    fail, the follow step writes the file back to what the store holds.
+    and clears every place's display, and so does turning by file off: the displays are kept only when chosen both for
+    the save's server and for the one in force once the rows are written (in_force.read). Everything is judged before
+    the file is written (_plan_places), so a refused save, the 409 `places_change` included, saves nothing; should the
+    rows or the displays fail, the follow step writes the file back to what the store holds.
 
     By file (`target: "file"`) the file gets the upload off with the maintainer's host, https, and no port, and a
     block that says nothing is shared; the rows are `file`'s, with no level, and the places are held to FILE_LEVEL
@@ -643,17 +643,20 @@ def save_sharing(body: SharingIn, request: Request, admin: User = Depends(requir
             raise config_error(error) from None
         save_config(app_state, config)
 
-        # The rows, then the displays: the choices of any server but the one in force once the rows are written
-        # cleared (the save's own, except by file turned off, which leaves Traffic Monitor's server in force), then
-        # this save's stored. Should either fail, the follow step writes the file back to what the store holds, so a
-        # choice in the file without its row or its display is undone at once, not at the next GET.
+        # The rows, then the displays: kept only when chosen both for the save's server and for the one in force once
+        # the rows are written (they differ when the save is by file with Share data off, which leaves Traffic
+        # Monitor's server in force), then this save's stored. Should either fail, the follow step writes the file
+        # back to what the store holds, so a choice in the file without its row or its display is undone at once, not
+        # at the next GET.
         try:
             wrote_location = _record(
                 consents, target, latest, wanted, level, level_now, version,
                 share.notice_version if share is not None else None, admin.id, regrant,
             )
             now = in_force.read(consents, config.upload(), maintainer_host)
-            cleared = public_map.forget_other(app_state.state, now.target)
+            cleared = public_map.forget_other(app_state.state, target)
+            if now.target != target:
+                cleared += public_map.forget_other(app_state.state, now.target)
             if plan.store:
                 public_map.store(app_state.state, target, plan.store)
         except Exception:

@@ -961,10 +961,10 @@ export interface paths {
          * Save Sharing
          * @description Save the server and the choices, and the public map's places: config.yml first, the consent rows second, the
          *     places' displays third. Changing the server (by file included) withdraws every choice recorded for any other one
-         *     and clears every place's display, and so does turning by file off: the displays kept are only those chosen for the
-         *     server in force once the rows are written (in_force.read). Everything is judged before the file is written
-         *     (_plan_places), so a refused save, the 409 `places_change` included, saves nothing; should the rows or the displays
-         *     fail, the follow step writes the file back to what the store holds.
+         *     and clears every place's display, and so does turning by file off: the displays are kept only when chosen both for
+         *     the save's server and for the one in force once the rows are written (in_force.read). Everything is judged before
+         *     the file is written (_plan_places), so a refused save, the 409 `places_change` included, saves nothing; should the
+         *     rows or the displays fail, the follow step writes the file back to what the store holds.
          *
          *     By file (`target: "file"`) the file gets the upload off with the maintainer's host, https, and no port, and a
          *     block that says nothing is shared; the rows are `file`'s, with no level, and the places are held to FILE_LEVEL
