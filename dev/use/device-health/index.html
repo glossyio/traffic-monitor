@@ -1070,6 +1070,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#radar-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Radar settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#download-diagnostics" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2561,6 +2572,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#radar-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Radar settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#download-diagnostics" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2868,6 +2890,35 @@
 <li>Saving or removing restarts the app that uses the value, and the page waits for it. The license key restarts one app and takes about thirty seconds. The Plate Recognizer API token restarts the add-on and Node-RED, which takes about a minute. Traffic isn't counted while Node-RED restarts.</li>
 </ul>
 <p>An older device may have kept a token in <code>config.yml</code> or in the add-on's env file, or a Frigate+ key in <code>frigate.env</code>. The installer moves it to the device's secrets, so uploads, plate reads, and Frigate+ keep working, and the Sharing page, the Device page, and the Detection page show each as set. A warning on the Status page's ThingsBoard upload check says when <code>config.yml</code> still holds a token key, which nothing reads, or when the upload is on without a token.</p>
+<h3 id="radar-settings">Radar settings<a class="headerlink" href="#radar-settings" title="Permanent link">&para;</a></h3>
+<p>Administrators change what a radar reports in <strong>Radar settings</strong>. The section is closed when the page opens; select its heading to open it. It has a form for each radar listed under <code>sensors.radars</code> in <code>config.yml</code>, a radar that is turned off included, headed by the radar's name and, when the radar has answered, its model and firmware, such as "OPS243-A, firmware 1.2.1." Until it has answered, the form says "No answer from the radar yet." The angles that correct the radar's speeds aren't here: they belong to how the radar is aimed at the road, on the <a href="../location/#what-the-radar-reports">Location page</a>.</p>
+<p><img alt="The Device page's Radar settings opened on a phone: the speed unit, the slowest speed and the signal threshold with their hints, one extra command with its Remove button, Add a command, the warning about commands, and Save" src="../../assets/images/device-radar-settings.png" width="300" /></p>
+<ul>
+<li><strong>Speed unit</strong> is the unit the radar reports speeds in: mph, km/h, m/s, ft/s, or cm/s. The device sets mph unless you change it. Speeds recorded after a change are in the new unit, and earlier records keep theirs.</li>
+<li><strong>Slowest speed reported</strong> is a number in that unit. The radar reports nothing slower. <code>0</code> turns the limit off. Leave the box blank for the default, which the hint under the box names: 5 mph, or the same speed in the unit you chose. When you change the unit, the number stays as typed, and the form says "This number is now read in km/h. Check it."</li>
+<li><strong>Signal threshold</strong> is a whole number with no unit, from 0 to 65535. The radar reports nothing with a weaker signal, which keeps small or distant objects out of the tables. A lower number lets more through. <code>0</code> turns the limit off. Leave it blank for the default, 20. The radar's maker calls this setting magnitude.</li>
+<li><strong>Extra commands</strong> are commands for the radar that no box covers, written as the radar's maker writes them in its <a href="https://omnipresense.com/wp-content/uploads/2026/09/AN-010-AF_API_Interface.pdf">API note</a>, such as <code>R&lt;60</code>, which sets the fastest speed the radar reports to 60 in its unit. Type each one without a line ending: the device adds the ending a command needs. They are sent after the device's own commands, from the top of the list down, each time the radar is set up. A command is 1 to 80 letters, digits, spaces, and symbols, and the list holds 20 commands at most. <strong>Add a command</strong> adds an empty row, and <strong>Remove</strong> takes its row out of the list.</li>
+</ul>
+<p>The page refuses a command that sets something a box already sets, and says so under its row: a command that sets the speed correction (change the angle on the <a href="../location/#what-the-radar-reports">Location page</a>), the slowest speed, the signal threshold, or the speed unit. When any row is refused, <strong>Save</strong> writes nothing. The <a href="../../configuration/node-red-config/#the-radars-own-settings"><code>config.yml</code> settings</a> name the keys behind the boxes, and <a href="../../configuration/node-red-config/#extra-commands">Extra commands</a> lists what a command may be.</p>
+<p><strong>Save</strong> sends the settings to the radar now, and the device sends them again each time it sets the radar up. It starts no new deployment, and the <a href="../../data-and-payloads/setup-history/#setup_radar">setup history</a> notes what changed. Save stays off while the form is as loaded. After a save, the page waits up to about 20 seconds for the radar to answer, and says "Waiting for the radar to confirm…" meanwhile. It then says "Saved. The radar confirmed." or, when the radar hasn't answered in time, "Saved. The radar hasn't confirmed yet." with <strong>Check again</strong>. A radar that is turned off keeps its settings, which are sent when it is turned on; its form says so, and a save there says only "Saved."</p>
+<p>If the radar answers with other values than the saved ones, the form says "The radar reports 7 mph and 20, not the values saved." with <strong>Check again</strong>. Right after a save this lasts a few seconds. <strong>Check again</strong> loads the saved settings and what the radar last reported, and asks the radar nothing; it puts back the saved values in any box you changed and didn't save. If it still shows after a minute, reboot the device: the radar is set up again when it starts.</p>
+<div class="admonition warning">
+<p class="admonition-title">A command can stop the device from reading the radar</p>
+<p>A command can change the kind of report the radar sends. The device may then record no speeds, or wrong ones. The form says so whenever the list has a row. Use only commands you have looked up in the maker's note, and look at the radar's speeds afterwards.</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">Removing a command doesn't undo it</p>
+<p>Taking a command out of the list stops it being sent. The radar keeps what the command set until another command changes it. To undo a command, send the command that reverses it, such as <code>R&lt;0</code> for <code>R&lt;60</code>.</p>
+</div>
+<p>A command is kept as typed in <code>config.yml</code> and in every saved copy of it, such as the <a href="../backup/#save-the-settings">copies you save</a>, so don't put a password in one. The diagnostics blank a command of six characters or more.</p>
+<details class="info">
+<summary>When something doesn't go as planned</summary>
+<ul>
+<li>If the page can't read the list in the file, it says so, and saving replaces the list with the one on the page.</li>
+<li>If the file changes between opening the section and <strong>Save</strong>, because someone else saved or the file was edited by hand, the page says "The settings changed since this page loaded. They have been loaded again." and nothing is written.</li>
+<li>If the page can't load the settings, it says "Couldn't load the radar settings." and offers <strong>Try again</strong>; the rest of the page keeps working.</li>
+</ul>
+</details>
 <h3 id="download-diagnostics">Download diagnostics<a class="headerlink" href="#download-diagnostics" title="Permanent link">&para;</a></h3>
 <p>When you ask for help, send the diagnostics with your question. It's a text file with the device's facts, its date and time settings, every status check, the services' states, what the installer installed and found, the software update's state file, a line for each of the last 50 updates the control app has recorded, the last 200 lines of its newest log, and the last 50 lines of each service's log, including the two services that run an update. Passwords, keys, tokens, and the setup code are replaced with <code>&lt;redacted&gt;</code>. So are the names Frigate uses for cameras whenever they differ from the camera's name in <code>config.yml</code>, because the name in <code>config.yml</code> is the one the device records and shares, and Frigate's own name stays on the device. What a saved change to Frigate's settings held, such as a zone's name, is replaced too. The Raspberry Pi's serial number is replaced as well. The file still holds the device's name and <a href="../../data-and-payloads/data-overview/#the-device-id">ID</a>, the names of its Wi-Fi network and hotspot, and the user name it was installed under; replace any you don't want to share.</p>
 <ul>
@@ -2904,7 +2955,7 @@
 <p>Viewers see all five pages, and the <a href="../sharing/">Sharing</a> page, but can't change anything:</p>
 <ul>
 <li><strong>Status</strong>: the same checks, without the Restart and Re-scan buttons.</li>
-<li><strong>Device</strong>: the card and the software versions, without <strong>Tokens and keys</strong>, <strong>Diagnostics</strong>, and <strong>Power</strong>.</li>
+<li><strong>Device</strong>: the card and the software versions, without <strong>Tokens and keys</strong>, <strong>Radar settings</strong>, <strong>Diagnostics</strong>, and <strong>Power</strong>.</li>
 <li><strong>Detection</strong>: the models and the label lists, without the action buttons and the Frigate+ key form; see <a href="../detection/#the-detection-page">Choose the detection model</a>.</li>
 <li><strong>Date and time</strong>: the clocks, the time zone, and where the time comes from, without the button, the zone picker, or the switch.</li>
 <li><strong>Network</strong>: the addresses and the hotspot's state, without the hotspot's password or any control.</li>
