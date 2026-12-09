@@ -819,21 +819,6 @@ def _radars(config):
             if isinstance(radar, dict)]
 
 
-def _extra_commands(value):
-    """The commands in an opt_api_commands_array as the flows read it: a YAML list of text, or a string that holds a
-    JSON list of text, as older files have. None when it is neither (a string of only spaces included); the caller
-    takes a blank value as no list before it asks."""
-    if isinstance(value, list):
-        return list(value) if all(isinstance(item, str) for item in value) else None
-    if not isinstance(value, str) or not value.strip():
-        return None
-    try:
-        commands = json.loads(value)
-    except ValueError:
-        return None
-    return commands if isinstance(commands, list) and all(isinstance(item, str) for item in commands) else None
-
-
 def _cosine_change(radar, dotted, config_path):
     """What to do about the ^/ entries in one radar's opt_api_commands_array: (the entries kept, as (index, entry)
     pairs, {direction: angle to write}) or None when nothing changes. An entry that doesn't read is kept, and the list
@@ -841,7 +826,7 @@ def _cosine_change(radar, dotted, config_path):
     value = radar.get("opt_api_commands_array")
     if _unset(value):
         return None
-    commands = _extra_commands(value)
+    commands = radar_settings.read_list(value)
     path = f"{dotted}.opt_api_commands_array"
     if commands is None:
         _warn_secret(config_path, f"{path} isn't a list of text; left as it is.")
@@ -1034,7 +1019,7 @@ def _radar_settings_change(radar, dotted, config_path):
     gets one warning by its key path. A list that doesn't read is left without a word: the cosine step, which runs
     just before, warns of it."""
     value = radar.get("opt_api_commands_array")
-    commands = None if _unset(value) else _extra_commands(value)
+    commands = None if _unset(value) else radar_settings.read_list(value)
     if commands is None:
         return None
     kept, values, unreadable = [], {}, False

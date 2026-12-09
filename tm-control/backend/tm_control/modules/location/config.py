@@ -6,21 +6,24 @@ Nothing here puts a coordinate, or any of the file's text, in an error: ConfigEr
 YAML the line and column.
 """
 
+import hashlib
+import json
 import math
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Literal
+from typing import Literal, NamedTuple
 
 from pydantic import BaseModel
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 from ruamel.yaml.error import CommentMark, MarkedYAMLError, YAMLError
-from ruamel.yaml.scalarstring import ScalarString, SingleQuotedScalarString
+from ruamel.yaml.scalarstring import DoubleQuotedScalarString, ScalarString, SingleQuotedScalarString
 from ruamel.yaml.tokens import CommentToken
 
 from tm_control.adapters import nodered
 from tm_control.adapters.yamlfile import ConcurrentEditError, ConfigRead, blank_line_after, put_after
+from tm_control.core import radar_settings as rules
 from tm_control.modules.location.coordinates import (
     SURVEY_ID,
     exact,
@@ -112,6 +115,17 @@ def read_deployment(read: ConfigRead) -> Deployment | None:
     if read.data is None:
         return None
     return _parse_deployment(read.data)
+
+
+class RadarKeys(NamedTuple):
+    """A radar's own settings as the flows read them (core/radar_settings.py's rules)."""
+
+    enabled: bool
+    speed_unit: str  # a bad or blank key is "mph"
+    speed_min: float | None  # None for blank or a value that doesn't read
+    magnitude_min: int | None
+    extra_commands: list[str]  # each entry's text, its own line ending set aside
+    commands_readable: bool  # False when the key is neither blank nor a list of text in either form
 
 
 def _mapping(value) -> Mapping:
@@ -522,6 +536,57 @@ def _drop_bearing(owner: CommentedMap, key, block: CommentedMap, heading_deg: in
             tokens[2].start_mark = CommentMark(block.lc.col + len(text) + 2)
 
 
+LIST_KEY = "opt_api_commands_array"
+VERSION_KEYS = ("speed_unit", "speed_min", "magnitude_min", LIST_KEY)  # the keys a radar's settings version covers
+
+
+def _radar_version(radar: Mapping) -> str:
+    """The first 16 hex characters of SHA-256 over the radar's four keys as the file holds them: the raw values, a
+    missing key left out and a blank one kept as null, serialised in one fixed way. It names a state of the keys and
+    holds none of their text."""
+    held = {key: radar[key] for key in VERSION_KEYS if key in radar}
+    try:
+        text = json.dumps(held, sort_keys=True, default=str)
+    except (TypeError, ValueError):  # a hand-written mapping with mixed keys, or a YAML alias that holds itself
+        text = repr(held)
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
+def _blank_value(value) -> bool:
+    return value is None or value == ""
+
+
+def _radar_keys(radar: Mapping) -> RadarKeys:
+    value = radar.get(LIST_KEY)
+    read = [] if _blank_value(value) else rules.read_list(value)
+    return RadarKeys(
+        enabled=radar.get("enabled") is True,
+        speed_unit=rules.read_unit(radar.get("speed_unit")) or rules.DEFAULT_UNIT,
+        speed_min=rules.read_speed_min(radar.get("speed_min")),
+        magnitude_min=rules.read_magnitude_min(radar.get("magnitude_min")),
+        extra_commands=[rules.split_ending(entry)[0] for entry in read or []],
+        commands_readable=read is not None,
+    )
+
+
+def _setting_value(key: str, value):
+    """What goes in the file: a unit's word, a whole speed as a whole number, else the float; a threshold as an int."""
+    if key == "speed_min":
+        return int(value) if float(value).is_integer() else float(value)
+    return value if key == "speed_unit" else int(value)
+
+
+def _command_list(entries: list[str]) -> CommentedSeq:
+    """The list as written: block style with every entry double-quoted, so a command such as `#x` or `R>5: a` stays one
+    string; `[]` when empty."""
+    seq = CommentedSeq(DoubleQuotedScalarString(entry) for entry in entries)
+    if entries:
+        seq.fa.set_block_style()
+    else:
+        seq.fa.set_flow_style()
+    return seq
+
+
 class NodeRedConfig:
     """config.yml loaded for reading and editing. Edit with the set_* methods, then save()."""
 
@@ -635,6 +700,18 @@ class NodeRedConfig:
         radars = _mapping(_mapping(self._file.data.get("sensors")).get("radars"))
         return {str(name): read_cosine(radar) for name, radar in radars.items()}
 
+    def radar_settings(self) -> dict[str, RadarKeys]:
+        """Every sensors.radars entry that is a mapping, on or off, in file order, with its settings read as init config
+        defaults reads them."""
+        radars = _mapping(_mapping(self._file.data.get("sensors")).get("radars"))
+        return {str(name): _radar_keys(radar) for name, radar in radars.items() if isinstance(radar, Mapping)}
+
+    def radar_versions(self) -> dict[str, str]:
+        """The radars radar_settings lists, each with the version of its four keys (see _radar_version), which changes
+        whenever one of them does, by hand or by a save."""
+        radars = _mapping(_mapping(self._file.data.get("sensors")).get("radars"))
+        return {str(name): _radar_version(radar) for name, radar in radars.items() if isinstance(radar, Mapping)}
+
     def blank_headings(self) -> list[tuple[str, str]]:
         """(type, name) of every enabled sensor whose heading, as the engine copies it down, is missing or empty: the
         block it comes from holds no heading_deg and no old bearing with a value. One that holds a value the reader
@@ -741,7 +818,7 @@ class NodeRedConfig:
         if block is None:
             if heading_deg is None and read_heading(_mapping(self._file.data.get("deployment"))) is None:
                 return  # it reads blank already (the engine copies the top-level heading down): no block to add
-            block = self._add_block(sensor)
+            block = self._add_block(sensors, sensor_name)
         elif not isinstance(block, CommentedMap):
             raise ConfigError("invalid")
         if "bearing" in block:
@@ -749,13 +826,16 @@ class NodeRedConfig:
         put_after(block, "heading_deg", heading_deg)
 
     @staticmethod
-    def _add_block(sensor: CommentedMap) -> CommentedMap:
-        """A new `deployment:` block at the end of a sensor's entry, holding a blank heading_deg."""
+    def _add_block(sensors: CommentedMap, sensor_name: str) -> CommentedMap:
+        """A new `deployment:` block at the end of a sensor's entry, holding a blank heading_deg. The text after the
+        sensor's last line (a blank line, the comment above the next sensor) moves to the block's, whatever the sensor's
+        last key held, a block list included."""
+        sensor = sensors[sensor_name]
         block = CommentedMap()
-        last = list(sensor.keys())[-1] if sensor else None
+        tail = _take_after(sensors, sensor_name)
         sensor["deployment"] = block
         block["heading_deg"] = None
-        blank_line_after(sensor, last, block, "heading_deg", move=True)
+        _put_after(sensors, sensor_name, tail)
         return block
 
     def set_sensor_mounting(self, sensor_type: str, sensor_name: str, mounting: Mounting | None) -> None:
@@ -783,7 +863,7 @@ class NodeRedConfig:
         if block is None:
             if all(value is None for value in values.values()):
                 return
-            block = self._add_block(sensor)
+            block = self._add_block(sensors, sensor_name)
         elif not isinstance(block, CommentedMap):
             raise ConfigError("invalid")
         previous = "heading_deg"
@@ -824,6 +904,54 @@ class NodeRedConfig:
                 continue
             _write(radar, key, float(value), previous)
             previous = key
+
+    def set_radar_settings(
+        self, name: str, speed_unit: str, speed_min: float | None, magnitude_min: int | None,
+        extra_commands: list[str],
+    ) -> list[str]:
+        """Write sensors.radars.<name>'s speed_unit, speed_min, magnitude_min, and opt_api_commands_array from values
+        the caller has already checked and trimmed. A key that already reads as the value is left alone (an old string
+        list that reads the same included), so a form as loaded writes nothing. "mph" removes speed_unit, None removes
+        a number's key. A new key goes after the last of `enabled` and the two cosine keys the radar has, in that order;
+        the list is a block list of double-quoted entries as given, no line endings (`[]` when empty), that stays where it
+        is, or goes after the rest when new. Comments elsewhere stay.
+
+        Returns the names of what changed, in the order speed_unit, speed_min, magnitude_min, extra_commands.
+        Raises KeyError for a radar that isn't a mapping in the file."""
+        radars = _mapping(_mapping(self._file.data.get("sensors")).get("radars"))
+        radar = radars.get(name)
+        if not isinstance(radar, CommentedMap):
+            raise KeyError(name)
+        held = _radar_keys(radar)
+        wanted = {
+            "speed_unit": (speed_unit or rules.DEFAULT_UNIT, held.speed_unit),
+            "speed_min": (speed_min, held.speed_min),
+            "magnitude_min": (magnitude_min, held.magnitude_min),
+        }
+        changed = [key for key, (new, old) in wanted.items() if new != old]
+        entries = list(extra_commands)
+        if not held.commands_readable or held.extra_commands != entries:
+            changed.append("extra_commands")
+        if not changed:
+            return []
+        tail = _take_after(radars, name)  # the text after the radar's last line stays after its new last line
+        anchors = [key for key in ("enabled", *COSINE_KEYS.values()) if key in radar]
+        order = list(radar.keys())
+        previous = max(anchors, key=order.index) if anchors else None
+        for key in ("speed_unit", "speed_min", "magnitude_min"):
+            new = wanted[key][0]
+            if key in changed:
+                if new is None or (key == "speed_unit" and new == rules.DEFAULT_UNIT):
+                    _remove(radar, key)
+                    continue
+                _write(radar, key, _setting_value(key, new), previous)
+            if key in radar:
+                previous = key
+        if "extra_commands" in changed:
+            if entries or LIST_KEY in radar:
+                _write(radar, LIST_KEY, _command_list(entries), previous)
+        _put_after(radars, name, tail)
+        return [key for key in ("speed_unit", "speed_min", "magnitude_min", "extra_commands") if key in changed]
 
     def set_upload(self, enabled: bool, host: str, protocol: str, port: int | None) -> None:
         """Write thingsboard.enabled, host (trimmed), protocol and port, in that order, creating the block (first in

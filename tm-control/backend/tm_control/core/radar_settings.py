@@ -1,6 +1,7 @@
 # The one place a radar's own settings are ruled: its speed unit, slowest speed, signal threshold, and what an extra
 # command may be. Node-RED's "init config defaults" repeats these tables and prefixes (it can't import this), and
 # tests hold the two together; the migration and the API import from here.
+import json
 import re
 from decimal import ROUND_HALF_UP, Decimal
 from typing import NamedTuple
@@ -21,6 +22,7 @@ UNITS: dict[str, Unit] = {
 }
 DEFAULT_UNIT = "mph"
 SPEED_MIN_MAX = 10000
+SPEED_MIN_APART = 0.05  # two slowest speeds this far apart or more are two different speeds
 MAGNITUDE_MIN_DEFAULT = 20
 MAGNITUDE_MIN_MAX = 65535
 COMMAND_MAX = 80
@@ -64,6 +66,21 @@ def read_magnitude_min(value) -> int | None:
 def number_text(value: float) -> str:
     """A number as a command writes it: no trailing .0."""
     return str(int(value)) if float(value).is_integer() else repr(float(value))
+
+
+def read_list(value) -> list[str] | None:
+    """An opt_api_commands_array as the flows read it: a YAML list whose every item is text, or a string that holds a
+    JSON list of text, as older files have. None when it is neither (a string of only spaces included). A blank value
+    (None, "", a missing key) is the caller's to check before it asks."""
+    if isinstance(value, list):
+        return list(value) if all(isinstance(item, str) for item in value) else None
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        commands = json.loads(value)
+    except ValueError:
+        return None
+    return commands if isinstance(commands, list) and all(isinstance(item, str) for item in commands) else None
 
 
 def split_ending(entry: str) -> tuple[str, str]:
@@ -132,3 +149,9 @@ def expected(unit, speed_min, magnitude_min) -> tuple[str, float, int]:
         UNITS[word].speed_min_default if speed_min is None else speed_min,
         MAGNITUDE_MIN_DEFAULT if magnitude_min is None else magnitude_min,
     )
+
+
+def speed_min_apart(a: float, b: float) -> bool:
+    """Whether two slowest speeds are SPEED_MIN_APART or more from each other. Rounded to nine places first, so 2.2 and
+    2.25, which as doubles are a hair under 0.05 apart, count as apart."""
+    return round(abs(a - b), 9) >= SPEED_MIN_APART

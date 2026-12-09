@@ -8,6 +8,7 @@ import time
 import pytest
 
 from tm_control.adapters.nodered import NodeRedError
+from tm_control.core.radar_settings import expected
 from tm_control.fake import FakeNodeRed
 from tm_control.modules.location.config import NodeRedConfig
 from tm_control.modules.location.mounting import Mounting
@@ -292,6 +293,83 @@ def test_a_fake_radar_without_angles_answers_without_the_two_angles(path):
     assert list(info) == ["part_number", "firmware_version", "speed_unit", "sampling_rate", "speed_min",
                           "magnitude_min", "answered_at"]
     assert info["part_number"] == "OPS243-A" and "serial" not in str(info).lower()
+
+
+def write_settings(path, fake, name, unit, speed_min, magnitude_min, commands=()):
+    config = NodeRedConfig(path)
+    config.set_radar_settings(name, unit, speed_min, magnitude_min, list(commands))
+    assert config.save()
+    fake.after_config_write()
+
+
+def settings_of(info):
+    return (info["speed_unit"], info["speed_min"], info["magnitude_min"])
+
+
+def test_the_fake_radar_answers_the_files_three_settings_after_a_pause(path, fake):
+    clock = [1000.0]
+    fake._clock = lambda: clock[0]
+    assert settings_of(fake.report()["radars"]["rad"]["info"]) == ("mph", 5, 20)
+    write_settings(path, fake, "rad", "kmph", None, None)
+    clock[0] += 2.9
+    assert settings_of(fake.report()["radars"]["rad"]["info"]) == ("mph", 5, 20)  # what it answered last
+    clock[0] += 0.2
+    assert settings_of(fake.report()["radars"]["rad"]["info"]) == expected("kmph", None, None) == ("kmph", 8.0, 20)
+    write_settings(path, fake, "rad", "mph", 7.0, 30)
+    clock[0] += 3.0
+    assert settings_of(fake.report()["radars"]["rad"]["info"]) == ("mph", 7.0, 30)
+
+
+def test_a_change_of_only_the_list_is_a_change_the_radar_answers_after_a_pause(path, fake):
+    clock = [1000.0]
+    fake._clock = lambda: clock[0]
+    before = fake.report()["radars"]["rad"]["info"]
+    write_settings(path, fake, "rad", "mph", None, None, ["oD"])
+    assert fake.report()["radars"]["rad"]["info"] == before  # not yet
+    clock[0] += 3.0
+    after = fake.report()["radars"]["rad"]["info"]
+    assert after["answered_at"] != before["answered_at"] and settings_of(after) == ("mph", 5, 20)
+
+
+def test_the_fake_radar_answers_the_settings_at_the_start(path):
+    path.write_text(CONFIG.replace("rad:\n            enabled: true", "rad:\n            enabled: true\n"
+                                   "            speed_unit: cmps\n            magnitude_min: 40\n"))
+    info = FakeNodeRed(path).report()["radars"]["rad"]["info"]
+    assert settings_of(info) == ("cmps", 224.0, 40)
+
+
+def test_a_bad_unit_in_the_file_is_answered_as_mph(path):
+    path.write_text(CONFIG.replace("rad:\n            enabled: true", "rad:\n            enabled: true\n"
+                                   "            speed_unit: knots\n            speed_min: -3\n"))
+    assert settings_of(FakeNodeRed(path).report()["radars"]["rad"]["info"]) == ("mph", 5.0, 20)
+
+
+def test_a_late_fake_radar_keeps_its_first_settings(path):
+    fake = FakeNodeRed(path, radar="late")
+    clock = [1000.0]
+    fake._clock = lambda: clock[0]
+    write_settings(path, fake, "rad", "kmph", 7.0, 30)
+    clock[0] += 3600.0
+    assert settings_of(fake.report()["radars"]["rad"]["info"]) == ("mph", 5, 20)
+
+
+def test_a_silent_fake_radar_answers_no_settings(path):
+    fake = FakeNodeRed(path, radar="silent")
+    clock = [1000.0]
+    fake._clock = lambda: clock[0]
+    write_settings(path, fake, "rad", "kmph", 7.0, 30)
+    clock[0] += 60.0
+    assert fake.report()["radars"]["rad"]["info"] is None
+
+
+def test_a_fake_radar_without_angles_still_answers_the_settings(path):
+    fake = FakeNodeRed(path, radar="no_angles")
+    clock = [1000.0]
+    fake._clock = lambda: clock[0]
+    write_settings(path, fake, "rad", "kmph", 7.0, 30)
+    clock[0] += 3.0
+    info = fake.report()["radars"]["rad"]["info"]
+    assert "cosine_inbound_deg" not in info and settings_of(info) == ("kmph", 7.0, 30)
 
 
 @pytest.mark.parametrize("value", ["slow", "Late", "none", "1"])

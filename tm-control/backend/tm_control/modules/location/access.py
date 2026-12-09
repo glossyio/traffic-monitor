@@ -1,5 +1,5 @@
-"""Reading and writing Node-RED's config.yml for the modules that edit it (Location, Cameras): load it, save it and
-tell Node-RED, and turn the writer's errors into API errors. Callers hold app.state.reconcile_lock around a
+"""Reading and writing Node-RED's config.yml for the modules that edit it (Location, Cameras, Radars): load it, save
+it and tell Node-RED, and turn the writer's errors into API errors. Callers hold app.state.reconcile_lock around a
 load-edit-save."""
 
 from tm_control.core.errors import ApiError

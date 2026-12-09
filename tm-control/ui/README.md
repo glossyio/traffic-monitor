@@ -35,7 +35,7 @@ In fake mode the fake Frigate tracks a car, so a reference picture's people chec
 backend with `TM_CONTROL_FAKE_PERSON=1` to have it track a person too, and turn a camera's detection off on the Cameras
 page to reach the line that says the device couldn't check.
 
-The fake radar answers 3 seconds after a change, with its angles. To see the Mounting page's other read-backs, start the
+The fake radar answers 3 seconds after a change, with its angles and the file's unit, slowest speed, and threshold. To see the Mounting page's other read-backs, start the
 backend with `TM_CONTROL_FAKE_RADAR=late` (the radar keeps the answer it gave at the start and never answers a change,
 so a save waits and says the radar hasn't confirmed yet), `silent` (no answer at all), or `no_angles` (an answer
 without the two angles). Any other value stops the backend at start.

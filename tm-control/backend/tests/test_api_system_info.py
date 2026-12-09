@@ -1084,3 +1084,76 @@ def test_an_empty_hotspot_password_file_redacts_nothing(device_client, login, ho
     login(device_client, *ADMIN)
     r = diagnostics(device_client)
     assert r.status_code == 200 and "a plain line" in r.text
+
+
+RADAR_COMMANDS_FILE = (
+    "sensors:\n  radars:\n    TM_RADAR_SERIAL_PORT_00:\n      enabled: false\n      opt_api_commands_array:\n"
+    "        - OL\n        - $P=placeholder-password\n        - L=bench 12\n"
+)
+
+
+def test_diagnostics_blank_a_radars_long_extra_commands(device_client, login, host, tmp_path):
+    """A backstop: an extra command may hold a password, so each of six characters or more, and what follows its
+    first =, is replaced should one reach a log line. A short word, like OL, is left alone."""
+    config = tmp_path / "config.yml"
+    config.write_text(RADAR_COMMANDS_FILE)
+    device_client.app.state.config_path = config
+    host.journal = lambda unit, lines: [
+        "radar sent $P=placeholder-password ok", "radar says placeholder-password again", "mode OL set",
+        "and L=bench 12 or bench 12",
+    ]
+    login(device_client, *ADMIN)
+    text = diagnostics(device_client).text
+    assert "placeholder-password" not in text and "bench 12" not in text
+    assert "radar sent <redacted> ok" in text
+    assert "radar says <redacted> again" in text
+    assert "mode OL set" in text
+
+
+@pytest.mark.parametrize("command, word", [
+    ("$P=placeholder-password", "placeholder-password"),
+    ("$P= secret-word", "secret-word"),  # the part after = is trimmed before it is measured and added
+    ("$P=  secret-word  ", "secret-word"),
+])
+def test_diagnostics_blank_what_follows_a_commands_first_equals(device_client, login, host, tmp_path, command, word):
+    config = tmp_path / "config.yml"
+    config.write_text(
+        "sensors:\n  radars:\n    TM_RADAR_SERIAL_PORT_00:\n      enabled: true\n      opt_api_commands_array:\n"
+        f"        - '{command}'\n"
+    )
+    device_client.app.state.config_path = config
+    host.journal = lambda unit, lines: [f"radar says {word} again"]
+    login(device_client, *ADMIN)
+    text = diagnostics(device_client).text
+    assert word not in text and "radar says <redacted> again" in text
+
+
+def test_radar_command_values_are_the_long_commands_and_what_follows_the_first_equals(tmp_path):
+    config = tmp_path / "config.yml"
+    config.write_text(
+        RADAR_COMMANDS_FILE
+        + "    TM_RADAR_SERIAL_PORT_01:\n      enabled: true\n      opt_api_commands_array:\n"
+        "        - R<60\n        - K=short\n        - abcdef\n        - a=b=longer-tail\n"
+    )
+    assert sorted(diagnostics_module.radar_command_values(config)) == sorted([
+        "$P=placeholder-password", "placeholder-password", "L=bench 12", "bench 12",
+        "K=short", "abcdef", "a=b=longer-tail", "b=longer-tail",  # "short" alone is five: not added
+    ])
+
+
+@pytest.mark.parametrize("content", [None, "sensors: [unclosed\n", "sensors:\n  radars: nothing\n"])
+def test_radar_command_values_add_nothing_for_a_file_that_cannot_be_read(tmp_path, content):
+    config = tmp_path / "config.yml"
+    if content is not None:
+        config.write_text(content)
+    assert diagnostics_module.radar_command_values(config) == []
+
+
+def test_diagnostics_still_run_when_config_yml_cannot_be_read(device_client, login, host, tmp_path):
+    config = tmp_path / "config.yml"
+    config.write_text("sensors: [unclosed\n")
+    device_client.app.state.config_path = config
+    host.journal = lambda unit, lines: ["mode OL set"]
+    login(device_client, *ADMIN)
+    r = diagnostics(device_client)
+    assert r.status_code == 200 and "mode OL set" in r.text
