@@ -19,6 +19,7 @@ from tm_control.core.manifest import load_manifest
 from tm_control.core.secrets import NAMES, FakeSecrets, Secrets
 from tm_control.core.settings import Settings
 from tm_control.core.state import State
+from tm_control.modules.apps import recovery
 from tm_control.modules.cameras.reference import References
 from tm_control.modules.detection.fetch import Fetches
 from tm_control.modules.detection.inventory import MODEL_FILE_MAX
@@ -111,6 +112,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lambda body: app.state.nodered.post_setup(body),
         opened=lambda keys: picture_taker.start_takes(app.state, keys, "setup"),
     )
+    # The feed recovery: restarts Frigate when a camera's feed stays stuck. Built in both modes, started by serve() on a
+    # device only.
+    app.state.feed_recovery = recovery.FeedRecovery(
+        read=recovery.reading,
+        restart=recovery.restart_frigate,
+        record=lambda: recovery.record_restart(app.state.state),
+    )
     # The takes of reference pictures: built in both modes, started by serve() on a device, and in fake mode only for
     # screenshots (TM_CONTROL_FAKE_PICTURES=1), with every wait divided by 60.
     quick = 60.0 if settings.fake and os.environ.get("TM_CONTROL_FAKE_PICTURES") == "1" else 1.0
@@ -131,6 +139,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lambda: Context(
             app.state.settings, app.state.manifest, app.state.secrets, app.state.state, app.state.notice.version,
             app.state.setup_poster.summary(),
+            feed=app.state.feed_recovery.summary() if app.state.feed_recovery.started else None,
         ),
         prepare=lambda: reconcile.for_status_report(app.state),
     )

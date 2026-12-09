@@ -514,11 +514,13 @@ def test_diagnostics_sections(device_client, login, host):
     headings = re.findall(r"^== (.+) ==$", text, re.MULTILINE)
     assert headings == ["Device", "Date and time", "Status", "Services", "Manifest", "Update state",
                         "Update history", "Update log (last 200 lines)"] + [
-        f"Journal: {unit} (last 50 lines)" for unit in UPDATE_UNITS + INSTALLED
+        f"Journal: {unit} (last {200 if unit == 'frigate.service' else 50} lines)" for unit in UPDATE_UNITS + INSTALLED
     ]
     # tm-control.service once
     assert sorted(unit for unit, _ in host.journal_calls) == sorted(UPDATE_UNITS + INSTALLED)
-    assert all(lines == 50 for _, lines in host.journal_calls)
+    # Frigate's journal gets more: the feed recovery's readings add lines to it (issue 288)
+    assert {unit: lines for unit, lines in host.journal_calls} == {
+        unit: 200 if unit == "frigate.service" else 50 for unit in UPDATE_UNITS + INSTALLED}
     assert [u.unit for u in units_for(device_client.app.state.manifest)] == INSTALLED
     assert '"model": "Raspberry Pi 5 Model B Rev 1.0"' in text
     assert "Timezone=America/Los_Angeles" in text

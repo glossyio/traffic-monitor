@@ -34,6 +34,9 @@ from tm_control.modules.services.units import read_units, service, units_for
 from tm_control.modules.system.info import SystemInfo
 
 JOURNAL_LINES = 50
+# Frigate's own takes more: the feed recovery reads Frigate's stats and config every 30 seconds, and Frigate logs
+# each request, so 50 lines would cover only a few minutes.
+JOURNAL_LINES_BY_UNIT = {"frigate.service": 200}
 UPDATE_LOG_LINES = 200  # of the newest update run's log
 UPDATE_LOG_CAP = 512 * 1024  # bytes read from that log's end
 # Relative to the code directory; a missing or unreadable one is skipped.
@@ -146,6 +149,11 @@ def camera_names(app_state) -> set[str]:
     return names
 
 
+def _journal_lines(unit: str) -> int:
+    """How many of the unit's last journal lines the diagnostics take."""
+    return JOURNAL_LINES_BY_UNIT.get(unit, JOURNAL_LINES)
+
+
 def _lines(lines: list[str] | None, what: str) -> str:
     if lines is None:
         return f"({what} couldn't be read.)"
@@ -230,9 +238,9 @@ def build(app_state, info: SystemInfo, hostname: str, now: datetime) -> str:
     tail = fake.journal_tail if settings.fake else systemd.journal_tail
     # All at once, so a slow journal costs one timeout rather than one per unit.
     with ThreadPoolExecutor(max_workers=max(1, len(names)), thread_name_prefix="journal-tail") as pool:
-        tails = list(pool.map(lambda name: tail(name, JOURNAL_LINES), names))
+        tails = list(pool.map(lambda name: tail(name, _journal_lines(name)), names))
     for name, lines in zip(names, tails):
-        sections.append((f"Journal: {name} (last {JOURNAL_LINES} lines)", _lines(lines, "The journal")))
+        sections.append((f"Journal: {name} (last {_journal_lines(name)} lines)", _lines(lines, "The journal")))
     header = [
         "Traffic Monitor diagnostics",
         f"Device: {hostname}",
