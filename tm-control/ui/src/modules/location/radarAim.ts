@@ -255,19 +255,14 @@ export function readBack(correction: Correction): ReadBack {
   return { kind: 'agrees', text: `In force on the radar: ${angle(inbound)} inbound, ${angle(outbound)} outbound.` }
 }
 
-// The radar's facts after the angles; a fact it didn't give is left out
+// The radar's model and firmware after the angles; a fact it didn't give is left out
 export function radarFacts(inForce: RadarInForce): string {
-  const parts: string[] = []
   const part = inForce.part_number
   const firmware = inForce.firmware_version
-  if (part && firmware) parts.push(`${part}, firmware ${firmware}.`)
-  else if (part) parts.push(`${part}.`)
-  else if (firmware) parts.push(`Firmware ${firmware}.`)
-  if (inForce.speed_min !== null) {
-    parts.push(`Slowest speed reported: ${inForce.speed_min}${inForce.speed_unit ? ` ${inForce.speed_unit}` : ''}.`)
-  }
-  if (inForce.magnitude_min !== null) parts.push(`Signal threshold: ${inForce.magnitude_min}.`)
-  return parts.join(' ')
+  if (part && firmware) return `${part}, firmware ${firmware}.`
+  if (part) return `${part}.`
+  if (firmware) return `Firmware ${firmware}.`
+  return ''
 }
 
 // Last time's aim, for the notice: the angle (it goes after the tilt), then what follows the mount. A typed angle of

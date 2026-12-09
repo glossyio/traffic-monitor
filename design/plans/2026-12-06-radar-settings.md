@@ -265,7 +265,7 @@ Every sentence, and when it shows:
 
 ### The Mounting page's row (PR 3)
 
-The row "The radar reports" keeps its title and the angles' sentences. Its last line becomes "OPS243-A, firmware 1.2.1. Its other settings are under Radar settings on the Device page.", the words "Radar settings on the Device page" a link to `/device#radar-settings`. The slowest speed and the threshold are no longer shown there.
+The row "The radar reports" keeps its title and the angles' sentences, and ends with the model line, "OPS243-A, firmware 1.2.1." The slowest speed and the threshold are no longer shown there. The link is a sentence at the end of the radar's section, outside the folded rows: "This radar's other settings are under Radar settings on the Device page.", the words "Radar settings on the Device page" a link to `/device#radar-settings`.
 
 ### Where a command can go
 
@@ -592,7 +592,7 @@ def set_radar_settings(self, name: str, speed_unit: str, speed_min: float | None
 
 **Files:** Modify `radarAim.ts`, `RadarAim.vue`; test `tests/mounting-page.spec.ts`.
 
-- [ ] **Step 1: Write the failing tests:** the row's last line is "OPS243-A, firmware 1.2.1. Its other settings are under Radar settings on the Device page."; it holds a link to `/device#radar-settings`; "Slowest speed reported" and "Signal threshold" appear nowhere on the page; with no model and no firmware the sentence about the settings still shows.
+- [ ] **Step 1: Write the failing tests:** the row's last line is "OPS243-A, firmware 1.2.1."; the radar's section ends, outside the folded rows, with "This radar's other settings are under Radar settings on the Device page.", which holds a link to `/device#radar-settings`; "Slowest speed reported" and "Signal threshold" appear nowhere on the page; with no model and no firmware the sentence about the settings still shows.
 - [ ] **Step 2:** `radarFacts` returns the model and firmware only; the row adds the sentence with a `router-link`. Run; pass. Commit.
 
 ### Task 21: The guides, the README, the pictures, and the fit

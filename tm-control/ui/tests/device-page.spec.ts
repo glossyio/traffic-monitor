@@ -1,11 +1,12 @@
 // The Device page: the device card, software, and for admins the tokens and keys, the diagnostics, and the power buttons.
-import type { VueWrapper } from '@vue/test-utils'
+import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ADMIN, NETWORK_STATE, SYSTEM_INFO, VIEWER, apiError, json, signedIn } from './fake-api'
+import { ADMIN, NETWORK_STATE, RADAR_ON, RADAR_SETTINGS, SYSTEM_INFO, VIEWER, apiError, json, signedIn } from './fake-api'
 import { button, click, clickInDialog, dialogText, field, mountApp } from './mount'
 
 const INFO = 'GET /api/v1/system/info'
 const SECRETS = 'GET /api/v1/secrets'
+const RADARS = 'GET /api/v1/radars/settings'
 const NO_SECRETS = { secrets: [] }
 const FOUR_SECRETS = [
   { name: 'thingsboard_access_token', title: 'ThingsBoard access token', set: true, ends_with: null, restarts: ['node-red-tm.service'] },
@@ -130,7 +131,7 @@ describe('the Device page', () => {
   it('shows an admin Tokens and keys before Diagnostics, closed until its heading is tapped', async () => {
     signedIn(ADMIN, { [INFO]: SYSTEM_INFO, [SECRETS]: { secrets: FOUR_SECRETS } })
     const { wrapper } = await mountApp('/device')
-    expect(headings(wrapper)).toEqual(['tm-fake', 'Software', 'Tokens and keys', 'Diagnostics', 'Power'])
+    expect(headings(wrapper)).toEqual(['tm-fake', 'Software', 'Tokens and keys', 'Radar settings', 'Diagnostics', 'Power'])
     const toggle = button(wrapper, 'Tokens and keys')
     expect(toggle.attributes('aria-expanded')).toBe('false')
     expect(wrapper.findAll('h3')).toEqual([])
@@ -213,6 +214,102 @@ describe('the Device page', () => {
     expect(loads).toBe(3)
     expect(wrapper.text()).toContain('Set, ending in 0001.')
     expect(wrapper.text()).toContain('Saved. Plate Recognizer and Node-RED restarted.')
+  })
+
+  describe('the Radar settings section', () => {
+    const radarRequests = (api: ReturnType<typeof signedIn>) =>
+      api.sent.filter((r) => r.path === '/api/v1/radars/settings')
+
+    it('is closed, and asks the API nothing, until its heading is pressed', async () => {
+      const api = signedIn(ADMIN, { [INFO]: SYSTEM_INFO, [SECRETS]: NO_SECRETS, [RADARS]: RADAR_SETTINGS })
+      const { wrapper } = await mountApp('/device')
+      const toggle = button(wrapper, 'Radar settings')
+      expect(toggle.attributes('aria-expanded')).toBe('false')
+      expect(radarRequests(api)).toEqual([])
+      expect(wrapper.findAll('h3')).toEqual([])
+
+      await click(wrapper, 'Radar settings')
+      expect(toggle.attributes('aria-expanded')).toBe('true')
+      expect(radarRequests(api)).toHaveLength(1)
+      expect(wrapper.findAll('h3').map((h) => h.text().trim())).toEqual([
+        'TM_RADAR_SERIAL_PORT_00',
+        'TM_RADAR_SERIAL_PORT_01',
+      ])
+    })
+
+    it('does not ask again when it is closed and opened again', async () => {
+      const api = signedIn(ADMIN, { [INFO]: SYSTEM_INFO, [SECRETS]: NO_SECRETS, [RADARS]: RADAR_SETTINGS })
+      const { wrapper } = await mountApp('/device')
+      await click(wrapper, 'Radar settings')
+      await click(wrapper, 'Radar settings')
+      await click(wrapper, 'Radar settings')
+      expect(radarRequests(api)).toHaveLength(1)
+    })
+
+    it('opens, and loads, when a link names it', async () => {
+      const api = signedIn(ADMIN, { [INFO]: SYSTEM_INFO, [SECRETS]: NO_SECRETS, [RADARS]: RADAR_SETTINGS })
+      const { wrapper } = await mountApp('/device#radar-settings')
+      expect(button(wrapper, 'Radar settings').attributes('aria-expanded')).toBe('true')
+      expect(wrapper.find('#radar-settings').exists()).toBe(true)
+      expect(radarRequests(api)).toHaveLength(1)
+      expect(wrapper.findAll('h3')).toHaveLength(2)
+      expect(button(wrapper, 'Tokens and keys').attributes('aria-expanded')).toBe('false')
+    })
+
+    it('shows a viewer no section, and asks nothing', async () => {
+      const api = signedIn(VIEWER, { [INFO]: SYSTEM_INFO, [RADARS]: RADAR_SETTINGS })
+      const { wrapper } = await mountApp('/device#radar-settings')
+      expect(headings(wrapper)).not.toContain('Radar settings')
+      expect(wrapper.find('#radar-settings').exists()).toBe(false)
+      expect(radarRequests(api)).toEqual([])
+    })
+
+    it("says when the settings don't load, keeps the rest of the page, and asks again on Try again", async () => {
+      let loads = 0
+      const api = signedIn(ADMIN, {
+        [INFO]: SYSTEM_INFO,
+        [SECRETS]: NO_SECRETS,
+        [RADARS]: () => (++loads === 1 ? apiError(404, 'not_found', 'Not found') : json(200, RADAR_SETTINGS)),
+      })
+      const { wrapper } = await mountApp('/device')
+      await click(wrapper, 'Radar settings')
+      expect(wrapper.text()).toContain("Couldn't load the radar settings.")
+      expect(wrapper.text()).not.toContain('Not found')
+      expect(headings(wrapper)).toEqual(['tm-fake', 'Software', 'Tokens and keys', 'Radar settings', 'Diagnostics', 'Power'])
+      expect(wrapper.text()).toContain('7.5 GB free of 58 GB')
+
+      const tries = wrapper.findAll('button').filter((b) => b.text().trim() === 'Try again')
+      expect(tries).toHaveLength(1)
+      await tries[0].trigger('click')
+      await flushPromises()
+      expect(radarRequests(api)).toHaveLength(2)
+      expect(wrapper.text()).not.toContain("Couldn't load the radar settings.")
+      expect(wrapper.findAll('h3')).toHaveLength(2)
+    })
+
+    it('says so when the device has no radar', async () => {
+      signedIn(ADMIN, { [INFO]: SYSTEM_INFO, [SECRETS]: NO_SECRETS, [RADARS]: { ...RADAR_SETTINGS, radars: [] } })
+      const { wrapper } = await mountApp('/device')
+      await click(wrapper, 'Radar settings')
+      expect(wrapper.text()).toContain('This device has no radar set up.')
+      expect(wrapper.findAll('h3')).toEqual([])
+    })
+
+    it('shows one form per radar, in the order the API lists them', async () => {
+      const second = { ...RADAR_ON, name: 'TM_RADAR_SERIAL_PORT_02', version: 'v-02-1' }
+      signedIn(ADMIN, {
+        [INFO]: SYSTEM_INFO,
+        [SECRETS]: NO_SECRETS,
+        [RADARS]: { ...RADAR_SETTINGS, radars: [second, RADAR_ON] },
+      })
+      const { wrapper } = await mountApp('/device')
+      await click(wrapper, 'Radar settings')
+      expect(wrapper.findAll('h3').map((h) => h.text().trim())).toEqual([
+        'TM_RADAR_SERIAL_PORT_02',
+        'TM_RADAR_SERIAL_PORT_00',
+      ])
+      expect(wrapper.findAll('button').filter((b) => b.text().trim() === 'Save')).toHaveLength(2)
+    })
   })
 
   it('reboots only after the admin confirms, then says so in place', async () => {

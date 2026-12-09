@@ -2177,11 +2177,17 @@ describe('the Mounting page', () => {
     })
 
     describe('what the radar reports', () => {
+      const SENTENCE = "This radar's other settings are under Radar settings on the Device page."
+      const reportRow = (wrapper: VueWrapper) => radar(wrapper).find('[data-row="report"]')
+      const settingsLink = (wrapper: VueWrapper) =>
+        radar(wrapper).findAll('a').find((a) => a.text() === 'Radar settings on the Device page')
+
       it('the read-back shows what the radar reports', async () => {
         const { wrapper } = await open(mounting([CAMERA, AIMED]))
         const text = radar(wrapper).text()
         expect(text).toContain('In force on the radar: 18.9° inbound, 18.6° outbound.')
-        expect(text).toContain('OPS243-A, firmware 1.2.1. Slowest speed reported: 5 mph. Signal threshold: 20.')
+        expect(reportRow(wrapper).text()).toContain('OPS243-A, firmware 1.2.1.')
+        expect(reportRow(wrapper).text()).not.toContain('Its other settings')
         expect(radar(wrapper).findAll('button').some((b) => b.text().trim() === 'Check again')).toBe(false)
         wrapper.unmount()
 
@@ -2189,8 +2195,52 @@ describe('the Mounting page', () => {
         const half = await open(mounting([CAMERA, { ...AIMED, correction: correction({ in_force: one, differs: null }) }]))
         const said = radar(half.wrapper).text()
         expect(said).toContain("In force on the radar: 18.9° inbound. It didn't report the outbound angle.")
-        expect(said).toContain('OPS243-A. Slowest speed reported: 5 mph.')
+        expect(reportRow(half.wrapper).text()).toContain('OPS243-A.')
+        expect(said).not.toContain('Slowest speed reported')
         expect(said).not.toContain('Signal threshold')
+      })
+
+      it('the link to the Device page\'s radar settings shows with every row closed, outside the report row', async () => {
+        const { wrapper, router } = await open(mounting([CAMERA, AIMED]))
+        expect(wrapper.text()).not.toContain('Slowest speed reported')
+        expect(wrapper.text()).not.toContain('Signal threshold')
+        // the report row opens only when the radar differs; here it is closed, as is every other row
+        expect(reportRow(wrapper).find('[aria-expanded="true"]').exists()).toBe(false)
+        expect(radar(wrapper).text().endsWith(SENTENCE)).toBe(true)
+        const link = settingsLink(wrapper)
+        expect(link).toBeDefined()
+        expect(reportRow(wrapper).find('a').exists()).toBe(false)
+        expect(link!.attributes('href')).toBe('/device#radar-settings')
+        await link!.trigger('click')
+        await flushPromises()
+        expect(router.currentRoute.value.path).toBe('/device')
+        expect(router.currentRoute.value.hash).toBe('#radar-settings')
+      })
+
+      it('with no model and no firmware the row has no empty line and no "null"', async () => {
+        const bare = { ...IN_FORCE, part_number: null, firmware_version: null }
+        const { wrapper } = await open(mounting([CAMERA, { ...AIMED, correction: correction({ in_force: bare, differs: null }) }]))
+        const row = reportRow(wrapper)
+        expect(row.text()).toContain('In force on the radar: 18.9° inbound, 18.6° outbound.')
+        expect(row.text()).not.toContain('null')
+        expect(row.findAll('p').every((p) => p.text().trim() !== '')).toBe(true)
+        expect(radar(wrapper).text()).not.toContain('null')
+        expect(radar(wrapper).text().endsWith(SENTENCE)).toBe(true)
+        expect(settingsLink(wrapper)!.attributes('href')).toBe('/device#radar-settings')
+      })
+
+      it('a radar with nothing reported still shows the sentence and the link', async () => {
+        const none = await open(mounting([CAMERA, { ...AIMED, correction: null }]))
+        expect(reportRow(none.wrapper).exists()).toBe(false)
+        expect(radar(none.wrapper).text().endsWith(SENTENCE)).toBe(true)
+        expect(settingsLink(none.wrapper)!.attributes('href')).toBe('/device#radar-settings')
+        none.wrapper.unmount()
+
+        const unanswered = await open(
+          mounting([CAMERA, { ...AIMED, correction: correction({ in_force: null, differs: null }) }]),
+        )
+        expect(radar(unanswered.wrapper).text().endsWith(SENTENCE)).toBe(true)
+        expect(settingsLink(unanswered.wrapper)!.attributes('href')).toBe('/device#radar-settings')
       })
 
       it('a radar whose angles differ shows the note', async () => {
