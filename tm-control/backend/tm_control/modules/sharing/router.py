@@ -21,7 +21,8 @@ choice. GET's target and level are in_force.read's.
 Sharing by file (`target: "file"`, offered while the public map is live and always taken to turn it off) needs no
 token and records `file`'s share_data and public_map rows under the notice and no level; the file gets the upload off
 with the maintainer's host and a block that says nothing is shared, and the places may take any display, the street
-block included (FILE_LEVEL), stored for `file`. A save for a server withdraws by file's choices, and a by-file save every server's.
+block included (FILE_LEVEL), stored for `file`. A save for a server withdraws by file's choices, and a by-file save every
+server's. Turning by file off leaves Traffic Monitor's server in force, so the same save clears every place's display.
 POST /reviewed clears the review an upload found on asks for. For an admin, GET and PUT also carry `download` (the
 download card's facts). POST /download (admins) takes the location a copy of the database carries (none, an approximate
 area of one of five sizes, or the exact one), hands Node-RED the copy's request under a ticket, and answers a one-time
@@ -565,7 +566,8 @@ def get_notice(request: Request, user: User = Depends(current_user)):
 def save_sharing(body: SharingIn, request: Request, admin: User = Depends(require_admin)):
     """Save the server and the choices, and the public map's places: config.yml first, the consent rows second, the
     places' displays third. Changing the server (by file included) withdraws every choice recorded for any other one
-    and clears every place's display. Everything is judged before the file is written (_plan_places), so a refused
+    and clears every place's display, and so does turning by file off: the displays kept are only those chosen for the
+    server in force once the rows are written (in_force.read). Everything is judged before the file is written (_plan_places), so a refused
     save, the 409 `places_change` included, saves nothing; should the rows or the displays fail, the follow step
     writes the file back to what the store holds.
 
@@ -622,15 +624,17 @@ def save_sharing(body: SharingIn, request: Request, admin: User = Depends(requir
             raise config_error(error) from None
         save_config(app_state, config)
 
-        # The rows, then the displays: another server's cleared, then this save's stored. Should either fail, the
-        # follow step writes the file back to what the store holds, so a choice in the file without its row or its
-        # display is undone at once, not at the next GET.
+        # The rows, then the displays: the choices of any server but the one in force once the rows are written
+        # cleared (the save's own, except by file turned off, which leaves Traffic Monitor's server in force), then
+        # this save's stored. Should either fail, the follow step writes the file back to what the store holds, so a
+        # choice in the file without its row or its display is undone at once, not at the next GET.
         try:
             wrote_location = _record(
                 consents, target, latest, wanted, level, level_now, version,
                 share.notice_version if share is not None else None, admin.id, regrant,
             )
-            cleared = public_map.forget_other(app_state.state, target)
+            now = in_force.read(consents, config.upload(), maintainer_host)
+            cleared = public_map.forget_other(app_state.state, now.target)
             if plan.store:
                 public_map.store(app_state.state, target, plan.store)
         except Exception:
@@ -639,7 +643,7 @@ def save_sharing(body: SharingIn, request: Request, admin: User = Depends(requir
             raise
 
         # Read as `before` was, from what is in force now: by file turned off reads as the maintainer's, not sharing
-        after = _settings(app_state, config.upload(), in_force.read(consents, config.upload(), maintainer_host))
+        after = _settings(app_state, config.upload(), now)
         # `location` is named when the level the server receives changes (to or from by file too) and when a
         # `location` row is recorded or withdrawn (the first save of the default, a legacy exact row written as the
         # first `location` row)

@@ -1617,6 +1617,43 @@ def test_by_file_with_share_data_off_is_not_sharing(admin):
     assert file_data(admin)["thingsboard"]["host"] == MAINTAINER_HOST
 
 
+def test_turning_by_file_off_clears_the_places_choices_in_the_save(admin):
+    here = place(admin)
+    used = place(admin, status="used")
+    r = by_file(admin, public_map=True, place_map={"survey_id": here, "display": "exact", "size": 8})
+    assert r.status_code == 200, r.text
+    state = admin.app.state.state
+    public_map.store(state, FILE, {used: MapDisplay("exact", 8)})  # chosen while the device was there
+    assert displays(admin) == {here: ("exact", 8), used: ("exact", 8)}
+    count = len(audit_rows(admin))
+
+    r = by_file(admin, enabled=False, notice_version=None)
+    assert r.status_code == 200, r.text
+    # The save's own answer, not only the next read: Traffic Monitor's server is in force, with no choice made
+    assert r.json()["map_place"]["source"] == "default"
+    assert displays(admin) == {here: None, used: None}
+    assert public_map.chosen_for(state) is None
+    updated = [detail for action, detail in audit_rows(admin)[count:] if action == "sharing.update"]
+    assert len(updated) == 1
+    assert "places" in updated[0].split(",")
+
+
+def test_turning_share_data_off_for_a_server_keeps_the_places_choices(admin):
+    map_on(admin)
+    here = place(admin, "area", 8)
+    used = place(admin, "area", 32, status="used")
+    count = len(audit_rows(admin))
+
+    r = put(admin, enabled=False, notice_version=None)
+    assert r.status_code == 200, r.text
+    assert r.json()["map_place"]["source"] == "own"
+    assert displays(admin) == {here: ("area", 8), used: ("area", 32)}
+    assert public_map.chosen_for(admin.app.state.state) == MAINTAINER
+    updated = [detail for action, detail in audit_rows(admin)[count:] if action == "sharing.update"]
+    assert len(updated) == 1
+    assert "places" not in updated[0].split(",")
+
+
 def test_by_file_can_be_turned_off_while_the_map_is_not_live(admin):
     assert by_file(admin, public_map=True).status_code == 200
     map_live(admin, False)
