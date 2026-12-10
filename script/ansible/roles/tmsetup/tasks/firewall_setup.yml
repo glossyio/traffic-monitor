@@ -1,0 +1,16 @@
+---
+# Install and configure firewall on TM device
+- name: TMSetup - Firewall Setup - Install firewalld
+  become: true
+  ansible.builtin.apt:
+    name: firewalld
+    state: present
+
+- name: TMSetup - Firewall Setup - Set zone targets
+  loop: "{{ tmsetup_firewall_zones }}"
+  loop_control:
+    loop_var: __tmsetup_zone
+  when: __tmsetup_zone['name'] is defined
+  ansible.builtin.include_tasks:
+    file: "{{ role_path }}/tasks/firewall_zone_setup.yml"
+...
