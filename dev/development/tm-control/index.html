@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Open-source roadway counting and speed monitoring on a Raspberry Pi">
+        <meta name="description" content="How the control app (tm-control) is built: its backend modules, the login check nginx runs for every app, the status checks, root jobs and polkit, fake mode, and how to add a module or a check.">
       
       
       
@@ -86,7 +86,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#description-how-the-control-app-tm-control-is-built-its-backend-modules-the-login-check-nginx-runs-for-every-app-the-status-checks-root-jobs-and-polkit-fake-mode-and-how-to-add-a-module-or-a-check" class="md-skip">
+        <a href="#tm-control" class="md-skip">
           Skip to content
         </a>
       
@@ -2170,6 +2170,8 @@
       <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
       
       
+        
+      
       
         <label class="md-nav__link md-nav__link--active" for="__toc">
           
@@ -2212,6 +2214,8 @@
   
   
   
+    
+  
   
     <label class="md-nav__title" for="__toc">
       <span class="md-nav__icon md-icon"></span>
@@ -2220,29 +2224,6 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#description-how-the-control-app-tm-control-is-built-its-backend-modules-the-login-check-nginx-runs-for-every-app-the-status-checks-root-jobs-and-polkit-fake-mode-and-how-to-add-a-module-or-a-check" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        description: How the control app (tm-control) is built: its backend modules, the login check nginx runs for every app, the status checks, root jobs and polkit, fake mode, and how to add a module or a check.
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#tm-control" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        tm-control
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="tm-control">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
   <a href="#how-it-runs" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2252,8 +2233,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#the-login-check" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2280,8 +2261,8 @@
     </nav>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#the-home-button" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2291,8 +2272,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#backend-layout" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2319,8 +2300,8 @@
     </nav>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#status-checks" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2590,8 +2571,8 @@
     </nav>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#keeping-the-credits-current" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2601,8 +2582,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#run-it-on-a-laptop" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2612,8 +2593,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#add-a-module" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2621,11 +2602,6 @@
       
     </span>
   </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -2718,6 +2694,8 @@
   
   
   
+    
+  
   
     <label class="md-nav__title" for="__toc">
       <span class="md-nav__icon md-icon"></span>
@@ -2726,29 +2704,6 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#description-how-the-control-app-tm-control-is-built-its-backend-modules-the-login-check-nginx-runs-for-every-app-the-status-checks-root-jobs-and-polkit-fake-mode-and-how-to-add-a-module-or-a-check" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        description: How the control app (tm-control) is built: its backend modules, the login check nginx runs for every app, the status checks, root jobs and polkit, fake mode, and how to add a module or a check.
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#tm-control" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        tm-control
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="tm-control">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
   <a href="#how-it-runs" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2758,8 +2713,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#the-login-check" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2786,8 +2741,8 @@
     </nav>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#the-home-button" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2797,8 +2752,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#backend-layout" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2825,8 +2780,8 @@
     </nav>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#status-checks" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3096,8 +3051,8 @@
     </nav>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#keeping-the-credits-current" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3107,8 +3062,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#run-it-on-a-laptop" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3118,8 +3073,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#add-a-module" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3127,11 +3082,6 @@
       
     </span>
   </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -3161,10 +3111,12 @@
 
   
   
+    
+    
   
-  <hr />
-<h2 id="description-how-the-control-app-tm-control-is-built-its-backend-modules-the-login-check-nginx-runs-for-every-app-the-status-checks-root-jobs-and-polkit-fake-mode-and-how-to-add-a-module-or-a-check">description: How the control app (tm-control) is built: its backend modules, the login check nginx runs for every app, the status checks, root jobs and polkit, fake mode, and how to add a module or a check.<a class="headerlink" href="#description-how-the-control-app-tm-control-is-built-its-backend-modules-the-login-check-nginx-runs-for-every-app-the-status-checks-root-jobs-and-polkit-fake-mode-and-how-to-add-a-module-or-a-check" title="Permanent link">&para;</a></h2>
-<h1 id="tm-control">tm-control<a class="headerlink" href="#tm-control" title="Permanent link">&para;</a></h1>
+  
+  <h1 id="tm-control">tm-control<a class="headerlink" href="#tm-control" title="Permanent link">&para;</a></h1>
+<p class="tm-description">How the control app (tm-control) is built: its backend modules, the login check nginx runs for every app, the status checks, root jobs and polkit, fake mode, and how to add a module or a check.</p>
 <p><code>tm-control</code> is the device's control app: the home page, setup, the login in front of every app, the device's accounts, and the Status, Device, Date and time, Network, Detection, Cameras, Location, Software update, and About pages. <a href="../../use/control-app/">Control app and login</a>, <a href="../../use/device-health/">Check and fix the device</a>, <a href="../../use/wifi-hotspot/">Wi-Fi and the hotspot</a>, <a href="../../use/detection/">Choose the detection model</a>, <a href="../../use/cameras/">Cameras</a>, and <a href="../../use/location/">Places and location</a> describe it from the operator's side. <a href="../software-update/">Software update</a> describes the update page's job and files. This page is for changing it.</p>
 <p>It has three parts, all in the repository's <a href="https://github.com/glossyio/traffic-monitor/tree/main/tm-control"><code>tm-control/</code></a> folder:</p>
 <table>
@@ -4268,6 +4220,9 @@
 
 
 
+
+  
+  
 
 
   

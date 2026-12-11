@@ -1,7 +1,3 @@
-______________________________________________________________________
-
-## description: How the control app (tm-control) is built: its backend modules, the login check nginx runs for every app, the status checks, root jobs and polkit, fake mode, and how to add a module or a check.
-
 # tm-control
 
 `tm-control` is the device's control app: the home page, setup, the login in front of every app, the device's accounts, and the Status, Device, Date and time, Network, Detection, Cameras, Location, Software update, and About pages. [Control app and login](https://docs.trafficmonitor.ai/dev/use/control-app/index.md), [Check and fix the device](https://docs.trafficmonitor.ai/dev/use/device-health/index.md), [Wi-Fi and the hotspot](https://docs.trafficmonitor.ai/dev/use/wifi-hotspot/index.md), [Choose the detection model](https://docs.trafficmonitor.ai/dev/use/detection/index.md), [Cameras](https://docs.trafficmonitor.ai/dev/use/cameras/index.md), and [Places and location](https://docs.trafficmonitor.ai/dev/use/location/index.md) describe it from the operator's side. [Software update](https://docs.trafficmonitor.ai/dev/development/software-update/index.md) describes the update page's job and files. This page is for changing it.

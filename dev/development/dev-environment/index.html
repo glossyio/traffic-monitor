@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Open-source roadway counting and speed monitoring on a Raspberry Pi">
+        <meta name="description" content="Set up to change the Traffic Monitor: the Node-RED flows, the database schema, and testing on a dev Pi.">
       
       
       
@@ -86,7 +86,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#description-set-up-to-change-the-traffic-monitor-the-node-red-flows-the-database-schema-and-testing-on-a-dev-pi" class="md-skip">
+        <a href="#dev-environment" class="md-skip">
           Skip to content
         </a>
       
@@ -2142,6 +2142,8 @@
       <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
       
       
+        
+      
       
         <label class="md-nav__link md-nav__link--active" for="__toc">
           
@@ -2184,6 +2186,8 @@
   
   
   
+    
+  
   
     <label class="md-nav__title" for="__toc">
       <span class="md-nav__icon md-icon"></span>
@@ -2192,29 +2196,6 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#description-set-up-to-change-the-traffic-monitor-the-node-red-flows-the-database-schema-and-testing-on-a-dev-pi" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        description: Set up to change the Traffic Monitor: the Node-RED flows, the database schema, and testing on a dev Pi.
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#dev-environment" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Dev environment
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Dev environment">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
   <a href="#node-red-logic" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2224,8 +2205,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#database-schema" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2235,8 +2216,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#control-app" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2246,8 +2227,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#pinned-versions" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2274,8 +2255,8 @@
     </nav>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#testing-on-a-dev-pi" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2283,11 +2264,6 @@
       
     </span>
   </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -2408,6 +2384,8 @@
   
   
   
+    
+  
   
     <label class="md-nav__title" for="__toc">
       <span class="md-nav__icon md-icon"></span>
@@ -2416,29 +2394,6 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#description-set-up-to-change-the-traffic-monitor-the-node-red-flows-the-database-schema-and-testing-on-a-dev-pi" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        description: Set up to change the Traffic Monitor: the Node-RED flows, the database schema, and testing on a dev Pi.
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#dev-environment" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Dev environment
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Dev environment">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
   <a href="#node-red-logic" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2448,8 +2403,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#database-schema" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2459,8 +2414,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#control-app" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2470,8 +2425,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#pinned-versions" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2498,8 +2453,8 @@
     </nav>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#testing-on-a-dev-pi" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2507,11 +2462,6 @@
       
     </span>
   </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -2541,10 +2491,12 @@
 
   
   
+    
+    
   
-  <hr />
-<h2 id="description-set-up-to-change-the-traffic-monitor-the-node-red-flows-the-database-schema-and-testing-on-a-dev-pi">description: Set up to change the Traffic Monitor: the Node-RED flows, the database schema, and testing on a dev Pi.<a class="headerlink" href="#description-set-up-to-change-the-traffic-monitor-the-node-red-flows-the-database-schema-and-testing-on-a-dev-pi" title="Permanent link">&para;</a></h2>
-<h1 id="dev-environment">Dev environment<a class="headerlink" href="#dev-environment" title="Permanent link">&para;</a></h1>
+  
+  <h1 id="dev-environment">Dev environment<a class="headerlink" href="#dev-environment" title="Permanent link">&para;</a></h1>
+<p class="tm-description">Set up to change the Traffic Monitor: the Node-RED flows, the database schema, and testing on a dev Pi.</p>
 <p>The Traffic Monitor is open source, so you can change your devices to suit your needs. If others would benefit, <a href="../../help-and-faq/where-can-i-get-support/">join the community</a> and <a href="../contributing/">contribute back</a>.</p>
 <p>The <a href="https://github.com/glossyio/traffic-monitor">repository</a> is a monorepo with everything needed to run a device: the installer, the container definitions, the Node-RED flows, and these docs.</p>
 <h2 id="node-red-logic">Node-RED logic<a class="headerlink" href="#node-red-logic" title="Permanent link">&para;</a></h2>
@@ -2660,6 +2612,9 @@ sudo<span class="w"> </span>systemctl<span class="w"> </span>start<span class="w
 
 
 
+
+  
+  
 
 
   

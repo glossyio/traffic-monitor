@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Open-source roadway counting and speed monitoring on a Raspberry Pi">
+        <meta name="description" content="The five radar tables: detected object velocities, timed counts, raw speed and magnitude readings, and per-object summaries.">
       
       
       
@@ -86,7 +86,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#description-the-five-radar-tables-detected-object-velocities-timed-counts-raw-speed-and-magnitude-readings-and-per-object-summaries" class="md-skip">
+        <a href="#radar" class="md-skip">
           Skip to content
         </a>
       
@@ -1714,6 +1714,8 @@
       <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
       
       
+        
+      
       
         <label class="md-nav__link md-nav__link--active" for="__toc">
           
@@ -1756,6 +1758,8 @@
   
   
   
+    
+  
   
     <label class="md-nav__title" for="__toc">
       <span class="md-nav__icon md-icon"></span>
@@ -1764,29 +1768,6 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#description-the-five-radar-tables-detected-object-velocities-timed-counts-raw-speed-and-magnitude-readings-and-per-object-summaries" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        description: The five radar tables: detected object velocities, timed counts, raw speed and magnitude readings, and per-object summaries.
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#radar" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Radar
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Radar">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
   <a href="#radar_dov" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1796,8 +1777,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#radar_timed_speed_counts" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1807,8 +1788,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#radar_raw_speed_magnitude" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1818,8 +1799,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#radar_raw_speed_magnitude_single" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1829,8 +1810,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#radar_oc_payload" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1838,11 +1819,6 @@
       
     </span>
   </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -2393,6 +2369,8 @@
   
   
   
+    
+  
   
     <label class="md-nav__title" for="__toc">
       <span class="md-nav__icon md-icon"></span>
@@ -2401,29 +2379,6 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#description-the-five-radar-tables-detected-object-velocities-timed-counts-raw-speed-and-magnitude-readings-and-per-object-summaries" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        description: The five radar tables: detected object velocities, timed counts, raw speed and magnitude readings, and per-object summaries.
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#radar" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Radar
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Radar">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
   <a href="#radar_dov" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2433,8 +2388,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#radar_timed_speed_counts" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2444,8 +2399,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#radar_raw_speed_magnitude" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2455,8 +2410,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#radar_raw_speed_magnitude_single" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2466,8 +2421,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#radar_oc_payload" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2475,11 +2430,6 @@
       
     </span>
   </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -2509,10 +2459,12 @@
 
   
   
+    
+    
   
-  <hr />
-<h2 id="description-the-five-radar-tables-detected-object-velocities-timed-counts-raw-speed-and-magnitude-readings-and-per-object-summaries">description: The five radar tables: detected object velocities, timed counts, raw speed and magnitude readings, and per-object summaries.<a class="headerlink" href="#description-the-five-radar-tables-detected-object-velocities-timed-counts-raw-speed-and-magnitude-readings-and-per-object-summaries" title="Permanent link">&para;</a></h2>
-<h1 id="radar">Radar<a class="headerlink" href="#radar" title="Permanent link">&para;</a></h1>
+  
+  <h1 id="radar">Radar<a class="headerlink" href="#radar" title="Permanent link">&para;</a></h1>
+<p class="tm-description">The five radar tables: detected object velocities, timed counts, raw speed and magnitude readings, and per-object summaries.</p>
 <p>The <a href="https://omnipresense.com/product/ops243-doppler-radar-sensor/">OmniPreSense OPS243-A</a> Doppler radar measures the speed and direction of whatever moves in front of it, does its own signal processing, and reports readings over USB as JSON. The Traffic Monitor turns on several of the radar's reporting modes when the service starts and whenever config.yml is saved, and stores each kind of reading in its own table.</p>
 <p>The modes and commands, and the answers the radar sends, are described in the maker's <a href="https://omnipresense.com/wp-content/uploads/2026/09/AN-010-AF_API_Interface.pdf">API note, revision AF (September 2026)</a>.</p>
 <table>
@@ -2877,6 +2829,9 @@
 
 
 
+
+  
+  
 
 
   

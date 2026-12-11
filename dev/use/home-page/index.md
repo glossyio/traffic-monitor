@@ -1,7 +1,3 @@
-______________________________________________________________________
-
-## description: The device's home page and the apps it links to: dashboards, Frigate, Node-RED, camera feeds, and Cockpit.
-
 # Home page and apps
 
 Open `http://<device>/` in a browser on the same network. `<device>` is the hostname you set when you imaged the card, followed by `.local` (for example `http://tm-01.local/`), or the device's IP address.

@@ -1,7 +1,3 @@
-______________________________________________________________________
-
-## description: The events table: one row per object the camera detected, with its label, times, zones, path, direction, speed, and how long it stopped and spent in each zone.
-
 # Events
 
 An event is one object that Frigate detected and tracked until it left the frame: a car, a person, a bicycle, and so on. The Traffic Monitor adds the direction of travel and, when it has one, the speed, and it stores the result in the `events` table of the database.

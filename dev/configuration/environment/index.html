@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Open-source roadway counting and speed monitoring on a Raspberry Pi">
+        <meta name="description" content="The variables in node-red-tm.env and frigate.env: radar serial ports, database path, MQTT broker, the Frigate+ key, and the values the installer fills in.">
       
       
       
@@ -86,7 +86,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#description-the-variables-in-node-red-tmenv-and-frigateenv-radar-serial-ports-database-path-mqtt-broker-the-frigate-key-and-the-values-the-installer-fills-in" class="md-skip">
+        <a href="#env-file-settings" class="md-skip">
           Skip to content
         </a>
       
@@ -1421,6 +1421,8 @@
       <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
       
       
+        
+      
       
         <label class="md-nav__link md-nav__link--active" for="__toc">
           
@@ -1463,6 +1465,8 @@
   
   
   
+    
+  
   
     <label class="md-nav__title" for="__toc">
       <span class="md-nav__icon md-icon"></span>
@@ -1471,29 +1475,6 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#description-the-variables-in-node-red-tmenv-and-frigateenv-radar-serial-ports-database-path-mqtt-broker-the-frigate-key-and-the-values-the-installer-fills-in" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        description: The variables in node-red-tm.env and frigate.env: radar serial ports, database path, MQTT broker, the Frigate+ key, and the values the installer fills in.
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#env-file-settings" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Env file settings
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Env file settings">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
   <a href="#node-red-tmenv" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1503,8 +1484,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#frigateenv" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1512,11 +1493,6 @@
       
     </span>
   </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -2358,6 +2334,8 @@
   
   
   
+    
+  
   
     <label class="md-nav__title" for="__toc">
       <span class="md-nav__icon md-icon"></span>
@@ -2366,29 +2344,6 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#description-the-variables-in-node-red-tmenv-and-frigateenv-radar-serial-ports-database-path-mqtt-broker-the-frigate-key-and-the-values-the-installer-fills-in" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        description: The variables in node-red-tm.env and frigate.env: radar serial ports, database path, MQTT broker, the Frigate+ key, and the values the installer fills in.
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#env-file-settings" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Env file settings
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Env file settings">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
   <a href="#node-red-tmenv" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2398,8 +2353,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#frigateenv" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2407,11 +2362,6 @@
       
     </span>
   </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -2441,10 +2391,12 @@
 
   
   
+    
+    
   
-  <hr />
-<h2 id="description-the-variables-in-node-red-tmenv-and-frigateenv-radar-serial-ports-database-path-mqtt-broker-the-frigate-key-and-the-values-the-installer-fills-in">description: The variables in node-red-tm.env and frigate.env: radar serial ports, database path, MQTT broker, the Frigate+ key, and the values the installer fills in.<a class="headerlink" href="#description-the-variables-in-node-red-tmenv-and-frigateenv-radar-serial-ports-database-path-mqtt-broker-the-frigate-key-and-the-values-the-installer-fills-in" title="Permanent link">&para;</a></h2>
-<h1 id="env-file-settings">Env file settings<a class="headerlink" href="#env-file-settings" title="Permanent link">&para;</a></h1>
+  
+  <h1 id="env-file-settings">Env file settings<a class="headerlink" href="#env-file-settings" title="Permanent link">&para;</a></h1>
+<p class="tm-description">The variables in node-red-tm.env and frigate.env: radar serial ports, database path, MQTT broker, the Frigate+ key, and the values the installer fills in.</p>
 <p>Two env files hold the environment that the Node-RED and Frigate containers start with. The installer writes each from its template on the first install and leaves it alone afterwards, unless you run the installer with <code>-f</code>. Most devices never need either edited.</p>
 <h2 id="node-red-tmenv">node-red-tm.env<a class="headerlink" href="#node-red-tmenv" title="Permanent link">&para;</a></h2>
 <p><code>/opt/traffic-monitor/node-red-tm/node-red-tm.env</code> is written from <a href="https://github.com/glossyio/traffic-monitor/blob/main/container/node-red-tm/node-red-tm.env.j2">this template</a>.</p>
@@ -2580,6 +2532,9 @@
 
 
 
+
+  
+  
 
 
   

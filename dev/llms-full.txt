@@ -137,10 +137,6 @@ A Traffic Monitor is a Raspberry Pi 5, a camera, an optional radar and AI accele
 
 Then continue with [Choose a site and mount](https://docs.trafficmonitor.ai/dev/deployment-and-mounting-guide/index.md) and [First-time setup](https://docs.trafficmonitor.ai/dev/setup-guide/index.md).
 
-______________________________________________________________________
-
-## description: The parts for a Traffic Monitor: Raspberry Pi 5, camera, AI accelerator, radar, enclosure, power, and the optional air quality sensor.
-
 # Hardware
 
 The core parts are the Raspberry Pi 5, a microSD card, a camera, and an AI accelerator. A radar adds accurate speeds, and an air quality sensor adds environmental readings. You can swap parts, but the docs and the default settings assume the parts below.
@@ -1692,10 +1688,6 @@ Viewers see all five pages, and the [Sharing](https://docs.trafficmonitor.ai/dev
 - **Network**: the addresses and the hotspot's state, without the hotspot's password or any control.
 - **Sharing**: what the device shares and how the server last answered, without the server's address when it's an operator's own, the token, the form, or the **Download your data** card.
 
-______________________________________________________________________
-
-## description: The device's home page and the apps it links to: dashboards, Frigate, Node-RED, camera feeds, and Cockpit.
-
 # Home page and apps
 
 Open `http://<device>/` in a browser on the same network. `<device>` is the hostname you set when you imaged the card, followed by `.local` (for example `http://tm-01.local/`), or the device's IP address.
@@ -3020,10 +3012,6 @@ The [watch log](https://docs.trafficmonitor.ai/dev/data-and-payloads/watch-log/i
 
 The files are plain JSON, readable in any text editor or loaded straight into a notebook.
 
-______________________________________________________________________
-
-## description: The Monitoring dashboard: today's counts, car speed statistics, hourly and daily charts, and the latest events with their radar readings.
-
 # Monitoring
 
 Open `http://<device>/dashboard/monitoring`, or open **Dashboard** from the home page, which opens on this page. Monitoring shows the counts and speed statistics for one camera and one radar at a time.
@@ -3057,10 +3045,6 @@ The Monitoring page, numbered as in the list below
 1. **Latest observations.** The 21 most recent events from any camera that passed through `zone_radar`, newest first, including events without a speed. Each card shows Frigate's thumbnail of the object, the direction, the speed, and the radar's raw readings from the start of the event to its end: how many there were ("radar hits"), the range of their magnitudes and speeds, and two charts, **Radar Magnitude** and **Radar Speed**. The charts show whether the readings came from one object or from several at once. They're the raw readings, not the ones the speed was worked out from. The list is kept in memory, so it empties when Node-RED restarts.
 
 Counts and statistics come from the `events` table; see [Events](https://docs.trafficmonitor.ai/dev/data-and-payloads/events-payload/index.md). The same counts are published over MQTT on `tm/counts/today`; see [MQTT and ThingsBoard](https://docs.trafficmonitor.ai/dev/data-and-payloads/integrations/#tmcountstoday).
-
-______________________________________________________________________
-
-## description: The Movements dashboard: counts of objects by the sequence of zones they passed through, for checking against manual counts.
 
 # Movements
 
@@ -3551,10 +3535,6 @@ Only needed with the [Plate Recognizer](https://docs.trafficmonitor.ai/dev/add-o
 
 The API token and license key aren't in this file. Set them on the control app's [Device page](https://docs.trafficmonitor.ai/dev/use/device-health/#tokens-and-keys); plates aren't read until they're set.
 
-______________________________________________________________________
-
-## description: The variables in node-red-tm.env and frigate.env: radar serial ports, database path, MQTT broker, the Frigate+ key, and the values the installer fills in.
-
 # Env file settings
 
 Two env files hold the environment that the Node-RED and Frigate containers start with. The installer writes each from its template on the first install and leaves it alone afterwards, unless you run the installer with `-f`. Most devices never need either edited.
@@ -4032,10 +4012,6 @@ If a migration fails, it's rolled back, and Node-RED starts on the previous vers
 - **Subscribe** to today's counts over MQTT, or **upload** everything to ThingsBoard. See [MQTT and ThingsBoard](https://docs.trafficmonitor.ai/dev/data-and-payloads/integrations/index.md).
 - **Review** snapshots and clips in Frigate's **Explore** view at `http://<device>/frigate/`.
 
-______________________________________________________________________
-
-## description: The events table: one row per object the camera detected, with its label, times, zones, path, direction, speed, and how long it stopped and spent in each zone.
-
 # Events
 
 An event is one object that Frigate detected and tracked until it left the frame: a car, a person, a bicycle, and so on. The Traffic Monitor adds the direction of travel and, when it has one, the speed, and it stores the result in the `events` table of the database.
@@ -4312,10 +4288,6 @@ Which lane or side of the road an object used is realistic to work out near the 
 ## What else is in the row
 
 The same row holds the object's box in the last frame Frigate processed (`box`) and in its best frame (`best_box`), each as `[left, top, width, height]` fractions of the frame, the time of the best frame, and Frigate's own speed estimate with its unit and its angle across the picture. [Columns](https://docs.trafficmonitor.ai/dev/data-and-payloads/events-payload/#columns) describes each one.
-
-______________________________________________________________________
-
-## description: The five radar tables: detected object velocities, timed counts, raw speed and magnitude readings, and per-object summaries.
 
 # Radar
 
@@ -4883,10 +4855,6 @@ A `watch` value holds the window's rows, one list for cameras and one for radars
 An empty column is `null`. Each row holds only numbers, sensor names from `config.yml`, and a deployment id, so it can't identify a person.
 # Add-ons
 
-______________________________________________________________________
-
-## description: Add the Enviro+ air quality sensor to a Traffic Monitor: hardware, the sensor software, and the settings that connect it.
-
 # Air quality sensor
 
 The optional air quality sensor measures gases, particulate matter, temperature, pressure, humidity, and light. Readings go into the device's database every five minutes and appear on the legacy dashboard.
@@ -5167,10 +5135,6 @@ The AI accelerator runs an inference in about 10 ms, which is about 100 inferenc
 
 A road where shadows produce many motion regions, all checked for objects
 
-______________________________________________________________________
-
-## description: Where to ask questions, report bugs, and share ideas: the chat, GitHub discussions, and issues.
-
 # Get support
 
 The Traffic Monitor is a volunteer-run open source project. The community answers questions as it can, so please be patient, and help others when you can. Everyone follows the [Code of Conduct](https://github.com/glossyio/traffic-monitor/blob/main/CODE_OF_CONDUCT.md).
@@ -5234,6 +5198,7 @@ These docs are Markdown files in the repo's [`docs/`](https://github.com/glossyi
 - **Preview while you edit:** from the repo root, run `python3 -m venv ~/.venvs/tm-docs && ~/.venvs/tm-docs/bin/pip install --require-hashes -r docs-site/requirements.txt` once, then `~/.venvs/tm-docs/bin/mkdocs serve` and open <http://127.0.0.1:8000>.
 - **Check before you push:** `mkdocs build --strict` fails on broken links, anchors, and images, and on pages missing from the nav. Pull requests run the same check.
 - **New pages** go in the `nav:` list in `mkdocs.yml`, under the section for the reader's job (see below). A page outside the folders already listed under the `llmstxt` plugin also goes in that plugin's matching section, so AI tools can find it in `llms.txt`. Keep a page's file path when you move it in the nav; if the path must change, add the old path to the `moved` map in `docs-site/pages-root/404.html`.
+- **A page's description** is the `description:` line in the front matter at the top of its file. It shows under the page's title and in search results and link previews. Put the text in double quotes when it has a colon or a `#` in it, as in `description: "The Data export dashboard: download the database or a JSON export."`. Without the quotes the build still passes, and the page shows a line with a colon as a heading and loses the text after a `#`; `script/tests/test_docs_front_matter.py` in the test suite fails instead.
 - **Images** go in `docs/assets/images/`. Link them with Markdown, `![Alt text](../assets/images/name.png)`, so the build can check the path. Add a caption with `<figure markdown="span">` (see existing pages).
 - **Callouts** use admonitions: `!!! info`, `!!! success`, `!!! warning`, or `!!! danger`, followed by the text indented four spaces.
 
@@ -5263,10 +5228,6 @@ Aim for pages that are complete but quick to read: everything the reader needs, 
   | \* **Check every value against the code,** including defaults, paths, ports, and names.                                                                                                                                                                                             |                                                |                                         |
 
 For anything these rules don't cover, follow the [Google developer documentation style guide](https://developers.google.com/style).
-
-______________________________________________________________________
-
-## description: Set up to change the Traffic Monitor: the Node-RED flows, the database schema, and testing on a dev Pi.
 
 # Dev environment
 
@@ -5357,10 +5318,6 @@ The Pis are defined in an inventory file that lists each Pi's address, login, an
 Warning
 
 Use these tools only with bench units, not field devices. Deploys pass `-y` to the installer, so the Pi reboots whenever the installer needs it.
-
-______________________________________________________________________
-
-## description: How a device installs a new version without anyone at a keyboard: the update job that fetches and checks a version, tm-update's two phases, the stages and reason codes, the files and units involved, the contract a later version must honor, restoring by hand, and running an update on a bench device.
 
 # Software update
 
@@ -5883,10 +5840,6 @@ Neither of the two units runs it, so while it goes on the page shows it as stopp
    6. The run is over when `result` is `ok` or `failed`. Then run the device tests that check what an update leaves behind: `tmdev.py test <host> -- -k test_update`.
 
 `tm-update` doesn't compare versions or commits: it installs the tree you give it, so the same commit can be installed again. The update job does compare them; see [Running the same version again](#running-the-same-version-again).
-
-______________________________________________________________________
-
-## description: How the control app (tm-control) is built: its backend modules, the login check nginx runs for every app, the status checks, root jobs and polkit, fake mode, and how to add a module or a check.
 
 # tm-control
 

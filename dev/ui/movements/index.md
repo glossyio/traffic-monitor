@@ -1,7 +1,3 @@
-______________________________________________________________________
-
-## description: The Movements dashboard: counts of objects by the sequence of zones they passed through, for checking against manual counts.
-
 # Movements
 
 Open `http://<device>/dashboard/movements`. Movements counts objects by the path they took through your zones, which is how you check the device against a manual count or confirm that the zones capture what you want.

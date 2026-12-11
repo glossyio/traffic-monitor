@@ -1,7 +1,3 @@
-______________________________________________________________________
-
-## description: Set up to change the Traffic Monitor: the Node-RED flows, the database schema, and testing on a dev Pi.
-
 # Dev environment
 
 The Traffic Monitor is open source, so you can change your devices to suit your needs. If others would benefit, [join the community](https://docs.trafficmonitor.ai/dev/help-and-faq/where-can-i-get-support/index.md) and [contribute back](https://docs.trafficmonitor.ai/dev/development/contributing/index.md).

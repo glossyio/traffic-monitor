@@ -1,7 +1,3 @@
-______________________________________________________________________
-
-## description: The five radar tables: detected object velocities, timed counts, raw speed and magnitude readings, and per-object summaries.
-
 # Radar
 
 The [OmniPreSense OPS243-A](https://omnipresense.com/product/ops243-doppler-radar-sensor/) Doppler radar measures the speed and direction of whatever moves in front of it, does its own signal processing, and reports readings over USB as JSON. The Traffic Monitor turns on several of the radar's reporting modes when the service starts and whenever config.yml is saved, and stores each kind of reading in its own table.

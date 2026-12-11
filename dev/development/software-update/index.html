@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Open-source roadway counting and speed monitoring on a Raspberry Pi">
+        <meta name="description" content="How a device installs a new version without anyone at a keyboard: the update job that fetches and checks a version, tm-update's two phases, the stages and reason codes, the files and units involved, the contract a later version must honor, restoring by hand, and running an update on a bench device.">
       
       
       
@@ -86,7 +86,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#description-how-a-device-installs-a-new-version-without-anyone-at-a-keyboard-the-update-job-that-fetches-and-checks-a-version-tm-updates-two-phases-the-stages-and-reason-codes-the-files-and-units-involved-the-contract-a-later-version-must-honor-restoring-by-hand-and-running-an-update-on-a-bench-device" class="md-skip">
+        <a href="#software-update" class="md-skip">
           Skip to content
         </a>
       
@@ -2198,6 +2198,8 @@
       <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
       
       
+        
+      
       
         <label class="md-nav__link md-nav__link--active" for="__toc">
           
@@ -2240,6 +2242,8 @@
   
   
   
+    
+  
   
     <label class="md-nav__title" for="__toc">
       <span class="md-nav__icon md-icon"></span>
@@ -2248,29 +2252,6 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#description-how-a-device-installs-a-new-version-without-anyone-at-a-keyboard-the-update-job-that-fetches-and-checks-a-version-tm-updates-two-phases-the-stages-and-reason-codes-the-files-and-units-involved-the-contract-a-later-version-must-honor-restoring-by-hand-and-running-an-update-on-a-bench-device" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        description: How a device installs a new version without anyone at a keyboard: the update job that fetches and checks a version, tm-update's two phases, the stages and reason codes, the files and units involved, the contract a later version must honor, restoring by hand, and running an update on a bench device.
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#software-update" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Software update
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Software update">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
   <a href="#the-update-job" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2352,8 +2333,8 @@
     </nav>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#the-units" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2363,8 +2344,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#what-check-sends-to-github" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2374,8 +2355,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#who-decides-what-a-device-installs" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2385,8 +2366,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#the-checks-before-a-start" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2396,8 +2377,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#history" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2407,8 +2388,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#the-commands" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2418,8 +2399,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#the-two-phases" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2468,8 +2449,8 @@
     </nav>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#the-stages" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2479,8 +2460,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#the-reason-codes" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2490,8 +2471,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#the-files" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2501,8 +2482,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#the-contract" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2562,8 +2543,8 @@
     </nav>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#the-images" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2573,8 +2554,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#the-clean-up" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2584,8 +2565,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#the-restore-point" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2612,8 +2593,8 @@
     </nav>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#run-an-update-by-hand-on-a-bench-device" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2621,11 +2602,6 @@
       
     </span>
   </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -2690,6 +2666,8 @@
   
   
   
+    
+  
   
     <label class="md-nav__title" for="__toc">
       <span class="md-nav__icon md-icon"></span>
@@ -2698,29 +2676,6 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#description-how-a-device-installs-a-new-version-without-anyone-at-a-keyboard-the-update-job-that-fetches-and-checks-a-version-tm-updates-two-phases-the-stages-and-reason-codes-the-files-and-units-involved-the-contract-a-later-version-must-honor-restoring-by-hand-and-running-an-update-on-a-bench-device" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        description: How a device installs a new version without anyone at a keyboard: the update job that fetches and checks a version, tm-update's two phases, the stages and reason codes, the files and units involved, the contract a later version must honor, restoring by hand, and running an update on a bench device.
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#software-update" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Software update
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Software update">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
   <a href="#the-update-job" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2802,8 +2757,8 @@
     </nav>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#the-units" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2813,8 +2768,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#what-check-sends-to-github" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2824,8 +2779,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#who-decides-what-a-device-installs" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2835,8 +2790,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#the-checks-before-a-start" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2846,8 +2801,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#history" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2857,8 +2812,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#the-commands" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2868,8 +2823,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#the-two-phases" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2918,8 +2873,8 @@
     </nav>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#the-stages" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2929,8 +2884,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#the-reason-codes" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2940,8 +2895,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#the-files" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2951,8 +2906,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#the-contract" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3012,8 +2967,8 @@
     </nav>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#the-images" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3023,8 +2978,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#the-clean-up" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3034,8 +2989,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#the-restore-point" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3062,8 +3017,8 @@
     </nav>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#run-an-update-by-hand-on-a-bench-device" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3071,11 +3026,6 @@
       
     </span>
   </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -3105,10 +3055,12 @@
 
   
   
+    
+    
   
-  <hr />
-<h2 id="description-how-a-device-installs-a-new-version-without-anyone-at-a-keyboard-the-update-job-that-fetches-and-checks-a-version-tm-updates-two-phases-the-stages-and-reason-codes-the-files-and-units-involved-the-contract-a-later-version-must-honor-restoring-by-hand-and-running-an-update-on-a-bench-device">description: How a device installs a new version without anyone at a keyboard: the update job that fetches and checks a version, tm-update's two phases, the stages and reason codes, the files and units involved, the contract a later version must honor, restoring by hand, and running an update on a bench device.<a class="headerlink" href="#description-how-a-device-installs-a-new-version-without-anyone-at-a-keyboard-the-update-job-that-fetches-and-checks-a-version-tm-updates-two-phases-the-stages-and-reason-codes-the-files-and-units-involved-the-contract-a-later-version-must-honor-restoring-by-hand-and-running-an-update-on-a-bench-device" title="Permanent link">&para;</a></h2>
-<h1 id="software-update">Software update<a class="headerlink" href="#software-update" title="Permanent link">&para;</a></h1>
+  
+  <h1 id="software-update">Software update<a class="headerlink" href="#software-update" title="Permanent link">&para;</a></h1>
+<p class="tm-description">How a device installs a new version without anyone at a keyboard: the update job that fetches and checks a version, tm-update&#39;s two phases, the stages and reason codes, the files and units involved, the contract a later version must honor, restoring by hand, and running an update on a bench device.</p>
 <p><code>tm-update</code> installs the version it ships with onto the device it runs on. It runs as root with no terminal, and it keeps the old version running while it downloads and builds everything the new one needs. An administrator starts an update from the <strong>Software update</strong> page of the control app. The page asks GitHub what a channel offers, and when the administrator confirms, the control app starts the update job, a small root program that fetches that version, checks it, and hands over to the version's own <code>tm-update</code>. This page covers the whole chain: the job, what <code>tm-update</code> does, what both leave on a device, and the files a later version must keep reading. The page and the API behind it are described in <a href="../tm-control/#the-update-module">tm-control</a>.</p>
 <p>The person running a device reads <a href="../../build-your-own-device-diy/update/">Update the software</a> instead.</p>
 <p>The command is <a href="https://github.com/glossyio/traffic-monitor/blob/main/script/tm-update"><code>script/tm-update</code></a>, and its code is the <a href="https://github.com/glossyio/traffic-monitor/tree/main/script/tm_update"><code>tm_update</code> package</a> beside it. The package imports only Python's standard library, because the device runs it with <code>/usr/bin/python3 -EP</code> before anything of the new version is installed. It never opens <code>tmdb.sqlite</code>, and it opens the control app's database only read-only, to copy it into the restore point.</p>
@@ -4015,6 +3967,9 @@ sudo<span class="w"> </span>tail<span class="w"> </span>-f<span class="w"> </spa
 
 
 
+
+  
+  
 
 
   

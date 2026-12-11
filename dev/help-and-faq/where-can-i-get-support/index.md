@@ -1,7 +1,3 @@
-______________________________________________________________________
-
-## description: Where to ask questions, report bugs, and share ideas: the chat, GitHub discussions, and issues.
-
 # Get support
 
 The Traffic Monitor is a volunteer-run open source project. The community answers questions as it can, so please be patient, and help others when you can. Everyone follows the [Code of Conduct](https://github.com/glossyio/traffic-monitor/blob/main/CODE_OF_CONDUCT.md).

@@ -1,7 +1,3 @@
-______________________________________________________________________
-
-## description: How a device installs a new version without anyone at a keyboard: the update job that fetches and checks a version, tm-update's two phases, the stages and reason codes, the files and units involved, the contract a later version must honor, restoring by hand, and running an update on a bench device.
-
 # Software update
 
 `tm-update` installs the version it ships with onto the device it runs on. It runs as root with no terminal, and it keeps the old version running while it downloads and builds everything the new one needs. An administrator starts an update from the **Software update** page of the control app. The page asks GitHub what a channel offers, and when the administrator confirms, the control app starts the update job, a small root program that fetches that version, checks it, and hands over to the version's own `tm-update`. This page covers the whole chain: the job, what `tm-update` does, what both leave on a device, and the files a later version must keep reading. The page and the API behind it are described in [tm-control](https://docs.trafficmonitor.ai/dev/development/tm-control/#the-update-module).

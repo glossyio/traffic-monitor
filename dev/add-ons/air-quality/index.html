@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Open-source roadway counting and speed monitoring on a Raspberry Pi">
+        <meta name="description" content="Add the Enviro+ air quality sensor to a Traffic Monitor: hardware, the sensor software, and the settings that connect it.">
       
       
       
@@ -86,7 +86,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#description-add-the-enviro-air-quality-sensor-to-a-traffic-monitor-hardware-the-sensor-software-and-the-settings-that-connect-it" class="md-skip">
+        <a href="#air-quality-sensor" class="md-skip">
           Skip to content
         </a>
       
@@ -1869,6 +1869,8 @@
       <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
       
       
+        
+      
       
         <label class="md-nav__link md-nav__link--active" for="__toc">
           
@@ -1911,6 +1913,8 @@
   
   
   
+    
+  
   
     <label class="md-nav__title" for="__toc">
       <span class="md-nav__icon md-icon"></span>
@@ -1919,29 +1923,6 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#description-add-the-enviro-air-quality-sensor-to-a-traffic-monitor-hardware-the-sensor-software-and-the-settings-that-connect-it" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        description: Add the Enviro+ air quality sensor to a Traffic Monitor: hardware, the sensor software, and the settings that connect it.
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#air-quality-sensor" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Air quality sensor
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Air quality sensor">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
   <a href="#hardware" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1951,8 +1932,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#sensor-software" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1962,8 +1943,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#turn-the-sensor-on-in-the-traffic-monitor" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1973,8 +1954,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#what-to-expect" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1982,11 +1963,6 @@
       
     </span>
   </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -2380,6 +2356,8 @@
   
   
   
+    
+  
   
     <label class="md-nav__title" for="__toc">
       <span class="md-nav__icon md-icon"></span>
@@ -2388,29 +2366,6 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#description-add-the-enviro-air-quality-sensor-to-a-traffic-monitor-hardware-the-sensor-software-and-the-settings-that-connect-it" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        description: Add the Enviro+ air quality sensor to a Traffic Monitor: hardware, the sensor software, and the settings that connect it.
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#air-quality-sensor" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Air quality sensor
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Air quality sensor">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
   <a href="#hardware" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2420,8 +2375,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#sensor-software" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2431,8 +2386,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#turn-the-sensor-on-in-the-traffic-monitor" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2442,8 +2397,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#what-to-expect" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2451,11 +2406,6 @@
       
     </span>
   </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -2485,10 +2435,12 @@
 
   
   
+    
+    
   
-  <hr />
-<h2 id="description-add-the-enviro-air-quality-sensor-to-a-traffic-monitor-hardware-the-sensor-software-and-the-settings-that-connect-it">description: Add the Enviro+ air quality sensor to a Traffic Monitor: hardware, the sensor software, and the settings that connect it.<a class="headerlink" href="#description-add-the-enviro-air-quality-sensor-to-a-traffic-monitor-hardware-the-sensor-software-and-the-settings-that-connect-it" title="Permanent link">&para;</a></h2>
-<h1 id="air-quality-sensor">Air quality sensor<a class="headerlink" href="#air-quality-sensor" title="Permanent link">&para;</a></h1>
+  
+  <h1 id="air-quality-sensor">Air quality sensor<a class="headerlink" href="#air-quality-sensor" title="Permanent link">&para;</a></h1>
+<p class="tm-description">Add the Enviro+ air quality sensor to a Traffic Monitor: hardware, the sensor software, and the settings that connect it.</p>
 <p>The optional air quality sensor measures gases, particulate matter, temperature, pressure, humidity, and light. Readings go into the device's database every five minutes and appear on the legacy dashboard.</p>
 <p>We make no warranty on the accuracy of the sensor or its data. If you have an environmental science background, we'd welcome your <a href="../../development/contributing/">help</a>.</p>
 <h2 id="hardware">Hardware<a class="headerlink" href="#hardware" title="Permanent link">&para;</a></h2>
@@ -2572,6 +2524,9 @@
 
 
 
+
+  
+  
 
 
   

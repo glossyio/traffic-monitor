@@ -1,7 +1,3 @@
-______________________________________________________________________
-
-## description: The variables in node-red-tm.env and frigate.env: radar serial ports, database path, MQTT broker, the Frigate+ key, and the values the installer fills in.
-
 # Env file settings
 
 Two env files hold the environment that the Node-RED and Frigate containers start with. The installer writes each from its template on the first install and leaves it alone afterwards, unless you run the installer with `-f`. Most devices never need either edited.

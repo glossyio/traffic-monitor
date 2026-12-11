@@ -1,7 +1,3 @@
-______________________________________________________________________
-
-## description: Add the Enviro+ air quality sensor to a Traffic Monitor: hardware, the sensor software, and the settings that connect it.
-
 # Air quality sensor
 
 The optional air quality sensor measures gases, particulate matter, temperature, pressure, humidity, and light. Readings go into the device's database every five minutes and appear on the legacy dashboard.

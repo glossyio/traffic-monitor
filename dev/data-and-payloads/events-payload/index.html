@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Open-source roadway counting and speed monitoring on a Raspberry Pi">
+        <meta name="description" content="The events table: one row per object the camera detected, with its label, times, zones, path, direction, speed, and how long it stopped and spent in each zone.">
       
       
       
@@ -86,7 +86,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#description-the-events-table-one-row-per-object-the-camera-detected-with-its-label-times-zones-path-direction-speed-and-how-long-it-stopped-and-spent-in-each-zone" class="md-skip">
+        <a href="#events" class="md-skip">
           Skip to content
         </a>
       
@@ -1602,6 +1602,8 @@
       <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
       
       
+        
+      
       
         <label class="md-nav__link md-nav__link--active" for="__toc">
           
@@ -1644,6 +1646,8 @@
   
   
   
+    
+  
   
     <label class="md-nav__title" for="__toc">
       <span class="md-nav__icon md-icon"></span>
@@ -1652,29 +1656,6 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#description-the-events-table-one-row-per-object-the-camera-detected-with-its-label-times-zones-path-direction-speed-and-how-long-it-stopped-and-spent-in-each-zone" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        description: The events table: one row per object the camera detected, with its label, times, zones, path, direction, speed, and how long it stopped and spent in each zone.
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#events" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Events
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Events">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
   <a href="#how-an-event-is-made" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1684,8 +1665,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#direction-and-speed" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1695,8 +1676,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#time-stopped-and-time-in-each-zone" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1706,8 +1687,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#columns" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1715,11 +1696,6 @@
       
     </span>
   </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -2382,6 +2358,8 @@
   
   
   
+    
+  
   
     <label class="md-nav__title" for="__toc">
       <span class="md-nav__icon md-icon"></span>
@@ -2390,29 +2368,6 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#description-the-events-table-one-row-per-object-the-camera-detected-with-its-label-times-zones-path-direction-speed-and-how-long-it-stopped-and-spent-in-each-zone" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        description: The events table: one row per object the camera detected, with its label, times, zones, path, direction, speed, and how long it stopped and spent in each zone.
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#events" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Events
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Events">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
   <a href="#how-an-event-is-made" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2422,8 +2377,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#direction-and-speed" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2433,8 +2388,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#time-stopped-and-time-in-each-zone" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2444,8 +2399,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#columns" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2453,11 +2408,6 @@
       
     </span>
   </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -2487,10 +2437,12 @@
 
   
   
+    
+    
   
-  <hr />
-<h2 id="description-the-events-table-one-row-per-object-the-camera-detected-with-its-label-times-zones-path-direction-speed-and-how-long-it-stopped-and-spent-in-each-zone">description: The events table: one row per object the camera detected, with its label, times, zones, path, direction, speed, and how long it stopped and spent in each zone.<a class="headerlink" href="#description-the-events-table-one-row-per-object-the-camera-detected-with-its-label-times-zones-path-direction-speed-and-how-long-it-stopped-and-spent-in-each-zone" title="Permanent link">&para;</a></h2>
-<h1 id="events">Events<a class="headerlink" href="#events" title="Permanent link">&para;</a></h1>
+  
+  <h1 id="events">Events<a class="headerlink" href="#events" title="Permanent link">&para;</a></h1>
+<p class="tm-description">The events table: one row per object the camera detected, with its label, times, zones, path, direction, speed, and how long it stopped and spent in each zone.</p>
 <p>An event is one object that Frigate detected and tracked until it left the frame: a car, a person, a bicycle, and so on. The Traffic Monitor adds the direction of travel and, when it has one, the speed, and it stores the result in the <code>events</code> table of the database.</p>
 <h2 id="how-an-event-is-made">How an event is made<a class="headerlink" href="#how-an-event-is-made" title="Permanent link">&para;</a></h2>
 <ol>
@@ -2822,6 +2774,9 @@
 
 
 
+
+  
+  
 
 
   

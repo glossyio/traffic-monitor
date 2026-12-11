@@ -1,7 +1,3 @@
-______________________________________________________________________
-
-## description: The Monitoring dashboard: today's counts, car speed statistics, hourly and daily charts, and the latest events with their radar readings.
-
 # Monitoring
 
 Open `http://<device>/dashboard/monitoring`, or open **Dashboard** from the home page, which opens on this page. Monitoring shows the counts and speed statistics for one camera and one radar at a time.
