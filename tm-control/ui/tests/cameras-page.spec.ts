@@ -407,6 +407,70 @@ describe('Cameras page', () => {
     expect(api.sent.filter((request) => request.method === 'GET' && request.path === '/api/v1/cameras')).toHaveLength(2)
   })
 
+  describe("a camera's zones note", () => {
+    const UNTOUCHED = cameraRow({ name: 'picam_h265', frigate_camera: 'picam_h265', zones_note: 'untouched' })
+    const FIT = 'POST /api/v1/cameras/picam_h265/zones/fit'
+    const FITS = cameraRow({ name: 'picam_h265', frigate_camera: 'picam_h265', zones_note: 'fits' })
+
+    function noteOf(wrapper: VueWrapper) {
+      return wrapper.find('[data-zones-note]')
+    }
+
+    function fitButtons(wrapper: VueWrapper) {
+      return wrapper.findAll('[data-zones-note] button').filter((b) => b.text() === 'These zones fit')
+    }
+
+    it('says untouched zones are as they were, with the link to Frigate and the button', async () => {
+      const { wrapper } = await openPage(camerasState({ rows: [UNTOUCHED] }))
+      expect(noteOf(wrapper).text()).toContain(
+        'Zones: as they were when this place was set up. Adjust them in Frigate to fit the street, or say that they fit.',
+      )
+      const link = noteOf(wrapper).find('a')
+      expect(link.text()).toBe('Edit its zones in Frigate')
+      expect(link.attributes('href')).toBe('/frigate/settings?page=masksAndZones&camera=picam_h265')
+      expect(fitButtons(wrapper)).toHaveLength(1)
+    })
+
+    it('posts the fit, then shows the confirmed line with no button', async () => {
+      const answer = camerasState({ rows: [FITS] })
+      const { api, wrapper } = await openPage(camerasState({ rows: [UNTOUCHED] }), { [FIT]: answer })
+      await fitButtons(wrapper)[0].trigger('click')
+      await flushPromises()
+      const post = api.sent.find((request) => request.method === 'POST')!
+      expect(post.path).toBe('/api/v1/cameras/picam_h265/zones/fit')
+      expect(noteOf(wrapper).text()).toBe('Zones: confirmed as fitting this place.')
+      expect(fitButtons(wrapper)).toHaveLength(0)
+    })
+
+    it("shows the API's message in the page's notice when the fit is refused", async () => {
+      const { wrapper } = await openPage(camerasState({ rows: [UNTOUCHED] }), {
+        [FIT]: apiError(502, 'frigate_error', "Frigate isn't answering, so its zones can't be read. Try again."),
+      })
+      await fitButtons(wrapper)[0].trigger('click')
+      await flushPromises()
+      expect(wrapper.text()).toContain("Frigate isn't answering, so its zones can't be read. Try again.")
+      expect(fitButtons(wrapper)).toHaveLength(1)
+    })
+
+    it('says changed zones were adjusted, with no button', async () => {
+      const { wrapper } = await openPage(
+        camerasState({ rows: [cameraRow({ zones_note: 'changed' })] }),
+      )
+      expect(noteOf(wrapper).text()).toBe('Zones: adjusted since this place was set up.')
+      expect(fitButtons(wrapper)).toHaveLength(0)
+    })
+
+    it('has no line for a camera with no note', async () => {
+      const { wrapper } = await openPage()
+      expect(noteOf(wrapper).exists()).toBe(false)
+    })
+
+    it('does not add to the cameras that need attention', async () => {
+      const { wrapper } = await openPage(camerasState({ rows: [UNTOUCHED] }))
+      expect(wrapper.find('[data-summary]').exists()).toBe(false)
+    })
+  })
+
   describe('actions', () => {
     const GONE = cameraRow({ in_frigate: 'absent', zones_missing: null, issues: [{ level: 'warn', code: 'gone' }] })
     const FRESH = newRow()

@@ -11,7 +11,8 @@
   refused action shows the API's message above the list, and a 409 or 404 loads the list again. An entry whose camera is
   on in Frigate also offers Reference picture, which opens ReferencePicture for it (one dialog, kept by the page). A row
   recorded at an intersection has the zone advice under its zones, and Show the example opens the docs' picture of it in
-  place.
+  place. A recorded camera's zones have one more line, from the API's `zones_note`; while its zones are untouched it
+  has the link to Frigate's zones and the button These zones fit (POST /cameras/{name}/zones/fit).
 -->
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
@@ -24,12 +25,14 @@ import ReferencePicture from './ReferencePicture.vue'
 import pictureUrl from './intersection-zones.svg'
 import {
   INTERSECTION_PICTURE_ALT,
+  frigateZonesHref,
   intersectionAdvice,
   issueBoxes,
   otherZonesText,
   pointChoices,
   rowState,
   zoneNote,
+  zonesNoteLine,
   zonesText,
   type CameraRow,
 } from './rows'
@@ -114,6 +117,17 @@ function otherZones(row: CameraRow) {
   return rowState(row) === 'unknown' ? '' : otherZonesText(row)
 }
 
+// The line about whether the camera's zones fit this place, unless Frigate can't be compared (its button asks Frigate)
+function zonesNoteOf(row: CameraRow) {
+  return rowState(row) === 'unknown' ? null : zonesNoteLine(row)
+}
+
+// "These zones fit" for a camera: the answer is the page's new state, as for every other action
+async function zonesFit(row: CameraRow) {
+  if (row.name === null) return
+  await perform(() => api.POST('/api/v1/cameras/{name}/zones/fit', { params: { path: { name: row.name ?? '' } } }))
+}
+
 function noteOf(row: CameraRow) {
   return rowState(row) === 'unknown' ? null : zoneNote(row)
 }
@@ -133,6 +147,7 @@ function hasBody(row: CameraRow) {
     noteOf(row) !== null ||
     frigateLine(row) !== '' ||
     otherZones(row) !== '' ||
+    zonesNoteOf(row) !== null ||
     intersectionAdvice(row) !== null ||
     actions(row).length > 0 ||
     offersReference(row)
@@ -409,6 +424,17 @@ async function save(settings: CameraSettings, detect: boolean | null) {
             </v-alert>
             <div v-if="frigateLine(row)" class="text-body-2 text-secondary">{{ frigateLine(row) }}</div>
             <div v-if="otherZones(row)" class="text-body-2 text-secondary" data-other-zones>{{ otherZones(row) }}</div>
+            <div v-if="zonesNoteOf(row)" class="text-body-2 mt-2" data-zones-note>
+              {{ zonesNoteOf(row)?.text }}
+              <template v-if="zonesNoteOf(row)?.action">
+                <a :href="frigateZonesHref(row)" class="d-inline-block">Edit its zones in Frigate</a>
+                <div class="mt-2">
+                  <v-btn variant="outlined" color="primary" min-height="44" @click="zonesFit(row)">
+                    These zones fit
+                  </v-btn>
+                </div>
+              </template>
+            </div>
             <v-alert
               v-if="intersectionAdvice(row)"
               variant="tonal"
