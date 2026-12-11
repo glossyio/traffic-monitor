@@ -420,7 +420,7 @@ def test_frigate_restarting_itself_stays_ok(host, address, tm_login):
 
 
 TOKEN = "thingsboard_access_token"
-# A test value, never a real token: 22 characters, so GET /secrets shows its last four
+# A test value, never a real token
 TOKEN_PLACEHOLDER = "tmdev-placeholder-0001"
 KEY = "frigate_plus_api_key"
 # A test value, never a real key, in the format Frigate's PlusApi accepts (77 characters): the same placeholder as

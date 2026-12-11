@@ -142,7 +142,7 @@ def test_a_short_value_answers_set_and_nothing_else(settings, tmp_path, login):
     assert set_secret(client, PR_TOKEN, "pr6789").status_code == 202
     r = client.get("/api/v1/secrets")
     state = {s["name"]: s for s in r.json()["secrets"]}[PR_TOKEN]
-    assert state["set"] is True
+    assert state["set"] is True and sorted(state) == ["name", "restarts", "set", "title"]
     assert "pr6789" not in r.text and "6789" not in r.text
 
 
