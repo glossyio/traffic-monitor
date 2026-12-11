@@ -161,7 +161,7 @@ describe('the Device page', () => {
     const { wrapper } = await mountApp('/device')
     await click(wrapper, 'Tokens and keys')
     expect(wrapper.findAll('h3').map((h) => h.text().trim())).not.toContain('ThingsBoard access token')
-    expect(wrapper.text()).not.toContain('Set, ending in') // the token has no ending, and its line isn't here
+    expect(wrapper.text()).not.toContain('ending in')
     expect(wrapper.text()).toContain('The ThingsBoard token is on the Sharing page.')
     const link = wrapper.findAll('a').find((a) => a.text().trim() === 'Sharing page')!
     expect(link.attributes('href')).toBe('/sharing')
@@ -212,7 +212,8 @@ describe('the Device page', () => {
     await field(wrapper, 'Plate Recognizer API token').setValue('pr-placeholder-0001')
     await click(wrapper, 'Save')
     expect(loads).toBe(3)
-    expect(wrapper.text()).toContain('Set, ending in 0001.')
+    expect(wrapper.text()).toContain('Set.')
+    expect(wrapper.text()).not.toContain('ending in')
     expect(wrapper.text()).toContain('Saved. Plate Recognizer and Node-RED restarted.')
   })
 

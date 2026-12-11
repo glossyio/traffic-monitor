@@ -91,19 +91,14 @@ describe('an entered secret', () => {
     expect(button(mountAlone(EnteredSecret, { secret: UNSET }), 'Save').exists()).toBe(true)
   })
 
-  it('shows the ending of a set token and the Remove button', async () => {
+  it('says a set token is set, and offers Remove', async () => {
     fakeApi({})
-    const wrapper = await mountSecret(TOKEN)
-    expect(wrapper.text()).toContain('Set, ending in 0001.')
-    expect(button(wrapper, 'Remove').exists()).toBe(true)
-    expect(field(wrapper, 'ThingsBoard access token').element.value).toBe('')
-  })
-
-  it('shows "Set." without an ending for a license key', async () => {
-    fakeApi({})
-    const wrapper = await mountSecret(LICENSE_KEY)
+    const wrapper = await mountSecret(TOKEN) // its answer carries an ending, as a version before sent
     expect(wrapper.text()).toContain('Set.')
     expect(wrapper.text()).not.toContain('ending in')
+    expect(wrapper.text()).not.toContain('0001')
+    expect(button(wrapper, 'Remove').exists()).toBe(true)
+    expect(field(wrapper, 'ThingsBoard access token').element.value).toBe('')
   })
 
   it('refuses an empty submit without calling the API', async () => {

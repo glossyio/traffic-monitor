@@ -512,7 +512,7 @@ Device:
 |   opened:                        |
 |   Credentials this device ...    |
 |   Plate Recognizer API token     |
-|   Set, ending in 0001.           |
+|   Set.                           |
 |   [ Plate Recognizer token   (o)]|
 |   [Save] [Remove]                |
 | +------------------------------+ |
@@ -555,11 +555,11 @@ Device:
   page shows no problem there, so closing it hides nothing a person needs to see: the Status page warns about a
   missing token. The panel's title, a button, sits inside the `h2`, so the heading stays a heading for
   screen readers. Each form is a small heading
-  with the secret's name, a line saying whether it's set ("Set, ending in 0001.", "Set." when the device shows no
-  ending, "Not set."), a field that is always empty when the page loads, Save, and Remove when there's something to
-  remove. The value is never shown back, so the field can't hold the current one; the ending is how an admin tells
-  which token the device has. The field hides what's typed, with an eye button ("Show"/"Hide") to check a long
-  token before saving it, and it's emptied once the device has the value.
+  with the secret's name, a line saying whether it's set ("Set." or "Not set."), a field that is always empty when the
+  page loads, Save, and Remove when there's something to remove. No part of the value is ever shown back, so the field
+  can't hold the current one; an admin who isn't sure which value the device has saves it again. The field hides
+  what's typed, with an eye button ("Show"/"Hide") to check a long token before saving it, and it's emptied once the
+  device has the value.
 - Saving or removing restarts the apps that read the value, so it takes as long as they do. While the job runs, an
   info line under the buttons says so ("Saving. Node-RED restarts, which takes about thirty seconds."), as setup's
   system-password step does, rather than leaving only a spinner for half a minute. The time is the sum of each app's
@@ -687,7 +687,7 @@ The pages were checked in fake mode at 375 px and 1366 px wide, as an admin and 
   first build showed only a spinner on Save while the job ran, which on a device lasts half a minute or more. The
   info line under the buttons came from that.
 - Looked at and kept: each token's name shows twice, as the form's heading and as the field's label. The heading
-  carries the "Set, ending in 0001." line, and the label is what a screen reader announces in the field.
+  carries the "Set." line, and the label is what a screen reader announces in the field.
 - Looked at and kept: when Frigate is down, three checks offer "Restart Frigate", and a restart's result shows under
   all three, because each button does the same thing and the result tells the person not to press the others. On a
   wide screen the right-aligned buttons sit far from their row's text, but they line up in one column with Refresh,
@@ -764,7 +764,7 @@ Object detection, Model in use, Frigate+, Other models on this device.
 | its ID below, or ...               |  <- both paragraphs: everyone
 | When it's offline, an              |
 | administrator can upload ...       |
-| > API key  set, ending in 0001     |  <- admins: two panels, closed (an
+| > API key  set                     |  <- admins: two panels, closed (an
 | > Use a model by its ID            |     h3 holds each title); a viewer
 |                                    |     sees no panels
 |                                    |
@@ -856,7 +856,7 @@ and the Frigate+ text.
   Frigate+ model come before a list of models already on the device. Its heading is an h2 outside any panel, and its
   two paragraphs show for everyone. An admin gets two panels under them, "API key" and "Use a model by its ID", both
   closed when the page opens, on the page's background rather than Vuetify's `surface`, so the card in use stays the
-  only tinted thing. The key's state is grey text beside the first title: "not set", "set", or "set, ending in ab12",
+  only tinted thing. The key's state is grey text beside the first title: "not set" or "set",
   with ", in use" while Frigate runs a Frigate+ model, and nothing until the secrets answer. A viewer gets the text
   and no panels. The section does not wait for `GET /models`, so it shows, and the key's form works, when the models
   can't load. The Status page's "Set the key" links to `/detection#frigate-plus`, which opens the key's panel and
