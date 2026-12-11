@@ -2835,3 +2835,26 @@ def test_a_deploy_to_another_place_makes_the_zones_note_due(admin):
     assert note_due(admin) == 0
     deploy(admin, create(admin)["id"])
     assert note_due(admin) == 1
+
+
+def test_a_deploy_at_the_place_in_use_with_a_changed_heading_makes_the_zones_note_due(admin):
+    place = first_place(admin)
+    ZoneNotes(admin.app.state.state).fit("cam", "h")
+    deploy(admin, place)  # nothing changes: the headings are the file's own
+    assert note_due(admin) == 0
+    deploy(admin, place, headings=[heading(CAMERA, 90)])
+    assert note_due(admin) == 1
+
+
+def test_the_zones_note_is_due_before_a_deploy_writes_the_file(admin, monkeypatch):
+    first_place(admin)  # the reconcile has run, so it can't be what marks the note
+    place = create(admin)["id"]
+    ZoneNotes(admin.app.state.state).fit("cam", "h")
+
+    def refused(app_state, config):
+        raise surveys_router.ApiError(409, "config_changed", "refused")
+
+    monkeypatch.setattr(surveys_router, "save_config", refused)
+    r = admin.post(f"/api/v1/surveys/{place}/deploy", json={"headings": []}, headers=ORIGIN)
+    assert r.status_code == 409
+    assert note_due(admin) == 1

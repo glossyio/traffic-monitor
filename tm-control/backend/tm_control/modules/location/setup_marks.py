@@ -32,6 +32,12 @@ class ZoneNotes:
     def __init__(self, state: State):
         self.state = state
 
+    def mark_all_due(self) -> None:
+        """Every note becomes due, in a write transaction of its own. A caller whose move can't be undone calls this
+        before it writes the file that moves the unit, so a failure after that leaves the notes due, never current."""
+        with _writing(self.state) as con:
+            restart(con)
+
     def settle(self, hashes: Mapping[str, str], counted: Mapping[str, bool] | None) -> dict[str, NoteState]:
         """Read each camera's note against its zones' hash, and write what the reading settles, in one transaction.
 

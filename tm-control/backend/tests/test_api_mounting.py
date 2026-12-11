@@ -11,6 +11,7 @@ import time
 from datetime import datetime, timezone
 
 import pytest
+from fastapi.testclient import TestClient
 from ruamel.yaml import YAML
 
 from tm_control.adapters.nodered import NodeRedError
@@ -2132,3 +2133,39 @@ def test_a_save_that_starts_nothing_and_a_dry_run_leave_the_zones_note(admin, re
     assert note_due(admin) == 0
     saved(admin, in_use, changed, moved=False)  # measured better: the view is the same, nothing starts
     assert note_due(admin) == 0
+
+
+def test_the_zones_note_is_due_before_the_file_moves_the_unit(admin, recorded, monkeypatch):
+    """The file starts the deployment; a store write that dies after it must not leave a current note."""
+    in_use = first_place(admin)
+    fill_camera(admin, in_use)
+    ZoneNotes(admin.app.state.state).fit("cam", "h")
+
+    def dies(self, *args):
+        raise RuntimeError("the store died")
+
+    monkeypatch.setattr(Places, "set_mounting", dies)
+    client = TestClient(admin.app, base_url="http://tm-test.local", raise_server_exceptions=False,
+                        cookies=dict(admin.cookies))
+    changed = [item(CAMERA, **{**POLE, "heading_deg": 90})]
+    r = client.put(url(in_use), json={"sensors": changed, "moved": True, "dry_run": False}, headers=ORIGIN)
+    assert r.status_code == 500
+    assert block(admin, CAMERA)["heading_deg"] == 90  # the file was saved, so the unit moved
+    assert note_due(admin) == 1
+
+
+def test_a_refused_move_leaves_the_zones_note_due(admin, recorded, monkeypatch):
+    in_use = first_place(admin)
+    fill_camera(admin, in_use)
+    ZoneNotes(admin.app.state.state).fit("cam", "h")
+    real_save = location_config.NodeRedConfig.save
+
+    def edited_first(self):
+        path = admin.app.state.config_path
+        path.write_text(path.read_text() + "\n# edited by hand\n")
+        return real_save(self)
+
+    monkeypatch.setattr(location_config.NodeRedConfig, "save", edited_first)
+    r = put(admin, in_use, [item(CAMERA, **{**POLE, "heading_deg": 90})], moved=True)
+    assert r.status_code == 409
+    assert note_due(admin) == 1  # costs a re-answer, never a green tick
