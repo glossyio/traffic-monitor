@@ -42,8 +42,10 @@ without the two angles). Any other value stops the backend at start.
 
 The Status page's fake report is a mixed one, with one setup step to do. Start the backend with
 `TM_CONTROL_FAKE_STEPS=new` to see a unit nobody has set up (six steps to do) or `TM_CONTROL_FAKE_STEPS=done` to see
-one with them done; any other value stops the backend at start. The fake Node-RED says a camera has counted 30 seconds after its deployment
-opens, so the Cameras page's zones line and its These zones fit button show up after that, as on a unit that ran an earlier version.
+one with them done; any other value stops the backend at start. On the Cameras page a recorded camera's zones line and its These zones fit button
+show at once, because the first read writes the camera's note as untouched; the button turns the line to "confirmed". The fake Node-RED
+says a camera has counted 30 seconds after its deployment opens, which only matters for a note first made after that: its line
+reads "confirmed as fitting" with no button, as on a unit that ran an earlier version.
 
 To see the Sharing and Location pages' public map choices, which the test manifest keeps "Not live yet", start the
 backend with `TM_CONTROL_FAKE_MAP_LIVE=1`. It is ignored outside fake mode.
