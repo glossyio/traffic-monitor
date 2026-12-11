@@ -12,7 +12,7 @@ It has three parts, all in the repository's [`tm-control/`](https://github.com/g
 |---|---|---|
 | `backend/` | The Python app (FastAPI) and the `tm-control` command | Copied root-owned to `/usr/local/lib/traffic-monitor/tm-control`, with its own virtual environment, and run as `tm-control.service` |
 | `ui/` | The web pages (Vue 3, Vuetify 3, TypeScript, Vite) | Built into the reverse proxy's image and served by nginx at `/` |
-| `jobs/` | Scripts for the few things that need root | Copied root-owned to `/usr/local/libexec/traffic-monitor/` and run by fixed systemd units |
+| `jobs/` | Scripts for the few things that need root | Each script is copied root-owned to `/usr/local/libexec/traffic-monitor/` and run by fixed systemd units |
 
 ## How it runs
 
@@ -130,6 +130,8 @@ A time zone change restarts `traffic-monitor.service` and `revproxy.service` aft
 | `update` | Fetches a version from GitHub into a mirror, checks it, and hands over to that version's `tm-update`. It is the only job that is started, never stopped, from the control app. See [Software update](software-update.md#the-update-job). |
 
 `SECRETS` in `tm-control/jobs/tm-job-set-secret` repeats the secrets' patterns (`VALUE_PATTERNS` in `core/secrets.py`) and restart units (`ENTERED` in `modules/secrets/router.py`), because the script imports nothing from tm-control; tests keep them the same.
+
+The installer copies the scripts in `tm-control/jobs/` one by one, from the list in its "Copy the job scripts" task (`tm-control_setup.yml` in the role), and never the folder. It runs from a working copy, and a folder copy would take whatever else is there, such as the `__pycache__` folder Python makes when a test loads a script. A new script goes on that list, and a test in `script/tests/test_tmsetup_tasks.py` fails until it does. A test that loads a job script by its path sets `sys.dont_write_bytecode` first; the control app's tests fail when a run writes to `tm-control/jobs/__pycache__`.
 
 ## Status checks
 
