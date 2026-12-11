@@ -125,6 +125,12 @@
                     "title": "Reference pictures",
                     "status": "ok",
                     "detail": "No place keeps reference pictures."
+                },
+                {
+                    "id": "apps.first_count",
+                    "title": "First count",
+                    "status": "ok",
+                    "detail": "picam_h265 has counted at this place."
                 }
             ]
         },

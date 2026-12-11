@@ -74,6 +74,21 @@ def _compared(read, frigate: dict | None):
     return compare(camera_entries(read.data), cameras, radars)
 
 
+def camera_rows(context: Context) -> tuple[list | None, str]:
+    """(the Cameras page's rows, "") for config.yml and Frigate's config, or (None, why not): "config.yml is missing"
+    (or its two siblings from CONFIG_YML_PROBLEM), "Frigate isn't answering", or "Frigate is in safe mode, with no
+    cameras". A check puts its own ending after the reason."""
+    read = probes.config_yml(context)
+    if read.data is None:
+        return None, CONFIG_YML_PROBLEM[read.problem]
+    frigate = probes.frigate_config(context)
+    if frigate is None:
+        return None, "Frigate isn't answering"
+    if probes.frigate_safe_mode(frigate):
+        return None, "Frigate is in safe mode, with no cameras"
+    return _compared(read, frigate), ""
+
+
 def _codes(row) -> set[str]:
     return {issue.code for issue in row.issues}
 

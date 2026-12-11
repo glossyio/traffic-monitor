@@ -16,7 +16,7 @@ from tm_control.adapters.systemd import AutomaticRestart
 from tm_control.core.checks import Fix, run_group
 from tm_control.modules import MODULES
 from tm_control.modules.apps import checks as apps_checks
-from tm_control.modules.apps import probes
+from tm_control.modules.apps import probes, setup
 from tm_control.modules.apps.checks import DIAGNOSTICS, newest_migration
 from tm_control.modules.apps.recovery import SPENT, WAITING, WATCHING, Summary
 from tm_control.modules.services import units
@@ -65,7 +65,9 @@ def test_apps_module_comes_after_services_with_the_apps_and_config_groups():
 
 
 def test_all_apps_checks_are_ok_on_a_healthy_device(apps):
-    checks = apps_group(apps)
+    context = apps.context()
+    context.probes[setup.COUNTED] = {"picam_h265": True}  # the fixture's Context has no state to find the place with
+    checks = {check.id: check for check in run_group(apps_checks.GROUP, context).checks}
     assert list(checks) == [
         "apps.frigate.reachable",
         "apps.frigate.cameras",
@@ -77,11 +79,12 @@ def test_all_apps_checks_are_ok_on_a_healthy_device(apps):
         "apps.sharing_server",
         "apps.setup_history",
         "apps.reference_pictures",
+        "apps.first_count",
     ]
     assert {c.id: c.status for c in checks.values() if c.status != "ok"} == {}
     assert [c.title for c in checks.values()] == [
         "Frigate", "Cameras", "Node-RED", "Node-RED configuration", "Database schema", "Camera streams", "MQTT broker",
-        "Sharing server", "Setup history", "Reference pictures",
+        "Sharing server", "Setup history", "Reference pictures", "First count",
     ]
     # Each Frigate and go2rtc read happens once per report, however many checks use it.
     assert all(apps.asked(url) == 1 for url in (VERSION, CONFIG, STATS, NODE_RED_STATUS, GO2RTC_STREAMS))
@@ -1125,8 +1128,8 @@ def test_setup_history_check_is_unknown_for_a_time_it_cannot_read(apps):
     assert apps_group(apps)["apps.setup_history"].status == "unknown"
 
 
-def test_setup_history_comes_before_the_reference_pictures_check_at_the_end_of_the_apps_group():
-    assert apps_checks.GROUP.fns[-2:] == [apps_checks.setup_history, apps_checks.reference_pictures]
+def test_setup_history_comes_before_the_reference_pictures_check_and_first_count_is_last():
+    assert apps_checks.GROUP.fns[-3:] == [apps_checks.setup_history, apps_checks.reference_pictures, setup.first_count]
 
 
 # Reference pictures the device takes on its own (data-pack PR 3b)
