@@ -879,13 +879,13 @@ def test_go2rtc_loads_no_webrtc_and_runs_only_allowed_commands():
 
 
 def test_new_frigate_configs_read_go2rtc_with_credentials():
-    config = yaml.safe_load(render("container/frigate/config/config.yml.j2", tmsetup_detectors={}))
+    config = frigate_config(tmsetup_detectors={})
     assert config["cameras"]["picam_h265"]["ffmpeg"]["inputs"][0]["path"] == CREDENTIALED_INPUT
 
 
 def test_new_frigate_configs_keep_object_snapshots_off_mqtt():
     """Frigate publishes a cropped snapshot of each object on MQTT unless the camera turns it off (#256)."""
-    config = yaml.safe_load(render("container/frigate/config/config.yml.j2", tmsetup_detectors={}))
+    config = frigate_config(tmsetup_detectors={})
     assert config["cameras"]["picam_h265"]["mqtt"] == {"enabled": False}
 
 
@@ -904,7 +904,7 @@ def test_frigate_env_carries_the_go2rtc_credentials():
 
 def test_new_frigate_configs_use_proxy_auth():
     """nginx logs people in and passes who they are; Frigate trusts that only with the proxy secret."""
-    config = yaml.safe_load(render("container/frigate/config/config.yml.j2", tmsetup_detectors={}))
+    config = frigate_config(tmsetup_detectors={})
     assert config["auth"] == {"enabled": False}
     assert config["proxy"] == {
         "header_map": {"user": "x-forwarded-user", "role": "x-forwarded-groups"},
@@ -923,10 +923,21 @@ CORAL_PCI = {"edgetpu_pci": {"dev_path_available": True, "exists": True, "frigat
                              "frigate_device": "pci", "dev_path": "/dev/apex_0"}}
 # A Frigate+ model id is 32 hex characters; this one is made up
 KEPT = {"path": "plus://0123456789abcdef0123456789abcdef", "labelmap": {2: "vehicle"}}
+HAILO = {"hailo8l": {"dev_path_available": True, "exists": True, "frigate_type": "hailo8l",
+                     "frigate_device": "PCIe", "dev_path": "/dev/hailo0"}}
+HAILO_MODEL = {"model_type": "yolo-generic", "width": 320, "height": 320, "input_tensor": "nhwc",
+               "input_pixel_format": "rgb", "input_dtype": "int", "labelmap_path": "/labelmap/coco-80.txt"}
+MODEL_VARS = {"tmsetup_frigate_coral_model_file": CORAL_FILE, "tmsetup_frigate_coral_model": CORAL_MODEL,
+              "tmsetup_frigate_hailo_model": load_role_yaml("vars/main.yml").get("tmsetup_frigate_hailo_model"),
+              "tmsetup_frigate_cpu_model": load_role_yaml("vars/main.yml").get("tmsetup_frigate_cpu_model")}
+
+
+def frigate_text(**variables):
+    return render("container/frigate/config/config.yml.j2", **{**MODEL_VARS, **variables})
 
 
 def frigate_config(**variables):
-    return yaml.safe_load(render("container/frigate/config/config.yml.j2", **variables))
+    return yaml.safe_load(frigate_text(**variables))
 
 
 def test_a_kept_model_section_replaces_the_detector_default():
@@ -942,7 +953,7 @@ def test_a_kept_model_section_is_written_on_a_device_without_a_coral():
 
 def kept_model_text(keep):
     """The rendered model section's text, from model: up to the blank line(s) and ffmpeg: that follow it."""
-    text = render("container/frigate/config/config.yml.j2", tmsetup_detectors={}, tmsetup_frigate_model_keep=keep)
+    text = frigate_text(tmsetup_detectors={}, tmsetup_frigate_model_keep=keep)
     return text[text.index("\nmodel:\n") + 1:text.index("ffmpeg:\n")]
 
 
@@ -965,9 +976,9 @@ def test_a_kept_model_section_with_mixed_labelmap_keys_renders():
 
 def test_a_kept_model_section_is_followed_by_one_blank_line_as_the_coral_default_is():
     assert kept_model_text(KEPT).endswith("\n  labelmap:\n    2: vehicle\n\n")  # KEPT's last key, then one blank
-    coral = render("container/frigate/config/config.yml.j2", tmsetup_detectors=CORAL_PCI,
-                   tmsetup_frigate_coral_model_file=CORAL_FILE, tmsetup_frigate_coral_model=CORAL_MODEL)
-    assert "\n  labelmap_path: /config/labels-coco17.txt\n\nffmpeg:\n" in coral
+    coral = frigate_text(tmsetup_detectors=CORAL_PCI,
+                         tmsetup_frigate_coral_model_file=CORAL_FILE, tmsetup_frigate_coral_model=CORAL_MODEL)
+    assert "\n  labelmap:\n    5: car\n    7: car\n\nffmpeg:\n" in coral
 
 
 def test_without_a_kept_section_the_coral_default_names_the_installers_model():
@@ -980,12 +991,13 @@ def test_without_a_kept_section_the_coral_default_names_the_installers_model():
             "height": 512,
             "path": f"/config/model_cache/{CORAL_FILE}",
             "labelmap_path": "/config/labels-coco17.txt",
+            "labelmap": {5: "car", 7: "car"},
         }
 
 
 def test_the_coral_default_section_renders_from_the_vars_dict():
     raw = load_role_yaml("vars/main.yml")["tmsetup_frigate_coral_model"]
-    assert list(raw) == ["model_type", "width", "height", "path", "labelmap_path"]
+    assert list(raw) == ["model_type", "width", "height", "path", "labelmap_path", "labelmap"]
     assert raw["path"] == "/config/model_cache/{{ tmsetup_frigate_coral_model_file }}"
     config = frigate_config(tmsetup_detectors=CORAL_PCI, tmsetup_frigate_coral_model_file=CORAL_FILE,
                             tmsetup_frigate_coral_model=CORAL_MODEL)
@@ -993,9 +1005,37 @@ def test_the_coral_default_section_renders_from_the_vars_dict():
     assert list(config["model"]) == list(raw)
 
 
-def test_without_a_kept_section_and_without_a_coral_there_is_no_model_section():
-    assert "model" not in frigate_config(tmsetup_detectors={})
-    assert "model" not in frigate_config(tmsetup_detectors={}, tmsetup_frigate_model_keep={})
+def test_the_coral_default_calls_a_bus_and_a_truck_a_car():
+    model = frigate_config(tmsetup_detectors=CORAL_PCI)["model"]
+    assert list(model) == ["model_type", "width", "height", "path", "labelmap_path", "labelmap"]
+    assert model["labelmap"] == {5: "car", 7: "car"}  # whole-number keys, as Frigate reads them
+
+
+def test_a_hailo_device_gets_the_settings_frigate_documents_for_its_default_model():
+    config = frigate_config(tmsetup_detectors=HAILO)
+    assert config["model"] == HAILO_MODEL and list(config["model"]) == list(HAILO_MODEL)
+    assert "path" not in config["model"]  # Frigate picks the file for the board it finds
+    assert config["detectors"] == {"hailo8l": {"type": "hailo8l", "device": "PCIe"}}
+    fresh = {"hailo8l": {"fresh_install": True, "frigate_type": "hailo8l", "frigate_device": "PCIe"}}
+    assert frigate_config(tmsetup_detectors=fresh)["model"] == HAILO_MODEL  # as the detectors loop counts it
+
+
+def test_a_device_with_no_accelerator_calls_a_bus_a_car():
+    for detectors in ({}, {"hailo8l": {"exists": False, "dev_path_available": False}}):
+        assert frigate_config(tmsetup_detectors=detectors)["model"] == {"labelmap": {5: "car"}}
+
+
+def test_a_coral_wins_over_a_hailo_and_a_kept_section_over_both():
+    both = {**CORAL_PCI, **HAILO}
+    assert frigate_config(tmsetup_detectors=both)["model"]["path"] == f"/config/model_cache/{CORAL_FILE}"
+    assert list(frigate_config(tmsetup_detectors=both)["detectors"]) == ["edgetpu_pci", "hailo8l"]
+    for detectors in (both, HAILO, {}):
+        assert frigate_config(tmsetup_detectors=detectors, tmsetup_frigate_model_keep=KEPT)["model"] == KEPT
+
+
+def test_every_default_model_section_is_followed_by_one_blank_line():
+    for detectors in (CORAL_PCI, HAILO, {}):
+        assert re.search(r"\nmodel:\n(?:  .+\n)+\nffmpeg:\n", frigate_text(tmsetup_detectors=detectors)), detectors
 
 
 DEFAULT_ZONES = {

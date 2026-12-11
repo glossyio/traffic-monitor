@@ -1615,7 +1615,8 @@ def test_using_frigates_hailo_file_uses_frigates_default(device_client, login, t
     r = use(device_client, HAILO_FILE)
     assert r.status_code == 202, r.text
     assert r.json() == {"name": "default", "applied": "file", "restarts": ["frigate.service"]}
-    assert yaml_of(config.read_text()) == yaml_of(HAILO_CONFIG)
+    section = device_client.app.state.manifest.frigate.default_models["hailo8l"]
+    assert yaml_of(config.read_text()) == {**yaml_of(HAILO_CONFIG), "model": section}
     assert systemctl.restarts() == [FRIGATE_RESTART]
 
 

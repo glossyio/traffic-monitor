@@ -117,6 +117,10 @@
              or tmsetup_tm_control_plate_recognizer_stat_register.stat.exists }}
       frigate:
         coral_model: '{{ tmsetup_frigate_coral_model }}'
+        # For a device without a Coral, by Frigate's detector type
+        default_models:
+          hailo8l: '{{ tmsetup_frigate_hailo_model }}'
+          cpu: '{{ tmsetup_frigate_cpu_model }}'
       network:
         wifi_device: '{{ tmsetup_wifi_device }}'
         hotspot_profile: '{{ tmsetup_hotspot_profile }}'
