@@ -1,5 +1,5 @@
 // One group of the status report: each check's status mark, title, and detail, and its fix for admins.
-import { mdiAlert, mdiCheckCircle, mdiCloseCircle, mdiHelpCircle } from '@mdi/js'
+import { mdiAlert, mdiCheckCircle, mdiCircleOutline, mdiCloseCircle, mdiHelpCircle } from '@mdi/js'
 import type { VueWrapper } from '@vue/test-utils'
 import { beforeEach, describe, expect, it } from 'vitest'
 import CheckList from '../src/components/CheckList.vue'
@@ -58,6 +58,17 @@ describe('CheckList', () => {
   it('names each status in words for screen readers', () => {
     const text = list(FOUR).text()
     for (const word of ['OK', 'Warning', 'Problem', 'Unknown']) expect(text).toContain(word)
+  })
+
+  it('draws a to-do check as an open circle that screen readers call "To do"', () => {
+    const group = {
+      id: 'config',
+      title: 'Settings',
+      checks: [{ id: 'config.deployment', title: 'Location', status: 'todo', detail: 'This place has no time zone.' }],
+    }
+    const wrapper = list(group)
+    expect(iconOf(wrapper, 'Location')).toBe(mdiCircleOutline)
+    expect(wrapper.text()).toContain('To do')
   })
 
   it("offers an admin the restart fix as a button named by the API, and emits its unit", async () => {

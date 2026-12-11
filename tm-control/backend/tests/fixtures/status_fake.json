@@ -175,8 +175,13 @@
                 {
                     "id": "config.deployment",
                     "title": "Location",
-                    "status": "ok",
-                    "detail": "No location is set."
+                    "status": "todo",
+                    "detail": "This place has no latitude and longitude. Add the place where the unit is and deploy there, or correct this place's location.",
+                    "fix": {
+                        "kind": "link",
+                        "text": "Open the Location page",
+                        "href": "/location"
+                    }
                 },
                 {
                     "id": "config.thingsboard",

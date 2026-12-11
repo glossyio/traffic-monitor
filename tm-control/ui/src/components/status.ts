@@ -1,6 +1,6 @@
-// How the four check statuses look, and the one sentence that sums up a status report. Shape carries the status as
-// well as color (a tick, a triangle, a cross, a question mark), so it reads in sunlight and for color-blind people.
-import { mdiAlert, mdiCheckCircle, mdiCloseCircle, mdiHelpCircle } from '@mdi/js'
+// How the five check statuses look, and the one sentence that sums up a status report. Shape carries the status as
+// well as color (a tick, an open circle, a triangle, a cross, a question mark), so it reads in sunlight and for color-blind people.
+import { mdiAlert, mdiCheckCircle, mdiCircleOutline, mdiCloseCircle, mdiHelpCircle } from '@mdi/js'
 import type { components } from '../api/schema'
 
 export type CheckStatus = components['schemas']['Check']['status']
@@ -13,6 +13,7 @@ export interface StatusMark {
 
 export const MARKS: Record<CheckStatus, StatusMark> = {
   ok: { icon: mdiCheckCircle, color: 'success', label: 'OK' },
+  todo: { icon: mdiCircleOutline, color: 'secondary', label: 'To do' },
   warn: { icon: mdiAlert, color: 'warning', label: 'Warning' },
   error: { icon: mdiCloseCircle, color: 'error', label: 'Problem' },
   unknown: { icon: mdiHelpCircle, color: 'secondary', label: 'Unknown' },

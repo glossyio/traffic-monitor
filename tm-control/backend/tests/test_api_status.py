@@ -10,6 +10,7 @@ from tm_control.core.checks import Group
 from tm_control.modules import MODULES
 from tm_control.modules.location import reconcile
 from tm_control.modules.location.places import Places
+from tm_control.modules.status.steps import STEPS, page_for
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 ORIGIN = {"Origin": "http://tm-test.local"}
@@ -20,7 +21,12 @@ VIEWER = ("viewer", "viewer pass 1")
 def fake_groups():
     """The fake fixture's groups as the API serializes them (unset fields as null)."""
     groups = json.loads((FIXTURES / "status_fake.json").read_text())["groups"]
-    return [Group.model_validate(group).model_dump() for group in groups]
+    result = [Group.model_validate(group).model_dump() for group in groups]
+    for group in result:
+        for check in group["checks"]:
+            page = page_for(check["id"])
+            check["page"] = page.model_dump() if page else None
+    return result
 
 
 def audit_actions(settings):
@@ -53,30 +59,43 @@ def test_status_report_for_a_viewer_and_an_admin(claimed_client, login):
         assert body["groups"] == fake_groups()
         assert [g["id"] for g in body["groups"]] == ["services", "apps", "config", "hardware", "network", "device", "time", "update"]
         assert datetime.fromisoformat(body["generated_at"]).utcoffset() is not None
-        assert set(body["summary"]) == {"ok", "warn", "error", "unknown"}
+        assert list(body["summary"]) == ["ok", "todo", "warn", "error", "unknown"]
         assert sum(body["summary"].values()) == sum(len(g["checks"]) for g in body["groups"])
+
+
+def test_the_report_lists_the_steps_and_gives_every_check_a_page_key(claimed_client, login):
+    Users(claimed_client.app.state.state).create(*VIEWER, "viewer")
+    for account in (VIEWER, ADMIN):
+        login(claimed_client, *account)
+        body = claimed_client.get("/api/v1/status").json()
+        assert body["steps"] == [step.model_dump() for step in STEPS]
+        checks = [c for g in body["groups"] for c in g["checks"]]
+        assert checks and all("page" in c for c in checks)
+        by_id = {c["id"]: c for c in checks}
+        assert by_id["config.cameras"]["page"] == {"text": "Cameras", "href": "/cameras", "external": False}
+        assert by_id["services.frigate.service"]["page"] is None
 
 
 def test_the_fake_report_shows_every_status_and_fix_kind(claimed_client, login):
     login(claimed_client, *ADMIN)
     checks = [c for g in claimed_client.get("/api/v1/status").json()["groups"] for c in g["checks"]]
-    assert {c["status"] for c in checks} == {"ok", "warn", "error", "unknown"}
+    assert {c["status"] for c in checks} == {"ok", "todo", "warn", "error", "unknown"}
     fixes = [c["fix"] for c in checks if c["fix"]]
     assert {f["kind"] for f in fixes} == {"restart", "rescan", "link", "hint"}
     assert all(f["unit"] for f in fixes if f["kind"] == "restart")
-    assert {f["href"] for f in fixes if f["kind"] == "link"} == {"/device", "/time", "/cameras"}
+    assert {f["href"] for f in fixes if f["kind"] == "link"} == {"/device", "/time", "/cameras", "/location"}
 
 
 def test_the_fake_report_has_the_real_groups_and_fixes():
     from tm_control.modules.apps.checks import DIAGNOSTICS
-    from tm_control.modules.apps.contracts import CAMERAS_LINK
+    from tm_control.modules.apps.contracts import CAMERAS_LINK, LOCATION_LINK
     from tm_control.modules.hardware.checks import RESCAN
     from tm_control.modules.time.checks import SET_IT
 
     groups = fake_groups()
     assert [(g["id"], g["title"]) for g in groups] == [(g.id, g.title) for m in MODULES for g in m.check_groups]
     fixes = [c["fix"] for g in groups for c in g["checks"] if c["fix"] and c["fix"]["kind"] in ("rescan", "link")]
-    real = (CAMERAS_LINK, DIAGNOSTICS, RESCAN, SET_IT)
+    real = (CAMERAS_LINK, DIAGNOSTICS, LOCATION_LINK, RESCAN, SET_IT)
     assert {tuple(f.items()) for f in fixes} == {tuple(f.model_dump().items()) for f in real}
     for group in groups:
         assert all(c["id"].startswith(f"{group['id']}.") for c in group["checks"])
@@ -163,7 +182,7 @@ def test_openapi_declares_the_report_model(client):
         schema = document["paths"][path][method]["responses"]["200"]["content"]["application/json"]["schema"]
         assert schema == {"$ref": "#/components/schemas/Report"}
     report = document["components"]["schemas"]["Report"]
-    assert set(report["properties"]) == {"generated_at", "summary", "groups"}
+    assert set(report["properties"]) == {"generated_at", "summary", "groups", "steps"}
 
 
 def test_device_client_serves_the_modules_groups(device_client, login, monkeypatch):
@@ -181,7 +200,7 @@ def test_device_client_serves_the_modules_groups(device_client, login, monkeypat
     assert [g["id"] for g in body["groups"]] == groups
     assert "services" in groups
     assert datetime.fromisoformat(body["generated_at"]).utcoffset() is not None
-    assert set(body["summary"]) == {"ok", "warn", "error", "unknown"}
+    assert set(body["summary"]) == {"ok", "todo", "warn", "error", "unknown"}
     assert sum(body["summary"].values()) == sum(len(g["checks"]) for g in body["groups"])
     login(device_client, *ADMIN)
     assert device_client.post("/api/v1/status/rescan", json={}, headers=ORIGIN).status_code == 200

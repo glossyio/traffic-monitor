@@ -4349,6 +4349,7 @@
             "type": "string",
             "enum": [
               "ok",
+              "todo",
               "warn",
               "error",
               "unknown"
@@ -4363,6 +4364,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/Fix"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "page": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Page"
               },
               {
                 "type": "null"
@@ -7405,6 +7416,30 @@
         ],
         "title": "PackageIn"
       },
+      "Page": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "href": {
+            "type": "string",
+            "title": "Href"
+          },
+          "external": {
+            "type": "boolean",
+            "title": "External",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "href"
+        ],
+        "title": "Page",
+        "description": "The page that controls a check, which the UI links to for an administrator."
+      },
       "PasswordChange": {
         "properties": {
           "current_password": {
@@ -8697,6 +8732,7 @@
             "propertyNames": {
               "enum": [
                 "ok",
+                "todo",
                 "warn",
                 "error",
                 "unknown"
@@ -8711,6 +8747,14 @@
             },
             "type": "array",
             "title": "Groups"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/Step"
+            },
+            "type": "array",
+            "title": "Steps",
+            "default": []
           }
         },
         "type": "object",
@@ -10269,6 +10313,30 @@
           "reason"
         ],
         "title": "Started"
+      },
+      "Step": {
+        "properties": {
+          "check": {
+            "type": "string",
+            "title": "Check"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "optional": {
+            "type": "boolean",
+            "title": "Optional",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "check",
+          "title"
+        ],
+        "title": "Step",
+        "description": "One setup step: the check that says whether it is done, and its name for a page that lacks the check."
       },
       "Street": {
         "properties": {

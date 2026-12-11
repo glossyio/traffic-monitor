@@ -85,19 +85,19 @@ export type Check = components['schemas']['Check']
 type Fix = components['schemas']['Fix']
 
 export function report(groups: Group[], generatedAt = '2026-10-28T14:32:00-07:00') {
-  const summary = { ok: 0, warn: 0, error: 0, unknown: 0 }
+  const summary = { ok: 0, todo: 0, warn: 0, error: 0, unknown: 0 }
   for (const check of groups.flatMap((group) => group.checks)) summary[check.status] += 1
-  return { generated_at: generatedAt, summary, groups }
+  return { generated_at: generatedAt, summary, groups, steps: [] }
 }
 
 // A group of n checks with each status, for the verdict
-export function counts(ok: number, warn: number, error: number, unknown: number): Group {
+export function counts(ok: number, warn: number, error: number, unknown: number, todo = 0): Group {
   const make = (status: Check['status'], n: number): Check[] =>
     Array.from({ length: n }, (_, i) => ({ id: `${status}${i}`, title: `${status} ${i}`, status, detail: '' }))
   return {
     id: 'services',
     title: 'Services',
-    checks: [...make('ok', ok), ...make('warn', warn), ...make('error', error), ...make('unknown', unknown)],
+    checks: [...make('ok', ok), ...make('todo', todo), ...make('warn', warn), ...make('error', error), ...make('unknown', unknown)],
   }
 }
 

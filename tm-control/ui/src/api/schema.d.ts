@@ -2148,10 +2148,11 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "ok" | "warn" | "error" | "unknown";
+            status: "ok" | "todo" | "warn" | "error" | "unknown";
             /** Detail */
             detail: string;
             fix?: components["schemas"]["Fix"] | null;
+            page?: components["schemas"]["Page"] | null;
         };
         /** CheckRequest */
         CheckRequest: {
@@ -3098,6 +3099,21 @@ export interface components {
              */
             looked: true;
         };
+        /**
+         * Page
+         * @description The page that controls a check, which the UI links to for an administrator.
+         */
+        Page: {
+            /** Text */
+            text: string;
+            /** Href */
+            href: string;
+            /**
+             * External
+             * @default false
+             */
+            external: boolean;
+        };
         /** PasswordChange */
         PasswordChange: {
             /** Current Password */
@@ -3474,6 +3490,11 @@ export interface components {
             };
             /** Groups */
             groups: components["schemas"]["Group"][];
+            /**
+             * Steps
+             * @default []
+             */
+            steps: components["schemas"]["Step"][];
         };
         /** RestartQueued */
         RestartQueued: {
@@ -3885,6 +3906,21 @@ export interface components {
             status: "starting" | "failed";
             /** Reason */
             reason: string | null;
+        };
+        /**
+         * Step
+         * @description One setup step: the check that says whether it is done, and its name for a page that lacks the check.
+         */
+        Step: {
+            /** Check */
+            check: string;
+            /** Title */
+            title: string;
+            /**
+             * Optional
+             * @default false
+             */
+            optional: boolean;
         };
         /** Street */
         Street: {

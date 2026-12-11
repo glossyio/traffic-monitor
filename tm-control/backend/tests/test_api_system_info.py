@@ -1159,3 +1159,12 @@ def test_diagnostics_still_run_when_config_yml_cannot_be_read(device_client, log
     login(device_client, *ADMIN)
     r = diagnostics(device_client)
     assert r.status_code == 200 and "mode OL set" in r.text
+
+
+def test_diagnostics_print_a_to_do_row_and_count_it(claimed_client, login):
+    login(claimed_client, *ADMIN)
+    text = diagnostics(claimed_client).text
+    status = text.split("== Status ==")[1].split("== Services ==")[0]
+    assert "  [todo] Location (config.deployment): " in status
+    summary = next(line for line in status.splitlines() if line.startswith("Summary: "))
+    assert re.fullmatch(r"Summary: \d+ ok, 1 todo, \d+ warn, \d+ error, \d+ unknown", summary)
