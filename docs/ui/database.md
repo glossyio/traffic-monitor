@@ -13,7 +13,7 @@ Open `http://<device>/dashboard/database`, or **Database** in the dashboard's si
 
 ## Download the database
 
-Downloads the whole database as a compressed archive named `<hostname>_<time>_tmdb.tar.gz`. The page shows the database's size in megabytes. The device first makes a consistent copy of the database, so a large one can take a minute or two before the download starts. The copy needs free space about the size of the database; if there isn't enough, the page says so. A 3 GB file can then take about 5 minutes to compress and several more to download. Cancel also works while the copy is being made: the download stops once the copy is done, and no archive is sent. If a download fails, you see the reason instead of a broken file.
+Downloads the whole database as a compressed archive named `<device-id>_<time>_tmdb.tar.gz`. `<device-id>` is the [device ID](../data-and-payloads/data-overview.md#the-device-id), which the data in the file carries too. The device's hostname is not in the name. The page shows the database's size in megabytes. The device first makes a consistent copy of the database, so a large one can take a minute or two before the download starts. The copy needs free space about the size of the database; if there isn't enough, the page says so. A 3 GB file can then take about 5 minutes to compress and several more to download. Cancel also works while the copy is being made: the download stops once the copy is done, and no archive is sent. If a download fails, you see the reason instead of a broken file.
 
 On a phone joined to the unit's hotspot, see [Phones](../use/wifi-hotspot.md#phones) for how downloads save on Android and on an iPhone.
 
@@ -23,7 +23,7 @@ Unpack the archive with `tar -xvzf` on Linux or Mac, or with [7-Zip](https://www
 
 ## Download JSON
 
-Exports part of the data as JSON files in a compressed archive named `<hostname>_<time>_json.tar.gz`. Choose what to export and a start and end time, in your browser's time zone; they default to the last 7 days:
+Exports part of the data as JSON files in a compressed archive named `<device-id>_<time>_json.tar.gz`. Choose what to export and a start and end time, in your browser's time zone; they default to the last 7 days:
 
 | Choice | Contents |
 |---|---|
