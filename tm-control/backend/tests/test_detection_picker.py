@@ -168,6 +168,24 @@ def test_a_models_own_list_leaves_out_unknown_too(tmp_path):
     assert recognised(None, running, [default_model()], installer) == (["person", "car"], "labels_file")
 
 
+def test_recognised_lists_an_object_once():
+    models = [plus_model()]
+    labelmap = {str(index): "unknown" for index in range(91)} | {
+        "0": "person", "1": "bicycle", "2": "car", "5": "car", "7": "car", "16": "dog"}
+    frigate = answer({"coral": {"model": {"path": f"{CACHE}/{PLUS_ID}", "labelmap": labelmap}}})
+    running = running_model(frigate, NO_FILE, INSTALLER, models)
+    assert recognised(frigate, running, models, INSTALLER) == (["person", "bicycle", "car", "dog"], "frigate")
+
+
+def test_the_installers_labels_follow_its_renamed_labels(tmp_path):
+    labels_file = tmp_path / "labels.txt"
+    labels_file.write_text("person\nbicycle\ncar\nmotorcycle\nairplane\nbus\ntrain\ntruck\nboat\n")
+    section = INSTALLER.section | {"labelmap": {"5": "car", "7": "car", "99": "zebra", "x": "cat"}}
+    installer = InstallerDefault(section, INSTALLER_FILE, labels_file)
+    assert of_model(default_model(), installer) == ["person", "bicycle", "car", "motorcycle", "airplane", "train",
+                                                    "boat"]
+
+
 def test_tracked_is_the_ordered_union_of_global_and_camera_lists():
     frigate = {
         "objects": {"track": ["person", "car"]},
@@ -272,14 +290,39 @@ def test_model_section_for_a_local_pair_translates_the_sidecar():
     assert set(model_section(local_model(inputDataType="int"))) <= allowed
 
 
-def test_default_section_is_the_installers_for_edgetpu_and_nothing_otherwise():
-    installer = InstallerDefault(section=INSTALLER_SECTION | {"extra": 1}, file=INSTALLER_FILE, labels_file=None)
-    section = default_section("edgetpu", installer)
-    assert section == INSTALLER_SECTION | {"extra": 1}
-    assert list(section) == ["model_type", "width", "height", "path", "labelmap_path", "extra"]  # the template's order
-    for detector in ("cpu", "hailo8l", "onnx"):
-        assert default_section(detector, installer) is None
-    assert default_section("edgetpu", None) is None
+OTHERS = {  # sorted, as a device's manifest JSON has them
+    "cpu": {"labelmap": {"5": "car"}},
+    "hailo8l": {"height": 320, "input_dtype": "int", "input_pixel_format": "rgb", "input_tensor": "nhwc",
+                "labelmap_path": "/labelmap/coco-80.txt", "model_type": "yolo-generic", "width": 320},
+}
+
+
+def test_default_section_is_the_installers_for_the_devices_detector():
+    section = INSTALLER_SECTION | {"labelmap": {"7": "car", "5": "car"}, "extra": 1}
+    installer = InstallerDefault(section=section, file=INSTALLER_FILE, labels_file=None)
+    coral = default_section("edgetpu", installer, OTHERS)
+    assert list(coral) == ["model_type", "width", "height", "path", "labelmap_path", "labelmap", "extra"]
+    assert coral["labelmap"] == {5: "car", 7: "car"} and list(coral["labelmap"]) == [5, 7]
+    hailo = default_section("hailo8l", installer, OTHERS)
+    assert list(hailo) == ["model_type", "width", "height", "input_tensor", "input_pixel_format", "input_dtype",
+                           "labelmap_path"]
+    assert hailo == OTHERS["hailo8l"]
+    assert default_section("cpu", None, OTHERS) == {"labelmap": {5: "car"}}
+
+
+def test_default_section_is_nothing_when_the_manifest_has_none_for_the_detector():
+    installer = InstallerDefault(section=INSTALLER_SECTION, file=INSTALLER_FILE, labels_file=None)
+    for others in (None, {}, {"cpu": {}}, {"cpu": "x"}, {"hailo8l": OTHERS["hailo8l"]}):
+        assert default_section("cpu", installer, others) is None
+    assert default_section("onnx", installer, OTHERS) is None
+    assert default_section("edgetpu", None, OTHERS) is None  # a Coral never gets another detector's section
+    assert default_section("edgetpu", installer) == INSTALLER_SECTION  # an older manifest: as before
+
+
+def test_default_section_leaves_out_a_label_key_that_is_not_a_whole_number():
+    others = {"cpu": {"labelmap": {"5": "car", "x": "car", "7": 3}, "width": 320}}
+    assert default_section("cpu", None, others) == {"width": 320, "labelmap": {5: "car"}}
+    assert default_section("cpu", None, {"cpu": {"labelmap": {"x": "car"}}}) is None  # nothing left to write
 
 
 def test_replace_model_section_keeps_comments_and_the_rest():

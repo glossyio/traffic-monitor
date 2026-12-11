@@ -626,16 +626,18 @@ def _use_default(request: Request, background: BackgroundTasks, admin: User) -> 
     if detector is None:
         raise ApiError(409, "detector_unknown", DEFAULT_UNKNOWN)
     installer = installer_default(manifest, codedir)
-    section = picker.default_section(detector, installer)
-    if section is not None and not _installer_file_there(model_cache_dir(settings, manifest), installer.file):
+    section = picker.default_section(detector, installer, manifest.frigate.default_models)
+    coral = detector == "edgetpu" and section is not None  # only the Coral's section names a file of the installer's
+    if coral and not _installer_file_there(model_cache_dir(settings, manifest), installer.file):
         raise ApiError(409, "installer_missing", INSTALLER_MISSING)  # Frigate would restart into a missing model
-    return _use(request, background, admin, section, installer.file if section is not None else "", DEFAULT)
+    return _use(request, background, admin, section, installer.file if coral else "", DEFAULT)
 
 
 @router.post("/default/use", status_code=202, response_model=UseQueued)
 def use_default(request: Request, background: BackgroundTasks, admin: User = Depends(require_admin)):
-    """Put back what the installer gives this device: its Coral model for an edgetpu detector, and otherwise no
-    `model:` section, so Frigate runs its own default. Declared before /{name}/use, so `default` names no model."""
+    """Put back what the installer gives this device's detector: its Coral model for an edgetpu detector, its settings
+    for Frigate's own model on a Hailo or with no accelerator, and no `model:` section when the manifest has none for it
+    (an install from before those). Declared before /{name}/use, so `default` names no model."""
     with _one_change(request):
         return _use_default(request, background, admin)
 

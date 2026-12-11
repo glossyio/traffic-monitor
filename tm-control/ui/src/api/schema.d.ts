@@ -511,8 +511,9 @@ export interface paths {
         put?: never;
         /**
          * Use Default
-         * @description Put back what the installer gives this device: its Coral model for an edgetpu detector, and otherwise no
-         *     `model:` section, so Frigate runs its own default. Declared before /{name}/use, so `default` names no model.
+         * @description Put back what the installer gives this device's detector: its Coral model for an edgetpu detector, its settings
+         *     for Frigate's own model on a Hailo or with no accelerator, and no `model:` section when the manifest has none for it
+         *     (an install from before those). Declared before /{name}/use, so `default` names no model.
          */
         post: operations["use_default_api_v1_models_default_use_post"];
         delete?: never;

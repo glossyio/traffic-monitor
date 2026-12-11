@@ -13,7 +13,9 @@ UNKNOWN = "unknown"  # what Frigate pads its merged label map with (74 of a stoc
 
 
 def _objects(labels) -> list[str]:
-    return [label for label in labels if label != UNKNOWN]
+    """The objects among labels, each once, in the order first seen: Frigate's padding is dropped, and a label the
+    model has at several places (car, when a bus and a truck are renamed to it) is listed once."""
+    return list(dict.fromkeys(label for label in labels if label != UNKNOWN))
 
 
 def _labelmap(config: dict | None) -> list[str] | None:
@@ -30,9 +32,10 @@ def _labelmap(config: dict | None) -> list[str] | None:
     return None
 
 
-def _labels_file(path: Path) -> list[str] | None:
-    """A labels file's lines, one label each with blank lines dropped; None when it can't be read as a regular file
-    (a link is refused) or is over the cap."""
+def _labels_file(path: Path, renames=None) -> list[str] | None:
+    """A labels file's lines, one label each with blank lines dropped, with `renames` (a model section's labelmap)
+    applied by position: an entry whose key is a whole number inside the list and whose label is text, any other
+    ignored. None when it can't be read as a regular file (a link is refused) or is over the cap."""
     try:
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC)
     except OSError:
@@ -51,12 +54,20 @@ def _labels_file(path: Path) -> list[str] | None:
         lines = [line.strip() for line in data.decode("utf-8").splitlines()]
     except UnicodeDecodeError:
         return None
-    return _objects(line for line in lines if line) or None
+    labels = [line for line in lines if line]
+    if isinstance(renames, dict):
+        for key, label in renames.items():
+            if not isinstance(key, bool) and LABEL_KEY.fullmatch(str(key)) and isinstance(label, str):
+                if int(key) < len(labels):
+                    labels[int(key)] = label
+    return _objects(labels) or None
 
 
 def _installer_labels(installer: InstallerDefault | None) -> list[str] | None:
-    """The installer's labels file, as its model is known to recognise."""
-    return _labels_file(installer.labels_file) if installer is not None and installer.labels_file is not None else None
+    """The installer's labels file, with its section's label renames, as its model is known to recognise."""
+    if installer is None or installer.labels_file is None:
+        return None
+    return _labels_file(installer.labels_file, installer.section.get("labelmap"))
 
 
 def of_model(model: Model, installer: InstallerDefault | None) -> list[str] | None:

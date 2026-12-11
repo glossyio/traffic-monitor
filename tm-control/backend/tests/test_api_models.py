@@ -1107,29 +1107,56 @@ def test_use_default_puts_the_installers_section_back(seeded, settings, login, m
     assert fake.running_model_file(settings).read_text() == ""
 
 
-def test_use_default_on_a_device_writes_the_installers_section_or_none(
+OTHERS = {"cpu": {"labelmap": {"5": "car"}},
+          "hailo8l": {"height": 320, "input_dtype": "int", "input_pixel_format": "rgb", "input_tensor": "nhwc",
+                      "labelmap_path": "/labelmap/coco-80.txt", "model_type": "yolo-generic", "width": 320}}
+
+
+def with_installer_sections(client, others=OTHERS):
+    """Give the device's manifest the installer's sections as a manifest's JSON has them: label keys as text."""
+    manifest = client.app.state.manifest
+    coral = manifest.frigate.coral_model | {"labelmap": {"5": "car", "7": "car"}}
+    client.app.state.manifest = manifest.model_copy(
+        update={"frigate": manifest.frigate.model_copy(update={"coral_model": coral, "default_models": others})})
+
+
+def test_use_default_on_a_device_writes_the_installers_section_for_its_detector(
         device_client, login, tmp_path, systemctl, frigate_api):
     codedir = device_with_codedir(device_client, tmp_path, PLUS_CONFIG)
+    with_installer_sections(device_client)
     config = codedir / "frigate" / "config" / "config.yml"
     (config.parent / "model_cache" / INSTALLER_FILE).write_bytes(bytes(1024))
     frigate_api(None)
     login(device_client, *ADMIN)
-    r = use(device_client, "default")
-    assert r.status_code == 202, r.text
-    assert r.json() == {"name": "default", "applied": "file", "restarts": ["frigate.service"]}
-    model = yaml_of(config.read_text())["model"]
-    assert list(model) == ["model_type", "width", "height", "path", "labelmap_path"]
-    assert model["path"] == f"/config/model_cache/{INSTALLER_FILE}"
-    config.write_text("detectors:\n  cpu:\n    type: cpu\nmodel:\n  path: /config/model_cache/mine.tflite\n")
-    for backup in backups_of(config):  # a backup's name has the second it was made in
-        (config.parent / backup).unlink()
-    assert use(device_client, "default").status_code == 202
-    assert yaml_of(config.read_text()) == {"detectors": {"cpu": {"type": "cpu"}}}
-    assert systemctl.restarts() == [FRIGATE_RESTART, FRIGATE_RESTART]
+
+    def use_default_on(text):
+        if text is not None:
+            config.write_text(text)
+            for backup in backups_of(config):  # a backup's name has the second it was made in
+                (config.parent / backup).unlink()
+        r = use(device_client, "default")
+        assert r.status_code == 202, r.text
+        assert r.json() == {"name": "default", "applied": "file", "restarts": ["frigate.service"]}
+        return yaml_of(config.read_text())
+
+    model = use_default_on(None)["model"]
+    assert list(model) == ["model_type", "width", "height", "path", "labelmap_path", "labelmap"]
+    assert model["path"] == f"/config/model_cache/{INSTALLER_FILE}" and model["labelmap"] == {5: "car", 7: "car"}
+    # no accelerator: the installer's one rename, where the section used to be removed
+    cpu = "detectors:\n  cpu:\n    type: cpu\nmodel:\n  path: /config/model_cache/mine.tflite\n"
+    assert use_default_on(cpu) == {"detectors": {"cpu": {"type": "cpu"}}, "model": {"labelmap": {5: "car"}}}
+    # a Hailo: Frigate's documented settings in the installer's order, with no path
+    hailo = use_default_on("detectors:\n  h:\n    type: hailo8l\nmodel:\n  path: /config/model_cache/mine.hef\n")
+    assert list(hailo["model"]) == ["model_type", "width", "height", "input_tensor", "input_pixel_format",
+                                    "input_dtype", "labelmap_path"]
+    # a manifest from before these sections: no section at all, as before
+    with_installer_sections(device_client, others={})
+    assert use_default_on(cpu) == {"detectors": {"cpu": {"type": "cpu"}}}
+    assert systemctl.restarts() == [FRIGATE_RESTART] * 4
     config.unlink()  # neither Frigate nor the file says what detects
     r = use(device_client, "default")
     assert (r.status_code, r.json()["error"]["code"]) == (409, "detector_unknown")
-    assert len(systemctl.restarts()) == 2
+    assert len(systemctl.restarts()) == 4
 
 
 @pytest.mark.parametrize("state", ["activating", "deactivating"])
@@ -1196,9 +1223,11 @@ def test_the_installers_default_needs_its_file(device_client, login, tmp_path, s
 
 def test_frigates_own_default_needs_no_file(device_client, login, tmp_path, systemctl, frigate_api):
     codedir = device_with_codedir(device_client, tmp_path, "detectors:\n  cpu:\n    type: cpu\n")
+    with_installer_sections(device_client)
     frigate_api(None)
     login(device_client, *ADMIN)
-    assert use(device_client, "default").status_code == 202  # no section to apply, so no file is needed
+    assert use(device_client, "default").status_code == 202  # its section names no file, so none is needed
+    assert yaml_of((codedir / "frigate" / "config" / "config.yml").read_text())["model"] == {"labelmap": {5: "car"}}
 
 
 def test_the_installers_default_needs_its_file_in_fake_mode(seeded, settings, login):
