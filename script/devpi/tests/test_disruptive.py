@@ -446,7 +446,8 @@ def wait_for_job(address, cookie, job_id, timeout):
 
 
 def secret_state(address, cookie, name):
-    """GET /secrets' (set, ends_with) for one entered secret, or the HTTP status when it can't be read."""
+    """GET /secrets' (set, the ending if the answer still carries one: no version from 0.8.0 does) for one entered
+    secret, or the HTTP status when it can't be read."""
     answer = request_from_this_machine(address, f"{API}/secrets", cookie=cookie)
     found = answer.json() if answer.status == 200 else None
     listed = found.get("secrets") if isinstance(found, dict) else None
@@ -457,7 +458,7 @@ def secret_state(address, cookie, name):
 
 
 def token_state(address, cookie):
-    """GET /secrets' (set, ends_with) for the ThingsBoard token, or the HTTP status when it can't be read."""
+    """secret_state for the ThingsBoard token."""
     return secret_state(address, cookie, TOKEN)
 
 
@@ -550,7 +551,7 @@ def test_set_and_remove_the_frigate_plus_key_from_the_control_app(host, address,
         states = entered_secret_states(host, codedir, [KEY], {KEY: KEY_PLACEHOLDER})
         assert (states[f"secret {KEY}"], states[line]) == ("equal", "equal"), (
             f"after Save, (the file against the placeholder, the env line against the file): {states}")
-        assert secret_state(address, cookie, KEY) == (True, KEY_PLACEHOLDER[-4:]), f"GET {API}/secrets after Save"
+        assert secret_state(address, cookie, KEY) == (True, None), f"GET {API}/secrets after Save"
         set_secret(host, address, cookie, KEY, "", restarts, untouched)
         removed = True
         states = entered_secret_states(host, codedir, [KEY], {KEY: ""})
