@@ -45,11 +45,13 @@ A Frigate+ model has `school_bus` and `garbage_truck` of its own. To count them,
 
 ### A device installed before v0.8.0 { #installed-before-080 }
 
-An update doesn't change Frigate's config file. Until you add the lines below:
+An update doesn't change Frigate's config file. The lines below are for a device that still runs the model it was installed with: on the [Detection page](../use/detection.md#the-detection-page), **Model in use** shows **The installer's model** or **Frigate's built-in model**. Until you add them:
 
 * A device with a Coral doesn't count trucks at all.
 * A device with a Hailo reads its model with the wrong label list: a dog is seen as a `cat`, which isn't tracked.
 * A device with no accelerator counts a bus as `bus`.
+
+A device that runs a Frigate+ model or a model of your own needs no change. Don't add the lines there: `labelmap` renames labels by their number, so it would rename two of that model's own labels.
 
 Open Frigate's configuration editor, make the change for your device, and choose **Save & Restart**.
 
@@ -101,7 +103,7 @@ Frigate's [masks](https://docs.frigate.video/configuration/masks) page has the d
 
 The Pi camera is set up to produce two streams. Frigate uses `picam_h265_detect` at 1536×864 by default, which gives the best balance of detail and load. A second stream, `picam_h265_detect_hr`, runs at 2304×1296 for cases where objects are small in the frame. Both read the camera's whole sensor; the smaller stream is the same view scaled down.
 
-To switch, change two things in the configuration editor under `cameras: picam_h265:`: the input `path` to `rtsp://{FRIGATE_GO2RTC_RTSP_USER}:{FRIGATE_GO2RTC_RTSP_PASSWORD}@host.containers.internal:8554/picam_h265_detect_hr`, and `detect: width: 2304` with `height: 1296`. Frigate fills in the `{…}` values from `frigate.env`. The [zones](../setup-guide.md#3-adjust-the-zones) are fractions of the picture, as Frigate's zone editor writes them, so they still fit. The higher resolution costs CPU and may lower the frame rate on a busy road.
+To switch, change two things in the configuration editor under `cameras: picam_h265:`: the input `path` to `rtsp://{FRIGATE_GO2RTC_RTSP_USER}:{FRIGATE_GO2RTC_RTSP_PASSWORD}@host.containers.internal:8554/picam_h265_detect_hr`, and `detect: width: 2304` with `height: 1296`. Frigate fills in the `{…}` values from `frigate.env`. The [zones](../setup-guide.md#3-adjust-the-zones) still fit: the installer's, and any you draw in Frigate's zone editor, are fractions of the picture. The higher resolution costs CPU and may lower the frame rate on a busy road.
 
 ## Speed without a radar
 
@@ -189,7 +191,7 @@ The key is then needed only to submit snapshots, which takes internet as well.
 
 You can also run a model that doesn't come from Frigate+. On the [Detection page](../use/detection.md#upload-a-model), upload the model's file with its `.json`, or upload the file alone and fill in what Frigate needs to know about it; the page writes the `.json`. Choose **Use**, and the page writes the model's `model:` section for you: its path, input size, input layout, model type, and label map.
 
-To do it by hand instead, copy the model's file into `/opt/traffic-monitor/frigate/config/model_cache/` over SSH, and set `path: /config/model_cache/<file>` in the `model:` section. Unlike a `plus://` model, it also needs the keys that describe it: `width`, `height`, `input_tensor`, `input_pixel_format`, `input_dtype`, `model_type`, and `labelmap_path`. Frigate's [reference config](https://docs.frigate.video/configuration/advanced/reference) lists their values. The model must suit the device's detector, as a Frigate+ model must.
+To do it by hand instead, copy the model's file into `/opt/traffic-monitor/frigate/config/model_cache/` over SSH, and set `path: /config/model_cache/<file>` in the `model:` section. Unlike a `plus://` model, it also needs the keys that describe it: `width`, `height`, `input_tensor`, `input_pixel_format`, `input_dtype`, `model_type`, and `labelmap_path`. Frigate's [reference config](https://docs.frigate.video/configuration/advanced/reference) lists their values. Remove the `labelmap` lines the installer wrote: they rename labels by their number, for the model the device was installed with (see [Trucks and buses](#trucks-and-buses)). The model must suit the device's detector, as a Frigate+ model must.
 
 ### What the installer keeps
 
