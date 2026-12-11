@@ -114,6 +114,13 @@ A device that was already uploading to ThingsBoard keeps uploading after an upda
 
 The device doesn't upload its settings files, and the legacy dashboard has no Backup & Restore section. To keep a copy of your settings, see [Back up the device](../use/backup.md).
 
+## Frigate's settings after an update
+
+An update doesn't change Frigate's config file. A device installed before v0.8.0 keeps the labels and zones it was installed with until you change them in Frigate:
+
+* To count trucks and buses as cars, add the lines in [A device installed before v0.8.0](../configuration/frigate-config.md#installed-before-080).
+* Its zones were drawn for a larger picture and reach outside it. Draw them again; see the note under [3. Adjust the zones](../setup-guide.md#3-adjust-the-zones).
+
 ## What an update changes
 
 An update replaces the container images, service units, Node-RED flows, and the reverse proxy configuration. It keeps your settings files, the database, Frigate's recordings, and the device's accounts. With `-f`, it also replaces the settings files with fresh copies from the templates and keeps each old file beside the new one with a timestamp. The fresh `config.yml` has the upload off, which turns off every [sharing](../use/sharing.md#what-the-installers-f-does-to-sharing) choice. [What `-f` replaces](../reference/tmsetup.md#what-f-replaces) lists the files.

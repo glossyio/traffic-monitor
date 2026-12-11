@@ -22,12 +22,33 @@ tmsetup_frigate_coral_model_release: v1.5
 tmsetup_frigate_coral_model_sha256: 'f634f60259101556825fd69662f96282e74364b507f83e6382cc34d5d0e6170e'
 tmsetup_frigate_coral_labels_sha256: '94758f79386e9122776f8fdca3583184d0ad7c94c7c87f661ae513fec45dd8d6'
 # The model section Frigate's config gets on a device with a Coral; tm-control puts it back from the manifest.
+# labelmap renames two of the model's labels, so a bus (5) and a truck (7) count as a car on every device, as a
+# Frigate+ model counts them.
 tmsetup_frigate_coral_model:
   model_type: yolo-generic
   width: 512
   height: 512
   path: '/config/model_cache/{{ tmsetup_frigate_coral_model_file }}'
   labelmap_path: /config/labels-coco17.txt
+  labelmap:
+    5: car
+    7: car
+# The model section on a device with a Hailo and no Coral: the settings Frigate documents for the model its Hailo
+# detector downloads by default. No path, so Frigate picks the file for the board it finds. Frigate's list of 80
+# labels already calls a bus and a truck a car.
+tmsetup_frigate_hailo_model:
+  model_type: yolo-generic
+  width: 320
+  height: 320
+  input_tensor: nhwc
+  input_pixel_format: rgb
+  input_dtype: int
+  labelmap_path: /labelmap/coco-80.txt
+# The model section on a device with no accelerator: Frigate's own CPU model and label list, with a bus (5) called
+# a car. That list already calls a truck a car.
+tmsetup_frigate_cpu_model:
+  labelmap:
+    5: car
 tmsetup_node_red_tm_version: '5.0.10'
 tmsetup_hailo_version: '4.21.0'
 tmsetup_nginx_version: '1.31.0'

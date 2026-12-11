@@ -30,6 +30,8 @@ class Homepage(BaseModel):
 
 class FrigateInfo(BaseModel):
     coral_model: dict | None = None  # the model section the installer gives Frigate on a device with a Coral
+    # the model section the installer gives a device without a Coral, by Frigate detector type
+    default_models: dict[str, dict] = {}
 
 
 @dataclass(frozen=True)

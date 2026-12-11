@@ -31,7 +31,7 @@ The message is published each time an object is counted, when a sensor is picked
 
 | Key | Meaning |
 |---|---|
-| `car`, `person`, `bicycle`, `motorcycle`, `bus`, `dog`, ... | One key per object type that has been counted today, named as Frigate labels it |
+| `car`, `person`, `bicycle`, `motorcycle`, `dog`, ... | One key per object type that has been counted today, named as Frigate labels it |
 | `bicycle_adj` | `bicycle` plus `motorcycle`. Present once a bicycle has been counted. |
 | `person_adj` | `person` minus `bicycle` minus `motorcycle`: a pedestrian count, because every cyclist is also detected as a person. Scooter riders count as people. It can be negative, when more bicycles and motorcycles than people have been counted. Present once a person has been counted. |
 | `event_latest` | The object type of the most recent counted event, such as `car`. It keeps its value when the day starts. |

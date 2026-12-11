@@ -21,12 +21,72 @@ Go to **Settings > Debug** to watch detections live with their scores, and the m
 
 ## Object filters
 
-Frigate tracks `bicycle`, `person`, `car`, `bus`, `motorcycle`, and `dog` by default. Each object type has two scores in the `objects: filters:` section of the config:
+Frigate tracks `bicycle`, `person`, `car`, `motorcycle`, and `dog` by default. Each object type has two scores in the `objects: filters:` section of the config:
 
 * `min_score` is the score needed to start tracking an object.
 * `threshold` is the average score an object needs, over the time it's tracked, to count as a real detection.
 
 The defaults set `bicycle` low, so most kinds of bike are detected, and `motorcycle` high, so a large e-bike isn't called a motorcycle. If you see false positives for a type, raise its `threshold`; if you miss objects, lower it. Frigate's [object filters](https://docs.frigate.video/configuration/object_filters/#object-scores) page describes these and the size and shape filters.
+
+## Trucks and buses
+
+A truck and a bus are counted as a `car` on every device, as a Frigate+ model counts them. A small model often calls one vehicle both a car and a truck, and Frigate would then count it twice. So the car counts and the car speed statistics include trucks and buses.
+
+The installer does this with `labelmap` lines in the `model:` section of Frigate's config, which give a label of the model another name. On a device with a Coral, the model's labels 5 (`bus`) and 7 (`truck`) become `car`:
+
+```yaml
+model:
+  labelmap:
+    5: car
+    7: car
+```
+
+A Frigate+ model has `school_bus` and `garbage_truck` of its own. To count them, add them to `objects: track:`.
+
+### A device installed before v0.8.0 { #installed-before-080 }
+
+An update doesn't change Frigate's config file. The lines below are for a device that still runs the model it was installed with: on the [Detection page](../use/detection.md#the-detection-page), **Model in use** shows **The installer's model** or **Frigate's built-in model**. Until you add them:
+
+* A device with a Coral doesn't count trucks at all.
+* A device with a Hailo reads its model with the wrong label list: a dog is seen as a `cat`, which isn't tracked.
+* A device with no accelerator counts a bus as `bus`.
+
+A device that runs a Frigate+ model or a model of your own needs no change. Don't add the lines there: `labelmap` renames labels by their number, so it would rename two of that model's own labels.
+
+Open Frigate's configuration editor, make the change for your device, and choose **Save & Restart**.
+
+On a device with a Coral, add the two `labelmap` lines under the existing `model:` section, after its other lines:
+
+```yaml
+model:
+  # ...the lines already there...
+  labelmap:
+    5: car
+    7: car
+```
+
+On a device with a Hailo, add this whole section:
+
+```yaml
+model:
+  model_type: yolo-generic
+  width: 320
+  height: 320
+  input_tensor: nhwc
+  input_pixel_format: rgb
+  input_dtype: int
+  labelmap_path: /labelmap/coco-80.txt
+```
+
+On a device with no accelerator, add:
+
+```yaml
+model:
+  labelmap:
+    5: car
+```
+
+On each of the three, then remove `- bus` from the list under `objects: track:`. Otherwise the Detection page shows `bus` amber, as tracked but not recognised, and Frigate logs a warning about it.
 
 ## Masks
 
@@ -43,9 +103,9 @@ Frigate's [masks](https://docs.frigate.video/configuration/masks) page has the d
 
 ## Higher-resolution stream
 
-The Pi camera is set up to produce two streams. Frigate uses `picam_h265_detect` at 1536×864 by default, which gives the best balance of detail and load. A second stream, `picam_h265_detect_hr`, runs at 2304×1296 for cases where objects are small in the frame.
+The Pi camera is set up to produce two streams. Frigate uses `picam_h265_detect` at 1536×864 by default, which gives the best balance of detail and load. A second stream, `picam_h265_detect_hr`, runs at 2304×1296 for cases where objects are small in the frame. Both read the camera's whole sensor; the smaller stream is the same view scaled down.
 
-To switch, change two things in the configuration editor under `cameras: picam_h265:`: the input `path` to `rtsp://{FRIGATE_GO2RTC_RTSP_USER}:{FRIGATE_GO2RTC_RTSP_PASSWORD}@host.containers.internal:8554/picam_h265_detect_hr`, and `detect: width: 2304` with `height: 1296`. Frigate fills in the `{…}` values from `frigate.env`. Then redraw the [zones](../setup-guide.md#3-adjust-the-zones) for the new frame size. The higher resolution costs CPU and may lower the frame rate on a busy road.
+To switch, change two things in the configuration editor under `cameras: picam_h265:`: the input `path` to `rtsp://{FRIGATE_GO2RTC_RTSP_USER}:{FRIGATE_GO2RTC_RTSP_PASSWORD}@host.containers.internal:8554/picam_h265_detect_hr`, and `detect: width: 2304` with `height: 1296`. Frigate fills in the `{…}` values from `frigate.env`. On a device installed at v0.8.0 or later, the [zones](../setup-guide.md#3-adjust-the-zones) still fit: the installer's, and any you draw in Frigate's zone editor, are fractions of the picture. The higher resolution costs CPU and may lower the frame rate on a busy road.
 
 ## Speed without a radar
 
@@ -71,6 +131,12 @@ cameras:
     mqtt:
       enabled: false
 ```
+
+## What Frigate sends out
+
+The installer turns off Frigate's check for a newer version (`telemetry: version_check: false`), because the [Software update](../build-your-own-device-diy/update.md) page updates Frigate with the rest of the device.
+
+A device with a Hailo needs the internet at Frigate's first start, when Frigate downloads its Hailo model once.
 
 ## Better models
 
@@ -127,7 +193,7 @@ The key is then needed only to submit snapshots, which takes internet as well.
 
 You can also run a model that doesn't come from Frigate+. On the [Detection page](../use/detection.md#upload-a-model), upload the model's file with its `.json`, or upload the file alone and fill in what Frigate needs to know about it; the page writes the `.json`. Choose **Use**, and the page writes the model's `model:` section for you: its path, input size, input layout, model type, and label map.
 
-To do it by hand instead, copy the model's file into `/opt/traffic-monitor/frigate/config/model_cache/` over SSH, and set `path: /config/model_cache/<file>` in the `model:` section. Unlike a `plus://` model, it also needs the keys that describe it: `width`, `height`, `input_tensor`, `input_pixel_format`, `input_dtype`, `model_type`, and `labelmap_path`. Frigate's [reference config](https://docs.frigate.video/configuration/advanced/reference) lists their values. The model must suit the device's detector, as a Frigate+ model must.
+To do it by hand instead, copy the model's file into `/opt/traffic-monitor/frigate/config/model_cache/` over SSH, and set `path: /config/model_cache/<file>` in the `model:` section. Unlike a `plus://` model, it also needs the keys that describe it: `width`, `height`, `input_tensor`, `input_pixel_format`, `input_dtype`, `model_type`, and `labelmap_path`. Frigate's [reference config](https://docs.frigate.video/configuration/advanced/reference) lists their values. Remove the `labelmap` lines the installer wrote: they rename labels by their number, for the model the device was installed with (see [Trucks and buses](#trucks-and-buses)). The model must suit the device's detector, as a Frigate+ model must.
 
 ### What the installer keeps
 
@@ -140,7 +206,7 @@ The Status page's Configuration group has a **Frigate+** check. It compares the 
 | Status | Meaning |
 |---|---|
 | Passed | Frigate+ isn't in use: no key and no Frigate+ model. Or Frigate runs the Frigate+ model the config names. Without a key, it runs from the files on the device, and you can't submit snapshots. |
-| Warning | A key is set, but Frigate runs the installer's model, its own default model (on a device with no `model:` section), or one of your own. Snapshots can be submitted. Once Frigate+ has trained a model, set it as in [Use a model](#use-a-model); **Choose a model** opens the Detection page's box for its ID. |
+| Warning | A key is set, but Frigate runs the installer's model, its own default model (on a device without a Coral), or one of your own. Snapshots can be submitted. Once Frigate+ has trained a model, set it as in [Use a model](#use-a-model); **Choose a model** opens the Detection page's box for its ID. |
 | Problem | Frigate can't use the Frigate+ model the config names. Either no key is set and the model's files aren't on the device, so Frigate can't download it (**Set the key** opens the API key panel in the Detection page's Frigate+ section), or the model isn't built for the device's detector; where Frigate's log says why, the check quotes it. Also a problem: the model id has characters an id can't have, or Frigate isn't answering and its log has an error, which the check quotes. When Frigate+ gave Frigate no token for the key, as with a wrong key, the check says so, and **Set the key** opens the same panel. See [If Frigate stops over a model](#if-frigate-stops-over-a-model). |
 | Couldn't run | Frigate's config is missing or isn't valid YAML, or Frigate isn't answering and its log has no error to quote. Or Frigate is in safe mode for a reason other than the model, so whether it can use the model is unknown; the Apps group's **Frigate** check says why. |
 
@@ -161,7 +227,7 @@ To get Frigate running again, do one of these:
 1. On the Detection page, under **Other models on this device**, choose [**Use**](../use/detection.md#use-a-model) on **The installer's model** (on a device without a Coral, on **Frigate's built-in model**). While Frigate isn't answering, the device edits Frigate's config itself and restarts Frigate.
 2. Enter the right key on the Detection page, under [Frigate+](../use/detection.md#frigate-plus). Saving it restarts Frigate, which then fetches the model.
 3. Upload the model's two files on the Detection page, as in [A device without internet](#a-device-without-internet), and choose **Use**.
-4. As a last resort, over SSH, open Frigate's config as root with `sudo nano /opt/traffic-monitor/frigate/config/config.yml` and replace its `model:` section with the installer's. Copy it from the [default Frigate config](https://github.com/glossyio/traffic-monitor/blob/main/container/frigate/config/config.yml.j2), where its `path` names the `.tflite` file in `model_cache`, or from a backup beside the file, if an earlier run of the installer with `-f` left one. Only a device with a Coral has that section; on another device, delete the `model:` section. Then restart Frigate with `sudo systemctl restart frigate.service`.
+4. As a last resort, over SSH, open Frigate's config as root with `sudo nano /opt/traffic-monitor/frigate/config/config.yml` and replace its `model:` section with the installer's. Copy it from the [default Frigate config](https://github.com/glossyio/traffic-monitor/blob/main/container/frigate/config/config.yml.j2), where its `path` names the `.tflite` file in `model_cache`, or from a backup beside the file, if an earlier run of the installer with `-f` left one. That is the section of a device with a Coral; on a device with a Hailo or with no accelerator, replace the section with that device's lines under [A device installed before v0.8.0](#installed-before-080). Then restart Frigate with `sudo systemctl restart frigate.service`.
 
 Running the installer with `-f` doesn't help, because it keeps the `model:` section.
 

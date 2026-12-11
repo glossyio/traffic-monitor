@@ -218,12 +218,26 @@ def test_config_without_mqtt_gets_the_sections_at_the_top(tmp_path):
     assert list(yaml.safe_load(path.read_text())) == ["auth", "proxy", "tls", "cameras"]
 
 
-def new_install_config():
+ROLE_VARS = yaml.safe_load((REPO / "script" / "ansible" / "roles" / "tmsetup" / "vars" / "main.yml").read_text())
+MODEL_VARS = {name: ROLE_VARS[name] for name in ("tmsetup_frigate_coral_model_file", "tmsetup_frigate_coral_model",
+                                                 "tmsetup_frigate_hailo_model", "tmsetup_frigate_cpu_model")}
+
+
+def to_nice_yaml(value, indent=4, sort_keys=True):
+    """Ansible's filter, as far as the template uses it, so these tests need no Ansible."""
+    return yaml.safe_dump(value, indent=indent, sort_keys=sort_keys, default_flow_style=False)
+
+
+def new_install_text(undefined=jinja2.StrictUndefined):
+    """Frigate's config as a new install with no accelerator gets it."""
     template = (REPO / "container" / "frigate" / "config" / "config.yml.j2").read_text()
-    rendered = jinja2.Environment(trim_blocks=True, undefined=jinja2.StrictUndefined).from_string(template).render(
-        tmsetup_detectors={}
-    )
-    return yaml.safe_load(rendered)
+    environment = jinja2.Environment(trim_blocks=True, undefined=undefined)
+    environment.filters["to_nice_yaml"] = to_nice_yaml
+    return environment.from_string(template).render(tmsetup_detectors={}, **MODEL_VARS)
+
+
+def new_install_config():
+    return yaml.safe_load(new_install_text())
 
 
 def test_migrated_sections_match_what_new_installs_get():
@@ -233,9 +247,8 @@ def test_migrated_sections_match_what_new_installs_get():
 
 
 def test_new_install_config_needs_no_migration(tmp_path, capsys):
-    template = (REPO / "container" / "frigate" / "config" / "config.yml.j2").read_text()
     path = tmp_path / "config.yml"
-    path.write_text(jinja2.Environment(trim_blocks=True).from_string(template).render(tmsetup_detectors={}))
+    path.write_text(new_install_text(undefined=jinja2.Undefined))
 
     assert migrate.run(path) == 0
     assert output(capsys) == f"tm-control migrate: {path}: up to date\n"

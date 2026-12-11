@@ -27,16 +27,15 @@ A device that hasn't been claimed opens its setup page:
 
 ## 2. Turn on detection
 
-1. Open **Frigate** from the home page, logged in as the administrator.
-2. Go to **Settings > Configuration editor**.
-3. Under `cameras: picam_h265: detect:`, change `enabled: false` to `enabled: true`.
-4. Choose **Save & Restart**.
+1. Open **Cameras** from the home page, logged in as the administrator.
+2. Choose **Settings** on the camera's row.
+3. Turn on **Frigate detection**, and choose **Save**.
 
-When Frigate is back, its live view draws a box around anything that moves past the camera.
+The switch takes effect when you save, without restarting Frigate; see [Change a camera's settings](use/cameras.md#change-a-cameras-settings). Frigate's live view then draws a box around anything that moves past the camera.
 
 ## 3. Adjust the zones
 
-The Traffic Monitor looks for four zones with fixed names. Frigate ships with all four drawn for a sample roadway; drag their corners to fit yours.
+The Traffic Monitor looks for four zones with fixed names. A new device has all four drawn as a generic starting layout: `zone_capture` over the whole picture, `zone_far` over the top half, `zone_near` over the bottom half, and `zone_radar` in the middle. Drag their corners to fit your road.
 
 1. In Frigate, go to **Settings > Camera configuration > Masks / Zones**.
 2. Edit each zone in the table below, then save. Frigate restarts.
@@ -52,6 +51,9 @@ The Traffic Monitor looks for four zones with fixed names. Frigate ships with al
   ![Frigate zone editor with zone_capture over the whole street, zone_near and zone_far over each half, and zone_radar across the middle](assets/images/Screenshot_20250306_110924.png)
   <figcaption>The four zones drawn over a residential street</figcaption>
 </figure>
+
+!!! info "Installed before v0.8.0?"
+    Those devices have four zones drawn for a sample street at a larger picture size, so they reach outside the picture. Draw them again as the table says.
 
 Zones you draw for your own analysis, such as a stop-sign zone or a crosswalk, can have any other name. [Ideas and use cases](help-and-faq/use-cases-and-scenarios.md) has examples. A zone's name is saved with every event that enters it and shared with the data, so name it for a direction or a lane, such as `zone_north` or `zone_lane_bus`, not for a street, an address, or a person; see [Zone names are saved with your data](use/cameras.md#zone-names-are-saved-with-your-data).
 

@@ -22,7 +22,7 @@ from tm_control.adapters.yamlfile import ConcurrentEditError, ConfigRead, RoundT
 from tm_control.modules.apps import probes
 from tm_control.modules.apps.checks import redact
 from tm_control.modules.apps.contracts import plus_model_id
-from tm_control.modules.detection.inventory import CONFIG_PREFIX, InstallerDefault, Model
+from tm_control.modules.detection.inventory import CONFIG_PREFIX, LABEL_KEY, InstallerDefault, Model
 
 CACHE_PREFIX = f"{CONFIG_PREFIX}model_cache/"  # where Frigate's container sees model_cache
 
@@ -89,7 +89,9 @@ def running_model(
 
 FRIGATE_HEADER = "Your configuration is invalid."  # the first of the two lines before Frigate's validation errors
 REFUSAL_MAX = 500  # characters of Frigate's refusal that are shown
-INSTALLER_KEYS = ("model_type", "width", "height", "path", "labelmap_path")  # the installer template's order
+# the installer's sections' order
+INSTALLER_KEYS = ("model_type", "width", "height", "input_tensor", "input_pixel_format", "input_dtype", "path",
+                  "labelmap_path", "labelmap")
 
 
 class UseError(Exception):
@@ -123,14 +125,38 @@ def model_section(model: Model) -> dict:
     return section
 
 
-def default_section(detector: str, installer: InstallerDefault | None) -> dict | None:
-    """The installer's section, in its template's key order, for a Coral; None (no `model:` at all, so Frigate's own
-    default) for any other detector, or when the installer gave none."""
-    if detector != "edgetpu" or installer is None:
+def _label_renames(labelmap) -> dict[int, str]:
+    """A section's labelmap with whole-number keys, in rising order: an entry whose key isn't a whole number or whose
+    label isn't text is left out (the manifest is JSON, so a key comes back as text)."""
+    if not isinstance(labelmap, dict):
+        return {}
+    kept = {int(key): label for key, label in labelmap.items()
+            if not isinstance(key, bool) and LABEL_KEY.fullmatch(str(key)) and isinstance(label, str)}
+    return dict(sorted(kept.items()))
+
+
+def default_section(detector: str, installer: InstallerDefault | None, others: dict | None = None) -> dict | None:
+    """The section the installer gives the device's detector: its Coral section for edgetpu, and for any other type
+    the manifest's section for that type (`others`, the manifest's frigate.default_models) when that is a non-empty
+    mapping. The keys come in the installer's order, any other key after them; a labelmap keeps only its entries with
+    a whole-number key and a text label, as int keys in rising order, and is left out when none is left. None means no
+    `model:` at all, so Frigate's own default: for a detector the installer gave nothing, or a section with nothing
+    left."""
+    if detector == "edgetpu":
+        section = installer.section if installer is not None else None
+    else:
+        section = others.get(detector) if isinstance(others, dict) else None
+    if not isinstance(section, dict) or not section:
         return None
-    section = installer.section
     ordered = {key: section[key] for key in INSTALLER_KEYS if key in section}
-    return ordered | {key: value for key, value in section.items() if key not in ordered}
+    ordered |= {key: value for key, value in section.items() if key not in ordered}
+    if "labelmap" in ordered:
+        renames = _label_renames(ordered["labelmap"])
+        if renames:
+            ordered["labelmap"] = renames
+        else:
+            del ordered["labelmap"]
+    return ordered or None
 
 
 def _commented(value):

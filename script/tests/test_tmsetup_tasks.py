@@ -387,6 +387,8 @@ def test_the_installers_own_model_section_is_not_carried():
     "",
     "- model\n",
     "just text\n",
+    "model:\n  labelmap:\n    5: car\n",
+    "model:\n  model_type: yolo-generic\n  width: 320\n  height: 320\n  labelmap_path: /labelmap/coco-80.txt\n",
 ])
 def test_a_model_section_without_a_path_or_not_a_mapping_is_not_carried(text):
     assert kept_model(text) == {}

@@ -87,7 +87,7 @@ def test_manifest_renders_valid_json_with_the_fields_tm_control_reads():
     assert manifest.frigate.coral_model == {
         "model_type": "yolo-generic", "width": 512, "height": 512,
         "path": f"/config/model_cache/{role_vars['tmsetup_frigate_coral_model_file']}",
-        "labelmap_path": "/config/labels-coco17.txt",
+        "labelmap_path": "/config/labels-coco17.txt", "labelmap": {"5": "car", "7": "car"},
     }
     assert manifest.probes.radar_paths == defaults["tmsetup_radar_paths"]
     assert manifest.probes.hevc_device == role_vars["tmsetup_hevc_device"]
@@ -103,7 +103,19 @@ def test_the_manifest_carries_the_coral_model_section():
     model = collected_manifest()["frigate"]["coral_model"]
     assert isinstance(model, dict)
     assert model == expanded_coral_model(role_vars)
-    assert json.loads(rendered_manifest())["frigate"]["coral_model"] == model
+    assert json.loads(rendered_manifest())["frigate"]["coral_model"] == json.loads(json.dumps(model))
+
+
+def test_the_manifest_carries_a_model_section_for_each_other_detector():
+    frigate = json.loads(rendered_manifest())["frigate"]
+    assert frigate["default_models"] == {
+        "hailo8l": {"model_type": "yolo-generic", "width": 320, "height": 320, "input_tensor": "nhwc",
+                    "input_pixel_format": "rgb", "input_dtype": "int", "labelmap_path": "/labelmap/coco-80.txt"},
+        "cpu": {"labelmap": {"5": "car"}},
+    }
+    assert "edgetpu" not in frigate["default_models"]  # a Coral's section stays coral_model
+    manifest = Manifest.model_validate(json.loads(rendered_manifest()))
+    assert manifest.frigate.default_models == frigate["default_models"]
 
 
 def test_manifest_records_only_the_static_detector_probes():

@@ -41,6 +41,8 @@ detectors:
 {% set usb_detector = tmsetup_detectors.get('edgetpu_usb', {}) %}
 {% set pci_available = (pci_detector.dev_path_available | default(false) and  pci_detector.exists | default(false)) or pci_detector.fresh_install | default(false) %}
 {% set usb_available = (usb_detector.dev_path_available | default(false) and  usb_detector.exists | default(false)) or usb_detector.fresh_install | default(false) %}
+{% set hailo_detector = tmsetup_detectors.get('hailo8l', {}) %}
+{% set hailo_available = (hailo_detector.dev_path_available | default(false) and  hailo_detector.exists | default(false)) or hailo_detector.fresh_install | default(false) %}
 {% if tmsetup_frigate_model_keep | default({}) %}
 # The model this device had before tmsetup -f replaced the file (see "What -f replaces" in the installer docs)
 model:
@@ -48,6 +50,12 @@ model:
 {% elif pci_available or usb_available %}
 model:
 {{ tmsetup_frigate_coral_model | to_nice_yaml(indent=2, sort_keys=False) | indent(2, first=True) -}}
+{% elif hailo_available %}
+model:
+{{ tmsetup_frigate_hailo_model | to_nice_yaml(indent=2, sort_keys=False) | indent(2, first=True) -}}
+{% else %}
+model:
+{{ tmsetup_frigate_cpu_model | to_nice_yaml(indent=2, sort_keys=False) | indent(2, first=True) -}}
 {% endif %}
 
 ffmpeg:
@@ -72,20 +80,22 @@ cameras:
       height: 864
       fps: 10
     zones:
+      # A generic starting layout, as fractions of the picture: drag each zone's corners to fit the road.
+      # Write an edge as 1, never 1.00: Frigate reads a zone as pixels when a value's text sorts after "1.0".
       zone_capture:
-        coordinates: 2304,1296,0,1296,0,493,998,268,2304,475
+        coordinates: 0,0,1,0,1,1,0,1
         inertia: 3
         loitering_time: 0
       zone_far:
-        coordinates: 1248,556,926,497,231,657,477,769
+        coordinates: 0,0,1,0,1,0.5,0,0.5
         inertia: 3
         loitering_time: 0
       zone_near:
-        coordinates: 1690,695,1355,563,429,754,825,982
+        coordinates: 0,0.5,1,0.5,1,1,0,1
         inertia: 3
         loitering_time: 0
       zone_radar:
-        coordinates: 390,634,1039,464,1891,684,1087,1029
+        coordinates: 0.35,0.3,0.65,0.3,0.65,0.7,0.35,0.7
         inertia: 3
         loitering_time: 0
 
@@ -94,7 +104,6 @@ objects:
     - bicycle
     - person
     - car
-    - bus
     - motorcycle
     - dog
   filters:
@@ -150,5 +159,9 @@ snapshots:
   quality: 70
   retain:
     default: 0.042
+
+# Frigate would otherwise ask GitHub whether a newer Frigate exists. The Software update page updates this device.
+telemetry:
+  version_check: false
 
 version: 0.18-0
