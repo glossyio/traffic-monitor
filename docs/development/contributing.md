@@ -27,6 +27,7 @@ These docs are Markdown files in the repo's [`docs/`](https://github.com/glossyi
   once, then `~/.venvs/tm-docs/bin/mkdocs serve` and open <http://127.0.0.1:8000>.
 * **Check before you push:** `mkdocs build --strict` fails on broken links, anchors, and images, and on pages missing from the nav. Pull requests run the same check.
 * **New pages** go in the `nav:` list in `mkdocs.yml`, under the section for the reader's job (see below). A page outside the folders already listed under the `llmstxt` plugin also goes in that plugin's matching section, so AI tools can find it in `llms.txt`. Keep a page's file path when you move it in the nav; if the path must change, add the old path to the `moved` map in `docs-site/pages-root/404.html`.
+* **A page's description** is the `description:` line in the front matter at the top of its file. It shows under the page's title and in search results and link previews. Put the text in double quotes when it has a colon in it, as in `description: "The Data export dashboard: download the database or a JSON export."`. Without the quotes the build still passes and the page shows the line as a heading; `script/tests/test_docs_front_matter.py` in the test suite fails instead.
 * **Images** go in `docs/assets/images/`. Link them with Markdown, `![Alt text](../assets/images/name.png)`, so the build can check the path. Add a caption with `<figure markdown="span">` (see existing pages).
 * **Callouts** use admonitions: `!!! info`, `!!! success`, `!!! warning`, or `!!! danger`, followed by the text indented four spaces.
 
