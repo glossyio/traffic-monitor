@@ -1,5 +1,5 @@
 ---
-description: The Monitoring dashboard: today's counts, car speed statistics, hourly and daily charts, and the latest events with their radar readings.
+description: "The Monitoring dashboard: today's counts, car speed statistics, hourly and daily charts, and the latest events with their radar readings."
 ---
 
 # Monitoring
