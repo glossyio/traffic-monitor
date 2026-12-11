@@ -2,20 +2,21 @@
 """Create, adopt, or keep the NetworkManager profile of the device's Wi-Fi hotspot.
 
 tmsetup runs this as root (`python -EP`) with the wanted profile name, Wi-Fi device, address, the network name's
-first part, password file, and the group that may read the file. It prints one JSON line, exit status 0:
-{"changed": bool, "created": bool, "adopted": <old profile name> | null, "ssid": str, "secured": bool,
-"autoconnect": bool, "active": bool}. A refusal is one sentence on stderr and exit status 1. The password is never
-printed. In order:
+first part, password file, the group that may read the file, and optionally the unit's hostname. It prints one JSON
+line, exit status 0: {"changed": bool, "created": bool, "adopted": <old profile name> | null, "ssid": str,
+"secured": bool, "autoconnect": bool, "active": bool}. A refusal is one sentence on stderr and exit status 1. The
+password is never printed. In order:
 1. It reads every Wi-Fi profile with nmcli (names are unescaped from the terse format) and each one's mode.
 2. The target is the profile named --profile. If there is none, it is the access-point profile to adopt: the one with
    autoconnect on that was used last, or, if none has autoconnect on, the one used last. If there is none of those
    either, there is no target.
 3. Create, with no target: a new password is written to the password file first, then the profile is added, named
-   with that first part and four characters from the password's alphabet, made here at random, so the name holds
-   nothing of the unit's serial number or of its data: WPA2 personal on 2.4 GHz, the address shared (NetworkManager's
-   DHCP and NAT), IPv6 off, and a low autoconnect priority so that a saved network wins when both could connect. The
-   password is an nmcli argument, as for anyone who uses nmcli: it is in that process's argv while it runs, visible
-   only to accounts on the unit. Nothing logs it.
+   with that first part and four characters from the password's alphabet: the unit's own four when --hostname is
+   tm- and four of them (in any letter case), so one code names the unit on its network and on its hotspot, else
+   four made here at random. Either way the name holds nothing of the unit's serial number or of its data: WPA2
+   personal on 2.4 GHz, the address shared (NetworkManager's DHCP and NAT), IPv6 off, and a low autoconnect
+   priority so that a saved network wins when both could connect. The password is an nmcli argument, as for anyone
+   who uses nmcli: it is in that process's argv while it runs, visible only to accounts on the unit. Nothing logs it.
 4. Adopt, a target under another name: when the password file doesn't exist, it gets the profile's own password
    (empty for an open hotspot). The profile is renamed to --profile and set to start by itself, and every other
    access-point profile is set not to, so that exactly one hotspot starts.
@@ -37,6 +38,7 @@ import grp
 import ipaddress
 import json
 import os
+import re
 import secrets
 import stat
 import subprocess
@@ -45,6 +47,8 @@ import sys
 NMCLI = "/usr/bin/nmcli"
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0, 1, I, O
 NAME_CHARACTERS = 4
+# A unit named tm- and four characters of ALPHABET, in any letter case, gives its hotspot the same four.
+CODE_HOSTNAME = re.compile(f"tm-([{ALPHABET.lower()}]{{{NAME_CHARACTERS}}})")
 PRIORITY = "-100"
 WIFI = "802-11-wireless"
 PSK = "802-11-wireless-security.psk"
@@ -61,8 +65,12 @@ def new_password():
     return "-".join("".join(secrets.choice(ALPHABET) for _ in range(4)) for _ in range(3))
 
 
-def new_name(prefix):
-    """The name on air of a hotspot made here: the first part and four characters from ALPHABET, at random."""
+def new_name(prefix, hostname=""):
+    """The name on air of a hotspot made here: the first part and four characters from ALPHABET. They are the
+    hostname's own four when the hostname is tm- and four of them, else made at random."""
+    code = CODE_HOSTNAME.fullmatch(hostname.lower())
+    if code:
+        return prefix + code.group(1).upper()
     return prefix + "".join(secrets.choice(ALPHABET) for _ in range(NAME_CHARACTERS))
 
 
@@ -268,7 +276,7 @@ def setup(nm, args):
             write_password_file(args.password_file, stored, args.group)
         elif not stored:
             raise Refused("the password file exists but is empty, so remove it to let a hotspot be created")
-        ssid = new_name(args.ssid_prefix)
+        ssid = new_name(args.ssid_prefix, args.hostname)
         create(nm, args, stored, ssid)
         active = args.profile in active_names(nm)
         return {"changed": True, "created": True, "adopted": None, "ssid": ssid, "secured": True,
@@ -325,6 +333,7 @@ def parse(argv):
     parser = argparse.ArgumentParser(prog="tm-hotspot-setup", allow_abbrev=False)
     for option in ("profile", "device", "address", "ssid-prefix", "password-file", "group"):
         parser.add_argument(f"--{option}", required=True)
+    parser.add_argument("--hostname", default="")  # optional and not checked: anything but a code means a random name
     args = parser.parse_args(argv[1:])
     for option in ("profile", "device", "group", "password_file"):
         value = getattr(args, option)

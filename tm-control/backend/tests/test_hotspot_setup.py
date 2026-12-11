@@ -50,7 +50,7 @@ def hand_made(ssid="Depot", psk="placeholder-psk", **changes):
     return props | changes
 
 
-def invoke(tmp_path, profiles=None, password=None, active=(), fail=(), prefix="TM-"):
+def invoke(tmp_path, profiles=None, password=None, active=(), fail=(), prefix="TM-", hostname=None):
     """Run the helper once; returns the finished process. The password file is tmp_path/hotspot-password."""
     state, log, file = tmp_path / "nmcli-state.json", tmp_path / "nmcli.log", tmp_path / "hotspot-password"
     if profiles is not KEEP:
@@ -66,6 +66,8 @@ def invoke(tmp_path, profiles=None, password=None, active=(), fail=(), prefix="T
     }
     argv = ["--profile", "tm-hotspot", "--device", "wlan0", "--address", "10.42.0.1/24", "--ssid-prefix", prefix,
             "--password-file", str(file), "--group", "tm-code"]
+    if hostname is not None:
+        argv += ["--hostname", hostname]
     return subprocess.run(
         [sys.executable, "-I", str(RUNNER), str(JOB), *argv], env=env, capture_output=True, text=True, timeout=30
     )
@@ -322,6 +324,36 @@ def test_a_new_name_is_the_first_part_and_four_from_the_alphabet():
     assert len(names) > 45
     assert all(NAME.fullmatch(name) for name in names)
     assert job.new_name("Depot ").startswith("Depot ") and len(job.new_name("Depot ")) == 10
+
+
+def test_a_new_name_takes_the_hostnames_four_characters():
+    job = load_job_module()
+    assert job.new_name("TM-", "tm-4f2a") == "TM-4F2A"
+    assert job.new_name("TM-", "TM-4F2A") == "TM-4F2A"      # typed in capitals: the same unit
+    assert job.new_name("Depot ", "tm-4f2a") == "Depot 4F2A"
+
+
+@pytest.mark.parametrize("hostname", ["", "tm-01", "tm-4f2", "tm-4f2ab", "tm-4f0a", "tm-4f1a", "tm-4fia", "tm-4foa",
+                                      "tm-4f2a.lan", "xtm-4f2a", "tm_4f2a", "tm-4f2a ", "raspberrypi"])
+def test_any_other_hostname_gets_four_random_characters(monkeypatch, hostname):
+    job = load_job_module()
+    monkeypatch.setattr(job.secrets, "choice", lambda alphabet: "Z")
+    assert job.new_name("TM-", hostname) == "TM-ZZZZ"
+
+
+def test_a_unit_named_with_a_code_gets_a_hotspot_of_the_same_code(tmp_path):
+    out, profiles, _, _ = run(tmp_path, profiles={}, hostname="tm-4f2a")
+    assert out["created"] and out["ssid"] == "TM-4F2A"
+    assert profiles["tm-hotspot"]["802-11-wireless.ssid"] == "TM-4F2A"
+
+
+@pytest.mark.parametrize("profiles, name", [({"tm-hotspot": right_hotspot()}, "TM-AB12"), ({"Hotspot": hand_made()}, "Depot")],
+                         ids=["ours", "adopted"])
+def test_an_existing_hotspot_keeps_its_name_whatever_the_hostname(tmp_path, profiles, name):
+    out, after, _, calls = run(tmp_path, profiles=profiles, hostname="tm-4f2a")
+    assert not out["created"] and out["ssid"] == name
+    assert after["tm-hotspot"]["802-11-wireless.ssid"] == name
+    assert all("802-11-wireless.ssid" not in call for call in modifies(calls))
 
 
 def test_a_hotspot_made_again_keeps_its_password_and_gets_a_new_name(tmp_path):

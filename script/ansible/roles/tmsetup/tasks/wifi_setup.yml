@@ -188,6 +188,8 @@
       - "{{ tmsetup_hotspot_address }}/{{ tmsetup_hotspot_subnet.split('/')[1] }}"
       - --ssid-prefix
       - TM-
+      - --hostname
+      - "{{ ansible_facts['hostname'] }}"
       - --password-file
       - '{{ tmsetup_secrets_dir }}/hotspot_password'
       - --group
