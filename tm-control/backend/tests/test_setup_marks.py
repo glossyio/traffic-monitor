@@ -1,5 +1,7 @@
 """The note of each camera's zones: what `settle` answers and writes for each reading, and `zones_hash`."""
 
+import hashlib
+
 import pytest
 
 from tm_control.core.auth import _reading, _writing
@@ -134,6 +136,35 @@ def test_the_hash_ignores_colour_names_and_other_zones():
     styled = {**FOUR, "zone_near": zone(color=[1, 2, 3], friendly_name="The near lane")}
     assert zones_hash(camera(**styled)) == base
     assert zones_hash(camera(**FOUR, zone_fifth=zone("0.1,0.1,0.2,0.1,0.2,0.2"))) == base
+
+
+def test_the_hashed_text_is_pinned():
+    """The stored notes hold this hash, so a change to the text it is made from turns every note into "changed"."""
+    cam = camera(
+        zone_capture=zone("0.5,0.25,0.75,0.25,0.75,0.5"),
+        zone_near=zone("0.12344,0.12346,1,0,-0.00001,1.5"),
+        zone_far=zone(enabled=False),
+    )
+    text = (
+        '[["zone_capture",true,[[0.5,0.25],[0.75,0.25],[0.75,0.5]]],'
+        '["zone_near",true,[[0.1234,0.1235],[1.0,0.0],[0.0,1.5]]],'
+        '["zone_far",false,[[0.5,0.25],[0.75,0.25],[0.75,0.5]]],'
+        '["zone_radar",null,null]]'
+    )
+    assert zones_hash(cam) == hashlib.sha256(text.encode()).hexdigest()
+
+
+def test_a_corner_just_below_zero_hashes_as_zero():
+    below = {**FOUR, "zone_far": zone("-0.00001,0.25,0.75,0.25,0.75,0.5")}
+    at = {**FOUR, "zone_far": zone("0,0.25,0.75,0.25,0.75,0.5")}
+    assert zones_hash(camera(**below)) == zones_hash(camera(**at))
+
+
+def test_rename_replaces_a_note_left_under_the_new_key(notes):
+    notes.fit("new", "stale")
+    notes.settle({"old": "h"}, {})
+    notes.rename("old", "new")
+    assert row(notes, "old") is None and row(notes, "new") == ("h", 0, 0)
 
 
 def test_the_hash_of_a_camera_with_no_zones_is_fixed():

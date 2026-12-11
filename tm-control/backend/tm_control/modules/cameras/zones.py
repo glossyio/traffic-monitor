@@ -180,8 +180,16 @@ def zone_facts(camera: Mapping) -> list[ZoneFacts]:
 def zones_hash(camera: Mapping) -> str:
     """SHA-256 (hex) of the four zones the flows expect, as `[name, enabled, corners]` in the order of
     `contracts.ZONES`, each coordinate rounded to 4 places; `[name, None, None]` for a zone the camera doesn't have.
-    A zone's colour, its friendly name, any other zone, and the way its coordinates were written change nothing."""
+    A zone's colour, its friendly name, any other zone, and the way its coordinates were written change nothing.
+
+    The stored notes (`zone_notes`) hold this hash, so what it covers and how it is written are fixed: after any change
+    here, or to how `corners` reads coordinates, every stored note would read as zones that changed, which the Zones
+    step takes as done. Such a change needs a state migration that marks each note that doesn't fit as due. A test
+    pins the text that is hashed."""
     from tm_control.modules.apps.contracts import ZONES  # inside: contracts imports the cameras package
+
+    def rounded(value: float) -> float:
+        return round(value, 4) + 0.0  # adding 0.0 turns a negative zero into zero, which is written "0.0"
 
     found = {zone.key: zone for zone in zone_facts(camera)}
     rows = []
@@ -190,5 +198,5 @@ def zones_hash(camera: Mapping) -> str:
         if zone is None:
             rows.append([name, None, None])
         else:
-            rows.append([name, zone.enabled, [[round(c.x, 4), round(c.y, 4)] for c in zone.corners]])
+            rows.append([name, zone.enabled, [[rounded(c.x), rounded(c.y)] for c in zone.corners]])
     return hashlib.sha256(json.dumps(rows, separators=(",", ":")).encode()).hexdigest()

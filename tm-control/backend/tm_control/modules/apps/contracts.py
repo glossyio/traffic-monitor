@@ -252,6 +252,8 @@ def zones(context: Context) -> list[Check]:
     notes = _zone_notes(context, recorded, probes.mapping(frigate.get("cameras")))
     untouched = [_label(row.name, row.frigate_camera) for row in recorded if notes[row.name] == "untouched"]
     pending = [_label(row.name, row.frigate_camera) for row in recorded if notes[row.name] == "pending"]
+    # "To do" comes before "couldn't be checked": a camera known to be untouched is something to do now, whatever
+    # another camera's note turns out to be once Node-RED answers
     if untouched:
         return check("todo", f"The zones of {listed(untouched)} are as they were when this place was set up. Adjust "
                              "them in Frigate to fit the street, or say on the Cameras page that they fit.",
