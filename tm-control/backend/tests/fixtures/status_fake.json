@@ -150,6 +150,12 @@
                     }
                 },
                 {
+                    "id": "config.detection",
+                    "title": "Detection",
+                    "status": "ok",
+                    "detail": "Detection is on for picam_h265."
+                },
+                {
                     "id": "config.zones",
                     "title": "Zones",
                     "status": "unknown",

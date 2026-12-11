@@ -17,7 +17,7 @@ from urllib.parse import quote
 
 from tm_control.core.checks import Check, CheckGroup, Context, Fix
 from tm_control.core.secrets import FRIGATE_PLUS_API_KEY, THINGSBOARD_ACCESS_TOKEN
-from tm_control.modules.apps import probes
+from tm_control.modules.apps import probes, setup
 from tm_control.modules.apps.checks import REFUSED_KEY, listed, quoted, traceback_last_line, validation_messages
 from tm_control.modules.location.config import (
     camera_entries,
@@ -102,9 +102,10 @@ def frigate_zones_link(frigate_camera: str) -> Fix:
 def cameras_in_config(context: Context) -> list[Check]:
     """Every Frigate camera that is on, with detection not off, has a sensors.cameras entry that points at it (by
     frigate_camera, else by its key), no two entries point at the same camera, and an entry that records is paired with
-    a camera that detects. An entry whose Database capture is off is flagged only while Frigate detects on its camera,
-    and not at all when its camera is gone or turned off: nothing is recorded from it, so nothing is dropped. With no
-    camera having both switches on, the check passes."""
+    a camera that is on. An entry whose Database capture is off is flagged only while Frigate detects on its camera,
+    and not at all when its camera is gone or turned off: nothing is recorded from it, so nothing is dropped. Whether
+    Frigate's detection is on is the Detection check's to say, not this one's. With no camera having both switches on,
+    the check passes."""
 
     def check(status, detail, fix=None):
         return [Check(id="config.cameras", title="Cameras in config.yml", status=status, detail=detail, fix=fix)]
@@ -135,9 +136,6 @@ def cameras_in_config(context: Context) -> list[Check]:
         elif "capture_off" in codes:
             warnings.append(f"Events from {label} are not recorded: Database capture is off for it in config.yml. "
                             "Turn it on if you want them.")
-        elif "detect_off" in codes:
-            warnings.append(f"Events from {label} are not recorded: Frigate's detection is off for it. Turn Frigate "
-                            "detection on if you want them.")
         elif "gone" in codes or "camera_off" in codes:
             gone.append(label)
         elif row.in_frigate == "on" and row.enabled:
@@ -156,6 +154,45 @@ def cameras_in_config(context: Context) -> list[Check]:
                            "Database capture on.")
     return check("ok", f"{listed(recorded)} {'is' if len(recorded) == 1 else 'are'} in Frigate and enabled in "
                        "config.yml.")
+
+
+def detection(context: Context) -> list[Check]:
+    """Frigate's detection is on for every recorded camera (an entry with Database capture on, paired with an enabled
+    Frigate camera). Off is "to do" for a camera that hasn't counted at this place, and a warning for one that has, or
+    when Node-RED can't say. With no camera recorded it is "to do" too."""
+
+    def check(status, detail):
+        return [Check(id="config.detection", title="Detection", status=status, detail=detail,
+                      fix=None if status in ("ok", "unknown") else CAMERAS_LINK)]
+
+    rows, why = camera_rows(context)
+    if rows is None:
+        return check("unknown", f"{why}, so detection can't be checked.")
+    recorded = setup.recorded(rows)
+    if not recorded:
+        return check("todo", "No camera has both Frigate detection and Database capture on, so nothing is counted.")
+    stopped, new, on = [], [], []
+    off = [row for row in recorded if row.detect is False]
+    reading = setup.counted(context) if off else None
+    for row in recorded:
+        label = _label(row.name, row.frigate_camera)
+        if row.detect is not False:
+            on.append(label)
+        elif setup.in_service(reading, row.name):
+            stopped.append(label)
+        else:
+            new.append(label)
+    sentences = []
+    if stopped:
+        sentences.append(f"Detection is off for {listed(stopped)}, which counted here before, so counting has "
+                         "stopped. Turn Frigate detection back on.")
+    if new:
+        sentences.append(f"Detection is off for {listed(new)}, so nothing is counted yet.")
+    if stopped:
+        return check("warn", " ".join(sentences))
+    if new:
+        return check("todo", " ".join(sentences))
+    return check("ok", f"Detection is on for {listed(on)}.")
 
 
 def zones(context: Context) -> list[Check]:
@@ -694,5 +731,6 @@ def frigate_plus(context: Context) -> list[Check]:
 GROUP = CheckGroup(
     "config",
     "Configuration",
-    [cameras_in_config, zones, zone_names, setup_names, radar_names, location, thingsboard, sharing, frigate_plus],
+    [cameras_in_config, detection, zones, zone_names, setup_names, radar_names, location, thingsboard, sharing,
+     frigate_plus],
 )

@@ -52,12 +52,12 @@ def config_group_with(apps, preset: dict):
 def test_cameras_match(apps):
     checks = config_group(apps)
     assert list(checks) == [
-        "config.cameras", "config.zones", "config.zone_names", "config.setup_names", "config.radars",
-        "config.deployment", "config.thingsboard", "config.sharing", "config.frigate_plus",
+        "config.cameras", "config.detection", "config.zones", "config.zone_names", "config.setup_names",
+        "config.radars", "config.deployment", "config.thingsboard", "config.sharing", "config.frigate_plus",
     ]
     assert [c.title for c in checks.values()] == [
-        "Cameras in config.yml", "Zones", "Zone names", "Model and profile names", "Radar names", "Location",
-        "ThingsBoard upload", "Sharing", "Frigate+",
+        "Cameras in config.yml", "Detection", "Zones", "Zone names", "Model and profile names", "Radar names",
+        "Location", "ThingsBoard upload", "Sharing", "Frigate+",
     ]
     assert {c.id: c.status for c in checks.values()} == dict.fromkeys(checks, "ok")
 
@@ -96,15 +96,11 @@ def test_record_off_is_a_warning_not_an_error(apps):
     )
 
 
-def test_detection_off_in_frigate_is_a_warning_with_the_link(apps):
+def test_detection_off_leaves_cameras_in_config_ok_and_says_nothing_about_detection(apps):
     apps.edit_json(FRIGATE_CONFIG, lambda config: config["cameras"]["picam_h265"]["detect"].update(enabled=False))
     check = config_group(apps)["config.cameras"]
-    assert check.status == "warn"
-    assert check.fix == contracts.CAMERAS_LINK
-    assert check.detail == (
-        "Events from picam_h265 are not recorded: Frigate's detection is off for it. Turn Frigate detection on if "
-        "you want them."
-    )
+    assert (check.status, check.fix) == ("ok", None)
+    assert check.detail == "picam_h265 is in Frigate and enabled in config.yml."
 
 
 def test_detection_off_doesnt_matter_while_database_capture_is_off(apps):
@@ -1647,3 +1643,104 @@ def test_no_check_quotes_a_name(apps):
     words = [word.lower() for word in (title + " " + profile.replace("_", " ")).split()]
     for detail in details:
         assert not any(word in detail.lower().replace("'", " ").split() for word in words)
+
+
+# The Detection check (config.detection)
+
+def detection_check(apps, reading, **detect):
+    """config.detection with Node-RED's reading set (None: it can't say), and Frigate's detection per camera."""
+    for name, on in detect.items():
+        apps.edit_json(FRIGATE_CONFIG, lambda config, name=name, on=on: config["cameras"][name]["detect"].update(
+            enabled=on))
+    context = apps.context()
+    context.probes["setup.counted"] = reading
+    group = run_group(contracts.GROUP, context)
+    return {check.id: check for check in group.checks}["config.detection"]
+
+
+def two_cameras_a_and_b(apps):
+    import copy
+
+    def entries(data):
+        data["sensors"]["cameras"] = {"a": {"enabled": True}, "b": {"enabled": True}}
+
+    apps.edit_config_yml(entries)
+    apps.edit_json(FRIGATE_CONFIG, lambda config: config.update(cameras={
+        "a": config["cameras"]["picam_h265"], "b": copy.deepcopy(config["cameras"]["picam_h265"])}))
+
+
+OFF_TODO = "Detection is off for picam_h265, so nothing is counted yet."
+OFF_WARN = ("Detection is off for picam_h265, which counted here before, so counting has stopped. Turn Frigate "
+            "detection back on.")
+
+
+def test_detection_is_to_do_while_a_new_camera_has_it_off(apps):
+    check = detection_check(apps, {"picam_h265": False}, picam_h265=False)
+    assert (check.status, check.title, check.detail, check.fix) == (
+        "todo", "Detection", OFF_TODO, contracts.CAMERAS_LINK)
+
+
+def test_detection_is_a_warning_when_a_camera_that_counted_has_it_off(apps):
+    check = detection_check(apps, {"picam_h265": True}, picam_h265=False)
+    assert (check.status, check.detail, check.fix) == ("warn", OFF_WARN, contracts.CAMERAS_LINK)
+
+
+def test_detection_is_a_warning_when_node_red_cannot_say(apps):
+    check = detection_check(apps, None, picam_h265=False)
+    assert (check.status, check.detail, check.fix) == ("warn", OFF_WARN, contracts.CAMERAS_LINK)
+
+
+def test_detection_names_the_warning_first_then_the_to_do(apps):
+    two_cameras_a_and_b(apps)
+    check = detection_check(apps, {"a": True, "b": False}, a=False, b=False)
+    assert (check.status, check.fix) == ("warn", contracts.CAMERAS_LINK)
+    assert check.detail == (
+        "Detection is off for a, which counted here before, so counting has stopped. Turn Frigate detection back on. "
+        "Detection is off for b, so nothing is counted yet.")
+
+
+def test_detection_lists_the_cameras_it_names(apps):
+    two_cameras_a_and_b(apps)
+    check = detection_check(apps, {"a": False, "b": False}, a=False, b=False)
+    assert (check.status, check.detail) == ("todo", "Detection is off for a and b, so nothing is counted yet.")
+
+
+def test_detection_to_do_when_no_camera_records(apps):
+    apps.edit_config_yml(lambda data: data["sensors"]["cameras"]["picam_h265"].update(enabled=False))
+    check = detection_check(apps, {})
+    assert (check.status, check.fix, check.detail) == (
+        "todo", contracts.CAMERAS_LINK,
+        "No camera has both Frigate detection and Database capture on, so nothing is counted.")
+
+
+def test_detection_is_ok_when_it_is_on(apps):
+    for reading in ({"picam_h265": False}, {"picam_h265": True}, None):
+        check = detection_check(apps, reading)
+        assert (check.status, check.detail, check.fix) == ("ok", "Detection is on for picam_h265.", None)
+
+
+def test_detection_asks_node_red_only_when_a_camera_is_off(apps):
+    context = apps.context()
+    group = run_group(contracts.GROUP, context)
+    assert "setup.counted" not in context.probes
+    assert {check.id: check for check in group.checks}["config.detection"].status == "ok"
+
+
+def test_detection_is_unknown_when_frigate_does_not_answer(apps):
+    apps.answers[FRIGATE_VERSION] = (None, None)
+    check = detection_check(apps, {"picam_h265": True})
+    assert (check.status, check.fix) == ("unknown", None)
+    assert check.detail == "Frigate isn't answering, so detection can't be checked."
+
+
+def test_detection_is_unknown_in_safe_mode(apps):
+    safe_mode(apps)
+    check = detection_check(apps, {"picam_h265": True})
+    assert (check.status, check.fix) == ("unknown", None)
+    assert check.detail == "Frigate is in safe mode, with no cameras, so detection can't be checked."
+
+
+def test_detection_is_unknown_without_config_yml(apps):
+    apps.config_yml.unlink()
+    check = detection_check(apps, {})
+    assert (check.status, check.detail) == ("unknown", "config.yml is missing, so detection can't be checked.")
