@@ -878,6 +878,15 @@ def test_go2rtc_loads_no_webrtc_and_runs_only_allowed_commands():
             assert source[len("exec:"):].split()[0] in config["exec"]["allow_paths"], name
 
 
+def test_both_camera_streams_read_the_whole_sensor():
+    streams = go2rtc_config()["streams"]
+    sizes = {"picam_h265_detect": "--width 1536 --height 864", "picam_h265_detect_hr": "--width 2304 --height 1296"}
+    assert set(streams) == set(sizes)
+    for name, size in sizes.items():
+        assert " --mode 2304:1296 " in streams[name], name  # the sensor's 1536:864 mode is a crop of the middle
+        assert f" {size} " in streams[name] and " --hdr " in streams[name], name
+
+
 def test_new_frigate_configs_read_go2rtc_with_credentials():
     config = frigate_config(tmsetup_detectors={})
     assert config["cameras"]["picam_h265"]["ffmpeg"]["inputs"][0]["path"] == CREDENTIALED_INPUT
