@@ -43,11 +43,11 @@ from pydantic import BaseModel, Field
 
 from tm_control.adapters import network, timedate
 from tm_control.adapters.nodered import NodeRedError
-from tm_control.core.auth import Audit, User
+from tm_control.core.auth import Audit, User, _writing
 from tm_control.core.errors import ApiError
 from tm_control.core.manifest import MapInfo
 from tm_control.modules.auth.deps import require_admin
-from tm_control.modules.location import reconcile
+from tm_control.modules.location import reconcile, setup_marks
 from tm_control.modules.location.access import config_error, load_config, save_config
 from tm_control.modules.location.aim import (
     Aim, change_percent, range_assumed, range_for, street_missing, street_of, work_out,
@@ -2001,6 +2001,9 @@ def save_mounting(survey_id: str, body: MountingIn, request: Request, admin: Use
                 continue  # set_tick makes no row for a camera that has none
             places.set_tick(place.id, camera[0], camera[1], tick)
             held[camera] = held[camera].model_copy(update={"intersection": tick})
+        if starting:  # the unit moved or turned: every camera's zones are taken again
+            with _writing(app_state.state) as con:
+                setup_marks.restart(con)
         for row, each in corrected:
             if row.heading_deg != each.heading_deg:
                 places.record_correction(

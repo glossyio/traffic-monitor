@@ -24,7 +24,7 @@ def _add_user(con, username, role="admin"):
 def test_fresh_database_gets_every_migration(tmp_path):
     state = State(tmp_path / "state.sqlite")
     assert state.version() == 0
-    assert state.migrate() == len(MIGRATIONS) == state.version() == 15
+    assert state.migrate() == len(MIGRATIONS) == state.version() == 16
 
 
 def test_migrate_twice_changes_nothing(tmp_path):
@@ -675,3 +675,29 @@ def test_a_place_has_a_display_and_a_size_or_neither(tmp_path):
     for display, size in (("area", None), (None, 8), ("point", 4), ("area", 3)):
         with pytest.raises(sqlite3.IntegrityError):
             _place_with_map(con, "00000009-si", display, size)
+
+
+def test_migration_16_adds_the_zone_notes_and_keeps_every_place(tmp_path, monkeypatch):
+    monkeypatch.setattr("tm_control.core.state.MIGRATIONS", MIGRATIONS[:15])
+    state = _migrated(tmp_path)
+    con = state.connect()
+    with con:
+        con.execute(
+            "INSERT INTO surveys (id, description, lat, lon, status, source, created_at, updated_at) "
+            "VALUES ('0123abcd-si', 'a note', 45.0, -122.0, 'used', 'ui', ?, ?)",
+            (NOW, NOW),
+        )
+    con.close()
+
+    monkeypatch.setattr("tm_control.core.state.MIGRATIONS", MIGRATIONS[:16])
+    assert state.migrate() == 16
+    con = state.connect()
+    assert con.execute("SELECT count(*) FROM surveys").fetchone()[0] == 1
+    assert [row["name"] for row in con.execute("PRAGMA table_info(zone_notes)")] == [
+        "camera", "zones_hash", "noted_at", "due", "fits",
+    ]
+    with con:
+        con.execute("INSERT INTO zone_notes (camera, zones_hash, noted_at) VALUES ('cam', 'h', ?)", (NOW,))
+    assert tuple(con.execute("SELECT due, fits FROM zone_notes").fetchone()) == (0, 0)
+    with pytest.raises(sqlite3.IntegrityError), con:
+        con.execute("UPDATE zone_notes SET due = 2")

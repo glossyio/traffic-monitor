@@ -45,6 +45,7 @@ from tm_control.modules.cameras.zones import ZoneFacts
 from tm_control.modules.location.access import config_error, load_config, save_config
 from tm_control.modules.location.config import ConfigError, NodeRedConfig
 from tm_control.modules.location.places import Places
+from tm_control.modules.location.setup_marks import ZoneNotes
 from tm_control.modules.pictures.errors import storage_error
 from tm_control.modules.pictures.router import PictureOut, picture_out
 from tm_control.modules.pictures.takes import Takes
@@ -269,6 +270,7 @@ def neutral_name(name: str, request: Request, admin: User = Depends(require_admi
         _edit(config.rename_camera, name, new)
         _save(app_state, config)
         Places(app_state.state).rename_sensor("cameras", name, new)  # config.yml first, the store second
+        ZoneNotes(app_state.state).rename(name, new)
         app_state.pictures.rename_camera(name, new)
         app_state.references.drop_camera(name)  # a take of the old key can't be kept or saved under it now
     Audit(app_state.state).record(admin.id, "camera.neutral_name", new)
@@ -316,6 +318,7 @@ def remove_camera(name: str, request: Request, admin: User = Depends(require_adm
             raise _changed()
         _edit(config.remove_camera, name)
         _save(app_state, config)
+        ZoneNotes(app_state.state).remove(name)
     Audit(app_state.state).record(admin.id, "camera.remove", name)
     _snapshot_twice(app_state)
     return cameras_state(request)

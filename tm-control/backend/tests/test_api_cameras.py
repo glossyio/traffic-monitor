@@ -19,6 +19,7 @@ from tm_control.core.auth import Users
 from tm_control.modules.cameras import names
 from tm_control.modules.location import config as location_config
 from tm_control.modules.location.places import Places, SensorHeading
+from tm_control.modules.location.setup_marks import ZoneNotes
 from tm_control.modules.pictures.takes import Takes
 
 # The module, not the APIRouter the package's __init__ binds to the same name.
@@ -765,3 +766,25 @@ def test_adding_a_disabled_entry_starts_none(admin, token):
     _, takes = _keeping(admin)
     assert add(admin, enabled=False).status_code == 200
     assert takes.waiting() == []
+
+
+def zone_note(client, camera):
+    with sqlite3.connect(client.app.state.state.path) as con:
+        return con.execute("SELECT zones_hash, due, fits FROM zone_notes WHERE camera = ?", (camera,)).fetchone()
+
+
+def test_a_neutral_name_takes_the_zones_note_with_it_unchanged(admin, token):
+    notes = ZoneNotes(admin.app.state.state)
+    notes.fit("picam_h265", "h")
+    assert admin.post("/api/v1/cameras/picam_h265/neutral-name", headers=JSON_HEADERS).status_code == 200
+    assert zone_note(admin, "picam_h265") is None
+    assert zone_note(admin, NEUTRAL) == ("h", 0, 1)
+
+
+def test_removing_an_entry_drops_its_zones_note(admin):
+    ZoneNotes(admin.app.state.state).fit("main_st", "h")
+    config = location_config.NodeRedConfig(admin.app.state.config_path)
+    config.add_camera("main_st", "picam_h265", True, None, None)  # a duplicate of the first entry
+    assert config.save()
+    assert admin.delete("/api/v1/cameras/main_st", headers=JSON_HEADERS).status_code == 200
+    assert zone_note(admin, "main_st") is None

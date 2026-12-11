@@ -22,6 +22,7 @@ from tm_control.modules.location import reconcile
 from tm_control.modules.location.aim import UNKNOWN_RANGE_M
 from tm_control.modules.location.mounting import AIM_FIELDS, Mounting, cosines
 from tm_control.modules.location.places import Places
+from tm_control.modules.location.setup_marks import ZoneNotes
 from tm_control.modules.pictures.takes import Takes
 
 from test_api_surveys import (  # noqa: F401  (no_waiting and admin are fixtures)
@@ -37,6 +38,7 @@ from test_api_surveys import (  # noqa: F401  (no_waiting and admin are fixtures
     deploy,
     file_data,
     first_place,
+    note_due,
     no_waiting,
     rows,
     surveys_router,
@@ -2110,3 +2112,23 @@ def test_a_changed_pair_is_audited_once(admin, not_recorded):
     saved(admin, in_use, sent)
     found = [detail for action, detail in audit_rows(admin) if action == "survey.radar_cosine"]
     assert found == [f"{in_use} {RADAR[1]} inbound 0.0>20.0 outbound 0.0>20.0"]
+
+
+def test_a_save_that_starts_a_deployment_makes_the_zones_note_due(admin, recorded):
+    in_use = first_place(admin)
+    fill_camera(admin, in_use)
+    ZoneNotes(admin.app.state.state).fit("cam", "h")
+    saved(admin, in_use, [item(CAMERA, **{**POLE, "heading_deg": 90})], moved=True)
+    assert note_due(admin) == 1
+
+
+def test_a_save_that_starts_nothing_and_a_dry_run_leave_the_zones_note(admin, recorded):
+    in_use = first_place(admin)
+    fill_camera(admin, in_use)
+    ZoneNotes(admin.app.state.state).fit("cam", "h")
+    changed = [item(CAMERA, **{**POLE, "heading_deg": 90})]
+    for moved in (True, False):
+        assert put(admin, in_use, changed, moved=moved, dry_run=True).status_code == 200
+    assert note_due(admin) == 0
+    saved(admin, in_use, changed, moved=False)  # measured better: the view is the same, nothing starts
+    assert note_due(admin) == 0

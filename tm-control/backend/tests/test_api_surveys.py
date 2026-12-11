@@ -24,6 +24,7 @@ from tm_control.modules.location import square
 from tm_control.modules.location.mounting import AIM_FIELDS, COSINE_KEYS
 from tm_control.modules.location.config import NodeRedConfig
 from tm_control.modules.location.places import MapDisplay, Places
+from tm_control.modules.location.setup_marks import ZoneNotes
 from tm_control.modules.pictures.store import Pictures
 from tm_control.modules.pictures.takes import Takes
 from tm_control.modules.sharing import follow
@@ -2821,3 +2822,16 @@ def test_a_server_save_after_by_file_is_not_read_as_by_file(admin):
     share(admin, location="approximate", size=4)
     state = places(admin)
     assert state["sharing"]["target"] == "maintainer" and state["public_map"]["target"] == "maintainer"
+
+
+def note_due(client):
+    with sqlite3.connect(client.app.state.state.path) as con:
+        return con.execute("SELECT due FROM zone_notes WHERE camera = 'cam'").fetchone()[0]
+
+
+def test_a_deploy_to_another_place_makes_the_zones_note_due(admin):
+    first_place(admin)
+    ZoneNotes(admin.app.state.state).fit("cam", "h")
+    assert note_due(admin) == 0
+    deploy(admin, create(admin)["id"])
+    assert note_due(admin) == 1

@@ -281,6 +281,18 @@ MIGRATIONS = [
     ALTER TABLE surveys ADD COLUMN map_size INTEGER
         CHECK (map_size IN (1, 2, 4, 8, 32) AND (map_size IS NULL) = (map_display IS NULL));
     """,
+    # A note of each camera's four zones (checklist PR 1): a hash of the zones as they were when the place was set up,
+    # when it was noted, whether it waits to be taken again (due), and whether an administrator said the zones fit.
+    # By the camera's config.yml key; no zone's name, no coordinate.
+    """
+    CREATE TABLE zone_notes (
+        camera TEXT PRIMARY KEY,
+        zones_hash TEXT NOT NULL,
+        noted_at TEXT NOT NULL,
+        due INTEGER NOT NULL DEFAULT 0 CHECK (due IN (0, 1)),
+        fits INTEGER NOT NULL DEFAULT 0 CHECK (fits IN (0, 1))
+    );
+    """,
 ]
 
 
