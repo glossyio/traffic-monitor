@@ -313,6 +313,9 @@ def edit_user_data(text, *, hostname, login, public_key):
 def write_user_data(path, text):
     """Replace user-data whole or not at all: a temporary file beside it, synced, renamed, then the folder synced."""
     path = Path(path)
+    for stale in path.parent.glob(".user-data.*.tmp"):  # left by a run that was killed: it holds the password hash
+        with contextlib.suppress(FileNotFoundError):
+            stale.unlink()
     descriptor, temporary = tempfile.mkstemp(dir=path.parent, prefix=".user-data.", suffix=".tmp")
     try:
         with os.fdopen(descriptor, "w") as file:

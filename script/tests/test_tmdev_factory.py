@@ -5,10 +5,13 @@ Every test points TM_FACTORY_INVENTORY at its own temporary folder. The card is 
 Raspberry Pi Imager writes; nothing here reads a real card.
 """
 
+import fcntl
 import functools
 import importlib.machinery
 import importlib.util
 import sys
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -31,10 +34,10 @@ def load(path, name):
     return module
 
 
-factory = load(DEVPI / "factory.py", "factory_under_test")
+tmdev = load(DEVPI / "tmdev.py", "tmdev_for_factory")
+factory = tmdev.factory  # the module tmdev.py itself uses, so a test's monkeypatch reaches the command
 helper = load(REPO / "tm-control" / "jobs" / "tm-hotspot-setup", "tm_hotspot_setup_for_factory")
 devpi_checks = load(DEVPI / "tests" / "devpi_checks.py", "devpi_checks_for_factory")
-tmdev = load(DEVPI / "tmdev.py", "tmdev_for_factory")
 DevPiError = factory.DevPiError
 
 CARD = (Path(__file__).resolve().parent / "fixtures" / "imager_user_data.yml").read_text()
@@ -233,3 +236,167 @@ def test_the_card_is_written_whole_or_not_at_all(tmp_path, monkeypatch):
     with pytest.raises(OSError):
         factory.write_user_data(path, "#cloud-config\nhostname: tm-4f2a\n")
     assert path.read_text() == CARD and [entry.name for entry in tmp_path.iterdir()] == ["user-data"]
+
+
+def test_a_temporary_file_a_killed_run_left_is_removed(tmp_path):
+    path = tmp_path / "user-data"
+    path.write_text(CARD)
+    (tmp_path / ".user-data.k1ll3d.tmp").write_text(CARD)
+    factory.write_user_data(path, "#cloud-config\nhostname: tm-4f2a\n")
+    assert sorted(entry.name for entry in tmp_path.iterdir()) == ["user-data"]
+
+
+def card(folder, *options, text=CARD):
+    """Run factory card on a boot folder made under folder (user-data holding text) with a public key beside it."""
+    boot = folder / "boot"
+    boot.mkdir(parents=True)
+    if isinstance(text, bytes):
+        (boot / "user-data").write_bytes(text)
+    else:
+        (boot / "user-data").write_text(text)
+    (boot / "cmdline.txt").write_text("")
+    (boot / "config.txt").write_text("")
+    pub = folder / "tm_dev.pub"
+    pub.write_text(KEY + "\n")
+    return tmdev.main(["factory", "card", str(boot), "--key", str(pub), *options]), boot
+
+
+def test_factory_card_names_the_card_and_records_the_unit(tmp_path, capsys):
+    status, boot = card(tmp_path, "--ai", "hailo8l")
+    said = capsys.readouterr()
+    name = yaml.safe_load((boot / "user-data").read_text())["hostname"]
+    code = factory.UNIT_NAME.fullmatch(name).group(1)
+    inventory = factory.load(tmp_path / "factory-units.yml")
+    unit = factory.units(inventory)[name]
+    assert status == 0 and any(c.isdigit() for c in code)
+    assert unit["ansible_host"] == name + ".local" and unit["ansible_user"] == "tmdev"
+    assert unit["ansible_ssh_private_key_file"] == str(tmp_path / "tm_dev")
+    assert unit["tm_factory"]["system_user"] == "owner" and unit["tm_factory"]["wifi_country"] == "US"
+    assert unit["tm_expect"]["ai_coprocessor"] == "hailo8l" and unit["tm_expect"]["environmental"] == []
+    assert inventory["all"]["vars"]["tm_factory_codes"] == [code]
+    assert said.out == (f"{name}: the card is ready. Its hotspot will be TM-{code.upper()}.\n"
+                        "Unmount the card before you take it out.\n"
+                        f"Added to {tmp_path / 'factory-units.yml'} (system account: owner, Wi-Fi country: US).\n")
+    assert "notarealhash" not in said.out + said.err
+
+
+def test_air_quality_the_country_and_the_address_are_recorded(tmp_path):
+    status, boot = card(tmp_path, "--ai", "none", "--air-quality", "--country", "gb", "--address", "192.0.2.7")
+    [unit] = factory.units(factory.load(tmp_path / "factory-units.yml")).values()
+    assert status == 0 and unit["tm_factory"]["wifi_country"] == "GB" and unit["ansible_host"] == "192.0.2.7"
+    assert unit["tm_expect"]["environmental"] == [{"name": "sensorname01", "model": "enviroplus-pms5003"}]
+
+
+def test_a_second_run_on_the_same_card_keeps_its_name(tmp_path, capsys):
+    _, boot = card(tmp_path, "--ai", "hailo8l")
+    first = (boot / "user-data").read_text()
+    capsys.readouterr()
+    assert tmdev.main(["factory", "card", str(boot), "--key", str(tmp_path / "tm_dev.pub"), "--ai", "hailo8l"]) == 0
+    inventory = factory.load(tmp_path / "factory-units.yml")
+    assert (boot / "user-data").read_text() == first
+    assert len(factory.units(inventory)) == 1 and len(inventory["all"]["vars"]["tm_factory_codes"]) == 1
+    said = capsys.readouterr().out.splitlines()
+    assert "this card already had its name" in said[0] and said[2].startswith("Still in ")
+
+
+def test_a_fresh_card_typed_with_a_listed_units_name_gets_a_new_code(tmp_path, capsys):
+    _, boot = card(tmp_path / "a", "--ai", "hailo8l")
+    name = yaml.safe_load((boot / "user-data").read_text())["hostname"]
+    typed = CARD.replace('hostname: "placeholder"', f'hostname: "{name}"')   # Imager remembered the name
+    status, again = card(tmp_path / "b", "--ai", "hailo8l", text=typed)
+    inventory = factory.load(tmp_path / "factory-units.yml")
+    assert status == 0 and yaml.safe_load((again / "user-data").read_text())["hostname"] != name
+    assert len(factory.units(inventory)) == 2 and "the card is ready" in capsys.readouterr().out.splitlines()[-3]
+
+
+def test_a_second_card_gets_another_code(tmp_path):
+    card(tmp_path / "a", "--ai", "hailo8l")            # the helper makes the folder
+    card(tmp_path / "b", "--ai", "hailo8l")            # the fixture points both at one inventory
+    inventory = factory.load(tmp_path / "factory-units.yml")
+    assert len(factory.units(inventory)) == 2 and len(set(inventory["all"]["vars"]["tm_factory_codes"])) == 2
+
+
+@pytest.mark.parametrize("options, text", [(("--ai", "hailo8l"), "#cloud-config\nhostname: placeholder\n"),
+                                           (("--ai", "hailo8l", "--country", "usa"), CARD),
+                                           (("--ai", "hailo8l", "--login", "Not A Login"), CARD)],
+                         ids=["no-account", "country", "login"])
+def test_a_refused_card_changes_nothing(tmp_path, options, text):
+    status, boot = card(tmp_path, *options, text=text)
+    assert status == 2 and (boot / "user-data").read_text() == text
+    assert not (tmp_path / "factory-units.yml").exists()
+
+
+def test_a_card_that_cannot_be_written_leaves_no_unit_and_keeps_its_code(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(factory, "write_user_data", lambda *a: (_ for _ in ()).throw(OSError(30, "Read-only file system")))
+    status, boot = card(tmp_path, "--ai", "hailo8l")
+    inventory = factory.load(tmp_path / "factory-units.yml")
+    assert status == 2 and (boot / "user-data").read_text() == CARD
+    assert factory.units(inventory) == {} and len(factory.issued(inventory)) == 1
+    assert "No unit was added" in capsys.readouterr().err
+
+
+def test_a_second_run_that_cannot_write_keeps_the_unit_listed(tmp_path, monkeypatch):
+    _, boot = card(tmp_path, "--ai", "hailo8l")
+    before = factory.load(tmp_path / "factory-units.yml")
+    monkeypatch.setattr(factory, "write_user_data", lambda *a: (_ for _ in ()).throw(OSError(30, "Read-only file system")))
+    assert tmdev.main(["factory", "card", str(boot), "--key", str(tmp_path / "tm_dev.pub"), "--ai", "hailo8l"]) == 2
+    assert factory.load(tmp_path / "factory-units.yml") == before
+
+
+def test_a_damaged_inventory_stops_before_the_card(tmp_path):
+    (tmp_path / "factory-units.yml").write_text("[]")
+    status, boot = card(tmp_path, "--ai", "hailo8l")
+    assert status == 2 and (boot / "user-data").read_text() == CARD
+    assert (tmp_path / "factory-units.yml").read_text() == "[]"
+
+
+def test_two_runs_at_once_take_turns(tmp_path):
+    lock = open(str(tmp_path / "factory-units.yml") + ".lock", "a")
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    done = []
+    worker = threading.Thread(target=lambda: done.append(card(tmp_path, "--ai", "hailo8l")[0]))
+    worker.start()
+    time.sleep(0.5)
+    assert done == []                                  # waiting for the lock
+    fcntl.flock(lock, fcntl.LOCK_UN)
+    worker.join(timeout=10)
+    assert done == [0]
+
+
+@pytest.mark.parametrize("text", [b"#cloud-config\nhostname: \xff\xfe\n", CARD + "when: 2026-99-99\n"], ids=["not-utf8", "bad-date"])
+def test_a_card_that_cant_be_read_as_cloud_config_is_an_error_not_a_traceback(tmp_path, capsys, text):
+    status, boot = card(tmp_path, "--ai", "hailo8l", text=text)
+    assert status == 2 and "ERROR: This card's user-data isn't a cloud-config file" in capsys.readouterr().err
+    assert (boot / "user-data").read_bytes() == (text if isinstance(text, bytes) else text.encode())
+    assert not (tmp_path / "factory-units.yml").exists()
+
+
+def test_an_inventory_that_cant_be_read_is_an_error(tmp_path, capsys):
+    (tmp_path / "factory-units.yml").mkdir()             # read_text: IsADirectoryError
+    status, boot = card(tmp_path, "--ai", "hailo8l")
+    assert status == 2 and "couldn't be read" in capsys.readouterr().err
+    assert (boot / "user-data").read_text() == CARD
+
+
+def test_an_inventory_lock_that_cant_be_made_is_an_error(tmp_path, monkeypatch, capsys):
+    (tmp_path / "a-file").write_text("")
+    monkeypatch.setenv("TM_FACTORY_INVENTORY", str(tmp_path / "a-file" / "factory-units.yml"))
+    status, boot = card(tmp_path, "--ai", "hailo8l")
+    assert status == 2 and "lock" in capsys.readouterr().err
+    assert (boot / "user-data").read_text() == CARD
+
+
+def test_an_inventory_that_cant_be_saved_leaves_the_card(tmp_path, monkeypatch, capsys):
+    def full(*args, **kwargs):
+        raise OSError(28, "No space left on device")
+    monkeypatch.setattr(factory.tempfile, "mkstemp", full)
+    status, boot = card(tmp_path, "--ai", "hailo8l")
+    assert status == 2 and "No space left on device" in capsys.readouterr().err
+    assert (boot / "user-data").read_text() == CARD and not (tmp_path / "factory-units.yml").exists()
+
+
+def test_a_relative_key_is_recorded_as_an_absolute_path(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    status, _ = card(tmp_path, "--ai", "hailo8l", "--key", "./tm_dev.pub")
+    [unit] = factory.units(factory.load(tmp_path / "factory-units.yml")).values()
+    assert status == 0 and unit["ansible_ssh_private_key_file"] == str(tmp_path / "tm_dev")
