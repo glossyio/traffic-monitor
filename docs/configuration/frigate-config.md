@@ -86,6 +86,8 @@ model:
     5: car
 ```
 
+On each of the three, then remove `- bus` from the list under `objects: track:`. Otherwise the Detection page shows `bus` amber, as tracked but not recognised, and Frigate logs a warning about it.
+
 ## Masks
 
 Go to **Settings > Camera configuration > Masks / Zones**.
@@ -103,7 +105,7 @@ Frigate's [masks](https://docs.frigate.video/configuration/masks) page has the d
 
 The Pi camera is set up to produce two streams. Frigate uses `picam_h265_detect` at 1536×864 by default, which gives the best balance of detail and load. A second stream, `picam_h265_detect_hr`, runs at 2304×1296 for cases where objects are small in the frame. Both read the camera's whole sensor; the smaller stream is the same view scaled down.
 
-To switch, change two things in the configuration editor under `cameras: picam_h265:`: the input `path` to `rtsp://{FRIGATE_GO2RTC_RTSP_USER}:{FRIGATE_GO2RTC_RTSP_PASSWORD}@host.containers.internal:8554/picam_h265_detect_hr`, and `detect: width: 2304` with `height: 1296`. Frigate fills in the `{…}` values from `frigate.env`. The [zones](../setup-guide.md#3-adjust-the-zones) still fit: the installer's, and any you draw in Frigate's zone editor, are fractions of the picture. The higher resolution costs CPU and may lower the frame rate on a busy road.
+To switch, change two things in the configuration editor under `cameras: picam_h265:`: the input `path` to `rtsp://{FRIGATE_GO2RTC_RTSP_USER}:{FRIGATE_GO2RTC_RTSP_PASSWORD}@host.containers.internal:8554/picam_h265_detect_hr`, and `detect: width: 2304` with `height: 1296`. Frigate fills in the `{…}` values from `frigate.env`. On a device installed at v0.8.0 or later, the [zones](../setup-guide.md#3-adjust-the-zones) still fit: the installer's, and any you draw in Frigate's zone editor, are fractions of the picture. The higher resolution costs CPU and may lower the frame rate on a busy road.
 
 ## Speed without a radar
 
@@ -204,7 +206,7 @@ The Status page's Configuration group has a **Frigate+** check. It compares the 
 | Status | Meaning |
 |---|---|
 | Passed | Frigate+ isn't in use: no key and no Frigate+ model. Or Frigate runs the Frigate+ model the config names. Without a key, it runs from the files on the device, and you can't submit snapshots. |
-| Warning | A key is set, but Frigate runs the installer's model, its own default model (on a device with no `model:` section), or one of your own. Snapshots can be submitted. Once Frigate+ has trained a model, set it as in [Use a model](#use-a-model); **Choose a model** opens the Detection page's box for its ID. |
+| Warning | A key is set, but Frigate runs the installer's model, its own default model (on a device without a Coral), or one of your own. Snapshots can be submitted. Once Frigate+ has trained a model, set it as in [Use a model](#use-a-model); **Choose a model** opens the Detection page's box for its ID. |
 | Problem | Frigate can't use the Frigate+ model the config names. Either no key is set and the model's files aren't on the device, so Frigate can't download it (**Set the key** opens the API key panel in the Detection page's Frigate+ section), or the model isn't built for the device's detector; where Frigate's log says why, the check quotes it. Also a problem: the model id has characters an id can't have, or Frigate isn't answering and its log has an error, which the check quotes. When Frigate+ gave Frigate no token for the key, as with a wrong key, the check says so, and **Set the key** opens the same panel. See [If Frigate stops over a model](#if-frigate-stops-over-a-model). |
 | Couldn't run | Frigate's config is missing or isn't valid YAML, or Frigate isn't answering and its log has no error to quote. Or Frigate is in safe mode for a reason other than the model, so whether it can use the model is unknown; the Apps group's **Frigate** check says why. |
 
@@ -225,7 +227,7 @@ To get Frigate running again, do one of these:
 1. On the Detection page, under **Other models on this device**, choose [**Use**](../use/detection.md#use-a-model) on **The installer's model** (on a device without a Coral, on **Frigate's built-in model**). While Frigate isn't answering, the device edits Frigate's config itself and restarts Frigate.
 2. Enter the right key on the Detection page, under [Frigate+](../use/detection.md#frigate-plus). Saving it restarts Frigate, which then fetches the model.
 3. Upload the model's two files on the Detection page, as in [A device without internet](#a-device-without-internet), and choose **Use**.
-4. As a last resort, over SSH, open Frigate's config as root with `sudo nano /opt/traffic-monitor/frigate/config/config.yml` and replace its `model:` section with the installer's. Copy it from the [default Frigate config](https://github.com/glossyio/traffic-monitor/blob/main/container/frigate/config/config.yml.j2), where its `path` names the `.tflite` file in `model_cache`, or from a backup beside the file, if an earlier run of the installer with `-f` left one. Only a device with a Coral has that section; on another device, delete the `model:` section. Then restart Frigate with `sudo systemctl restart frigate.service`.
+4. As a last resort, over SSH, open Frigate's config as root with `sudo nano /opt/traffic-monitor/frigate/config/config.yml` and replace its `model:` section with the installer's. Copy it from the [default Frigate config](https://github.com/glossyio/traffic-monitor/blob/main/container/frigate/config/config.yml.j2), where its `path` names the `.tflite` file in `model_cache`, or from a backup beside the file, if an earlier run of the installer with `-f` left one. That is the section of a device with a Coral; on a device with a Hailo or with no accelerator, replace the section with that device's lines under [A device installed before v0.8.0](#installed-before-080). Then restart Frigate with `sudo systemctl restart frigate.service`.
 
 Running the installer with `-f` doesn't help, because it keeps the `model:` section.
 
