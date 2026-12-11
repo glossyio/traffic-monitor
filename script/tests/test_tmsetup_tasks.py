@@ -1056,7 +1056,7 @@ def test_the_job_copy_names_the_tracked_job_scripts_and_nothing_else():
                             capture_output=True, text=True, check=True).stdout
     tracked = [Path(path) for path in listed.split("\0") if path]
     assert tracked and all(path.parent == Path("tm-control/jobs") for path in tracked)  # no folder inside it
-    assert task["loop"] == sorted(path.name for path in tracked)
+    assert task["loop"] == sorted(path.name for path in tracked), "the list is the files git tracks there, sorted"
     assert all((REPO / path).is_file() for path in tracked)
 
 
@@ -1102,17 +1102,19 @@ def _tasks_with_blocks(tasks):
 
 
 def test_the_folders_copied_whole_from_the_working_copy_are_the_known_ones():
+    """A source this can't work out counts as a folder, so it is looked at too: Jinja other than a listed loop's
+    item, or an item with no list to read it from."""
     found = set()
     for file in sorted((ROLE / "tasks").glob("*.yml")):
         for task in _tasks_with_blocks(load_role_yaml(f"tasks/{file.name}") or []):
-            copy = task.get("ansible.builtin.copy")
-            if not isinstance(copy, dict) or copy.get("remote_src") or "src" not in copy:
-                continue
-            loop = task.get("loop")
-            for item in (loop if isinstance(loop, list) else [""]):
-                src = str(copy["src"]).replace("{{ item }}", str(item))
-                if "{{" not in src and (ROLE / "files" / src).is_dir():
-                    found.add(src)
+            for module in ("ansible.builtin.copy", "ansible.legacy.copy", "copy"):
+                copy = task.get(module)
+                if not isinstance(copy, dict) or copy.get("remote_src") or "src" not in copy:
+                    continue
+                items = task["loop"] if isinstance(task.get("loop"), list) else []
+                for src in [str(copy["src"]).replace("{{ item }}", str(item)) for item in items] or [str(copy["src"])]:
+                    if "{{" in src or (ROLE / "files" / src).is_dir():
+                        found.add(src)
     assert found == set(WHOLE_FOLDER_COPIES)
 
 
