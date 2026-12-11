@@ -4,7 +4,9 @@ unit's radars. cameras_state is also what every write answers with, so the page 
 Each write holds app.state.reconcile_lock, reads config.yml and Frigate's cameras again, refuses with 409
 cameras_changed when they no longer match what the admin confirmed, edits config.yml, then (for a re-key) the places
 store, and records an audit row. The one write that goes to Frigate instead, its detection switch, holds the same
-lock and leaves config.yml alone. Frigate's camera name is never logged, audited, or put in an error message: audit rows
+lock and leaves config.yml alone. "These zones fit" (POST /cameras/{name}/zones/fit) holds it too, and writes only the
+camera's zones note in the state store (modules/location/setup_marks.py); every GET settles the recorded cameras' notes
+as the Zones check does. Frigate's camera name is never logged, audited, or put in an error message: audit rows
 carry the sensors.cameras key only.
 
 The reference picture (POST /cameras/{name}/reference) reads Frigate twice for the camera's current frame, plain and
@@ -34,14 +36,21 @@ from tm_control.adapters import frigate
 from tm_control.adapters.nodered import NodeRedError
 from tm_control.core.auth import Audit, User
 from tm_control.core.errors import ApiError
-from tm_control.modules.apps import probes
+from tm_control.modules.apps import probes, setup
 from tm_control.modules.apps.contracts import env_radar_names
 from tm_control.modules.auth.deps import require_admin
 from tm_control.modules.cameras import people, reference
 from tm_control.modules.cameras.names import is_neutral, new_name
 from tm_control.modules.cameras.shoot import NoShot, shoot
-from tm_control.modules.cameras.state import CameraRadar, CameraRow, CamerasState, compare, frigate_now
-from tm_control.modules.cameras.zones import ZoneFacts
+from tm_control.modules.cameras.state import (
+    CameraRadar,
+    CameraRow,
+    CamerasState,
+    compare,
+    fill_zones_notes,
+    frigate_now,
+)
+from tm_control.modules.cameras.zones import ZoneFacts, zones_hash
 from tm_control.modules.location.access import config_error, load_config, save_config
 from tm_control.modules.location.config import ConfigError, NodeRedConfig
 from tm_control.modules.location.places import Places
@@ -76,10 +85,12 @@ def cameras_state(request: Request) -> CamerasState:
             enabled=in_config.get(name, False),
             port_open=port_open if isinstance(port_open, bool) else None,
         ))
+    rows = compare(config.cameras(), cameras, in_config)
+    fill_zones_notes(app_state, rows, cameras)
     return CamerasState(
         frigate=state,
         plates=app_state.manifest.options.get("plate_recognizer") is True,
-        rows=compare(config.cameras(), cameras, in_config),
+        rows=rows,
         radars=radars,
     )
 
@@ -303,6 +314,30 @@ def set_detection(
                 502, "frigate_error", "Frigate didn't take the change. Try again, or use Frigate's own switch."
             )
     Audit(app_state.state).record(admin.id, "camera.detection_on" if body.enabled else "camera.detection_off", name)
+    return cameras_state(request)
+
+
+@router.post("/{name}/zones/fit", response_model=CamerasState)
+def zones_fit(name: str, request: Request, admin: User = Depends(require_admin)) -> CamerasState:
+    """An administrator says the camera's zones fit this place: its zones note becomes Frigate's zones as they are now,
+    fitting, and the Zones check reads it at the next report."""
+    app_state = request.app.state
+    with app_state.reconcile_lock:
+        config = load_config(app_state)
+        _exists(config, name)
+        cameras = frigate_now(app_state)[1]
+        if cameras is None:
+            raise ApiError(502, "frigate_error", "Frigate isn't answering, so its zones can't be read. Try again.")
+        row = _entry(compare(config.cameras(), cameras, config.radars()), name)
+        if row.in_frigate == "absent":
+            raise _changed()
+        if row.in_frigate == "off":
+            raise _camera_off()
+        if not setup.recorded([row]):
+            raise ApiError(409, "not_recorded", "This camera isn't recorded, so its zones aren't a setup step.")
+        ZoneNotes(app_state.state).fit(name, zones_hash(probes.mapping(cameras.get(row.frigate_camera))))
+    Audit(app_state.state).record(admin.id, "camera.zones_fit", name)
+    app_state.status.expire()
     return cameras_state(request)
 
 

@@ -1895,3 +1895,101 @@ def test_detection_is_unknown_without_config_yml(apps):
     apps.config_yml.unlink()
     check = detection_check(apps, {})
     assert (check.status, check.detail) == ("unknown", "config.yml is missing, so detection can't be checked.")
+
+
+# The Zones check's note (config.zones): to do until a recorded camera's zones change after its place was set up, or an
+# administrator says they fit
+
+ZONES_TODO = ("The zones of picam_h265 are as they were when this place was set up. Adjust them in Frigate to fit the "
+              "street, or say on the Cameras page that they fit.")
+ZONES_OK = ("Each enabled camera has zone_capture, zone_near, zone_far, and zone_radar, turned on. They were adjusted "
+            "or confirmed for this place.")
+
+
+def zones_check(apps, state, reading):
+    """config.zones with the state store and Node-RED's reading set (None: it can't say)."""
+    from tm_control.modules.apps import setup
+
+    context = apps.context(state)
+    context.probes[setup.COUNTED] = reading
+    [check] = contracts.zones(context)
+    return check
+
+
+def move_a_corner(apps):
+    apps.edit_json(FRIGATE_CONFIG, lambda config: config["cameras"]["picam_h265"]["zones"]["zone_capture"].update(
+        coordinates="0.11,0.12,0.53,0.14,0.55,0.56"))
+
+
+def test_zones_are_to_do_while_a_new_camera_has_them_as_they_were(apps, state):
+    check = zones_check(apps, state, {"picam_h265": False})
+    assert (check.status, check.detail, check.fix) == ("todo", ZONES_TODO, contracts.CAMERAS_LINK)
+
+
+def test_zones_of_a_camera_that_counted_under_an_earlier_version_are_done(apps, state):
+    """Review focus 2: the first note of a camera in service starts as fitting."""
+    check = zones_check(apps, state, {"picam_h265": True})
+    assert (check.status, check.detail, check.fix) == ("ok", ZONES_OK, None)
+
+
+def test_zones_wait_while_node_red_cant_say_whether_a_camera_with_no_note_counted(apps, state):
+    """Review focus 1: flows from before this version answer 404; nothing reads done, and nothing is noted."""
+    from tm_control.modules.location.setup_marks import ZoneNotes
+
+    check = zones_check(apps, state, None)
+    assert (check.status, check.fix) == ("unknown", None)
+    assert check.detail == ("Node-RED didn't answer, so it isn't known yet whether the zones of picam_h265 were "
+                            "adjusted for this place.")
+    assert ZoneNotes(state).settle({"picam_h265": "any"}, None) == {"picam_h265": "pending"}  # no note was taken
+
+
+def test_zones_moved_after_the_note_are_done(apps, state):
+    assert zones_check(apps, state, {"picam_h265": False}).status == "todo"
+    move_a_corner(apps)
+    check = zones_check(apps, state, {"picam_h265": False})
+    assert (check.status, check.detail, check.fix) == ("ok", ZONES_OK, None)
+
+
+def test_zones_an_administrator_said_fit_are_done(apps, state):
+    from tm_control.modules.cameras.zones import zones_hash
+    from tm_control.modules.location.setup_marks import ZoneNotes
+
+    assert zones_check(apps, state, {"picam_h265": False}).status == "todo"
+    frigate = probes.frigate_config(apps.context())
+    ZoneNotes(state).fit("picam_h265", zones_hash(frigate["cameras"]["picam_h265"]))
+    check = zones_check(apps, state, {"picam_h265": False})
+    assert (check.status, check.detail, check.fix) == ("ok", ZONES_OK, None)
+
+
+def test_a_missing_zone_is_still_the_warning_with_a_note(apps, state):
+    assert zones_check(apps, state, {"picam_h265": False}).status == "todo"
+    apps.edit_json(FRIGATE_CONFIG, lambda config: config["cameras"]["picam_h265"]["zones"].pop("zone_far"))
+    check = zones_check(apps, state, {"picam_h265": False})
+    assert check.status == "warn"
+    assert check.detail == (
+        "Camera picam_h265 has no zone_far in Frigate; without zone_near and zone_far, events get a direction only "
+        "from the radar. Draw the missing zones in Frigate, named exactly as listed."
+    )
+    assert check.fix == contracts.frigate_zones_link("picam_h265")
+
+
+def test_zones_without_the_state_store_are_as_before(apps):
+    context = apps.context()
+    [check] = contracts.zones(context)
+    assert (check.status, check.detail, check.fix) == (
+        "ok", "Each enabled camera has zone_capture, zone_near, zone_far, and zone_radar, turned on.", None)
+    assert "setup.counted" not in context.probes
+
+
+def test_zones_with_no_camera_recorded_are_as_before(apps, state):
+    apps.edit_config_yml(lambda data: data["sensors"]["cameras"]["picam_h265"].update(enabled=False))
+    check = zones_check(apps, state, {"picam_h265": False})
+    assert (check.status, check.detail) == (
+        "ok", "Each enabled camera has zone_capture, zone_near, zone_far, and zone_radar, turned on.")
+
+
+def test_zones_name_a_camera_by_its_key_and_frigates_name(apps, state):
+    point_at(apps, NEUTRAL, "picam_h265")
+    check = zones_check(apps, state, {NEUTRAL: False})
+    assert check.status == "todo"
+    assert check.detail.startswith(f"The zones of {NEUTRAL} (picam_h265) are as they were")

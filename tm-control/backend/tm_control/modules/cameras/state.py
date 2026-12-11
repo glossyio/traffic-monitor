@@ -15,11 +15,15 @@ from pydantic import BaseModel
 
 from tm_control import fake
 from tm_control.adapters import frigate
-from tm_control.modules.apps import probes
+from tm_control.adapters.nodered import NodeRedError
+from tm_control.modules.apps import probes, setup
 from tm_control.modules.apps.contracts import ZONES
 from tm_control.modules.apps.name_check import check_name
 from tm_control.modules.cameras.names import is_neutral
+from tm_control.modules.cameras.zones import zones_hash
 from tm_control.modules.location.config import CameraEntry
+from tm_control.modules.location.places import Places
+from tm_control.modules.location.setup_marks import ZoneNotes
 
 
 class CameraIssue(BaseModel):
@@ -62,6 +66,9 @@ class CameraRow(BaseModel):
     zones_off: list[str] | None  # of ZONES, there but turned off (Frigate 0.18's zone enabled); None as zones_missing
     zone_names: list[ZoneName] | None  # the other zones that are on, in Frigate's order; None as zones_missing
     issues: list[CameraIssue] = []  # what the camera checks report about this row; none while it is in step
+    # A recorded camera's zones: as they were when the place was set up and nobody has said they fit, changed since,
+    # or said to fit. None for a camera that isn't recorded, and while it isn't known yet (the Zones check's rule).
+    zones_note: Literal["untouched", "changed", "fits"] | None = None
 
 
 class CameraRadar(BaseModel):
@@ -218,3 +225,27 @@ def frigate_now(app_state) -> tuple[Literal["ok", "down", "safe_mode"], dict | N
     if probes.frigate_safe_mode(config):
         return "safe_mode", None
     return "ok", probes.mapping(config.get("cameras"))
+
+
+def _counted(app_state) -> dict[str, bool] | None:
+    """Node-RED's answer to which cameras have counted at the place in use; None with no place in use or no answer."""
+    place = Places(app_state.state).in_use()
+    if place is None:
+        return None
+    try:
+        return app_state.nodered.counted(place.id)
+    except NodeRedError:
+        return None
+
+
+def fill_zones_notes(app_state, rows: list[CameraRow], cameras: dict[str, dict] | None) -> None:
+    """Settle each recorded camera's zones note against Frigate's running config, as the Zones check does, and put it
+    on the camera's row. Nothing is read or written while Frigate gives no cameras or no camera is recorded."""
+    recorded = setup.recorded(rows)
+    if cameras is None or not recorded:
+        return
+    hashes = {row.name: zones_hash(probes.mapping(cameras.get(row.frigate_camera))) for row in recorded}
+    notes = ZoneNotes(app_state.state).settle(hashes, _counted(app_state))
+    for row in recorded:
+        note = notes[row.name]
+        row.zones_note = None if note == "pending" else note

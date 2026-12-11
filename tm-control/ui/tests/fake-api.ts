@@ -248,6 +248,7 @@ export function cameraRow(changes: Partial<CameraRow> = {}): CameraRow {
     zones_off: [],
     zone_names: [],
     issues: [],
+    zones_note: null,
     ...changes,
   }
 }

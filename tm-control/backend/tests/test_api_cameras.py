@@ -788,3 +788,140 @@ def test_removing_an_entry_drops_its_zones_note(admin):
     assert config.save()
     assert admin.delete("/api/v1/cameras/main_st", headers=JSON_HEADERS).status_code == 200
     assert zone_note(admin, "main_st") is None
+
+
+# The zones note: each recorded camera's row says whether its zones are as they were when the place was set up
+# (untouched), changed since, or said to fit; POST .../zones/fit is the Cameras page's "These zones fit"
+
+
+def zones_note_of(client, name="picam_h265"):
+    return next(row for row in cameras(client)["rows"] if row["name"] == name)["zones_note"]
+
+
+def counted_says(monkeypatch, client, reading):
+    """Node-RED's answer to which cameras have counted at the place in use, which the first read settles."""
+    in_use = client.get("/api/v1/surveys").json()["in_use"]
+    assert in_use
+    asked = []
+
+    def counted(survey_id):
+        asked.append(survey_id)
+        if isinstance(reading, Exception):
+            raise reading
+        return reading
+
+    monkeypatch.setattr(client.app.state.nodered, "counted", counted)
+    return in_use, asked
+
+
+def move_a_corner(monkeypatch, client):
+    config = fake.frigate_answer(client.app.state.settings)[0]
+    config["cameras"]["picam_h265"]["zones"]["zone_capture"]["coordinates"] = "0.11,0.12,0.53,0.14,0.55,0.56"
+    frigate_says(monkeypatch, config)
+    return config
+
+
+def fit(client, name="picam_h265"):
+    return client.post(f"/api/v1/cameras/{name}/zones/fit", headers=JSON_HEADERS)
+
+
+def test_a_recorded_cameras_row_says_its_zones_are_untouched_then_changed_then_fit(admin, monkeypatch):
+    in_use, asked = counted_says(monkeypatch, admin, {"picam_h265": False})
+    first, unpointed = cameras(admin)["rows"]
+    assert first["zones_note"] == "untouched" and unpointed["zones_note"] is None
+    assert asked == [in_use]
+    move_a_corner(monkeypatch, admin)
+    assert zones_note_of(admin) == "changed"
+    r = fit(admin)
+    assert r.status_code == 200, r.text
+    assert r.json()["rows"][0]["zones_note"] == "fits"
+    assert zones_note_of(admin) == "fits"
+
+
+def test_a_camera_that_counted_under_an_earlier_version_starts_as_fitting(admin, monkeypatch):
+    counted_says(monkeypatch, admin, {"picam_h265": True})
+    assert zones_note_of(admin) == "fits"
+
+
+def test_a_camera_with_database_capture_off_has_no_zones_note(admin, monkeypatch):
+    counted_says(monkeypatch, admin, {"picam_h265": False})
+    assert admin.put("/api/v1/cameras/picam_h265", json={"enabled": False}, headers=ORIGIN).status_code == 200
+    assert zones_note_of(admin) is None
+    assert zone_note(admin, "picam_h265") is None
+
+
+def test_a_camera_with_no_note_has_none_while_node_red_cant_say_and_nothing_is_stored(admin, monkeypatch):
+    counted_says(monkeypatch, admin, NodeRedError("unexpected"))
+    assert zones_note_of(admin) is None
+    assert zone_note(admin, "picam_h265") is None
+
+
+def test_zones_fit_stores_the_current_hash_audits_and_the_next_report_reads_it(admin, monkeypatch):
+    from tm_control.adapters.yamlfile import ConfigRead as Read
+    from tm_control.core.checks import CheckGroup
+    from tm_control.modules.apps import contracts, probes, setup
+    from tm_control.modules.cameras.zones import zones_hash
+
+    app_state = admin.app.state
+    counted_says(monkeypatch, admin, {"picam_h265": False})
+    status = app_state.status
+    status.groups = [CheckGroup("config", "Configuration", [contracts.zones])]
+    made = status.context_factory
+
+    def context():
+        found = made()
+        data = YAML(typ="safe", pure=True).load(app_state.config_path.read_text())
+        found.probes[probes.CONFIG_YML] = Read(data, None)
+        found.probes[probes.FRIGATE_CONFIG] = fake.frigate_answer(app_state.settings)[0]
+        found.probes[setup.COUNTED] = {"picam_h265": False}
+        return found
+
+    status.context_factory = context
+
+    def zones_row():
+        r = admin.get("/api/v1/status")
+        assert r.status_code == 200, r.text
+        return next(c for g in r.json()["groups"] for c in g["checks"] if c["id"] == "config.zones")
+
+    assert zones_row()["status"] == "todo"
+    assert fit(admin).status_code == 200
+    camera = fake.frigate_answer(app_state.settings)[0]["cameras"]["picam_h265"]
+    assert zone_note(admin, "picam_h265") == (zones_hash(camera), 0, 1)
+    assert audit_rows(admin) == [("camera.zones_fit", "picam_h265")]
+    assert zones_row()["status"] == "ok"  # within the cache's five seconds
+
+
+def test_zones_fit_is_refused_to_a_viewer(claimed_client, login):
+    Users(claimed_client.app.state.state).create(*VIEWER, "viewer")
+    login(claimed_client, *VIEWER)
+    assert fit(claimed_client).status_code == 403
+    assert zone_note(claimed_client, "picam_h265") is None
+
+
+def test_zones_fit_of_a_camera_that_isnt_recorded_is_refused(admin):
+    assert admin.put("/api/v1/cameras/picam_h265", json={"enabled": False}, headers=ORIGIN).status_code == 200
+    r = fit(admin)
+    assert r.status_code == 409 and error_code(r) == "not_recorded"
+    assert r.json()["error"]["message"] == "This camera isn't recorded, so its zones aren't a setup step."
+    assert zone_note(admin, "picam_h265") is None
+    assert audit_rows(admin) == [("camera.update", "picam_h265")]
+
+
+def test_zones_fit_needs_frigate(admin, monkeypatch):
+    frigate_says(monkeypatch, None)
+    r = fit(admin)
+    assert r.status_code == 502 and error_code(r) == "frigate_error"
+    assert r.json()["error"]["message"] == "Frigate isn't answering, so its zones can't be read. Try again."
+    assert zone_note(admin, "picam_h265") is None and audit_rows(admin) == []
+
+
+def test_zones_fit_of_a_camera_gone_or_off_answers_as_the_detection_switch_does(admin, monkeypatch):
+    with_camera(monkeypatch, admin, "picam_h265", enabled=False)
+    r = fit(admin)
+    assert r.status_code == 409 and error_code(r) == "camera_off"
+    monkeypatch.undo()
+    rekey(admin, "picam_h265", "main_st")
+    r = fit(admin, "main_st")
+    assert r.status_code == 409 and error_code(r) == "cameras_changed"
+    assert fit(admin, "nope").status_code == 404
+    assert audit_rows(admin) == []

@@ -1268,6 +1268,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cameras/{name}/zones/fit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Zones Fit
+         * @description An administrator says the camera's zones fit this place: its zones note becomes Frigate's zones as they are now,
+         *     fitting, and the Zones check reads it at the next report.
+         */
+        post: operations["zones_fit_api_v1_cameras__name__zones_fit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cameras/{name}/reference": {
         parameters: {
             query?: never;
@@ -2103,6 +2124,8 @@ export interface components {
              * @default []
              */
             issues: components["schemas"]["CameraIssue"][];
+            /** Zones Note */
+            zones_note?: ("untouched" | "changed" | "fits") | null;
         };
         /** CameraSettings */
         CameraSettings: {
@@ -6136,6 +6159,37 @@ export interface operations {
                 "application/json": components["schemas"]["CameraDetection"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CamerasState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    zones_fit_api_v1_cameras__name__zones_fit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

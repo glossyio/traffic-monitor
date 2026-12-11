@@ -31,6 +31,7 @@ from tm_control.modules.location.config import (
 from tm_control.modules.location.coordinates import exact, point_centre, read_heading
 from tm_control.modules.location.mounting import missing as missing_mounting
 from tm_control.modules.location.places import Places
+from tm_control.modules.location.setup_marks import ZoneNotes
 from tm_control.modules.sharing import in_force
 from tm_control.modules.sharing.consents import FILE, MAINTAINER, PRE_CONSENT, Consents, target_key
 
@@ -198,7 +199,9 @@ def detection(context: Context) -> list[Check]:
 
 
 def zones(context: Context) -> list[Check]:
-    """Each camera enabled in both has the zones the flows expect in Frigate, turned on."""
+    """Each camera enabled in both has the zones the flows expect in Frigate, turned on. Then each recorded camera's
+    zones note: "to do" while its zones are as they were when the place was set up and nobody has said they fit, and
+    "couldn't be checked" for a camera with no note while Node-RED can't say whether it has counted."""
 
     def check(status, detail, fix=None):
         return [Check(id="config.zones", title="Zones", status=status, detail=detail, fix=fix)]
@@ -213,7 +216,8 @@ def zones(context: Context) -> list[Check]:
         return check("unknown", "Frigate is in safe mode, with no cameras, so the cameras' zones can't be checked; see "
                                 "the Frigate check under Apps.")
     problems, cameras, any_missing, off_count = [], [], False, 0
-    for row in _compared(read, frigate):
+    rows = _compared(read, frigate)
+    for row in rows:
         # A duplicate's Frigate camera is its first entry's, which is checked there
         if "zones" not in _codes(row):
             continue
@@ -239,7 +243,32 @@ def zones(context: Context) -> list[Check]:
         # Zones are drawn in Frigate: one camera's link opens its zones there; the Cameras page marks each of several
         link = frigate_zones_link(cameras[0]) if len(cameras) == 1 else CAMERAS_LINK
         return check("warn", " ".join(problems) + " " + fix, link)
-    return check("ok", f"Each enabled camera has {listed(ZONES)}, turned on.")
+    present = f"Each enabled camera has {listed(ZONES)}, turned on."
+    if context.state is None:
+        return check("ok", present)
+    recorded = setup.recorded(rows)
+    if not recorded:
+        return check("ok", present)
+    notes = _zone_notes(context, recorded, probes.mapping(frigate.get("cameras")))
+    untouched = [_label(row.name, row.frigate_camera) for row in recorded if notes[row.name] == "untouched"]
+    pending = [_label(row.name, row.frigate_camera) for row in recorded if notes[row.name] == "pending"]
+    if untouched:
+        return check("todo", f"The zones of {listed(untouched)} are as they were when this place was set up. Adjust "
+                             "them in Frigate to fit the street, or say on the Cameras page that they fit.",
+                     CAMERAS_LINK)
+    if pending:
+        return check("unknown", f"Node-RED didn't answer, so it isn't known yet whether the zones of {listed(pending)} "
+                                "were adjusted for this place.")
+    return check("ok", f"{present} They were adjusted or confirmed for this place.")
+
+
+def _zone_notes(context: Context, recorded: list, cameras: dict) -> dict:
+    """Each recorded camera's zones note, settled against Frigate's running config (by the camera's config.yml key)."""
+    # Imported here: the cameras package imports this module.
+    from tm_control.modules.cameras.zones import zones_hash
+
+    hashes = {row.name: zones_hash(probes.mapping(cameras.get(row.frigate_camera))) for row in recorded}
+    return ZoneNotes(context.state).settle(hashes, setup.counted(context))
 
 
 def zone_names(context: Context) -> list[Check]:

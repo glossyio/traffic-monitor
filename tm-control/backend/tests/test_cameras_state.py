@@ -265,3 +265,9 @@ def test_a_friendly_name_of_an_odd_shape_is_no_name():
         zones = ZONES | {"zone_a6669b83": {"friendly_name": name}}
         [row] = compare([entry("camera_1_3fa9c2", "oak_ave_wide")], {"oak_ave_wide": {"zones": zones}})
         assert (row.zone_names[0].check, row.zone_names[0].friendly_name) == ("pattern", None)
+
+
+def test_compare_leaves_the_zones_note_to_the_page():
+    """The note is settled by the Cameras page's GET and by the Zones check, never by compare."""
+    rows = compare([entry("main_st")], {"main_st": {"zones": ZONES}, "oak_ave_tele": {}})
+    assert [row.zones_note for row in rows] == [None, None]

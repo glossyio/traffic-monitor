@@ -2511,6 +2511,49 @@
         }
       }
     },
+    "/api/v1/cameras/{name}/zones/fit": {
+      "post": {
+        "tags": [
+          "cameras"
+        ],
+        "summary": "Zones Fit",
+        "description": "An administrator says the camera's zones fit this place: its zones note becomes Frigate's zones as they are now,\nfitting, and the Zones check reads it at the next report.",
+        "operationId": "zones_fit_api_v1_cameras__name__zones_fit_post",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CamerasState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/cameras/{name}/reference": {
       "post": {
         "tags": [
@@ -4212,6 +4255,22 @@
             "type": "array",
             "title": "Issues",
             "default": []
+          },
+          "zones_note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "untouched",
+                  "changed",
+                  "fits"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zones Note"
           }
         },
         "type": "object",
