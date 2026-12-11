@@ -1,5 +1,5 @@
 ---
-description: Where to ask questions, report bugs, and share ideas: the chat, GitHub discussions, and issues.
+description: "Where to ask questions, report bugs, and share ideas: the chat, GitHub discussions, and issues."
 ---
 
 # Get support

@@ -1,5 +1,5 @@
 ---
-description: The variables in node-red-tm.env and frigate.env: radar serial ports, database path, MQTT broker, the Frigate+ key, and the values the installer fills in.
+description: "The variables in node-red-tm.env and frigate.env: radar serial ports, database path, MQTT broker, the Frigate+ key, and the values the installer fills in."
 ---
 
 # Env file settings

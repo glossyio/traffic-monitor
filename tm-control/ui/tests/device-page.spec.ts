@@ -9,10 +9,10 @@ const SECRETS = 'GET /api/v1/secrets'
 const RADARS = 'GET /api/v1/radars/settings'
 const NO_SECRETS = { secrets: [] }
 const FOUR_SECRETS = [
-  { name: 'thingsboard_access_token', title: 'ThingsBoard access token', set: true, ends_with: null, restarts: ['node-red-tm.service'] },
-  { name: 'frigate_plus_api_key', title: 'Frigate+ API key', set: false, ends_with: null, restarts: ['frigate.service'] },
-  { name: 'plate_recognizer_token', title: 'Plate Recognizer API token', set: false, ends_with: null, restarts: ['plate-recognizer.service', 'node-red-tm.service'] },
-  { name: 'plate_recognizer_license_key', title: 'Plate Recognizer license key', set: true, ends_with: null, restarts: ['plate-recognizer.service'] },
+  { name: 'thingsboard_access_token', title: 'ThingsBoard access token', set: true, restarts: ['node-red-tm.service'] },
+  { name: 'frigate_plus_api_key', title: 'Frigate+ API key', set: false, restarts: ['frigate.service'] },
+  { name: 'plate_recognizer_token', title: 'Plate Recognizer API token', set: false, restarts: ['plate-recognizer.service', 'node-red-tm.service'] },
+  { name: 'plate_recognizer_license_key', title: 'Plate Recognizer license key', set: true, restarts: ['plate-recognizer.service'] },
 ]
 const DIAGNOSTICS = 'tm-control diagnostics\nhostname: tm-fake\n'
 
@@ -161,7 +161,7 @@ describe('the Device page', () => {
     const { wrapper } = await mountApp('/device')
     await click(wrapper, 'Tokens and keys')
     expect(wrapper.findAll('h3').map((h) => h.text().trim())).not.toContain('ThingsBoard access token')
-    expect(wrapper.text()).not.toContain('Set, ending in') // the token has no ending, and its line isn't here
+    expect(wrapper.text()).not.toContain('ending in')
     expect(wrapper.text()).toContain('The ThingsBoard token is on the Sharing page.')
     const link = wrapper.findAll('a').find((a) => a.text().trim() === 'Sharing page')!
     expect(link.attributes('href')).toBe('/sharing')
@@ -195,6 +195,7 @@ describe('the Device page', () => {
         loads += 1
         if (loads === 1) return apiError(500, 'error', 'The device answered with an error.')
         const set = loads > 2
+        // an ending, as a version before sent
         return json(200, { secrets: [{ ...entry, set, ends_with: set ? '0001' : null }] })
       },
       'POST /api/v1/secrets/plate_recognizer_token': json(202, { id: 'job1' }),
@@ -212,7 +213,8 @@ describe('the Device page', () => {
     await field(wrapper, 'Plate Recognizer API token').setValue('pr-placeholder-0001')
     await click(wrapper, 'Save')
     expect(loads).toBe(3)
-    expect(wrapper.text()).toContain('Set, ending in 0001.')
+    expect(wrapper.text()).toContain('Set.')
+    expect(wrapper.text()).not.toContain('ending in')
     expect(wrapper.text()).toContain('Saved. Plate Recognizer and Node-RED restarted.')
   })
 

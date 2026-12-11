@@ -83,14 +83,12 @@ def test_get_secrets_is_admin_only_and_lists_the_available_ones(claimed_client, 
                 "name": TB,
                 "title": "ThingsBoard access token",
                 "set": False,
-                "ends_with": None,
                 "restarts": ["node-red-tm.service"],
             },
             {
                 "name": FRIGATE_PLUS,
                 "title": "Frigate+ API key",
                 "set": False,
-                "ends_with": None,
                 "restarts": ["frigate.service"],
             },
         ]
@@ -110,8 +108,11 @@ def test_plate_recognizer_secrets_appear_only_with_the_addon(settings, tmp_path,
     assert set_secret(client, PR_TOKEN, "pr-placeholder-0002").status_code == 202
     assert set_secret(client, PR_KEY, "pr-placeholder-0003").status_code == 202
     state = secrets(client)
-    assert state[PR_TOKEN]["set"] is True and state[PR_TOKEN]["ends_with"] == "0002"
-    assert state[PR_KEY]["set"] is True and state[PR_KEY]["ends_with"] is None  # the license key shows no ending
+    assert state[PR_TOKEN] == {
+        "name": PR_TOKEN, "title": "Plate Recognizer API token", "set": True,
+        "restarts": ["plate-recognizer.service", "node-red-tm.service"],
+    }
+    assert state[PR_KEY]["set"] is True and sorted(state[PR_KEY]) == ["name", "restarts", "set", "title"]
 
     login(claimed_client, *ADMIN)
     for name in (PR_TOKEN, PR_KEY):
@@ -131,33 +132,61 @@ def test_set_secret_starts_the_job_and_the_state_follows(claimed_client, login):
     job = claimed_client.get(f"/api/v1/jobs/{job_id}").json()
     assert job["name"] == "set-secret" and job["status"] == "succeeded"
     state = secrets(claimed_client)[TB]
-    assert state["set"] is True and state["ends_with"] is None  # the access token shows no part of itself
+    assert state["set"] is True
 
 
-def test_the_access_token_answers_no_last_characters(claimed_client, login):
-    login(claimed_client, *ADMIN)
-    value = "tb-placeholder-ab421"  # 20 characters, long enough that any other secret would show its ending
-    assert set_secret(claimed_client, TB, value).status_code == 202
-    listed = claimed_client.get("/api/v1/secrets")
-    sharing = claimed_client.get("/api/v1/sharing")
-    assert listed.status_code == 200 and sharing.status_code == 200
-    assert {s["name"]: s for s in listed.json()["secrets"]}[TB]["set"] is True
-    assert {s["name"]: s for s in listed.json()["secrets"]}[TB]["ends_with"] is None
-    assert sharing.json()["token"]["set"] is True and sharing.json()["token"]["ends_with"] is None
-    for answer in (listed, sharing):
-        assert value[-4:] not in answer.text and value not in answer.text
-
-
-def test_a_short_token_shows_no_ending(settings, tmp_path, login):
-    # The Frigate+ key has a fixed length, so the short-value rule is tested on Plate Recognizer's token, the other
-    # secret that shows its ending (the access token shows none at any length)
+def test_a_short_value_answers_set_and_nothing_else(settings, tmp_path, login):
+    # A value too short to have ever shown an ending
     client = addon_client(settings, tmp_path)
     login(client, *ADMIN)
     assert set_secret(client, PR_TOKEN, "pr6789").status_code == 202
     r = client.get("/api/v1/secrets")
     state = {s["name"]: s for s in r.json()["secrets"]}[PR_TOKEN]
-    assert state["set"] is True and state["ends_with"] is None
+    assert state["set"] is True and sorted(state) == ["name", "restarts", "set", "title"]
     assert "pr6789" not in r.text and "6789" not in r.text
+
+
+# Made-up values, one for each entered secret, in the secret's own format. Every four characters in a row hold a letter
+# that hexadecimal doesn't use, so no id, hash, or time in an answer matches one by chance.
+DISTINCT = {
+    TB: "zq7xk2vj9wq3zx8kqj4v",
+    FRIGATE_PLUS: "qz7xk2vj-9wq3-zx8k-qj4v-7kzq2xv9wj3q:zqx7vk9jw3q8zxk2vj7q9wzx3kq8vj2wzq7xk9vj",
+    PR_TOKEN: "wj3qz8xk7vq2jz9kxw4q",
+    PR_KEY: "kx9wq2zj7vk3qx8jz4wv",
+}
+# The routes that say something about an entered secret: each must answer, so the sweep can't pass by asking nothing
+MUST_ANSWER = ("/api/v1/secrets", "/api/v1/sharing", "/api/v1/models", "/api/v1/status", "/api/v1/system/diagnostics")
+
+
+def held(answers):
+    """(where, secret name) for each answer that holds four characters in a row of a made-up value. Names only."""
+    parts = {name: {value[i:i + 4] for i in range(len(value) - 3)} for name, value in DISTINCT.items()}
+    return sorted((where, name) for where, text in answers.items() for name in parts
+                  if any(part in text for part in parts[name]))
+
+
+def test_no_answer_holds_part_of_an_entered_secret(settings, tmp_path, login):
+    client = addon_client(settings, tmp_path)  # with the add-on, so all four are listed
+    login(client, *ADMIN)
+    paths = sorted(p for p, item in client.app.openapi()["paths"].items() if "get" in item and "{" not in p)
+    assert set(MUST_ANSWER) <= set(paths)
+    assert held({path: client.get(path).text for path in paths}) == []  # nothing matches before a value is set
+
+    answers = {}
+    for name, value in DISTINCT.items():
+        saved = set_secret(client, name, value)
+        assert saved.status_code == 202, name
+        answers[f"POST /secrets/{name}"] = saved.text
+        answers[f"the job of {name}"] = client.get(f"/api/v1/jobs/{saved.json()['id']}").text
+    for path in paths:
+        answer = client.get(path)
+        assert answer.status_code == 200 or path not in MUST_ANSWER, path
+        answers[path] = answer.text
+    assert held(answers) == []
+    listed = client.get("/api/v1/secrets").json()["secrets"]
+    assert [sorted(s) for s in listed] == [["name", "restarts", "set", "title"]] * 4
+    assert all(s["set"] is True for s in listed)
+    assert sorted(client.get("/api/v1/sharing").json()["token"]) == ["name", "restarts", "set", "title"]
 
 
 @pytest.mark.parametrize("value", ["", "   "])
@@ -199,19 +228,13 @@ def test_the_frigate_plus_key_row(claimed_client, login):
     login(claimed_client, *ADMIN)
     state = secrets(claimed_client)[FRIGATE_PLUS]
     assert state["title"] == "Frigate+ API key" and state["restarts"] == ["frigate.service"]
-    assert state["set"] is False and state["ends_with"] is None
+    assert state["set"] is False
     assert set_secret(claimed_client, FRIGATE_PLUS, PLACEHOLDER_KEY).status_code == 202
     assert claimed_client.app.state.jobs.last_request == {"name": FRIGATE_PLUS, "value": PLACEHOLDER_KEY}
     r = claimed_client.get("/api/v1/secrets")
     state = {secret["name"]: secret for secret in r.json()["secrets"]}[FRIGATE_PLUS]
-    assert state["set"] is True and state["ends_with"] == PLACEHOLDER_KEY[-4:]
-    assert PLACEHOLDER_KEY not in r.text
-
-
-def test_the_frigate_plus_key_still_answers_its_last_characters(claimed_client, login):
-    login(claimed_client, *ADMIN)
-    assert set_secret(claimed_client, FRIGATE_PLUS, PLACEHOLDER_KEY).status_code == 202
-    assert secrets(claimed_client)[FRIGATE_PLUS]["ends_with"] == PLACEHOLDER_KEY[-4:]
+    assert state["set"] is True and "ends_with" not in state
+    assert PLACEHOLDER_KEY not in r.text and PLACEHOLDER_KEY[-4:] not in r.text
 
 
 def test_the_frigate_plus_key_is_refused_in_the_wrong_format(claimed_client, login):
@@ -241,7 +264,7 @@ def test_remove_secret_sends_an_empty_value(claimed_client, login):
     assert r.status_code == 202 and r.json()["id"]
     assert claimed_client.app.state.jobs.last_request == {"name": TB, "value": ""}
     state = secrets(claimed_client)[TB]
-    assert state["set"] is False and state["ends_with"] is None
+    assert state["set"] is False
     assert remove_secret(claimed_client, TB).status_code == 202  # removing what isn't set still works
 
 

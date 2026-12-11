@@ -1,5 +1,5 @@
 ---
-description: The Movements dashboard: counts of objects by the sequence of zones they passed through, for checking against manual counts.
+description: "The Movements dashboard: counts of objects by the sequence of zones they passed through, for checking against manual counts."
 ---
 
 # Movements

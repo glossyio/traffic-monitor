@@ -103,7 +103,7 @@ The text shows for everyone, and the section is there even when the page can't l
 
 The panel titled **API key** holds the key. The Status page's **Set the key** opens it. The key is kept with the device's other secrets, not in `config.yml`.
 
-* The page never shows the key back. Beside the panel's title is a short note on whether the key is set: "not set", "set", or "set, ending in" its last four characters for a key of 12 or more characters. A set key's note adds ", in use" while Frigate runs a Frigate+ model; "not set" never does.
+* The page never shows the key back, not even part of it. Beside the panel's title is a short note on whether the key is set: "not set" or "set". A set key's note adds ", in use" while Frigate runs a Frigate+ model; "not set" never does. If you aren't sure which key the device has, save it again.
 * **Save** stores what you typed. A key is 36 characters, a colon, and 40 lowercase letters or digits, as Frigate+ shows it; the page refuses anything else. The eye icon shows the key while you type.
 * **Remove** asks first, then empties the key. Without a key, snapshots can't be submitted to Frigate+. A Frigate+ model whose files are on the device keeps running; one that isn't downloaded yet [stops Frigate](../configuration/frigate-config.md#if-frigate-stops-over-a-model) until the key is set again, and the Status page's Frigate+ check says so.
 * Saving or removing restarts Frigate, which takes about a minute. The device counts nothing meanwhile.

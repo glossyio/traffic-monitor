@@ -2375,17 +2375,22 @@ def test_the_default_is_never_exact(address, admin_session):
         f"saved again (HTTP status, the same as before): {put_back}")
 
 
-def test_the_access_token_answers_no_last_characters(address, admin_session):
-    """GET /sharing's token says whether the access token is set and shows none of its characters: `ends_with` is null
-    whether or not one is set. Nothing of the token is read, only the two keys."""
+def test_no_entered_secret_answers_an_ending(address, admin_session):
+    """No answer about an entered secret holds part of it: each entry of GET /secrets, and GET /sharing's token, has
+    the keys name, restarts, set, and title and no other, whether or not the secret is set. Only key names are read."""
+    answer = request_from_this_machine(address, f"{API}/secrets", cookie=admin_session)
+    found = answer.json() if answer.status == 200 else None
+    listed = found.get("secrets") if isinstance(found, dict) else None
+    assert isinstance(listed, list) and listed, f"GET {API}/secrets answered {answer.status}, not a list of secrets"
     status, state = sharing_answer(address, admin_session)
     assert status == 200 and state is not None, f"GET {API}/sharing with the admin session: HTTP {status}"
     token = state.get("token")
     assert isinstance(token, dict), f"token in GET {API}/sharing for the admin: {type(token).__name__}"
-    assert isinstance(token.get("set"), bool), f"token.set in GET {API}/sharing: {type(token.get('set')).__name__}"
-    assert token.get("ends_with") is None, (
-        f"token.ends_with in GET {API}/sharing (a token is set: {token.get('set')}): "
-        f"{'a value' if token.get('ends_with') else repr(token.get('ends_with'))}")
+    keys = {str(entry.get("name")): sorted(entry) for entry in listed if isinstance(entry, dict)}
+    keys["GET /sharing token"] = sorted(token)
+    del found, listed, state, token
+    wanted = ["name", "restarts", "set", "title"]
+    assert all(found == wanted for found in keys.values()), f"the keys of each entered secret's answer: {keys}"
 
 
 def test_the_sharing_preview_is_for_admins(address, admin_session, viewer_session):

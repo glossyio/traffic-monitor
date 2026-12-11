@@ -324,9 +324,8 @@ async function toggleNotice() {
   }
 }
 
-// No part of the token is drawn, whatever the answer carries
+// The page says only whether the token is set
 const tokenLine = computed(() => (props.state.token?.set ? 'Set.' : 'Not set.'))
-const tokenShown = computed(() => (props.state.token ? { ...props.state.token, ends_with: null } : null))
 
 // A port is a whole number from 1 to 65535, or empty
 const portNumber = computed(() => (port.value.trim() === '' ? null : Number(port.value.trim())))
@@ -601,8 +600,8 @@ if (mapOpen.value) void readPlaces()
         The server gives each device a token. Saving it restarts Node-RED, which takes about thirty seconds.
       </p>
       <!-- The token has a Save of its own, apart from the form's: its name and the border keep the two apart -->
-      <v-sheet v-if="tokenShown" border rounded="lg" color="surface" class="pa-4">
-        <EnteredSecret :secret="tokenShown" hide-title save-text="Save token" @changed="emit('reload')" />
+      <v-sheet v-if="state.token" border rounded="lg" color="surface" class="pa-4">
+        <EnteredSecret :secret="state.token" hide-title save-text="Save token" @changed="emit('reload')" />
       </v-sheet>
     </section>
 

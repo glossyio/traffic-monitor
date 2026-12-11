@@ -1,5 +1,5 @@
 ---
-description: The five radar tables: detected object velocities, timed counts, raw speed and magnitude readings, and per-object summaries.
+description: "The five radar tables: detected object velocities, timed counts, raw speed and magnitude readings, and per-object summaries."
 ---
 
 # Radar

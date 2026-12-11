@@ -14,29 +14,27 @@ const TOKEN: SecretState = {
   name: 'thingsboard_access_token',
   title: 'ThingsBoard access token',
   set: true,
-  ends_with: '0001',
   restarts: ['node-red-tm.service'],
 }
-const UNSET: SecretState = { ...TOKEN, set: false, ends_with: null }
+// An answer from a version before, which carried an ending: no part of it may be drawn
+const WITH_ENDING = { ...TOKEN, ends_with: '0001' } as SecretState
+const UNSET: SecretState = { ...TOKEN, set: false }
 const LICENSE_KEY: SecretState = {
   name: 'plate_recognizer_license_key',
   title: 'Plate Recognizer license key',
   set: true,
-  ends_with: null,
   restarts: ['plate-recognizer.service'],
 }
 const PLATE_TOKEN: SecretState = {
   name: 'plate_recognizer_token',
   title: 'Plate Recognizer API token',
   set: true,
-  ends_with: '0002',
   restarts: ['plate-recognizer.service', 'node-red-tm.service'],
 }
 const FRIGATE_PLUS_KEY: SecretState = {
   name: 'frigate_plus_api_key',
   title: 'Frigate+ API key',
   set: true,
-  ends_with: '4567',
   restarts: ['frigate.service'],
 }
 
@@ -91,19 +89,14 @@ describe('an entered secret', () => {
     expect(button(mountAlone(EnteredSecret, { secret: UNSET }), 'Save').exists()).toBe(true)
   })
 
-  it('shows the ending of a set token and the Remove button', async () => {
+  it('says a set token is set, and offers Remove', async () => {
     fakeApi({})
-    const wrapper = await mountSecret(TOKEN)
-    expect(wrapper.text()).toContain('Set, ending in 0001.')
-    expect(button(wrapper, 'Remove').exists()).toBe(true)
-    expect(field(wrapper, 'ThingsBoard access token').element.value).toBe('')
-  })
-
-  it('shows "Set." without an ending for a license key', async () => {
-    fakeApi({})
-    const wrapper = await mountSecret(LICENSE_KEY)
+    const wrapper = await mountSecret(WITH_ENDING)
     expect(wrapper.text()).toContain('Set.')
     expect(wrapper.text()).not.toContain('ending in')
+    expect(wrapper.text()).not.toContain('0001')
+    expect(button(wrapper, 'Remove').exists()).toBe(true)
+    expect(field(wrapper, 'ThingsBoard access token').element.value).toBe('')
   })
 
   it('refuses an empty submit without calling the API', async () => {

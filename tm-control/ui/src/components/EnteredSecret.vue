@@ -64,10 +64,8 @@ const restartNote = computed(() => {
   return units.includes('frigate.service') ? `${note} Traffic isn't counted while it does.` : note
 })
 
-const stateLine = computed(() => {
-  if (!props.secret.set) return 'Not set.'
-  return props.secret.ends_with ? `Set, ending in ${props.secret.ends_with}.` : 'Set.'
-})
+// No part of a value is drawn: the line says only whether one is set
+const stateLine = computed(() => (props.secret.set ? 'Set.' : 'Not set.'))
 
 const form = ref<{ validate: () => Promise<{ valid: boolean }>; resetValidation: () => void } | null>(null)
 const value = ref('')
