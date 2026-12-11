@@ -49,7 +49,7 @@ Six checks are also steps of setting up a unit. A step that nobody has done yet 
 | Step | It is done when | What to do |
 |---|---|---|
 | **Clock** | The clock is synchronized, or the unit's clock chip has kept the time. See [The Clock check](#the-clock-check). | Set the date and time, or join Wi-Fi. |
-| **Location** | The place in use has a latitude and longitude and a time zone. | Add the place where the unit is and deploy there, or correct the place's location, on the [Location page](location.md). |
+| **Location** | The place in use has a time zone and, when it is the place the unit started with, a latitude and longitude. A place you added and deployed with no location is done: leaving it out is your choice. | Add the place where the unit is and deploy there, or correct the place's location, on the [Location page](location.md). |
 | **Mounting** | Each camera and radar has its heading, and each radar its angle into the road. | Set them on the [Mounting page](location.md#record-how-the-unit-is-mounted). |
 | **Detection** | Frigate's detection is on for each camera that is recorded. | Turn it on for the camera on the [Cameras page](cameras.md#change-a-cameras-settings). |
 | **Zones** | Each recorded camera's zones were adjusted after the place was set up, or an administrator said they fit. | Adjust the zones in Frigate, or choose **These zones fit** on the [Cameras page](cameras.md#the-cameras-page). |
@@ -63,12 +63,15 @@ The Clock and Detection steps are to do only until the place has counted for the
 
 The unit's clock chip, which a Raspberry Pi 5 keeps running from a clock battery while the unit is off, is how the check tells a unit whose clock is right from one whose clock has stopped. The check passes when the clock is synchronized with a time source, and also when no time source is reachable but the chip reads 2026 or later and is within an hour of the clock. A clock set by hand on a device whose chip can't be read passes when internet time is off.
 
+Each sentence that passes ends with the device's time zone, as the first one below does, so a wrong zone is seen. Each one that is to do or a warning ends with **Set the date and time, or join Wi-Fi.**
+
 | What it says | Result |
 |---|---|
 | **Synchronized. Time zone Europe/Berlin.** | Passed. |
 | **No time source is reachable. The unit's clock has kept the time since it was last set.** | Passed. The unit is offline, and its battery kept the time. |
 | **The time service is off. The unit's clock has kept the time since it was last set.** | Passed. Internet time is turned off, and the chip has the time. |
-| **The clock stopped while the unit was off, so it is behind by as long as the unit was off.** | To do. Set the date and time, or join Wi-Fi. A warning once the unit has counted. |
+| **Set by hand.** | Passed. Internet time is turned off, and the device has no clock chip it can read. |
+| **The clock stopped while the unit was off, so it is behind by as long as the unit was off.** | To do, or a warning once the unit has counted. The chip reads a date before 2026, as it does when it had no battery power while the unit was off. |
 | **The clock and the unit's clock chip disagree.** | To do, or a warning once the unit has counted. |
 | **No time source is reachable, so the clock runs on its own.** | To do, or a warning once the unit has counted. This is the reading when the chip can't be read. |
 | **The clock is wrong; set it on the Date and time page.** | A problem: the date is before 2026. |

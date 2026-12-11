@@ -61,7 +61,7 @@ A recorded camera, one with **Database capture** on whose Frigate camera is on, 
 | **Zones: adjusted since this place was set up.** | A zone changed in Frigate, so someone looked at them. |
 | **Zones: confirmed as fitting this place.** | An administrator chose **These zones fit**. |
 
-Choose **These zones fit** when the zones as they are cover the street: the device then counts the Zones step as done and keeps the zones as its reference, so a later change in Frigate reads as adjusted. A camera whose entry or Frigate camera is off has no line, and **These zones fit** says so, or that Frigate isn't answering, when it can't take them. When the device moves to another place, or you put another place in use, the zones are due to be looked at again there, and a line that said they fit reads as untouched until you adjust or confirm them. The device keeps only a fingerprint of each camera's four zones, never their shapes or names, to tell whether they changed.
+Choose **These zones fit** when the zones as they are cover the street: the device then counts the Zones step as done and keeps the zones as its reference, so a later change in Frigate reads as adjusted. A camera whose entry or Frigate camera is off has no line. If Frigate isn't answering when you choose **These zones fit**, the page says so, and you can try again. When the device moves to another place, or you put another place in use, the zones are due to be looked at again there, and a line that said they fit reads as untouched until you adjust or confirm them. The device keeps only a fingerprint of each camera's four zones, never their shapes or names, to tell whether they changed.
 
 ### Zone advice for an intersection
 
