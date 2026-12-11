@@ -3,9 +3,12 @@
 `script/requirements` and `tm-control/backend/requirements.txt` name the packages we choose; each has a lock beside it
 that `uv pip compile` made for the device's Python, with the indirect packages and the hash of every file. The first
 lines of a lock hold the command that made it.
+The last test here checks that the environment the tests run in holds the control app's lock's versions.
 """
 
+import importlib.metadata
 import re
+import sys
 from collections import namedtuple
 
 import pytest
@@ -51,6 +54,27 @@ def locked(path):
     return found
 
 
+def installed(name):
+    """The version of a package in the environment the tests run in, or None."""
+    try:
+        return importlib.metadata.version(name)
+    except importlib.metadata.PackageNotFoundError:
+        return None
+
+
+def differences(packages, version_of):
+    """How an environment differs from a lock: a line for each locked package it holds at another version, or not at all."""
+    found = []
+    for name in sorted(packages):
+        want = packages[name].version
+        have = version_of(name)
+        if have is None:
+            found.append(f"{name} is not installed (the lock has {want})")
+        elif have != want:
+            found.append(f"{name} is {have} (the lock has {want})")
+    return found
+
+
 @pytest.mark.parametrize(("direct", "lock"), PAIRS, ids=IDS)
 def test_every_locked_package_is_exact_and_hashed(direct, lock):
     packages = locked(lock)
@@ -77,3 +101,34 @@ def test_the_lock_was_made_for_the_devices_python(direct, lock):
 
 def test_the_installer_asks_for_one_ansible_version():
     assert re.fullmatch(r"ansible==\d+\.\d+\.\d+\n?", (REPO / "script/requirements").read_text())
+
+
+def test_an_environment_at_the_locks_versions_has_no_differences():
+    packages = {"fastapi": Locked("0.162.0", ["sha256:0"]), "idna": Locked("3.20", ["sha256:1"])}
+    assert differences(packages, {"fastapi": "0.162.0", "idna": "3.20"}.get) == []
+
+
+def test_another_version_and_a_missing_package_are_each_named():
+    packages = {
+        "opentelemetry-api": Locked("1.45.2", ["sha256:0"]),
+        "idna": Locked("3.20", ["sha256:1"]),
+        "h11": Locked("0.16.0", ["sha256:2"]),
+    }
+    assert differences(packages, {"opentelemetry-api": "1.46.0", "h11": "0.16.0"}.get) == [
+        "idna is not installed (the lock has 3.20)",
+        "opentelemetry-api is 1.46.0 (the lock has 1.45.2)",
+    ]
+
+
+HOW_TO_MATCH = (
+    "This environment's packages aren't the ones a device runs. Install the control app's lock into it: "
+    "{python} -m pip install --require-hashes -r {lock} "
+    "(CONTRIBUTING.md, Testing). If requirements.txt has just changed, remake the lock first."
+)
+
+
+def test_this_environment_holds_the_control_apps_locked_packages():
+    """The suites run the control app on the packages around them, so those are the ones a device installs."""
+    lock = PAIRS[1][1]
+    found = differences(locked(lock), installed)
+    assert not found, "; ".join(found) + ". " + HOW_TO_MATCH.format(python=sys.executable, lock=lock)
