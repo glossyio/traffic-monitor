@@ -998,6 +998,35 @@ def test_without_a_kept_section_and_without_a_coral_there_is_no_model_section():
     assert "model" not in frigate_config(tmsetup_detectors={}, tmsetup_frigate_model_keep={})
 
 
+DEFAULT_ZONES = {
+    "zone_capture": "0,0,1,0,1,1,0,1",
+    "zone_far": "0,0,1,0,1,0.5,0,0.5",
+    "zone_near": "0,0.5,1,0.5,1,1,0,1",
+    "zone_radar": "0.35,0.3,0.65,0.3,0.65,0.7,0.35,0.7",
+}
+
+
+def test_new_frigate_configs_draw_the_generic_zones_as_fractions():
+    zones = frigate_config(tmsetup_detectors={})["cameras"]["picam_h265"]["zones"]
+    assert {name: zone["coordinates"] for name, zone in zones.items()} == DEFAULT_ZONES
+    for zone in zones.values():
+        assert (zone["inertia"], zone["loitering_time"]) == (3, 0)
+        points = zone["coordinates"].split(",")
+        assert len(points) == 8 and all(0 <= float(point) <= 1 for point in points)
+        # Frigate 0.18.2 reads a zone as pixels when any value's text sorts after "1.0", as "1.00" does
+        assert not any(point > "1.0" for point in points)
+
+
+def test_new_frigate_configs_track_cars_and_no_bus_or_truck():
+    objects = frigate_config(tmsetup_detectors={})["objects"]
+    assert objects["track"] == ["bicycle", "person", "car", "motorcycle", "dog"]
+    assert set(objects["filters"]) == {"bicycle", "motorcycle", "person", "dog"}
+
+
+def test_new_frigate_configs_turn_frigates_version_check_off():
+    assert frigate_config(tmsetup_detectors={})["telemetry"] == {"version_check": False}
+
+
 def test_frigate_env_carries_the_proxy_secret():
     lines = render(
         "container/frigate/frigate.env.j2",
