@@ -59,8 +59,7 @@ const panelsOpen = ref<string[]>([...linked])
 const keyState = computed(() => {
   if (!key.value) return ''
   if (!key.value.set) return 'not set'
-  const set = key.value.ends_with ? `set, ending in ${key.value.ends_with}` : 'set'
-  return state.value?.running.kind === 'frigate_plus' ? `${set}, in use` : set
+  return state.value?.running.kind === 'frigate_plus' ? 'set, in use' : 'set'
 })
 
 async function loadSecrets() {
