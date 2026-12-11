@@ -23,16 +23,15 @@ A device that hasn't been claimed opens its setup page:
 
 ## 2. Turn on detection
 
-1. Open **Frigate** from the home page, logged in as the administrator.
-1. Go to **Settings > Configuration editor**.
-1. Under `cameras: picam_h265: detect:`, change `enabled: false` to `enabled: true`.
-1. Choose **Save & Restart**.
+1. Open **Cameras** from the home page, logged in as the administrator.
+1. Choose **Settings** on the camera's row.
+1. Turn on **Frigate detection**, and choose **Save**.
 
-When Frigate is back, its live view draws a box around anything that moves past the camera.
+The switch takes effect when you save, without restarting Frigate; see [Change a camera's settings](https://docs.trafficmonitor.ai/dev/use/cameras/#change-a-cameras-settings). Frigate's live view then draws a box around anything that moves past the camera.
 
 ## 3. Adjust the zones
 
-The Traffic Monitor looks for four zones with fixed names. Frigate ships with all four drawn for a sample roadway; drag their corners to fit yours.
+The Traffic Monitor looks for four zones with fixed names. A new device has all four drawn as a generic starting layout: `zone_capture` over the whole picture, `zone_far` over the top half, `zone_near` over the bottom half, and `zone_radar` in the middle. Drag their corners to fit your road.
 
 1. In Frigate, go to **Settings > Camera configuration > Masks / Zones**.
 1. Edit each zone in the table below, then save. Frigate restarts.
@@ -45,6 +44,10 @@ The Traffic Monitor looks for four zones with fixed names. Frigate ships with al
 | `zone_radar`   | The part of the road the radar covers accurately, roughly a rectangle from curb to curb in the middle of the frame. Keep it on a device without a radar too: draw it where you can measure the road, and give it the lengths of its sides if Frigate is to estimate speeds; see [Speed without a radar](https://docs.trafficmonitor.ai/dev/configuration/frigate-config/#speed-without-a-radar). | Speed statistics. Any object that enters a zone gets a speed from the radar, but the dashboards' speed statistics use only objects that passed through this zone. [Radar considerations](https://docs.trafficmonitor.ai/dev/deployment-and-mounting-guide/#radar-considerations) shows how to find the radar's coverage. |
 
 The four zones drawn over a residential street
+
+Installed before v0.8.0?
+
+Those devices have four zones drawn for a sample street at a larger picture size, so they reach outside the picture. Draw them again as the table says.
 
 Zones you draw for your own analysis, such as a stop-sign zone or a crosswalk, can have any other name. [Ideas and use cases](https://docs.trafficmonitor.ai/dev/help-and-faq/use-cases-and-scenarios/index.md) has examples. A zone's name is saved with every event that enters it and shared with the data, so name it for a direction or a lane, such as `zone_north` or `zone_lane_bus`, not for a street, an address, or a person; see [Zone names are saved with your data](https://docs.trafficmonitor.ai/dev/use/cameras/#zone-names-are-saved-with-your-data).
 

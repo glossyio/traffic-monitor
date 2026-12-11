@@ -1342,6 +1342,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#trucks-and-buses" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Trucks and buses
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Trucks and buses">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#installed-before-080" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A device installed before v0.8.0
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#masks" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1379,6 +1407,17 @@
     <span class="md-ellipsis">
       
         Recordings and snapshots
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-frigate-sends-out" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What Frigate sends out
       
     </span>
   </a>
@@ -2515,6 +2554,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#trucks-and-buses" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Trucks and buses
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Trucks and buses">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#installed-before-080" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A device installed before v0.8.0
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#masks" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2552,6 +2619,17 @@
     <span class="md-ellipsis">
       
         Recordings and snapshots
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-frigate-sends-out" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What Frigate sends out
       
     </span>
   </a>
@@ -2706,12 +2784,53 @@
 <figcaption>The debug view shows how detection is performing</figcaption>
 </figure>
 <h2 id="object-filters">Object filters<a class="headerlink" href="#object-filters" title="Permanent link">&para;</a></h2>
-<p>Frigate tracks <code>bicycle</code>, <code>person</code>, <code>car</code>, <code>bus</code>, <code>motorcycle</code>, and <code>dog</code> by default. Each object type has two scores in the <code>objects: filters:</code> section of the config:</p>
+<p>Frigate tracks <code>bicycle</code>, <code>person</code>, <code>car</code>, <code>motorcycle</code>, and <code>dog</code> by default. Each object type has two scores in the <code>objects: filters:</code> section of the config:</p>
 <ul>
 <li><code>min_score</code> is the score needed to start tracking an object.</li>
 <li><code>threshold</code> is the average score an object needs, over the time it's tracked, to count as a real detection.</li>
 </ul>
 <p>The defaults set <code>bicycle</code> low, so most kinds of bike are detected, and <code>motorcycle</code> high, so a large e-bike isn't called a motorcycle. If you see false positives for a type, raise its <code>threshold</code>; if you miss objects, lower it. Frigate's <a href="https://docs.frigate.video/configuration/object_filters/#object-scores">object filters</a> page describes these and the size and shape filters.</p>
+<h2 id="trucks-and-buses">Trucks and buses<a class="headerlink" href="#trucks-and-buses" title="Permanent link">&para;</a></h2>
+<p>A truck and a bus are counted as a <code>car</code> on every device, as a Frigate+ model counts them. A small model often calls one vehicle both a car and a truck, and Frigate would then count it twice. So the car counts and the car speed statistics include trucks and buses.</p>
+<p>The installer does this with <code>labelmap</code> lines in the <code>model:</code> section of Frigate's config, which give a label of the model another name. On a device with a Coral, the model's labels 5 (<code>bus</code>) and 7 (<code>truck</code>) become <code>car</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">model</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">labelmap</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">5</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">car</span>
+<span class="w">    </span><span class="nt">7</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">car</span>
+</code></pre></div>
+<p>A Frigate+ model has <code>school_bus</code> and <code>garbage_truck</code> of its own. To count them, add them to <code>objects: track:</code>.</p>
+<h3 id="installed-before-080">A device installed before v0.8.0<a class="headerlink" href="#installed-before-080" title="Permanent link">&para;</a></h3>
+<p>An update doesn't change Frigate's config file. The lines below are for a device that still runs the model it was installed with: on the <a href="../../use/detection/#the-detection-page">Detection page</a>, <strong>Model in use</strong> shows <strong>The installer's model</strong> or <strong>Frigate's built-in model</strong>. Until you add them:</p>
+<ul>
+<li>A device with a Coral doesn't count trucks at all.</li>
+<li>A device with a Hailo reads its model with the wrong label list: a dog is seen as a <code>cat</code>, which isn't tracked.</li>
+<li>A device with no accelerator counts a bus as <code>bus</code>.</li>
+</ul>
+<p>A device that runs a Frigate+ model or a model of your own needs no change. Don't add the lines there: <code>labelmap</code> renames labels by their number, so it would rename two of that model's own labels.</p>
+<p>Open Frigate's configuration editor, make the change for your device, and choose <strong>Save &amp; Restart</strong>.</p>
+<p>On a device with a Coral, add the two <code>labelmap</code> lines under the existing <code>model:</code> section, after its other lines:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">model</span><span class="p">:</span>
+<span class="w">  </span><span class="c1"># ...the lines already there...</span>
+<span class="w">  </span><span class="nt">labelmap</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">5</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">car</span>
+<span class="w">    </span><span class="nt">7</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">car</span>
+</code></pre></div>
+<p>On a device with a Hailo, add this whole section:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">model</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">model_type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">yolo-generic</span>
+<span class="w">  </span><span class="nt">width</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">320</span>
+<span class="w">  </span><span class="nt">height</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">320</span>
+<span class="w">  </span><span class="nt">input_tensor</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">nhwc</span>
+<span class="w">  </span><span class="nt">input_pixel_format</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">rgb</span>
+<span class="w">  </span><span class="nt">input_dtype</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">int</span>
+<span class="w">  </span><span class="nt">labelmap_path</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/labelmap/coco-80.txt</span>
+</code></pre></div>
+<p>On a device with no accelerator, add:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">model</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">labelmap</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">5</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">car</span>
+</code></pre></div>
+<p>On each of the three, then remove <code>- bus</code> from the list under <code>objects: track:</code>. Otherwise the Detection page shows <code>bus</code> amber, as tracked but not recognised, and Frigate logs a warning about it.</p>
 <h2 id="masks">Masks<a class="headerlink" href="#masks" title="Permanent link">&para;</a></h2>
 <p>Go to <strong>Settings &gt; Camera configuration &gt; Masks / Zones</strong>.</p>
 <ul>
@@ -2724,8 +2843,8 @@
 </div>
 <p>Frigate's <a href="https://docs.frigate.video/configuration/masks">masks</a> page has the details.</p>
 <h2 id="higher-resolution-stream">Higher-resolution stream<a class="headerlink" href="#higher-resolution-stream" title="Permanent link">&para;</a></h2>
-<p>The Pi camera is set up to produce two streams. Frigate uses <code>picam_h265_detect</code> at 1536×864 by default, which gives the best balance of detail and load. A second stream, <code>picam_h265_detect_hr</code>, runs at 2304×1296 for cases where objects are small in the frame.</p>
-<p>To switch, change two things in the configuration editor under <code>cameras: picam_h265:</code>: the input <code>path</code> to <code>rtsp://{FRIGATE_GO2RTC_RTSP_USER}:{FRIGATE_GO2RTC_RTSP_PASSWORD}@host.containers.internal:8554/picam_h265_detect_hr</code>, and <code>detect: width: 2304</code> with <code>height: 1296</code>. Frigate fills in the <code>{…}</code> values from <code>frigate.env</code>. Then redraw the <a href="../../setup-guide/#3-adjust-the-zones">zones</a> for the new frame size. The higher resolution costs CPU and may lower the frame rate on a busy road.</p>
+<p>The Pi camera is set up to produce two streams. Frigate uses <code>picam_h265_detect</code> at 1536×864 by default, which gives the best balance of detail and load. A second stream, <code>picam_h265_detect_hr</code>, runs at 2304×1296 for cases where objects are small in the frame. Both read the camera's whole sensor; the smaller stream is the same view scaled down.</p>
+<p>To switch, change two things in the configuration editor under <code>cameras: picam_h265:</code>: the input <code>path</code> to <code>rtsp://{FRIGATE_GO2RTC_RTSP_USER}:{FRIGATE_GO2RTC_RTSP_PASSWORD}@host.containers.internal:8554/picam_h265_detect_hr</code>, and <code>detect: width: 2304</code> with <code>height: 1296</code>. Frigate fills in the <code>{…}</code> values from <code>frigate.env</code>. On a device installed at v0.8.0 or later, the <a href="../../setup-guide/#3-adjust-the-zones">zones</a> still fit: the installer's, and any you draw in Frigate's zone editor, are fractions of the picture. The higher resolution costs CPU and may lower the frame rate on a busy road.</p>
 <h2 id="speed-without-a-radar">Speed without a radar<a class="headerlink" href="#speed-without-a-radar" title="Permanent link">&para;</a></h2>
 <p>Frigate can estimate the speed of an object that crosses a zone set up for it: a zone with exactly four corners, with the real length of each side entered under <code>distances</code>. Frigate's <a href="https://docs.frigate.video/configuration/zones/#speed-estimation">speed estimation</a> page shows how to draw one. Without such a zone, Frigate makes no estimate.</p>
 <p>The shortest way is to use <code>zone_radar</code>, which Frigate's configuration as installed already draws with four corners: measure each side on the road and add the lengths under <code>distances</code>. The dashboards' speed figures (the <a href="../../ui/monitoring/">car speed statistics and Latest observations</a>, and the legacy dashboard's speeding card) count only objects that entered <code>zone_radar</code>, so a speed zone drawn elsewhere fills in each event's speed but not those figures.</p>
@@ -2740,6 +2859,9 @@
 <span class="w">    </span><span class="nt">mqtt</span><span class="p">:</span>
 <span class="w">      </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
 </code></pre></div>
+<h2 id="what-frigate-sends-out">What Frigate sends out<a class="headerlink" href="#what-frigate-sends-out" title="Permanent link">&para;</a></h2>
+<p>The installer turns off Frigate's check for a newer version (<code>telemetry: version_check: false</code>), because the <a href="../../build-your-own-device-diy/update/">Software update</a> page updates Frigate with the rest of the device.</p>
+<p>A device with a Hailo needs the internet at Frigate's first start, when Frigate downloads its Hailo model once.</p>
 <h2 id="better-models">Better models<a class="headerlink" href="#better-models" title="Permanent link">&para;</a></h2>
 <p><a href="https://docs.frigate.video/plus/">Frigate+</a> is a paid service from the Frigate project, separate from the Traffic Monitor. You submit snapshots from your device, label them on the Frigate+ website, and Frigate+ trains a model on them, which can raise accuracy for a difficult site. Its documentation covers the account, labeling, and training.</p>
 <h3 id="enter-the-key">Enter the key<a class="headerlink" href="#enter-the-key" title="Permanent link">&para;</a></h3>
@@ -2795,7 +2917,7 @@
 <p>The key is then needed only to submit snapshots, which takes internet as well.</p>
 <h3 id="a-model-of-your-own">A model of your own<a class="headerlink" href="#a-model-of-your-own" title="Permanent link">&para;</a></h3>
 <p>You can also run a model that doesn't come from Frigate+. On the <a href="../../use/detection/#upload-a-model">Detection page</a>, upload the model's file with its <code>.json</code>, or upload the file alone and fill in what Frigate needs to know about it; the page writes the <code>.json</code>. Choose <strong>Use</strong>, and the page writes the model's <code>model:</code> section for you: its path, input size, input layout, model type, and label map.</p>
-<p>To do it by hand instead, copy the model's file into <code>/opt/traffic-monitor/frigate/config/model_cache/</code> over SSH, and set <code>path: /config/model_cache/&lt;file&gt;</code> in the <code>model:</code> section. Unlike a <code>plus://</code> model, it also needs the keys that describe it: <code>width</code>, <code>height</code>, <code>input_tensor</code>, <code>input_pixel_format</code>, <code>input_dtype</code>, <code>model_type</code>, and <code>labelmap_path</code>. Frigate's <a href="https://docs.frigate.video/configuration/advanced/reference">reference config</a> lists their values. The model must suit the device's detector, as a Frigate+ model must.</p>
+<p>To do it by hand instead, copy the model's file into <code>/opt/traffic-monitor/frigate/config/model_cache/</code> over SSH, and set <code>path: /config/model_cache/&lt;file&gt;</code> in the <code>model:</code> section. Unlike a <code>plus://</code> model, it also needs the keys that describe it: <code>width</code>, <code>height</code>, <code>input_tensor</code>, <code>input_pixel_format</code>, <code>input_dtype</code>, <code>model_type</code>, and <code>labelmap_path</code>. Frigate's <a href="https://docs.frigate.video/configuration/advanced/reference">reference config</a> lists their values. Remove the <code>labelmap</code> lines the installer wrote: they rename labels by their number, for the model the device was installed with (see <a href="#trucks-and-buses">Trucks and buses</a>). The model must suit the device's detector, as a Frigate+ model must.</p>
 <h3 id="what-the-installer-keeps">What the installer keeps<a class="headerlink" href="#what-the-installer-keeps" title="Permanent link">&para;</a></h3>
 <p>Running the installer with <code>-f</code> replaces Frigate's config with a fresh copy, but keeps the <code>model:</code> section you chose, however you set it, as long as it isn't the installer's own model. Comments inside the section are lost. After you change the accelerator, a kept model may not suit the new one, and the Status page says so. <a href="../../reference/tmsetup/#what-f-replaces">What <code>-f</code> replaces</a> and <a href="../../reference/tmsetup/#add-an-accelerator-later">Add an accelerator later</a> have the details.</p>
 <h3 id="the-frigate-check">The Frigate+ check<a class="headerlink" href="#the-frigate-check" title="Permanent link">&para;</a></h3>
@@ -2814,7 +2936,7 @@
 </tr>
 <tr>
 <td>Warning</td>
-<td>A key is set, but Frigate runs the installer's model, its own default model (on a device with no <code>model:</code> section), or one of your own. Snapshots can be submitted. Once Frigate+ has trained a model, set it as in <a href="#use-a-model">Use a model</a>; <strong>Choose a model</strong> opens the Detection page's box for its ID.</td>
+<td>A key is set, but Frigate runs the installer's model, its own default model (on a device without a Coral), or one of your own. Snapshots can be submitted. Once Frigate+ has trained a model, set it as in <a href="#use-a-model">Use a model</a>; <strong>Choose a model</strong> opens the Detection page's box for its ID.</td>
 </tr>
 <tr>
 <td>Problem</td>
@@ -2840,7 +2962,7 @@
 <li>On the Detection page, under <strong>Other models on this device</strong>, choose <a href="../../use/detection/#use-a-model"><strong>Use</strong></a> on <strong>The installer's model</strong> (on a device without a Coral, on <strong>Frigate's built-in model</strong>). While Frigate isn't answering, the device edits Frigate's config itself and restarts Frigate.</li>
 <li>Enter the right key on the Detection page, under <a href="../../use/detection/#frigate-plus">Frigate+</a>. Saving it restarts Frigate, which then fetches the model.</li>
 <li>Upload the model's two files on the Detection page, as in <a href="#a-device-without-internet">A device without internet</a>, and choose <strong>Use</strong>.</li>
-<li>As a last resort, over SSH, open Frigate's config as root with <code>sudo nano /opt/traffic-monitor/frigate/config/config.yml</code> and replace its <code>model:</code> section with the installer's. Copy it from the <a href="https://github.com/glossyio/traffic-monitor/blob/main/container/frigate/config/config.yml.j2">default Frigate config</a>, where its <code>path</code> names the <code>.tflite</code> file in <code>model_cache</code>, or from a backup beside the file, if an earlier run of the installer with <code>-f</code> left one. Only a device with a Coral has that section; on another device, delete the <code>model:</code> section. Then restart Frigate with <code>sudo systemctl restart frigate.service</code>.</li>
+<li>As a last resort, over SSH, open Frigate's config as root with <code>sudo nano /opt/traffic-monitor/frigate/config/config.yml</code> and replace its <code>model:</code> section with the installer's. Copy it from the <a href="https://github.com/glossyio/traffic-monitor/blob/main/container/frigate/config/config.yml.j2">default Frigate config</a>, where its <code>path</code> names the <code>.tflite</code> file in <code>model_cache</code>, or from a backup beside the file, if an earlier run of the installer with <code>-f</code> left one. That is the section of a device with a Coral; on a device with a Hailo or with no accelerator, replace the section with that device's lines under <a href="#installed-before-080">A device installed before v0.8.0</a>. Then restart Frigate with <code>sudo systemctl restart frigate.service</code>.</li>
 </ol>
 <p>Running the installer with <code>-f</code> doesn't help, because it keeps the <code>model:</code> section.</p>
 <div class="admonition info">

@@ -2513,14 +2513,13 @@
 <p><a href="../use/control-app/">Control app and login</a> explains each step, and how to add accounts for other people. If the device was claimed already, log in as the administrator.</p>
 <h2 id="2-turn-on-detection">2. Turn on detection<a class="headerlink" href="#2-turn-on-detection" title="Permanent link">&para;</a></h2>
 <ol>
-<li>Open <strong>Frigate</strong> from the home page, logged in as the administrator.</li>
-<li>Go to <strong>Settings &gt; Configuration editor</strong>.</li>
-<li>Under <code>cameras: picam_h265: detect:</code>, change <code>enabled: false</code> to <code>enabled: true</code>.</li>
-<li>Choose <strong>Save &amp; Restart</strong>.</li>
+<li>Open <strong>Cameras</strong> from the home page, logged in as the administrator.</li>
+<li>Choose <strong>Settings</strong> on the camera's row.</li>
+<li>Turn on <strong>Frigate detection</strong>, and choose <strong>Save</strong>.</li>
 </ol>
-<p>When Frigate is back, its live view draws a box around anything that moves past the camera.</p>
+<p>The switch takes effect when you save, without restarting Frigate; see <a href="../use/cameras/#change-a-cameras-settings">Change a camera's settings</a>. Frigate's live view then draws a box around anything that moves past the camera.</p>
 <h2 id="3-adjust-the-zones">3. Adjust the zones<a class="headerlink" href="#3-adjust-the-zones" title="Permanent link">&para;</a></h2>
-<p>The Traffic Monitor looks for four zones with fixed names. Frigate ships with all four drawn for a sample roadway; drag their corners to fit yours.</p>
+<p>The Traffic Monitor looks for four zones with fixed names. A new device has all four drawn as a generic starting layout: <code>zone_capture</code> over the whole picture, <code>zone_far</code> over the top half, <code>zone_near</code> over the bottom half, and <code>zone_radar</code> in the middle. Drag their corners to fit your road.</p>
 <ol>
 <li>In Frigate, go to <strong>Settings &gt; Camera configuration &gt; Masks / Zones</strong>.</li>
 <li>Edit each zone in the table below, then save. Frigate restarts.</li>
@@ -2561,6 +2560,10 @@
 <br />
 <figcaption>The four zones drawn over a residential street</figcaption>
 </figure>
+<div class="admonition info">
+<p class="admonition-title">Installed before v0.8.0?</p>
+<p>Those devices have four zones drawn for a sample street at a larger picture size, so they reach outside the picture. Draw them again as the table says.</p>
+</div>
 <p>Zones you draw for your own analysis, such as a stop-sign zone or a crosswalk, can have any other name. <a href="../help-and-faq/use-cases-and-scenarios/">Ideas and use cases</a> has examples. A zone's name is saved with every event that enters it and shared with the data, so name it for a direction or a lane, such as <code>zone_north</code> or <code>zone_lane_bus</code>, not for a street, an address, or a person; see <a href="../use/cameras/#zone-names-are-saved-with-your-data">Zone names are saved with your data</a>.</p>
 <h3 id="at-an-intersection">At an intersection<a class="headerlink" href="#at-an-intersection" title="Permanent link">&para;</a></h3>
 <p>Where the camera's view takes in a crossing, the radar can't tell one street from the other. A vehicle on the crossing street, or one that turns, can send readings that land on an event on the street you count. Draw the zones so that the radar's speeds belong to that street:</p>

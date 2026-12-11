@@ -422,6 +422,13 @@ A device that was already uploading to ThingsBoard keeps uploading after an upda
 
 The device doesn't upload its settings files, and the legacy dashboard has no Backup & Restore section. To keep a copy of your settings, see [Back up the device](https://docs.trafficmonitor.ai/dev/use/backup/index.md).
 
+## Frigate's settings after an update
+
+An update doesn't change Frigate's config file. A device installed before v0.8.0 keeps the labels and zones it was installed with until you change them in Frigate:
+
+- To count trucks and buses as cars, add the lines in [A device installed before v0.8.0](https://docs.trafficmonitor.ai/dev/configuration/frigate-config/#installed-before-080).
+- Its zones were drawn for a larger picture and reach outside it. Draw them again; see the note under [3. Adjust the zones](https://docs.trafficmonitor.ai/dev/setup-guide/#3-adjust-the-zones).
+
 ## What an update changes
 
 An update replaces the container images, service units, Node-RED flows, and the reverse proxy configuration. It keeps your settings files, the database, Frigate's recordings, and the device's accounts. With `-f`, it also replaces the settings files with fresh copies from the templates and keeps each old file beside the new one with a timestamp. The fresh `config.yml` has the upload off, which turns off every [sharing](https://docs.trafficmonitor.ai/dev/use/sharing/#what-the-installers-f-does-to-sharing) choice. [What `-f` replaces](https://docs.trafficmonitor.ai/dev/reference/tmsetup/#what-f-replaces) lists the files.
@@ -636,16 +643,15 @@ A device that hasn't been claimed opens its setup page:
 
 ## 2. Turn on detection
 
-1. Open **Frigate** from the home page, logged in as the administrator.
-1. Go to **Settings > Configuration editor**.
-1. Under `cameras: picam_h265: detect:`, change `enabled: false` to `enabled: true`.
-1. Choose **Save & Restart**.
+1. Open **Cameras** from the home page, logged in as the administrator.
+1. Choose **Settings** on the camera's row.
+1. Turn on **Frigate detection**, and choose **Save**.
 
-When Frigate is back, its live view draws a box around anything that moves past the camera.
+The switch takes effect when you save, without restarting Frigate; see [Change a camera's settings](https://docs.trafficmonitor.ai/dev/use/cameras/#change-a-cameras-settings). Frigate's live view then draws a box around anything that moves past the camera.
 
 ## 3. Adjust the zones
 
-The Traffic Monitor looks for four zones with fixed names. Frigate ships with all four drawn for a sample roadway; drag their corners to fit yours.
+The Traffic Monitor looks for four zones with fixed names. A new device has all four drawn as a generic starting layout: `zone_capture` over the whole picture, `zone_far` over the top half, `zone_near` over the bottom half, and `zone_radar` in the middle. Drag their corners to fit your road.
 
 1. In Frigate, go to **Settings > Camera configuration > Masks / Zones**.
 1. Edit each zone in the table below, then save. Frigate restarts.
@@ -658,6 +664,10 @@ The Traffic Monitor looks for four zones with fixed names. Frigate ships with al
 | `zone_radar`   | The part of the road the radar covers accurately, roughly a rectangle from curb to curb in the middle of the frame. Keep it on a device without a radar too: draw it where you can measure the road, and give it the lengths of its sides if Frigate is to estimate speeds; see [Speed without a radar](https://docs.trafficmonitor.ai/dev/configuration/frigate-config/#speed-without-a-radar). | Speed statistics. Any object that enters a zone gets a speed from the radar, but the dashboards' speed statistics use only objects that passed through this zone. [Radar considerations](https://docs.trafficmonitor.ai/dev/deployment-and-mounting-guide/#radar-considerations) shows how to find the radar's coverage. |
 
 The four zones drawn over a residential street
+
+Installed before v0.8.0?
+
+Those devices have four zones drawn for a sample street at a larger picture size, so they reach outside the picture. Draw them again as the table says.
 
 Zones you draw for your own analysis, such as a stop-sign zone or a crosswalk, can have any other name. [Ideas and use cases](https://docs.trafficmonitor.ai/dev/help-and-faq/use-cases-and-scenarios/index.md) has examples. A zone's name is saved with every event that enters it and shared with the data, so name it for a direction or a lane, such as `zone_north` or `zone_lane_bus`, not for a street, an address, or a person; see [Zone names are saved with your data](https://docs.trafficmonitor.ai/dev/use/cameras/#zone-names-are-saved-with-your-data).
 
@@ -1351,7 +1361,7 @@ Each model is a card with its name, its kind (Frigate+ or local), and when it wa
 | can't run on this detector | The model is built for another detector than the device's, so **Use** is off. |
 | incomplete                 | The model has its file but not its `.json`, or the other way round.           |
 
-The model the installer set up is shown as **The installer's model**. It has no `.json`, and it can't be deleted. A device without a Coral has no installer's model: Frigate then runs its own built-in model until you choose another, and the page shows it as **Frigate's built-in model**, which can't be deleted either.
+The model the installer set up is shown as **The installer's model**. It has no `.json`, and it can't be deleted. A device without a Coral has no installer's model: Frigate then runs its own built-in model until you choose another, and the page shows it as **Frigate's built-in model**, which can't be deleted either. The installer still gives Frigate's built-in model its settings, and **Use** on **Frigate's built-in model** puts those back.
 
 Everyone who can log in sees the models, the object lists, and the Frigate+ text. Administrators also get **Upload a model**, under the **Other models on this device** heading, then **Use**, **Download**, and **Delete** on each model, the Frigate+ API key, and **Use a model by its ID**. While Frigate runs another model, the device's default (the installer's model, or Frigate's built-in model on a device without a Coral) has a **Use** of its own.
 
@@ -1402,7 +1412,7 @@ A model without a `.json` the device can read downloads as its model file alone,
 
 The model in use's card holds two lists of objects. Select **Files and objects** on it to see them, above the model's files. The card first says that Frigate tracks only the objects in both lists, then gives:
 
-- **Objects the running model recognises** is what the running model can detect. The line under its title says where the list came from: Frigate when it answers, otherwise the model's `.json` or the installer's labels file. Objects the device also tracks are filled. Frigate fills the gaps in a model's label map with entries named `unknown`, which the page leaves out, so its count can be lower than the label map's.
+- **Objects the running model recognises** is what the running model can detect. The line under its title says where the list came from: Frigate when it answers, otherwise the model's `.json` or the installer's labels file. Objects the device also tracks are filled. Frigate fills the gaps in a model's label map with entries named `unknown`, which the page leaves out, so its count can be lower than the label map's. An object is listed once even when the model has several labels the device counts as one, such as a car, a bus, and a truck; see [Trucks and buses](https://docs.trafficmonitor.ai/dev/configuration/frigate-config/#trucks-and-buses).
 - **Objects tracked on this device** is the objects Frigate is set to track, from its `objects:` `track` lists. Objects the running model doesn't recognise are amber, and the title counts them.
 
 Each list with objects in it has a **Copy** button, and both lists are shown whenever **Files and objects** is open.
@@ -3089,12 +3099,72 @@ The debug view shows how detection is performing
 
 ## Object filters
 
-Frigate tracks `bicycle`, `person`, `car`, `bus`, `motorcycle`, and `dog` by default. Each object type has two scores in the `objects: filters:` section of the config:
+Frigate tracks `bicycle`, `person`, `car`, `motorcycle`, and `dog` by default. Each object type has two scores in the `objects: filters:` section of the config:
 
 - `min_score` is the score needed to start tracking an object.
 - `threshold` is the average score an object needs, over the time it's tracked, to count as a real detection.
 
 The defaults set `bicycle` low, so most kinds of bike are detected, and `motorcycle` high, so a large e-bike isn't called a motorcycle. If you see false positives for a type, raise its `threshold`; if you miss objects, lower it. Frigate's [object filters](https://docs.frigate.video/configuration/object_filters/#object-scores) page describes these and the size and shape filters.
+
+## Trucks and buses
+
+A truck and a bus are counted as a `car` on every device, as a Frigate+ model counts them. A small model often calls one vehicle both a car and a truck, and Frigate would then count it twice. So the car counts and the car speed statistics include trucks and buses.
+
+The installer does this with `labelmap` lines in the `model:` section of Frigate's config, which give a label of the model another name. On a device with a Coral, the model's labels 5 (`bus`) and 7 (`truck`) become `car`:
+
+```
+model:
+  labelmap:
+    5: car
+    7: car
+```
+
+A Frigate+ model has `school_bus` and `garbage_truck` of its own. To count them, add them to `objects: track:`.
+
+### A device installed before v0.8.0
+
+An update doesn't change Frigate's config file. The lines below are for a device that still runs the model it was installed with: on the [Detection page](https://docs.trafficmonitor.ai/dev/use/detection/#the-detection-page), **Model in use** shows **The installer's model** or **Frigate's built-in model**. Until you add them:
+
+- A device with a Coral doesn't count trucks at all.
+- A device with a Hailo reads its model with the wrong label list: a dog is seen as a `cat`, which isn't tracked.
+- A device with no accelerator counts a bus as `bus`.
+
+A device that runs a Frigate+ model or a model of your own needs no change. Don't add the lines there: `labelmap` renames labels by their number, so it would rename two of that model's own labels.
+
+Open Frigate's configuration editor, make the change for your device, and choose **Save & Restart**.
+
+On a device with a Coral, add the two `labelmap` lines under the existing `model:` section, after its other lines:
+
+```
+model:
+  # ...the lines already there...
+  labelmap:
+    5: car
+    7: car
+```
+
+On a device with a Hailo, add this whole section:
+
+```
+model:
+  model_type: yolo-generic
+  width: 320
+  height: 320
+  input_tensor: nhwc
+  input_pixel_format: rgb
+  input_dtype: int
+  labelmap_path: /labelmap/coco-80.txt
+```
+
+On a device with no accelerator, add:
+
+```
+model:
+  labelmap:
+    5: car
+```
+
+On each of the three, then remove `- bus` from the list under `objects: track:`. Otherwise the Detection page shows `bus` amber, as tracked but not recognised, and Frigate logs a warning about it.
 
 ## Masks
 
@@ -3111,9 +3181,9 @@ Frigate's [masks](https://docs.frigate.video/configuration/masks) page has the d
 
 ## Higher-resolution stream
 
-The Pi camera is set up to produce two streams. Frigate uses `picam_h265_detect` at 1536×864 by default, which gives the best balance of detail and load. A second stream, `picam_h265_detect_hr`, runs at 2304×1296 for cases where objects are small in the frame.
+The Pi camera is set up to produce two streams. Frigate uses `picam_h265_detect` at 1536×864 by default, which gives the best balance of detail and load. A second stream, `picam_h265_detect_hr`, runs at 2304×1296 for cases where objects are small in the frame. Both read the camera's whole sensor; the smaller stream is the same view scaled down.
 
-To switch, change two things in the configuration editor under `cameras: picam_h265:`: the input `path` to `rtsp://{FRIGATE_GO2RTC_RTSP_USER}:{FRIGATE_GO2RTC_RTSP_PASSWORD}@host.containers.internal:8554/picam_h265_detect_hr`, and `detect: width: 2304` with `height: 1296`. Frigate fills in the `{…}` values from `frigate.env`. Then redraw the [zones](https://docs.trafficmonitor.ai/dev/setup-guide/#3-adjust-the-zones) for the new frame size. The higher resolution costs CPU and may lower the frame rate on a busy road.
+To switch, change two things in the configuration editor under `cameras: picam_h265:`: the input `path` to `rtsp://{FRIGATE_GO2RTC_RTSP_USER}:{FRIGATE_GO2RTC_RTSP_PASSWORD}@host.containers.internal:8554/picam_h265_detect_hr`, and `detect: width: 2304` with `height: 1296`. Frigate fills in the `{…}` values from `frigate.env`. On a device installed at v0.8.0 or later, the [zones](https://docs.trafficmonitor.ai/dev/setup-guide/#3-adjust-the-zones) still fit: the installer's, and any you draw in Frigate's zone editor, are fractions of the picture. The higher resolution costs CPU and may lower the frame rate on a busy road.
 
 ## Speed without a radar
 
@@ -3139,6 +3209,12 @@ cameras:
     mqtt:
       enabled: false
 ```
+
+## What Frigate sends out
+
+The installer turns off Frigate's check for a newer version (`telemetry: version_check: false`), because the [Software update](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/update/index.md) page updates Frigate with the rest of the device.
+
+A device with a Hailo needs the internet at Frigate's first start, when Frigate downloads its Hailo model once.
 
 ## Better models
 
@@ -3197,7 +3273,7 @@ The key is then needed only to submit snapshots, which takes internet as well.
 
 You can also run a model that doesn't come from Frigate+. On the [Detection page](https://docs.trafficmonitor.ai/dev/use/detection/#upload-a-model), upload the model's file with its `.json`, or upload the file alone and fill in what Frigate needs to know about it; the page writes the `.json`. Choose **Use**, and the page writes the model's `model:` section for you: its path, input size, input layout, model type, and label map.
 
-To do it by hand instead, copy the model's file into `/opt/traffic-monitor/frigate/config/model_cache/` over SSH, and set `path: /config/model_cache/<file>` in the `model:` section. Unlike a `plus://` model, it also needs the keys that describe it: `width`, `height`, `input_tensor`, `input_pixel_format`, `input_dtype`, `model_type`, and `labelmap_path`. Frigate's [reference config](https://docs.frigate.video/configuration/advanced/reference) lists their values. The model must suit the device's detector, as a Frigate+ model must.
+To do it by hand instead, copy the model's file into `/opt/traffic-monitor/frigate/config/model_cache/` over SSH, and set `path: /config/model_cache/<file>` in the `model:` section. Unlike a `plus://` model, it also needs the keys that describe it: `width`, `height`, `input_tensor`, `input_pixel_format`, `input_dtype`, `model_type`, and `labelmap_path`. Frigate's [reference config](https://docs.frigate.video/configuration/advanced/reference) lists their values. Remove the `labelmap` lines the installer wrote: they rename labels by their number, for the model the device was installed with (see [Trucks and buses](#trucks-and-buses)). The model must suit the device's detector, as a Frigate+ model must.
 
 ### What the installer keeps
 
@@ -3210,7 +3286,7 @@ The Status page's Configuration group has a **Frigate+** check. It compares the 
 | Status       | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Passed       | Frigate+ isn't in use: no key and no Frigate+ model. Or Frigate runs the Frigate+ model the config names. Without a key, it runs from the files on the device, and you can't submit snapshots.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| Warning      | A key is set, but Frigate runs the installer's model, its own default model (on a device with no `model:` section), or one of your own. Snapshots can be submitted. Once Frigate+ has trained a model, set it as in [Use a model](#use-a-model); **Choose a model** opens the Detection page's box for its ID.                                                                                                                                                                                                                                                                                                                                                                                     |
+| Warning      | A key is set, but Frigate runs the installer's model, its own default model (on a device without a Coral), or one of your own. Snapshots can be submitted. Once Frigate+ has trained a model, set it as in [Use a model](#use-a-model); **Choose a model** opens the Detection page's box for its ID.                                                                                                                                                                                                                                                                                                                                                                                              |
 | Problem      | Frigate can't use the Frigate+ model the config names. Either no key is set and the model's files aren't on the device, so Frigate can't download it (**Set the key** opens the API key panel in the Detection page's Frigate+ section), or the model isn't built for the device's detector; where Frigate's log says why, the check quotes it. Also a problem: the model id has characters an id can't have, or Frigate isn't answering and its log has an error, which the check quotes. When Frigate+ gave Frigate no token for the key, as with a wrong key, the check says so, and **Set the key** opens the same panel. See [If Frigate stops over a model](#if-frigate-stops-over-a-model). |
 | Couldn't run | Frigate's config is missing or isn't valid YAML, or Frigate isn't answering and its log has no error to quote. Or Frigate is in safe mode for a reason other than the model, so whether it can use the model is unknown; the Apps group's **Frigate** check says why.                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
@@ -3231,7 +3307,7 @@ To get Frigate running again, do one of these:
 1. On the Detection page, under **Other models on this device**, choose [**Use**](https://docs.trafficmonitor.ai/dev/use/detection/#use-a-model) on **The installer's model** (on a device without a Coral, on **Frigate's built-in model**). While Frigate isn't answering, the device edits Frigate's config itself and restarts Frigate.
 1. Enter the right key on the Detection page, under [Frigate+](https://docs.trafficmonitor.ai/dev/use/detection/#frigate-plus). Saving it restarts Frigate, which then fetches the model.
 1. Upload the model's two files on the Detection page, as in [A device without internet](#a-device-without-internet), and choose **Use**.
-1. As a last resort, over SSH, open Frigate's config as root with `sudo nano /opt/traffic-monitor/frigate/config/config.yml` and replace its `model:` section with the installer's. Copy it from the [default Frigate config](https://github.com/glossyio/traffic-monitor/blob/main/container/frigate/config/config.yml.j2), where its `path` names the `.tflite` file in `model_cache`, or from a backup beside the file, if an earlier run of the installer with `-f` left one. Only a device with a Coral has that section; on another device, delete the `model:` section. Then restart Frigate with `sudo systemctl restart frigate.service`.
+1. As a last resort, over SSH, open Frigate's config as root with `sudo nano /opt/traffic-monitor/frigate/config/config.yml` and replace its `model:` section with the installer's. Copy it from the [default Frigate config](https://github.com/glossyio/traffic-monitor/blob/main/container/frigate/config/config.yml.j2), where its `path` names the `.tflite` file in `model_cache`, or from a backup beside the file, if an earlier run of the installer with `-f` left one. That is the section of a device with a Coral; on a device with a Hailo or with no accelerator, replace the section with that device's lines under [A device installed before v0.8.0](#installed-before-080). Then restart Frigate with `sudo systemctl restart frigate.service`.
 
 Running the installer with `-f` doesn't help, because it keeps the `model:` section.
 
@@ -3667,9 +3743,9 @@ Every run replaces the container images, service units, Node-RED flows, and the 
 - `/opt/traffic-monitor/frigate/frigate.env`. Its Frigate+ key comes from the device's secrets.
 - `/opt/traffic-monitor/plate-recognizer/plate-recognizer.env`, if Plate Recognizer is installed. Its token and license key come from the device's secrets.
 
-With `-f`, each is replaced by a fresh copy from its template, and the old file stays next to it with a timestamp in its name so you can copy your settings back. The MQTT broker login carries into the fresh `node-red-tm.env` and `frigate.env`. The fresh `config.yml` has the upload off, so every [sharing](https://docs.trafficmonitor.ai/dev/use/sharing/#what-the-installers-f-does-to-sharing) choice is turned off and none is restored. A fresh Frigate config has detection off and the sample zones, so afterwards turn detection on and redo your zones and masks, as in [First-time setup](https://docs.trafficmonitor.ai/dev/setup-guide/index.md).
+With `-f`, each is replaced by a fresh copy from its template, and the old file stays next to it with a timestamp in its name so you can copy your settings back. The MQTT broker login carries into the fresh `node-red-tm.env` and `frigate.env`. The fresh `config.yml` has the upload off, so every [sharing](https://docs.trafficmonitor.ai/dev/use/sharing/#what-the-installers-f-does-to-sharing) choice is turned off and none is restored. A fresh Frigate config has detection off and the generic starting zones, so afterwards turn detection on and redo your zones and masks, as in [First-time setup](https://docs.trafficmonitor.ai/dev/setup-guide/index.md).
 
-The fresh Frigate config keeps one thing from the old one: the `model:` section, if you chose a model, whether in Frigate's model picker, its configuration editor, or by hand (see [Better models](https://docs.trafficmonitor.ai/dev/configuration/frigate-config/#better-models)). It's kept even when Frigate can't load that model; see [If Frigate stops over a model](https://docs.trafficmonitor.ai/dev/configuration/frigate-config/#if-frigate-stops-over-a-model). The installer's own model section for a Coral isn't kept, so the fresh copy gets the model for the accelerator the installer finds. Comments inside a kept section are lost; its keys keep their order. If the old config isn't valid YAML, the fresh copy gets the installer's model section, and the installer says so.
+The fresh Frigate config keeps one thing from the old one: the `model:` section, if you chose a model, whether in Frigate's model picker, its configuration editor, or by hand (see [Better models](https://docs.trafficmonitor.ai/dev/configuration/frigate-config/#better-models)). It's kept even when Frigate can't load that model; see [If Frigate stops over a model](https://docs.trafficmonitor.ai/dev/configuration/frigate-config/#if-frigate-stops-over-a-model). The installer's own model section isn't kept, so the fresh copy gets the one for the accelerator the installer finds. A change you made inside the installer's section, such as another `labelmap` line, isn't kept either; copy it back from the old file. Comments inside a kept section are lost; its keys keep their order. If the old config isn't valid YAML, the fresh copy gets the installer's model section, and the installer says so.
 
 No run, with or without `-f`, replaces the device's accounts, its setup code, or the passwords and keys in `/etc/traffic-monitor/secrets/`, including the ThingsBoard token, the Frigate+ API key, and the Plate Recognizer token and license key you entered. The installer writes those values into `node-red-tm.env`, `frigate.env`, and `plate-recognizer.env` on every run, so a fresh copy from `-f` has them too. The installer takes no secret value as an option: enter the ThingsBoard token on the [Sharing page](https://docs.trafficmonitor.ai/dev/use/sharing/#set-the-access-token), the Plate Recognizer values on the [Device page](https://docs.trafficmonitor.ai/dev/use/device-health/#tokens-and-keys), and the Frigate+ key on the [Detection page](https://docs.trafficmonitor.ai/dev/use/detection/#frigate-plus).
 
@@ -4110,12 +4186,12 @@ A JSON object with the same counts as **Today's counts** on the [Monitoring](htt
 
 The message is published each time an object is counted, when a sensor is picked on either dashboard, when Node-RED starts or reloads [`config.yml`](https://docs.trafficmonitor.ai/dev/configuration/node-red-config/index.md), and at 04:00, when the day starts, so the same counts can arrive more than once. An object type that hasn't been counted today has no key, so read a missing key as zero: the 04:00 message holds at most `event_latest`, and a message sent after Node-RED restarts has no `event_latest` until the next object is counted.
 
-| Key                                                         | Meaning                                                                                                                                                                                                                                                                            |
-| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `car`, `person`, `bicycle`, `motorcycle`, `bus`, `dog`, ... | One key per object type that has been counted today, named as Frigate labels it                                                                                                                                                                                                    |
-| `bicycle_adj`                                               | `bicycle` plus `motorcycle`. Present once a bicycle has been counted.                                                                                                                                                                                                              |
-| `person_adj`                                                | `person` minus `bicycle` minus `motorcycle`: a pedestrian count, because every cyclist is also detected as a person. Scooter riders count as people. It can be negative, when more bicycles and motorcycles than people have been counted. Present once a person has been counted. |
-| `event_latest`                                              | The object type of the most recent counted event, such as `car`. It keeps its value when the day starts.                                                                                                                                                                           |
+| Key                                                  | Meaning                                                                                                                                                                                                                                                                            |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `car`, `person`, `bicycle`, `motorcycle`, `dog`, ... | One key per object type that has been counted today, named as Frigate labels it                                                                                                                                                                                                    |
+| `bicycle_adj`                                        | `bicycle` plus `motorcycle`. Present once a bicycle has been counted.                                                                                                                                                                                                              |
+| `person_adj`                                         | `person` minus `bicycle` minus `motorcycle`: a pedestrian count, because every cyclist is also detected as a person. Scooter riders count as people. It can be negative, when more bicycles and motorcycles than people have been counted. Present once a person has been counted. |
+| `event_latest`                                       | The object type of the most recent counted event, such as `car`. It keeps its value when the day starts.                                                                                                                                                                           |
 
 To watch it from another computer:
 
@@ -5831,7 +5907,7 @@ It has three parts, all in the repository's [`tm-control/`](https://github.com/g
 It reads two things the installer writes, and keeps one database of its own:
 
 - `/etc/traffic-monitor/secrets/`: two kinds of secret, and the hotspot's password. Five are generated once on the device: the session key, Frigate's proxy secret, the Node-RED editor's token key, the token for Node-RED's internal status, and go2rtc's RTSP password. Four are entered by an administrator: the ThingsBoard access token on the Sharing page (it shows no part of itself: its `SecretState` has `shows_ending=False`, so `GET /secrets` and `GET /sharing`'s `token` answer `ends_with` null whatever its length, while the Frigate+ key and Plate Recognizer's token still answer their last four characters when they are 12 or more long), the Plate Recognizer token and license key on the Device page, and the Frigate+ API key on the Detection page. The installer creates them empty, and only the `set-secret` job writes them. `GENERATED_SECRETS` and `ENTERED_SECRETS` in `core/secrets.py` match the role's `tmsetup_secret_names` and `tmsetup_entered_secret_names` (a test keeps each pair equal), `DEVICE_SECRETS` is the two together, and the diagnostics redact the value of each. An empty file means the secret isn't set. The `secrets` module (`GET /secrets`, and `POST` and `DELETE /secrets/{name}`) lists what is set, never a value, and starts the job. The hotspot's password, `hotspot_password`, is in neither list: `tm-hotspot-setup` creates it, and writes it again when it adopts a hand-made profile; otherwise only the `network` job changes it. tm-control reads it (`read_hotspot_password` in `core/secrets.py`) for one route, `GET /network/hotspot/password`, which answers admins only.
-- `/etc/traffic-monitor/manifest.json`: what the installer installed and found, such as the version, the commit and branch it came from and whether the tree had changes git could see (`git.modified`, which the Device page shows beside the commit), the installing user, the proxied apps, the home page's colors, and, on a device with a Coral, the model section the installer gives Frigate (`frigate.coral_model`, from the role's `tmsetup_frigate_coral_model`), which the Detection page puts back, and `network`, the hotspot's Wi-Fi device, profile name, and address (`wlan0`, `tm-hotspot`, `10.42.0.1`, from the role's `tmsetup_wifi_device`, `tmsetup_hotspot_profile`, and `tmsetup_hotspot_address`), which the Network checks and `tm-control card` read, and `sharing`, the maintainer's upload server and whether the public map choice is live (`maintainer_host` and `public_map_live`, from the role's `tmsetup_sharing_maintainer_host` and `tmsetup_sharing_public_map_live`), which the Sharing page and its checks read, and `map`, where a browser gets the Location page's map from (`style_url`, from the role's `tmsetup_map_style_url`; empty turns the map off), and `update`, the GitHub repository the install came from (`repo`, from the role's `tmsetup_update_repo`) and its channel (`channel`: `stable` for a release, `development` for a version ending in `-dev`, which follows the version). It also holds `device_id`, the device ID the installer works out from the Raspberry Pi's serial number (the role's `tmsetup_device_id`), which the Device page shows; it is the value Node-RED writes on deployment rows, and the control app never works it out itself. tm-control only passes the map's address on, and fetches nothing.
+- `/etc/traffic-monitor/manifest.json`: what the installer installed and found, such as the version, the commit and branch it came from and whether the tree had changes git could see (`git.modified`, which the Device page shows beside the commit), the installing user, the proxied apps, the home page's colors, and, on a device with a Coral, the model section the installer gives Frigate (`frigate.coral_model`, from the role's `tmsetup_frigate_coral_model`), and on a device without one, the section for its detector (`frigate.default_models`, by Frigate detector type, from `tmsetup_frigate_hailo_model` and `tmsetup_frigate_cpu_model`), which the Detection page puts back, and `network`, the hotspot's Wi-Fi device, profile name, and address (`wlan0`, `tm-hotspot`, `10.42.0.1`, from the role's `tmsetup_wifi_device`, `tmsetup_hotspot_profile`, and `tmsetup_hotspot_address`), which the Network checks and `tm-control card` read, and `sharing`, the maintainer's upload server and whether the public map choice is live (`maintainer_host` and `public_map_live`, from the role's `tmsetup_sharing_maintainer_host` and `tmsetup_sharing_public_map_live`), which the Sharing page and its checks read, and `map`, where a browser gets the Location page's map from (`style_url`, from the role's `tmsetup_map_style_url`; empty turns the map off), and `update`, the GitHub repository the install came from (`repo`, from the role's `tmsetup_update_repo`) and its channel (`channel`: `stable` for a release, `development` for a version ending in `-dev`, which follows the version). It also holds `device_id`, the device ID the installer works out from the Raspberry Pi's serial number (the role's `tmsetup_device_id`), which the Device page shows; it is the value Node-RED writes on deployment rows, and the control app never works it out itself. tm-control only passes the map's address on, and fetches nothing.
 - `/var/lib/tm-control/state.sqlite`: users, the claim and the setup code's hash, license acceptances, job records, an audit log, the Location page's places (`surveys`, with each place's `timezone` (migration 8), `survey_sensors` with each sensor's `heading_deg`, `pitch_deg`, `height_m`, `view_distance_m`, `measured`, `mount`, and `unconfirmed`, which a move sets on each row that holds any of the four, any of the eight below, a stored pair of angles, or the choice to type one; a save that writes the sensor clears it; the radar's aim from migration 10: `road_angle_deg`, the street's facts (`lane_distance_m`, `lane_width_m`, `lanes_inbound`, `lanes_outbound`, `turn_lane`, and `inbound_side`, where inbound is what the radar's `^/+` reads and outbound its `^/-`; migration 13 renamed `lanes_inbound`, `lanes_outbound`, and `inbound_side` from the names migration 10 gave them), the two ticks, and the radar's `cosine_inbound_deg` and `cosine_outbound_deg` with `cosine_typed`, which hold the pair the place's last save wrote for the radar, typed or worked out, and are empty when that pair is 0 and 0, with `cosine_typed` saying whether a person typed it; and `survey_corrections`), the Sharing page's consents (`sharing_consents`, migration 4, rebuilt by migration 14 for the `location` consent's `level` and `size`), the list of the reference pictures kept on the device (`pictures`, migration 9; the pictures' files are beside it in `/var/lib/tm-control/pictures/`, see [The Pictures module](#the-pictures-module)), each place's choice to have the device take them (`surveys.keep_pictures` and `surveys.pictures_boot_id`) and the takes that wait (`picture_takes`), all three in migration 11, see [The picture taker](#the-picture-taker), what each place shows on the public map (`surveys.map_display` and `surveys.map_size`, migration 15; it also dropped three columns nothing ever wrote: `surveys.map_mode` and `survey_sensors.map_block_ref` and `map_side`), see [The Sharing module](#the-sharing-module), and the Software update page's history (`update_runs`, migration 12). Numbered migrations in `core/state.py` create and update it, recorded in `PRAGMA user_version`. Never change a migration that has shipped; add the next one.
 
 While the device is unclaimed, the installer keeps the setup code in a root-only file, `/etc/traffic-monitor/setup-code`, and hands it to `tm-control set-setup-code` on every run, which stores only its hash. The installer's command-line steps run as the code owner, and `sudo tm-control reset-admin` drops to that user after writing a new code file, so root never writes the database.
@@ -6003,7 +6079,7 @@ The `detection` module serves the [Detection page](https://docs.trafficmonitor.a
 | `PUT /models/upload/{filename}` | Admin              | Streams a model file, a sidecar, or a zip or tar.gz of both into `model_cache`                                                                                                                                                                               |
 | `POST /models/{name}/sidecar`   | Admin              | Writes the sidecar for a model file that has none, from the form's values                                                                                                                                                                                    |
 | `POST /models/{name}/use`       | Admin              | Sets Frigate's `model:` section to the model, then restarts Frigate                                                                                                                                                                                          |
-| `POST /models/default/use`      | Admin              | Puts back the installer's model, or removes the section on a device without a Coral                                                                                                                                                                          |
+| `POST /models/default/use`      | Admin              | Puts back the installer's model section for the device's detector, or removes the section when the manifest has none for it                                                                                                                                  |
 | `POST /models/plus/{id}/use`    | Admin              | Uses a Frigate+ model by its ID: a Use when the device has the model's two files, otherwise a download that Frigate makes (see [Using a Frigate+ model by its ID](#using-a-frigate-model-by-its-id)). Answers 202, with `started` as `restart` or `download` |
 | `GET /models/{name}/package`    | Admin              | A zip of the model's two files and `SHA256SUMS`                                                                                                                                                                                                              |
 | `GET /models/{name}/file`       | Admin              | The model file alone, for a model with no sidecar to package, such as the installer's                                                                                                                                                                        |

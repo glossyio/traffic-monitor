@@ -721,6 +721,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#frigates-settings-after-an-update" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Frigate's settings after an update
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-an-update-changes" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2476,6 +2487,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#frigates-settings-after-an-update" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Frigate's settings after an update
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-an-update-changes" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2610,6 +2632,12 @@ bash<span class="w"> </span>script/tmsetup.sh
 <h2 id="sharing-after-an-update">Sharing after an update<a class="headerlink" href="#sharing-after-an-update" title="Permanent link">&para;</a></h2>
 <p>A device that was already uploading to ThingsBoard keeps uploading after an update, with the location as the database stores it, about 1 km. Nothing finer is sent, and the exact location stops until an administrator chooses it under <strong>Location the server receives</strong>. Open the control app's <a href="../../use/sharing/">Sharing page</a>, check the choices, and choose <strong>I've reviewed this</strong> or <strong>Save</strong>; until then the Status page shows <strong>Review sharing</strong>. A device that doesn't upload isn't affected. An old placeholder server address in <code>config.yml</code> (<code>tb.server.com</code>) changes to Traffic Monitor's server, and only while the upload is off.</p>
 <p>The device doesn't upload its settings files, and the legacy dashboard has no Backup &amp; Restore section. To keep a copy of your settings, see <a href="../../use/backup/">Back up the device</a>.</p>
+<h2 id="frigates-settings-after-an-update">Frigate's settings after an update<a class="headerlink" href="#frigates-settings-after-an-update" title="Permanent link">&para;</a></h2>
+<p>An update doesn't change Frigate's config file. A device installed before v0.8.0 keeps the labels and zones it was installed with until you change them in Frigate:</p>
+<ul>
+<li>To count trucks and buses as cars, add the lines in <a href="../../configuration/frigate-config/#installed-before-080">A device installed before v0.8.0</a>.</li>
+<li>Its zones were drawn for a larger picture and reach outside it. Draw them again; see the note under <a href="../../setup-guide/#3-adjust-the-zones">3. Adjust the zones</a>.</li>
+</ul>
 <h2 id="what-an-update-changes">What an update changes<a class="headerlink" href="#what-an-update-changes" title="Permanent link">&para;</a></h2>
 <p>An update replaces the container images, service units, Node-RED flows, and the reverse proxy configuration. It keeps your settings files, the database, Frigate's recordings, and the device's accounts. With <code>-f</code>, it also replaces the settings files with fresh copies from the templates and keeps each old file beside the new one with a timestamp. The fresh <code>config.yml</code> has the upload off, which turns off every <a href="../../use/sharing/#what-the-installers-f-does-to-sharing">sharing</a> choice. <a href="../../reference/tmsetup/#what-f-replaces">What <code>-f</code> replaces</a> lists the files.</p>
 <p>Use <code>-f</code> when a release changes the settings files and you want the new template. Afterwards, turn Frigate's detection back on and redo your settings from the timestamped copies: the <code>sensors</code> section of <code>config.yml</code>, and zones in Frigate. <a href="../../setup-guide/">First-time setup</a> walks through each. You don't need to copy back <code>survey_id</code>, <code>lat</code>, <code>lon</code>, or the headings: the next time the control app is opened, it puts back the place in use, its location, and the way each sensor faces there; see <a href="../../configuration/node-red-config/#edit-the-location-by-hand">Edit the location by hand</a>.</p>
