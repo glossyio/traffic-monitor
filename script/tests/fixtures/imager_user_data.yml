@@ -1,0 +1,29 @@
+#cloud-config
+# Made up for the tests, in the shape Raspberry Pi Imager 2.0.12 writes. The account and the hash are not real.
+manage_resolv_conf: false
+
+hostname: "placeholder"
+manage_etc_hosts: true
+packages:
+- avahi-daemon
+apt:
+  preserve_sources_list: true
+  conf: |
+    Acquire {
+      Check-Date "false";
+    };
+timezone: "America/Los_Angeles"
+keyboard:
+  model: pc105
+  layout: "us"
+user:
+  name: "owner"
+  shell: /bin/bash
+  lock_passwd: false
+  passwd: "$6$madeup$notarealhashnotarealhashnotarealhash"
+  sudo: null
+ssh_pwauth: true
+runcmd:
+  - [ systemctl, enable, --now, ssh ]
+  - [ rfkill, unblock, wifi ]
+  - [ sh, -c, "for f in /var/lib/systemd/rfkill/*:wlan; do echo 0 > \"$f\"; done" ]
