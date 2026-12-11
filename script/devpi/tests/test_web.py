@@ -1027,9 +1027,11 @@ DETECTOR_KIND = {"hailo8": "hailo8l"}
 # sandboxed tm-control sees the pod's published 1883 with ss
 APPS_OK = ["apps.frigate.reachable", "apps.nodered.reachable", "apps.nodered.schema", "apps.broker.login"]
 CONFIG_CHECKS = [
-    "config.cameras", "config.zones", "config.zone_names", "config.radars", "config.deployment", "config.thingsboard",
-    "config.sharing",
+    "config.cameras", "config.detection", "config.zones", "config.zone_names", "config.radars", "config.deployment",
+    "config.mounting", "config.thingsboard", "config.sharing",
 ]
+# Setup steps a unit may not have finished: each reads "to do" until it is, which isn't a fault
+STEP_TODO = ["config.detection", "config.mounting", "config.deployment", "config.zones", "time.plausible"]
 
 
 def test_status_report_agrees_with_the_inventory(address, expect, admin_session):
@@ -1047,6 +1049,8 @@ def test_status_report_agrees_with_the_inventory(address, expect, admin_session)
         expected["apps.go2rtc.streams"] = {"ok"}
     expected |= {check_id: {"ok", "warn"} for check_id in CONFIG_CHECKS}
     expected["time.plausible"] = {"ok", "warn"}  # a bench unit may have no time source
+    expected |= {check_id: expected[check_id] | {"todo"} for check_id in STEP_TODO}
+    expected["apps.first_count"] = {"ok", "todo"}  # nothing is counted until detection is on, and never a fault
     assert any(check_id.startswith("services.") for check_id in checks), "the status report has no services checks"
     problems = []
     for check_id, wanted in sorted(expected.items()):
@@ -1060,8 +1064,8 @@ def test_status_report_agrees_with_the_inventory(address, expect, admin_session)
 
 
 # The issue codes the config.cameras check reads from the rows (tm_control/modules/cameras/state.py); the zones and
-# radar codes belong to other checks
-CAMERAS_CHECK_CODES = {"not_paired", "duplicate", "gone", "camera_off", "capture_off", "detect_off"}
+# radar codes belong to other checks, and so does detect_off (the Detection check)
+CAMERAS_CHECK_CODES = {"not_paired", "duplicate", "gone", "camera_off", "capture_off"}
 
 
 def test_cameras_page_agrees_with_the_status_check(address, admin_session):
@@ -1081,6 +1085,18 @@ def test_cameras_page_agrees_with_the_status_check(address, admin_session):
     assert status == expected, (
         f"config.cameras is {status} ({detail}), but the Cameras page's rows say {expected}: "
         + ("; ".join(f"{name}: {level} {code}" for name, level, code in marked) or "no issue")
+    )
+    # The Detection check says detection is off once, here: ok when no row has detect_off, else to do or a warning
+    # (to do too when no camera is recorded at all: an entry with Database capture on, its Frigate camera on)
+    off = [row["name"] or f"Frigate's {row['frigate_camera']}" for row in state["rows"]
+           if any(issue["code"] == "detect_off" for issue in row.get("issues", []))]
+    detection, detection_detail = status_checks(address, admin_session).get("config.detection", ("missing", None))
+    recorded = [row for row in state["rows"] if row.get("name") and row.get("enabled") is True
+                and row.get("in_frigate") == "on" and row.get("duplicate_of") is None]
+    wanted = {"todo", "warn"} if off else {"ok"} if recorded else {"todo"}
+    assert detection in wanted, (
+        f"config.detection is {detection} ({detection_detail}), but the Cameras page's rows with detect_off are "
+        f"{off or 'none'}, which want {sorted(wanted)}"
     )
 
 

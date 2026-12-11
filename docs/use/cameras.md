@@ -40,7 +40,7 @@ A Frigate camera that no entry is paired with shows its **Frigate detection**, a
 
 ### What needs attention
 
-The page marks each problem the Status page's [camera checks](device-health.md#the-camera-checks) report, on the camera it's about, in the same colors: red for a problem, amber for a warning. Above the list, a line says how many cameras need attention. Each marked row has a box for each problem that says what's wrong and what to do on this page:
+The page marks each problem the Status page's [camera checks](device-health.md#the-camera-checks) report, on the camera it's about (Frigate's detection being off is the Status page's **Detection** check, and a setup step until the camera has counted), in the same colors: red for a problem, amber for a warning. Above the list, a line says how many cameras need attention. Each marked row has a box for each problem that says what's wrong and what to do on this page:
 
 * Red: a camera **is new in Frigate and isn't recorded** while Frigate detects objects on it (point an entry at it, or add it), or another entry **already records this Frigate camera** (remove this one).
 * Amber: **Frigate no longer has** the camera (point the entry at its new name, or remove it); the camera is turned off in Frigate, Frigate's detection is off, or **Database capture** is off, so its events **aren't recorded**; zones are missing or turned off, with a link, **Edit its zones in Frigate**, that opens Frigate's masks and zones settings at that camera; the camera's radar isn't turned on in `config.yml`; or a zone's name **looks like an address or a person's name**.
@@ -50,6 +50,18 @@ A grey note names the zones whose names have a word the Traffic Monitor doesn't 
 A row with no box is in step. A new Frigate camera whose **Frigate detection** is off has no box either: nothing is detected, so nothing is dropped. You can still point an entry at it or add it. The page and the checks come from the same comparison, so they always agree.
 
 When Frigate isn't answering, or has stopped itself in safe mode with no cameras, the page says so and can't compare. The settings stay editable, and the other buttons wait until Frigate answers.
+
+### Whether a camera's zones fit
+
+A recorded camera, one with **Database capture** on whose Frigate camera is on, has a line about its four zones. The zones in Frigate start as the installer drew them, and a setup step, **Zones** on the [Status page](device-health.md#setup-steps), stays to do until they fit the street. The line says which it is:
+
+| The line | What it means |
+|---|---|
+| **Zones: as they were when this place was set up. Adjust them in Frigate to fit the street, or say that they fit.** | Nobody has changed the four zones since the place was set up, or since the unit moved. The line has **Edit its zones in Frigate** and **These zones fit**. |
+| **Zones: adjusted since this place was set up.** | A zone changed in Frigate, so someone looked at them. |
+| **Zones: confirmed as fitting this place.** | An administrator chose **These zones fit**. |
+
+Choose **These zones fit** when the zones as they are cover the street: the device then counts the Zones step as done and keeps the zones as its reference, so a later change in Frigate reads as adjusted. A camera whose entry or Frigate camera is off has no line, and **These zones fit** says so, or that Frigate isn't answering, when it can't take them. When the device moves to another place, or you put another place in use, the zones are due to be looked at again there, and a line that said they fit reads as untouched until you adjust or confirm them. The device keeps only a fingerprint of each camera's four zones, never their shapes or names, to tell whether they changed.
 
 ### Zone advice for an intersection
 

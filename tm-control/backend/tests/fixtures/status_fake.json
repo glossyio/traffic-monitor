@@ -342,7 +342,7 @@
                     "id": "time.plausible",
                     "title": "Clock",
                     "status": "warn",
-                    "detail": "No time source reachable (offline?); the clock runs on its own.",
+                    "detail": "No time source is reachable, so the clock runs on its own. Set the date and time, or join Wi-Fi.",
                     "fix": {
                         "kind": "link",
                         "text": "Set the date and time",
@@ -363,5 +363,84 @@
                 }
             ]
         }
-    ]
+    ],
+    "presets": {
+        "new": {
+            "time.plausible": {
+                "status": "todo",
+                "detail": "No time source is reachable, so the clock runs on its own. Set the date and time, or join Wi-Fi.",
+                "fix": {
+                    "kind": "link",
+                    "text": "Set the date and time",
+                    "href": "/time"
+                }
+            },
+            "config.deployment": {
+                "status": "todo",
+                "detail": "This place has no latitude and longitude, and no time zone. Add the place where the unit is and deploy there, or correct this place's location and pick its time zone.",
+                "fix": {
+                    "kind": "link",
+                    "text": "Open the Location page",
+                    "href": "/location"
+                }
+            },
+            "config.mounting": {
+                "status": "todo",
+                "detail": "No angle into the road is set for TM_RADAR_SERIAL_PORT_00, so speeds aren't corrected for it.",
+                "fix": {
+                    "kind": "link",
+                    "text": "Open the Mounting page",
+                    "href": "/location/mounting"
+                }
+            },
+            "config.detection": {
+                "status": "todo",
+                "detail": "Detection is off for picam_h265, so nothing is counted yet.",
+                "fix": {
+                    "kind": "link",
+                    "text": "Open the Cameras page",
+                    "href": "/cameras"
+                }
+            },
+            "config.zones": {
+                "status": "todo",
+                "detail": "The zones of picam_h265 are as they were when this place was set up. Adjust them in Frigate to fit the street, or say on the Cameras page that they fit.",
+                "fix": {
+                    "kind": "link",
+                    "text": "Open the Cameras page",
+                    "href": "/cameras"
+                }
+            },
+            "apps.first_count": {
+                "status": "todo",
+                "detail": "Waiting for detection."
+            }
+        },
+        "done": {
+            "time.plausible": {
+                "status": "ok",
+                "detail": "Synchronized. Time zone America/Los_Angeles."
+            },
+            "config.deployment": {
+                "status": "ok",
+                "detail": "Place 1a2b3c4d-si is in use."
+            },
+            "config.mounting": {
+                "status": "ok",
+                "detail": "Each sensor has its heading, and each radar its angle into the road."
+            },
+            "config.detection": {
+                "status": "ok",
+                "detail": "Detection is on for picam_h265."
+            },
+            "config.zones": {
+                "status": "ok",
+                "detail": "Each enabled camera has zone_capture, zone_near, zone_far, and zone_radar, turned on. They were adjusted or confirmed for this place."
+            },
+            "apps.first_count": {
+                "status": "ok",
+                "detail": "picam_h265 has counted at this place."
+            }
+        }
+    }
 }

@@ -4,6 +4,8 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
+import pytest
+
 from tm_control.adapters.command import CommandResult
 from tm_control.core.auth import Users
 from tm_control.core.checks import Group
@@ -99,6 +101,99 @@ def test_the_fake_report_has_the_real_groups_and_fixes():
     assert {tuple(f.items()) for f in fixes} == {tuple(f.model_dump().items()) for f in real}
     for group in groups:
         assert all(c["id"].startswith(f"{group['id']}.") for c in group["checks"])
+
+
+STEP_CHECKS = [step.check for step in STEPS if not step.optional]
+
+# "The words" for the six required steps, as a unit nobody has set up reads them and as a finished one does.
+NEW_WORDS = {
+    "time.plausible": "No time source is reachable, so the clock runs on its own. Set the date and time, or join Wi-Fi.",
+    "config.deployment": "This place has no latitude and longitude, and no time zone. Add the place where the unit is "
+                         "and deploy there, or correct this place's location and pick its time zone.",
+    "config.mounting": "No angle into the road is set for TM_RADAR_SERIAL_PORT_00, so speeds aren't corrected for it.",
+    "config.detection": "Detection is off for picam_h265, so nothing is counted yet.",
+    "config.zones": "The zones of picam_h265 are as they were when this place was set up. Adjust them in Frigate to fit "
+                    "the street, or say on the Cameras page that they fit.",
+    "apps.first_count": "Waiting for detection.",
+}
+DONE_WORDS = {
+    "time.plausible": "Synchronized. Time zone America/Los_Angeles.",
+    "config.deployment": "Place 1a2b3c4d-si is in use.",
+    "config.mounting": "Each sensor has its heading, and each radar its angle into the road.",
+    "config.detection": "Detection is on for picam_h265.",
+    "config.zones": "Each enabled camera has zone_capture, zone_near, zone_far, and zone_radar, turned on. They were "
+                    "adjusted or confirmed for this place.",
+    "apps.first_count": "picam_h265 has counted at this place.",
+}
+
+
+def step_rows(client):
+    checks = {c["id"]: c for g in client.get("/api/v1/status").json()["groups"] for c in g["checks"]}
+    return {id: checks[id] for id in STEP_CHECKS}
+
+
+def test_the_new_unit_has_six_steps_to_do_in_the_words_of_the_checks(settings, monkeypatch, login):
+    from tm_control.app import create_app
+    from fastapi.testclient import TestClient
+    from tm_control.modules.apps.contracts import CAMERAS_LINK, LOCATION_LINK, MOUNTING_LINK
+    from tm_control.modules.time.checks import SET_IT
+    from tm_control.modules.setup.eula import load_eula
+    from tm_control.core.auth import Device
+
+    monkeypatch.setenv("TM_CONTROL_FAKE_STEPS", "new")
+    client = TestClient(create_app(settings), base_url="http://tm-test.local")
+    Device(client.app.state.state).claim(*ADMIN, load_eula(settings.eula_path).version)
+    login(client, *ADMIN)
+    body = client.get("/api/v1/status").json()
+    assert body["summary"]["todo"] == 6
+    rows = step_rows(client)
+    assert {id: (row["status"], row["detail"]) for id, row in rows.items()} == {
+        id: ("todo", words) for id, words in NEW_WORDS.items()
+    }
+    links = {"time.plausible": SET_IT, "config.deployment": LOCATION_LINK, "config.mounting": MOUNTING_LINK,
+             "config.detection": CAMERAS_LINK, "config.zones": CAMERAS_LINK, "apps.first_count": None}
+    for id, link in links.items():
+        assert rows[id]["fix"] == (link.model_dump() if link else None), id
+
+
+def test_the_finished_unit_has_its_six_steps_ok_in_the_words_of_the_checks(settings, monkeypatch, login):
+    from tm_control.app import create_app
+    from fastapi.testclient import TestClient
+    from tm_control.modules.setup.eula import load_eula
+    from tm_control.core.auth import Device
+
+    monkeypatch.setenv("TM_CONTROL_FAKE_STEPS", "done")
+    client = TestClient(create_app(settings), base_url="http://tm-test.local")
+    Device(client.app.state.state).claim(*ADMIN, load_eula(settings.eula_path).version)
+    login(client, *ADMIN)
+    rows = step_rows(client)
+    assert {id: (row["status"], row["detail"]) for id, row in rows.items()} == {
+        id: ("ok", words) for id, words in DONE_WORDS.items()
+    }
+    assert all(row["fix"] is None for row in rows.values())
+    # the rest of the report is the fixture's, so the report still shows faults
+    assert client.get("/api/v1/status").json()["summary"]["error"] > 0
+
+
+def test_the_presets_cover_the_six_required_steps_and_nothing_else():
+    presets = json.loads((FIXTURES / "status_fake.json").read_text())["presets"]
+    assert set(presets) == {"new", "done"}
+    assert set(presets["new"]) == set(presets["done"]) == set(STEP_CHECKS)
+    assert all(row["status"] == "todo" for row in presets["new"].values())
+    assert all(row["status"] == "ok" and "fix" not in row for row in presets["done"].values())
+
+
+def test_the_fake_steps_switch_refuses_any_other_value(settings, monkeypatch):
+    from tm_control.app import create_app
+
+    monkeypatch.setenv("TM_CONTROL_FAKE_STEPS", "")
+    create_app(settings)
+    monkeypatch.delenv("TM_CONTROL_FAKE_STEPS")
+    create_app(settings)
+    for value in ("old", "New", "1"):
+        monkeypatch.setenv("TM_CONTROL_FAKE_STEPS", value)
+        with pytest.raises(ValueError, match="must be new or done"):
+            create_app(settings)
 
 
 def test_rescan_is_admin_only_and_audited(claimed_client, login, settings):

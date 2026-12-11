@@ -40,6 +40,11 @@ backend with `TM_CONTROL_FAKE_RADAR=late` (the radar keeps the answer it gave at
 so a save waits and says the radar hasn't confirmed yet), `silent` (no answer at all), or `no_angles` (an answer
 without the two angles). Any other value stops the backend at start.
 
+The Status page's fake report is a mixed one, with one setup step to do. Start the backend with
+`TM_CONTROL_FAKE_STEPS=new` to see a unit nobody has set up (six steps to do) or `TM_CONTROL_FAKE_STEPS=done` to see
+one with them done; any other value stops the backend at start. The fake Node-RED says a camera has counted 30 seconds after its deployment
+opens, so the Cameras page's zones line and its These zones fit button show up after that, as on a unit that ran an earlier version.
+
 To see the Sharing and Location pages' public map choices, which the test manifest keeps "Not live yet", start the
 backend with `TM_CONTROL_FAKE_MAP_LIVE=1`. It is ignored outside fake mode.
 
@@ -140,6 +145,11 @@ from an existing lockfile without trouble, so the image still builds and tests t
   isn't a problem and doesn't count toward the alert above the list. A name that looks like an address is an issue box.
   A key Frigate made up (`zone_a9bacc03`) is what an event saves, so it leads; Frigate's name follows it in brackets
   only so the operator can find the zone in Frigate.
+  A recorded camera's zones have one more line, from the API's `zones_note` (`zonesNoteLine` in `rows.ts`: untouched,
+  changed, fits, or none). Only while the zones are untouched does it carry the link to Frigate's zones and the button
+  These zones fit, an outlined primary button that POSTs `/cameras/{name}/zones/fit` and takes the page's new state
+  from the answer, as every other action does. The page decides nothing: a camera that isn't recorded, or whose note
+  isn't known yet, gets no line.
   A row recorded at an intersection (`intersection` true) has the zone advice under those lines (`intersectionAdvice`),
   a neutral note with **Show the example**; "The intersection tick, and the zone advice" has it.
   The Radar field is a drop-down, because the radars are a short fixed list and a typed name could only be wrong:
@@ -425,10 +435,11 @@ for objects, no toasts, results where they happened, nothing that depends on hov
 
 #### Color and type
 
-- No new colors. The four check statuses use Vuetify's dark-theme success (`#4CAF50`), warning (`#FB8C00`), and
-  error (`#CF6679`), and the secondary text color for "unknown", only on each check's status mark and the verdict's
-  icon. Titles and details stay in the text colors: a page of colored rows looks alarming and says nothing.
-- Shape carries the status as well as color: a tick (`mdiCheckCircle`), a triangle (`mdiAlert`), a cross
+- No new colors. The five check statuses use Vuetify's dark-theme success (`#4CAF50`), warning (`#FB8C00`), and
+  error (`#CF6679`), and the secondary text color for "unknown" and for "to do", only on each check's status mark and
+  the verdict's icon. Titles and details stay in the text colors: a page of colored rows looks alarming and says nothing.
+- Shape carries the status as well as color: a tick (`mdiCheckCircle`), an open circle (`mdiCircleOutline`, "To do",
+  for a setup step nobody has done, which is neither fine nor a fault), a triangle (`mdiAlert`), a cross
   (`mdiCloseCircle`), and a question mark (`mdiHelpCircle`). Each row also names its status for screen readers
   ("Problem: Frigate"). Both live in `src/components/status.ts`.
 - The verdict is `text-h5` in the body text color, not the heading blue, which would fight the status icon beside
@@ -468,12 +479,17 @@ Status (an admin's view; viewers see the same list with no buttons but Refresh):
 ```
 
 - The verdict sums up the report: "Everything is working", "Working, with N things to look at" (warnings only),
-  "N problems need attention" (any error), or "Some checks couldn't run" (unknowns and nothing worse). The home page's
-  device card shows the same sentence as a link to `/status`.
+  "N problems need attention" (any error), or "Some checks couldn't run" (unknowns and nothing worse). Setup steps left
+  are counted after it, as "N steps left to set up." (`verdict` in `status.ts`: "No problems found. 4 steps left to set
+  up." when only steps are left, with the open circle beside it, and the same words after another sentence, such as
+  "1 problem needs attention. 4 steps left to set up."). The home page's device card shows the same sentence as a link
+  to `/status`. The UI counts what the report's `summary` says and decides no step itself.
 - One plain list per group, with no tiles, counts, or collapsing: a problem is never hidden behind a tap.
 - A check's fix shows as the API words it (`CheckList.vue`). A restart fix is a button named for the unit ("Restart
   Frigate"), right-aligned under the detail, for admins only. A group with any re-scan fix gets one "Re-scan
-  hardware" button at its end. A link fix is a link at the end of the detail; a hint is a sentence after it.
+  hardware" button at its end. A link fix is a link at the end of the detail; a hint is a sentence after it. A link to a page only an administrator can open is left out for a viewer
+  (`components/links.ts` asks the router whether the route is `adminOnly`); an address the router doesn't know, such as
+  the Dashboard's, is drawn.
 - A restart asks first and says what the person will notice ("The camera view stops for about a minute while Frigate
   restarts."; `modules/status/restarts.ts`). Its result stays under the button until the check stops offering the
   restart.

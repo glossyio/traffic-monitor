@@ -123,7 +123,7 @@ describe('CheckList', () => {
           id: 't',
           title: 'Clock',
           status: 'warn',
-          detail: 'No time source reachable (offline?); the clock runs on its own.',
+          detail: 'No time source is reachable, so the clock runs on its own. Set the date and time, or join Wi-Fi.',
           fix: { kind: 'link', text: 'Set the date and time', href: '/time' },
         },
       ],

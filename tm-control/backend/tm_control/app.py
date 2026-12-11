@@ -133,7 +133,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         tick=picture_taker.TICK / quick,
         zone=lambda: _device_zone(app.state),
     )
-    check_groups = fake.status_groups() if settings.fake else [g for m in modules.MODULES for g in m.check_groups]
+    if settings.fake:
+        check_groups = fake.status_groups(fake.status_preset(os.environ.get("TM_CONTROL_FAKE_STEPS")))
+    else:
+        check_groups = [g for m in modules.MODULES for g in m.check_groups]
     # Each report reconciles the places first (decision 5), so the Location check reads the result.
     app.state.status = StatusCache(
         check_groups,
