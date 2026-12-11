@@ -50,14 +50,16 @@ def config_group_with(apps, preset: dict):
 
 
 def test_cameras_match(apps):
+    apps.edit_config_yml(lambda data: data["deployment"].update(road_angle_deg=12.5))  # the radar's angle is set
     checks = config_group(apps)
     assert list(checks) == [
         "config.cameras", "config.detection", "config.zones", "config.zone_names", "config.setup_names",
-        "config.radars", "config.deployment", "config.thingsboard", "config.sharing", "config.frigate_plus",
+        "config.radars", "config.deployment", "config.mounting", "config.thingsboard", "config.sharing",
+        "config.frigate_plus",
     ]
     assert [c.title for c in checks.values()] == [
         "Cameras in config.yml", "Detection", "Zones", "Zone names", "Model and profile names", "Radar names",
-        "Location", "ThingsBoard upload", "Sharing", "Frigate+",
+        "Location", "Mounting", "ThingsBoard upload", "Sharing", "Frigate+",
     ]
     assert {c.id: c.status for c in checks.values()} == dict.fromkeys(checks, "ok")
 
@@ -651,11 +653,12 @@ def state(tmp_path):
     return state
 
 
-def with_place(state, survey_id=SURVEY_ID, status="in_use"):
+def with_place(state, survey_id=SURVEY_ID, status="in_use", source="ui", lat=None, lon=None, timezone="Etc/UTC",
+               description=""):
     from tm_control.modules.location.places import Places
 
     places = Places(state)
-    places.create(survey_id, "", None, None, [], "ui", status, None, now=1000)
+    places.create(survey_id, description, lat, lon, [], source, status, None, now=1000, timezone=timezone)
     places.mark_reconciled(now=1000)
     return places
 
@@ -690,6 +693,59 @@ def test_location_with_no_place_says_no_location_is_set(apps, state):
     assert (check.status, check.detail) == ("ok", "No location is set.")
 
 
+NO_POINT = (
+    "This place has no latitude and longitude. Add the place where the unit is and deploy there, or correct this "
+    "place's location."
+)
+NO_ZONE = "This place has no time zone. Pick it on the Location page."
+NEITHER = (
+    "This place has no latitude and longitude, and no time zone. Add the place where the unit is and deploy there, or "
+    "correct this place's location and pick its time zone."
+)
+
+
+@pytest.mark.parametrize(
+    "place, status, detail",
+    [
+        pytest.param({"source": "default", "timezone": None}, "todo", NEITHER, id="default, no point, no zone"),
+        pytest.param({"source": "default"}, "todo", NO_POINT, id="default, no point, zone"),
+        pytest.param({"source": "ui", "timezone": None}, "todo", NO_ZONE, id="ui, no point, no zone"),
+        pytest.param({"source": "ui"}, "ok", f"Place {SURVEY_ID} is in use.", id="ui, no point, zone"),
+        pytest.param({"source": "imported_config", "lat": 45.5, "lon": -122.6, "timezone": None}, "todo", NO_ZONE,
+                     id="imported, point, no zone"),
+        pytest.param({"source": "default", "lat": 45.5, "lon": -122.6}, "ok", f"Place {SURVEY_ID} is in use.",
+                     id="default, point, zone"),
+    ],
+)
+def test_location_says_what_the_place_in_use_still_needs(apps, state, place, status, detail):
+    with_place(state, **place)
+    check = location_check(apps, state, survey_id=SURVEY_ID)
+    assert (check.status, check.detail) == (status, detail)
+    assert fix_of(check) == (LOCATION_LINK if status == "todo" else None)
+
+
+@pytest.mark.parametrize(
+    "place",
+    [
+        {"source": "default", "timezone": "America/Denver"},
+        {"source": "imported_config", "lat": 45.5, "lon": -122.6, "timezone": None},
+    ],
+    ids=["no point, a zone", "a point, no zone"],
+)
+def test_location_to_do_names_no_description_coordinate_or_zone(apps, state, place):
+    with_place(state, description="Elm Street at 4th", **place)
+    check = location_check(apps, state, survey_id=SURVEY_ID)
+    assert check.status == "todo"
+    for word in ("Elm", "4th", "45.5", "122.6", "Denver"):
+        assert word not in check.detail
+
+
+def test_location_errors_and_warnings_come_before_to_do(apps, state):
+    with_place(state, source="default", timezone=None)
+    assert location_check(apps, state, lat="north").status == "error"
+    assert location_check(apps, state, lat=45.0, survey_id="ffffffff-si").status == "warn"
+
+
 def test_location_without_a_state_skips_the_places_check(apps):
     check = location_check(apps, survey_id=SURVEY_ID)  # no State in the Context: nothing to compare with
     assert check.status == "ok"
@@ -713,6 +769,101 @@ def test_a_status_body_from_older_flows_reads_the_same(apps):
 def test_deployment_missing_is_ok(apps):
     apps.edit_config_yml(lambda data: data.pop("deployment"))
     assert config_group(apps)["config.deployment"].status == "ok"
+
+
+# Mounting. The fixture's top-level deployment block has heading_deg 0 and no road_angle_deg, and has one enabled camera
+# and one enabled radar.
+
+MOUNTING_LINK = ("link", "/location/mounting", "Open the Mounting page")
+RADAR = "TM_RADAR_SERIAL_PORT_00"
+NO_ANGLE = f"No angle into the road is set for {RADAR}, so speeds aren't corrected for it."
+
+
+def mounting_check(apps, edit=None):
+    if edit is not None:
+        apps.edit_config_yml(edit)
+    return config_group(apps)["config.mounting"]
+
+
+def test_mounting_says_a_radar_has_no_angle(apps):
+    check = mounting_check(apps)
+    assert (check.status, check.detail, fix_of(check)) == ("todo", NO_ANGLE, MOUNTING_LINK)
+
+
+def test_mounting_says_which_sensors_have_no_heading(apps):
+    check = mounting_check(apps, lambda data: data["deployment"].update(heading_deg=None, road_angle_deg=20))
+    assert (check.status, check.detail, fix_of(check)) == (
+        "todo", f"No heading is set for picam_h265 and {RADAR}.", MOUNTING_LINK)
+
+
+def test_mounting_says_both_with_the_heading_first(apps):
+    check = mounting_check(apps, lambda data: data["deployment"].pop("heading_deg"))
+    assert (check.status, check.detail, fix_of(check)) == (
+        "todo", f"No heading is set for picam_h265 and {RADAR}. {NO_ANGLE}", MOUNTING_LINK)
+
+
+def test_mounting_names_a_camera_as_the_cameras_check_does(apps):
+    point_at(apps, NEUTRAL, "picam_h265")
+    check = mounting_check(apps, lambda data: data["deployment"].update(heading_deg=None, road_angle_deg=20))
+    assert check.detail == f"No heading is set for {NEUTRAL} (picam_h265) and {RADAR}."
+
+
+def test_mounting_reads_a_sensors_own_block_before_the_top_level_one(apps):
+    def edit(data):
+        data["deployment"].update(heading_deg=None)
+        data["sensors"]["cameras"]["picam_h265"]["deployment"] = {"heading_deg": 40}
+        data["sensors"]["radars"][RADAR]["deployment"] = {"heading_deg": 220, "road_angle_deg": 5}
+
+    check = mounting_check(apps, edit)
+    assert (check.status, check.detail) == (
+        "ok", "Each sensor has its heading, and each radar its angle into the road.")
+
+
+def test_mounting_is_ok_with_everything_set(apps):
+    check = mounting_check(apps, lambda data: data["deployment"].update(road_angle_deg=0))
+    assert (check.status, check.detail, check.fix) == (
+        "ok", "Each sensor has its heading, and each radar its angle into the road.", None)
+
+
+def test_mounting_does_not_name_a_disabled_radar(apps):
+    def edit(data):
+        data["sensors"]["radars"][RADAR]["enabled"] = False
+        data["sensors"]["radars"]["TM_RADAR_SERIAL_PORT_01"] = {"enabled": False}
+
+    check = mounting_check(apps, edit)
+    assert (check.status, check.detail, check.fix) == ("ok", "Each sensor has its heading.", None)
+
+
+def test_mounting_does_not_name_an_air_quality_monitor(apps):
+    def edit(data):
+        data["deployment"].update(road_angle_deg=10)
+        data["sensors"]["airquality_monitors"]["sensorname01"]["enabled"] = True
+
+    check = mounting_check(apps, edit)
+    assert check.status == "ok" and "sensorname01" not in check.detail
+
+
+def test_mounting_with_no_camera_or_radar_enabled(apps):
+    def edit(data):
+        data["sensors"]["cameras"]["picam_h265"]["enabled"] = False
+        data["sensors"]["radars"][RADAR]["enabled"] = False
+
+    check = mounting_check(apps, edit)
+    assert (check.status, check.detail, check.fix) == ("ok", "No camera or radar is enabled.", None)
+
+
+@pytest.mark.parametrize(
+    "problem, opening",
+    [("missing", "config.yml is missing"), ("invalid", "config.yml has a YAML error")],
+)
+def test_mounting_cannot_be_checked_without_config_yml(apps, problem, opening):
+    if problem == "missing":
+        apps.config_yml.unlink()
+    else:
+        apps.config_yml.write_text("sensors:\n  cameras: [unclosed\n")
+    check = config_group(apps)["config.mounting"]
+    assert (check.status, check.fix) == ("unknown", None)
+    assert check.detail == f"{opening}, so how the sensors are mounted can't be checked."
 
 
 # ThingsBoard upload. The fixture's thingsboard block is the template's: enabled false, a host, protocol http.

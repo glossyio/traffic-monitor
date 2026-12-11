@@ -21,6 +21,7 @@ from tm_control.modules.apps import probes, setup
 from tm_control.modules.apps.checks import REFUSED_KEY, listed, quoted, traceback_last_line, validation_messages
 from tm_control.modules.location.config import (
     camera_entries,
+    mountings_of,
     read_deployment,
     read_sharing,
     sends_public_map,
@@ -28,6 +29,7 @@ from tm_control.modules.location.config import (
     sharing_kind,
 )
 from tm_control.modules.location.coordinates import exact, point_centre, read_heading
+from tm_control.modules.location.mounting import missing as missing_mounting
 from tm_control.modules.location.places import Places
 from tm_control.modules.sharing import in_force
 from tm_control.modules.sharing.consents import FILE, MAINTAINER, PRE_CONSENT, Consents, target_key
@@ -345,6 +347,7 @@ def radar_names(context: Context) -> list[Check]:
 
 
 LOCATION_LINK = Fix(kind="link", href="/location", text="Open the Location page")
+MOUNTING_LINK = Fix(kind="link", href="/location/mounting", text="Open the Mounting page")
 HEADINGS_JOURNAL = 'sudo journalctl -u node-red-tm | grep "tm-control migrate"'  # what the bearing conversion prints
 
 
@@ -400,6 +403,28 @@ def _sensor_deployments(data: dict) -> list[tuple[str, dict, bool]]:
     return found
 
 
+def _place_to_do(context: Context) -> str | None:
+    """What the place in use still lacks: the first place the unit made (source `default`) with no point, and any
+    place with no time zone. None when the places can't be read, none is in use, or nothing lacks. Never says which
+    place, where, or in which zone."""
+    if context.state is None:
+        return None
+    place = Places(context.state).in_use()
+    if place is None:
+        return None
+    no_point = place.source == "default" and (place.lat is None or place.lon is None)
+    no_zone = place.timezone is None
+    if no_point and no_zone:
+        return ("This place has no latitude and longitude, and no time zone. Add the place where the unit is and "
+                "deploy there, or correct this place's location and pick its time zone.")
+    if no_point:
+        return ("This place has no latitude and longitude. Add the place where the unit is and deploy there, or "
+                "correct this place's location.")
+    if no_zone:
+        return "This place has no time zone. Pick it on the Location page."
+    return None
+
+
 def location(context: Context) -> list[Check]:
     """The deployment block holds values Node-RED accepts (coordinates, headings, survey id), no
     sensor carries its own coordinates, and the survey id in the file is a place this device has. Never shows a
@@ -443,11 +468,47 @@ def location(context: Context) -> list[Check]:
             warnings.append("deployment.survey_id names a place this device doesn't have.")
     if warnings:
         return check("warn", " ".join(warnings), LOCATION_LINK)
+    unset = _place_to_do(context)
+    if unset is not None:
+        return check("todo", unset, LOCATION_LINK)
     if settings.survey_id is not None:
         return check("ok", f"Place {settings.survey_id} is in use.")
     if deployment.get("lat") in (None, "") and deployment.get("lon") in (None, ""):
         return check("ok", "No location is set.")
     return check("ok", "The location's values are valid.")
+
+
+def mounting(context: Context) -> list[Check]:
+    """Each enabled camera and radar has a heading, and each enabled radar its angle into the road, read as the engine
+    reads them (a top-level value copied down to a sensor with none of its own). Not set is "to do"."""
+
+    def check(status, detail, fix=None):
+        return [Check(id="config.mounting", title="Mounting", status=status, detail=detail, fix=fix)]
+
+    read = probes.config_yml(context)
+    if read.data is None:
+        return check("unknown", f"{CONFIG_YML_PROBLEM[read.problem]}, so how the sensors are mounted can't be "
+                                "checked.")
+    found = [m for m in mountings_of(read.data) if m.sensor_type in ("cameras", "radars")]
+    frigate = {entry.name: entry.frigate_camera for entry in camera_entries(read.data)}
+    no_heading, no_angle = [], []
+    for sensor_type, name, field in missing_mounting(found):
+        if field == "road_angle_deg":
+            no_angle.append(name)
+        else:
+            no_heading.append(_label(name, frigate[name]) if sensor_type == "cameras" else name)
+    sentences = []
+    if no_heading:
+        sentences.append(f"No heading is set for {listed(no_heading)}.")
+    if no_angle:
+        sentences.append(f"No angle into the road is set for {listed(no_angle)}, so speeds aren't corrected for it.")
+    if sentences:
+        return check("todo", " ".join(sentences), MOUNTING_LINK)
+    if not found:
+        return check("ok", "No camera or radar is enabled.")
+    if any(m.sensor_type == "radars" for m in found):
+        return check("ok", "Each sensor has its heading, and each radar its angle into the road.")
+    return check("ok", "Each sensor has its heading.")
 
 
 # config.yml keys that held a secret before the secrets moved to their own files. Nothing reads them now.
@@ -731,6 +792,6 @@ def frigate_plus(context: Context) -> list[Check]:
 GROUP = CheckGroup(
     "config",
     "Configuration",
-    [cameras_in_config, detection, zones, zone_names, setup_names, radar_names, location, thingsboard, sharing,
-     frigate_plus],
+    [cameras_in_config, detection, zones, zone_names, setup_names, radar_names, location, mounting, thingsboard,
+     sharing, frigate_plus],
 )

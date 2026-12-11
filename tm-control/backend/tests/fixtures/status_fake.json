@@ -196,6 +196,12 @@
                     }
                 },
                 {
+                    "id": "config.mounting",
+                    "title": "Mounting",
+                    "status": "ok",
+                    "detail": "Each sensor has its heading, and each radar its angle into the road."
+                },
+                {
                     "id": "config.thingsboard",
                     "title": "ThingsBoard upload",
                     "status": "ok",

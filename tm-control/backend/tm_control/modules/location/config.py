@@ -587,6 +587,48 @@ def _command_list(entries: list[str]) -> CommentedSeq:
     return seq
 
 
+def _enabled_sensors_of(data: Mapping) -> list[tuple[str, str, object]]:
+    """(type, name, the sensor's own `deployment` value) for every enabled sensor of a parsed config.yml, in the file's
+    order."""
+    return [
+        (sensor_type, str(name), sensor.get("deployment"))
+        for sensor_type in SENSOR_TYPES
+        for name, sensor in _mapping(_mapping(data.get("sensors")).get(sensor_type)).items()
+        if isinstance(sensor, Mapping) and sensor.get("enabled") is True
+    ]
+
+
+def _heading_blocks_of(data: Mapping) -> list[tuple[str, str, Mapping]]:
+    """(type, name, block) for every enabled sensor, with the deployment block its heading comes from, as Node-RED's
+    init config defaults copies it down: the sensor's own block when that has a heading_deg or an old bearing key
+    (even a blank one), else the top-level block."""
+    top = _mapping(data.get("deployment"))
+    found = []
+    for sensor_type, name, own in _enabled_sensors_of(data):
+        settles = isinstance(own, Mapping) and ("heading_deg" in own or "bearing" in own)
+        found.append((sensor_type, name, own if settles else top))
+    return found
+
+
+def mountings_of(data: Mapping) -> list[Mounting]:
+    """Every enabled sensor of a parsed config.yml, in the file's order, with how it is mounted as the engine reads it:
+    each of the four other keys, and each of the eight (a radar's seven and the intersection tick), is the sensor's own
+    block's when that has the key (even blank), else the top-level block's, as init config defaults copies them down,
+    and the heading is the one the sensor's heading block gives. A block that isn't a mapping is no block."""
+    top = _mapping(data.get("deployment"))
+    found = []
+    for (sensor_type, name, own), (_, _, heading_block) in zip(
+        _enabled_sensors_of(data), _heading_blocks_of(data), strict=True
+    ):
+        raw = {key: heading_block[key] for key in ("heading_deg", "bearing") if key in heading_block}
+        for key in (*FIELDS[1:], *AIM_FIELDS):
+            source = own if isinstance(own, Mapping) and key in own else top
+            if key in source:
+                raw[key] = source[key]
+        found.append(read_mounting(sensor_type, name, raw))
+    return found
+
+
 class NodeRedConfig:
     """config.yml loaded for reading and editing. Edit with the set_* methods, then save()."""
 
@@ -616,25 +658,10 @@ class NodeRedConfig:
         return _parse_deployment(self._file.data)
 
     def _heading_blocks(self) -> list[tuple[str, str, Mapping]]:
-        """(type, name, block) for every enabled sensor, with the deployment block its heading comes from, as Node-RED's
-        init config defaults copies it down: the sensor's own block when that has a heading_deg or an old bearing key
-        (even a blank one), else the top-level block."""
-        top = _mapping(self._file.data.get("deployment"))
-        found = []
-        for sensor_type, name, own in self._enabled_sensors():
-            settles = isinstance(own, Mapping) and ("heading_deg" in own or "bearing" in own)
-            found.append((sensor_type, name, own if settles else top))
-        return found
+        return _heading_blocks_of(self._file.data)
 
     def _enabled_sensors(self) -> list[tuple[str, str, object]]:
-        """(type, name, the sensor's own `deployment` value) for every enabled sensor, in the file's order."""
-        data = self._file.data
-        return [
-            (sensor_type, str(name), sensor.get("deployment"))
-            for sensor_type in SENSOR_TYPES
-            for name, sensor in _mapping(_mapping(data.get("sensors")).get(sensor_type)).items()
-            if isinstance(sensor, Mapping) and sensor.get("enabled") is True
-        ]
+        return _enabled_sensors_of(self._file.data)
 
     def sensors(self) -> list[SensorHeading]:
         """Every enabled sensor with its heading as the engine reads it (see read_heading); None when blank or not a
@@ -645,23 +672,9 @@ class NodeRedConfig:
         ]
 
     def mountings(self) -> list[Mounting]:
-        """Every enabled sensor, in sensors()'s order, with how it is mounted as the engine reads it: each of the four
-        other keys, and each of the eight (a radar's seven and the intersection tick), is the sensor's own block's when
-        that has the key (even blank), else the top-level block's, as init config defaults copies them down, and the
-        heading is sensors()'s. A block that isn't a mapping is no block. Read by mounting.read, so `measured` and
-        `cosine_typed` are None: the file doesn't say."""
-        top = _mapping(self._file.data.get("deployment"))
-        found = []
-        for (sensor_type, name, own), (_, _, heading_block) in zip(
-            self._enabled_sensors(), self._heading_blocks(), strict=True
-        ):
-            raw = {key: heading_block[key] for key in ("heading_deg", "bearing") if key in heading_block}
-            for key in (*FIELDS[1:], *AIM_FIELDS):
-                source = own if isinstance(own, Mapping) and key in own else top
-                if key in source:
-                    raw[key] = source[key]
-            found.append(read_mounting(sensor_type, name, raw))
-        return found
+        """Every enabled sensor, in sensors()'s order, with how it is mounted as the engine reads it: see mountings_of.
+        Read by mounting.read, so `measured` and `cosine_typed` are None: the file doesn't say."""
+        return mountings_of(self._file.data)
 
     def listed_sensors(self) -> set[tuple[str, str]] | None:
         """(type, name) of every sensor the file lists under any type, on or off; None when `sensors` isn't a mapping,

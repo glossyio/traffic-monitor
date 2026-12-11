@@ -13,7 +13,7 @@ is stored always satisfies it. No value is put in an error message; MountingErro
 
 import math
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from decimal import InvalidOperation
 from typing import Literal
 
@@ -230,6 +230,17 @@ def tilt_from_distance(height_m: float | None, view_distance_m: float | None) ->
     if height_m is None or view_distance_m is None:
         return None
     return round_half_away(math.degrees(math.atan2(height_m, view_distance_m)), 1)
+
+
+def missing(mountings: Iterable[Mounting]) -> list[tuple[str, str, str]]:
+    """(sensor_type, sensor_name, field) for each camera or radar whose heading is None, in the order given, then for
+    each radar whose angle into the road is None. An air-quality monitor has neither, so it is never listed."""
+    found = [m for m in mountings if m.sensor_type in ("cameras", "radars")]
+    return [(m.sensor_type, m.sensor_name, "heading_deg") for m in found if m.heading_deg is None] + [
+        (m.sensor_type, m.sensor_name, "road_angle_deg")
+        for m in found
+        if m.sensor_type == "radars" and m.road_angle_deg is None
+    ]
 
 
 def read(sensor_type: str, sensor_name: str, raw: Mapping) -> Mounting:

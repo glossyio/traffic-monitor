@@ -934,3 +934,23 @@ def test_a_true_choice_on_a_camera_is_still_refused():
     with pytest.raises(m.MountingError) as raised:
         m.checked(mounting(CAMERA, cosine_typed=True))
     assert raised.value.field == "cosine_typed"
+
+
+# --- what is not set yet ---------------------------------------------------------------------------------------
+
+
+def test_missing_lists_headings_then_radar_angles():
+    found = m.missing([
+        mounting(("cameras", "cam"), heading_deg=None),
+        mounting(("radars", "r0"), heading_deg=90, road_angle_deg=None),
+        mounting(("radars", "r1"), heading_deg=None, road_angle_deg=12.5),
+        mounting(("airquality_monitors", "aq"), heading_deg=None),
+    ])
+    assert found == [
+        ("cameras", "cam", "heading_deg"), ("radars", "r1", "heading_deg"), ("radars", "r0", "road_angle_deg"),
+    ]
+
+
+def test_missing_lists_nothing_for_sensors_with_everything_set():
+    assert m.missing([mounting(CAMERA, heading_deg=0), mounting(RADAR, heading_deg=0, road_angle_deg=0.0)]) == []
+    assert m.missing([]) == []
