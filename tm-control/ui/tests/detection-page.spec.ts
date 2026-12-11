@@ -103,8 +103,8 @@ const MODELS: ModelsState = {
 }
 
 const TWO_SECRETS = [
-  { name: 'thingsboard_access_token', title: 'ThingsBoard access token', set: true, ends_with: '0001', restarts: ['node-red-tm.service'] },
-  { name: 'frigate_plus_api_key', title: 'Frigate+ API key', set: false, ends_with: null, restarts: ['frigate.service'] },
+  { name: 'thingsboard_access_token', title: 'ThingsBoard access token', set: true, restarts: ['node-red-tm.service'] },
+  { name: 'frigate_plus_api_key', title: 'Frigate+ API key', set: false, restarts: ['frigate.service'] },
 ]
 
 function headings(wrapper: VueWrapper) {
@@ -570,7 +570,7 @@ describe('the Detection page', () => {
 
   it('puts the Frigate+ heading outside the panel and the key state in the panel title', async () => {
     const set = TWO_SECRETS.map((secret) =>
-      secret.name === 'frigate_plus_api_key' ? { ...secret, set: true, ends_with: '0001' } : secret,
+      secret.name === 'frigate_plus_api_key' ? { ...secret, set: true } : secret,
     )
     signedIn(ADMIN, { [MODELS_PATH]: MODELS, [SECRETS]: { secrets: set } })
     const { wrapper } = await mountApp('/detection')

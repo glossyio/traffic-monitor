@@ -2,8 +2,8 @@
 page. Setting or removing one starts the set-secret root job, which writes the secret's file, rewrites the env lines
 that carry it, and restarts the units that read them; the UI polls GET /jobs/{id} for the outcome.
 
-No value is ever logged, audited, or answered: GET says only whether a secret is set and, for the tokens, its last four
-characters, and a refusal names the rule, not what was sent.
+No value is ever logged, audited, or answered, in whole or in part: GET says only whether a secret is set, and a
+refusal names the rule, not what was sent.
 """
 
 import re
@@ -31,7 +31,6 @@ router = APIRouter(prefix="/secrets", tags=["secrets"])
 class EnteredSecret:
     title: str
     pattern: re.Pattern  # the whole value must match
-    shows_ending: bool  # whether GET /secrets shows the value's last four characters
     message: str  # the pattern in words, for a refused value
     restarts: tuple[str, ...]  # the units the job restarts, in order; the job's own table must agree
     option: str | None  # the manifest option that installs what reads it; None for always
@@ -44,7 +43,6 @@ ENTERED: dict[str, EnteredSecret] = {
     THINGSBOARD_ACCESS_TOKEN: EnteredSecret(
         title="ThingsBoard access token",
         pattern=re.compile(VALUE_PATTERNS[THINGSBOARD_ACCESS_TOKEN]),
-        shows_ending=False,  # no part of it, on any page (maintainer, 2026-11-29)
         message="A ThingsBoard access token is 1 to 256 letters, digits, dots, dashes, underscores, or tildes.",
         restarts=("node-red-tm.service",),
         option=None,
@@ -52,7 +50,6 @@ ENTERED: dict[str, EnteredSecret] = {
     FRIGATE_PLUS_API_KEY: EnteredSecret(
         title="Frigate+ API key",
         pattern=re.compile(VALUE_PATTERNS[FRIGATE_PLUS_API_KEY]),
-        shows_ending=True,
         message=(
             "A Frigate+ API key is 36 characters, a colon, and 40 lowercase letters or digits, as Frigate+ shows it."
         ),
@@ -62,7 +59,6 @@ ENTERED: dict[str, EnteredSecret] = {
     PLATE_RECOGNIZER_TOKEN: EnteredSecret(
         title="Plate Recognizer API token",
         pattern=re.compile(VALUE_PATTERNS[PLATE_RECOGNIZER_TOKEN]),
-        shows_ending=True,
         message=PLATE_RECOGNIZER_MESSAGE,
         restarts=("plate-recognizer.service", "node-red-tm.service"),
         option="plate_recognizer",
@@ -70,7 +66,6 @@ ENTERED: dict[str, EnteredSecret] = {
     PLATE_RECOGNIZER_LICENSE_KEY: EnteredSecret(
         title="Plate Recognizer license key",
         pattern=re.compile(VALUE_PATTERNS[PLATE_RECOGNIZER_LICENSE_KEY]),
-        shows_ending=False,
         message=PLATE_RECOGNIZER_MESSAGE,
         restarts=("plate-recognizer.service",),
         option="plate_recognizer",
@@ -82,7 +77,6 @@ class SecretState(BaseModel):
     name: str
     title: str
     set: bool
-    ends_with: str | None  # the last four characters, for a secret that shows them, is set, and is 12 or more long
     restarts: list[str]
 
 
@@ -118,12 +112,10 @@ def _start(request: Request, admin: User, name: str, value: str, action: str) ->
 def secret_state(app_state, name: str) -> SecretState:
     """What GET /secrets says about one entered secret (the Sharing page shows the ThingsBoard token's)."""
     secret = ENTERED[name]
-    is_set = app_state.secrets.is_set(name)
     return SecretState(
         name=name,
         title=secret.title,
-        set=is_set,
-        ends_with=app_state.secrets.ends_with(name) if secret.shows_ending and is_set else None,
+        set=app_state.secrets.is_set(name),
         restarts=list(secret.restarts),
     )
 

@@ -40,38 +40,21 @@ def test_the_entered_names():
     )
 
 
-def test_is_set_and_ends_with_follow_the_file(tmp_path):
+def test_is_set_follows_the_file(tmp_path):
     secrets = Secrets(tmp_path)
     name = THINGSBOARD_ACCESS_TOKEN
-    assert not secrets.is_set(name) and secrets.ends_with(name) is None  # no file
+    assert not secrets.is_set(name)  # no file
     (tmp_path / name).write_text("")
-    assert not secrets.is_set(name) and secrets.ends_with(name) is None
+    assert not secrets.is_set(name)
     with pytest.raises(MissingSecret):
         secrets.read(name)
     (tmp_path / name).write_text("  \n")
     assert not secrets.is_set(name)
     (tmp_path / name).write_text("tb-placeholder-9876\n")
-    assert secrets.is_set(name) and secrets.ends_with(name) == "9876"
+    assert secrets.is_set(name)
     assert secrets.read(name) == "tb-placeholder-9876"  # not cached while it was empty
     (tmp_path / name).write_text("ab")
-    assert secrets.is_set(name) and secrets.ends_with(name) is None  # never a short secret whole
-    assert secrets.ends_with(name, 1) is None
-
-
-def test_ends_with_shows_at_most_a_third_of_the_value(tmp_path):
-    secrets = Secrets(tmp_path)
-    name = THINGSBOARD_ACCESS_TOKEN
-    (tmp_path / name).write_text("tb-placeh-1\n")  # 11 characters
-    assert secrets.is_set(name) and secrets.ends_with(name) is None
-    (tmp_path / name).write_text("tb-placeh-12\n")  # 12
-    assert secrets.ends_with(name) == "h-12"
-    assert secrets.ends_with(name, 0) is None and secrets.ends_with(name, -1) is None
-    assert secrets.ends_with(name, 5) is None and secrets.ends_with(name, 3) == "-12"
-    fake = FakeSecrets()
-    fake.entered[name] = "tb-placeh-1"
-    assert fake.is_set(name) and fake.ends_with(name) is None
-    fake.entered[name] = "tb-placeh-12"
-    assert fake.ends_with(name) == "h-12" and fake.ends_with(name, 0) is None
+    assert secrets.is_set(name)
 
 
 def test_is_set_raises_only_for_a_bad_name(tmp_path):
@@ -79,15 +62,12 @@ def test_is_set_raises_only_for_a_bad_name(tmp_path):
     for bad in ("", "a/b", ".hidden"):
         with pytest.raises(ValueError):
             secrets.is_set(bad)
-        with pytest.raises(ValueError):
-            secrets.ends_with(bad)
 
 
 def test_an_unreadable_entered_secret_is_not_set(tmp_path):
     (tmp_path / PLATE_RECOGNIZER_TOKEN).write_bytes(b"\xff\xfe")
     secrets = Secrets(tmp_path)
     assert not secrets.is_set(PLATE_RECOGNIZER_TOKEN)
-    assert secrets.ends_with(PLATE_RECOGNIZER_TOKEN) is None
     (tmp_path / PLATE_RECOGNIZER_LICENSE_KEY).mkdir()  # a directory where a file should be
     assert not secrets.is_set(PLATE_RECOGNIZER_LICENSE_KEY)
 
@@ -108,15 +88,15 @@ def test_fake_secrets_entered_values():
     fake = FakeSecrets()
     assert fake.read(SESSION_KEY) == f"fake-{SESSION_KEY}-not-secret"
     for name in ENTERED_SECRETS:
-        assert not fake.is_set(name) and fake.ends_with(name) is None
+        assert not fake.is_set(name)
         with pytest.raises(MissingSecret):
             fake.read(name)
     fake.entered[THINGSBOARD_ACCESS_TOKEN] = "tb-placeholder-0001"
-    assert fake.is_set(THINGSBOARD_ACCESS_TOKEN) and fake.ends_with(THINGSBOARD_ACCESS_TOKEN) == "0001"
+    assert fake.is_set(THINGSBOARD_ACCESS_TOKEN)
     assert fake.read(THINGSBOARD_ACCESS_TOKEN) == "tb-placeholder-0001"
     assert not fake.is_set(PLATE_RECOGNIZER_TOKEN)
     assert FakeSecrets().entered == dict.fromkeys(ENTERED_SECRETS, "")  # each instance has its own
-    assert fake.is_set(SESSION_KEY) and fake.ends_with(SESSION_KEY) == "cret"
+    assert fake.is_set(SESSION_KEY)
 
 
 def test_the_frigate_plus_key_takes_frigates_own_format():
