@@ -1,5 +1,5 @@
 ---
-description: Add the Enviro+ air quality sensor to a Traffic Monitor: hardware, the sensor software, and the settings that connect it.
+description: "Add the Enviro+ air quality sensor to a Traffic Monitor: hardware, the sensor software, and the settings that connect it."
 ---
 
 # Air quality sensor
