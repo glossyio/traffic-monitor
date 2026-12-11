@@ -21,12 +21,68 @@ Go to **Settings > Debug** to watch detections live with their scores, and the m
 
 ## Object filters
 
-Frigate tracks `bicycle`, `person`, `car`, `bus`, `motorcycle`, and `dog` by default. Each object type has two scores in the `objects: filters:` section of the config:
+Frigate tracks `bicycle`, `person`, `car`, `motorcycle`, and `dog` by default. Each object type has two scores in the `objects: filters:` section of the config:
 
 * `min_score` is the score needed to start tracking an object.
 * `threshold` is the average score an object needs, over the time it's tracked, to count as a real detection.
 
 The defaults set `bicycle` low, so most kinds of bike are detected, and `motorcycle` high, so a large e-bike isn't called a motorcycle. If you see false positives for a type, raise its `threshold`; if you miss objects, lower it. Frigate's [object filters](https://docs.frigate.video/configuration/object_filters/#object-scores) page describes these and the size and shape filters.
+
+## Trucks and buses
+
+A truck and a bus are counted as a `car` on every device, as a Frigate+ model counts them. A small model often calls one vehicle both a car and a truck, and Frigate would then count it twice. So the car counts and the car speed statistics include trucks and buses.
+
+The installer does this with `labelmap` lines in the `model:` section of Frigate's config, which give a label of the model another name. On a device with a Coral, the model's labels 5 (`bus`) and 7 (`truck`) become `car`:
+
+```yaml
+model:
+  labelmap:
+    5: car
+    7: car
+```
+
+A Frigate+ model has `school_bus` and `garbage_truck` of its own. To count them, add them to `objects: track:`.
+
+### A device installed before v0.8.0 { #installed-before-080 }
+
+An update doesn't change Frigate's config file. Until you add the lines below:
+
+* A device with a Coral doesn't count trucks at all.
+* A device with a Hailo reads its model with the wrong label list: a dog is seen as a `cat`, which isn't tracked.
+* A device with no accelerator counts a bus as `bus`.
+
+Open Frigate's configuration editor, make the change for your device, and choose **Save & Restart**.
+
+On a device with a Coral, add the two `labelmap` lines under the existing `model:` section, after its other lines:
+
+```yaml
+model:
+  # ...the lines already there...
+  labelmap:
+    5: car
+    7: car
+```
+
+On a device with a Hailo, add this whole section:
+
+```yaml
+model:
+  model_type: yolo-generic
+  width: 320
+  height: 320
+  input_tensor: nhwc
+  input_pixel_format: rgb
+  input_dtype: int
+  labelmap_path: /labelmap/coco-80.txt
+```
+
+On a device with no accelerator, add:
+
+```yaml
+model:
+  labelmap:
+    5: car
+```
 
 ## Masks
 
@@ -43,9 +99,9 @@ Frigate's [masks](https://docs.frigate.video/configuration/masks) page has the d
 
 ## Higher-resolution stream
 
-The Pi camera is set up to produce two streams. Frigate uses `picam_h265_detect` at 1536×864 by default, which gives the best balance of detail and load. A second stream, `picam_h265_detect_hr`, runs at 2304×1296 for cases where objects are small in the frame.
+The Pi camera is set up to produce two streams. Frigate uses `picam_h265_detect` at 1536×864 by default, which gives the best balance of detail and load. A second stream, `picam_h265_detect_hr`, runs at 2304×1296 for cases where objects are small in the frame. Both read the camera's whole sensor; the smaller stream is the same view scaled down.
 
-To switch, change two things in the configuration editor under `cameras: picam_h265:`: the input `path` to `rtsp://{FRIGATE_GO2RTC_RTSP_USER}:{FRIGATE_GO2RTC_RTSP_PASSWORD}@host.containers.internal:8554/picam_h265_detect_hr`, and `detect: width: 2304` with `height: 1296`. Frigate fills in the `{…}` values from `frigate.env`. Then redraw the [zones](../setup-guide.md#3-adjust-the-zones) for the new frame size. The higher resolution costs CPU and may lower the frame rate on a busy road.
+To switch, change two things in the configuration editor under `cameras: picam_h265:`: the input `path` to `rtsp://{FRIGATE_GO2RTC_RTSP_USER}:{FRIGATE_GO2RTC_RTSP_PASSWORD}@host.containers.internal:8554/picam_h265_detect_hr`, and `detect: width: 2304` with `height: 1296`. Frigate fills in the `{…}` values from `frigate.env`. The [zones](../setup-guide.md#3-adjust-the-zones) are fractions of the picture, as Frigate's zone editor writes them, so they still fit. The higher resolution costs CPU and may lower the frame rate on a busy road.
 
 ## Speed without a radar
 
@@ -71,6 +127,12 @@ cameras:
     mqtt:
       enabled: false
 ```
+
+## What Frigate sends out
+
+The installer turns off Frigate's check for a newer version (`telemetry: version_check: false`), because the [Software update](../build-your-own-device-diy/update.md) page updates Frigate with the rest of the device.
+
+A device with a Hailo needs the internet at Frigate's first start, when Frigate downloads its Hailo model once.
 
 ## Better models
 

@@ -25,7 +25,7 @@ Each model is a card with its name, its kind (Frigate+ or local), and when it wa
 | can't run on this detector | The model is built for another detector than the device's, so **Use** is off. |
 | incomplete | The model has its file but not its `.json`, or the other way round. |
 
-The model the installer set up is shown as **The installer's model**. It has no `.json`, and it can't be deleted. A device without a Coral has no installer's model: Frigate then runs its own built-in model until you choose another, and the page shows it as **Frigate's built-in model**, which can't be deleted either.
+The model the installer set up is shown as **The installer's model**. It has no `.json`, and it can't be deleted. A device without a Coral has no installer's model: Frigate then runs its own built-in model until you choose another, and the page shows it as **Frigate's built-in model**, which can't be deleted either. The installer still gives Frigate's built-in model its settings, and **Use** on **Frigate's built-in model** puts those back.
 
 Everyone who can log in sees the models, the object lists, and the Frigate+ text. Administrators also get **Upload a model**, under the **Other models on this device** heading, then **Use**, **Download**, and **Delete** on each model, the Frigate+ API key, and **Use a model by its ID**. While Frigate runs another model, the device's default (the installer's model, or Frigate's built-in model on a device without a Coral) has a **Use** of its own.
 
@@ -76,7 +76,7 @@ A model without a `.json` the device can read downloads as its model file alone,
 
 The model in use's card holds two lists of objects. Select **Files and objects** on it to see them, above the model's files. The card first says that Frigate tracks only the objects in both lists, then gives:
 
-* **Objects the running model recognises** is what the running model can detect. The line under its title says where the list came from: Frigate when it answers, otherwise the model's `.json` or the installer's labels file. Objects the device also tracks are filled. Frigate fills the gaps in a model's label map with entries named `unknown`, which the page leaves out, so its count can be lower than the label map's.
+* **Objects the running model recognises** is what the running model can detect. The line under its title says where the list came from: Frigate when it answers, otherwise the model's `.json` or the installer's labels file. Objects the device also tracks are filled. Frigate fills the gaps in a model's label map with entries named `unknown`, which the page leaves out, so its count can be lower than the label map's. An object is listed once even when the model has several labels the device counts as one, such as a car, a bus, and a truck; see [Trucks and buses](../configuration/frigate-config.md#trucks-and-buses).
 * **Objects tracked on this device** is the objects Frigate is set to track, from its `objects:` `track` lists. Objects the running model doesn't recognise are amber, and the title counts them.
 
 Each list with objects in it has a **Copy** button, and both lists are shown whenever **Files and objects** is open.
