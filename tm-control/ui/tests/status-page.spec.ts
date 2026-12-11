@@ -1,4 +1,5 @@
 // The Status page: the verdict, the checks refreshing while the page is visible, and an admin's restart and re-scan.
+import { mdiCircleOutline } from '@mdi/js'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -41,16 +42,29 @@ describe('the Status page', () => {
   })
 
   it.each([
-    [[5, 1, 0, 0], 'Working, with 1 thing to look at'],
-    [[5, 2, 0, 0], 'Working, with 2 things to look at'],
-    [[5, 1, 1, 1], '1 problem needs attention'],
-    [[5, 0, 3, 0], '3 problems need attention'],
-    [[5, 0, 0, 2], "Some checks couldn't run"],
-    [[5, 0, 0, 0], 'Everything is working'],
-  ])('sums up %j as "%s"', async ([ok, warn, error, unknown], verdict) => {
-    signedIn(VIEWER, { [`GET ${STATUS}`]: report([counts(ok, warn, error, unknown)]) })
+    [[5, 0, 0, 0, 0], 'Everything is working'],
+    [[5, 0, 0, 0, 4], 'No problems found. 4 steps left to set up.'],
+    [[5, 0, 0, 0, 1], 'No problems found. 1 step left to set up.'],
+    [[5, 1, 0, 0, 0], 'Working, with 1 thing to look at'],
+    [[5, 2, 0, 0, 0], 'Working, with 2 things to look at'],
+    [[5, 2, 0, 0, 4], 'Working, with 2 things to look at. 4 steps left to set up.'],
+    [[5, 0, 3, 0, 0], '3 problems need attention'],
+    [[5, 1, 1, 1, 0], '1 problem needs attention'],
+    [[5, 0, 1, 0, 4], '1 problem needs attention. 4 steps left to set up.'],
+    [[5, 0, 0, 2, 0], "Some checks couldn't run"],
+    [[5, 0, 0, 2, 3], "Some checks couldn't run. 3 steps left to set up."],
+  ])('sums up %j as "%s"', async ([ok, warn, error, unknown, todo], verdict) => {
+    signedIn(VIEWER, { [`GET ${STATUS}`]: report([counts(ok, warn, error, unknown, todo)]) })
     const { wrapper } = await mountApp('/status')
     expect(wrapper.find('[role="status"]').text()).toBe(verdict)
+  })
+
+  it('draws the open circle beside a report with only steps to do', async () => {
+    signedIn(VIEWER, { [`GET ${STATUS}`]: report([counts(9, 0, 0, 0, 4)]) })
+    const { wrapper } = await mountApp('/status')
+    expect(wrapper.find('[role="status"]').element.previousElementSibling?.querySelector('path')?.getAttribute('d')).toBe(
+      mdiCircleOutline,
+    )
   })
 
   it('checks again every 10 seconds while the page is visible', async () => {

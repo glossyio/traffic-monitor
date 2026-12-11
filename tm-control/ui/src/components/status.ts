@@ -26,15 +26,20 @@ export interface Note {
   error: boolean
 }
 
-// The report's summary in words, with the status whose mark goes beside it: any error outranks warnings, and
-// warnings outrank checks that couldn't run.
+// The report's summary in words, with the status whose mark goes beside it: any error outranks warnings, warnings
+// outrank checks that couldn't run, and those outrank setup steps left, whose mark is the open circle. The steps
+// are counted after the lead sentence ("No problems found." when there is nothing else to say).
 export function verdict(summary: Partial<Record<string, number>>): { status: CheckStatus; text: string } {
   const errors = summary.error ?? 0
   const warnings = summary.warn ?? 0
-  if (errors === 1) return { status: 'error', text: '1 problem needs attention' }
-  if (errors > 1) return { status: 'error', text: `${errors} problems need attention` }
-  if (warnings === 1) return { status: 'warn', text: 'Working, with 1 thing to look at' }
-  if (warnings > 1) return { status: 'warn', text: `Working, with ${warnings} things to look at` }
-  if ((summary.unknown ?? 0) > 0) return { status: 'unknown', text: "Some checks couldn't run" }
+  const steps = summary.todo ?? 0
+  const left = steps === 0 ? '' : ` ${steps} ${steps === 1 ? 'step' : 'steps'} left to set up.`
+  const lead = (status: CheckStatus, text: string) => ({ status, text: steps === 0 ? text : `${text}.${left}` })
+  if (errors === 1) return lead('error', '1 problem needs attention')
+  if (errors > 1) return lead('error', `${errors} problems need attention`)
+  if (warnings === 1) return lead('warn', 'Working, with 1 thing to look at')
+  if (warnings > 1) return lead('warn', `Working, with ${warnings} things to look at`)
+  if ((summary.unknown ?? 0) > 0) return lead('unknown', "Some checks couldn't run")
+  if (steps > 0) return { status: 'todo', text: `No problems found.${left}` }
   return { status: 'ok', text: 'Everything is working' }
 }

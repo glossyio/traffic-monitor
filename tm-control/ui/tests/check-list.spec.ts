@@ -1,9 +1,13 @@
 // One group of the status report: each check's status mark, title, and detail, and its fix for admins.
 import { mdiAlert, mdiCheckCircle, mdiCircleOutline, mdiCloseCircle, mdiHelpCircle } from '@mdi/js'
 import type { VueWrapper } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import CheckList from '../src/components/CheckList.vue'
-import { RESCAN, RESTART_FRIGATE } from './fake-api'
+import { RESCAN, RESTART_FRIGATE, type Check, type Group } from './fake-api'
+import { createAppVuetify } from '../src/theme'
 import { mountAlone } from './mount'
 
 const FOUR = {
@@ -159,5 +163,61 @@ describe('CheckList', () => {
     expect(list(FOUR, true, { notes }).text()).toContain('Frigate is restarting.')
     const failed = { rescan: { text: 'The device answered with an error (HTTP 500).', error: true } }
     expect(list(HARDWARE, true, { notes: failed }).text()).toContain('The device answered with an error (HTTP 500).')
+  })
+
+  describe('links a viewer cannot open', () => {
+    // The routes the app has that matter here: two admin-only pages and one for everyone, and the catch-all that
+    // gives anything else (another app's address) no meta
+    function withRoutes(admin: boolean) {
+      const pinia = createPinia()
+      setActivePinia(pinia)
+      const page = { render: () => null }
+      const router = createRouter({
+        history: createMemoryHistory(),
+        routes: [
+          { path: '/cameras', component: page, meta: { adminOnly: true } },
+          { path: '/location/mounting', component: page, meta: { adminOnly: true } },
+          { path: '/time', component: page },
+          { path: '/:any(.*)*', component: page },
+        ],
+      })
+      const checks: Check[] = [
+        ['Cameras', '/cameras', false],
+        ['Mounting', '/location/mounting', false],
+        ['Clock', '/time', false],
+        ['Count', '/dashboard/', true],
+      ].map(([title, href, external]) => ({
+        id: `x.${title}`,
+        title: title as string,
+        status: 'todo' as const,
+        detail: `Detail of ${title}.`,
+        fix: { kind: 'link' as const, text: `Open ${title}`, href: href as string, external: external as boolean },
+      }))
+      const group: Group = { id: 'config', title: 'Settings', checks }
+      return mount(CheckList, {
+        props: { group, admin, busy: null },
+        global: { plugins: [pinia, router, createAppVuetify(undefined)] },
+        attachTo: document.body,
+      })
+    }
+
+    it('draws no link to an administrator-only page for a viewer, and keeps the detail', () => {
+      const wrapper = withRoutes(false)
+      expect(wrapper.findAll('a').map((a) => a.attributes('href'))).toEqual(['/time', '/dashboard/'])
+      expect(wrapper.text()).toContain('Detail of Cameras.')
+      expect(wrapper.text()).toContain('Detail of Mounting.')
+      wrapper.unmount()
+    })
+
+    it('draws every link for an administrator', () => {
+      const wrapper = withRoutes(true)
+      expect(wrapper.findAll('a').map((a) => a.attributes('href'))).toEqual([
+        '/cameras',
+        '/location/mounting',
+        '/time',
+        '/dashboard/',
+      ])
+      wrapper.unmount()
+    })
   })
 })

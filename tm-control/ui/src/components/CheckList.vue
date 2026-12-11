@@ -7,7 +7,9 @@
 -->
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useRouter } from 'vue-router'
 import type { components } from '../api/schema'
+import { opens } from './links'
 import { MARKS, type Note } from './status'
 
 type Group = components['schemas']['Group']
@@ -18,6 +20,7 @@ const props = defineProps<{
   busy: string | null // the unit restarting, or 'rescan', while its request runs
   notes?: Record<string, Note> // by unit, or 'rescan'; shown under that button
 }>()
+const router = useRouter()
 const emit = defineEmits<{ restart: [unit: string]; rescan: [] }>()
 
 // A button for an admin to press: what it acts on (a unit, or 'rescan'), its words, and what it last said
@@ -38,7 +41,11 @@ const rows = computed(() =>
       check,
       mark: MARKS[check.status],
       hint: fix?.kind === 'hint' ? fix.text : null,
-      link: fix?.kind === 'link' && fix.href ? { to: fix.href, text: fix.text, external: fix.external === true } : null,
+      // no link to a page this person can't open; another app's address is the browser's to follow
+      link:
+        fix?.kind === 'link' && fix.href && (fix.external === true || opens(router, fix.href, props.admin))
+          ? { to: fix.href, text: fix.text, external: fix.external === true }
+          : null,
       restart: props.admin && fix?.kind === 'restart' && fix.unit ? action(fix.unit, fix.text) : null,
     }
   }),
