@@ -191,6 +191,31 @@ def test_recorded_refuses_an_answer_that_is_not_ids_to_true_false_or_null(wire, 
     assert raised.value.code == "unexpected"
 
 
+def test_counted_reads_which_cameras_have_counted(wire):
+    wire.answer = answer({"cameras": {"camera_1_a1b2c3": True, "picam_h265": False}})
+    assert NodeRed(TOKEN).counted(SURVEY) == {"camera_1_a1b2c3": True, "picam_h265": False}
+    assert wire.calls == [("GET", f"{BASE}/surveys/{SURVEY}/counted", {"X-TM-Internal-Token": TOKEN}, None, None)]
+    wire.answer = answer({"cameras": {}})
+    assert NodeRed(TOKEN).counted(SURVEY) == {}
+
+
+@pytest.mark.parametrize("body", [{}, {"cameras": []}, {"cameras": {"a": None}}, {"cameras": {"a": 1}}, []])
+def test_counted_refuses_an_answer_that_is_not_keys_to_true_or_false(wire, body):
+    wire.answer = answer(body)
+    with pytest.raises(NodeRedError) as raised:
+        NodeRed(TOKEN).counted(SURVEY)
+    assert raised.value.code == "unexpected"
+
+
+def test_counted_from_flows_without_the_route_is_unexpected(wire):
+    """Flows from before the route (mid-update, or not redeployed) answer 404: that is no answer, never "nothing
+    counted"."""
+    wire.answer = (404, b"")
+    with pytest.raises(NodeRedError) as raised:
+        NodeRed(TOKEN).counted(SURVEY)
+    assert (raised.value.code, raised.value.status) == ("unexpected", 404)
+
+
 def test_a_failed_post_raises(wire):
     wire.answer = (400, b'{"error": "bad_request", "detail": "lat"}')
     with pytest.raises(NodeRedError) as raised:

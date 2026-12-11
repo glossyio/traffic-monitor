@@ -436,6 +436,22 @@ def test_fake_recorded_follows_the_rows_age(fake):
     assert raised.value.code == "bad_request"
 
 
+def test_fake_counted_follows_the_cameras_rows_age(fake):
+    now = int(time.time() * 1000)
+    camera = open_rows(fake)[0]
+    assert fake.counted(SURVEY) == {"cam": False}  # a radar's or a monitor's row isn't listed
+    camera["entryStartDateTime"] = now - 29_000
+    assert fake.counted(SURVEY) == {"cam": False}
+    camera["entryStartDateTime"] = now - 31_000
+    assert fake.counted(SURVEY) == {"cam": True}
+    camera["entryEndDateTime"] = now  # only open rows are listed
+    assert fake.counted(SURVEY) == {}
+    assert fake.counted("ffffffff-si") == {}
+    with pytest.raises(NodeRedError) as raised:
+        fake.counted("nope")
+    assert raised.value.code == "bad_request"
+
+
 GOOD = {"heading_deg": 40, "pitch_deg": 15.0, "height_m": 3.66, "view_distance_m": 13.66, "mount": "pole",
         "road_angle_deg": 20.0}
 

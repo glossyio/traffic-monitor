@@ -1080,3 +1080,17 @@ class FakeNodeRed(NodeRed):
                 for row in self.rows
                 if row["survey_id"] == survey_id and row["entryEndDateTime"] is None
             }
+
+    def counted(self, survey_id: str) -> dict[str, bool]:
+        """Each camera with an open deployment at the survey: True once a row of it has been open RECORDS_AFTER
+        seconds, as recorded() does it (no event is ever kept here, so age stands in for a first count)."""
+        self._check_survey(survey_id)
+        self._watch()
+        now = time.time()
+        found: dict[str, bool] = {}
+        with self._lock:
+            for row in self.rows:
+                if row["survey_id"] == survey_id and row["entryEndDateTime"] is None and row["sensorType"] == "cameras":
+                    old = now - row["entryStartDateTime"] / 1000 >= self.RECORDS_AFTER
+                    found[row["sensorName"]] = found.get(row["sensorName"], False) or old
+        return found
