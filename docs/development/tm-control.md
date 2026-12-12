@@ -160,6 +160,8 @@ Both quote only the `Message :` lines of Frigate's validation block and the last
 
 The Hardware group's accelerator check claims only the host side ("Ready on the host and passed to Frigate"). Frigate's stats keep a dead detector process's pid and its starting 10.0 ms, so whether detection works is Frigate's to report, through the restarts above.
 
+A row whose fix would be **Restart Frigate** first asks `probes.frigate_phase()` in `modules/apps/probes.py`, and is a warning with no restart while Frigate starts or stops. The answer is `starting` while `frigate.service` is activating or has been active for less than `FRIGATE_START` (120 seconds, by systemd's `ActiveEnterTimestampMonotonic` against the monotonic clock, so setting the device's clock doesn't move it), `stopping` while it is deactivating, and neither otherwise. A start that systemd made after a failure, or one of a loop of Frigate's own restarts, is never `starting`, so a Frigate that keeps stopping still reads as a problem. A new check whose fix is Frigate's restart asks it too.
+
 ### Add a check
 
 1. Write the function in the module's `checks.py`. Read through `context.probe` anything another check also reads, and run commands through `adapters/command.run` with an argv list, a timeout of at most 4 seconds, and an output cap. HTTP reads go to `127.0.0.1` only, with a 3-second timeout.

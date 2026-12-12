@@ -395,6 +395,34 @@ def test_restart_from_the_control_app(host, address, tm_login):
     assert not waiting, f"{UNIT_RESTART_SECONDS} s after the restart was queued, {waiting} wasn't active again"
 
 
+
+STARTING_ROWS = ("apps.frigate.reachable", "apps.frigate.cameras", "apps.go2rtc.streams", "hardware.hevc.passed")
+STARTING_WATCH_SECONDS = 100  # from the restart's request; under the control app's FRIGATE_START (120 from active)
+
+
+def test_a_frigate_restart_shows_no_problem_while_it_starts(host, address, tm_login):
+    """While Frigate starts after a restart from the control app, no row that was passing before it reads as a
+    problem: the rows say Frigate is starting. Restarts Frigate once."""
+    cookie = session(address, *tm_login)
+    checks = status_checks(address, cookie)
+    watched = [check_id for check_id, (status, _) in checks.items()
+               if status == "ok" and (check_id in STARTING_ROWS or check_id.startswith("hardware.detector."))]
+    assert watched, "none of the rows was passing before the restart, so there is nothing to watch"
+    before = {"frigate.service": invocation(host, "frigate.service")}
+    answer = request_from_this_machine(address, f"{API}/services/frigate.service/restart", "POST", cookie, {})
+    assert answer.status == 202, f"POST {API}/services/frigate.service/restart answered {answer.status}"
+    problems = []
+    deadline = time.monotonic() + STARTING_WATCH_SECONDS
+    while time.monotonic() < deadline:
+        checks = status_checks(address, cookie)
+        problems += [(check_id, checks[check_id]) for check_id in watched
+                     if checks.get(check_id, ("missing", None))[0] == "error"]
+        time.sleep(STATUS_POLL_SECONDS)
+    waiting = not_restarted(host, before, UNIT_RESTART_SECONDS)
+    wait_until_ready(host, RESTART_TIMEOUT_SECONDS)
+    assert not waiting, f"{UNIT_RESTART_SECONDS} s after the restart was queued, {waiting} wasn't active again"
+    assert not problems, f"while Frigate started, rows that were passing read as a problem: {problems[:3]}"
+
 def test_frigate_restarting_itself_stays_ok(host, address, tm_login):
     """Frigate restarts itself when its config is saved, which systemd counts as a restart after a failure. Restarted
     through Frigate's own API, as its Save does, the Services row stays ok and says so. A restart from the control app
