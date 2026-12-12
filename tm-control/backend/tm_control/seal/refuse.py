@@ -2,15 +2,18 @@
 module reads only. Its sentences are fixed text: they name an account, a secret, or a file the seal looked for, and
 never quote a file's content or a secret's value."""
 
+import os
 import pwd
 import stat
 
+from ruamel.yaml import YAML
+
 from tm_control.adapters import network
-from tm_control.adapters.yamlfile import read_config
+from tm_control.adapters.yamlfile import read_config, read_text
 from tm_control.core.manifest import Manifest
 from tm_control.core.secrets import Secrets
 from tm_control.core.settings import Settings
-from tm_control.seal import facts
+from tm_control.seal import facts, wipe
 from tm_control.seal.facts import USED_SPAN_SECONDS, StateFacts
 from tm_control.seal.stores import FRIGATE_COPY, NODE_RED_COPY, Layout, stores
 
@@ -25,6 +28,7 @@ NO_COPIES = ("This unit has no as-installed copy of its settings. Run the instal
 ON_WIFI = ("This unit is joined to a Wi-Fi network, and the seal forgets saved networks. Use a network cable or the "
            "unit's own hotspot.")
 WIFI_UNREAD = "The seal couldn't read this unit's Wi-Fi networks."
+CARD_WIFI = "This card was written with a Wi-Fi network. Write the card without one."
 LOCATED = "This unit looks used: a place has a location."
 SHARING = "This unit looks used: sharing is turned on."
 SPANNED = "This unit looks used: its events span more than seven days."
@@ -84,8 +88,12 @@ def refusals(layout: Layout, manifest: Manifest, settings: Settings, *, name: st
             found.append(f"The {entry.path.name} secret is set on this unit. Clear it, then run the seal again.")
     if not all(_copy_ok(layout.as_installed_dir / copy) for copy in (FRIGATE_COPY, NODE_RED_COPY)):
         found.append(NO_COPIES)
+    found += [f"{path} is a link where the seal expects a folder. Put the folder back, then run the seal again."
+              for path in wipe.links_in_place(layout)]
     found += _account_refusals(manifest, bench_login, accounts())
     found += _wifi_refusals(manifest)
+    if _card_has_network(layout):
+        found.append(CARD_WIFI)
     if not used_unit:
         signs = signs_of_use(facts.read_state_facts(run), facts.upload_on(layout), facts.event_span(settings))
         if signs:
@@ -110,6 +118,19 @@ def _account_refusals(manifest: Manifest, bench_login: str | None, entries) -> l
         found.append(f"This unit has other accounts: {', '.join(others)}. Name the bench login with --bench-login, "
                      "or remove the others, then run the seal again.")
     return found
+
+
+def _card_has_network(layout: Layout) -> bool:
+    """Whether the boot partition's network-config holds anything but comments: a network written on the card, kept
+    by cloud-init where forgetting NetworkManager's profiles may not reach it. Imager writes one of comments only when
+    no network is set. A file that can't be read or parsed counts as one."""
+    path = layout.boot_dir / "network-config"
+    if not os.path.lexists(path):
+        return False
+    try:
+        return YAML(typ="safe", pure=True).load(read_text(path)) is not None
+    except Exception:  # noqa: BLE001 - unreadable, not a regular file, or not YAML: the seal can't tell
+        return True
 
 
 def _wifi_refusals(manifest: Manifest) -> list[str]:

@@ -144,7 +144,9 @@ def stores(layout: Layout) -> tuple[Store, ...]:
                                         root / "etc/NetworkManager/dnsmasq-shared.d"),
                    KEEP, "the installer's network settings", contents=True),
         Store("logs.journal", root / "var/log/journal", RESET, "the system's logs", reset="logs"),
-        *_numbered("logs.logins", (root / "var/log/wtmp", root / "var/log/btmp", root / "var/log/lastlog"),
+        # Debian 13 keeps login records in two databases beside the older files; each is cut to nothing
+        *_numbered("logs.logins", (root / "var/log/wtmp", root / "var/log/btmp", root / "var/log/lastlog",
+                                   root / "var/lib/wtmpdb/wtmp.db", root / "var/lib/lastlog/lastlog2.db"),
                    RESET, "login records", reset="logs"),
         *_numbered("logs.first_boot", (root / "var/log/cloud-init.log", root / "var/log/cloud-init-output.log"),
                    REMOVE, "the first boot's logs"),

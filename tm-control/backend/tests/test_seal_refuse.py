@@ -234,3 +234,51 @@ def test_every_refusal_comes_back_at_once(unit):
 ], ids=["none", "unanswered", "all"])
 def test_signs_of_use(state, upload, span, expected):
     assert signs_of_use(state, upload, span) == expected
+
+
+CARD_WIFI = """\
+network:
+  version: 2
+  wifis:
+    renderer: NetworkManager
+    wlan0:
+      dhcp4: true
+      access-points:
+        "tm-bench-none":
+          password: "placeholder-123"
+"""
+
+
+def test_a_card_written_with_a_wifi_network_is_refused(unit):
+    unit.layout.boot_dir.mkdir(parents=True)
+    (unit.layout.boot_dir / "network-config").write_text(CARD_WIFI)
+    sentences = refusals(**unit.asked())
+    assert sentences == [refuse.CARD_WIFI]
+    assert refuse.CARD_WIFI == "This card was written with a Wi-Fi network. Write the card without one."
+    assert "placeholder-123" not in " ".join(sentences)
+
+
+def test_a_card_whose_network_config_holds_only_comments_is_not_refused(unit):
+    unit.layout.boot_dir.mkdir(parents=True)
+    (unit.layout.boot_dir / "network-config").write_text("# This file holds the network settings.\n#network:\n\n")
+    assert refusals(**unit.asked()) == []
+
+
+@pytest.mark.parametrize("damage", ["not-yaml", "a-folder"])
+def test_a_network_config_the_seal_cant_read_is_refused(unit, damage):
+    unit.layout.boot_dir.mkdir(parents=True)
+    if damage == "not-yaml":
+        (unit.layout.boot_dir / "network-config").write_text("network: [unclosed\n")
+    else:
+        (unit.layout.boot_dir / "network-config").mkdir()
+    assert refusals(**unit.asked()) == [refuse.CARD_WIFI]
+
+
+def test_a_link_where_a_folder_the_seal_empties_should_be_is_refused(unit):
+    elsewhere = unit.layout.root / "elsewhere"
+    elsewhere.mkdir()
+    storage = unit.layout.codedir / "frigate/storage"
+    storage.parent.mkdir(parents=True)
+    storage.symlink_to(elsewhere)
+    [sentence] = refusals(**unit.asked())
+    assert str(storage) in sentence and "link" in sentence
