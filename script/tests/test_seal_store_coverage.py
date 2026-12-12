@@ -156,3 +156,16 @@ def test_nothing_lets_the_control_app_start_the_seal(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     app = create_app(Settings.from_env({"TM_CONTROL_FAKE": "1"}))
     assert not [route.path for route in app.routes if "seal" in getattr(route, "path", "")]
+
+
+def test_the_seal_waits_for_the_units_an_update_waits_for():
+    sys.path.insert(0, str(REPO / "script"))
+    from tm_update import health
+
+    from tm_control.seal import command
+
+    assert command.APP_UNITS == health.UNITS
+
+
+def test_the_seal_asks_the_port_the_installer_gives_the_service():
+    assert Settings.from_env({}).port == int(load_role_yaml("vars/main.yml")["tmsetup_tm_control_port"])

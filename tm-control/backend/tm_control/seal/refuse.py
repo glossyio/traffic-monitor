@@ -29,6 +29,8 @@ ON_WIFI = ("This unit is joined to a Wi-Fi network, and the seal forgets saved n
            "unit's own hotspot.")
 WIFI_UNREAD = "The seal couldn't read this unit's Wi-Fi networks."
 CARD_WIFI = "This card was written with a Wi-Fi network. Write the card without one."
+SYSTEM_ACCOUNT = ("The system account {name} is missing, or is root, the control app's own account, or the bench "
+                  "login. Run the seal on a unit installed with its system account as the installing user.")
 LOCATED = "This unit looks used: a place has a location."
 SHARING = "This unit looks used: sharing is turned on."
 SPANNED = "This unit looks used: its events span more than seven days."
@@ -106,8 +108,7 @@ def _account_refusals(manifest: Manifest, bench_login: str | None, entries) -> l
     by_name = {entry.pw_name: entry for entry in entries}
     system, owner = manifest.installing_user, manifest.codeowner
     if system not in by_name or system in ("root", owner) or by_name[system].pw_uid == 0 or system == bench_login:
-        found.append(f"The system account {system} is missing, or is root, the control app's own account, or the "
-                     "bench login. Run the seal on a unit installed with its system account as the installing user.")
+        found.append(SYSTEM_ACCOUNT.format(name=system))
     if bench_login is not None and (bench_login not in by_name or bench_login in ("root", owner)
                                     or by_name[bench_login].pw_uid == 0):
         found.append(f"--bench-login {bench_login} names no account the seal can remove: it is missing, root, or the "

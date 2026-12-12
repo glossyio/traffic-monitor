@@ -183,6 +183,20 @@ def main(argv=None):
         help="print nothing and exit 3 when the device is already claimed",
     )
 
+    seal_parser = commands.add_parser(
+        "seal",
+        help="return a tested unit to its as-installed state, print its card, and power it down (run with sudo)",
+        description="Remove what testing left on this unit, check it, print its card once as one line of JSON, and "
+        "after the answer printed, remove the bench login, turn SSH off, and power the unit down. Must run as root, "
+        "from a session on the unit. It removes data for good.",
+    )
+    seal_parser.add_argument("--name", required=True, help="this unit's name, which must be its hostname")
+    seal_parser.add_argument("--bench-login", metavar="NAME", help="the account used for testing, removed in the last step")
+    seal_parser.add_argument(
+        "--used-unit", action="store_true", help="the unit has recorded traffic or been used at a place: seal it anyway"
+    )
+    seal_parser.add_argument("--in-unit", action="store_true", help=argparse.SUPPRESS)
+
     commands.add_parser(
         "fake-reset",
         help="start the fake device over, unclaimed, and print its setup code (fake mode only)",
@@ -237,4 +251,9 @@ def main(argv=None):
         from tm_control.core import card
 
         return claim_cli.run(card.card, settings, as_json=args.json, unclaimed_only=args.unclaimed_only)
+    if args.command == "seal":
+        from tm_control.seal import command
+
+        return command.seal(settings, name=args.name, bench_login=args.bench_login, used_unit=args.used_unit,
+                            in_unit=args.in_unit)
     return 2

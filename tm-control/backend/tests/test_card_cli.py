@@ -4,6 +4,7 @@ faked (the privilege drop is recorded, not made), `TM_CONTROL_*` pointing into t
 All names, passwords and codes here are placeholders.
 """
 
+import dataclasses
 import json
 import os
 import socket
@@ -224,3 +225,10 @@ def test_the_card_is_not_written_anywhere(device, tmp_path, capsys):
     new = {path for path in tmp_path.rglob("*")} - before
     # opening the state creates state.sqlite (and its -wal and -shm); nothing else is written
     assert all(path.parent == device.settings.state_dir for path in new), new
+
+
+def test_a_known_claim_state_reads_the_card_without_dropping_root(device, settings):
+    """The seal knows the unit is unclaimed and is still root: the card must not open the state, which drops root."""
+    found = card_module.read_card(dataclasses.replace(settings, fake=False), claimed=False)
+    assert device.calls == []
+    assert found.claimed is False and found.setup_code == CODE and found.hotspot_password == PASSWORD
