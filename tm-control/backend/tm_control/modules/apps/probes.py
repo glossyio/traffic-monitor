@@ -6,10 +6,14 @@ A Frigate that doesn't answer its version isn't asked for its config or stats, s
 timeout, not three.
 """
 
+from typing import Literal
+
 from tm_control.adapters import frigate, go2rtc, nodered, systemd
 from tm_control.adapters.yamlfile import ConfigRead
 from tm_control.core.checks import Context
-from tm_control.modules.services.units import RUNNING, UNITS, active_since, last_restart_cause, restarts, unit_states
+from tm_control.modules.services.units import (
+    RUNNING, UNITS, active_for, active_since, last_restart_cause, restarts, unit_states,
+)
 
 FRIGATE_VERSION = "frigate.version"
 FRIGATE_CONFIG = "frigate.config"
@@ -70,6 +74,33 @@ def frigate_journal(context: Context) -> list[str]:
 
     return context.probe(FRIGATE_JOURNAL, read)
 
+
+FRIGATE_START = 120  # seconds from frigate.service becoming active in which a row waits rather than blames: the
+                     # device tests give a restarted Frigate 90 s to have frames again
+
+
+def frigate_phase(context: Context) -> Literal["starting", "stopping"] | None:
+    """Whether Frigate is being started or stopped, for the rows whose fix would be its restart: a restart then only
+    starts it over. "starting" while frigate.service is activating or has been active for less than FRIGATE_START;
+    "stopping" while it is deactivating; None otherwise, and when its state or its start time can't be read.
+
+    A start that systemd made after a failure, or one of a loop of Frigate's own restarts, is never "starting": that
+    Frigate keeps stopping, which is a problem. Only its own restart on a saved config counts as a start (the Services
+    row tells them apart the same way)."""
+    values = unit_states(context).get(FRIGATE_UNIT)
+    if values is None:
+        return None
+    state = values.get("ActiveState")
+    if state == "deactivating":
+        return "stopping"
+    if state not in ("activating", "active"):
+        return None
+    if restarts(values) and last_restart_cause(context, FRIGATE) != "itself":
+        return None
+    if state == "activating":
+        return "starting"
+    age = active_for(values)
+    return "starting" if age is not None and age < FRIGATE_START else None
 
 def nodered_status(context: Context) -> tuple[int | None, dict | None]:
     """(HTTP status, body) of Node-RED's /tm-internal/status; (None, None) when it doesn't answer."""

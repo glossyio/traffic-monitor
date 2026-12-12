@@ -1,6 +1,7 @@
 """The Traffic Monitor units that the Services list and the services checks show, and their state from systemd."""
 
 import logging
+import time
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -46,7 +47,8 @@ UNITS = [
 # Units a check's fix may start that aren't rows in the Services list (they are in tmsetup_tm_control_polkit).
 FIX_UNITS = ("tm-network-retry.service",)
 
-PROPERTIES = ["LoadState", "ActiveState", "SubState", "NRestarts", "ActiveEnterTimestamp", "InvocationID"]
+PROPERTIES = ["LoadState", "ActiveState", "SubState", "NRestarts", "ActiveEnterTimestamp",
+              "ActiveEnterTimestampMonotonic", "InvocationID"]
 RUNNING = ("active", "reloading")
 
 
@@ -107,6 +109,25 @@ def active_since(values: dict[str, str]) -> datetime | None:
         return None
     return datetime.fromtimestamp(seconds).astimezone() if seconds > 0 else None
 
+
+
+def active_for(values: dict[str, str], now: float | None = None) -> float | None:
+    """The seconds since an active unit became active; None when it isn't active or systemd gives no usable time.
+
+    The time is systemd's ActiveEnterTimestampMonotonic: microseconds on CLOCK_MONOTONIC, compared with that clock
+    now, so setting the device's clock (a unit with no clock battery gets its time minutes after boot) doesn't move
+    it. Empty, 0, not a number, or later than now is no time."""
+    if values.get("ActiveState") != "active":
+        return None
+    try:
+        micros = int(values.get("ActiveEnterTimestampMonotonic", ""))
+    except ValueError:
+        return None
+    if micros <= 0:
+        return None
+    now = time.clock_gettime(time.CLOCK_MONOTONIC) if now is None else now
+    age = now - micros / 1_000_000
+    return age if age >= 0 else None
 
 SHOW_UNITS = "services.show_units"
 

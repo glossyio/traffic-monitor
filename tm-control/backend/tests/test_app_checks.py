@@ -55,6 +55,58 @@ def apps_group_with(apps, preset: dict):
     return {check.id: check for check in group.checks}
 
 
+def frigate_unit(state="active", age=None, restarts="0", sub="running"):
+    """frigate.service as show_units answers it; age is the seconds it has been active, None for no start time."""
+    monotonic = "" if age is None else str(int((time.clock_gettime(time.CLOCK_MONOTONIC) - age) * 1_000_000))
+    return {"frigate.service": {"LoadState": "loaded", "ActiveState": state, "SubState": sub, "NRestarts": restarts,
+                                "ActiveEnterTimestamp": "", "ActiveEnterTimestampMonotonic": monotonic,
+                                "InvocationID": ""}}
+
+
+def phase_of(apps, states, restarts=None):
+    context = apps.context()
+    context.probes[units.SHOW_UNITS] = states
+    context.probes[f"{units.AUTOMATIC_RESTARTS}.frigate.service"] = restarts
+    return probes.frigate_phase(context)
+
+
+@pytest.mark.parametrize("unit, expected", [
+    ({"state": "activating", "sub": "start"}, "starting"),
+    ({"age": 30}, "starting"),
+    ({"age": 130}, None),
+    ({}, None),                                              # active, and systemd gave no start time
+    ({"state": "deactivating", "sub": "stop"}, "stopping"),
+    ({"state": "failed", "sub": "failed"}, None),
+    ({"state": "inactive", "sub": "dead"}, None),
+])
+def test_the_phase_follows_the_units_state_and_age(apps, unit, expected):
+    # the unit is made here: the list above is built when the tests are collected, minutes before a long run gets here
+    assert phase_of(apps, frigate_unit(**unit)) == expected
+
+
+def test_no_unit_state_is_neither(apps):
+    assert phase_of(apps, {}) is None
+
+
+def test_frigates_own_restart_on_a_save_is_a_start(apps):
+    saved = [AutomaticRestart("143", 100.1)]
+    assert phase_of(apps, frigate_unit(age=30, restarts="1"), saved) == "starting"
+    assert phase_of(apps, frigate_unit("activating", restarts="1", sub="auto-restart"), saved) == "starting"
+
+
+def test_a_start_after_a_failure_is_not_starting(apps):
+    crashes = [AutomaticRestart("1", at) for at in (100.1, 110.1, 120.1)]
+    assert phase_of(apps, frigate_unit(age=5, restarts="3"), crashes) is None
+    assert phase_of(apps, frigate_unit("activating", restarts="3", sub="auto-restart"), crashes) is None
+    # a journal that can't tell why it restarted
+    assert phase_of(apps, frigate_unit(age=5, restarts="2"), None) is None
+
+
+def test_a_loop_of_its_own_restarts_is_not_starting(apps):
+    loop = [AutomaticRestart("143", at) for at in (100.1, 140.1, 180.1, 220.1)]
+    assert phase_of(apps, frigate_unit(age=5, restarts="4"), loop) is None
+
+
 def test_apps_module_comes_after_services_with_the_apps_and_config_groups():
     ids = [m.id for m in MODULES]
     assert ids[ids.index("services") + 1] == "apps"
