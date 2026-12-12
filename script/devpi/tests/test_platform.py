@@ -2,6 +2,8 @@
 
 MIN_FREE_BYTES = 2 * 1024**3
 MAX_SOC_MILLIDEGREES = 80_000
+CLOCK_BATTERY_MICROVOLTS = 3_000_000
+NO_CLOCK_BATTERY_CHARGING = "/etc/traffic-monitor/no-clock-battery-charging"
 
 
 def test_raspberry_pi_5(host):
@@ -30,6 +32,19 @@ def test_root_free_space(host):
 def test_soc_temperature(host):
     temperature = int(host.file("/sys/class/thermal/thermal_zone0/temp").content_string)
     assert temperature < MAX_SOC_MILLIDEGREES, f"SoC at {temperature / 1000:.1f} °C"
+
+
+def test_the_clock_battery_is_charged_unless_the_unit_left_it_off(host):
+    """The installer sets the charging voltage in the boot configuration, which takes effect at a restart. A unit
+    that holds the installer's file (tmsetup.sh -C no_clock_battery_charging) has charging off instead."""
+    with host.sudo():
+        left_off = host.file(NO_CLOCK_BATTERY_CHARGING).exists
+    voltage = int(host.file("/sys/class/rtc/rtc0/charging_voltage").content_string)
+    expected = 0 if left_off else CLOCK_BATTERY_MICROVOLTS
+    assert voltage == expected, (
+        f"charging_voltage is {voltage}, expected {expected}; "
+        "if the installer has just changed the boot configuration, restart the device"
+    )
 
 
 def test_the_old_backup_script_is_gone(host, codedir):
