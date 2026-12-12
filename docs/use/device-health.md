@@ -49,7 +49,7 @@ Six checks are also steps of setting up a unit. A step that nobody has done yet 
 | Step | It is done when | What to do |
 |---|---|---|
 | **Clock** | The clock is synchronized, or the unit's clock chip has kept the time. See [The Clock check](#the-clock-check). | Set the date and time, or join Wi-Fi. |
-| **Location** | The place in use has a time zone and, when it is the place the unit started with, a latitude and longitude. A place you added and deployed with no location is done: leaving it out is your choice. | Add the place where the unit is and deploy there, or pick the place's time zone, on the [Location page](location.md). |
+| **Location** | The place in use has a time zone and, when it is the place the unit started with, a latitude and longitude. A place you added and deployed with no location is done: leaving it out is your choice. | On the [Location page](location.md), add the place where the unit is, with its time zone, and deploy there. If the place lacks only its time zone, pick it there. |
 | **Mounting** | Each camera and radar has its heading, and each radar its angle into the road. | Set them on the [Mounting page](location.md#record-how-the-unit-is-mounted). |
 | **Detection** | Frigate's detection is on for each camera that is recorded. | Turn it on for the camera on the [Cameras page](cameras.md#change-a-cameras-settings). |
 | **Zones** | Each recorded camera's zones were adjusted after the place was set up, or an administrator said they fit. | Adjust the zones in Frigate, or choose **These zones fit** on the [Cameras page](cameras.md#the-cameras-page). |
