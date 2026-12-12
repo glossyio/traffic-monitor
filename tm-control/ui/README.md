@@ -151,7 +151,7 @@ from an existing lockfile without trouble, so the image still builds and tests t
   changed, fits, or none). Only while the zones are untouched does it carry the link to Frigate's zones and the button
   These zones fit, an outlined primary button that POSTs `/cameras/{name}/zones/fit` and takes the page's new state
   from the answer, as every other action does. The page decides nothing: a camera that isn't recorded, or whose note
-  isn't known yet, gets no line.
+  isn't known yet, or that has a zone missing or turned off (its issue box says so), gets no line.
   A row recorded at an intersection (`intersection` true) has the zone advice under those lines (`intersectionAdvice`),
   a neutral note with **Show the example**; "The intersection tick, and the zone advice" has it.
   The Radar field is a drop-down, because the radars are a short fixed list and a typed name could only be wrong:

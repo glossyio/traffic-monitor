@@ -67,7 +67,8 @@ class CameraRow(BaseModel):
     zone_names: list[ZoneName] | None  # the other zones that are on, in Frigate's order; None as zones_missing
     issues: list[CameraIssue] = []  # what the camera checks report about this row; none while it is in step
     # A recorded camera's zones: as they were when the place was set up and nobody has said they fit, changed since,
-    # or said to fit. None for a camera that isn't recorded, and while it isn't known yet (the Zones check's rule).
+    # or said to fit. None for a camera that isn't recorded, while it isn't known yet (the Zones check's rule), and
+    # while one of the four zones is missing or turned off (the row's zones issue says so, and outranks this).
     zones_note: Literal["untouched", "changed", "fits"] | None = None
 
 
@@ -240,7 +241,9 @@ def _counted(app_state) -> dict[str, bool] | None:
 
 def fill_zones_notes(app_state, rows: list[CameraRow], cameras: dict[str, dict] | None) -> None:
     """Settle each recorded camera's zones note against Frigate's running config, as the Zones check does, and put it
-    on the camera's row. Nothing is read or written while Frigate gives no cameras or no camera is recorded."""
+    on the camera's row. Nothing is read or written while Frigate gives no cameras or no camera is recorded. A row
+    with a zone missing or turned off has its note taken like any other, and carries none: its zones issue says what
+    is wrong, and putting the zone right then reads as zones that changed."""
     recorded = setup.recorded(rows)
     if cameras is None or not recorded:
         return
@@ -248,4 +251,5 @@ def fill_zones_notes(app_state, rows: list[CameraRow], cameras: dict[str, dict] 
     notes = ZoneNotes(app_state.state).settle(hashes, _counted(app_state))
     for row in recorded:
         note = notes[row.name]
-        row.zones_note = None if note == "pending" else note
+        faulty = any(issue.code == "zones" for issue in row.issues)
+        row.zones_note = None if note == "pending" or faulty else note

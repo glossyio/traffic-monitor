@@ -850,6 +850,24 @@ def test_a_camera_with_database_capture_off_has_no_zones_note(admin, monkeypatch
     assert zone_note(admin, "picam_h265") is None
 
 
+@pytest.mark.parametrize("fault", ["missing", "off"])
+def test_a_camera_with_a_zone_missing_or_off_has_no_zones_note_until_it_is_put_right(admin, monkeypatch, fault):
+    """The zones issue says what is wrong; the line and its button wait until the four zones are there and on."""
+    counted_says(monkeypatch, admin, {"picam_h265": False})
+    config = fake.frigate_answer(admin.app.state.settings)[0]
+    if fault == "missing":
+        config["cameras"]["picam_h265"]["zones"].pop("zone_far")
+    else:
+        config["cameras"]["picam_h265"]["zones"]["zone_far"]["enabled"] = False
+    frigate_says(monkeypatch, config)
+    row = cameras(admin)["rows"][0]
+    assert "zones" in [issue["code"] for issue in row["issues"]]
+    assert row["zones_note"] is None
+    monkeypatch.undo()  # the zone is drawn, or turned on, again
+    counted_says(monkeypatch, admin, {"picam_h265": False})
+    assert zones_note_of(admin) == "changed"
+
+
 def test_a_camera_with_no_note_has_none_while_node_red_cant_say_and_nothing_is_stored(admin, monkeypatch):
     counted_says(monkeypatch, admin, NodeRedError("unexpected"))
     assert zones_note_of(admin) is None
