@@ -1,7 +1,8 @@
 """The hardware check group: each AI accelerator on the host, the HEVC decoder, and each radar, checked in layers
 from the host to the app that uses it. A check's status is its first layer that fails.
 
-Every check that isn't ok offers to re-scan, unless its cure is a restart; the next step is in its detail.
+Every check that isn't ok offers to re-scan, unless its cure is a restart, or Frigate is starting; the next step is in
+its detail.
 """
 
 from datetime import datetime, timezone
@@ -77,6 +78,9 @@ def _detector(context: Context, kind: str, probe: Probe, facts: dict) -> Check:
         return check("unknown", "Frigate didn't give its stats, so it's unknown whether its detector is running.")
     detectors = apps.mapping(stats.get("detectors"))
     if not any(apps.mapping(detectors.get(name)).get("pid") for name in names):
+        if apps.frigate_phase(context) == "starting":
+            return check("warn", "It's in Frigate's config, and Frigate is starting, so its detector isn't running "
+                                 "yet.")
         return check("error", "It's in Frigate's config, but Frigate's detector for it isn't running. Restart "
                               "Frigate; if that doesn't help, download the diagnostics on the Device page.",
                      restart_fix("frigate.service"))
@@ -132,7 +136,8 @@ def detector_checks(context: Context) -> list[Check]:
 
 
 def hevc_checks(context: Context) -> list[Check]:
-    """The kernel has the decoder and its udev symlink leads to it; Frigate's unit passes it, and Frigate runs."""
+    """The kernel has the decoder and its udev symlink leads to it; Frigate's unit passes it, and Frigate runs (or is
+    starting or stopping, which is a warning rather than a restart)."""
     symlink_path = context.manifest.probes.hevc_device
     return [_hevc_present(symlink_path), _hevc_passed(context, symlink_path)]
 
@@ -166,6 +171,9 @@ def _hevc_passed(context: Context, symlink_path: str) -> Check:
     if state is None:
         return check("unknown", "Frigate's state couldn't be read from systemd.")
     if state.get("ActiveState") != "active":
+        phase = apps.frigate_phase(context)
+        if phase is not None:
+            return check("warn", f"Frigate gets the decoder, and is {phase}.")
         return check("error", "Frigate gets the decoder, but isn't running. Restart Frigate.",
                      restart_fix("frigate.service"))
     return check("ok", "Passed to Frigate, which is running.")
