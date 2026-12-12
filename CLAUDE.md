@@ -21,8 +21,8 @@ CI: the docs build (`.github/workflows/docs.yml`, `mkdocs build --strict` on PRs
 Local checks (any Linux box):
 
 ```bash
-# One dev venv (Ansible + pytest, from script/requirements-dev) for every check. Activate it in the same shell invocation.
-python3 -m venv .venv && .venv/bin/pip install -r script/requirements-dev
+# One dev venv for every check: the control app's locked packages first, then Ansible + pytest from script/requirements-dev. Activate it in the same shell invocation.
+python3 -m venv .venv && .venv/bin/pip install --require-hashes -r tm-control/backend/requirements.lock && .venv/bin/pip install -r script/requirements-dev
 . .venv/bin/activate
 
 python -m pytest container/node-red-tm/schema/tests script/tests tm-control/backend/tests  # schema, role templates and tasks, tm-control
@@ -53,6 +53,7 @@ TM_CONTROL_FAKE=1 TM_CONTROL_FAKE_MAP_LIVE=1 PYTHONPATH=tm-control/backend pytho
 ```
 
 - CI and the Pis run Python 3.13, which evaluates annotations eagerly, so a dev venv on 3.14 hides an annotation error they refuse (such as a class body's `list[...]` below a method named `list`): run the suite once under 3.13 or older before pushing backend changes.
+- `script/tests/test_requirement_locks.py` fails when the venv's packages aren't the versions in `tm-control/backend/requirements.lock` (a venv made without the lock, or one older than the lock): run the lock's `pip install --require-hashes` line in it again. `script/requirements-dev` can't read the lock as constraints, because a hash in a constraints file turns on pip's hash checking for every package.
 - In a non-interactive shell, Ansible may abort with "requires blocking IO". Run it with `</dev/null` and redirect output to a file.
 - `ansible-lint` runs, but nothing configures or enforces it, and it currently reports about 10 basic-profile violations. It also deletes the tracked, empty `.ansible/.lock`; restore it with `git checkout -- .ansible/.lock`.
 
