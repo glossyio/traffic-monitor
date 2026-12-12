@@ -60,6 +60,20 @@ def test_usage_and_events_and_report_read_their_bodies(wire):
         f"{BASE}/surveys/usage", f"{BASE}/surveys/{SURVEY}/events", f"{BASE}/status"]
 
 
+def test_the_event_span_asks_for_the_whole_table(wire):
+    span = {"event_count": 4, "first_event": 1761800000.5, "last_event": 1762500000.25}
+    wire.answer = answer(span)
+    assert NodeRed(TOKEN).event_span() == span
+    assert [call[:2] for call in wire.calls] == [("GET", f"{BASE}/events/span")]
+
+
+def test_an_event_span_that_isnt_an_object_is_unexpected(wire):
+    wire.answer = answer([{"event_count": 4}])
+    with pytest.raises(NodeRedError) as raised:
+        NodeRed(TOKEN).event_span()
+    assert raised.value.code == "unexpected"
+
+
 def test_a_body_of_the_wrong_shape_is_unexpected(wire):
     wire.answer = answer(["not", "an", "object"])
     with pytest.raises(NodeRedError) as raised:

@@ -3302,7 +3302,14 @@
             "82504a20bd8b043f",
             "712fa247a928d654",
             "b8602cd7a771d4d4",
-            "9e1579a5e79ef7a4"
+            "9e1579a5e79ef7a4",
+            "dd4cc10988fde587",
+            "201673672ed2b0c9",
+            "1cda318c2c95249a",
+            "6693bfc865cc8fa5",
+            "a94b479b1b99155e",
+            "dfd6e2465696b947",
+            "e672ead4f72e8531"
         ],
         "x": 94,
         "y": 1419,
@@ -3853,7 +3860,8 @@
             "ac9c1f431f070f3a",
             "0204bc17a2650741",
             "52facc3cf1d876db",
-            "b773eb1df09cc254"
+            "b773eb1df09cc254",
+            "6693bfc865cc8fa5"
         ],
         "uncaught": false,
         "x": 310,
@@ -15553,6 +15561,131 @@
         "headers": {},
         "x": 1080,
         "y": 2520,
+        "wires": []
+    },
+    {
+        "id": "dd4cc10988fde587",
+        "type": "http in",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "",
+        "url": "/tm-internal/events/span",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 290,
+        "y": 1760,
+        "wires": [
+            [
+                "201673672ed2b0c9"
+            ]
+        ]
+    },
+    {
+        "id": "201673672ed2b0c9",
+        "type": "function",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "tm-internal: check token",
+        "func": "// tm-control reads this endpoint on loopback: the pod publishes port 1880 on 127.0.0.1 only, and nginx answers 404\n// for /nr/tm-internal/. The token is a 32-character device secret, so a plain compare is enough. Without a token in\n// node-red-tm.env, every request is refused.\nconst expected = env.get(\"TM_INTERNAL_TOKEN\");\nconst given = msg.req.headers[\"x-tm-internal-token\"];\nif (typeof expected === \"string\" && expected !== \"\" && given === expected) {\n    return [msg, null];\n}\nmsg.payload = { error: \"unauthorized\" };\nreturn [null, msg];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 550,
+        "y": 1760,
+        "wires": [
+            [
+                "1cda318c2c95249a"
+            ],
+            [
+                "e672ead4f72e8531"
+            ]
+        ]
+    },
+    {
+        "id": "1cda318c2c95249a",
+        "type": "function",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "tm-internal: span params",
+        "func": "// The span query has nothing to bind, but a prepared sqlite node refuses a message without msg.params\nmsg.params = {};\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 820,
+        "y": 1760,
+        "wires": [
+            [
+                "6693bfc865cc8fa5"
+            ]
+        ]
+    },
+    {
+        "id": "6693bfc865cc8fa5",
+        "type": "sqlite",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "mydb": "2f60c1ab30a6fc8f",
+        "sqlquery": "prepared",
+        "sql": "SELECT COUNT(*) AS event_count, MIN(start_time) AS first_event, MAX(start_time) AS last_event\nFROM events;\n",
+        "name": "read event span",
+        "x": 1080,
+        "y": 1760,
+        "wires": [
+            [
+                "a94b479b1b99155e"
+            ]
+        ]
+    },
+    {
+        "id": "a94b479b1b99155e",
+        "type": "function",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "tm-internal: answer event span",
+        "func": "// How many events the unit holds, and the first and last event start (Unix seconds, null with no\n// events), for the whole table: the seal asks it to tell a unit that has been in use\nconst row = (Array.isArray(msg.payload) && msg.payload[0]) || {};\nmsg.payload = {\n    event_count: row.event_count || 0,\n    first_event: row.first_event == null ? null : row.first_event,\n    last_event: row.last_event == null ? null : row.last_event,\n};\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1340,
+        "y": 1760,
+        "wires": [
+            [
+                "dfd6e2465696b947"
+            ]
+        ]
+    },
+    {
+        "id": "dfd6e2465696b947",
+        "type": "http response",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "x": 1580,
+        "y": 1760,
+        "wires": []
+    },
+    {
+        "id": "e672ead4f72e8531",
+        "type": "http response",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "",
+        "statusCode": "401",
+        "headers": {},
+        "x": 820,
+        "y": 1800,
         "wires": []
     },
     {
