@@ -6,12 +6,13 @@ Use these tools only with bench units, not field devices.
 
 ## What stays on your machine
 
-Two files name real devices or record what ran on them. Both live outside the repo, and the tools refuse paths inside any git work tree:
+Three files name real devices or record what ran on them. All three live outside the repo, and the tools refuse paths inside any git work tree:
 
 | What | Default location | Override |
 |---|---|---|
 | Dev-Pi inventory | `~/.config/traffic-monitor/dev-pis.yml` | `TM_DEV_INVENTORY` |
 | Run log | `${XDG_STATE_HOME:-~/.local/state}/traffic-monitor/dev-tests/` | `TM_DEV_LOG_DIR` |
+| Factory inventory ([units for other people](#units-for-other-people)) | `~/.config/traffic-monitor/factory-units.yml` | `TM_FACTORY_INVENTORY` |
 
 Keep device names, addresses, and log contents out of commits and PR text. Use placeholders.
 
@@ -316,6 +317,32 @@ Made-up messages on `frigate/events` test the flows, but not what Frigate itself
 - A parked car hidden for a second by a passing one was lost: its event ended as if it had moved, so it was recorded, and Frigate found it again under a new id.
 
 **Afterwards.** Turn detection off with the Cameras page's switch (or `PUT /api/camera/tmdev_loop/set/detect` with `{"value": "OFF"}` on the unit's port 5000), and confirm it in `/api/config` sent with `X-Cache-Bypass: 1`. Frigate keeps that switch across restarts, so a restart alone doesn't turn it off. Record the switch-off and its confirmation in the `tmdev check`. Then remove the Cameras page entry and the camera from Frigate's config, restart Frigate, and delete the clip. The session's rows stay in `tmdb.sqlite`, along with the entry's deployment and watch log rows.
+
+## Units for other people
+
+The `factory` commands are for a person who prepares units for other people. The first, `factory card`, gets a freshly written card ready before the unit's first boot. The commands for the rest (installing, testing, and sealing a unit) are not built yet.
+
+1. Write the card with Raspberry Pi Imager. Any hostname will do, because the command replaces it. Set a user name and password: that account becomes the unit's own system account. Set nothing for Wi-Fi.
+2. Mount the card's boot partition on your machine and run the command, before the card has ever started a Pi. On a card that has started a Pi, the command changes the file, but the Pi doesn't read it again.
+
+   ```bash
+   .venv/bin/python script/devpi/tmdev.py factory card <boot partition> --ai hailo8l                  # the unit's AI accelerator
+   .venv/bin/python script/devpi/tmdev.py factory card <boot partition> --ai none --air-quality --country GB
+   ```
+
+   `--ai` is one of `none`, `edgetpu_usb`, `edgetpu_pci`, `hailo8l`, or `hailo8`. `--air-quality` records that the unit has the air quality monitor. `--country` is the unit's Wi-Fi country (default `US`). `--address` is how the bench reaches the unit, recorded in the inventory (default `<name>.local`). `--login` and `--key` work as for `pi-login`.
+3. Unmount the card before you take it out.
+
+The command edits `user-data` on the card:
+
+- It gives the unit a name: `tm-` and a four-character code of letters and digits other than 0, 1, I, and O, with at least one digit, such as `tm-4f2a`. When the installer sets up the unit's hotspot, the hotspot takes the same four characters (`TM-4F2A`), so one code names the unit on a network and on its hotspot.
+- It adds the key-only `tmdev` login that `pi-login` prints.
+- It turns off password login over SSH, so the account made in Imager can't log in over SSH. SSH stays on for the key.
+- It moves the account made in Imager to the head of the card's list of accounts, ahead of `tmdev`. Raspberry Pi OS gives the first account it makes user and group ID 1000, so the unit's own account keeps them, and `tmdev` gets the next.
+
+The account's own settings are left as they are. The file is written again whole, so its comments and layout are not kept. It holds that account's password hash: the command never prints the file or quotes it.
+
+The command also lists the unit in the factory inventory, with its accelerator, its Wi-Fi country, and the standard unit's camera and radar. The inventory is an Ansible inventory, kept outside any repo with mode 0600. It names real units, and each unit's name is its hotspot's name, so never commit it. The command writes it again whole each time, so edits are kept but comments are not. It keeps every code it has ever issued, so no code is given twice, even after a unit leaves the list. A code whose card couldn't be written stays used too. Run the command again on a card it has already named and the unit keeps its name. A card fresh from Imager always gets a new name, even when the hostname typed in Imager is a listed unit's.
 
 ## The run log
 

@@ -1333,6 +1333,12 @@ def test_the_hotspots_name_is_made_by_the_helper_and_never_from_the_serial():
     assert "tmsetup_raspberry_pi_serial" not in (ROLE / "tasks" / "wifi_setup.yml").read_text()
 
 
+def test_the_hotspot_task_hands_the_helper_the_units_hostname():
+    argv = wifi_tasks()[HOTSPOT_TASK]["ansible.builtin.command"]["argv"]
+    assert argv[argv.index("--hostname") + 1] == "{{ ansible_facts['hostname'] }}"
+    assert argv.index("--hostname") > argv.index("--ssid-prefix")
+
+
 def test_the_radio_is_turned_on_only_when_the_hotspot_is_wanted():
     conditions = wifi_tasks()[RADIO_TASK]["when"]
     text = " ".join(conditions) if isinstance(conditions, list) else conditions

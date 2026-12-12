@@ -264,7 +264,7 @@ def test_a_download_link_works_once_without_the_cookie(host, address, admin_sess
 def curl_outcome(result):
     """curl's exit code, the HTTP status it printed last, and whether the headers offered a file to save.
 
-    The headers aren't returned: Content-Disposition's filename starts with the Pi's hostname.
+    The headers aren't returned: Content-Disposition's filename starts with the device ID.
     """
     lines = result.stdout.strip().splitlines()
     return result.rc, lines[-1] if lines else "", "content-disposition" in result.stdout.lower()
@@ -496,6 +496,8 @@ def test_a_copy_holds_the_location_that_was_chosen(host, address, admin_session,
         wanted = COPY_KINDS[location]
         assert sent["Content-Disposition"].endswith(f"_{wanted}.tar.gz\""), (
             f"the archive's name doesn't end _{wanted}.tar.gz")
+        assert re.fullmatch(r'.*filename="tm-[0-9a-f]{16}_.+"', sent["Content-Disposition"]), (
+            "the archive's name doesn't start with a device ID")
         with tarfile.open(archive) as packed:
             members = packed.getnames()
             assert members == [f"{wanted}.sqlite"], (

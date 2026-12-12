@@ -11103,12 +11103,35 @@ def test_the_writer_refuses_a_request_for_another_kind(copy_files, kind, held):
     assert query(files["snapshot"] / "tmdb.sqlite", DEPLOYMENT_SQL) == rows
 
 
+# A unit named for its hotspot's code: the download takes the device ID, never the hostname
+DOWNLOAD_ENV = {"TM_DEVICE_ID": "tm-0123456789abcdef", "TM_HOSTNAME": "tm-4f2a"}
+
+
+@needs_node
+@pytest.mark.parametrize("env", [{}, {"TM_DEVICE_ID": ""}, {"TM_DEVICE_ID": "100000001234abcd"},
+                                 {"TM_DEVICE_ID": "tm-XYZ"}, {"TM_DEVICE_ID": "tm-0123456789abcdef0"}],
+                         ids=["unset", "empty", "a-serial", "not-hex", "too-long"])
+def test_a_download_without_a_device_id_is_named_traffic_monitor(env):
+    """Through a database copy's claim, which reaches the name's first part without a file in /db."""
+    result = run_functions([(validate_node(), {"payload": {"files": COPY_FILES}})],
+                           env={**env, "TM_HOSTNAME": "tm-4f2a"},
+                           context={"database_copies": {TICKET: held_request(NONE_BODY)}}, modules=("fs", "path"))
+    name = result["results"][0]["result"]["downloadName"]
+    assert name.startswith("traffic-monitor_") and name.endswith("_tmdb-no-locations.tar.gz")
+
+
+def test_no_download_is_named_for_the_hostname():
+    assert "TM_HOSTNAME" not in validate_node()["func"]
+    readers = [node["id"] for node in json.loads(FLOWS.read_text()) if "TM_HOSTNAME" in json.dumps(node)]
+    assert readers == ["8fd2b9ab457b5065"]            # the old dashboard's system tab
+
+
 def claim(entry, files=COPY_FILES, steps=1, flow=None):
     """Run "Validate filenames, setup tar" steps times on a request for files, with this database_copies entry."""
     context = {"database_copies": {} if entry is None else {TICKET: entry}}
     msgs = [{"payload": {"files": files}} for _ in range(steps)]
-    return run_functions([(validate_node(), msg) for msg in msgs], env={"TM_HOSTNAME": "tm-test"}, context=context,
-                         flow=flow, modules=("fs", "path"))
+    return run_functions([(validate_node(), msg) for msg in msgs], env=DOWNLOAD_ENV, context=context, flow=flow,
+                         modules=("fs", "path"))
 
 
 @needs_node
@@ -11121,7 +11144,7 @@ def test_validate_claims_the_request_for_each_kind(kind, name):
     msg = step["result"]
     assert msg["snapshot"].startswith("/db/snapshot/") and msg["copyKind"] == kind
     assert msg["tarArgs"] == " -C " + msg["snapshot"] + " -- " + name + ".sqlite"
-    assert msg["downloadName"].startswith("tm-test_") and msg["downloadName"].endswith("_" + name + ".tar.gz")
+    assert msg["downloadName"].startswith("tm-0123456789abcdef_") and msg["downloadName"].endswith("_" + name + ".tar.gz")
     assert "statusCode" not in msg and step["logged"] == []
     assert result["flow"]["copyRequests"] == {msg["snapshot"]: request(body)}
     # the request stays until it expires
@@ -11172,7 +11195,7 @@ def claim_with_pictures(tmp_path, entry, there=True, steps=1):
     node = {**node, "func": node["func"].replace(HANDOVER_LINE, f"const handoverRoot = {json.dumps(str(root))};")}
     context = {"database_copies": {TICKET: entry}}
     result = run_functions([(node, {"payload": {"files": COPY_FILES}}) for _ in range(steps)],
-                           env={"TM_HOSTNAME": "tm-test"}, context=context, modules=("fs", "path"))
+                           env=DOWNLOAD_ENV, context=context, modules=("fs", "path"))
     return result, str(root)
 
 
@@ -11187,7 +11210,7 @@ def test_validate_claims_a_request_with_pictures(tmp_path, kind, name):
     assert msg["snapshot"].startswith("/db/snapshot/") and msg["copyKind"] == kind
     assert msg["tarArgs"] == (" -C " + root + "/" + NAME + " reference-pictures -C " + msg["snapshot"] + " -- "
                               + name + ".sqlite")
-    assert msg["downloadName"].startswith("tm-test_")
+    assert msg["downloadName"].startswith("tm-0123456789abcdef_")
     assert msg["downloadName"].endswith("_" + name + "-with-pictures.tar.gz")
     assert "statusCode" not in msg and step["logged"] == []
     # the request the copy is written from is as it was: the pictures are no fact about the copy's locations
@@ -11249,7 +11272,7 @@ def test_a_claim_without_pictures_is_as_before(kind, name, held):
     msg = step["result"]
     assert msg["snapshot"].startswith("/db/snapshot/") and msg["copyKind"] == kind
     assert msg["tarArgs"] == " -C " + msg["snapshot"] + " -- " + name + ".sqlite"
-    assert msg["downloadName"].startswith("tm-test_") and msg["downloadName"].endswith("_" + name + ".tar.gz")
+    assert msg["downloadName"].startswith("tm-0123456789abcdef_") and msg["downloadName"].endswith("_" + name + ".tar.gz")
     assert "statusCode" not in msg and step["logged"] == []
     assert result["flow"]["copyRequests"] == {msg["snapshot"]: request(body)}
 
