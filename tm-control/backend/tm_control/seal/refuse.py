@@ -1,0 +1,122 @@
+"""What the seal refuses. Every refusal is decided while the apps still run and before anything is removed; this
+module reads only. Its sentences are fixed text: they name an account, a secret, or a file the seal looked for, and
+never quote a file's content or a secret's value."""
+
+import pwd
+import stat
+
+from tm_control.adapters import network
+from tm_control.adapters.yamlfile import read_config
+from tm_control.core.manifest import Manifest
+from tm_control.core.secrets import Secrets
+from tm_control.core.settings import Settings
+from tm_control.seal import facts
+from tm_control.seal.facts import USED_SPAN_SECONDS, StateFacts
+from tm_control.seal.stores import FRIGATE_COPY, NODE_RED_COPY, Layout, stores
+
+REGULAR_UIDS = range(1000, 60000)  # Debian's range for accounts people log in with
+
+WRONG_NAME = "The name given isn't this unit's name. Give the name printed on its card: --name <this unit's name>."
+FAKE_MODE = "This is the control app's fake mode, not a unit."
+UPDATING = "An update is part-way through on this unit. Let it finish, or restart the unit, then run the seal again."
+PLATE_RECOGNIZER = "This unit has the Plate Recognizer add-on, which the seal doesn't handle."
+NO_COPIES = ("This unit has no as-installed copy of its settings. Run the installer with -f, which makes one (and "
+             "overwrites the unit's settings), then run the seal again.")
+ON_WIFI = ("This unit is joined to a Wi-Fi network, and the seal forgets saved networks. Use a network cable or the "
+           "unit's own hotspot.")
+WIFI_UNREAD = "The seal couldn't read this unit's Wi-Fi networks."
+LOCATED = "This unit looks used: a place has a location."
+SHARING = "This unit looks used: sharing is turned on."
+SPANNED = "This unit looks used: its events span more than seven days."
+STATE_UNREAD = "The seal couldn't read the control app's records, so it can't tell whether this unit was used."
+FILE_UNREAD = "The seal couldn't read Node-RED's settings, so it can't tell whether this unit was used."
+SPAN_UNREAD = "Node-RED didn't answer, so the seal can't tell how long this unit has recorded."
+USED_UNIT = "To seal a unit that was used on purpose, such as a returned one, add --used-unit."
+
+
+def signs_of_use(state: StateFacts | None, upload: bool | None, span: dict | None) -> list[str]:
+    signs = []
+    if state is None:
+        signs.append(STATE_UNREAD)
+    elif state.located_places:
+        signs.append(LOCATED)
+    if upload is None:
+        signs.append(FILE_UNREAD)
+    if (state is not None and state.sharing_granted) or upload:
+        signs.append(SHARING)
+    if span is None or not isinstance(span.get("event_count"), int):
+        signs.append(SPAN_UNREAD)
+    elif span["event_count"] and _spanned(span):
+        signs.append(SPANNED)
+    return signs
+
+
+def _spanned(span: dict) -> bool:
+    first, last = span.get("first_event"), span.get("last_event")
+    numbers = all(isinstance(value, (int, float)) and not isinstance(value, bool) for value in (first, last))
+    return numbers and last - first > USED_SPAN_SECONDS
+
+
+def _copy_ok(path) -> bool:
+    try:
+        if not stat.S_ISREG(path.lstat().st_mode):
+            return False
+    except OSError:
+        return False
+    return read_config(path).data is not None
+
+
+def refusals(layout: Layout, manifest: Manifest, settings: Settings, *, name: str, bench_login: str | None,
+             used_unit: bool, run, accounts=pwd.getpwall) -> list[str]:
+    """Every sentence that applies, in a fixed order. Reads only: it stops, removes, and writes nothing."""
+    found = []
+    if name.strip().lower() != facts.hostname().strip().lower():
+        found.append(WRONG_NAME)
+    if settings.fake:
+        found.append(FAKE_MODE)
+    if (layout.update_dir / "resume.json").exists():
+        found.append(UPDATING)
+    if manifest.options.get("plate_recognizer"):
+        found.append(PLATE_RECOGNIZER)
+    secrets = Secrets(layout.secrets_dir)
+    for entry in stores(layout):
+        if entry.empty and secrets.is_set(entry.path.name):
+            found.append(f"The {entry.path.name} secret is set on this unit. Clear it, then run the seal again.")
+    if not all(_copy_ok(layout.as_installed_dir / copy) for copy in (FRIGATE_COPY, NODE_RED_COPY)):
+        found.append(NO_COPIES)
+    found += _account_refusals(manifest, bench_login, accounts())
+    found += _wifi_refusals(manifest)
+    if not used_unit:
+        signs = signs_of_use(facts.read_state_facts(run), facts.upload_on(layout), facts.event_span(settings))
+        if signs:
+            found += [*signs, USED_UNIT]
+    return found
+
+
+def _account_refusals(manifest: Manifest, bench_login: str | None, entries) -> list[str]:
+    found = []
+    by_name = {entry.pw_name: entry for entry in entries}
+    system, owner = manifest.installing_user, manifest.codeowner
+    if system not in by_name or system in ("root", owner) or by_name[system].pw_uid == 0 or system == bench_login:
+        found.append(f"The system account {system} is missing, or is root, the control app's own account, or the "
+                     "bench login. Run the seal on a unit installed with its system account as the installing user.")
+    if bench_login is not None and (bench_login not in by_name or bench_login in ("root", owner)
+                                    or by_name[bench_login].pw_uid == 0):
+        found.append(f"--bench-login {bench_login} names no account the seal can remove: it is missing, root, or the "
+                     "control app's own account.")
+    others = sorted(entry.pw_name for entry in entries if entry.pw_uid in REGULAR_UIDS
+                    and entry.pw_name not in (system, owner, bench_login))
+    if others:
+        found.append(f"This unit has other accounts: {', '.join(others)}. Name the bench login with --bench-login, "
+                     "or remove the others, then run the seal again.")
+    return found
+
+
+def _wifi_refusals(manifest: Manifest) -> list[str]:
+    saved = network.saved_wifi()
+    active = network.active_uuid(manifest.network.wifi_device)
+    if saved is None or active is None:
+        return [WIFI_UNREAD]
+    if active and active in {profile.uuid for profile in saved}:
+        return [ON_WIFI]
+    return []

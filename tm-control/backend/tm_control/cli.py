@@ -146,6 +146,12 @@ def main(argv=None):
         "claim-status", help="print whether the device is claimed", description="Print claimed or unclaimed."
     )
     commands.add_parser(
+        "seal-facts",
+        help="the seal's own: print what the control app's records hold, as JSON",
+        description="Print one JSON line of counts and switches from the control app's records, for tm-control seal, "
+        "which runs it as a child so that root never opens the records. Holds no name, place, or secret.",
+    )
+    commands.add_parser(
         "set-setup-code",
         help="store the setup code read from stdin (unclaimed devices only)",
         description="Read the setup code from one line of stdin and store its hash while the device is unclaimed. "
@@ -219,6 +225,10 @@ def main(argv=None):
         return claim_cli.run(fake.reset, settings)
     if args.command == "claim-status":
         return claim_cli.run(claim_cli.claim_status, settings)
+    if args.command == "seal-facts":
+        from tm_control.seal import facts
+
+        return claim_cli.run(facts.print_state_facts, settings)
     if args.command == "set-setup-code":
         return claim_cli.run(claim_cli.set_setup_code, settings)
     if args.command == "reset-admin":

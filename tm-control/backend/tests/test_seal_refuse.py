@@ -1,0 +1,236 @@
+"""What the seal refuses, before it changes anything. Every account, name, and secret here is made up."""
+
+import dataclasses
+import json
+import pwd
+from pathlib import Path
+
+import pytest
+
+from tm_control.adapters import network
+from tm_control.adapters.command import CommandResult
+from tm_control.core.manifest import load_manifest
+from tm_control.seal import facts, refuse
+from tm_control.seal.facts import StateFacts
+from tm_control.seal.refuse import refusals, signs_of_use
+from tm_control.seal.stores import FRIGATE_COPY, NODE_RED_COPY, Layout
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+HOSTNAME = "tm-4f2a"
+SECRET_VALUE = "a-made-up-frigate-plus-key-value"
+FRESH = StateFacts(claimed=True, users=1, places=1, located_places=0, sharing_granted=False, setup_code_stored=False)
+DAY = 86400
+
+
+def account(name, uid):
+    return pwd.struct_passwd((name, "x", uid, uid, "", f"/home/{name}", "/bin/bash"))
+
+
+class Unit:
+    """A bench unit as the seal finds it after the bench's claim: nothing in use, and every question answered."""
+
+    def __init__(self, tmp_path, settings, monkeypatch):
+        self.manifest = load_manifest(FIXTURES / "manifest.json")
+        self.settings = dataclasses.replace(settings, fake=False)
+        self.layout = Layout.of(self.settings, self.manifest, Path("/home/" + self.manifest.installing_user),
+                                root=tmp_path / "root")
+        self.layout.as_installed_dir.mkdir(parents=True)
+        (self.layout.as_installed_dir / FRIGATE_COPY).write_text("mqtt:\n  enabled: true\n")
+        (self.layout.as_installed_dir / NODE_RED_COPY).write_text("thingsboard:\n    enabled: false\n")
+        self.layout.secrets_dir.mkdir(parents=True)
+        self.config = self.layout.codedir / "node-red-tm/config/config.yml"
+        self.config.parent.mkdir(parents=True)
+        self.config.write_text("thingsboard:\n    enabled: false\n")
+        self.accounts = [account("root", 0), account(self.manifest.installing_user, 1000),
+                         account(self.manifest.codeowner, 999), account("tmdev", 1001), account("nobody", 65534)]
+        self.state = FRESH
+        self.span = {"event_count": 0, "first_event": None, "last_event": None}
+        self.calls = []
+        self.saved = [network.SavedWifi("uuid-home", "home", "home", True, 0, 0, False)]
+        self.active = "uuid-hotspot"
+        monkeypatch.setattr(facts, "hostname", lambda: HOSTNAME)
+        monkeypatch.setattr(facts, "event_span", lambda settings: self.span)
+        monkeypatch.setattr(network, "saved_wifi", lambda: self.saved)
+        monkeypatch.setattr(network, "active_uuid", lambda name: self.active)
+
+    def run(self, argv, **kwargs):
+        self.calls.append(list(argv))
+        if argv == [facts.TM_CONTROL, "seal-facts"]:
+            if self.state is None:
+                return CommandResult(1, "", "", False)
+            return CommandResult(0, json.dumps(dataclasses.asdict(self.state)) + "\n", "", False)
+        return CommandResult(0, "", "", False)
+
+    def asked(self, **changes):
+        return {"layout": self.layout, "manifest": self.manifest, "settings": self.settings, "name": HOSTNAME,
+                "bench_login": "tmdev", "used_unit": False, "run": self.run, "accounts": lambda: self.accounts,
+                **changes}
+
+
+@pytest.fixture
+def unit(tmp_path, settings, monkeypatch):
+    return Unit(tmp_path, settings, monkeypatch)
+
+
+def test_a_fresh_bench_unit_is_not_refused(unit):
+    assert refusals(**unit.asked()) == []
+
+
+def test_refusals_change_nothing(unit):
+    refusals(**unit.asked())
+    assert unit.calls == [[facts.TM_CONTROL, "seal-facts"]]
+
+
+def test_the_wrong_name_is_refused(unit):
+    [sentence] = refusals(**unit.asked(name="tm-0000"))
+    assert "name" in sentence and "tm-0000" not in sentence
+
+
+def test_the_name_is_compared_in_lower_case(unit):
+    assert refusals(**unit.asked(name="TM-4F2A")) == []
+
+
+def test_fake_mode_is_refused(unit):
+    [sentence] = refusals(**unit.asked(settings=dataclasses.replace(unit.settings, fake=True)))
+    assert "fake mode" in sentence
+
+
+def test_an_update_part_way_through_is_refused(unit):
+    unit.layout.update_dir.mkdir(parents=True)
+    (unit.layout.update_dir / "resume.json").write_text("{}")
+    [sentence] = refusals(**unit.asked())
+    assert "update" in sentence
+
+
+def test_the_plate_recognizer_add_on_is_refused(unit):
+    manifest = unit.manifest.model_copy(update={"options": {**unit.manifest.options, "plate_recognizer": True}})
+    [sentence] = refusals(**unit.asked(manifest=manifest))
+    assert "Plate Recognizer" in sentence
+
+
+def test_a_unit_without_its_copies_is_refused_before_anything_stops(unit):
+    (unit.layout.as_installed_dir / NODE_RED_COPY).unlink()
+    assert refusals(**unit.asked()) == [refuse.NO_COPIES]
+    assert refuse.NO_COPIES == ("This unit has no as-installed copy of its settings. Run the installer with -f, which "
+                                "makes one (and overwrites the unit's settings), then run the seal again.")
+    assert not [call for call in unit.calls if "systemctl" in call[0]]
+
+
+@pytest.mark.parametrize("damage", ["not-yaml", "a-list", "a-folder", "a-link"])
+def test_a_copy_that_isnt_a_yaml_file_is_refused(unit, damage):
+    copy = unit.layout.as_installed_dir / FRIGATE_COPY
+    copy.unlink()
+    if damage == "not-yaml":
+        copy.write_text("mqtt: [unclosed\n")
+    elif damage == "a-list":
+        copy.write_text("- one\n- two\n")
+    elif damage == "a-folder":
+        copy.mkdir()
+    else:
+        target = unit.layout.root / "elsewhere.yml"
+        target.write_text("mqtt: {}\n")
+        copy.symlink_to(target)
+    assert refusals(**unit.asked()) == [refuse.NO_COPIES]
+
+
+def test_a_set_frigate_plus_key_is_named_and_its_value_is_not(unit):
+    (unit.layout.secrets_dir / "frigate_plus_api_key").write_text(SECRET_VALUE + "\n")
+    [sentence] = refusals(**unit.asked())
+    assert "frigate_plus_api_key" in sentence and SECRET_VALUE not in sentence
+
+
+def test_the_access_token_may_be_set(unit):
+    (unit.layout.secrets_dir / "thingsboard_access_token").write_text("a-made-up-token\n")
+    assert refusals(**unit.asked()) == []
+
+
+def test_another_account_is_named_and_refused(unit):
+    unit.accounts.append(account("visitor", 1002))
+    [sentence] = refusals(**unit.asked())
+    assert "visitor" in sentence and "--bench-login" in sentence
+
+
+def test_without_a_bench_login_that_account_is_another(unit):
+    [sentence] = refusals(**unit.asked(bench_login=None))
+    assert "tmdev" in sentence
+
+
+def test_a_bench_login_that_is_the_system_account_is_refused(unit):
+    unit.accounts = [entry for entry in unit.accounts if entry.pw_name != "tmdev"]
+    [sentence] = refusals(**unit.asked(bench_login=unit.manifest.installing_user))
+    assert unit.manifest.installing_user in sentence
+
+
+@pytest.mark.parametrize("login", ["root", "tmadmin", "nobody-here"])
+def test_a_bench_login_that_is_root_the_code_owner_or_no_one_is_refused(unit, login):
+    login = {"tmadmin": unit.manifest.codeowner}.get(login, login)
+    unit.accounts = [entry for entry in unit.accounts if entry.pw_name != "tmdev"]
+    [sentence] = refusals(**unit.asked(bench_login=login))
+    assert "--bench-login" in sentence
+
+
+def test_a_missing_system_account_is_refused(unit):
+    unit.accounts = [entry for entry in unit.accounts if entry.pw_name != unit.manifest.installing_user]
+    [sentence] = refusals(**unit.asked())
+    assert unit.manifest.installing_user in sentence
+
+
+def test_a_unit_on_a_wifi_network_is_refused(unit):
+    unit.active = "uuid-home"
+    assert refusals(**unit.asked()) == [refuse.ON_WIFI]
+
+
+def test_wifi_that_cant_be_read_is_refused(unit):
+    unit.saved = None
+    [sentence] = refusals(**unit.asked())
+    assert "Wi-Fi" in sentence
+
+
+@pytest.mark.parametrize("sign", ["place", "sharing", "upload", "span"])
+def test_each_sign_of_use_is_a_refusal_and_used_unit_lifts_it(unit, sign):
+    if sign == "place":
+        unit.state = dataclasses.replace(FRESH, located_places=1)
+    elif sign == "sharing":
+        unit.state = dataclasses.replace(FRESH, sharing_granted=True)
+    elif sign == "upload":
+        unit.config.write_text("thingsboard:\n    enabled: true\n")
+    else:
+        unit.span = {"event_count": 40, "first_event": 1_000_000.0, "last_event": 1_000_000.0 + 8 * DAY}
+    sentences = refusals(**unit.asked())
+    assert len(sentences) == 2 and "--used-unit" in sentences[-1]
+    assert refusals(**unit.asked(used_unit=True)) == []
+
+
+def test_events_seven_days_apart_are_not_a_sign_and_a_second_more_is(unit):
+    unit.span = {"event_count": 2, "first_event": 1_000_000.0, "last_event": 1_000_000.0 + 7 * DAY}
+    assert refusals(**unit.asked()) == []
+    unit.span = {"event_count": 2, "first_event": 1_000_000.0, "last_event": 1_000_000.0 + 7 * DAY + 1}
+    assert len(refusals(**unit.asked())) == 2
+
+
+def test_an_unanswered_question_about_use_is_a_refusal(unit):
+    for silence in ("span", "state", "file"):
+        unit.span = None if silence == "span" else {"event_count": 0, "first_event": None, "last_event": None}
+        unit.state = None if silence == "state" else FRESH
+        if silence == "file":
+            unit.config.write_text("thingsboard: [unclosed\n")
+        sentences = refusals(**unit.asked())
+        assert len(sentences) == 2, silence
+        assert refusals(**unit.asked(used_unit=True)) == [], silence
+
+
+def test_every_refusal_comes_back_at_once(unit):
+    (unit.layout.secrets_dir / "plate_recognizer_token").write_text("a-made-up-token\n")
+    unit.state = dataclasses.replace(FRESH, located_places=2)
+    sentences = refusals(**unit.asked(name="tm-0000"))
+    assert len(sentences) == 4  # the name, the token, the place, and the line that names --used-unit
+
+
+@pytest.mark.parametrize("state, upload, span, expected", [
+    (FRESH, False, {"event_count": 0, "first_event": None, "last_event": None}, []),
+    (None, None, None, [refuse.STATE_UNREAD, refuse.FILE_UNREAD, refuse.SPAN_UNREAD]),
+    (dataclasses.replace(FRESH, located_places=1, sharing_granted=True), True,
+     {"event_count": 1, "first_event": 0.0, "last_event": 9.0 * DAY}, [refuse.LOCATED, refuse.SHARING, refuse.SPANNED]),
+], ids=["none", "unanswered", "all"])
+def test_signs_of_use(state, upload, span, expected):
+    assert signs_of_use(state, upload, span) == expected
