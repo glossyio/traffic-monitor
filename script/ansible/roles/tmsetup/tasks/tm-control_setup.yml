@@ -40,16 +40,35 @@
     mode: u=rwX,go=rX
   notify: Restart tm-control.service
 
-# Run as root by tm-job-<name>.service units (templates/tm-control/), which tm-control starts through polkit
+# Run as root by tm-job-<name>.service units (templates/tm-control/), which tm-control starts through polkit.
+# Each script by name, never the folder: the installer runs from a working copy, whose jobs folder can hold more than
+# git tracks (Python's __pycache__ once the tests have run there). A test holds this list to the tracked files.
 - name: TMSetup - tm-control Setup - Copy the job scripts
   become: true
+  loop:
+    - tm-hotspot-setup
+    - tm-job-network
+    - tm-job-network-join
+    - tm-job-set-secret
+    - tm-job-system-password
+    - tm-job-update
+    - tm-network-retry
+    - tm-node-red-devices
+    - tm-update-resume
   ansible.builtin.copy:
-    src: tm-control/jobs/
-    dest: '{{ tmsetup_libexec_dir }}/'
+    src: 'tm-control/jobs/{{ item }}'
+    dest: '{{ tmsetup_libexec_dir }}/{{ item }}'
     owner: root
     group: root
     mode: '0755'
   notify: Restart tm-control.service
+
+# An install from before the copy named its files took the folder whole, a cache folder with it
+- name: TMSetup - tm-control Setup - Remove a Python cache folder from the job scripts
+  become: true
+  ansible.builtin.file:
+    path: '{{ tmsetup_libexec_dir }}/__pycache__'
+    state: absent
 
 - name: TMSetup - tm-control Setup - Copy pinned requirements
   become: true

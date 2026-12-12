@@ -12,7 +12,7 @@ It has three parts, all in the repository's [`tm-control/`](https://github.com/g
 |---|---|---|
 | `backend/` | The Python app (FastAPI) and the `tm-control` command | Copied root-owned to `/usr/local/lib/traffic-monitor/tm-control`, with its own virtual environment, and run as `tm-control.service` |
 | `ui/` | The web pages (Vue 3, Vuetify 3, TypeScript, Vite) | Built into the reverse proxy's image and served by nginx at `/` |
-| `jobs/` | Scripts for the few things that need root | Copied root-owned to `/usr/local/libexec/traffic-monitor/` and run by fixed systemd units |
+| `jobs/` | Scripts for the few things that need root | Each script is copied root-owned to `/usr/local/libexec/traffic-monitor/` and run by fixed systemd units |
 
 ## How it runs
 
@@ -130,6 +130,8 @@ A time zone change restarts `traffic-monitor.service` and `revproxy.service` aft
 | `update` | Fetches a version from GitHub into a mirror, checks it, and hands over to that version's `tm-update`. It is the only job that is started, never stopped, from the control app. See [Software update](software-update.md#the-update-job). |
 
 `SECRETS` in `tm-control/jobs/tm-job-set-secret` repeats the secrets' patterns (`VALUE_PATTERNS` in `core/secrets.py`) and restart units (`ENTERED` in `modules/secrets/router.py`), because the script imports nothing from tm-control; tests keep them the same.
+
+The installer copies the scripts in `tm-control/jobs/` one by one, from the list in its "Copy the job scripts" task (`tm-control_setup.yml` in the role), and never the folder. It runs from a working copy, and a folder copy would take whatever else is there, such as the `__pycache__` folder Python makes when a test loads a script. A new script goes on that list, and a test in `script/tests/test_tmsetup_tasks.py` fails until it does. A test that loads a job script by its path sets `sys.dont_write_bytecode` first; the control app's tests fail when a run writes to `tm-control/jobs/__pycache__`.
 
 ## Status checks
 
@@ -713,5 +715,5 @@ A feature is one backend module and, if it has pages, one UI module.
 1. **Backend:** add `backend/tm_control/modules/<name>/` with a `router.py` (an `APIRouter`) and an `__init__.py` that makes `module = Module("<name>", router)`, with `check_groups=` if it has status checks. Add it to `MODULES` in `modules/__init__.py`. Endpoints take `current_user` or `require_admin` from `modules/auth/deps.py`, and raise `ApiError` for anything the operator should see.
 2. **State:** if it needs tables, add the next migration in `core/state.py`.
 3. **UI:** add `ui/src/modules/<name>/` with its pages and an `index.ts` that lists its routes and menu entries, and add it to `ui/src/modules/index.ts`. Regenerate the typed client as the UI's README describes.
-4. **Root work:** prefer a polkit action or unit verb on the list. Otherwise add the job's name to `JOB_NAMES` in `core/jobs.py`, its script to `tm-control/jobs/`, its unit to the role's `templates/tm-control/`, and the unit to the polkit list.
+4. **Root work:** prefer a polkit action or unit verb on the list. Otherwise add the job's name to `JOB_NAMES` in `core/jobs.py`, its script to `tm-control/jobs/` and to the installer's list of job scripts (see [Root jobs and polkit](#root-jobs-and-polkit)), its unit to the role's `templates/tm-control/`, and the unit to the polkit list.
 5. **A new app behind the login:** add its location file with an auth snippet to `container/revproxy/tm/locations/` and to `tmsetup_revproxy_locations`, and its tile to `APPS` in `modules/system/router.py` and to `ui/src/modules/home/apps.ts`. An app on its own port, as Cockpit is on 9090, has no location file: its `APPS` row has `None` for the file and its port, and the tile links to that port on the name the browser used.
