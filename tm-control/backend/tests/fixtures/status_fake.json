@@ -188,7 +188,7 @@
                     "id": "config.deployment",
                     "title": "Location",
                     "status": "todo",
-                    "detail": "This place has no latitude and longitude. Add the place where the unit is and deploy there, or correct this place's location.",
+                    "detail": "This place has no latitude and longitude. Add the place where the unit is and deploy there.",
                     "fix": {
                         "kind": "link",
                         "text": "Open the Location page",
@@ -377,7 +377,7 @@
             },
             "config.deployment": {
                 "status": "todo",
-                "detail": "This place has no latitude and longitude, and no time zone. Add the place where the unit is and deploy there, or correct this place's location and pick its time zone.",
+                "detail": "This place has no latitude and longitude, and no time zone. Add the place where the unit is, with its time zone, and deploy there.",
                 "fix": {
                     "kind": "link",
                     "text": "Open the Location page",

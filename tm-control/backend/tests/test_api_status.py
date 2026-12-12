@@ -108,8 +108,8 @@ STEP_CHECKS = [step.check for step in STEPS if not step.optional]
 # "The words" for the six required steps, as a unit nobody has set up reads them and as a finished one does.
 NEW_WORDS = {
     "time.plausible": "No time source is reachable, so the clock runs on its own. Set the date and time, or join Wi-Fi.",
-    "config.deployment": "This place has no latitude and longitude, and no time zone. Add the place where the unit is "
-                         "and deploy there, or correct this place's location and pick its time zone.",
+    "config.deployment": "This place has no latitude and longitude, and no time zone. Add the place where the unit is, "
+                         "with its time zone, and deploy there.",
     "config.mounting": "No angle into the road is set for TM_RADAR_SERIAL_PORT_00, so speeds aren't corrected for it.",
     "config.detection": "Detection is off for picam_h265, so nothing is counted yet.",
     "config.zones": "The zones of picam_h265 are as they were when this place was set up. Adjust them in Frigate to fit "

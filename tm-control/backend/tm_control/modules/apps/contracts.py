@@ -446,11 +446,11 @@ def _place_to_do(context: Context) -> str | None:
     no_point = place.source == "default" and (place.lat is None or place.lon is None)
     no_zone = place.timezone is None
     if no_point and no_zone:
-        return ("This place has no latitude and longitude, and no time zone. Add the place where the unit is and "
-                "deploy there, or correct this place's location and pick its time zone.")
+        # Not "correct this place's location": a place with no point can't be corrected to one (409 no_location).
+        return ("This place has no latitude and longitude, and no time zone. Add the place where the unit is, with "
+                "its time zone, and deploy there.")
     if no_point:
-        return ("This place has no latitude and longitude. Add the place where the unit is and deploy there, or "
-                "correct this place's location.")
+        return "This place has no latitude and longitude. Add the place where the unit is and deploy there."
     if no_zone:
         return "This place has no time zone. Pick it on the Location page."
     return None

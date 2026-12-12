@@ -693,14 +693,11 @@ def test_location_with_no_place_says_no_location_is_set(apps, state):
     assert (check.status, check.detail) == ("ok", "No location is set.")
 
 
-NO_POINT = (
-    "This place has no latitude and longitude. Add the place where the unit is and deploy there, or correct this "
-    "place's location."
-)
+NO_POINT = "This place has no latitude and longitude. Add the place where the unit is and deploy there."
 NO_ZONE = "This place has no time zone. Pick it on the Location page."
 NEITHER = (
-    "This place has no latitude and longitude, and no time zone. Add the place where the unit is and deploy there, or "
-    "correct this place's location and pick its time zone."
+    "This place has no latitude and longitude, and no time zone. Add the place where the unit is, with its time zone, "
+    "and deploy there."
 )
 
 
