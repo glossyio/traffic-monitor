@@ -479,6 +479,7 @@ def test_deployment_values(apps, deployment, status, key):
 
 
 LOCATION_LINK = ("link", "/location", "Open the Location page")
+RESTART_NODE_RED = ("restart", None, "Restart Node-RED")
 SURVEY_ID = "0123abcd-si"
 
 
@@ -636,9 +637,42 @@ def test_location_warns_about_per_sensor_coordinates(apps):
     assert check.status == "warn"
     assert "sensors.cameras.picam_h265.deployment.lat" in check.detail
     assert "sensors.cameras.picam_h265.deployment.lon" in check.detail
-    assert "ignored; the location is per unit; tmsetup removes it" in check.detail
+    assert ("are ignored: a location belongs to the whole unit and is set on the Location page, not per sensor. "
+            "Restart Node-RED to remove them now; Node-RED also removes them whenever it starts.") in check.detail
     assert "45.0" not in check.detail and "122" not in check.detail
+    assert fix_of(check) == RESTART_NODE_RED
+
+
+def test_location_links_to_the_page_when_a_place_also_needs_it(apps, state):
+    apps.edit_config_yml(
+        lambda data: data["sensors"]["cameras"]["picam_h265"].update(deployment={"lat": 45.0, "lon": -122.0})
+    )
+    check = location_check(apps, state)  # a fresh state: the places haven't been set up
+    assert check.status == "warn"
+    assert "Restart Node-RED to remove them now" in check.detail
+    assert "haven't been set up yet" in check.detail
     assert fix_of(check) == LOCATION_LINK
+
+
+def test_location_links_to_the_page_beside_an_old_bearing(apps):
+    apps.edit_config_yml(
+        lambda data: data["sensors"]["cameras"]["picam_h265"].update(deployment={"bearing": "NE", "lat": 45.0})
+    )
+    check = location_check(apps)
+    assert check.status == "warn"
+    assert "Restart Node-RED to remove it now" in check.detail
+    assert fix_of(check) == LOCATION_LINK
+
+
+def test_location_warns_about_one_per_sensor_coordinate(apps):
+    apps.edit_config_yml(lambda data: data["sensors"]["cameras"]["picam_h265"].update(deployment={"lat": 45.0}))
+    check = location_check(apps)
+    assert check.status == "warn"
+    assert ("In config.yml, sensors.cameras.picam_h265.deployment.lat is ignored: a location belongs to the whole "
+            "unit and is set on the Location page, not per sensor. Restart Node-RED to remove it now; Node-RED also "
+            "removes it whenever it starts.") in check.detail
+    assert "45.0" not in check.detail
+    assert fix_of(check) == RESTART_NODE_RED
 
 
 def test_location_error_wins_over_a_warning(apps):
