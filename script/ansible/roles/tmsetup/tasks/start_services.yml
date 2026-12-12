@@ -54,6 +54,7 @@
 - name: TMSetup - Start Services - Start and enable traffic-monitor services
   become: true
   loop:
+    - firewalld.service
     - go2rtc_server.service
     - traffic-monitor.service
     - tm-control.service

@@ -1,0 +1,60 @@
+---
+- name: TMSetup - Firewall Zone Setup - Create zones
+  become: true
+  ansible.posix.firewalld:
+    zone: "{{ __tmsetup_zone['name'] }}"
+    state: present
+    permanent: true
+  notify: Reload firewalld.service
+
+- name: TMSetup - Firewall Zone Setup - Set zone targets
+  become: true
+  when: __tmsetup_zone['target'] is defined
+  ansible.posix.firewalld:
+    target: "{{ __tmsetup_zone['target'] }}"
+    zone: "{{ __tmsetup_zone['name'] }}"
+    state: present
+    permanent: true
+  notify: Reload firewalld.service
+
+- name: TMSetup - Firewall Zone Setup - Add zone interfaces
+  become: true
+  loop: "{{ __tmsetup_zone['intefaces'] | default([]) }}"
+  ansible.posix.firewalld:
+    interface: "{{ item }}"
+    zone: "{{ __tmsetup_zone['name'] }}"
+    state: enabled
+    permanent: true
+  notify: Reload firewalld.service
+
+- name: TMSetup - Firewall Zone Setup - Add zone sources
+  become: true
+  loop: "{{ __tmsetup_zone['sources'] | default([]) }}"
+  ansible.posix.firewalld:
+    source: "{{ item }}"
+    zone: "{{ __tmsetup_zone['name'] }}"
+    state: enabled
+    permanent: true
+  notify: Reload firewalld.service
+
+- name: TMSetup - Firewall Zone Setup - Add zone services
+  become: true
+  loop: "{{ __tmsetup_zone['services'] | default([]) }}"
+  ansible.posix.firewalld:
+    service: "{{ item }}"
+    zone: "{{ __tmsetup_zone['name'] }}"
+    permanent: true
+    state: enabled
+  notify: Reload firewalld.service
+
+- name: TMSetup - Firewall Zone Setup - Add zone ports
+  become: true
+  loop: "{{ __tmsetup_zone['ports'] | default([])}}"
+  ansible.posix.firewalld:
+    port: "{{ item }}"
+    zone: "{{ __tmsetup_zone['name'] }}"
+    permanent: true
+    state: enabled
+  notify: Reload firewalld.service
+
+...

@@ -82,6 +82,12 @@
   ansible.builtin.import_tasks:
     file: apt_upgrade.yml
 
+- name: TMSetup - Main - Setup Firewall
+  tags:
+    - firewall
+  ansible.builtin.import_tasks:
+    file: "{{ role_path }}/tasks/firewall_setup.yml"
+
 - name: TMSetup - Main - Setup go2rtc driver
   tags:
     - go2rtc
@@ -264,6 +270,7 @@
     - go2rtc
     - revproxy
     - tm-control
+    - firewall
   ansible.builtin.import_tasks:
     file: start_services.yml
 

@@ -238,4 +238,23 @@ tmsetup_sharing_public_map_live: false
 # button; the device never does. An empty value turns the map off.
 tmsetup_map_style_url: 'https://tiles.openfreemap.org/styles/liberty'
 
+tmsetup_firewall_zones:
+  - name: public
+    target: default
+    interfaces:
+      - eth0
+      - wlan0
+    services:
+      - ssh
+      - dhcpv6-client
+      - cockpit
+      - http
+      - mdns
+      - dns
+      - dhcp
+  - name: podman
+    target: ACCEPT
+    sources: 
+      - '172.18.0.0/24'
+
 ...
