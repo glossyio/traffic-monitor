@@ -105,7 +105,32 @@
     mode: '0640'
     owner: '{{ tmsetup_codeowner }}'
     src: 'container/{{ item }}.j2'
+  register: tmsetup_frigate_configs_register
   notify: Restart frigate.service
+
+# The settings file as rendered, before migrate or the app changes it: what `tm-control seal` puts back. Taken on a
+# first install and with -f, the two runs that write the file; root's alone, because the seal runs as root.
+- name: TMSetup - Frigate Setup - Make the folder for the as-installed copies
+  become: true
+  when: tmsetup_force_configs | bool or tmsetup_frigate_configs_register.results[0].changed
+  ansible.builtin.file:
+    path: '{{ tmsetup_as_installed_dir }}'
+    state: directory
+    owner: root
+    group: root
+    mode: '0700'
+
+- name: TMSetup - Frigate Setup - Keep the as-installed copy of Frigate's settings
+  diff: false
+  become: true
+  when: tmsetup_force_configs | bool or tmsetup_frigate_configs_register.results[0].changed
+  ansible.builtin.copy:
+    remote_src: true
+    src: '{{ tmsetup_codedir }}/frigate/config/config.yml'
+    dest: '{{ tmsetup_as_installed_dir }}/frigate-config.yml'
+    owner: root
+    group: root
+    mode: '0600'
 
 - name: TMSetup - Frigate Setup - Create Frigate-TM Container file
   become: true

@@ -118,7 +118,32 @@
     mode: '0640'
     owner: '{{ tmsetup_codeowner }}'
     src: 'container/node-red-tm/{{ item }}.j2'
+  register: tmsetup_node_red_configs_register
   notify: Restart node-red-tm.service
+
+# The settings file as rendered, before migrate or the app changes it: what `tm-control seal` puts back. Taken on a
+# first install and with -f, the two runs that write the file; root's alone, because the seal runs as root.
+- name: TMSetup - Node-RED-TM Setup - Make the folder for the as-installed copies
+  become: true
+  when: tmsetup_force_configs | bool or tmsetup_node_red_configs_register.results[0].changed
+  ansible.builtin.file:
+    path: '{{ tmsetup_as_installed_dir }}'
+    state: directory
+    owner: root
+    group: root
+    mode: '0700'
+
+- name: TMSetup - Node-RED-TM Setup - Keep the as-installed copy of Node-RED's settings
+  diff: false
+  become: true
+  when: tmsetup_force_configs | bool or tmsetup_node_red_configs_register.results[0].changed
+  ansible.builtin.copy:
+    remote_src: true
+    src: '{{ tmsetup_codedir }}/node-red-tm/config/config.yml'
+    dest: '{{ tmsetup_as_installed_dir }}/node-red-config.yml'
+    owner: root
+    group: root
+    mode: '0600'
 
 # The template above doesn't rewrite an existing node-red-tm.env without -f, and settings.js refuses every
 # editor login without TM_NR_TOKEN_KEY, so the key goes in on every run.

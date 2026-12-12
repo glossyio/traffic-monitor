@@ -40,6 +40,8 @@ class Settings:
     setup_code_file: Path  # the root-only copy of the setup code that tmsetup and reset-admin write
     network_run_dir: Path = Path("/run/traffic-monitor")  # root's network job writes its scan and retry files here
     update_dir: Path = Path("/var/lib/traffic-monitor/update")  # tm-update's state file and resume marker are here
+    as_installed_dir: Path = Path("/etc/traffic-monitor/as-installed")  # the installer's copies of the two config.yml
+    boot_dir: Path = Path("/boot/firmware")  # the boot partition, where a card's first-boot files are
 
     @classmethod
     def from_env(cls, environ=None):
@@ -77,4 +79,9 @@ class Settings:
             update_dir=Path(
                 env.get("TM_UPDATE_DIR") or (fake_dir / "update" if fake else "/var/lib/traffic-monitor/update")
             ),
+            as_installed_dir=Path(
+                env.get("TM_CONTROL_AS_INSTALLED_DIR")
+                or (fake_dir / "as-installed" if fake else "/etc/traffic-monitor/as-installed")
+            ),
+            boot_dir=Path(env.get("TM_BOOT_DIR") or (fake_dir / "boot" if fake else "/boot/firmware")),
         )

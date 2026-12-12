@@ -176,6 +176,8 @@ tmsetup_entered_secret_names:
 
 # Install facts that only tmsetup writes: the secrets above, manifest.json, and the setup code while unclaimed
 tmsetup_etc_dir: /etc/traffic-monitor
+# The installer's copies of the two config.yml files as it rendered them, which `tm-control seal` puts back.
+tmsetup_as_installed_dir: '{{ tmsetup_etc_dir }}/as-installed'
 
 # tm-control code and venv: root-owned, outside tmsetup_codedir (which the code owner can write)
 tmsetup_tm_control_dir: /usr/local/lib/traffic-monitor/tm-control

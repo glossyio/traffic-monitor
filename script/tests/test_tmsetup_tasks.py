@@ -1805,3 +1805,67 @@ def test_flows_json_is_no_longer_in_the_static_copy_loop():
     assert "node-red-tm/data/flows_cred.json" in copy["loop"]
     writers = [task["name"] for task in load_role_yaml(NODE_RED_SETUP) if "flows.json" in str(task)]
     assert writers == ["TMSetup - Node-RED-TM Setup - Write flows.json with the serial nodes of missing radars off"]
+
+
+# --- The as-installed copies of the two settings files, which the seal puts back ------------------------------------
+
+COPIES = {"frigate": ("TMSetup - Frigate Setup - Keep the as-installed copy of Frigate's settings",
+                      "tmsetup_frigate_configs_register", "frigate/config/config.yml", "frigate-config.yml"),
+          "node-red": ("TMSetup - Node-RED-TM Setup - Keep the as-installed copy of Node-RED's settings",
+                       "tmsetup_node_red_configs_register", "node-red-tm/config/config.yml", "node-red-config.yml")}
+COPY_FILES = {"frigate": "tasks/frigate_setup.yml", "node-red": NODE_RED_SETUP}
+
+
+@pytest.fixture(params=sorted(COPIES))
+def service(request):
+    return request.param
+
+
+def _copy_tasks(service):
+    """The task file's tasks in order, and the index of the copy task."""
+    tasks = load_role_yaml(COPY_FILES[service])
+    names = [task["name"] for task in tasks]
+    return tasks, names.index(COPIES[service][0])
+
+
+@pytest.mark.parametrize("force, changed, kept", [(False, True, True), (True, False, True), (False, False, False)],
+                         ids=["first-install", "with-f", "plain-run"])
+def test_the_settings_are_copied_on_a_first_install_and_with_f(service, force, changed, kept):
+    tasks, at = _copy_tasks(service)
+    _, register, _, _ = COPIES[service]
+    for task in (tasks[at - 1], tasks[at]):
+        result = evaluate("{{ %s }}" % task["when"], tmsetup_force_configs=force,
+                          **{register: {"results": [{"changed": changed}, {"changed": False}]}})
+        assert bool(result) is kept
+
+
+def test_the_copy_is_roots_alone(service):
+    tasks, at = _copy_tasks(service)
+    _, _, file, name = COPIES[service]
+    assert tasks[at]["become"] is True
+    assert tasks[at]["ansible.builtin.copy"] == {
+        "remote_src": True, "src": "{{ tmsetup_codedir }}/" + file,
+        "dest": "{{ tmsetup_as_installed_dir }}/" + name, "owner": "root", "group": "root", "mode": "0600"}
+    folder = tasks[at - 1]
+    assert folder["become"] is True
+    assert folder["ansible.builtin.file"] == {
+        "path": "{{ tmsetup_as_installed_dir }}", "state": "directory", "owner": "root", "group": "root",
+        "mode": "0700"}
+
+
+def test_the_copy_is_taken_right_after_the_render(service):
+    tasks, at = _copy_tasks(service)
+    _, register, file, _ = COPIES[service]
+    render = tasks[at - 2]
+    assert render["register"] == register
+    assert render["loop"][0] == {"frigate": file, "node-red": "config/config.yml"}[service]
+    assert "ansible.builtin.template" in render
+
+
+def test_frigates_copy_is_taken_before_its_settings_are_migrated():
+    files = [(task.get("ansible.builtin.import_tasks") or {}).get("file") for task in load_role_yaml("tasks/main.yml")]
+    assert files.index("frigate_setup.yml") < files.index("frigate_credentials.yml")
+
+
+def test_the_as_installed_folder_is_beside_the_manifest():
+    assert load_role_yaml("vars/main.yml")["tmsetup_as_installed_dir"] == "{{ tmsetup_etc_dir }}/as-installed"
