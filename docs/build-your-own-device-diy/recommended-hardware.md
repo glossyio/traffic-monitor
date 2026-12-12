@@ -68,7 +68,7 @@ The Raspberry Pi 5 needs a 27 W supply (5 V at 5 A). A weaker supply, such as an
 
 ### Clock battery
 
-A Raspberry Pi keeps no time while it's off. With the official [Raspberry Pi RTC battery](https://www.raspberrypi.com/products/rtc-battery/) on the Raspberry Pi 5's battery connector, the clock keeps running, so a device with no internet starts with the right time after a power cut. The battery is optional: without one, set the time on the [Date and time page](../use/device-health.md#the-date-and-time-page) after the device has been off.
+A Raspberry Pi keeps no time while it's off. With the official [Raspberry Pi RTC battery](https://www.raspberrypi.com/products/rtc-battery/) on the Raspberry Pi 5's battery connector, the clock keeps running, so a device with no internet starts with the right time after a power cut. The battery is optional: without one, a device with no internet needs its time set on the [Date and time page](../use/device-health.md#the-date-and-time-page) after it has been off.
 
 The battery is rechargeable, and the Raspberry Pi charges it only when its boot configuration sets a charging voltage. The installer sets 3.0 V, the value in [Raspberry Pi's documentation](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#real-time-clock-rtc), on every device, with or without a battery. Charging starts at the restart the installer asks for.
 
