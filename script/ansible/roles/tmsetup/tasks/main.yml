@@ -202,6 +202,31 @@
   ansible.builtin.import_tasks:
     file: wifi_setup.yml
 
+# The Raspberry Pi 5 charges its clock (RTC) battery only at a voltage the boot configuration sets, so the file below
+# sets one on every unit. A unit fitted with a cell that must not be charged leaves it off: -C no_clock_battery_charging
+# writes a file, and every run and every update reads it, so the choice stays until someone removes the file.
+- name: TMSetup - Main - Record that the clock battery is left uncharged
+  when: tmsetup_bool_no_clock_battery_charging | default(false) | bool
+  become: true
+  tags:
+    - detectors
+  ansible.builtin.copy:
+    content: |
+      The installer leaves the clock battery uncharged while this file exists.
+      To charge it again, remove this file and run: tmsetup.sh -t detectors
+    dest: '{{ tmsetup_clock_battery_charging_off_file }}'
+    group: root
+    mode: '0644'
+    owner: root
+
+- name: TMSetup - Main - Read whether the clock battery is left uncharged
+  become: true
+  tags:
+    - detectors
+  ansible.builtin.stat:
+    path: '{{ tmsetup_clock_battery_charging_off_file }}'
+  register: tmsetup_clock_battery_charging_off_register
+
 - name: TMsetup - Main - Copy firmware configuration
   become: true
   tags:

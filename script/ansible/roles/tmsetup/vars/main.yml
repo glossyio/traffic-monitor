@@ -176,6 +176,9 @@ tmsetup_entered_secret_names:
 
 # Install facts that only tmsetup writes: the secrets above, manifest.json, and the setup code while unclaimed
 tmsetup_etc_dir: /etc/traffic-monitor
+# While this file exists, the boot configuration leaves the clock (RTC) battery's charging off
+# (tmsetup.sh -C no_clock_battery_charging writes it; nothing removes it but a person)
+tmsetup_clock_battery_charging_off_file: '{{ tmsetup_etc_dir }}/no-clock-battery-charging'
 
 # tm-control code and venv: root-owned, outside tmsetup_codedir (which the code owner can write)
 tmsetup_tm_control_dir: /usr/local/lib/traffic-monitor/tm-control

@@ -88,6 +88,10 @@ tmsetup_bool_plate_recognizer: false
 # Creates an MQTT broker login in node-red-tm.env if it has none (tmsetup.sh -C mqtt_lan).
 # The login is what opens port 1883 to the network; see tasks/mqtt_broker.yml.
 tmsetup_bool_mqtt_lan: false
+# Leaves the Raspberry Pi 5's clock (RTC) battery uncharged (tmsetup.sh -C no_clock_battery_charging), for a unit
+# fitted with a cell that must not be charged. It writes tmsetup_clock_battery_charging_off_file, which later runs
+# and updates read, so false here doesn't turn charging back on.
+tmsetup_bool_no_clock_battery_charging: false
 
 tmsetup_homepage_font: 'Helvetica'
 tmsetup_homepage_colors:

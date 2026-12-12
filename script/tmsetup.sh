@@ -29,7 +29,7 @@ _REMOTE_HOSTS=''
 _RUN_LOCK=/var/lib/traffic-monitor/update/lock
 _WIFI_COUNTRY=''
 declare _VALID_TAGS=("base" "full_upgrade" "wifi" "go2rtc" "detectors" "podman" "frigate" "node-red-tm" "plate-recognizer" "revproxy" "tm-control")
-declare -a _VALID_CUSTOM_VARS=("plate_recognizer" "mqtt_lan")
+declare -a _VALID_CUSTOM_VARS=("plate_recognizer" "mqtt_lan" "no_clock_battery_charging")
 declare -a _CUSTOM_VARS=()
 
 ## FUNCTIONS
