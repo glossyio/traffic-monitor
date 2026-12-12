@@ -356,7 +356,7 @@ def leftovers(layout: Layout) -> list[str]:
             info = path.lstat() if os.path.lexists(path) else None
             left = info is None or not stat.S_ISREG(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o600
         elif entry.reset == "first_boot" and path.name == "user-data":
-            left = os.path.lexists(path) and not _user_data_scrubbed(path)
+            left = os.path.lexists(path) and not user_data_scrubbed(path)
         elif entry.reset == "first_boot":
             left = (path.parent.is_dir() and not path.parent.is_symlink()) and not path.is_file()
         else:
@@ -366,7 +366,7 @@ def leftovers(layout: Layout) -> list[str]:
     return found
 
 
-def _user_data_scrubbed(path: Path) -> bool:
+def user_data_scrubbed(path: Path) -> bool:
     try:
         return _USER_DATA_SHAPE.fullmatch(_read_regular(path).decode("ascii")) is not None
     except (SealError, UnicodeDecodeError):

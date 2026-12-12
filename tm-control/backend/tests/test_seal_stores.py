@@ -45,7 +45,6 @@ def test_every_mark_is_one_of_three(layout):
     assert {entry.mark for entry in stores(layout)} == {REMOVE, RESET, KEEP}
 
 
-@pytest.mark.xfail(strict=True, reason="wipe and accounts come in later commits")
 def test_every_reset_names_a_step_of_the_seal(layout):
     from tm_control.seal.accounts import LATER_RESETS
     from tm_control.seal.wipe import WIPE_RESETS
