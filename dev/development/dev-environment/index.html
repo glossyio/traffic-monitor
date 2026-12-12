@@ -2565,7 +2565,7 @@ sudo<span class="w"> </span>systemctl<span class="w"> </span>start<span class="w
 <tr>
 <td>The control app's Python packages</td>
 <td><code>tm-control/backend/requirements.lock</code>, with hashes, which <code>pip install --require-hashes</code> reads</td>
-<td>Remake it with the <code>uv pip compile</code> command in the lock's first lines, which also names the Python version and platform of a device. Add <code>--upgrade</code> to move packages that aren't in <code>requirements.txt</code>.</td>
+<td>Remake it with the <code>uv pip compile</code> command in the lock's first lines, which also names the Python version and platform of a device. Add <code>--upgrade</code> to move packages that aren't in <code>requirements.txt</code>. Then install it into your development environment again: <code>.venv/bin/pip install --require-hashes -r tm-control/backend/requirements.lock</code> (see Testing in <a href="https://github.com/glossyio/traffic-monitor/blob/main/CONTRIBUTING.md#testing">CONTRIBUTING.md</a>).</td>
 </tr>
 <tr>
 <td>The installer's Ansible</td>
