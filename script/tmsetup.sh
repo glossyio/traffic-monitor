@@ -216,6 +216,17 @@ _refuse_root() { # Stop if run as root: the install records who ran it, and the 
   fi
 }
 
+_check_option_tags() { # Stop when -t would drop a -C choice without a word
+  # The task that records "leave the clock battery uncharged" runs only under the detectors tag
+  if [[ " ${_EXTRA_ARGS} " == *" tmsetup_bool_no_clock_battery_charging=true "* \
+     && " ${_EXTRA_ARGS} " == *" --tags "* && " ${_EXTRA_ARGS} " != *" --tags detectors "* ]]; then
+    printf "Error: -C no_clock_battery_charging takes effect only with the detectors tag.\n"
+    printf "Add -t detectors, or run without -t.\n"
+    return 1
+  fi
+  return 0
+}
+
 _ask_wifi_country() { # Ask for the Wi-Fi country when this device has none and the run touches Wi-Fi
   local answer
   [[ -n "${_WIFI_COUNTRY}" || "${_CONFIRM}" == true ]] && return 0
@@ -461,6 +472,8 @@ do
       ;;
   esac
 done
+
+_check_option_tags || exit 1
 
 mkdir -p "${TM_TMP_DIR}"
 printf "This directory %s is just a tmp directory for traffic-monitor tmsetup.sh script.\n Everything in here can be safely deleted but future tmsetup.sh runs will take a bit longer.\n\nThank you,\n-The TM Team\n" "${TM_TMP_DIR}" > "${TM_TMP_DIR}/README.txt"
