@@ -1090,7 +1090,7 @@ def test_a_cache_folder_already_in_the_job_folder_is_removed():
 WHOLE_FOLDER_COPIES = {
     "utils/": "the code owner's helper scripts; nothing imports them, so no cache folder is made beside them",
     "tm-control/backend/tm_control": "a Python package, where Python keeps cache folders on the device too",
-    "container/node-red-tm/schema/migrations/": "SQL files only; the next task removes what the repo doesn't have",
+    "container/node-red-tm/schema/migrations/": "SQL files only; a later task removes what the checkout doesn't have",
 }
 
 
