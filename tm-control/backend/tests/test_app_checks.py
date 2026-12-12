@@ -40,7 +40,11 @@ GO2RTC_STREAMS = "http://127.0.0.1:1984/api/streams"
 
 
 def apps_group(apps):
-    group = run_group(apps_checks.GROUP, apps.context())
+    """The apps group with no unit states, which reads as Frigate neither starting nor stopping (the fixture's Context
+    has no settings to ask systemd with)."""
+    context = apps.context()
+    context.probes[units.SHOW_UNITS] = {}
+    group = run_group(apps_checks.GROUP, context)
     assert group.title == "Apps"
     return {check.id: check for check in group.checks}
 
@@ -209,14 +213,56 @@ def test_frigate_in_a_restart_loop_says_it_keeps_stopping_itself(apps):
                             "than 2 minutes apart), and systemd starts it again. Check the Hardware group; if it's ok, "
                             "download the diagnostics on the Device page.")
     # After one restart of its own, nothing says loop yet, even when an older automatic restart (from before a hand
-    # restart reset the count) is in the journal within the spacing
+    # restart reset the count) is in the journal within the spacing: it is a start, as after a save
     states["frigate.service"]["NRestarts"] = "1"
     for restarts in (loop[:1], loop):
         preset[f"{units.AUTOMATIC_RESTARTS}.frigate.service"] = restarts
         check = apps_group_with(apps, preset)["apps.frigate.reachable"]
-        assert check.detail.startswith("Frigate isn't answering. Restart it;")
-        assert check.fix == Fix(kind="restart", text="Restart Frigate", unit="frigate.service")
+        assert (check.status, check.fix) == ("warn", None)
+        assert check.detail == "Frigate is starting, and isn't answering yet."
 
+
+
+def test_frigate_starting_says_so_without_a_restart(apps):
+    apps.answers[VERSION] = (None, None)
+    for unit in (frigate_unit("activating", sub="start"), frigate_unit(age=30)):
+        preset = {units.SHOW_UNITS: unit, probes.FRIGATE_JOURNAL: CRASH_LOOP_TAIL}
+        check = apps_group_with(apps, preset)["apps.frigate.reachable"]
+        # while the unit starts, the journal read is the run before's tail: its error isn't quoted
+        assert (check.status, check.fix) == ("warn", None)
+        assert check.detail == "Frigate is starting, and isn't answering yet."
+
+
+def test_frigate_stopping_says_so_without_a_restart(apps):
+    apps.answers[VERSION] = (None, None)
+    preset = {units.SHOW_UNITS: frigate_unit("deactivating", sub="stop"), probes.FRIGATE_JOURNAL: shutdown_tail()}
+    check = apps_group_with(apps, preset)["apps.frigate.reachable"]
+    assert (check.status, check.fix) == ("warn", None)
+    assert check.detail == "Frigate is stopping."
+
+
+def test_frigate_not_answering_after_the_start_time_is_the_error(apps):
+    apps.answers[VERSION] = (None, None)
+    preset = {units.SHOW_UNITS: frigate_unit(age=130), probes.FRIGATE_JOURNAL: []}
+    check = apps_group_with(apps, preset)["apps.frigate.reachable"]
+    assert check.status == "error"
+    assert check.detail == (
+        "Frigate isn't answering. Restart it; if it keeps stopping, download the diagnostics on the Device page."
+    )
+    assert check.fix == Fix(kind="restart", text="Restart Frigate", unit="frigate.service")
+
+
+def test_a_young_frigate_that_keeps_crashing_still_quotes_the_error(apps):
+    apps.answers[VERSION] = (None, None)
+    crashes = [AutomaticRestart("1", at) for at in (100.1, 110.1, 120.1)]
+    preset = {units.SHOW_UNITS: frigate_unit(age=5, restarts="3"),
+              f"{units.AUTOMATIC_RESTARTS}.frigate.service": crashes, probes.FRIGATE_JOURNAL: CRASH_LOOP_TAIL}
+    check = apps_group_with(apps, preset)["apps.frigate.reachable"]
+    assert check.status == "error"
+    assert check.detail == (f"Frigate isn't answering, and the last error in its log is: {REFUSED_KEY_LINE}. Restart "
+                            "it from its Services row; if it keeps stopping, download the diagnostics on the Device "
+                            "page.")
+    assert check.fix == DIAGNOSTICS
 
 def test_frigate_answering_an_error_page_is_not_a_version(apps):
     apps.answers[VERSION] = (502, b"<html><body>Bad Gateway</body></html>")
@@ -229,6 +275,25 @@ def test_camera_without_frames_is_an_error(apps):
     assert check.status == "error"
     assert "picam_h265" in check.detail
     assert check.fix == Fix(kind="restart", text="Restart Frigate", unit="frigate.service")
+
+
+def test_a_camera_without_frames_while_frigate_starts_or_stops_is_a_warning(apps):
+    apps.edit_json(STATS, lambda stats: stats["cameras"]["picam_h265"].update(camera_fps=0.0))
+    expected = [(frigate_unit(age=30), "Frigate is starting, and has no frames from picam_h265 yet."),
+                (frigate_unit("deactivating", sub="stop"), "Frigate is stopping, and has no frames from picam_h265.")]
+    for unit, detail in expected:
+        check = apps_group_with(apps, {units.SHOW_UNITS: unit, probes.FRIGATE_JOURNAL: []})["apps.frigate.cameras"]
+        assert (check.status, check.fix) == ("warn", None)
+        assert check.detail == detail
+
+
+def test_a_camera_without_frames_after_the_start_time_is_the_error(apps):
+    apps.edit_json(STATS, lambda stats: stats["cameras"]["picam_h265"].update(camera_fps=0.0))
+    for unit in (frigate_unit(age=130), {}):
+        check = apps_group_with(apps, {units.SHOW_UNITS: unit, probes.FRIGATE_JOURNAL: []})["apps.frigate.cameras"]
+        assert check.status == "error"
+        assert check.fix == Fix(kind="restart", text="Restart Frigate", unit="frigate.service")
+        assert check.detail.startswith("Frigate gets no frames from picam_h265.")
 
 
 def test_a_camera_missing_from_the_stats_has_no_frames(apps):
@@ -608,6 +673,36 @@ def test_a_stream_frigate_isnt_reading_asks_for_a_frigate_restart(apps):
     assert check.detail.startswith("Frigate isn't reading stream picam_h265_detect for camera picam_h265")
     assert "exec:" not in check.detail and "rtsp://" not in check.detail and "8554" not in check.detail
     assert check.fix == Fix(kind="restart", text="Restart Frigate", unit="frigate.service")
+
+
+def test_a_stream_frigate_isnt_reading_while_it_starts_or_stops_is_a_warning(apps):
+    apps.edit_json(GO2RTC_STREAMS, lambda streams: streams["picam_h265_detect"].update(
+        producers=[{"url": "exec:rpicam-vid --camera 0 -o -"}], consumers=None,
+    ))
+    expected = [(frigate_unit(age=30), "Frigate is starting, and isn't reading stream picam_h265_detect yet."),
+                (frigate_unit("deactivating", sub="stop"), "Frigate is stopping, and isn't reading stream "
+                                                           "picam_h265_detect.")]
+    for unit, detail in expected:
+        check = apps_group_with(apps, {units.SHOW_UNITS: unit, probes.FRIGATE_JOURNAL: []})["apps.go2rtc.streams"]
+        assert (check.status, check.fix) == ("warn", None)
+        assert check.detail == detail
+
+
+def test_a_starting_frigate_doesnt_hide_go2rtcs_own_problem(apps):
+    def edit(config):
+        camera = config["cameras"]["picam_h265"]
+        config["cameras"]["second"] = {**camera, "ffmpeg": {"inputs": [
+            {"path": "rtsp://*:*@host.containers.internal:8554/second_detect", "roles": ["detect"]}]}}
+
+    apps.edit_json(CONFIG, edit)
+    apps.edit_json(GO2RTC_STREAMS, lambda streams: streams.update(
+        picam_h265_detect={**streams["picam_h265_detect"], "consumers": None},
+        second_detect={"producers": [{"url": "exec:x"}], "consumers": [{"id": 9, "format_name": "rtsp"}]},
+    ))
+    preset = {units.SHOW_UNITS: frigate_unit(age=30), probes.FRIGATE_JOURNAL: []}
+    check = apps_group_with(apps, preset)["apps.go2rtc.streams"]
+    assert check.status == "error" and check.fix.unit == "go2rtc_server.service"
+    assert "second_detect" in check.detail and "picam_h265_detect" not in check.detail
 
 
 def test_a_running_stream_without_a_reader_is_still_frigates(apps):
