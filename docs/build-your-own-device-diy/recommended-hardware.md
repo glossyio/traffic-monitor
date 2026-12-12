@@ -22,6 +22,7 @@ We are not affiliated with the stores or companies linked here. These are parts 
 * [ ] Computer: [Raspberry Pi 5](https://www.raspberrypi.com/products/raspberry-pi-5/), 4 GB or 8 GB
     * [ ] Power: the official [27 W USB-C power supply](https://www.pishop.us/product/raspberry-pi-27w-usb-c-power-supply-black-us/)
     * [ ] Cooling: the [Raspberry Pi active cooler](https://www.raspberrypi.com/products/active-cooler/)
+    * [ ] Clock battery (optional): the official [Raspberry Pi RTC battery](https://www.raspberrypi.com/products/rtc-battery/)
 * [ ] Storage: a microSD card of 32 GB or more, such as the [Raspberry Pi SD card](https://www.raspberrypi.com/products/sd-cards/) or the [SanDisk Extreme Pro](https://www.westerndigital.com/products/memory-cards/sandisk-extreme-pro-uhs-i-microsd?sku=SDSQXCD-128G-GN6MA)
 * [ ] Camera: [Raspberry Pi Camera Module 3](https://www.raspberrypi.com/products/camera-module-3/), wide angle, plus a [Raspberry Pi 5 camera cable](https://www.raspberrypi.com/products/camera-cable/)
 * [ ] AI accelerator: see [AI accelerator](#ai-accelerator)
@@ -64,6 +65,39 @@ The Raspberry Pi 5 needs a 27 W supply (5 V at 5 A). A weaker supply, such as an
     4. Compare with the 312 Wh the device uses per day. A 100 W panel isn't enough; a Portland winter needs about 300 W of panel.
 
     Real output depends on panel angle, cloud, shade from trees, and snow. This setup is a prototype, not a tested product.
+
+### Clock battery
+
+A Raspberry Pi keeps no time while it's off. With the official [Raspberry Pi RTC battery](https://www.raspberrypi.com/products/rtc-battery/) on the Raspberry Pi 5's battery connector, the clock keeps running, so a device with no internet starts with the right time after a power cut. The battery is optional: without one, set the time on the [Date and time page](../use/device-health.md#the-date-and-time-page) after the device has been off.
+
+The battery is rechargeable, and the Raspberry Pi charges it only when its boot configuration sets a charging voltage. The installer sets 3.0 V, the value in [Raspberry Pi's documentation](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#real-time-clock-rtc), on every device, with or without a battery. Charging starts at the restart the installer asks for.
+
+!!! warning "Fit only the official rechargeable battery"
+
+    Raspberry Pi doesn't recommend a non-rechargeable lithium cell on this connector, and says not to use a lithium-ion cell. If your device has any cell other than the official battery, leave charging off. On a new device, add the option to the first installer run:
+
+    ```bash
+    bash traffic-monitor/script/tmsetup.sh -C no_clock_battery_charging
+    ```
+
+    On a device that's already installed, run it with the `detectors` tag, and restart when the installer asks:
+
+    ```bash
+    bash traffic-monitor/script/tmsetup.sh -t detectors -C no_clock_battery_charging
+    ```
+
+    The device remembers the choice through later installer runs and updates.
+
+??? note "Check the charging, or turn it back on"
+
+    `cat /sys/class/rtc/rtc0/charging_voltage` prints `3000000` while charging is on and `0` while it's off.
+
+    To charge the battery again after leaving it off, remove the file that records the choice, rerun the tag, and restart when the installer asks:
+
+    ```bash
+    sudo rm /etc/traffic-monitor/no-clock-battery-charging
+    bash traffic-monitor/script/tmsetup.sh -t detectors
+    ```
 
 ## Cameras
 

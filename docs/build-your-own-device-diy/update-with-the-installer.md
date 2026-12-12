@@ -21,6 +21,7 @@ Most devices update from the control app's **Software update** page; see [Update
 * Read the [release notes](https://github.com/glossyio/traffic-monitor/releases). A release that needs a fresh image says so.
 * Download a copy of the database. On a version before 0.8.0, use the [Data export](../ui/database.md#download-the-database) page; on 0.8.0 or later, [Back up the device](../use/backup.md) describes how.
 * Make sure the device has an internet connection. The update downloads packages and rebuilds the container images. Rebuilding Frigate's image compiles ffmpeg on the device, which can take about 20 minutes.
+* If the device has a clock battery that isn't the official rechargeable one, add `-C no_clock_battery_charging` to the installer run below. Otherwise the installer turns on charging for the [clock battery](recommended-hardware.md#clock-battery).
 
 ## Update
 

@@ -20,7 +20,7 @@ bash traffic-monitor/script/tmsetup.sh [flags]
 | `-f` | Replace the user-editable settings files with fresh copies from the templates. See [What `-f` replaces](#what-f-replaces). |
 | `-t TAG` | Run one component, plus anything that has to change with it. Repeat for several. See [Tags](#tags). |
 | `-T` | List the tags and exit. |
-| `-C NAME[,NAME]` | Turn on an optional component: `plate_recognizer` (see [Plate Recognizer](../add-ons/plate-recognizer.md)), or `mqtt_lan`, which creates an MQTT broker login when there isn't one (see [Connect from other devices](../data-and-payloads/integrations.md#connect-from-other-devices)). |
+| `-C NAME[,NAME]` | Turn on an optional component or choice: `plate_recognizer` (see [Plate Recognizer](../add-ons/plate-recognizer.md)); `mqtt_lan`, which creates an MQTT broker login when there isn't one (see [Connect from other devices](../data-and-payloads/integrations.md#connect-from-other-devices)); or `no_clock_battery_charging`, which leaves the Raspberry Pi 5's clock battery uncharged, for a device whose cell isn't the official rechargeable one (see [Clock battery](../build-your-own-device-diy/recommended-hardware.md#clock-battery)). |
 | `-u` | Also upgrade the operating system's packages (`apt full-upgrade`). |
 | `-d PATH` | Install folder. Default `/opt/traffic-monitor`. The docs assume the default. |
 | `-o USER` | Owner of the installed files and processes. Default `tmadmin`, created by the installer. |
@@ -52,7 +52,7 @@ A tag runs only from a folder at the version the device runs; see [A folder at a
 | `full_upgrade` | The `apt full-upgrade`, when `-u` is given |
 | `wifi` | The Wi-Fi country, the [hotspot](../use/wifi-hotspot.md) (its profile, its password file, the firewall that keeps phones on it from reaching other networks, and the DNS that sends every name on it to the device), and the timer that moves the radio between a saved network and the hotspot. It sets the hotspot's password to the one in the password file, and never restarts a hotspot that is up. |
 | `go2rtc` | The camera streaming service on the host, and the stream login Frigate uses to read it |
-| `detectors` | Detects the Coral or Hailo accelerator, installs its driver, and writes the boot configuration. See [Add an accelerator later](#add-an-accelerator-later). |
+| `detectors` | Detects the Coral or Hailo accelerator, installs its driver, and writes the boot configuration, which also turns on charging for the [clock battery](../build-your-own-device-diy/recommended-hardware.md#clock-battery). See [Add an accelerator later](#add-an-accelerator-later). |
 | `podman` | The container runtime and the pod |
 | `frigate` | Frigate's container, settings, and the devices it needs |
 | `node-red-tm` | Node-RED's container, flows, and settings. The flows it writes have the serial nodes of each radar port that isn't there switched off, so Node-RED opens no port for a radar the device doesn't have. Rerun it after adding a radar. A radar the device was installed with needs no rerun after it is unplugged and plugged back in: restart Node-RED. The exception is a radar that was unplugged while the installer or an update ran: rerun this tag once it is back. |
