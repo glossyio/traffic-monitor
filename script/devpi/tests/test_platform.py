@@ -43,7 +43,8 @@ def test_the_clock_battery_is_charged_unless_the_unit_left_it_off(host):
     expected = 0 if left_off else CLOCK_BATTERY_MICROVOLTS
     assert voltage == expected, (
         f"charging_voltage is {voltage}, expected {expected}; "
-        "if the installer has just changed the boot configuration, restart the device"
+        "restart the device if the installer has just changed the boot configuration; a unit installed before "
+        "the installer set the voltage needs the detectors tag run first, then the restart"
     )
 
 
