@@ -3597,8 +3597,6 @@ export interface components {
             title: string;
             /** Set */
             set: boolean;
-            /** Ends With */
-            ends_with: string | null;
             /** Restarts */
             restarts: string[];
         };

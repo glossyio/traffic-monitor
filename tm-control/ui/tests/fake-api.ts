@@ -488,7 +488,6 @@ export const SHARING_STATE: SharingState = {
     name: 'thingsboard_access_token',
     title: 'ThingsBoard access token',
     set: false,
-    ends_with: null,
     restarts: ['node-red-tm.service'],
   },
   share_data: SHARING_NONE,

@@ -1,5 +1,5 @@
 ---
-description: The device's home page and the apps it links to: dashboards, Frigate, Node-RED, camera feeds, and Cockpit.
+description: "The device's home page and the apps it links to: dashboards, Frigate, Node-RED, camera feeds, and Cockpit."
 ---
 
 # Home page and apps

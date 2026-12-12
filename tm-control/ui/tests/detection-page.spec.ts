@@ -103,8 +103,8 @@ const MODELS: ModelsState = {
 }
 
 const TWO_SECRETS = [
-  { name: 'thingsboard_access_token', title: 'ThingsBoard access token', set: true, ends_with: '0001', restarts: ['node-red-tm.service'] },
-  { name: 'frigate_plus_api_key', title: 'Frigate+ API key', set: false, ends_with: null, restarts: ['frigate.service'] },
+  { name: 'thingsboard_access_token', title: 'ThingsBoard access token', set: true, restarts: ['node-red-tm.service'] },
+  { name: 'frigate_plus_api_key', title: 'Frigate+ API key', set: false, restarts: ['frigate.service'] },
 ]
 
 function headings(wrapper: VueWrapper) {
@@ -544,22 +544,17 @@ describe('the Detection page', () => {
 
   it('says the key is in use only while Frigate runs a Frigate+ model', async () => {
     const set = TWO_SECRETS.map((secret) =>
+      // an answer that carries an ending, as a version before sent: none of it is drawn
       secret.name === 'frigate_plus_api_key' ? { ...secret, set: true, ends_with: 'ab12' } : secret,
     )
     signedIn(ADMIN, { [MODELS_PATH]: MODELS, [SECRETS]: { secrets: set } })
     const plus = await mountApp('/detection')
-    expect(panel(plus.wrapper, 'API key').text()).toBe('API key set, ending in ab12, in use')
+    expect(panel(plus.wrapper, 'API key').text()).toBe('API key set, in use')
+    expect(plus.wrapper.text()).not.toContain('ab12')
 
     signedIn(ADMIN, { [MODELS_PATH]: running('mine.tflite', 'local'), [SECRETS]: { secrets: set } })
     const local = await mountApp('/detection')
-    expect(panel(local.wrapper, 'API key').text()).toBe('API key set, ending in ab12')
-
-    const bare = TWO_SECRETS.map((secret) =>
-      secret.name === 'frigate_plus_api_key' ? { ...secret, set: true, ends_with: null } : secret,
-    )
-    signedIn(ADMIN, { [MODELS_PATH]: running('mine.tflite', 'local'), [SECRETS]: { secrets: bare } })
-    const short = await mountApp('/detection')
-    expect(panel(short.wrapper, 'API key').text()).toBe('API key set')
+    expect(panel(local.wrapper, 'API key').text()).toBe('API key set')
   })
 
   it('orders the sections: detection, model in use, Frigate+, other models', async () => {
@@ -575,14 +570,14 @@ describe('the Detection page', () => {
 
   it('puts the Frigate+ heading outside the panel and the key state in the panel title', async () => {
     const set = TWO_SECRETS.map((secret) =>
-      secret.name === 'frigate_plus_api_key' ? { ...secret, set: true, ends_with: '0001' } : secret,
+      secret.name === 'frigate_plus_api_key' ? { ...secret, set: true } : secret,
     )
     signedIn(ADMIN, { [MODELS_PATH]: MODELS, [SECRETS]: { secrets: set } })
     const { wrapper } = await mountApp('/detection')
     const plus = wrapper.find('#frigate-plus')
     expect(plus.find('h2').text()).toBe('Frigate+')
     expect(plus.find('h2').element.closest('.v-expansion-panel')).toBeNull()
-    expect(panel(wrapper, 'API key').text()).toBe('API key set, ending in 0001, in use') // key set, Frigate+ model runs
+    expect(panel(wrapper, 'API key').text()).toBe('API key set, in use') // key set, Frigate+ model runs
   })
 
   it('shows a viewer the Frigate+ text and no panel', async () => {

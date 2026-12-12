@@ -24,6 +24,20 @@ from tm_control.core.settings import Settings  # noqa: E402
 from tm_control.modules.setup.eula import load_eula  # noqa: E402
 
 
+@pytest.fixture(scope="session", autouse=True)
+def no_cache_beside_the_job_scripts():
+    """The installer copies the job scripts from this checkout, so a test that loads one by its path turns Python's
+    cache off first (sys.dont_write_bytecode). This fails the run when a test wrote to jobs/__pycache__."""
+    cache = Path(__file__).resolve().parents[2] / "jobs" / "__pycache__"
+
+    def listing():
+        return {path.name: path.stat().st_mtime_ns for path in cache.iterdir()} if cache.is_dir() else {}
+
+    before = listing()
+    yield
+    assert listing() == before, f"a test wrote to {cache}: set sys.dont_write_bytecode before loading a job script"
+
+
 @pytest.fixture(autouse=True)
 def no_network_to_github(monkeypatch):
     """Fail a test that reaches GitHub without replacing the adapter: its opener refuses every request. A test that

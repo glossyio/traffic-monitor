@@ -1,5 +1,5 @@
 ---
-description: The events table: one row per object the camera detected, with its label, times, zones, path, direction, speed, and how long it stopped and spent in each zone.
+description: "The events table: one row per object the camera detected, with its label, times, zones, path, direction, speed, and how long it stopped and spent in each zone."
 ---
 
 # Events

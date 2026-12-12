@@ -9120,17 +9120,6 @@
             "type": "boolean",
             "title": "Set"
           },
-          "ends_with": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ends With"
-          },
           "restarts": {
             "items": {
               "type": "string"
@@ -9144,7 +9133,6 @@
           "name",
           "title",
           "set",
-          "ends_with",
           "restarts"
         ],
         "title": "SecretState"
