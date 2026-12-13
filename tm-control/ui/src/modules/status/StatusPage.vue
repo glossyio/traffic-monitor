@@ -12,6 +12,7 @@ import CheckList from '../../components/CheckList.vue'
 import ConfirmDialog from '../../components/ConfirmDialog.vue'
 import { ago } from '../../components/relative-time'
 import { MARKS, type Note, verdict } from '../../components/status'
+import { useVisiblePoll } from '../../components/visiblePoll'
 import { useSession } from '../../stores/session'
 import { restartFor } from './restarts'
 
@@ -123,27 +124,16 @@ async function rescan() {
 }
 
 // Checking again: every 10 seconds while the page is visible, and at once when it becomes visible again
-const visible = () => document.visibilityState === 'visible'
-function whenVisible() {
-  if (visible()) void load()
-}
-let poll: ReturnType<typeof setInterval> | undefined
+useVisiblePoll(() => void load(), { ms: POLL_MS, busy: () => loading.value })
+
 let tick: ReturnType<typeof setInterval> | undefined
 
 onMounted(() => {
   void load()
-  poll = setInterval(() => {
-    if (visible() && !loading.value) void load()
-  }, POLL_MS)
   tick = setInterval(() => (now.value = Date.now()), 1000)
-  document.addEventListener('visibilitychange', whenVisible)
 })
 
-onBeforeUnmount(() => {
-  clearInterval(poll)
-  clearInterval(tick)
-  document.removeEventListener('visibilitychange', whenVisible)
-})
+onBeforeUnmount(() => clearInterval(tick))
 </script>
 
 <template>

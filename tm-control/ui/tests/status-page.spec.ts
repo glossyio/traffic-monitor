@@ -18,19 +18,12 @@ import {
   report,
   signedIn,
 } from './fake-api'
-import { button, click, clickInDialog, dialogText, mountApp } from './mount'
+import { button, click, clickInDialog, dialogText, mountApp, setVisibility } from './mount'
 
 const STATUS = '/api/v1/status'
 
 function statusCalls(sent: { method: string; path: string }[]) {
   return sent.filter((r) => r.method === 'GET' && r.path === STATUS).length
-}
-
-// Hide or show the page, as switching tabs or locking the phone does. jsdom's document.visibilityState is a getter
-// on Document.prototype; an own property on `document` takes its place until it's deleted.
-function setVisibility(state: DocumentVisibilityState) {
-  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state })
-  document.dispatchEvent(new Event('visibilitychange'))
 }
 
 describe('the Status page', () => {
