@@ -2,6 +2,14 @@
 # Converted from https://docs.frigate.video/frigate/installation/#hailo-8 shell script:
 #   https://github.com/blakeblackshear/frigate/blob/dev/docker/hailo8l/user_installation.sh
 
+# A stat on the Pi as root, not a Jinja `is exists`: that is worked out on the computer running Ansible, as its user,
+# so with -H, or by an account that can't read the 0750 install folder, it missed the clone and git failed over it.
+- name: TMSetup - Hailo-8 Setup - Look for the HailoRT driver's clone
+  become: true
+  ansible.builtin.stat:
+    path: "{{ tmsetup_hailo_driver_dir }}"
+  register: tmsetup_hailo_driver_dir_register
+
 - name: TMSetup - Hailo-8 Setup - Clone HailoRT driver repository (skip if exists)
   become: true
   ansible.builtin.git:
@@ -10,7 +18,7 @@
     version: "v{{ tmsetup_hailo_version }}"
     depth: 1
     force: false
-  when: not (tmsetup_hailo_driver_dir is exists)
+  when: not tmsetup_hailo_driver_dir_register.stat.exists
 
 - name: TMSetup - Hailo-8 Setup - Build the driver
   become: true
