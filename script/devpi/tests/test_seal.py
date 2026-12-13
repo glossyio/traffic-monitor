@@ -127,6 +127,8 @@ def test_a_sealed_unit_equals_a_fresh_install(host, address, expect, codedir, no
 
     assert rc == STOPPED, f"the seal exited {rc}, not {STOPPED} (stopped at the answer)"
     assert keys == CARD_KEYS, "the card's key names"
-    assert unit_record.differences(fresh, sealed) == []
+    # Every difference, one a line: each names a path and what about it changed, never a file's content.
+    different = unit_record.differences(fresh, sealed)
+    assert different == [], f"{len(different)} differences:\n" + "\n".join(different)
     assert sealed["facts"]["secrets"][TOKEN] is True, "the access token wasn't kept"
     assert not any(frigate_detection(host).values()), "detection is on in Frigate after the seal"
