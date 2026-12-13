@@ -615,6 +615,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#clock-battery" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Clock battery
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2471,6 +2482,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#clock-battery" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Clock battery
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2578,6 +2600,7 @@
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Computer: <a href="https://www.raspberrypi.com/products/raspberry-pi-5/">Raspberry Pi 5</a>, 4 GB or 8 GB<ul class="task-list">
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Power: the official <a href="https://www.pishop.us/product/raspberry-pi-27w-usb-c-power-supply-black-us/">27 W USB-C power supply</a></li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Cooling: the <a href="https://www.raspberrypi.com/products/active-cooler/">Raspberry Pi active cooler</a></li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Clock battery (optional): the official <a href="https://www.raspberrypi.com/products/rtc-battery/">Raspberry Pi RTC battery</a></li>
 </ul>
 </li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Storage: a microSD card of 32 GB or more, such as the <a href="https://www.raspberrypi.com/products/sd-cards/">Raspberry Pi SD card</a> or the <a href="https://www.westerndigital.com/products/memory-cards/sandisk-extreme-pro-uhs-i-microsd?sku=SDSQXCD-128G-GN6MA">SanDisk Extreme Pro</a></li>
@@ -2615,6 +2638,27 @@
 <li>Compare with the 312 Wh the device uses per day. A 100 W panel isn't enough; a Portland winter needs about 300 W of panel.</li>
 </ol>
 <p>Real output depends on panel angle, cloud, shade from trees, and snow. This setup is a prototype, not a tested product.</p>
+</details>
+<h3 id="clock-battery">Clock battery<a class="headerlink" href="#clock-battery" title="Permanent link">&para;</a></h3>
+<p>A Raspberry Pi keeps no time while it's off. With the official <a href="https://www.raspberrypi.com/products/rtc-battery/">Raspberry Pi RTC battery</a> on the Raspberry Pi 5's battery connector, the clock keeps running, so a device with no internet starts with the right time after a power cut. The battery is optional: without one, a device with no internet needs its time set on the <a href="../../use/device-health/#the-date-and-time-page">Date and time page</a> after it has been off.</p>
+<p>The battery is rechargeable, and the Raspberry Pi charges it only when its boot configuration sets a charging voltage. The installer sets 3.0 V, the value in <a href="https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#real-time-clock-rtc">Raspberry Pi's documentation</a>, on every device, with or without a battery. Charging starts at the restart the installer asks for.</p>
+<div class="admonition warning">
+<p class="admonition-title">Fit only the official rechargeable battery</p>
+<p>Raspberry Pi doesn't recommend a non-rechargeable lithium cell on this connector, and says not to use a lithium-ion cell. If your device has any cell other than the official battery, leave charging off. On a new device, add the option to the first installer run:</p>
+<div class="highlight"><pre><span></span><code>bash<span class="w"> </span>traffic-monitor/script/tmsetup.sh<span class="w"> </span>-C<span class="w"> </span>no_clock_battery_charging
+</code></pre></div>
+<p>On a device that's already installed, run it with the <code>detectors</code> tag, and restart when the installer asks:</p>
+<div class="highlight"><pre><span></span><code>bash<span class="w"> </span>traffic-monitor/script/tmsetup.sh<span class="w"> </span>-t<span class="w"> </span>detectors<span class="w"> </span>-C<span class="w"> </span>no_clock_battery_charging
+</code></pre></div>
+<p>The device remembers the choice through later installer runs and updates.</p>
+</div>
+<details class="note">
+<summary>Check the charging, or turn it back on</summary>
+<p><code>cat /sys/class/rtc/rtc0/charging_voltage</code> prints <code>3000000</code> while charging is on and <code>0</code> while it's off.</p>
+<p>To charge the battery again after leaving it off, remove the file that records the choice, rerun the tag, and restart when the installer asks:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>rm<span class="w"> </span>/etc/traffic-monitor/no-clock-battery-charging
+bash<span class="w"> </span>traffic-monitor/script/tmsetup.sh<span class="w"> </span>-t<span class="w"> </span>detectors
+</code></pre></div>
 </details>
 <h2 id="cameras">Cameras<a class="headerlink" href="#cameras" title="Permanent link">&para;</a></h2>
 <p>The <a href="https://www.raspberrypi.com/products/camera-module-3/">Raspberry Pi Camera Module 3</a> in its wide-angle version is the tested camera. It needs the <a href="https://www.raspberrypi.com/products/camera-cable/">Raspberry Pi 5 camera cable</a>, sold separately. The <a href="https://www.raspberrypi.com/products/raspberry-pi-global-shutter-camera/">Raspberry Pi Global Shutter camera</a> has been tested too, for faster motion or a custom lens, with the same cable. It needs camera stream settings that match its sensor, because the defaults are for Camera Module 3. They're in <code>/var/lib/go2rtc/go2rtc.yaml</code>, which every update replaces, so redo them after updating.</p>

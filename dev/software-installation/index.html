@@ -2454,6 +2454,10 @@
 <p>Connect over SSH with the username and hostname you chose:</p>
 <div class="highlight"><pre><span></span><code>ssh<span class="w"> </span>&lt;username&gt;@&lt;hostname&gt;.local
 </code></pre></div>
+<div class="admonition warning">
+<p class="admonition-title">A clock battery that isn't the official one</p>
+<p>The installer turns on charging for the Raspberry Pi 5's <a href="../build-your-own-device-diy/recommended-hardware/#clock-battery">clock battery</a>. If the device has a cell on its battery connector that isn't the official rechargeable battery, add <code>-C no_clock_battery_charging</code> to the installer command, here or under <a href="#install-from-another-computer">Install from another computer</a>.</p>
+</div>
 <p>Then download the repository and run the installer:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>apt<span class="w"> </span>update<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>git
 git<span class="w"> </span>clone<span class="w"> </span>https://github.com/glossyio/traffic-monitor

@@ -2567,6 +2567,7 @@
 <li>Read the <a href="https://github.com/glossyio/traffic-monitor/releases">release notes</a>. A release that needs a fresh image says so.</li>
 <li>Download a copy of the database. On a version before 0.8.0, use the <a href="../../ui/database/#download-the-database">Data export</a> page; on 0.8.0 or later, <a href="../../use/backup/">Back up the device</a> describes how.</li>
 <li>Make sure the device has an internet connection. The update downloads packages and rebuilds the container images. Rebuilding Frigate's image compiles ffmpeg on the device, which can take about 20 minutes.</li>
+<li>If the device has a clock battery that isn't the official rechargeable one, add <code>-C no_clock_battery_charging</code> to the installer run below. Otherwise the installer turns on charging for the <a href="../recommended-hardware/#clock-battery">clock battery</a>.</li>
 </ul>
 <h2 id="update">Update<a class="headerlink" href="#update" title="Permanent link">&para;</a></h2>
 <p>Connect to the device over SSH, then update the clone you installed from and rerun the whole installer:</p>

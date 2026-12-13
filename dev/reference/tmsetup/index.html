@@ -2567,7 +2567,7 @@
 </tr>
 <tr>
 <td><code>-C NAME[,NAME]</code></td>
-<td>Turn on an optional component: <code>plate_recognizer</code> (see <a href="../../add-ons/plate-recognizer/">Plate Recognizer</a>), or <code>mqtt_lan</code>, which creates an MQTT broker login when there isn't one (see <a href="../../data-and-payloads/integrations/#connect-from-other-devices">Connect from other devices</a>).</td>
+<td>Turn on an optional component or choice: <code>plate_recognizer</code> (see <a href="../../add-ons/plate-recognizer/">Plate Recognizer</a>); <code>mqtt_lan</code>, which creates an MQTT broker login when there isn't one (see <a href="../../data-and-payloads/integrations/#connect-from-other-devices">Connect from other devices</a>); or <code>no_clock_battery_charging</code>, which leaves the Raspberry Pi 5's clock battery uncharged, for a device whose cell isn't the official rechargeable one (see <a href="../../build-your-own-device-diy/recommended-hardware/#clock-battery">Clock battery</a>).</td>
 </tr>
 <tr>
 <td><code>-u</code></td>
@@ -2663,7 +2663,7 @@
 </tr>
 <tr>
 <td><code>detectors</code></td>
-<td>Detects the Coral or Hailo accelerator, installs its driver, and writes the boot configuration. See <a href="#add-an-accelerator-later">Add an accelerator later</a>.</td>
+<td>Detects the Coral or Hailo accelerator, installs its driver, and writes the boot configuration, which also turns on charging for the <a href="../../build-your-own-device-diy/recommended-hardware/#clock-battery">clock battery</a>. See <a href="#add-an-accelerator-later">Add an accelerator later</a>.</td>
 </tr>
 <tr>
 <td><code>podman</code></td>
