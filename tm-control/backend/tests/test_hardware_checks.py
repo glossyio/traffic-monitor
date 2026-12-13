@@ -3,11 +3,13 @@ only: bus listings, unit files, /proc/modules, and the media devices are text in
 through the `apps` fixture (conftest.FakeApps)."""
 
 import shutil
+import time
 
 import pytest
 
 from tm_control.adapters import hardware
 from tm_control.adapters.command import CommandResult
+from tm_control.adapters.systemd import AutomaticRestart
 from tm_control.core.checks import Fix, run_group
 from tm_control.modules import MODULES
 from tm_control.modules.hardware import checks as hardware_checks
@@ -355,6 +357,72 @@ def test_hevc_passed_needs_the_unit_line_and_a_running_frigate(hw):
     hw.service_states["frigate.service"]["ActiveState"] = "failed"
     check = hardware_group(hw)["hardware.hevc.passed"]
     assert (check.status, check.fix) == ("error", RESTART_FRIGATE)
+
+
+def _frigate(hw, state, age=None, restarts="0"):
+    """frigate.service in the given state; age is the seconds it has been active, None for no start time (as
+    test_app_checks.frigate_unit)."""
+    monotonic = "" if age is None else str(int((time.clock_gettime(time.CLOCK_MONOTONIC) - age) * 1_000_000))
+    hw.service_states["frigate.service"] = {"LoadState": "loaded", "ActiveState": state, "NRestarts": restarts,
+                                            "ActiveEnterTimestampMonotonic": monotonic}
+
+
+def test_hevc_passed_says_frigate_is_starting_or_stopping(hw):
+    _frigate(hw, "activating")
+    check = hardware_group(hw)["hardware.hevc.passed"]
+    assert (check.status, check.fix) == ("warn", RESCAN)
+    assert check.detail == "Frigate gets the decoder, and is starting."
+    _frigate(hw, "deactivating")
+    check = hardware_group(hw)["hardware.hevc.passed"]
+    assert (check.status, check.fix) == ("warn", RESCAN)
+    assert check.detail == "Frigate gets the decoder, and is stopping."
+
+
+def test_a_stopped_frigate_keeps_the_restart(hw):
+    for state in ("inactive", "failed"):
+        _frigate(hw, state)
+        check = hardware_group(hw)["hardware.hevc.passed"]
+        assert (check.status, check.fix) == ("error", RESTART_FRIGATE), state
+        assert check.detail == "Frigate gets the decoder, but isn't running. Restart Frigate."
+
+
+@pytest.mark.parametrize("status, times", [
+    ("1", (100.1, 110.1, 120.1)),           # systemd started it again after failures
+    ("143", (100.1, 140.1, 180.1, 220.1)),  # a loop of Frigate's own restarts
+])
+def test_a_frigate_started_again_after_a_failure_keeps_the_restart(hw, status, times):
+    _frigate(hw, "activating", restarts=str(len(times)))
+    context = hw.context()
+    context.probes[f"{units.AUTOMATIC_RESTARTS}.frigate.service"] = [AutomaticRestart(status, at) for at in times]
+    checks = {check.id: check for check in run_group(hardware_checks.GROUP, context).checks}
+    assert (checks["hardware.hevc.passed"].status, checks["hardware.hevc.passed"].fix) == ("error", RESTART_FRIGATE)
+
+
+def test_a_detector_without_a_pid_while_frigate_starts_is_a_warning(hw):
+    _no_pid(hw)
+    _frigate(hw, "active", age=30)
+    check = hardware_group(hw)["hardware.detector.edgetpu_usb"]
+    assert (check.status, check.fix) == ("warn", RESCAN)
+    assert check.detail == "It's in Frigate's config, and Frigate is starting, so its detector isn't running yet."
+
+
+def test_a_detector_without_a_pid_after_the_start_time_is_the_error(hw):
+    _no_pid(hw)
+    for age in (130, None):
+        _frigate(hw, "active", age=age)
+        check = hardware_group(hw)["hardware.detector.edgetpu_usb"]
+        assert (check.status, check.fix) == ("error", RESTART_FRIGATE), age
+        assert "isn't running" in check.detail
+
+
+def test_a_detector_without_a_pid_while_frigate_stops_is_the_error(hw):
+    # the accelerator's row asks only for a start: a stats answer with no detector process from a Frigate that is
+    # stopping is the problem it is today
+    _no_pid(hw)
+    _frigate(hw, "deactivating")
+    check = hardware_group(hw)["hardware.detector.edgetpu_usb"]
+    assert (check.status, check.fix) == ("error", RESTART_FRIGATE)
+    assert "isn't running" in check.detail
 
 
 def test_unreadable_unit_file_is_unknown(hw):
