@@ -1076,6 +1076,28 @@ def test_a_status_report_runs_the_sharing_follow_and_logs_its_error_by_class_nam
     assert unit.reconcile_lock.acquire(blocking=False)  # released
 
 
+def test_unattended_names_each_parts_failure_by_class_and_logs_nothing(unit, monkeypatch, caplog):
+    def broken(app_state):
+        raise RuntimeError("synthetic-follow-detail")
+
+    with caplog.at_level(logging.INFO, logger=reconcile.__name__):
+        assert reconcile.unattended(unit) == (None, None)
+        assert Places(unit.state).in_use() is not None  # the first run, with no user
+        monkeypatch.setattr(follow, "run", broken)
+        assert reconcile.unattended(unit) == (None, "RuntimeError")
+        monkeypatch.setattr(reconcile, "NodeRedConfig", broken)
+        assert reconcile.unattended(unit) == ("RuntimeError", "RuntimeError")  # the follow runs all the same
+    assert [record for record in caplog.records if record.name == reconcile.__name__] == []
+    assert unit.reconcile_lock.acquire(blocking=False)  # released
+
+
+def test_unattended_makes_no_run_while_a_write_holds_the_lock(unit, monkeypatch):
+    monkeypatch.setattr(reconcile, "STATUS_LOCK_WAIT", 0.05)
+    with unit.reconcile_lock:
+        assert reconcile.unattended(unit) is None
+    assert Places(unit.state).reconciled_at() is None
+
+
 # The place's time zone: the store is the source, and the file follows it on every run
 
 NEW_YORK, BERLIN = "America/New_York", "Europe/Berlin"
