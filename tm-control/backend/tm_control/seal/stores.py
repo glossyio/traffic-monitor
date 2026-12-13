@@ -86,6 +86,8 @@ def stores(layout: Layout) -> tuple[Store, ...]:
         Store("control.etc", etc, KEEP, "the control app's install folder; each thing in it has its own entry"),
         Store("control.setup_code", layout.setup_code_file, RESET, "the setup code", reset="setup_code"),
         Store("control.manifest", etc / "manifest.json", KEEP, "what the installer installed"),
+        Store("control.clock_battery", etc / "no-clock-battery-charging", KEEP,
+              "the choice to leave the clock battery uncharged"),
         Store("control.copies", layout.as_installed_dir, KEEP, "the installer's copies of the two settings files",
               contents=True),
         Store("control.secrets", secrets, KEEP, "the secrets folder"),

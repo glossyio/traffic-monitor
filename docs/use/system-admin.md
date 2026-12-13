@@ -94,7 +94,7 @@ The seal is for a device you tested yourself. A device that comes back from some
 
 **What it puts back:** Frigate's and Node-RED's settings files, from the copies the installer keeps of them. A device installed before version 0.8.0 has no copies: run the installer once with `-f` first. It also makes a new setup code and, at the end, a new system password.
 
-**What it keeps:** the hotspot's name and password, the ThingsBoard access token, the detection models, the software, and an air quality sensor's entry that was turned on.
+**What it keeps:** the hotspot's name and password, the ThingsBoard access token, the installer's choice to leave the clock battery uncharged, the detection models, the software, and an air quality sensor's entry that was turned on.
 
 **What it refuses**, before it changes anything:
 

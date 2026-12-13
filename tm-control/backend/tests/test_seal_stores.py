@@ -116,6 +116,14 @@ def test_speaks_for_nothing_inside_a_folder_emptied_only_of_some_names(layout):
     assert speaks_for(layout.codedir / "node-red-tm/a-new-folder", stores(layout)) is None
 
 
+def test_the_clock_battery_choice_stays(layout):
+    """The installer's record that the clock battery is left uncharged is a fact about the unit's hardware, not about
+    its owner, so a seal keeps it; the install folder's own entry doesn't speak for what is inside it."""
+    entry = speaks_for(layout.etc_dir / "no-clock-battery-charging", stores(layout))
+    assert entry is not None
+    assert (entry.key, entry.mark) == ("control.clock_battery", KEEP)
+
+
 def test_the_authorized_keys_wait_for_the_last_step(layout):
     """The system account's and root's authorized_keys are reset in the last step, after the answer; known_hosts goes
     with the rest."""
