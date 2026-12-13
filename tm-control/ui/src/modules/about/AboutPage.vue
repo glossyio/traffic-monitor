@@ -122,6 +122,9 @@ const rowsOf = (group: string) => credits.filter((row) => row.group === group)
       <p class="text-body-1 mb-3">
         <a href="/third-party-licenses.txt" v-bind="OUTSIDE">License texts of the libraries built into this app</a>
       </p>
+      <p class="text-body-1 mb-3">
+        <a href="/vendor/echarts-licenses.txt" v-bind="OUTSIDE">License texts of the charts library on the Monitoring dashboard</a>
+      </p>
       <p class="text-body-2 text-medium-emphasis">
         Frigate, Frigate NVR, and Frigate+ are trademarks of Frigate, Inc. Node-RED is a trademark of the OpenJS
         Foundation. Raspberry Pi is a trademark of Raspberry Pi Ltd. FFmpeg is a trademark of Fabrice Bellard. These

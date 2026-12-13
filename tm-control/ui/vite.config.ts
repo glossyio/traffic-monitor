@@ -1,6 +1,7 @@
 import vue from '@vitejs/plugin-vue'
 import vuetify from 'vite-plugin-vuetify'
 import { defineConfig } from 'vitest/config'
+import { chartsLibrary } from './vite.charts'
 
 // `npm run dev` and `npm run preview` send API calls to a tm-control backend on this machine, usually one in fake
 // mode (see README.md). changeOrigin: false keeps the browser's Host header, which the backend's cross-site check
@@ -13,6 +14,7 @@ export default defineConfig({
     vue(),
     // Imports only the Vuetify components the pages use, with the SASS settings in src/styles/settings.scss
     vuetify({ autoImport: true, styles: { configFile: 'src/styles/settings.scss' } }),
+    chartsLibrary,
   ],
   // Writes the license texts of the libraries bundled into the pages to dist/third-party-licenses.txt, which the
   // About page links to. The build tool makes it, so it can't drift from what ships. (nginx serves it as UTF-8.)
