@@ -696,6 +696,20 @@ def test_ui_root_declares_utf8_for_the_license_notice():
     assert "charset" not in blocks["location /assets/"]
 
 
+def test_the_charts_library_is_revalidated_and_never_falls_back_to_the_page():
+    """/vendor/ holds the charts library the Monitoring dashboard loads, with its license texts. Its name stays when
+    its version changes, so it is revalidated like index.html; a missing file is a 404, never index.html, which a
+    browser would fail to run as a script. It needs no login and gets no home button line."""
+    blocks = dict(top_level_blocks(location("tm-control-ui.conf")))
+    vendor = blocks["location /vendor/"]
+    assert "root /usr/share/nginx/ui;" in vendor
+    assert "try_files $uri =404;" in vendor
+    assert "index.html" not in vendor
+    assert 'add_header Cache-Control "no-cache" always;' in vendor
+    assert "charset utf-8;" in vendor
+    assert "auth-" not in vendor and "sub_filter" not in vendor and "home-button" not in vendor
+
+
 def test_unavailable_page_names_cockpit_and_the_service():
     page = render(
         "container/revproxy/html/unavailable.html.j2",

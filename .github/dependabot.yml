@@ -60,6 +60,9 @@ updates:
       tm-control-backend:
         patterns: ["*"]
 
+  # echarts isn't bundled into the pages: the build copies it for the radar
+  # charts on the Monitoring dashboard. Look at those charts on a bench Pi
+  # before merging an update that moves it.
   - package-ecosystem: npm
     directory: /tm-control/ui
     target-branch: dev

@@ -174,6 +174,18 @@ describe('the About page', () => {
     expect(page.find('a[href="/third-party-licenses.txt"]').text()).toBe('License texts of the libraries built into this app')
   })
 
+  it('links to the license texts of the app’s libraries and of the charts library, on this device', async () => {
+    const page = await aboutPage()
+    for (const [href, text] of [
+      ['/third-party-licenses.txt', 'License texts of the libraries built into this app'],
+      ['/vendor/echarts-licenses.txt', 'License texts of the charts library on the Monitoring dashboard'],
+    ]) {
+      const links = page.findAll(`a[href="${href}"]`)
+      expect(links, href).toHaveLength(1)
+      expect(links[0].text()).toBe(text)
+    }
+  })
+
   it('hides the parade behind the cone at the very end', async () => {
     const page = await aboutPage()
     const buttons = page.find('main').findAll('button')
