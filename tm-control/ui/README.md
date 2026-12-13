@@ -516,6 +516,9 @@ Device:
 |   [ Plate Recognizer token   (o)]|
 |   [Save] [Remove]                |
 | +------------------------------+ |
+| | System password     (h6)  v  | |
+| +------------------------------+ |
+| +------------------------------+ |
 | | Radar settings      (h6)  v  | |
 | +------------------------------+ |
 |   opened (one form per radar):   |
@@ -572,7 +575,11 @@ Device:
   lines. When the log says the secret is written (an app failed to restart after the write), the headline says "The
   value was saved, but a restart failed." instead, so it doesn't contradict the log. Or, when the device never reports (the page waits five minutes, because the job can wait out two
   restarts), a warning to reload the page in a minute.
-- Radar settings is for admins only, between Tokens and keys and Diagnostics (`RadarSettings.vue`, one
+- System password is for admins only, after Tokens and keys (`SystemPassword.vue`): one expansion panel built as
+  Radar settings is, closed, opened by `/device#system-password`, that asks nothing until Set system password posts
+  to `POST /system/password` and follows the job as setup's step 4 does; the account's name is the system info's
+  `installing_user`, and the fields are emptied once the job says it set the password, because no page shows one.
+- Radar settings is for admins only, between System password and Diagnostics (`RadarSettings.vue`, one
   `RadarSettingsForm.vue` for each radar `GET /radars/settings` lists). It is one expansion panel built as Tokens and
   keys is, closed when the page opens, with the title inside the `h2`; a link to `/device#radar-settings` opens it,
   loads it, then scrolls to it (one `scroll-margin-top` rule clears the app bar). It asks the API only when first

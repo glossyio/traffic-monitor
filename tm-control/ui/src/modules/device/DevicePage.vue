@@ -2,7 +2,8 @@
   The Device page (GET /system/info): the device card, the software versions, and for admins the tokens and keys
   (GET /secrets, one EnteredSecret form each but the Frigate+ key's, which is on the Detection page, and the
   ThingsBoard token's, which is on the Sharing page, in a section that opens when tapped or when the link names it),
-  the radar settings (RadarSettings.vue, a section of its own that opens the same way), the diagnostics file
+  the system account's password (SystemPassword.vue) and the radar settings (RadarSettings.vue), sections of their
+  own that open the same way, the diagnostics file
   (GET /system/diagnostics), and the power buttons (POST /system/reboot and /system/power-off, each after a
   confirmation). Viewers see the card and the versions only.
   The card also sums up the network (GET /network), when that can be read.
@@ -21,6 +22,7 @@ import StatusCard from '../../components/StatusCard.vue'
 import { summaryFacts } from '../network/summary'
 import { useSession } from '../../stores/session'
 import RadarSettings from './RadarSettings.vue'
+import SystemPassword from './SystemPassword.vue'
 
 type SystemInfo = components['schemas']['SystemInfo']
 type Throttled = components['schemas']['Throttled']
@@ -337,6 +339,8 @@ async function powerAction() {
             </v-expansion-panel>
           </v-expansion-panels>
         </section>
+
+        <SystemPassword :user="info.tm.installing_user" />
 
         <RadarSettings />
 

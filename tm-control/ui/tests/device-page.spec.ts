@@ -131,7 +131,7 @@ describe('the Device page', () => {
   it('shows an admin Tokens and keys before Diagnostics, closed until its heading is tapped', async () => {
     signedIn(ADMIN, { [INFO]: SYSTEM_INFO, [SECRETS]: { secrets: FOUR_SECRETS } })
     const { wrapper } = await mountApp('/device')
-    expect(headings(wrapper)).toEqual(['tm-fake', 'Software', 'Tokens and keys', 'Radar settings', 'Diagnostics', 'Power'])
+    expect(headings(wrapper)).toEqual(['tm-fake', 'Software', 'Tokens and keys', 'System password', 'Radar settings', 'Diagnostics', 'Power'])
     const toggle = button(wrapper, 'Tokens and keys')
     expect(toggle.attributes('aria-expanded')).toBe('false')
     expect(wrapper.findAll('h3')).toEqual([])
@@ -275,7 +275,7 @@ describe('the Device page', () => {
       await click(wrapper, 'Radar settings')
       expect(wrapper.text()).toContain("Couldn't load the radar settings.")
       expect(wrapper.text()).not.toContain('Not found')
-      expect(headings(wrapper)).toEqual(['tm-fake', 'Software', 'Tokens and keys', 'Radar settings', 'Diagnostics', 'Power'])
+      expect(headings(wrapper)).toEqual(['tm-fake', 'Software', 'Tokens and keys', 'System password', 'Radar settings', 'Diagnostics', 'Power'])
       expect(wrapper.text()).toContain('7.5 GB free of 58 GB')
 
       const tries = wrapper.findAll('button').filter((b) => b.text().trim() === 'Try again')
@@ -309,6 +309,113 @@ describe('the Device page', () => {
         'TM_RADAR_SERIAL_PORT_00',
       ])
       expect(wrapper.findAll('button').filter((b) => b.text().trim() === 'Save')).toHaveLength(2)
+    })
+  })
+
+  describe('the System password section', () => {
+    const PASSWORD_URL = '/api/v1/system/password'
+    const NEW = 'a made-up pass 12'
+    const posts = (api: ReturnType<typeof signedIn>) => api.sent.filter((r) => r.path === PASSWORD_URL)
+    const job = (status: string, log: string[] = []) =>
+      json(200, {
+        id: 'sp1', name: 'system-password', status, requested_at: '2026-12-12T12:00:00+00:00',
+        finished_at: status === 'running' ? null : '2026-12-12T12:00:02+00:00', log,
+      })
+    const admin = (answers: Record<string, unknown> = {}) =>
+      signedIn(ADMIN, { [INFO]: SYSTEM_INFO, [SECRETS]: NO_SECRETS, [`POST ${PASSWORD_URL}`]: json(202, { id: 'sp1' }), ...answers })
+
+    async function enter(wrapper: VueWrapper, password: string, confirm: string) {
+      await field(wrapper, 'New system password').setValue(password)
+      await field(wrapper, 'Confirm new system password').setValue(confirm)
+    }
+
+    afterEach(() => vi.useRealTimers())
+
+    it('is closed, after Tokens and keys, and asks nothing', async () => {
+      const api = admin()
+      const { wrapper } = await mountApp('/device')
+      expect(button(wrapper, 'System password').attributes('aria-expanded')).toBe('false')
+      const order = headings(wrapper)
+      expect(order.indexOf('System password')).toBe(order.indexOf('Tokens and keys') + 1)
+      expect(posts(api)).toEqual([])
+      expect(api.sent.some((r) => r.path.startsWith('/api/v1/jobs/'))).toBe(false)
+    })
+
+    it('opens when a link names it, and names the system account', async () => {
+      admin()
+      const { wrapper } = await mountApp('/device#system-password')
+      expect(button(wrapper, 'System password').attributes('aria-expanded')).toBe('true')
+      expect(wrapper.find('#system-password').exists()).toBe(true)
+      expect(wrapper.find('#system-password').text()).toContain(
+        'The system account, pi, is the login for Cockpit (the device\'s system tools) and SSH.',
+      )
+      expect(wrapper.text()).toContain('Nothing on the device shows a system password, so keep the new one somewhere safe.')
+      expect(button(wrapper, 'Tokens and keys').attributes('aria-expanded')).toBe('false')
+    })
+
+    it("doesn't post two different entries", async () => {
+      const api = admin()
+      const { wrapper } = await mountApp('/device#system-password')
+      await enter(wrapper, NEW, 'something else 12')
+      await click(wrapper, 'Set system password')
+      expect(posts(api)).toEqual([])
+      expect(wrapper.text()).toContain("The passwords don't match.")
+    })
+
+    it('posts the password and says so when the job succeeds, emptying both fields', async () => {
+      let polls = 0
+      const api = admin({ 'GET /api/v1/jobs/sp1': () => job(++polls > 1 ? 'succeeded' : 'running') })
+      const { wrapper } = await mountApp('/device#system-password')
+      vi.useFakeTimers()
+      await enter(wrapper, NEW, NEW)
+      await click(wrapper, 'Set system password')
+      expect(posts(api).map((r) => r.body)).toEqual([{ password: NEW }])
+      expect(wrapper.text()).toContain('Setting the system password. This usually takes a few seconds.')
+
+      await vi.advanceTimersByTimeAsync(1000)
+      await flushPromises()
+      expect(wrapper.text()).toContain('System password set. Log in to Cockpit as pi with it from now on.')
+      expect(field(wrapper, 'New system password').element.value).toBe('')
+      expect(field(wrapper, 'Confirm new system password').element.value).toBe('')
+    })
+
+    it("shows a failed job's log", async () => {
+      admin({ 'GET /api/v1/jobs/sp1': job('failed', ['refused: a made-up reason']) })
+      const { wrapper } = await mountApp('/device#system-password')
+      await enter(wrapper, NEW, NEW)
+      await click(wrapper, 'Set system password')
+      await flushPromises()
+      expect(wrapper.text()).toContain(
+        "The system password wasn't set, so the account keeps the password it had. The device's log says:",
+      )
+      expect(wrapper.text()).toContain('refused: a made-up reason')
+      expect(wrapper.text()).not.toContain('System password set.')
+    })
+
+    it('says what to do when the job never reports, and stops asking after two minutes', async () => {
+      let polls = 0
+      admin({ 'GET /api/v1/jobs/sp1': () => (polls++, job('running')) })
+      const { wrapper } = await mountApp('/device#system-password')
+      vi.useFakeTimers()
+      await enter(wrapper, NEW, NEW)
+      await click(wrapper, 'Set system password')
+      await vi.advanceTimersByTimeAsync(121_000)
+      await flushPromises()
+      expect(wrapper.text()).toContain(
+        "The device hasn't reported whether the system password changed. Try the new password in Cockpit. If it " +
+          "doesn't work, the old one still does.",
+      )
+      const seen = polls
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(polls).toBe(seen)
+    })
+
+    it('shows a viewer no section, and asks nothing', async () => {
+      const api = signedIn(VIEWER, { [INFO]: SYSTEM_INFO })
+      const { wrapper } = await mountApp('/device#system-password')
+      expect(headings(wrapper)).not.toContain('System password')
+      expect(wrapper.find('#system-password').exists()).toBe(false)
+      expect(posts(api)).toEqual([])
     })
   })
 

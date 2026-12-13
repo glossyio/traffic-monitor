@@ -155,6 +155,21 @@ describe('setup', () => {
     expect(wrapper.find('.v-alert').text()).toContain('as pi')
   })
 
+  it('says what skipping keeps, and what the same password costs', async () => {
+    unclaimedDevice({ 'GET /api/v1/system/device': { system_user: 'pi' } })
+    const { wrapper } = await mountApp('/setup')
+    await fillClaimForm(wrapper)
+    await click(wrapper, 'Claim this device')
+    await flushPromises()
+    expect(wrapper.text()).toContain(
+      'If the device came with a printed card, the password it has is the one on the card: set a new one if anyone ' +
+        'else has seen the card.',
+    )
+    expect(wrapper.text()).toContain(
+      'One password to remember, but no spare: the system password is how a lost administrator password is reset.',
+    )
+  })
+
   it("leaves the account's name out when the device card can't be read, and still sets the password", async () => {
     const api = unclaimedDevice(systemPasswordJob('job5'))
     const { wrapper } = await mountApp('/setup')

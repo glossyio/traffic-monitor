@@ -332,14 +332,17 @@ function finish() {
         <p class="text-body-1 mb-6">
           The device also has a system account,
           <template v-if="systemUser"><strong>{{ systemUser }}</strong>, </template>for Cockpit (the device's system
-          tools) and SSH. Give it a new password now, or skip this and keep the password it has.
+          tools) and SSH. Give it a new password now, or skip this and keep the password it has. If the device came
+          with a printed card, the password it has is the one on the card: set a new one if anyone else has seen the
+          card.
         </p>
         <v-form ref="systemForm" :disabled="jobRunning" @submit.prevent="setSystemPassword">
           <v-checkbox
             v-model="samePassword"
             label="Use the same password as my account"
-            hide-details
-            class="mb-4 ms-n2"
+            hint="One password to remember, but no spare: the system password is how a lost administrator password is reset."
+            persistent-hint
+            class="mb-4 ms-n2 same-password"
           />
           <v-text-field
             v-model="systemPassword"
@@ -403,5 +406,14 @@ function finish() {
   font-family: ui-monospace, 'SF Mono', 'Cascadia Mono', 'Roboto Mono', Menlo, Consolas, monospace;
   font-size: 1.375rem;
   letter-spacing: 0.15em;
+}
+
+/* The tick box's sentence starts where its label does, not under the box */
+.same-password :deep(.v-input__details) {
+  padding-inline-start: 40px;
+}
+.same-password :deep(.v-messages__message) {
+  line-height: 1.4; /* a sentence of two lines, not a one-line hint */
+  hyphens: manual;
 }
 </style>
