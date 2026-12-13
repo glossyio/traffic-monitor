@@ -6,6 +6,7 @@
 -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { api, messageOf } from '../../api/client'
 import type { components } from '../../api/schema'
 import CheckList from '../../components/CheckList.vue'
@@ -21,6 +22,7 @@ type Report = components['schemas']['Report']
 const POLL_MS = 10_000
 
 const session = useSession()
+const router = useRouter()
 const report = ref<Report | null>(null)
 const loadError = ref('')
 const loading = ref(false)
@@ -78,6 +80,24 @@ async function refresh() {
   refreshing.value = true
   await load()
   refreshing.value = false
+}
+
+// The setup steps, hidden on Home: an administrator can show them again. The device remembers it; Home draws them
+// when it reads the report.
+const showing = ref(false)
+const showError = ref('')
+
+async function showSteps() {
+  showing.value = true
+  showError.value = ''
+  try {
+    await api.PUT('/api/v1/status/steps', { body: { hidden: false } })
+    await router.push('/')
+  } catch (caught) {
+    showError.value = messageOf(caught)
+  } finally {
+    showing.value = false
+  }
 }
 
 // Restarting a unit, after the admin confirms
@@ -157,6 +177,13 @@ onBeforeUnmount(() => clearInterval(tick))
       <div class="d-flex align-center justify-space-between flex-wrap ga-2 mt-1 mb-6">
         <p class="text-body-2 text-secondary">{{ checked }}</p>
         <v-btn variant="text" color="primary" min-height="44" :loading="refreshing" @click="refresh">Refresh</v-btn>
+      </div>
+      <div v-if="session.isAdmin && report.steps_hidden" class="mb-6">
+        <p class="text-body-2 text-secondary">The setup steps are hidden on Home.</p>
+        <v-btn variant="outlined" color="primary" min-height="44" class="mt-2" :loading="showing" @click="showSteps">
+          Show the setup steps on Home
+        </v-btn>
+        <v-alert v-if="showError" type="error" density="compact" class="mt-2">{{ showError }}</v-alert>
       </div>
       <!-- A later check failed: the list below is the last one that came back -->
       <v-alert v-if="loadError" type="error" class="mb-6">{{ loadError }}</v-alert>

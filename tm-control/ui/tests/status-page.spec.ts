@@ -186,6 +186,58 @@ describe('the Status page', () => {
     expect(wrapper.findAll('button').map((b) => b.text().trim())).toEqual(['Refresh'])
   })
 
+  describe('the setup steps, hidden on Home', () => {
+    const HIDDEN = 'The setup steps are hidden on Home.'
+    const SHOW = 'Show the setup steps on Home'
+
+    it('tells an administrator the steps are hidden and offers to show them', async () => {
+      signedIn(ADMIN, { [`GET ${STATUS}`]: report([SERVICES], { steps_hidden: true }) })
+      const { wrapper } = await mountApp('/status')
+      expect(wrapper.text()).toContain(HIDDEN)
+      expect(button(wrapper, SHOW)).toBeTruthy()
+    })
+
+    it('shows an administrator neither while the steps are shown', async () => {
+      signedIn(ADMIN, { [`GET ${STATUS}`]: report([SERVICES], { steps_hidden: false }) })
+      const { wrapper } = await mountApp('/status')
+      expect(wrapper.text()).not.toContain(HIDDEN)
+      expect(wrapper.text()).not.toContain(SHOW)
+    })
+
+    it('shows a viewer neither, hidden or not', async () => {
+      signedIn(VIEWER, { [`GET ${STATUS}`]: report([SERVICES], { steps_hidden: true }) })
+      const { wrapper } = await mountApp('/status')
+      expect(wrapper.text()).not.toContain(HIDDEN)
+      expect(wrapper.text()).not.toContain(SHOW)
+    })
+
+    it('sends hidden false, then goes to the home page', async () => {
+      const api = signedIn(ADMIN, {
+        [`GET ${STATUS}`]: report([SERVICES], { steps_hidden: true }),
+        'PUT /api/v1/status/steps': { hidden: false },
+      })
+      const { wrapper, router } = await mountApp('/status')
+      await click(wrapper, SHOW)
+      await flushPromises()
+      const puts = api.sent.filter((r) => r.method === 'PUT')
+      expect(puts).toEqual([{ method: 'PUT', path: '/api/v1/status/steps', body: { hidden: false } }])
+      await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/'))
+    })
+
+    it("shows the API's message under the button when it refuses, and stays on the page", async () => {
+      signedIn(ADMIN, {
+        [`GET ${STATUS}`]: report([SERVICES], { steps_hidden: true }),
+        'PUT /api/v1/status/steps': apiError(409, 'no_place', 'This device has no place in use yet.'),
+      })
+      const { wrapper, router } = await mountApp('/status')
+      await click(wrapper, SHOW)
+      await flushPromises()
+      expect(wrapper.text()).toContain('This device has no place in use yet.')
+      expect(button(wrapper, SHOW)).toBeTruthy()
+      expect(router.currentRoute.value.path).toBe('/status')
+    })
+  })
+
   it("follows the hotspot check's Set a password link to the Network page's open Hotspot panel", async () => {
     const group: Group = {
       id: 'network',
