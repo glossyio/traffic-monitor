@@ -24,7 +24,7 @@ from tm_control.core.claim_cli import _write_code_file
 from tm_control.core.manifest import Manifest
 from tm_control.seal import SealError
 from tm_control.seal.facts import TM_CONTROL
-from tm_control.seal.stores import FRIGATE_COPY, NODE_RED_COPY, REMOVE, Layout, matches, stores
+from tm_control.seal.stores import FRIGATE_COPY, NM_STATE, NODE_RED_COPY, REMOVE, Layout, matches, stores
 
 WIPE_RESETS = frozenset({"setup_code", "node_red_settings", "frigate_settings", "wifi_networks", "logs", "first_boot"})
 USER_DATA = "#cloud-config\nhostname: {hostname}\nmanage_etc_hosts: true\nusers: []\nssh_pwauth: false\n"
@@ -309,6 +309,26 @@ def clear_logs(layout: Layout, run) -> None:
             _cut(entry.path)
 
 
+NMCLI_NOT_ACTIVE = 10  # nmcli: the connection isn't active
+
+
+def hotspot_down(profile: str, run) -> bool:
+    """Take the hotspot down, so its dnsmasq exits with the leases it holds in memory and can't write them back. A
+    hotspot that isn't up is already down. False when it didn't go down: the caller says so and goes on."""
+    try:
+        result = run(["nmcli", "connection", "down", "id", profile], timeout=NMCLI_SECONDS)
+    except OSError:
+        return False
+    return not result.timed_out and result.returncode in (0, NMCLI_NOT_ACTIVE)
+
+
+def clear_leases(layout: Layout) -> None:
+    """Empty NetworkManager's leases and networks seen once more: it runs through the seal and writes them again."""
+    for entry in stores(layout):
+        if entry.key == "network.state":
+            empty(entry.path, only=NM_STATE)
+
+
 # The whole list
 
 
@@ -350,7 +370,9 @@ def leftovers(layout: Layout) -> list[str]:
     found = []
     for entry in stores(layout):
         path = entry.path
-        if entry.mark == REMOVE:
+        if entry.key == "network.state":
+            left = False  # NetworkManager writes them again while it runs; the last step clears them once more
+        elif entry.mark == REMOVE:
             left = _left_inside(path, entry.keep, entry.only) if entry.contents else os.path.lexists(path)
         elif entry.reset == "setup_code":
             info = path.lstat() if os.path.lexists(path) else None

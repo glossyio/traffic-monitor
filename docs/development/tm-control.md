@@ -663,7 +663,7 @@ Audit rows are `update.check`, `update.start`, and, once when a request first se
 7. Make a new system password (`seal/accounts.py`), kept in memory only.
 8. Print the card once, as one line of JSON on standard output.
 9. Wait 15 minutes for the answer `printed` on standard input. Any other answer, or none, ends `STOPPED`, with every login and SSH as they were: nothing about who can log in changes before the answer.
-10. Set the system password (through `chpasswd` on standard input), remove the bench login and every SSH key file, check that no key file is left, turn SSH off, clear the logs again, and power down. A failure here leaves the unit up.
+10. Set the system password (through `chpasswd` on standard input), remove the bench login and every SSH key file, check that no key file is left, turn SSH off, clear the logs again, take the hotspot down (so its dnsmasq can't write back the leases it holds in memory) and clear NetworkManager's leases again, and power down. A hotspot that won't go down is said in a progress line and doesn't stop the power-down. A failure here leaves the unit up.
 
 **The unit and its streams.** Started from a session, the command checks that it is root and was given the unit's name, then starts itself again with `systemd-run --unit tm-seal --collect --quiet --wait --pipe ... --in-unit`, so it outlives the session that removing the bench login ends. The card goes to standard output and nowhere else; progress lines, fixed text that starts `seal: `, go to standard error and the journal; the answer comes on standard input. An error that isn't the seal's own is named by its class, never its text, so no value from the card reaches a line a person reads later.
 

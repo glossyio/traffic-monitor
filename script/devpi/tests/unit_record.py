@@ -22,11 +22,12 @@ from tm_control.core.manifest import Manifest  # noqa: E402
 from tm_control.core.secrets import ENTERED_SECRETS, THINGSBOARD_ACCESS_TOKEN  # noqa: E402
 from tm_control.core.settings import Settings  # noqa: E402
 from tm_control.seal.refuse import REGULAR_UIDS  # noqa: E402
-from tm_control.seal.stores import HISTORY, Layout, stores  # noqa: E402
+from tm_control.seal.stores import HISTORY, NM_STATE, Layout, matches, stores  # noqa: E402
 
 MANIFEST = "/etc/traffic-monitor/manifest.json"
 IMAGES = "/var/lib/containers"
 TOKEN_LINE = "TM_THINGSBOARD_ACCESS_TOKEN="
+NM_FOLDER = "/var/lib/NetworkManager"  # its leases name the phones that joined the hotspot: recorded by path only
 # What Node-RED, Frigate, and the control app write again at each start, which a fresh unit and a sealed one both
 # have but with other bytes, or which only one of them has. Patterns over the record's paths, with the layout's
 # folders as {codedir}, {state_dir}, and so on. Each is named here only after a run on a unit showed it.
@@ -174,7 +175,7 @@ def take(host, layout: Layout) -> dict:
         "skip": [IMAGES],
         "paths_only": [str(frigate_storage), str(layout.state_dir / "pictures"), str(layout.state_dir / "handover"),
                        "/var/log", "/run", str(layout.secrets_dir), str(layout.setup_code_file),
-                       "/etc/NetworkManager/system-connections", "/etc/shadow"],
+                       "/etc/NetworkManager/system-connections", "/etc/shadow", NM_FOLDER],
         "env_file": str(layout.codedir / "node-red-tm" / "node-red-tm.env"),
         "token_line": TOKEN_LINE,
         "secrets": list(ENTERED_SECRETS),
@@ -204,7 +205,8 @@ def _rules(layout: dict):
         return (path in (f"{layout['secrets_dir']}/{THINGSBOARD_ACCESS_TOKEN}", layout["setup_code_file"],
                          f"{boot}/user-data", f"{boot}/network-config", "/etc/cloud/cloud-init.disabled")
                 or any(path.startswith(prefix) for prefix in ("/var/lib/cloud/", "/var/log/", "/run/"))
-                or any(fnmatch.fnmatchcase(path, pattern) for pattern in restart))
+                or any(fnmatch.fnmatchcase(path, pattern) for pattern in restart)
+                or (path.rpartition("/")[0] == NM_FOLDER and matches(path.rpartition("/")[2], NM_STATE)))
 
     databases = {f"{state}/state.sqlite", f"{code}/node-red-tm/db/tmdb.sqlite", f"{code}/frigate/config/frigate.db"}
 

@@ -18,6 +18,9 @@ FRIGATE_COPY, NODE_RED_COPY = "frigate-config.yml", "node-red-config.yml"
 NODE_RED_DATA_KEEP = ("flows.json", "flows_cred.json", "README.md", "settings.js", "package.json",
                       "package-lock.json", "upload-lists.json", "node_modules")
 BACKUPS = ("*~", "*.bak")  # Ansible's backup: true names, and the control app's RoundTripFile backups
+# What goes from NetworkManager's own folder: the leases (the phones that joined the hotspot, and the networks the unit
+# joined) and the networks seen. Its secret key, state, and own settings stay.
+NM_STATE = ("*.lease", "*.leases", "seen-bssids", "timestamps")
 HISTORY = (".bash_history", ".python_history", ".lesshst", ".viminfo", ".wget-hsts", ".sudo_as_admin_successful")
 
 
@@ -140,6 +143,8 @@ def stores(layout: Layout) -> tuple[Store, ...]:
               contents=True),
         Store("network.wifi", root / "etc/NetworkManager/system-connections", RESET, "saved Wi-Fi networks; the "
               "hotspot's stays", reset="wifi_networks"),
+        Store("network.state", root / "var/lib/NetworkManager", REMOVE, "leases: the phones that joined the "
+              "hotspot, and the networks the unit joined", contents=True, only=NM_STATE),
         *_numbered("network.settings", (root / "etc/NetworkManager/conf.d",
                                         root / "etc/NetworkManager/dnsmasq-shared.d"),
                    KEEP, "the installer's network settings", contents=True),

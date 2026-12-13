@@ -89,6 +89,9 @@ class World:
         monkeypatch.setattr(wipe, "carry_out", self.step("carry_out", self.carry_out))
         monkeypatch.setattr(wipe, "leftovers", self.step("leftovers", lambda layout: self.left))
         monkeypatch.setattr(wipe, "clear_logs", self.step("clear_logs", lambda layout, run: None))
+        monkeypatch.setattr(wipe, "clear_leases", self.step("clear_leases", lambda layout: None))
+        self.hotspot_went_down = True
+        monkeypatch.setattr(wipe, "hotspot_down", self.step("hotspot_down", self.hotspot_down))
         monkeypatch.setattr(check, "after_start", self.step("check", self.after_start))
         monkeypatch.setattr(accounts, "new_password", lambda: PASSWORD_MARK)
         monkeypatch.setattr(accounts, "remove_login", self.step("remove_login", lambda name, layout, run: None))
@@ -156,6 +159,10 @@ class World:
             os.close(self.write_end)
             self.write_end = None
 
+    def hotspot_down(self, profile, run):
+        self.hotspot_profile = profile
+        return self.hotspot_went_down
+
     def manifest_value(self, key):
         return getattr(load_manifest(self.settings.manifest_path), key)
 
@@ -185,7 +192,8 @@ def world(tmp_path, settings, monkeypatch):
 
 
 FULL = ["lock", "refusals", "stop", "carry_out", "leftovers", "start", "wait", "check", "card", "chpasswd",
-        "remove_login", "remove_keys", "key_files", "ssh_off", "clear_logs", "poweroff"]
+        "remove_login", "remove_keys", "key_files", "ssh_off", "clear_logs", "hotspot_down", "clear_leases",
+        "poweroff"]
 LOGINS = {"chpasswd", "remove_login", "remove_keys", "ssh_off"}
 
 
@@ -460,8 +468,23 @@ def test_nothing_about_logins_changes_before_the_answer(world, monkeypatch, how)
 
 def test_the_last_step_sets_the_password_then_removes_the_login_the_keys_and_ssh(world):
     assert world.seal() == DONE
-    assert world.events[world.events.index("card"):] == ["card", "chpasswd", "remove_login", "remove_keys",
-                                                         "key_files", "ssh_off", "clear_logs", "poweroff"]
+    assert world.events[world.events.index("card"):] == FULL[FULL.index("card"):]
+    assert FULL[FULL.index("card"):] == ["card", "chpasswd", "remove_login", "remove_keys", "key_files", "ssh_off",
+                                         "clear_logs", "hotspot_down", "clear_leases", "poweroff"]
+
+
+def test_the_leases_are_cleared_again_in_the_last_step(world):
+    assert world.seal() == DONE
+    assert world.events.index("clear_leases") > world.events.index("ssh_off")
+    assert world.events[-3:] == ["hotspot_down", "clear_leases", "poweroff"]
+    assert world.hotspot_profile == world.manifest_value("network").hotspot_profile
+
+
+def test_a_hotspot_that_wont_go_down_is_said_and_the_unit_still_powers_down(world, capsys):
+    world.hotspot_went_down = False
+    assert world.seal() == DONE
+    assert world.events[-2:] == ["clear_leases", "poweroff"]
+    assert "hotspot didn't go down" in capsys.readouterr().err
 
 
 def test_a_key_file_left_at_the_last_step_keeps_the_unit_up(world, capsys):

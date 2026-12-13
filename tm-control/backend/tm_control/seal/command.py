@@ -53,6 +53,7 @@ LOCK_HELD = "An install or update is running on this unit."
 LOCK_UNREAD = "The seal couldn't open the run lock."
 NO_MANIFEST = "The seal couldn't read the control app's manifest."
 NO_UNIT = "systemd-run couldn't start the seal as a unit."
+HOTSPOT_UP = "The hotspot didn't go down, so the phones that joined it may still be in its leases."
 APPS_WOULDNT_STOP = "The apps didn't stop, so they were started again and nothing was removed."
 ASK = ("The card is the line on standard output. When it is on paper, answer printed. Any other answer, or none in "
        "15 minutes, stops the seal before its last step. The system password on the card takes effect in the last "
@@ -358,8 +359,11 @@ def _in_unit(settings: Settings, name: str, bench_login: str | None, used_unit: 
             raise SealError(f"An SSH key file is still there: {', '.join(str(path) for path in left)}.")
         say("Turning SSH off.")
         accounts.ssh_off(run)
-        say("Clearing the logs and powering down.")
+        say("Clearing the logs, taking the hotspot down, clearing its leases, and powering down.")
         wipe.clear_logs(layout, run)
+        if not wipe.hotspot_down(manifest.network.hotspot_profile, run):
+            say(HOTSPOT_UP)
+        wipe.clear_leases(layout)
         if not _systemctl("poweroff", (), POWEROFF_SECONDS):
             raise SealError("systemd didn't take the request to power down.")
     except Exception as error:  # noqa: BLE001 - a unit that stays up is the sign

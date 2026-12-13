@@ -90,7 +90,7 @@ sudo tm-control seal --name <the device's name>
 
 The seal is for a device you tested yourself. A device that comes back from someone else was in their hands with full access: the seal removes their data, but it can't vouch for the software. Write a new card and install again before it goes to the next person.
 
-**What it removes:** the control app's accounts, places, sharing choices, pictures, and history; Node-RED's database and its own files; Frigate's recordings, clips, snapshots, and database; update logs and restore points; saved Wi-Fi networks, except the hotspot; the system's logs; the installer's traces and the system account's SSH keys; and the first-boot settings the card was written with.
+**What it removes:** the control app's accounts, places, sharing choices, pictures, and history; Node-RED's database and its own files; Frigate's recordings, clips, snapshots, and database; update logs and restore points; saved Wi-Fi networks, except the hotspot, and the record of the phones that joined the hotspot; the system's logs; the installer's traces and the system account's SSH keys; and the first-boot settings the card was written with.
 
 **What it puts back:** Frigate's and Node-RED's settings files, from the copies the installer keeps of them. A device installed before version 0.8.0 has no copies: run the installer once with `-f` first. It also makes a new setup code and, at the end, a new system password.
 
@@ -105,7 +105,7 @@ The seal is for a device you tested yourself. A device that comes back from some
 * another login account it wasn't told about
 * a device joined to a Wi-Fi network, or a card written with one
 
-**How it ends:** it prints the device's card once, as one line of JSON, and waits 15 minutes for you to type the word `printed`. Then it sets the system password printed on the card, removes the account given with `--bench-login` (the one you tested with) and every SSH key, turns SSH off, and powers the device down. The new system password takes effect only in that last step. With any other answer, or none, it stops before the last step with no login changed, and you can run it again; it then makes a new setup code and a new system password.
+**How it ends:** it prints the device's card once, as one line of JSON, and waits 15 minutes for you to type the word `printed`. Then it sets the system password printed on the card, removes the account given with `--bench-login` (the one you tested with) and every SSH key, turns SSH off, takes the hotspot down, and powers the device down. The new system password takes effect only in that last step. With any other answer, or none, it stops before the last step with no login changed, and you can run it again; it then makes a new setup code and a new system password.
 
 ## Where things are
 

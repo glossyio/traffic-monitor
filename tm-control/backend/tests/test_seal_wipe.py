@@ -34,6 +34,8 @@ from tm_control.seal.wipe import (
     empty,
     forget_wifi,
     leftovers,
+    clear_leases,
+    hotspot_down,
     links_in_place,
     new_setup_code,
     remove,
@@ -559,3 +561,42 @@ def test_a_link_in_place_of_roots_ssh_folder_is_found(unit):
     remove(ssh)
     ssh.symlink_to(unit.outside)
     assert ssh in links_in_place(unit.layout)
+
+
+NM_NAMES = ("dnsmasq-wlan0.leases", "internal-16f3b164-e0c6-367e-915e-2f15e99c168f-eth0.lease", "seen-bssids",
+            "timestamps", "secret_key", "NetworkManager.state", "NetworkManager-intern.conf")
+
+
+def test_the_leases_go_and_networkmanagers_own_key_stays(unit):
+    folder = unit.layout.root / "var/lib/NetworkManager"
+    for name in NM_NAMES:
+        unit._file(folder / name, f"what {name} holds")
+    unit.carry_out()
+    assert names(folder) == ["NetworkManager-intern.conf", "NetworkManager.state", "secret_key"]
+
+
+def test_a_lease_written_again_after_the_removing_is_no_leftover(unit):
+    """NetworkManager runs through the seal and writes its files again; the last step clears them once more."""
+    unit.carry_out()
+    unit._file(unit.layout.root / "var/lib/NetworkManager/timestamps", "written again")
+    assert leftovers(unit.layout) == []
+
+
+def test_clearing_the_leases_again_takes_only_the_leases(unit):
+    folder = unit.layout.root / "var/lib/NetworkManager"
+    for name in NM_NAMES:
+        unit._file(folder / name, f"what {name} holds")
+    clear_leases(unit.layout)
+    assert names(folder) == ["NetworkManager-intern.conf", "NetworkManager.state", "secret_key"]
+
+
+@pytest.mark.parametrize("status, down", [(0, True), (10, True), (1, False)])
+def test_the_hotspot_goes_down_by_its_profile_name(status, down):
+    calls = []
+
+    def run(argv, **options):
+        calls.append(list(argv))
+        return CommandResult(status, "", "", False)
+
+    assert hotspot_down("tm-hotspot", run) is down  # 10: not active, so already down
+    assert calls == [["nmcli", "connection", "down", "id", "tm-hotspot"]]

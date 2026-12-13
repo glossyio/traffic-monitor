@@ -86,6 +86,9 @@ ALLOWED = {
     "a log changed": lambda r: r["files"].update({"/var/log/syslog": entry(sha256=None, mode="0640")}),
     "a new log": lambda r: r["files"].update({"/var/log/journal/x/system.journal": entry(sha256=None)}),
     "a file in memory": lambda r: r["files"].pop("/run/traffic-monitor/network-scan.json"),
+    "a lease written again": lambda r: r["files"].update({"/var/lib/NetworkManager/dnsmasq-wlan0.leases":
+                                                          entry(sha256=None)}),
+    "the networks' timestamps": lambda r: r["files"].update({"/var/lib/NetworkManager/timestamps": entry(sha256=None)}),
 }
 
 
@@ -224,7 +227,7 @@ def test_take_records_private_places_by_path_only(tmp_path):
     unit_record.take(host, units)
     private = {str(units.codedir / "frigate/storage"), str(units.state_dir / "pictures"),
                str(units.state_dir / "handover"), "/var/log", str(units.secrets_dir), str(units.setup_code_file),
-               "/etc/NetworkManager/system-connections", "/etc/shadow"}
+               "/etc/NetworkManager/system-connections", "/etc/shadow", "/var/lib/NetworkManager"}
     assert private <= set(host.plan["paths_only"])
 
 
@@ -254,3 +257,12 @@ def test_a_unit_on_a_wifi_network_is_named_before_the_unit_is_used(answer, in_th
     found = unit_record.wifi_in_the_way(answer, "tm-hotspot")
     assert bool(found) is in_the_way
     assert all("home-network" not in sentence for sentence in found)
+
+
+def test_networkmanagers_own_files_must_stay_as_they_were():
+    record = fresh()
+    record["files"]["/var/lib/NetworkManager/secret_key"] = entry(sha256=None, mode="0600")
+    sealed = copy.deepcopy(record)
+    sealed["files"].pop("/var/lib/NetworkManager/secret_key")
+    assert unit_record.differences(record, sealed) == [
+        "/var/lib/NetworkManager/secret_key was on the fresh unit but is gone from the sealed one."]
