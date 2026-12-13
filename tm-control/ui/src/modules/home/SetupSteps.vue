@@ -23,7 +23,7 @@ const mark = (row: StepRow) => MARKS[row.status === 'missing' ? 'unknown' : row.
 
 <template>
   <section class="mt-10" data-setup-steps>
-    <div class="d-flex flex-wrap align-baseline ga-x-4">
+    <div class="d-flex flex-wrap align-baseline justify-space-between gc-4">
       <h2 class="text-h6">Set up this place</h2>
       <span class="text-body-2 text-secondary">{{ done.done }} of {{ done.of }} done</span>
     </div>
