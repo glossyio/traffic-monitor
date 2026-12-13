@@ -114,3 +114,12 @@ def test_speaks_for_nothing_inside_a_kept_folder_without_its_contents(layout):
 def test_speaks_for_nothing_inside_a_folder_emptied_only_of_some_names(layout):
     """Node-RED's folder loses only its backups, so a new file or folder there needs its own entry."""
     assert speaks_for(layout.codedir / "node-red-tm/a-new-folder", stores(layout)) is None
+
+
+def test_the_authorized_keys_wait_for_the_last_step(layout):
+    """The system account's and root's authorized_keys are reset in the last step, after the answer; known_hosts goes
+    with the rest."""
+    by_path = {entry.path: entry for entry in stores(layout)}
+    for path in (layout.system_home / ".ssh/authorized_keys", layout.root / "root/.ssh/authorized_keys"):
+        assert (by_path[path].mark, by_path[path].reset) == (RESET, "keys"), path
+    assert by_path[layout.system_home / ".ssh/known_hosts"].mark == REMOVE

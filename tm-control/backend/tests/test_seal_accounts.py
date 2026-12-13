@@ -12,6 +12,7 @@ from tm_control.seal.accounts import (
     empty_passwords,
     key_files,
     new_password,
+    remove_keys,
     remove_login,
     set_password,
     ssh_off,
@@ -127,6 +128,36 @@ def test_key_files_finds_roots_and_each_homes_and_nothing_that_isnt_there(layout
     (layout.root / "home/tmdev/.ssh/known_hosts").write_text("made-up\n")
     found = key_files(layout, [layout.root / "home/pi", layout.root / "home/tmdev", layout.root / "home/nobody"])
     assert found == [layout.root / "root/.ssh/authorized_keys", layout.root / "home/pi/.ssh/authorized_keys2"]
+
+
+def test_removing_keys_takes_every_key_file_and_no_target(layout, tmp_path):
+    target = tmp_path / "outside/keys"
+    target.parent.mkdir()
+    target.write_text("ssh-ed25519 made-up\n")
+    for home in ("root", "home/pi", "home/tmdev"):
+        (layout.root / home / ".ssh").mkdir(parents=True)
+    (layout.root / "root/.ssh/authorized_keys").write_text("ssh-ed25519 made-up\n")
+    (layout.root / "home/pi/.ssh/authorized_keys").write_text("ssh-ed25519 made-up\n")
+    (layout.root / "home/pi/.ssh/authorized_keys2").write_text("ssh-ed25519 made-up\n")
+    (layout.root / "home/tmdev/.ssh/authorized_keys").symlink_to(target)
+    (layout.root / "home/tmdev/.ssh/known_hosts").write_text("made-up\n")
+    homes = [layout.root / "home/pi", layout.root / "home/tmdev", layout.root / "home/nobody"]
+    assert remove_keys(layout, homes) == 4
+    assert key_files(layout, homes) == []
+    assert target.read_text() == "ssh-ed25519 made-up\n"
+    assert (layout.root / "home/tmdev/.ssh/known_hosts").exists()
+    assert remove_keys(layout, homes) == 0
+
+
+def test_removing_keys_never_goes_through_a_linked_ssh_folder(layout, tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "authorized_keys").write_text("ssh-ed25519 made-up\n")
+    (layout.root / "home/pi").mkdir(parents=True)
+    (layout.root / "home/pi/.ssh").symlink_to(outside)
+    with pytest.raises(SealError):
+        remove_keys(layout, [layout.root / "home/pi"])
+    assert (outside / "authorized_keys").exists()
 
 
 # The bench login

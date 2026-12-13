@@ -3,7 +3,6 @@ fresh install is. Each failure is a fixed sentence that names no value, and a qu
 never a pass."""
 
 import os
-import pwd
 import stat
 from pathlib import Path
 
@@ -38,9 +37,8 @@ NETWORK_CONFIG_LEFT = "The boot partition still has a network-config."
 SHADOW_UNREAD = "The seal couldn't read the accounts' passwords."
 
 
-def after_start(layout: Layout, manifest: Manifest, settings: Settings, *, token_was_set: bool,
-                bench_login: str | None, run, accounts_list=pwd.getpwall) -> list[str]:
-    """What isn't right; [] is a pass."""
+def after_start(layout: Layout, manifest: Manifest, settings: Settings, *, token_was_set: bool, run) -> list[str]:
+    """What isn't right; [] is a pass. The SSH keys stay until the last step, which checks that none is left."""
     found = []
     state = facts.read_state_facts(run)
     if state is None:
@@ -84,7 +82,7 @@ def after_start(layout: Layout, manifest: Manifest, settings: Settings, *, token
         found.append(USER_DATA_LEFT)
     if os.path.lexists(layout.boot_dir / "network-config"):
         found.append(NETWORK_CONFIG_LEFT)
-    found += _accounts(layout, manifest, bench_login, accounts_list())
+    found += _accounts(layout, manifest)
     return found
 
 
@@ -111,7 +109,7 @@ def _network(manifest: Manifest) -> list[str]:
     return found
 
 
-def _accounts(layout: Layout, manifest: Manifest, bench_login: str | None, entries) -> list[str]:
+def _accounts(layout: Layout, manifest: Manifest) -> list[str]:
     found = []
     try:
         fd = os.open(layout.root / "etc" / "shadow", os.O_RDONLY | os.O_NOFOLLOW)
@@ -127,10 +125,4 @@ def _accounts(layout: Layout, manifest: Manifest, bench_login: str | None, entri
         if empty:
             found.append(f"An account has an empty password, which lets some logins in without one: "
                          f"{', '.join(empty)}.")
-    homes = [layout.root / Path(entry.pw_dir).relative_to("/") for entry in entries
-             if entry.pw_name != bench_login and Path(entry.pw_dir).is_absolute()]
-    left = accounts.key_files(layout, homes)
-    if left:
-        found.append(f"An SSH key file is left for an account other than the bench login: "
-                     f"{', '.join(str(path) for path in left)}.")
     return found

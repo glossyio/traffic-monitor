@@ -2,7 +2,6 @@
 
 import dataclasses
 import json
-import pwd
 from pathlib import Path
 
 import pytest
@@ -28,10 +27,6 @@ UNCLAIMED = StateFacts(claimed=False, users=0, places=0, located_places=0, shari
                        setup_code_stored=True)
 
 
-def account(name, uid, home):
-    return pwd.struct_passwd((name, "x", uid, uid, "", home, "/bin/bash"))
-
-
 class Sealed:
     """A unit as the seal leaves it before the card: every check passes."""
 
@@ -50,9 +45,6 @@ class Sealed:
         self._file(root / "etc/shadow", SHADOW, 0o640)
         self._file(root / "home/tmdev/.ssh/authorized_keys", KEY_LINE + "\n")
         (root / "home/pi").mkdir(parents=True)
-        self.accounts = [account("root", 0, "/root"), account("pi", 1000, "/home/pi"),
-                         account("tmdev", 1001, "/home/tmdev"), account("tmadmin", 999, "/var/lib/tmadmin"),
-                         account("nobody", 65534, "/nonexistent")]
         self.state = UNCLAIMED
         self.span = {"event_count": 0, "first_event": None, "last_event": None}
         self.saved = []
@@ -76,7 +68,7 @@ class Sealed:
 
     def asked(self, **changes):
         return {"layout": self.layout, "manifest": self.manifest, "settings": self.settings, "token_was_set": True,
-                "bench_login": "tmdev", "run": self.run, "accounts_list": lambda: self.accounts, **changes}
+                "run": self.run, **changes}
 
 
 @pytest.fixture
@@ -129,16 +121,13 @@ def fault(sealed, name):
         (root / "etc/shadow").write_text(SHADOW.replace("tmdev:!:", f"tmdev:{HASH}:"))
     elif name == "an empty password":
         (root / "etc/shadow").write_text(SHADOW.replace("tmadmin:!*:", "tmadmin::"))
-    elif name == "a key file":
-        (root / "home/pi/.ssh").mkdir()
-        (root / "home/pi/.ssh/authorized_keys").write_text(KEY_LINE + "\n")
     else:
         raise AssertionError(name)
 
 
 FAULTS = ["claimed", "no code stored", "no code file", "an account", "a place", "an event", "a network", "no hotspot",
           "token gone", "a key set", "upload on", "a grant", "detection on", "user-data", "network-config",
-          "a second password", "an empty password", "a key file"]
+          "a second password", "an empty password"]
 
 
 @pytest.mark.parametrize("name", FAULTS)
@@ -160,7 +149,7 @@ def test_the_faults_say_different_things(sealed, tmp_path, monkeypatch):
 
 def test_every_fault_comes_back_at_once(sealed):
     fault(sealed, "an event")
-    fault(sealed, "a key file")
+    fault(sealed, "a second password")
     fault(sealed, "detection on")
     assert len(after_start(**sealed.asked())) == 3
 
@@ -188,6 +177,9 @@ def test_a_question_nothing_answers_is_a_failure(sealed, silence):
     assert sentence
 
 
-def test_the_bench_logins_key_counts_only_for_the_bench_login(sealed):
-    sentences = after_start(**sealed.asked(bench_login=None))
-    assert len(sentences) == 1 and "authorized_keys" in sentences[0]
+def test_key_files_are_left_to_the_last_step(sealed):
+    """The keys go after the answer, so the check passes over every authorized_keys file."""
+    root = sealed.layout.root
+    (root / "home/pi/.ssh").mkdir()
+    (root / "home/pi/.ssh/authorized_keys").write_text(KEY_LINE + "\n")
+    assert after_start(**sealed.asked()) == []

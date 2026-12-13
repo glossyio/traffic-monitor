@@ -1,13 +1,16 @@
 """`tm-control seal --name NAME [--bench-login NAME] [--used-unit]`: return a tested unit to its as-installed state,
-check it, print its card once, and after the answer that the card is on paper, remove the bench login, turn SSH off,
-and power the unit down.
+check it, print its card once, and after the answer that the card is on paper, set the system password, remove the
+bench login and the SSH keys, turn SSH off, and power the unit down.
 
 Started from a session, it checks that it is root and was given this unit's name, then starts itself again as the
 transient unit tm-seal (systemd-run --wait --pipe), which outlives the session: the card goes to standard output and
 nowhere else, progress to standard error and the journal, and the answer comes on standard input.
 
+Nothing about who can log in changes before the answer: the new system password is on the card, and the last step
+sets it, then removes the bench login, the SSH keys, and SSH.
+
 Exit statuses: DONE 0, the last step ran; REFUSED 1, refused and nothing changed; NOT_ROOT 2; STOPPED 3, stopped at
-the answer (the bench login and SSH are as they were, so it can run again); FAILED 4, failed after the removing began.
+the answer (every login and SSH are as they were, so it can run again); FAILED 4, failed after the removing began.
 """
 
 import fcntl
@@ -50,9 +53,10 @@ NO_MANIFEST = "The seal couldn't read the control app's manifest."
 NO_UNIT = "systemd-run couldn't start the seal as a unit."
 APPS_WOULDNT_STOP = "The apps didn't stop, so they were started again and nothing was removed."
 ASK = ("The card is the line on standard output. When it is on paper, answer printed. Any other answer, or none in "
-       "15 minutes, stops the seal before its last step.")
-STOPPED_LINE = ("Stopped before its last step: the bench login and SSH are as they were. Run the seal again to "
-                "finish; it makes a new setup code and a new system password.")
+       "15 minutes, stops the seal before its last step. The system password on the card takes effect in the last "
+       "step.")
+STOPPED_LINE = ("Stopped before its last step: every login and SSH are as they were. Run the seal again to finish; it "
+                "makes a new setup code and a new system password.")
 
 # What reaches outside the process; tests replace each one.
 run = run_command
@@ -284,8 +288,7 @@ def _in_unit(settings: Settings, name: str, bench_login: str | None, used_unit: 
 
     say("Checking its own work.")
     try:
-        faults = check.after_start(layout, manifest, settings, token_was_set=token_was_set, bench_login=bench_login,
-                                   run=run)
+        faults = check.after_start(layout, manifest, settings, token_was_set=token_was_set, run=run)
     except Exception as error:  # noqa: BLE001
         _failed(error)
         return FAILED
@@ -295,9 +298,8 @@ def _in_unit(settings: Settings, name: str, bench_login: str | None, used_unit: 
         return FAILED
 
     try:
-        say("Setting the system password.")
+        say("Making a new system password.")
         password = accounts.new_password()
-        accounts.set_password(manifest.installing_user, password, run)
         line = card_line(card_module.read_card(settings, claimed=False), system_user=manifest.installing_user,
                          system_password=password, device_id=manifest.device_id, tm_version=manifest.tm_version,
                          token_set=token_was_set)
@@ -309,18 +311,26 @@ def _in_unit(settings: Settings, name: str, bench_login: str | None, used_unit: 
         sys.stdout.flush()
     except (OSError, ValueError):
         pass  # the session has gone, so no answer will come either
-    del password, line
+    del line
     say(ASK)
     if not wait_for_answer(INPUT_FD, ANSWER_SECONDS):
+        del password
         say(STOPPED_LINE)
         return STOPPED
 
     try:
+        say("Setting the system password.")
+        try:
+            accounts.set_password(manifest.installing_user, password, run)
+        finally:
+            del password
         if bench_login:
             say("Removing the bench login.")
             accounts.remove_login(bench_login, layout, run)
         homes = [layout.root / Path(entry.pw_dir).relative_to("/") for entry in accounts_list()
                  if Path(entry.pw_dir).is_absolute()]
+        say("Removing the SSH keys.")
+        accounts.remove_keys(layout, homes)
         left = accounts.key_files(layout, homes)
         if left:
             raise SealError(f"An SSH key file is still there: {', '.join(str(path) for path in left)}.")

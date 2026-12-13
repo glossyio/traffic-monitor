@@ -541,3 +541,21 @@ def test_settings_that_are_a_link_are_not_read_through_and_the_link_is_replaced(
     assert not unit.nodered.is_symlink()
     assert unit.nodered.read_text() == NODE_RED_COPY_TEXT
     assert target.read_text() == NODE_RED_USED.format(enabled="true")
+
+
+def test_the_authorized_keys_stay_until_the_last_step(unit):
+    keys = [unit.layout.system_home / ".ssh/authorized_keys", unit.layout.root / "root/.ssh/authorized_keys"]
+    for path in keys:
+        unit._file(path, "ssh-ed25519 made-up\n", 0o600)
+    unit.carry_out()
+    assert all(path.exists() for path in keys)
+    assert not (unit.layout.system_home / ".ssh/known_hosts").exists()
+    assert leftovers(unit.layout) == []
+
+
+def test_a_link_in_place_of_roots_ssh_folder_is_found(unit):
+    ssh = unit.layout.root / "root/.ssh"
+    unit.outside.mkdir()
+    remove(ssh)
+    ssh.symlink_to(unit.outside)
+    assert ssh in links_in_place(unit.layout)

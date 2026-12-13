@@ -1,5 +1,5 @@
-"""The system password, the bench login, and SSH: the steps that come after the card (LATER_RESETS), and what the check
-and the last step read about accounts. The password goes to chpasswd on standard input: it is in no argument, file,
+"""The system password, the bench login, the SSH keys, and SSH: the steps of the last step, after the answer
+(LATER_RESETS), and what the check and the last step read about accounts. The password goes to chpasswd on standard input: it is in no argument, file,
 log line, or error."""
 
 import contextlib
@@ -16,7 +16,7 @@ from tm_control.core.auth import SetupCode
 from tm_control.seal import SealError
 from tm_control.seal.stores import Layout
 
-LATER_RESETS = frozenset({"system_password", "bench_login", "ssh"})
+LATER_RESETS = frozenset({"system_password", "bench_login", "keys", "ssh"})
 CHPASSWD = "/usr/sbin/chpasswd"
 ACCOUNT_NAME = re.compile(r"[a-z_][a-z0-9_.-]{0,31}")
 KEY_NAMES = ("authorized_keys", "authorized_keys2")  # the files sshd reads by default
@@ -77,6 +77,19 @@ def key_files(layout: Layout, homes: Iterable[Path]) -> list[Path]:
             if os.path.lexists(path) and path not in found:
                 found.append(path)
     return found
+
+
+def remove_keys(layout: Layout, homes: Iterable[Path]) -> int:
+    """Remove every file key_files finds; how many went. A key file that is a link is unlinked, never followed, and a
+    .ssh folder that is a link is refused before anything goes."""
+    found = key_files(layout, homes)
+    linked = [path.parent for path in found if path.parent.is_symlink()]
+    if linked:
+        raise SealError(f"{linked[0]} is a link where the seal expects a folder.")
+    for path in found:
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(path)
+    return len(found)
 
 
 # The bench login

@@ -90,6 +90,7 @@ class World:
         monkeypatch.setattr(check, "after_start", self.step("check", self.after_start))
         monkeypatch.setattr(accounts, "new_password", lambda: PASSWORD_MARK)
         monkeypatch.setattr(accounts, "remove_login", self.step("remove_login", lambda name, layout, run: None))
+        monkeypatch.setattr(accounts, "remove_keys", self.step("remove_keys", lambda layout, homes: 2))
         monkeypatch.setattr(accounts, "key_files", self.step("key_files", lambda layout, homes: self.keys))
         monkeypatch.setattr(accounts, "ssh_off", self.step("ssh_off", lambda run: None))
         monkeypatch.setattr(card_module, "read_card", self.step("card", self.read_card))
@@ -170,8 +171,9 @@ def world(tmp_path, settings, monkeypatch):
     return World(tmp_path, settings, monkeypatch)
 
 
-FULL = ["lock", "refusals", "stop", "carry_out", "leftovers", "start", "wait", "check", "chpasswd", "card",
-        "remove_login", "key_files", "ssh_off", "clear_logs", "poweroff"]
+FULL = ["lock", "refusals", "stop", "carry_out", "leftovers", "start", "wait", "check", "card", "chpasswd",
+        "remove_login", "remove_keys", "key_files", "ssh_off", "clear_logs", "poweroff"]
+LOGINS = {"chpasswd", "remove_login", "remove_keys", "ssh_off"}
 
 
 # Outside the unit
@@ -276,9 +278,9 @@ def test_the_steps_run_in_the_plans_order(world, capsys):
     assert world.card_claimed is False
 
 
-def test_the_check_is_told_the_token_was_set_and_the_bench_login(world):
+def test_the_check_is_told_the_token_was_set(world):
     world.seal()
-    assert world.check_asked["token_was_set"] is True and world.check_asked["bench_login"] == "tmdev"
+    assert world.check_asked["token_was_set"] is True
     world.token_set = False
     world.token_file.unlink()
     world.seal()
@@ -368,7 +370,7 @@ def test_no_answer_in_fifteen_minutes_stops_before_the_last_step(world, monkeypa
         os.close(read_end)
         os.close(write_end)
     assert not {"remove_login", "ssh_off", "poweroff"} & set(world.events)
-    assert "bench login and SSH are as they were" in capsys.readouterr().err
+    assert "every login and SSH are as they were" in capsys.readouterr().err
 
 
 def test_a_closed_session_is_no_answer_and_nothing_final_happens(world, monkeypatch):
@@ -404,9 +406,25 @@ def test_a_run_after_a_stop_at_the_answer_goes_the_whole_way(world):
 # The last step
 
 
-def test_the_last_step_removes_the_login_then_ssh_then_powers_down(world):
-    world.seal()
-    assert world.events[-5:] == ["remove_login", "key_files", "ssh_off", "clear_logs", "poweroff"]
+@pytest.mark.parametrize("how", ["no", "none", "a read that raises"])
+def test_nothing_about_logins_changes_before_the_answer(world, monkeypatch, how):
+    if how == "a read that raises":
+        read_end, write_end = os.pipe()
+        os.close(write_end)
+        os.close(read_end)
+        monkeypatch.setattr(command, "INPUT_FD", read_end)
+        assert seal(world.settings, name=HOSTNAME, bench_login="tmdev", in_unit=True) == STOPPED
+    else:
+        world.answer = "no\n" if how == "no" else ""
+        assert world.seal() == STOPPED
+    assert not LOGINS & set(world.events)
+    assert not any(word in call for call in world.calls for word in ("userdel", "disable"))
+
+
+def test_the_last_step_sets_the_password_then_removes_the_login_the_keys_and_ssh(world):
+    assert world.seal() == DONE
+    assert world.events[world.events.index("card"):] == ["card", "chpasswd", "remove_login", "remove_keys",
+                                                         "key_files", "ssh_off", "clear_logs", "poweroff"]
 
 
 def test_a_key_file_left_at_the_last_step_keeps_the_unit_up(world, capsys):
@@ -460,10 +478,11 @@ def test_no_progress_line_or_error_holds_a_value_from_the_card(world, capsys, mo
             assert mark not in text
 
 
-def test_a_failed_chpasswd_prints_no_card(world, capsys):
+def test_a_failed_chpasswd_keeps_the_unit_up_and_removes_no_login(world, capsys):
     world.failing = {"chpasswd"}
     assert world.seal() == FAILED
-    assert capsys.readouterr().out == ""
+    assert not {"remove_login", "remove_keys", "ssh_off", "poweroff"} & set(world.events)
+    assert "The unit stays up." in capsys.readouterr().err
 
 
 # The parts

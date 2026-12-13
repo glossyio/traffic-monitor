@@ -82,11 +82,11 @@ def empty(folder: Path, keep: tuple[str, ...] = (), only: tuple[str, ...] = ()) 
 
 
 def links_in_place(layout: Layout) -> list[Path]:
-    """Every link where the seal expects a folder: a folder it empties, or a folder above anything it removes, from
-    just below the layout's root down."""
+    """Every link where the seal expects a folder: a folder it empties, or a folder above anything it removes (the
+    SSH keys of the last step among them), from just below the layout's root down."""
     found = []
     for entry in stores(layout):
-        if entry.mark != REMOVE:
+        if entry.mark != REMOVE and entry.reset != "keys":  # the keys go in the last step, from a folder checked now
             continue
         lowest = entry.path if entry.contents else entry.path.parent
         parts = lowest.relative_to(layout.root).parts
