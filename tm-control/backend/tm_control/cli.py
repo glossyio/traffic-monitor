@@ -36,7 +36,8 @@ def serve():
     else:
         log.info("pictures handover: %d folders removed", folders)
     if not settings.fake:
-        app.state.setup_poster.start()  # a daemon thread, so it ends with the process
+        app.state.config_watch.start()  # a daemon thread; its first run comes at once
+        app.state.setup_poster.start()  # the same, so it ends with the process
         app.state.feed_recovery.start()  # the same; its first reading comes 30 seconds after the start
         app.state.picture_taker.start()  # the same: it drops the takes of another power-on first
     elif os.environ.get("TM_CONTROL_FAKE_PICTURES") == "1":  # screenshots: the takes run, every wait divided by 60
