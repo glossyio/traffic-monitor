@@ -366,6 +366,47 @@ home page loads and every 10 seconds while the update runs, works out "2 hours a
 when it can't read its first answer, and leaves its line alone when a later ask fails, because the device is expected to
 go quiet in the switch.
 
+Under the device card, for an administrator, the setup steps (`SetupSteps.vue`, drawn from `GET /status`'s `steps`):
+
+```text
++------------------------------------------+
+| Set up this place      1 of 6 done       |  h6, then a text-body-2 count
+| Do these with the unit mounted where     |
+| it will count.                           |
+| (v) Clock                                |  mark, name, the check's words
+| (o) Location                             |  and its link, from steps.ts
+|     Add the place where the unit is ...  |
+|     Open the Location page               |
+| (o) Mounting ... Detection ... Zones ... |
+| (o) First count                          |
+|     Wi-Fi (optional)                     |  no mark; never counted
+|     Sharing (optional)                   |
+| Moving the unit? Add the new place and   |
+| deploy there                             |  link to /location
+|                              [ Hide ]    |  outlined, 44 px, right
++------------------------------------------+
+| Apps ...                                 |
+```
+
+- It is a list on the page, not a card: the device card is the page's one card, because the device is the one object,
+  and a second card would give the checklist the same weight as the device's name. The list uses the page's own
+  `h2` and secondary text, as the apps' headings do.
+- The page works out nothing. `steps.ts` looks each step's check up in the report by id, in the report's order, and
+  shapes a row: the mark from the check's status, the check's `detail`, and its link (a counted step's link is the
+  check's `fix` link; an optional step's is "Open the <page> page", from the check's `page`). A step whose check isn't in
+  the report gets the question mark and "Couldn't be checked." The count is the rows that aren't optional and are `ok`.
+  `showSteps` is true for an administrator while the report doesn't say `steps_hidden` and a counted row isn't `ok`.
+  The list never names a place: no description and no coordinate, because the check's words carry none.
+- Polling (`components/visiblePoll.ts`, the composable the Status page uses too): the home page reads `GET /status`
+  every 10 seconds only while the list shows and the page is visible, skips a tick while a read runs, and reads at once
+  when the page becomes visible again. A viewer's page makes no extra request and polls nothing. A read that fails
+  leaves the last report drawn.
+- Hide sends `PUT /status/steps` and takes `hidden` from its answer. A read that was asked before the answer came may
+  still carry the old value, so the page counts each Hide answer and drops an older read's. A refusal ("This device has
+  no place in use yet.") shows under the button. The Status page, for an administrator while the report says
+  `steps_hidden`, shows "The setup steps are hidden on Home." and a button "Show the setup steps on Home" that sends
+  `hidden: false` and goes to `/`.
+
 The page shown when the session can't be loaded (`App.vue`: the control app is stopped, or the device is) is a column
 of its own with the red error and Try again. It asks nginx's `/update-switching` once, with a plain `fetch` (never the
 API client, which would send the question to the control app that isn't there). A 204 means an update is switching, and

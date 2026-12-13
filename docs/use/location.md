@@ -125,7 +125,7 @@ The page waits while Node-RED starts the new deployments, then lists their ids, 
 
 A deploy records none of a sensor's tilt, height, distance, or mount, at a place the unit was at before just as at a new one, because the unit was taken down and put up again. The sensors have none of the four until you record them on the Mounting page (see also [How a sensor is mounted](../configuration/node-red-config.md#how-a-sensor-is-mounted)). The heading is the one you choose in the review, which starts from the place's last one.
 
-A move usually also needs the camera's zones adjusted; see [First-time setup](../setup-guide.md#3-adjust-the-zones).
+A move usually also needs the camera's zones adjusted; see [First-time setup](../setup-guide.md#6-adjust-the-zones).
 
 ## How a place shows on the public map
 

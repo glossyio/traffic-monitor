@@ -8,7 +8,7 @@ description: Fixes for a device that doesn't count or measure speeds, and answer
 
 ??? question "The dashboard shows no counts"
 
-    Follow the checklist in [First-time setup](../setup-guide.md#5-check-the-counts). The usual causes, in order: detection is off in Frigate, the objects don't pass through `zone_capture`, or the camera isn't enabled in `config.yml`.
+    Follow the checklist in [First-time setup](../setup-guide.md#7-check-the-counts). The usual causes, in order: detection is off in Frigate, the objects don't pass through `zone_capture`, or the camera isn't enabled in `config.yml`.
 
 ??? question "Counts, but no speeds"
 
