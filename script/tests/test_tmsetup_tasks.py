@@ -1897,3 +1897,39 @@ def test_flows_json_is_no_longer_in_the_static_copy_loop():
     assert "node-red-tm/data/flows_cred.json" in copy["loop"]
     writers = [task["name"] for task in load_role_yaml(NODE_RED_SETUP) if "flows.json" in str(task)]
     assert writers == ["TMSetup - Node-RED-TM Setup - Write flows.json with the serial nodes of missing radars off"]
+
+
+# Jinja tests that Ansible works out on the computer running Ansible, as that user and without become, so on a run
+# with -H, or by an account that can't read the install folder, they look at the wrong folder (#507).
+CONTROLLER_PATH_TESTS = re.compile(r"\bis\s+(?:not\s+)?(?:exists|file|directory|link|mount|same_file)\b")
+
+
+def _task_lists(tasks):
+    for task in tasks or []:
+        yield task
+        for key in ("block", "rescue", "always"):
+            yield from _task_lists(task.get(key))
+
+
+def test_no_task_tests_a_path_on_the_computer_running_ansible():
+    found = []
+    for path in sorted((ROLE / "tasks").glob("*.yml")) + [ROLE / "handlers/main.yml"]:
+        for task in _task_lists(load_role_yaml(path.relative_to(ROLE))):
+            conditions = task.get("when", [])
+            for condition in conditions if isinstance(conditions, list) else [conditions]:
+                if CONTROLLER_PATH_TESTS.search(str(condition)):
+                    found.append(f"{path.name}: {task.get('name')}")
+    assert found == []
+
+
+def test_the_hailo_driver_clone_is_skipped_when_the_pi_has_it():
+    """The skip reads the folder on the Pi, as root: the code owner's install folder is 0750 (#507)."""
+    tasks = load_role_yaml("tasks/hailo8_setup.yml")
+    names = [task["name"] for task in tasks]
+    (look,) = [task for task in tasks if "ansible.builtin.stat" in task]
+    (clone,) = [task for task in tasks if "ansible.builtin.git" in task]
+    assert names.index(look["name"]) < names.index(clone["name"])
+    assert look["become"] is True
+    assert look["ansible.builtin.stat"] == {"path": "{{ tmsetup_hailo_driver_dir }}"}
+    assert look["register"] == "tmsetup_hailo_driver_dir_register"
+    assert clone["when"] == "not tmsetup_hailo_driver_dir_register.stat.exists"
