@@ -210,3 +210,31 @@ def test_take_records_private_places_by_path_only(tmp_path):
                str(units.state_dir / "handover"), "/var/log", str(units.secrets_dir), str(units.setup_code_file),
                "/etc/NetworkManager/system-connections", "/etc/shadow"}
     assert private <= set(host.plan["paths_only"])
+
+
+# What the seal would refuse, read before the test uses the unit
+
+PASSWD = """root:x:0:0:root:/root:/bin/bash
+nobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin
+tmadmin:x:999:999::/var/lib/tmadmin:/usr/sbin/nologin
+pi:x:1000:1000:,,,:/home/pi:/bin/bash
+tmdev:x:1001:1001::/home/tmdev:/bin/bash
+"""
+
+
+def test_another_account_is_named_before_the_unit_is_used():
+    keep = {"system_user": "pi", "code_owner": "tmadmin", "login": "tmdev"}
+    assert unit_record.accounts_in_the_way(PASSWD, **keep) == []
+    found = unit_record.accounts_in_the_way(PASSWD + "owner:x:1002:1002::/home/owner:/bin/bash\n", **keep)
+    assert len(found) == 1 and "owner" in found[0]
+    # The test's own login is the system account on a unit it installed: the owner's account is then in the way.
+    found = unit_record.accounts_in_the_way(PASSWD, system_user="tmdev", code_owner="tmadmin", login="tmdev")
+    assert len(found) == 1 and "pi" in found[0]
+
+
+@pytest.mark.parametrize("answer, in_the_way", [("", False), ("--\n", False), ("tm-hotspot\n", False),
+                                                 ("home-network\n", True), ("Wired connection 1\n", True)])
+def test_a_unit_on_a_wifi_network_is_named_before_the_unit_is_used(answer, in_the_way):
+    found = unit_record.wifi_in_the_way(answer, "tm-hotspot")
+    assert bool(found) is in_the_way
+    assert all("home-network" not in sentence for sentence in found)

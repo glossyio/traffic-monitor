@@ -101,6 +101,12 @@ def seal(host, system_user):
 def test_a_sealed_unit_equals_a_fresh_install(host, address, expect, codedir, node_red_config, frigate_config):
     assert expect["pii_free"] is True, "the seal's test runs only on a unit marked tm_expect.pii_free: true"
     assert not is_claimed(address), "the unit is claimed; the seal's test starts from a fresh install"
+    manifest = unit_record.unit_manifest(host)
+    footing = unit_record.accounts_in_the_way(host.check_output("getent passwd"), system_user=manifest.installing_user,
+                                              code_owner=manifest.codeowner, login=host.check_output("id -un").strip())
+    wifi = host.run(f"nmcli -g GENERAL.CONNECTION device show {shlex.quote(manifest.network.wifi_device)}")
+    footing += unit_record.wifi_in_the_way(wifi.stdout if wifi.rc == 0 else "", manifest.network.hotspot_profile)
+    assert footing == [], " ".join(footing)
     layout = unit_record.unit_layout(host)
     with host.sudo():
         copies = [host.file(f"{layout.as_installed_dir}/{name}").exists

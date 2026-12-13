@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tm-control" / "bac
 from tm_control.core.manifest import Manifest  # noqa: E402
 from tm_control.core.secrets import ENTERED_SECRETS, THINGSBOARD_ACCESS_TOKEN  # noqa: E402
 from tm_control.core.settings import Settings  # noqa: E402
+from tm_control.seal.refuse import REGULAR_UIDS  # noqa: E402
 from tm_control.seal.stores import HISTORY, Layout, stores  # noqa: E402
 
 MANIFEST = "/etc/traffic-monitor/manifest.json"
@@ -128,6 +129,29 @@ def unit_layout(host) -> Layout:
     manifest = unit_manifest(host)
     home = host.check_output(f"getent passwd {shlex.quote(manifest.installing_user)} | cut -d: -f6").strip()
     return Layout.of(Settings.from_env({}), manifest, Path(home))
+
+
+def accounts_in_the_way(passwd_text: str, *, system_user: str, code_owner: str, login: str) -> list[str]:
+    """One sentence for each account people log in with (getent passwd's text) that the seal would refuse: any but the
+    system account, the code owner, and the test's own login, which it names as the bench login. Names only."""
+    found = []
+    for line in passwd_text.splitlines():
+        fields = line.split(":")
+        if len(fields) < 3 or not fields[2].isdigit() or int(fields[2]) not in REGULAR_UIDS:
+            continue
+        if fields[0] not in (system_user, code_owner, login):
+            found.append(f"This unit has the account {fields[0]}, which the seal refuses. Remove it, or install the "
+                         "unit again, before the seal's test.")
+    return found
+
+
+def wifi_in_the_way(connection: str, hotspot_profile: str) -> list[str]:
+    """A sentence when the Wi-Fi device is on a profile other than the hotspot's (nmcli -g GENERAL.CONNECTION device
+    show's text), which the seal refuses. The profile isn't named."""
+    if connection.strip() in ("", "--", hotspot_profile):
+        return []
+    return ["This unit's Wi-Fi is joined to a network, which the seal refuses. Use a network cable or the unit's "
+            "hotspot for the seal's test."]
 
 
 def _layout_paths(layout: Layout) -> dict:
