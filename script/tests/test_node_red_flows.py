@@ -12005,3 +12005,111 @@ def test_the_dashboard_opens_on_monitoring():
     pages = [node for node in json.loads(FLOWS.read_text()) if node["type"] == "ui-page"]
     assert [(page["name"], page["order"]) for page in sorted(pages, key=lambda page: page["order"])] == [
         ("Monitoring", 1), ("Movements", 2), ("Database", 3)]
+
+
+# The radar charts on the Monitoring dashboard. Their charts library comes from the device (the UI build copies it
+# into the reverse proxy's image), never from an address outside it, and a card says when it didn't load.
+
+CHARTS_PAGE = "463d933f207505c2"  # Dashboard 2 - Monitoring: Latest Observations (updated as they happen)
+CHARTS_SCRIPT = "/vendor/echarts.min.js"
+CHARTS_MISSING = "The charts didn't load. Reload the page to try again."
+UI = REPO / "tm-control" / "ui"
+
+
+def loaded_addresses(text):
+    """What a template's text makes a browser load: the src of each <script>, the href of each <link>, and each
+    style rule's @import or url() that names a host."""
+    found = []
+    for tag, attribute in (("script", "src"), ("link", "href")):
+        for match in re.finditer(rf"<{tag}\b[^>]*>", text, re.I):
+            address = re.search(rf"""\b{attribute}\s*=\s*["']?([^"'\s>]+)""", match.group(0), re.I)
+            if address:
+                found.append(address.group(1))
+    found += re.findall(r"""@import\s+["']?([^"';\s]+)""", text, re.I)
+    found += re.findall(r"""url\(\s*["']?((?:[a-z][a-z0-9+.-]*:)?//[^"')\s]+)""", text, re.I)
+    return found
+
+
+def test_the_radar_charts_load_the_library_from_the_device():
+    assert loaded_addresses(node_by_id(CHARTS_PAGE)["format"]) == [CHARTS_SCRIPT]
+
+
+def test_no_template_loads_a_script_or_a_style_sheet_from_outside_the_device():
+    """A script from another server runs as whoever is signed in, and is missing where there is no internet. This
+    reads each node's markup and style rules; it can't see a script that a node's code adds."""
+    outside = [(node["id"], address) for node in json.loads(FLOWS.read_text()) for value in node.values()
+               if isinstance(value, str) for address in loaded_addresses(value) if not re.match(r"/(?!/)", address)]
+    assert outside == []
+
+
+def test_the_ui_build_writes_the_library_where_the_page_asks_for_it():
+    """The page is Node-RED's and the file is in the reverse proxy's image: this is the one place that ties them."""
+    [built] = re.findall(r"^export const CHARTS_LIBRARY = '([^']+)'$", (UI / "vite.charts.ts").read_text(), re.M)
+    assert "/" + built == CHARTS_SCRIPT
+
+
+def test_the_charts_library_is_pinned_to_one_exact_version():
+    version = json.loads((UI / "package.json").read_text())["dependencies"]["echarts"]
+    assert re.fullmatch(r"\d+\.\d+\.\d+", version)
+    assert json.loads((UI / "package-lock.json").read_text())["packages"]["node_modules/echarts"]["version"] == version
+
+
+# Runs mounted()'s body with a setInterval that hands back its function; looks LOOKS times, or until the looking is
+# stopped, and the library arrives at look number ARRIVES (0: never). said is the look at which the cards first say so,
+# and draws is each time the charts were drawn: after the page updated ($nextTick), or at once.
+CHARTS_WAIT_HARNESS = r"""
+const window = {};
+let look = null, stopped = 0;
+const setInterval = (fn, ms) => { look = fn; return ms; };
+const clearInterval = (id) => { if (id === 100) stopped += 1; };
+let updated = false;
+const draws = [];
+const self = {
+    echartsReady: false,
+    echartsMissing: false,
+    $nextTick(fn) { updated = true; fn(); updated = false; },
+    renderCharts() { draws.push(updated ? "after the page updates" : "at once"); },
+};
+new Function("window", "setInterval", "clearInterval", BODY).call(self, window, setInterval, clearInterval);
+const said = [];
+for (let n = 1; n <= LOOKS && stopped === 0; n += 1) {
+    if (n === ARRIVES) window.echarts = {};
+    look();
+    if (self.echartsMissing && said.length === 0) said.push(n);
+}
+console.log(JSON.stringify({ ready: self.echartsReady, missing: self.echartsMissing, stopped, said, draws }));
+"""
+
+
+@needs_node
+@pytest.mark.parametrize(
+    "looks, arrives, expected",
+    [
+        (1, 1, {"ready": True, "missing": False, "stopped": 1, "said": [], "draws": ["after the page updates"]}),
+        (99, 0, {"ready": False, "missing": False, "stopped": 0, "said": [], "draws": []}),
+        (100, 0, {"ready": False, "missing": True, "stopped": 0, "said": [100], "draws": []}),
+        (300, 0, {"ready": False, "missing": True, "stopped": 0, "said": [100], "draws": []}),
+        (300, 150, {"ready": True, "missing": False, "stopped": 1, "said": [100], "draws": ["after the page updates"]}),
+    ],
+    ids=["there", "just-under-ten-seconds", "ten-seconds", "never", "late"],
+)
+def test_the_cards_say_so_after_ten_seconds_without_the_library(looks, arrives, expected):
+    """Every 100 ms the page looks for the library. After 100 looks without it the cards say so, and the looking goes
+    on, so a library that arrives late clears it. When the library is found, the cards already on the page are drawn,
+    once, after the page has updated (a late library's chart areas are hidden until then)."""
+    body = method_body(node_by_id(CHARTS_PAGE), "mounted() {")
+    script = (CHARTS_WAIT_HARNESS.replace("LOOKS", str(looks)).replace("ARRIVES", str(arrives))
+              .replace("BODY", json.dumps(body)))
+    result = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == expected
+
+
+def test_a_card_with_radar_readings_says_the_charts_did_not_load():
+    page = node_by_id(CHARTS_PAGE)["format"]
+    assert ('<p v-if="echartsMissing && item.details.radar_values.length > 0" class="chart-missing">'
+            + CHARTS_MISSING + "</p>") in page
+    assert page.count('<div v-show="!echartsMissing">') == 2  # the two chart areas give up their space
+    # Declared in data(), or Vue keeps the flag without watching it and no card ever says so
+    assert "echartsMissing: false" in method_body(node_by_id(CHARTS_PAGE), "data() {")
+    assert "clearInterval(this.echartsTimer);" in method_body(node_by_id(CHARTS_PAGE), "unmounted() {")
