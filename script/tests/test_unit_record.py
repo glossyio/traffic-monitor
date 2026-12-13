@@ -1,0 +1,212 @@
+"""The record of a unit that the seal's device test takes before and after: what `differences` lets through, and what
+it names. The records are made up: no device is asked."""
+
+import base64
+import contextlib
+import copy
+import json
+import shlex
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "devpi" / "tests"))
+import unit_record  # noqa: E402
+
+BACKEND = Path(__file__).resolve().parents[2] / "tm-control" / "backend"
+
+CODE, STATE, SECRETS, HOME = "/opt/traffic-monitor", "/var/lib/tm-control", "/etc/traffic-monitor/secrets", "/home/pi"
+HASH_A, HASH_B = "a" * 64, "b" * 64
+
+
+def entry(sha256=HASH_A, owner="root:root", mode="0644", kind="file"):
+    return {"type": kind, "sha256": sha256, "owner": owner, "mode": mode}
+
+
+def fresh():
+    files = {
+        f"{STATE}/state.sqlite": entry(owner="tmadmin:tmadmin", mode="0600"),
+        f"{CODE}/node-red-tm/db/tmdb.sqlite": entry(owner="tmadmin:tmadmin"),
+        f"{CODE}/frigate/config/frigate.db": entry(),
+        f"{CODE}/frigate/config/config.yml": entry(owner="tmadmin:tmadmin"),
+        f"{CODE}/node-red-tm/node-red-tm.env": entry(owner="tmadmin:tmadmin", mode="0640"),
+        f"{SECRETS}/thingsboard_access_token": entry(sha256=None, mode="0640"),
+        "/etc/traffic-monitor/setup-code": entry(sha256=None, mode="0600"),
+        "/boot/firmware/user-data": entry(),
+        "/boot/firmware/network-config": entry(),
+        "/var/lib/cloud/instance/user-data.txt": entry(),
+        "/var/log/syslog": entry(sha256=None),
+        "/run/traffic-monitor/network-scan.json": entry(sha256=None),
+        f"{HOME}/.tmsetup/reboot-required": entry(owner="pi:pi"),
+        f"{HOME}/.ansible": entry(sha256=None, owner="pi:pi", mode="0755", kind="dir"),
+        f"{HOME}/tmsetup-20261210-101500.log": entry(owner="pi:pi"),
+        f"{HOME}/.bash_history": entry(owner="pi:pi", mode="0600"),
+        "/root/.ansible": entry(sha256=None, mode="0700", kind="dir"),
+    }
+    return {
+        "layout": {"codedir": CODE, "state_dir": STATE, "secrets_dir": SECRETS, "system_home": HOME,
+                   "boot_dir": "/boot/firmware", "setup_code_file": "/etc/traffic-monitor/setup-code"},
+        "files": files,
+        "images": ["localhost/frigate-tm:0.8.0@1111", "localhost/node-red-tm:0.8.0@2222"],
+        "wifi": {"tm-hotspot": "802-11-wireless", "Wired connection 1": "802-3-ethernet"},
+        "accounts": {"pi": {"password": True, "keys": False}, "tmdev": {"password": False, "keys": True}},
+        "enabled": ["frigate.service", "tm-control.service"],
+        "facts": {"claimed": False, "code_file": True,
+                  "secrets": {"thingsboard_access_token": False, "frigate_plus_api_key": False}},
+    }
+
+
+def changed(change):
+    sealed = copy.deepcopy(fresh())
+    change(sealed)
+    return unit_record.differences(fresh(), sealed)
+
+
+def test_two_equal_records_have_no_differences():
+    assert unit_record.differences(fresh(), fresh()) == []
+
+
+ALLOWED = {
+    "the access token's file": lambda r: r["files"][f"{SECRETS}/thingsboard_access_token"].update(mode="0600"),
+    "the access token set": lambda r: r["facts"]["secrets"].update(thingsboard_access_token=True),
+    "the control app's records": lambda r: r["files"][f"{STATE}/state.sqlite"].update(sha256=HASH_B),
+    "Node-RED's database": lambda r: r["files"][f"{CODE}/node-red-tm/db/tmdb.sqlite"].update(sha256=HASH_B),
+    "Frigate's database": lambda r: r["files"][f"{CODE}/frigate/config/frigate.db"].update(sha256=HASH_B),
+    "the setup code": lambda r: r["files"]["/etc/traffic-monitor/setup-code"].update(sha256=HASH_B),
+    "user-data scrubbed": lambda r: r["files"]["/boot/firmware/user-data"].update(sha256=HASH_B),
+    "network-config gone": lambda r: r["files"].pop("/boot/firmware/network-config"),
+    "cloud-init's cache gone": lambda r: r["files"].pop("/var/lib/cloud/instance/user-data.txt"),
+    "cloud-init turned off": lambda r: r["files"].update({"/etc/cloud/cloud-init.disabled": entry()}),
+    "the installer's traces gone": lambda r: r["files"].pop(f"{HOME}/.tmsetup/reboot-required"),
+    "the installer's Ansible folder gone": lambda r: r["files"].pop(f"{HOME}/.ansible"),
+    "root's Ansible folder gone": lambda r: r["files"].pop("/root/.ansible"),
+    "the installer's log gone": lambda r: r["files"].pop(f"{HOME}/tmsetup-20261210-101500.log"),
+    "a history file gone": lambda r: r["files"].pop(f"{HOME}/.bash_history"),
+    "a log changed": lambda r: r["files"].update({"/var/log/syslog": entry(sha256=None, mode="0640")}),
+    "a new log": lambda r: r["files"].update({"/var/log/journal/x/system.journal": entry(sha256=None)}),
+    "a file in memory": lambda r: r["files"].pop("/run/traffic-monitor/network-scan.json"),
+}
+
+
+@pytest.mark.parametrize("change", ALLOWED.values(), ids=ALLOWED.keys())
+def test_each_allowed_difference_alone_is_no_difference(change):
+    assert changed(change) == []
+
+
+def test_a_database_must_be_on_both():
+    found = changed(lambda r: r["files"].pop(f"{CODE}/frigate/config/frigate.db"))
+    assert found == [f"{CODE}/frigate/config/frigate.db was on the fresh unit but is gone from the sealed one."]
+
+
+def test_a_trace_that_appears_is_a_difference():
+    found = changed(lambda r: r["files"].update({f"{HOME}/.python_history": entry(owner="pi:pi")}))
+    assert found == [f"{HOME}/.python_history is on the sealed unit but wasn't on the fresh one."]
+
+
+def test_a_file_only_on_the_sealed_unit_is_named():
+    found = changed(lambda r: r["files"].update({f"{CODE}/frigate/storage/clips/x.jpg": entry(sha256=None)}))
+    assert found == [f"{CODE}/frigate/storage/clips/x.jpg is on the sealed unit but wasn't on the fresh one."]
+
+
+def test_a_changed_settings_file_names_what_changed_and_no_content():
+    found = changed(lambda r: r["files"][f"{CODE}/frigate/config/config.yml"].update(sha256=HASH_B, mode="0600"))
+    assert found == [f"{CODE}/frigate/config/config.yml changed: its contents, its mode."]
+    assert HASH_A not in found[0] and HASH_B not in found[0]
+
+
+def test_an_extra_account_is_named():
+    found = changed(lambda r: r["accounts"].update({"visitor": {"password": True, "keys": False}}))
+    assert found == ["The account visitor is on the sealed unit but wasn't on the fresh one."]
+
+
+def test_an_account_that_gained_a_key_file_is_named():
+    found = changed(lambda r: r["accounts"]["pi"].update(keys=True))
+    assert found == ["The account pi changed: a key file."]
+
+
+def test_an_extra_wifi_profile_is_named():
+    found = changed(lambda r: r["wifi"].update({"made-up-network": "802-11-wireless"}))
+    assert found == ["The network profile made-up-network is on the sealed unit but wasn't on the fresh one."]
+
+
+def test_a_newly_enabled_unit_is_named():
+    found = changed(lambda r: r["enabled"].append("ssh-extra.service"))
+    assert found == ["The unit ssh-extra.service is enabled on the sealed unit but wasn't on the fresh one."]
+
+
+def test_an_image_that_went_is_named():
+    found = changed(lambda r: r["images"].remove("localhost/node-red-tm:0.8.0@2222"))
+    assert found == ["The image localhost/node-red-tm:0.8.0@2222 was on the fresh unit but is gone from the sealed "
+                     "one."]
+
+
+def test_a_claimed_unit_is_a_difference():
+    assert changed(lambda r: r["facts"].update(claimed=True)) == ["The fact claimed changed: False, then True."]
+
+
+def test_another_secret_set_is_a_difference():
+    found = changed(lambda r: r["facts"]["secrets"].update(frigate_plus_api_key=True))
+    assert found == ["The fact secret frigate_plus_api_key changed: False, then True."]
+
+
+def test_what_a_start_writes_is_allowed_only_by_name(monkeypatch):
+    path = f"{CODE}/node-red-tm/data/.config.runtime.json"
+    found = changed(lambda r: r["files"].update({path: entry(owner="tmadmin:tmadmin")}))
+    assert found == [f"{path} is on the sealed unit but wasn't on the fresh one."]
+    monkeypatch.setattr(unit_record, "RESTART_WRITES", ("{codedir}/node-red-tm/data/.config.runtime.json",))
+    assert changed(lambda r: r["files"].update({path: entry(owner="tmadmin:tmadmin")})) == []
+
+
+# take(): the plan it sends to the Pi, read from the store list
+
+
+class FakeHost:
+    """Answers take()'s one command with a made-up record and keeps the plan it was sent."""
+
+    class Result:
+        rc, stderr = 0, ""
+        stdout = json.dumps({"files": {}, "images": [], "wifi": {}, "accounts": {}, "enabled": [],
+                             "facts": {"claimed": False, "code_file": True, "secrets": {}}})
+
+    def __init__(self):
+        self.plan = None
+
+    @contextlib.contextmanager
+    def sudo(self):
+        yield
+
+    def run(self, command):
+        self.plan = json.loads(base64.b64decode(shlex.split(command)[-1]))
+        return self.Result()
+
+
+def layout(tmp_path):
+    from tm_control.core.manifest import Manifest
+    from tm_control.core.settings import Settings
+    from tm_control.seal.stores import Layout
+
+    manifest = Manifest.model_validate(json.loads((BACKEND / "tests/fixtures/manifest.json").read_text()))
+    return Layout.of(Settings.from_env({}), manifest, Path("/home/pi"))
+
+
+def test_the_pi_script_compiles():
+    compile(unit_record.PI_RECORD, "pi-record", "exec")
+
+
+def test_take_walks_every_place_the_store_list_names_but_the_images(tmp_path):
+    from tm_control.seal.stores import stores
+
+    host, units = FakeHost(), layout(tmp_path)
+    record = unit_record.take(host, units)
+    assert set(host.plan["roots"]) == {str(entry.path) for entry in stores(units)} - {unit_record.IMAGES}
+    assert record["layout"]["codedir"] == str(units.codedir)
+
+
+def test_take_records_private_places_by_path_only(tmp_path):
+    host, units = FakeHost(), layout(tmp_path)
+    unit_record.take(host, units)
+    private = {str(units.codedir / "frigate/storage"), str(units.state_dir / "pictures"),
+               str(units.state_dir / "handover"), "/var/log", str(units.secrets_dir), str(units.setup_code_file),
+               "/etc/NetworkManager/system-connections", "/etc/shadow"}
+    assert private <= set(host.plan["paths_only"])

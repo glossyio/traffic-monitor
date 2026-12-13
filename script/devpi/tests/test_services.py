@@ -409,3 +409,36 @@ def test_model_uploads_are_proxied_with_the_larger_limit(host, address):
              put_two_megabytes(host, address, f"{API}/secrets/x"))
     assert found == ("403", "413"), (
         f"a 2 MB PUT to {API}/models/upload/x.tflite and to {API}/secrets/x answered {found}, not (403, 413)")
+
+
+# The seal (tm-control seal): these two change nothing. The test that seals a unit is test_seal.py, run only with
+# tmdev.py test <host> --wipe <host>.
+AS_INSTALLED = f"{role_vars()['tmsetup_etc_dir']}/as-installed"  # the role's tmsetup_as_installed_dir
+COPIES = ("frigate-config.yml", "node-red-config.yml")
+
+
+def test_the_installer_kept_its_two_copies(host):
+    """The installer keeps a copy of Frigate's and Node-RED's config.yml as it wrote them, which the seal puts back:
+    both are there, root's, mode 0600. Their content isn't read."""
+    with host.sudo():
+        found = {name: (f.exists, f.user if f.exists else None, f.group if f.exists else None,
+                        oct(f.mode) if f.exists else None)
+                 for name in COPIES for f in [host.file(f"{AS_INSTALLED}/{name}")]}
+    assert found == {name: (True, "root", "root", "0o600") for name in COPIES}, f"the copies in {AS_INSTALLED}"
+
+
+def active_since(host, units):
+    return {unit: host.check_output(f"systemctl show -p ActiveEnterTimestamp --value {unit}") for unit in units}
+
+
+def test_the_seal_refuses_a_name_that_isnt_the_units(host):
+    """sudo tm-control seal with a name that isn't the unit's hostname refuses (exit 1) before it starts its unit or
+    stops anything: every service keeps the time it became active."""
+    before = active_since(host, CORE_UNITS)
+    with host.sudo():
+        result = host.run("tm-control seal --name not-this-unit </dev/null")
+    rc, said = result.rc, result.stderr
+    del result
+    assert rc == 1, f"sudo tm-control seal --name not-this-unit exited {rc}"
+    assert "isn't this unit's name" in said
+    assert active_since(host, CORE_UNITS) == before

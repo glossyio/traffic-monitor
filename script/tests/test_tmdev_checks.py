@@ -478,3 +478,43 @@ def test_run_never_overwrites_another_sessions_output(ssh_here):
     assert (a / "cmd-002.out").read_text() == "another session's output\n"
     assert (a / "cmd-003.out").read_text() == "mine\n"
     assert "cmd-003" in commands(a)
+
+
+# tmdev.py test --wipe: the test that removes everything runs only on the one host named twice
+
+
+@pytest.fixture
+def pytest_runs(monkeypatch):
+    """Each pytest run tmdev.py test would start, as its environment: none is started."""
+    runs = []
+
+    def run(argv, env=None, **options):
+        runs.append(env)
+        return subprocess.CompletedProcess(argv, 0)
+
+    monkeypatch.setattr(tmdev.subprocess, "run", run)
+    return runs
+
+
+def test_wipe_names_the_host_it_runs_on(pytest_runs):
+    assert tm("test", "bench-a", "--wipe", "bench-a") == 0
+    assert [(env["TM_DEV_HOSTS"], env["TM_DEV_WIPE"]) for env in pytest_runs] == [("bench-a", "bench-a")]
+
+
+def test_wipe_with_another_hosts_name_is_refused_before_pytest_starts(pytest_runs, capsys):
+    assert tm("test", "bench-a", "--wipe", "bench-b") == 2
+    assert pytest_runs == []
+    assert "--wipe" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("hosts, wipe", [("bench-a,bench-b", "bench-a"), ("tm_dev", "bench-a"),
+                                         ("bench-a,bench-b", "bench-a,bench-b"), ("tm_dev", "tm_dev")])
+def test_wipe_is_refused_for_more_than_one_host(pytest_runs, hosts, wipe):
+    assert tm("test", hosts, "--wipe", wipe) == 2
+    assert pytest_runs == []
+
+
+def test_without_wipe_no_test_may_wipe(pytest_runs, monkeypatch):
+    monkeypatch.setenv("TM_DEV_WIPE", "bench-a")  # left over in the shell: it must not reach pytest
+    assert tm("test", "bench-a") == 0
+    assert "TM_DEV_WIPE" not in pytest_runs[0]
