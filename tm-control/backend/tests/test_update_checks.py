@@ -326,3 +326,14 @@ def test_a_source_that_is_unknown_still_lists_the_probed_rows(machine):
     found = machine.before_start(update={"repo": ""})
     assert [c.id for c in found][0] == "update.source"
     assert "update.internet" in [c.id for c in found]
+
+
+def test_a_to_do_clock_is_a_warning_in_the_update_checks(monkeypatch):
+    from tm_control.core.checks import Context, Fix
+
+    link = Fix(kind="link", text="Set the date and time", href="/time")
+    row = Check(id="time.plausible", title="Clock", status="todo", detail="Set the date and time.", fix=link)
+    monkeypatch.setattr(checks, "time_clock", lambda context: [row])
+    (found,) = checks.clock(Context(settings=None, manifest=None, secrets=None))
+    assert (found.id, found.title, found.status) == ("update.clock", "Clock", "warn")
+    assert found.detail == "Set the date and time." and found.fix == link

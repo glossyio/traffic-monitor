@@ -3084,18 +3084,24 @@ TM_INTERNAL_PATHS = {"/tm-internal/status", "/tm-internal/deployments", "/tm-int
                      "/tm-internal/surveys/:id/location", "/tm-internal/deployments/:id/heading",
                      "/tm-internal/deployments/:id/mounting", "/tm-internal/surveys/:id/recorded",
                      "/tm-internal/surveys/:id/timezone", "/tm-internal/database/copy",
-                     "/tm-internal/setup", "/tm-internal/cameras/:key/objects"}
+                     "/tm-internal/setup", "/tm-internal/cameras/:key/objects", "/tm-internal/surveys/:id/counted"}
 TM_INTERNAL_METHODS = {"/tm-internal/status": "get", "/tm-internal/deployments": "get",
                        "/tm-internal/surveys/usage": "get", "/tm-internal/surveys/:id/events": "get",
                        "/tm-internal/surveys/:id/location": "post", "/tm-internal/deployments/:id/heading": "post",
                        "/tm-internal/deployments/:id/mounting": "post", "/tm-internal/surveys/:id/recorded": "get",
                        "/tm-internal/surveys/:id/timezone": "post", "/tm-internal/database/copy": "post",
-                       "/tm-internal/setup": "post", "/tm-internal/cameras/:key/objects": "get"}
+                       "/tm-internal/setup": "post", "/tm-internal/cameras/:key/objects": "get",
+                       "/tm-internal/surveys/:id/counted": "get"}
 RECORDED_SQL = (
     "SELECT d.id AS id, CASE d.sensorType WHEN 'cameras' THEN EXISTS (SELECT 1 FROM events WHERE deployment_id = d.id) "
     "WHEN 'radars' THEN EXISTS (SELECT 1 FROM radar_dov WHERE time >= d.entryStartDateTime / 1000.0 - 86400 "
     "AND deployment_id = d.id) END AS recorded FROM deployment d "
     "WHERE d.survey_id = $survey_id AND d.entryEndDateTime IS NULL")
+COUNTED_SQL = (
+    "SELECT d.sensorName AS camera, MAX(EXISTS (SELECT 1 FROM events e WHERE e.deployment_id = d.id "
+    "AND e.entered_zones LIKE '%zone_capture%')) AS counted FROM deployment d "
+    "WHERE d.survey_id = $survey_id AND d.sensorType = 'cameras' AND d.entryEndDateTime IS NULL "
+    "GROUP BY d.sensorName")
 SURVEY_SQL = {
     "/tm-internal/deployments": ("read survey deployments",
                                  "SELECT id, entryStartDateTime, entryEndDateTime, lat, lon, heading_deg, "
@@ -3113,12 +3119,14 @@ SURVEY_SQL = {
                                         "MAX(start_time) AS last_event FROM events WHERE deployment_id IN (SELECT id "
                                         "FROM deployment WHERE survey_id = $survey_id)"),
     "/tm-internal/surveys/:id/recorded": ("read survey recorded", RECORDED_SQL),
+    "/tm-internal/surveys/:id/counted": ("read survey counted", COUNTED_SQL),
 }
 VALIDATORS = {"/tm-internal/deployments": "tm-internal: validate survey query",
               "/tm-internal/surveys/:id/location": "tm-internal: validate location correction",
               "/tm-internal/deployments/:id/heading": "tm-internal: validate heading correction",
               "/tm-internal/deployments/:id/mounting": "tm-internal: validate mounting correction",
               "/tm-internal/surveys/:id/recorded": "tm-internal: validate recorded path",
+              "/tm-internal/surveys/:id/counted": "tm-internal: validate counted path",
               "/tm-internal/surveys/:id/timezone": "tm-internal: validate timezone correction",
               "/tm-internal/surveys/:id/events": "tm-internal: validate survey path",
               "/tm-internal/database/copy": "tm-internal: validate database copy",
@@ -3251,6 +3259,9 @@ def bad_request(detail):
     ("tm-internal: validate recorded path", {"req": {"params": {"id": "3f9a1c2e-si"}}}, True),
     ("tm-internal: validate recorded path", {"req": {"params": {"id": "3f9a1c2e"}}}, False),
     ("tm-internal: validate recorded path", {"req": {"params": {"id": "3f9a1c2e-si "}}}, False),
+    ("tm-internal: validate counted path", {"req": {"params": {"id": "3f9a1c2e-si"}}}, True),
+    ("tm-internal: validate counted path", {"req": {"params": {"id": "3f9a1c2e"}}}, False),
+    ("tm-internal: validate counted path", {"req": {"params": {"id": "3f9a1c2e-si "}}}, False),
 ])
 def test_tm_internal_validators(name, msg, ok):
     validator = named(json.loads(FLOWS.read_text()), name)
@@ -3330,7 +3341,7 @@ def test_database_errors_answer_500():
     flows, by_id, endpoints = tm_internal_endpoints()
     queries = {node["id"] for node in reachable(by_id, [endpoints[url]["id"] for url in TM_INTERNAL_PATHS])
                if node["type"] == "sqlite"}
-    assert len(queries) == 14
+    assert len(queries) == 15
     writes = {node["id"] for node in flows if node["type"] == "sqlite"
               and node.get("name") in ("close setup_device", "insert setup_device", "close setup_camera",
                                        "insert setup_camera")}
@@ -6607,6 +6618,66 @@ def test_survey_recorded_answer(rows, expected):
     msg = {"params": {"$survey_id": SURVEY_ID}, "payload": rows}
     [step] = run_functions([(shape("/tm-internal/surveys/:id/recorded"), msg)])["results"]
     assert step["result"]["payload"] == {"deployments": expected}
+    assert step["result"].get("statusCode") in (None, 200)
+
+
+def counted_database():
+    """Open camera rows at 3f9a1c2e-si: c-counted (an event with ["zone_capture","zone_near"]), c-other-zone
+    (["zone_near"]), c-null (entered_zones NULL), c-empty ('[]'), c-quiet (no event), c-twice (two open rows, one with a
+    counting event). Also: a closed row of c-quiet with a counting event, c-elsewhere open at 7b2e9d41-si with one,
+    and an open radars row."""
+    con = sqlite3.connect(":memory:")
+    con.executescript(SCHEMA_SQL.read_text())
+    start = 1761800000000
+    rows = [("c-counted-d", "cameras", "c-counted", None, SURVEY_ID),
+            ("c-other-zone-d", "cameras", "c-other-zone", None, SURVEY_ID),
+            ("c-null-d", "cameras", "c-null", None, SURVEY_ID),
+            ("c-empty-d", "cameras", "c-empty", None, SURVEY_ID),
+            ("c-quiet-d", "cameras", "c-quiet", None, SURVEY_ID),
+            ("c-quiet-closed-d", "cameras", "c-quiet", start + 5000, SURVEY_ID),
+            ("c-twice-1-d", "cameras", "c-twice", None, SURVEY_ID),
+            ("c-twice-2-d", "cameras", "c-twice", None, SURVEY_ID),
+            ("c-elsewhere-d", "cameras", "c-elsewhere", None, "7b2e9d41-si"),
+            ("r-open-d", "radars", "r-open", None, SURVEY_ID)]
+    for deployment_id, sensor_type, name, ended, survey_id in rows:
+        con.execute("INSERT INTO deployment (id, entryStartDateTime, entryEndDateTime, sensorType, sensorName, "
+                    "survey_id) VALUES (?, ?, ?, ?, ?, ?)", (deployment_id, start, ended, sensor_type, name, survey_id))
+    counting = '["zone_capture","zone_near"]'
+    for deployment_id, zones in (("c-counted-d", counting), ("c-other-zone-d", '["zone_near"]'), ("c-null-d", None),
+                                 ("c-empty-d", "[]"), ("c-quiet-closed-d", counting), ("c-twice-2-d", counting),
+                                 ("c-elsewhere-d", counting), ("r-open-d", counting)):
+        con.execute("INSERT INTO events (id, camera, deployment_id, entered_zones) VALUES (?, 'camera_1', ?, ?)",
+                    ("e-" + deployment_id, deployment_id, zones))
+    con.row_factory = sqlite3.Row
+    return con
+
+
+def test_survey_counted_statement():
+    query = named(json.loads(FLOWS.read_text()), "read survey counted")
+    assert sql_text(query) == COUNTED_SQL
+    con = counted_database()
+    rows = {row["camera"]: row["counted"] for row in con.execute(query["sql"], {"survey_id": "3f9a1c2e-si"})}
+    assert rows == {"c-counted": 1, "c-other-zone": 0, "c-null": 0, "c-empty": 0, "c-quiet": 0, "c-twice": 1}
+    plan = " ".join(row[3] for row in con.execute("EXPLAIN QUERY PLAN " + query["sql"], {"survey_id": "x"}))
+    assert "index_events_deployment_id" in plan
+
+
+def test_first_count_uses_the_dashboards_zone_test():
+    flows = json.loads(FLOWS.read_text())
+    test = "entered_zones LIKE '%zone_capture%'"
+    assert test in named(flows, "read survey counted")["sql"]
+    assert test in next(n for n in flows if n["id"] == "170ddffb726db9e0")["func"]
+
+
+@needs_node
+@pytest.mark.parametrize("rows, expected", [
+    ([{"camera": "a", "counted": 1}, {"camera": "b", "counted": 0}], {"a": True, "b": False}),
+    ([], {}),
+], ids=["two", "none"])
+def test_survey_counted_answer(rows, expected):
+    msg = {"params": {"$survey_id": SURVEY_ID}, "payload": rows}
+    [step] = run_functions([(shape("/tm-internal/surveys/:id/counted"), msg)])["results"]
+    assert step["result"]["payload"] == {"cameras": expected}
     assert step["result"].get("statusCode") in (None, 200)
 
 

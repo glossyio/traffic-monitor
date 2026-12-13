@@ -80,6 +80,26 @@ export function frigateZonesHref(row: CameraRow): string {
   return `/frigate/settings?page=masksAndZones&camera=${encodeURIComponent(row.frigate_camera)}`
 }
 
+// What the API says about whether a recorded camera's zones fit this place: one line, and for zones nobody has
+// touched or confirmed, the button that says they fit. The page decides nothing else.
+export function zonesNoteLine(row: CameraRow): { text: string; action: boolean } | null {
+  switch (row.zones_note) {
+    case 'untouched':
+      return {
+        text:
+          'Zones: as they were when this place was set up. Adjust them in Frigate to fit the street, or say that ' +
+          'they fit.',
+        action: true,
+      }
+    case 'changed':
+      return { text: 'Zones: adjusted since this place was set up.', action: false }
+    case 'fits':
+      return { text: 'Zones: confirmed as fitting this place.', action: false }
+    default:
+      return null
+  }
+}
+
 // The camera's zones other than the four the flows read, which are on; Frigate saves their keys with every event
 // that enters one. A key Frigate made up from a name it couldn't use (zone_a9bacc03) says nothing to the operator,
 // so Frigate's name for it follows in brackets.

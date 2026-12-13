@@ -11,7 +11,7 @@ from pathlib import Path
 from tm_control.adapters import mqtt
 from tm_control.core.checks import Check, CheckGroup, Context, Fix
 from tm_control.core.secrets import FRIGATE_PLUS_API_KEY, VALUE_PATTERNS
-from tm_control.modules.apps import probes, recovery
+from tm_control.modules.apps import probes, recovery, setup
 from tm_control.modules.apps.feed import STREAM, STUCK, feed_states, has_reader
 from tm_control.modules.pictures.checks import reference_pictures
 from tm_control.modules.services.units import RESTART_LOOP_SPACING, restart_fix, restart_loop
@@ -475,5 +475,5 @@ GROUP = CheckGroup(
     "apps",
     "Apps",
     [frigate, cameras, node_red, node_red_configuration, database_schema, camera_streams, mqtt_broker, sharing_server,
-     setup_history, reference_pictures],
+     setup_history, reference_pictures, setup.first_count],
 )

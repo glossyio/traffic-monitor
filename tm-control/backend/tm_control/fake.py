@@ -26,7 +26,7 @@ from tm_control.adapters.nodered import CopyTaken, NodeRed, NodeRedError, config
 from tm_control.adapters.yamlfile import ConfigRead
 from tm_control.adapters.timedate import Ntp, TimeState
 from tm_control.core.auth import Device, SetupCode
-from tm_control.core.checks import Check, CheckGroup, Group
+from tm_control.core.checks import Check, CheckGroup, Fix, Group
 from tm_control.core.claim_cli import CommandError
 from tm_control.core.radar_settings import expected
 from tm_control.core.settings import EULA_PATH, FAKE_FIXTURES, FAKE_MANIFEST, FAKE_STATUS, Settings
@@ -480,7 +480,7 @@ class FakeUpdate:
             ("update.internet", "Internet", "Connected."),
             ("update.space", "Free storage", "42.0 GB free. The update needs 8.0 GB."),
             ("update.power", "Power", "No under-voltage or throttling since the last boot."),
-            ("update.clock", "Clock", "Synchronized."),
+            ("update.clock", "Clock", f"Synchronized. Time zone {FakeClock().timezone}."),
             ("update.restart", "Restart waiting", "No restart is waiting."),
         )
         return [Check(id=id, title=title, status="ok", detail=detail) for id, title, detail in rows]
@@ -558,9 +558,34 @@ def journal_tail(unit: str, lines: int) -> list[str]:
     ][-lines:]
 
 
-def status_groups(path: Path = FAKE_STATUS) -> list[CheckGroup]:
-    """Fake mode's check groups: the fixture's groups, which between them show every status and kind of fix."""
-    groups = [Group.model_validate(group) for group in json.loads(path.read_text())["groups"]]
+STEP_PRESETS = ("new", "done")  # TM_CONTROL_FAKE_STEPS's values; unset or empty: the fixture's mixed report
+
+
+def status_preset(value: str | None) -> str | None:
+    """TM_CONTROL_FAKE_STEPS as a preset name: unset or empty is None, "new" and "done" are themselves, anything else is
+    refused."""
+    if value and value not in STEP_PRESETS:
+        raise ValueError("TM_CONTROL_FAKE_STEPS must be new or done.")
+    return value or None
+
+
+def status_groups(preset: str | None = None, path: Path = FAKE_STATUS) -> list[CheckGroup]:
+    """Fake mode's check groups: the fixture's groups, which between them show every status and kind of fix. A preset
+    ("new": a unit nobody has set up, "done": one with the six required steps done) lays its rows over the fixture's
+    for those steps."""
+    document = json.loads(path.read_text())
+    over = {}
+    if preset is not None:
+        if preset not in STEP_PRESETS:
+            raise ValueError("TM_CONTROL_FAKE_STEPS must be new or done.")
+        over = document["presets"][preset]
+    groups = [Group.model_validate(group) for group in document["groups"]]
+    for group in groups:
+        for check in group.checks:
+            if check.id in over:
+                row = over[check.id]
+                fix = Fix.model_validate(row["fix"]) if row.get("fix") else None
+                check.status, check.detail, check.fix = row["status"], row["detail"], fix
     return [CheckGroup(group.id, group.title, [_fixed_checks(group)]) for group in groups]
 
 
@@ -1080,3 +1105,17 @@ class FakeNodeRed(NodeRed):
                 for row in self.rows
                 if row["survey_id"] == survey_id and row["entryEndDateTime"] is None
             }
+
+    def counted(self, survey_id: str) -> dict[str, bool]:
+        """Each camera with an open deployment at the survey: True once a row of it has been open RECORDS_AFTER
+        seconds, as recorded() does it (no event is ever kept here, so age stands in for a first count)."""
+        self._check_survey(survey_id)
+        self._watch()
+        now = time.time()
+        found: dict[str, bool] = {}
+        with self._lock:
+            for row in self.rows:
+                if row["survey_id"] == survey_id and row["entryEndDateTime"] is None and row["sensorType"] == "cameras":
+                    old = now - row["entryStartDateTime"] / 1000 >= self.RECORDS_AFTER
+                    found[row["sensorName"]] = found.get(row["sensorName"], False) or old
+        return found
