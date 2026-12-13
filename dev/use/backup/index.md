@@ -16,7 +16,7 @@ The restore point and the database's one copy are on the same card as the data, 
 
 ## Save the database
 
-Use the **Download the database** button on the [Data export page](https://docs.trafficmonitor.ai/dev/ui/database/#download-the-database). It saves the database as it is to the computer or phone you're using, in a file named `<hostname>_<time>_tmdb.tar.gz`. The **Download your data** card on the [Sharing page](https://docs.trafficmonitor.ai/dev/use/sharing/#download-your-data) makes copies for sharing instead, with the location you choose added or left out, and they aren't for putting back.
+Use the **Download the database** button on the [Data export page](https://docs.trafficmonitor.ai/dev/ui/database/#download-the-database). It saves the database as it is to the computer or phone you're using, in a file named `<device-id>_<time>_tmdb.tar.gz`. The **Download your data** card on the [Sharing page](https://docs.trafficmonitor.ai/dev/use/sharing/#download-your-data) makes copies for sharing instead, with the location you choose added or left out, and they aren't for putting back.
 
 ## Save the settings
 
