@@ -88,6 +88,8 @@ sudo tm-control seal --name <the device's name>
 
     The seal removes every account, place, recording, picture, saved Wi-Fi network, and log on the device. Nothing it removes can be brought back. Run it only on a device you mean to hand to someone else as new.
 
+The seal is for a device you tested yourself. A device that comes back from someone else was in their hands with full access: the seal removes their data, but it can't vouch for the software. Write a new card and install again before it goes to the next person.
+
 **What it removes:** the control app's accounts, places, sharing choices, pictures, and history; Node-RED's database and its own files; Frigate's recordings, clips, snapshots, and database; update logs and restore points; saved Wi-Fi networks, except the hotspot; the system's logs; the installer's traces and the system account's SSH keys; and the first-boot settings the card was written with.
 
 **What it puts back:** Frigate's and Node-RED's settings files, from the copies the installer keeps of them. A device installed before version 0.8.0 has no copies: run the installer once with `-f` first. It also makes a new setup code and, at the end, a new system password.
@@ -97,7 +99,7 @@ sudo tm-control seal --name <the device's name>
 **What it refuses**, before it changes anything:
 
 * a name that isn't the device's
-* a device that looks used (a place with a location, sharing turned on, or events over more than seven days), unless you add `--used-unit`
+* a device that looks used (a place with a location, sharing turned on, or events over more than seven days), unless you add `--used-unit` for a device used on purpose, such as a demonstration unit
 * a running install or update
 * a Frigate+ key or the Plate Recognizer add-on
 * another login account it wasn't told about

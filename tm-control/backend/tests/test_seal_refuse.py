@@ -204,7 +204,9 @@ def test_each_sign_of_use_is_a_refusal_and_used_unit_lifts_it(unit, sign):
     else:
         unit.span = {"event_count": 40, "first_event": 1_000_000.0, "last_event": 1_000_000.0 + 8 * DAY}
     sentences = refusals(**unit.asked())
-    assert len(sentences) == 2 and "--used-unit" in sentences[-1]
+    assert len(sentences) == 2 and sentences[-1] == refuse.USED_UNIT
+    assert refuse.USED_UNIT == ("To seal a unit that was used on purpose, such as a demonstration unit, add "
+                                "--used-unit.")
     assert refusals(**unit.asked(used_unit=True)) == []
 
 

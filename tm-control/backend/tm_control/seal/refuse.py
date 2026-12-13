@@ -38,7 +38,7 @@ SPANNED = "This unit looks used: its events span more than seven days."
 STATE_UNREAD = "The seal couldn't read the control app's records, so it can't tell whether this unit was used."
 FILE_UNREAD = "The seal couldn't read Node-RED's settings, so it can't tell whether this unit was used."
 SPAN_UNREAD = "Node-RED didn't answer, so the seal can't tell how long this unit has recorded."
-USED_UNIT = "To seal a unit that was used on purpose, such as a returned one, add --used-unit."
+USED_UNIT = "To seal a unit that was used on purpose, such as a demonstration unit, add --used-unit."
 
 
 def signs_of_use(state: StateFacts | None, upload: bool | None, span: dict | None) -> list[str]:
