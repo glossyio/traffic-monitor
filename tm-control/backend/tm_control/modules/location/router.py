@@ -1005,6 +1005,7 @@ def deploy_place(survey_id: str, body: DeployIn, request: Request, admin: User =
         audit.record(admin.id, "survey.map", f"{place.id} display={shown.display} size={shown.size}")
     if flag_changed:  # a deploy deletes no picture, so the row has no count
         audit.record(admin.id, "survey.pictures_on" if body.keep_pictures else "survey.pictures_off", place.id)
+    app_state.status.expire()  # a move shows the setup steps again at once
     reloaded, rows = _wait_for_rows(app_state.nodered, place.id, waiting, deployed_at)
     return DeployOut(deployed_at=deployed_at, reloaded=reloaded, deployments=rows, previous=previous)
 
@@ -2028,6 +2029,9 @@ def save_mounting(survey_id: str, body: MountingIn, request: Request, admin: Use
     for name, pair in changed.items():
         audit.record(admin.id, "survey.radar_cosine", _cosine_detail(place.id, name, radars.file(name), pair))
     if starting:
+        # The setup steps show again at once. After the lock: expire() waits for a report that is being made, and that
+        # report's reconcile waits for this lock.
+        app_state.status.expire()
         answer["reloaded"], latest = _poll_rows(
             app_state.nodered, place.id, lambda rows: starting <= _started(rows, saved_at)
         )

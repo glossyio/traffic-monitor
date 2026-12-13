@@ -19,6 +19,20 @@ The home page is the device's [control app](control-app.md). A new device first 
 
 Cockpit is the one app with its own port. It asks for the Raspberry Pi user account, not your control app login.
 
+## Set up this place
+
+While a unit still has setup to do, the administrator's home page shows a list called **Set up this place**, under the device card and above the apps. It follows the steps of [First-time setup](../setup-guide.md): **Clock**, **Location**, **Mounting**, **Detection**, **Zones**, and **First count**. Above the rows it says how many are done, such as **1 of 6 done**, and reminds you to do them with the unit mounted where it will count.
+
+Each row shows a mark (a tick when the step is done, an open circle when it isn't, a triangle when it needs a look, a cross when something is wrong, a question mark when it couldn't be checked) and the check's own words. A step that isn't done usually has a link to the page where you do it; **First count** has none while it waits for detection. They are the same findings as the [Status page](device-health.md#setup-steps), which describes when each step is done. **Wi-Fi** and **Sharing** are listed after the six, with no mark, because they're optional and never counted. While the list shows and the page is on screen, the home page reads the device's checks again every 10 seconds, so a row turns to done soon after you finish it on another page.
+
+* **Who sees it:** only the administrator. Viewers see no list.
+* **When it goes:** when all six steps are done. It stays gone unless one stops being done, as when detection is turned off.
+* **Hide:** the **Hide** button under the rows hides the list. The device remembers it for the place the unit is at, so it stays hidden on every phone and computer, not just the one where you pressed it. Under the rows, **Moving the unit? Add the new place and deploy there** links to the [Location page](location.md).
+* **Show it again:** while the list is hidden and a step isn't done, the Status page tells the administrator so, with a **Show the setup steps on Home** button.
+* **After a move:** the list comes back by itself when the unit moves to another place, or its mounting changes to say it moved or turned, because the steps for the new place aren't done. See [Move or turn the device](location.md#move-or-turn-the-device).
+
+Hide needs a place in use. A device that has none says "This device has no place in use yet."
+
 ## Getting back to the home page
 
 Every app except Cockpit shows a small home button. Press it to come back to the home page. Viewers see it on the dashboards and Frigate. Administrators also see it on the Node-RED editor and the camera feeds.

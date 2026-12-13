@@ -11,6 +11,7 @@ from tm_control.core.auth import Users
 from tm_control.core.checks import Group
 from tm_control.modules import MODULES
 from tm_control.modules.location import reconcile
+from tm_control.modules.location import setup_marks
 from tm_control.modules.location.places import Places
 from tm_control.modules.status.steps import STEPS, page_for
 
@@ -196,6 +197,94 @@ def test_the_fake_steps_switch_refuses_any_other_value(settings, monkeypatch):
             create_app(settings)
 
 
+def hide(client, hidden=True):
+    return client.put("/api/v1/status/steps", json={"hidden": hidden}, headers=ORIGIN)
+
+
+def audit_rows(settings):
+    con = sqlite3.connect(settings.state_dir / "state.sqlite")
+    try:
+        return [tuple(row) for row in con.execute("SELECT action, detail FROM audit ORDER BY id")]
+    finally:
+        con.close()
+
+
+def place_in_use(client) -> str:
+    client.get("/api/v1/status")  # the report reconciles the places first
+    return Places(client.app.state.state).in_use().id
+
+
+def test_a_new_units_report_does_not_hide_the_steps(claimed_client, login):
+    login(claimed_client, *ADMIN)
+    assert claimed_client.get("/api/v1/status").json()["steps_hidden"] is False
+
+
+def test_an_admin_hides_and_shows_the_setup_steps(claimed_client, login, settings):
+    login(claimed_client, *ADMIN)
+    place = place_in_use(claimed_client)
+    assert claimed_client.get("/api/v1/status").json()["steps_hidden"] is False
+    r = hide(claimed_client)
+    assert r.status_code == 200 and r.json() == {"hidden": True}
+    assert claimed_client.get("/api/v1/status").json()["steps_hidden"] is True  # the cache was expired
+    assert ("status.steps_hidden", place) in audit_rows(settings)
+    r = hide(claimed_client, False)
+    assert r.status_code == 200 and r.json() == {"hidden": False}
+    assert claimed_client.get("/api/v1/status").json()["steps_hidden"] is False
+    assert ("status.steps_shown", place) in audit_rows(settings)
+
+
+def test_hiding_with_no_place_in_use_is_refused(claimed_client, login, settings):
+    login(claimed_client, *ADMIN)
+    assert Places(claimed_client.app.state.state).in_use() is None
+    r = hide(claimed_client)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "no_place"
+    assert r.json()["error"]["message"] == "This device has no place in use yet."
+    assert not [a for a, _ in audit_rows(settings) if a.startswith("status.steps_")]
+    r = hide(claimed_client, False)  # showing needs no place
+    assert r.status_code == 200 and r.json() == {"hidden": False}
+    assert ("status.steps_shown", None) in audit_rows(settings)
+
+
+def test_a_viewer_cannot_hide_the_setup_steps(claimed_client, login, settings):
+    login(claimed_client, *ADMIN)
+    place_in_use(claimed_client)
+    Users(claimed_client.app.state.state).create(*VIEWER, "viewer")
+    login(claimed_client, *VIEWER)
+    r = hide(claimed_client)
+    assert r.status_code == 403 and r.json()["error"]["code"] == "forbidden"
+    assert setup_marks.hidden_for(claimed_client.app.state.state) is None
+    assert not [a for a, _ in audit_rows(settings) if a.startswith("status.steps_")]
+
+
+def test_the_steps_route_needs_a_session_and_a_boolean(claimed_client, login):
+    assert hide(claimed_client).status_code == 401
+    login(claimed_client, *ADMIN)
+    r = claimed_client.put("/api/v1/status/steps", json={"hidden": "maybe"}, headers=ORIGIN)
+    assert r.status_code == 422
+
+
+def test_the_report_is_the_same_for_a_viewer_when_hidden(claimed_client, login):
+    login(claimed_client, *ADMIN)
+    place_in_use(claimed_client)
+    assert hide(claimed_client).status_code == 200
+    admin_body = claimed_client.get("/api/v1/status").json()
+    Users(claimed_client.app.state.state).create(*VIEWER, "viewer")
+    login(claimed_client, *VIEWER)
+    viewer_body = claimed_client.get("/api/v1/status").json()
+    assert admin_body["steps_hidden"] is True and viewer_body["steps_hidden"] is True
+    assert viewer_body["groups"] == fake_groups()  # every check is still there
+    assert viewer_body["steps"] == [step.model_dump() for step in STEPS]
+
+
+def test_the_hide_belongs_to_the_place_it_was_made_for(claimed_client, login):
+    login(claimed_client, *ADMIN)
+    place = place_in_use(claimed_client)
+    setup_marks.hide(claimed_client.app.state.state, "00000000-si")  # a place that isn't the one in use
+    claimed_client.app.state.status.expire()
+    assert place != "00000000-si"
+    assert claimed_client.get("/api/v1/status").json()["steps_hidden"] is False
+
+
 def test_rescan_is_admin_only_and_audited(claimed_client, login, settings):
     Users(claimed_client.app.state.state).create(*VIEWER, "viewer")
     login(claimed_client, *VIEWER)
@@ -277,7 +366,11 @@ def test_openapi_declares_the_report_model(client):
         schema = document["paths"][path][method]["responses"]["200"]["content"]["application/json"]["schema"]
         assert schema == {"$ref": "#/components/schemas/Report"}
     report = document["components"]["schemas"]["Report"]
-    assert set(report["properties"]) == {"generated_at", "summary", "groups", "steps"}
+    assert set(report["properties"]) == {"generated_at", "summary", "groups", "steps", "steps_hidden"}
+    steps_put = document["paths"]["/api/v1/status/steps"]["put"]
+    assert steps_put["responses"]["200"]["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/StepsHiddenOut"
+    }
 
 
 def test_device_client_serves_the_modules_groups(device_client, login, monkeypatch):

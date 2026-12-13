@@ -2123,6 +2123,43 @@ def test_a_save_that_starts_a_deployment_makes_the_zones_note_due(admin, recorde
     assert note_due(admin) == 1
 
 
+def hide_steps(client) -> None:
+    assert client.put("/api/v1/status/steps", json={"hidden": True}, headers=ORIGIN).status_code == 200
+    assert client.get("/api/v1/status").json()["steps_hidden"] is True
+
+
+def steps_hidden(client) -> bool:
+    return client.get("/api/v1/status").json()["steps_hidden"]
+
+
+def test_a_save_that_starts_a_deployment_shows_the_setup_steps_again(admin, recorded):
+    in_use = first_place(admin)
+    fill_camera(admin, in_use)
+    hide_steps(admin)
+    saved(admin, in_use, [item(CAMERA, **{**POLE, "heading_deg": 90})], moved=True)
+    assert steps_hidden(admin) is False
+
+
+def test_a_save_expires_the_status_report_after_it_lets_go_of_the_lock(admin, recorded, monkeypatch):
+    """expire() waits for a report that is being made, and that report's reconcile waits for the lock a save holds."""
+    in_use = first_place(admin)
+    fill_camera(admin, in_use)
+    app_state = admin.app.state
+    held = []
+    expire = app_state.status.expire
+    monkeypatch.setattr(app_state.status, "expire", lambda: (held.append(app_state.reconcile_lock.locked()), expire()))
+    saved(admin, in_use, [item(CAMERA, **{**POLE, "heading_deg": 90})], moved=True)
+    assert held == [False]
+
+
+def test_a_save_that_starts_nothing_leaves_the_setup_steps_hidden(admin, recorded):
+    in_use = first_place(admin)
+    fill_camera(admin, in_use)
+    hide_steps(admin)
+    saved(admin, in_use, [item(CAMERA, **{**POLE, "heading_deg": 90})], moved=False)
+    assert steps_hidden(admin) is True
+
+
 def test_a_save_that_starts_nothing_and_a_dry_run_leave_the_zones_note(admin, recorded):
     in_use = first_place(admin)
     fill_camera(admin, in_use)

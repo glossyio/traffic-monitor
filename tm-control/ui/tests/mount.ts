@@ -118,3 +118,10 @@ export async function typeInto(input: HTMLInputElement, text: string) {
   input.dispatchEvent(new Event('input'))
   await flushPromises()
 }
+
+// Hide or show the page, as switching tabs or locking the phone does. jsdom's document.visibilityState is a getter
+// on Document.prototype; an own property on `document` takes its place until it's deleted.
+export function setVisibility(state: DocumentVisibilityState) {
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state })
+  document.dispatchEvent(new Event('visibilitychange'))
+}

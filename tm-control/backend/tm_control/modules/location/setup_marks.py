@@ -13,10 +13,12 @@ from collections.abc import Mapping
 from datetime import datetime, timezone
 from typing import Literal
 
-from tm_control.core.auth import _writing
+from tm_control.core.auth import _reading, _writing
 from tm_control.core.state import State
 
 NoteState = Literal["untouched", "changed", "fits", "pending"]
+
+HIDDEN = "steps_hidden"  # the device table's key; its value is the id of the place the setup steps were hidden for
 
 
 def _now() -> str:
@@ -24,8 +26,27 @@ def _now() -> str:
 
 
 def restart(con: sqlite3.Connection) -> None:
-    """Every note becomes due, in the caller's write transaction."""
+    """Every note becomes due and the setup steps show again, in the caller's write transaction."""
     con.execute("UPDATE zone_notes SET due = 1")
+    con.execute("DELETE FROM device WHERE key = ?", (HIDDEN,))
+
+
+def hide(state: State, survey_id: str) -> None:
+    """The home page's setup steps are hidden for this place, until the unit moves (`restart`) or `show`."""
+    with _writing(state) as con:
+        con.execute("INSERT OR REPLACE INTO device (key, value) VALUES (?, ?)", (HIDDEN, survey_id))
+
+
+def show(state: State) -> None:
+    with _writing(state) as con:
+        con.execute("DELETE FROM device WHERE key = ?", (HIDDEN,))
+
+
+def hidden_for(state: State) -> str | None:
+    """The place the setup steps were hidden for, or None."""
+    with _reading(state) as con:
+        row = con.execute("SELECT value FROM device WHERE key = ?", (HIDDEN,)).fetchone()
+    return None if row is None else row["value"]
 
 
 class ZoneNotes:

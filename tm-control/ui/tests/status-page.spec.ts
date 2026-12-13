@@ -17,20 +17,14 @@ import {
   json,
   report,
   signedIn,
+  stepsReport,
 } from './fake-api'
-import { button, click, clickInDialog, dialogText, mountApp } from './mount'
+import { button, click, clickInDialog, dialogText, mountApp, setVisibility } from './mount'
 
 const STATUS = '/api/v1/status'
 
 function statusCalls(sent: { method: string; path: string }[]) {
   return sent.filter((r) => r.method === 'GET' && r.path === STATUS).length
-}
-
-// Hide or show the page, as switching tabs or locking the phone does. jsdom's document.visibilityState is a getter
-// on Document.prototype; an own property on `document` takes its place until it's deleted.
-function setVisibility(state: DocumentVisibilityState) {
-  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state })
-  document.dispatchEvent(new Event('visibilitychange'))
 }
 
 describe('the Status page', () => {
@@ -191,6 +185,67 @@ describe('the Status page', () => {
     const { wrapper } = await mountApp('/status')
     expect(wrapper.text()).toContain('Stopped after a failure.')
     expect(wrapper.findAll('button').map((b) => b.text().trim())).toEqual(['Refresh'])
+  })
+
+  describe('the setup steps, hidden on Home', () => {
+    const HIDDEN = 'The setup steps are hidden on Home.'
+    const SHOW = 'Show the setup steps on Home'
+    // a step left to do, and the list hidden or not
+    const left = (hidden: boolean) => stepsReport({ 'config.zones': 'todo' }, {}, { steps_hidden: hidden })
+
+    it('tells an administrator the steps are hidden and offers to show them', async () => {
+      signedIn(ADMIN, { [`GET ${STATUS}`]: left(true) })
+      const { wrapper } = await mountApp('/status')
+      expect(wrapper.text()).toContain(HIDDEN)
+      expect(button(wrapper, SHOW)).toBeTruthy()
+    })
+
+    it('shows an administrator neither while the steps are shown', async () => {
+      signedIn(ADMIN, { [`GET ${STATUS}`]: left(false) })
+      const { wrapper } = await mountApp('/status')
+      expect(wrapper.text()).not.toContain(HIDDEN)
+      expect(wrapper.text()).not.toContain(SHOW)
+    })
+
+    it('shows an administrator neither once the six steps are done, because Home has no list to show', async () => {
+      signedIn(ADMIN, { [`GET ${STATUS}`]: stepsReport({}, {}, { steps_hidden: true }) })
+      const { wrapper } = await mountApp('/status')
+      expect(wrapper.text()).not.toContain(HIDDEN)
+      expect(wrapper.text()).not.toContain(SHOW)
+    })
+
+    it('shows a viewer neither, hidden or not', async () => {
+      signedIn(VIEWER, { [`GET ${STATUS}`]: left(true) })
+      const { wrapper } = await mountApp('/status')
+      expect(wrapper.text()).not.toContain(HIDDEN)
+      expect(wrapper.text()).not.toContain(SHOW)
+    })
+
+    it('sends hidden false, then goes to the home page', async () => {
+      const api = signedIn(ADMIN, {
+        [`GET ${STATUS}`]: left(true),
+        'PUT /api/v1/status/steps': { hidden: false },
+      })
+      const { wrapper, router } = await mountApp('/status')
+      await click(wrapper, SHOW)
+      await flushPromises()
+      const puts = api.sent.filter((r) => r.method === 'PUT')
+      expect(puts).toEqual([{ method: 'PUT', path: '/api/v1/status/steps', body: { hidden: false } }])
+      await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/'))
+    })
+
+    it("shows the API's message under the button when it refuses, and stays on the page", async () => {
+      signedIn(ADMIN, {
+        [`GET ${STATUS}`]: left(true),
+        'PUT /api/v1/status/steps': apiError(409, 'no_place', 'This device has no place in use yet.'),
+      })
+      const { wrapper, router } = await mountApp('/status')
+      await click(wrapper, SHOW)
+      await flushPromises()
+      expect(wrapper.text()).toContain('This device has no place in use yet.')
+      expect(button(wrapper, SHOW)).toBeTruthy()
+      expect(router.currentRoute.value.path).toBe('/status')
+    })
   })
 
   it("follows the hotspot check's Set a password link to the Network page's open Hotspot panel", async () => {

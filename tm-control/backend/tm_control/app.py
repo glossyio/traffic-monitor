@@ -23,7 +23,8 @@ from tm_control.modules.apps import recovery
 from tm_control.modules.cameras.reference import References
 from tm_control.modules.detection.fetch import Fetches
 from tm_control.modules.detection.inventory import MODEL_FILE_MAX
-from tm_control.modules.location import reconcile
+from tm_control.modules.location import reconcile, setup_marks
+from tm_control.modules.location.places import Places
 from tm_control.modules.location.reconcile import backup_dir
 from tm_control.modules.pictures.clock import Clock
 from tm_control.modules.pictures import taker as picture_taker
@@ -148,6 +149,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         prepare=lambda: reconcile.for_status_report(app.state),
         steps=steps.STEPS,
         page_for=steps.page_for,
+        hidden=lambda: (place := Places(app.state.state).in_use()) is not None
+        and setup_marks.hidden_for(app.state.state) == place.id,
     )
     install_error_handlers(app)
     app.add_middleware(CsrfMiddleware)

@@ -74,6 +74,7 @@ class Report(BaseModel):
     summary: dict[Status, int]  # every status, 0 when no check has it
     groups: list[Group]
     steps: list[Step] = []  # the setup steps in order, from one table
+    steps_hidden: bool = False  # an administrator hid the list on the home page for the place in use
 
 
 class Context:
@@ -169,8 +170,9 @@ class StatusCache:
     name and the report goes on.
 
     `steps` are the setup steps; only their required checks may read `todo`, and any other `todo` becomes a warning
-    (logged once for the id). `page_for` gives each check's page by its id (None: no page). `expire()` makes the next
-    report run the checks again, whatever its age.
+    (logged once for the id). `page_for` gives each check's page by its id (None: no page). `hidden` says whether the
+    list is hidden, called once per fresh report; what it raises is logged by its class and read as False. `expire()`
+    makes the next report run the checks again, whatever its age.
     """
 
     def __init__(
@@ -182,6 +184,7 @@ class StatusCache:
         prepare: Callable[[], None] | None = None,
         steps: Sequence[Step] = (),
         page_for: Callable[[str], Page | None] | None = None,
+        hidden: Callable[[], bool] | None = None,
     ):
         self.groups = list(groups)
         self.context_factory = context_factory
@@ -190,6 +193,7 @@ class StatusCache:
         self.prepare = prepare
         self.steps = list(steps)
         self.page_for = page_for
+        self.hidden = hidden
         self._lock = threading.Lock()  # one report at a time; requests that arrive meanwhile get its result
         self._report: Report | None = None
         self._at = 0.0
@@ -235,11 +239,18 @@ class StatusCache:
             for group in groups:
                 for check in group.checks:
                     summary[check.status] += 1
+            steps_hidden = False
+            if self.hidden is not None:
+                try:
+                    steps_hidden = bool(self.hidden())
+                except Exception as error:
+                    log.warning("the status report's hidden hook failed: %s", type(error).__name__)
             self._report = Report(
                 generated_at=datetime.now().astimezone().isoformat(timespec="seconds"),
                 summary=summary,
                 groups=groups,
                 steps=list(self.steps),
+                steps_hidden=steps_hidden,
             )
             self._at = time.monotonic()
             return self._report

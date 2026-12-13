@@ -1508,6 +1508,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/status/steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Steps Hidden
+         * @description Hide the setup steps for the place in use, or show them. Hiding with no place in use is 409 `no_place`.
+         */
+        put: operations["steps_hidden_api_v1_status_steps_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/services": {
         parameters: {
             query?: never;
@@ -3518,6 +3538,11 @@ export interface components {
              * @default []
              */
             steps: components["schemas"]["Step"][];
+            /**
+             * Steps Hidden
+             * @default false
+             */
+            steps_hidden: boolean;
         };
         /** RestartQueued */
         RestartQueued: {
@@ -3942,6 +3967,16 @@ export interface components {
              * @default false
              */
             optional: boolean;
+        };
+        /** StepsHiddenIn */
+        StepsHiddenIn: {
+            /** Hidden */
+            hidden: boolean;
+        };
+        /** StepsHiddenOut */
+        StepsHiddenOut: {
+            /** Hidden */
+            hidden: boolean;
         };
         /** Street */
         Street: {
@@ -6532,6 +6567,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Report"];
+                };
+            };
+        };
+    };
+    steps_hidden_api_v1_status_steps_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepsHiddenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepsHiddenOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

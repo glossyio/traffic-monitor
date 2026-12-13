@@ -1,8 +1,9 @@
 // The home page's device card carries the Status page's verdict, as a link to it.
+import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { appHref } from '../src/modules/home/apps'
-import { ADMIN, JOIN_COUNTDOWN, VIEWER, counts, joinState, json, report, signedIn, updateNotice } from './fake-api'
-import { mountApp } from './mount'
+import { ADMIN, JOIN_COUNTDOWN, VIEWER, apiError, counts, joinState, json, report, signedIn, stepsReport, updateNotice } from './fake-api'
+import { button, mountApp, setVisibility } from './mount'
 
 const DEVICE = { hostname: 'tm-fake', serial: '0000000012345678', tm_version: '0.8.0', time: '2026-10-28T14:32:00-07:00', apps: [] }
 
@@ -161,5 +162,205 @@ describe('the home page and the update notice', () => {
     const { wrapper } = await mountApp('/')
     const page = wrapper.find('main').html()
     expect(page.indexOf('An update to 0.8.1')).toBeLessThan(page.indexOf('Neighbour works'))
+  })
+})
+
+describe('the home page and the setup steps', () => {
+  const NEW_UNIT = {
+    'time.plausible': 'ok',
+    'config.deployment': 'todo',
+    'config.mounting': 'todo',
+    'config.detection': 'todo',
+    'config.zones': 'todo',
+    'apps.first_count': 'todo',
+  } as const
+  const SIX = ['Clock', 'Location', 'Mounting', 'Detection', 'Zones', 'First count']
+  const polls = (sent: { method: string; path: string }[]) => sent.filter((r) => r.method === 'GET' && r.path === '/api/v1/status')
+
+  beforeEach(() => {
+    vi.useRealTimers()
+    setVisibility('visible')
+    document.body.replaceChildren()
+  })
+
+  it('shows an administrator on a new unit the list, between the device card and the apps', async () => {
+    const apps = [{ id: 'frigate', path: '/frigate/', title: 'Frigate', admin_only: false, port: null }]
+    signedIn(ADMIN, { 'GET /api/v1/system/device': { ...DEVICE, apps }, 'GET /api/v1/status': stepsReport({ ...NEW_UNIT, 'config.deployment': 'todo' }) })
+    const { wrapper } = await mountApp('/')
+    const section = wrapper.find('[data-setup-steps]')
+    expect(section.exists()).toBe(true)
+    const text = section.text()
+    expect(text).toContain('Set up this place')
+    expect(text).toContain('1 of 6 done')
+    expect(text).toContain('Do these with the unit mounted where it will count.')
+    const at = SIX.map((title) => text.indexOf(title))
+    expect(at.every((i) => i >= 0)).toBe(true)
+    expect([...at].sort((a, b) => a - b)).toEqual(at)
+    expect(text).toContain('Wi-Fi (optional)')
+    expect(text).toContain('Sharing (optional)')
+    expect(text).toContain('Moving the unit? Add the new place and deploy there')
+    expect(section.findAll('a[href="/location"]').some((a) => a.text() === 'Add the new place and deploy there')).toBe(true)
+    const page = wrapper.find('main').html()
+    expect(page.indexOf('tm-fake')).toBeLessThan(page.indexOf('data-setup-steps'))
+    expect(page.indexOf('data-setup-steps')).toBeLessThan(page.indexOf('>Apps<'))
+  })
+
+  it('reads 0 of 6 done when nothing is set', async () => {
+    signedIn(ADMIN, {
+      'GET /api/v1/system/device': DEVICE,
+      'GET /api/v1/status': stepsReport({ ...NEW_UNIT, 'time.plausible': 'todo' }),
+    })
+    const { wrapper } = await mountApp('/')
+    expect(wrapper.find('[data-setup-steps]').text()).toContain('0 of 6 done')
+  })
+
+  it('shows no list when all six are done, and asks for the status once', async () => {
+    vi.useFakeTimers()
+    const api = signedIn(ADMIN, { 'GET /api/v1/system/device': DEVICE, 'GET /api/v1/status': stepsReport() })
+    const { wrapper } = await mountApp('/')
+    expect(wrapper.find('[data-setup-steps]').exists()).toBe(false)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(polls(api.sent)).toHaveLength(1)
+  })
+
+  it('shows no list while it is hidden, and the health line still counts the steps', async () => {
+    signedIn(ADMIN, {
+      'GET /api/v1/system/device': DEVICE,
+      'GET /api/v1/status': stepsReport({ 'config.deployment': 'todo', 'config.mounting': 'todo', 'config.detection': 'todo', 'config.zones': 'todo', 'apps.first_count': 'todo', 'time.plausible': 'todo' }, {}, { steps_hidden: true }),
+    })
+    const { wrapper } = await mountApp('/')
+    expect(wrapper.find('[data-setup-steps]').exists()).toBe(false)
+    expect(wrapper.find('main a[href="/status"]').text()).toBe('No problems found. 6 steps left to set up.')
+  })
+
+  it('shows a viewer no list, asks no more, and sends no PUT', async () => {
+    vi.useFakeTimers()
+    const api = signedIn(VIEWER, { 'GET /api/v1/system/device': DEVICE, 'GET /api/v1/status': stepsReport({ ...NEW_UNIT }) })
+    const { wrapper } = await mountApp('/')
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(wrapper.find('[data-setup-steps]').exists()).toBe(false)
+    expect(polls(api.sent)).toHaveLength(1)
+    expect(api.sent.filter((r) => r.method === 'PUT')).toEqual([])
+  })
+
+  it('asks again every 10 seconds while the page is visible, and not while it is hidden', async () => {
+    vi.useFakeTimers()
+    const api = signedIn(ADMIN, { 'GET /api/v1/system/device': DEVICE, 'GET /api/v1/status': stepsReport({ ...NEW_UNIT }) })
+    await mountApp('/')
+    expect(polls(api.sent)).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(polls(api.sent)).toHaveLength(2)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(polls(api.sent)).toHaveLength(3)
+    setVisibility('hidden')
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(polls(api.sent)).toHaveLength(3)
+  })
+
+  it('moves a row when a later answer changes it, with no reload', async () => {
+    vi.useFakeTimers()
+    let answer = stepsReport({ ...NEW_UNIT })
+    signedIn(ADMIN, { 'GET /api/v1/system/device': DEVICE, 'GET /api/v1/status': () => json(200, answer) })
+    const { wrapper } = await mountApp('/')
+    expect(wrapper.find('[data-setup-steps]').text()).toContain('1 of 6 done')
+    answer = stepsReport({ ...NEW_UNIT, 'apps.first_count': 'ok' })
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(wrapper.find('[data-setup-steps]').text()).toContain('2 of 6 done')
+  })
+
+  it('takes the list away and stops asking when the last step is done', async () => {
+    vi.useFakeTimers()
+    let answer = stepsReport({ ...NEW_UNIT })
+    const api = signedIn(ADMIN, { 'GET /api/v1/system/device': DEVICE, 'GET /api/v1/status': () => json(200, answer) })
+    const { wrapper } = await mountApp('/')
+    answer = stepsReport()
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(wrapper.find('[data-setup-steps]').exists()).toBe(false)
+    const asked = polls(api.sent).length
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(polls(api.sent)).toHaveLength(asked)
+  })
+
+  it('keeps the rows and the sentence when the device stops answering, and redraws on the next answer', async () => {
+    vi.useFakeTimers()
+    let calls = 0
+    signedIn(ADMIN, {
+      'GET /api/v1/system/device': DEVICE,
+      'GET /api/v1/status': () => {
+        calls += 1
+        if (calls === 2) return apiError(503, 'unavailable', 'Not answering.')
+        return json(200, calls === 1 ? stepsReport({ ...NEW_UNIT }) : stepsReport({ ...NEW_UNIT, 'apps.first_count': 'ok' }))
+      },
+    })
+    const { wrapper } = await mountApp('/')
+    const sentence = wrapper.find('main a[href="/status"]').text()
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(wrapper.find('[data-setup-steps]').text()).toContain('1 of 6 done')
+    expect(wrapper.find('main a[href="/status"]').text()).toBe(sentence)
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(wrapper.find('[data-setup-steps]').text()).toContain('2 of 6 done')
+  })
+
+  it('sends Hide to the device, and takes the list away on its answer', async () => {
+    const api = signedIn(ADMIN, {
+      'GET /api/v1/system/device': DEVICE,
+      'GET /api/v1/status': stepsReport({ ...NEW_UNIT }),
+      'PUT /api/v1/status/steps': { hidden: true },
+    })
+    const { wrapper } = await mountApp('/')
+    await button(wrapper, 'Hide').trigger('click')
+    await flushPromises()
+    expect(api.sent.filter((r) => r.method === 'PUT')).toEqual([{ method: 'PUT', path: '/api/v1/status/steps', body: { hidden: true } }])
+    expect(wrapper.find('[data-setup-steps]').exists()).toBe(false)
+    expect(polls(api.sent)).toHaveLength(1)
+  })
+
+  it('keeps a Hide over a status read that was already on its way', async () => {
+    vi.useFakeTimers()
+    let calls = 0
+    let release: (response: Response) => void = () => {}
+    signedIn(ADMIN, {
+      'GET /api/v1/system/device': DEVICE,
+      'GET /api/v1/status': () => {
+        calls += 1
+        if (calls === 1) return json(200, stepsReport({ ...NEW_UNIT }))
+        return new Promise<Response>((resolve) => (release = resolve))
+      },
+      'PUT /api/v1/status/steps': { hidden: true },
+    })
+    const { wrapper } = await mountApp('/')
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(calls).toBe(2) // the poll's read is waiting for the device
+    await button(wrapper, 'Hide').trigger('click')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(wrapper.find('[data-setup-steps]').exists()).toBe(false)
+    release(json(200, stepsReport({ ...NEW_UNIT }, {}, { steps_hidden: false })))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(wrapper.find('[data-setup-steps]').exists()).toBe(false)
+  })
+
+  it("shows the API's message beside Hide when it refuses, and keeps the list", async () => {
+    signedIn(ADMIN, {
+      'GET /api/v1/system/device': DEVICE,
+      'GET /api/v1/status': stepsReport({ ...NEW_UNIT }),
+      'PUT /api/v1/status/steps': apiError(409, 'no_place', 'This device has no place in use yet.'),
+    })
+    const { wrapper } = await mountApp('/')
+    await button(wrapper, 'Hide').trigger('click')
+    await flushPromises()
+    const section = wrapper.find('[data-setup-steps]')
+    expect(section.exists()).toBe(true)
+    expect(section.text()).toContain('This device has no place in use yet.')
+  })
+
+  it('shows no list for a report with no steps, and the health line still shows', async () => {
+    const old = { ...report([counts(30, 0, 0, 0, 2)]) } as Partial<ReturnType<typeof report>>
+    delete old.steps
+    delete old.steps_hidden
+    signedIn(ADMIN, { 'GET /api/v1/system/device': DEVICE, 'GET /api/v1/status': old })
+    const { wrapper } = await mountApp('/')
+    expect(wrapper.find('[data-setup-steps]').exists()).toBe(false)
+    expect(wrapper.find('main a[href="/status"]').text()).toBe('No problems found. 2 steps left to set up.')
   })
 })

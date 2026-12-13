@@ -3057,6 +3057,48 @@
         }
       }
     },
+    "/api/v1/status/steps": {
+      "put": {
+        "tags": [
+          "status"
+        ],
+        "summary": "Steps Hidden",
+        "description": "Hide the setup steps for the place in use, or show them. Hiding with no place in use is 409 `no_place`.",
+        "operationId": "steps_hidden_api_v1_status_steps_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepsHiddenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepsHiddenOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/services": {
       "get": {
         "tags": [
@@ -8814,6 +8856,11 @@
             "type": "array",
             "title": "Steps",
             "default": []
+          },
+          "steps_hidden": {
+            "type": "boolean",
+            "title": "Steps Hidden",
+            "default": false
           }
         },
         "type": "object",
@@ -10384,6 +10431,32 @@
         ],
         "title": "Step",
         "description": "One setup step: the check that says whether it is done, and its name for a page that lacks the check."
+      },
+      "StepsHiddenIn": {
+        "properties": {
+          "hidden": {
+            "type": "boolean",
+            "title": "Hidden"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hidden"
+        ],
+        "title": "StepsHiddenIn"
+      },
+      "StepsHiddenOut": {
+        "properties": {
+          "hidden": {
+            "type": "boolean",
+            "title": "Hidden"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hidden"
+        ],
+        "title": "StepsHiddenOut"
       },
       "Street": {
         "properties": {
