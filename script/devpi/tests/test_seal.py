@@ -28,6 +28,7 @@ CARD_KEYS = {"hostname", "local_url", "hotspot", "claimed", "setup_code", "syste
 STOPPED = 3  # tm-control seal's status for "stopped at the answer"
 WIFI = "tmdev-seal-check"  # a made-up network, never joined
 DETECTION = os.environ.get("TM_DEV_SEAL_DETECTION") == "1"
+BROKER_WAIT_SECONDS = 90
 
 
 def frigate_detection(host):
@@ -74,7 +75,9 @@ def use_the_unit(host, address, expect, codedir, node_red_config, frigate_config
     now = pi_now(host)
     for n in range(2):
         after = made_up_after(f"{now:.6f}-tmseal{n}", name, width, height, now - 3 + n, now - 2 + n)
-        publish_on_pi(host, "frigate/events", {"type": "end", "before": dict(after), "after": after})
+        # The token's job restarts Node-RED, whose broker is gone for a few seconds after the job says it's done.
+        publish_on_pi(host, "frigate/events", {"type": "end", "before": dict(after), "after": after},
+                      wait=BROKER_WAIT_SECONDS)
     if DETECTION:
         turned = request_from_this_machine(address, f"{API}/cameras/{key}/frigate-detection", "PUT", cookie,
                                            {"enabled": True})
