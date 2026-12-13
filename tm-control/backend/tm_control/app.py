@@ -33,6 +33,7 @@ from tm_control.modules.setup.eula import load_eula
 from tm_control.modules.setup_history import snapshot
 from tm_control.modules.setup_history.poster import Poster
 from tm_control.modules.sharing.notice import load_notice
+from tm_control.modules.status import steps
 from tm_control.modules.update.router import Memory as UpdateMemory
 
 API_PREFIX = "/api/v1"
@@ -132,7 +133,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         tick=picture_taker.TICK / quick,
         zone=lambda: _device_zone(app.state),
     )
-    check_groups = fake.status_groups() if settings.fake else [g for m in modules.MODULES for g in m.check_groups]
+    if settings.fake:
+        check_groups = fake.status_groups(fake.status_preset(os.environ.get("TM_CONTROL_FAKE_STEPS")))
+    else:
+        check_groups = [g for m in modules.MODULES for g in m.check_groups]
     # Each report reconciles the places first (decision 5), so the Location check reads the result.
     app.state.status = StatusCache(
         check_groups,
@@ -142,6 +146,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             feed=app.state.feed_recovery.summary() if app.state.feed_recovery.started else None,
         ),
         prepare=lambda: reconcile.for_status_report(app.state),
+        steps=steps.STEPS,
+        page_for=steps.page_for,
     )
     install_error_handlers(app)
     app.add_middleware(CsrfMiddleware)

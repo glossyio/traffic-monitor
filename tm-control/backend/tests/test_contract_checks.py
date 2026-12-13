@@ -50,14 +50,16 @@ def config_group_with(apps, preset: dict):
 
 
 def test_cameras_match(apps):
+    apps.edit_config_yml(lambda data: data["deployment"].update(road_angle_deg=12.5))  # the radar's angle is set
     checks = config_group(apps)
     assert list(checks) == [
-        "config.cameras", "config.zones", "config.zone_names", "config.setup_names", "config.radars",
-        "config.deployment", "config.thingsboard", "config.sharing", "config.frigate_plus",
+        "config.cameras", "config.detection", "config.zones", "config.zone_names", "config.setup_names",
+        "config.radars", "config.deployment", "config.mounting", "config.thingsboard", "config.sharing",
+        "config.frigate_plus",
     ]
     assert [c.title for c in checks.values()] == [
-        "Cameras in config.yml", "Zones", "Zone names", "Model and profile names", "Radar names", "Location",
-        "ThingsBoard upload", "Sharing", "Frigate+",
+        "Cameras in config.yml", "Detection", "Zones", "Zone names", "Model and profile names", "Radar names",
+        "Location", "Mounting", "ThingsBoard upload", "Sharing", "Frigate+",
     ]
     assert {c.id: c.status for c in checks.values()} == dict.fromkeys(checks, "ok")
 
@@ -96,15 +98,11 @@ def test_record_off_is_a_warning_not_an_error(apps):
     )
 
 
-def test_detection_off_in_frigate_is_a_warning_with_the_link(apps):
+def test_detection_off_leaves_cameras_in_config_ok_and_says_nothing_about_detection(apps):
     apps.edit_json(FRIGATE_CONFIG, lambda config: config["cameras"]["picam_h265"]["detect"].update(enabled=False))
     check = config_group(apps)["config.cameras"]
-    assert check.status == "warn"
-    assert check.fix == contracts.CAMERAS_LINK
-    assert check.detail == (
-        "Events from picam_h265 are not recorded: Frigate's detection is off for it. Turn Frigate detection on if "
-        "you want them."
-    )
+    assert (check.status, check.fix) == ("ok", None)
+    assert check.detail == "picam_h265 is in Frigate and enabled in config.yml."
 
 
 def test_detection_off_doesnt_matter_while_database_capture_is_off(apps):
@@ -689,11 +687,12 @@ def state(tmp_path):
     return state
 
 
-def with_place(state, survey_id=SURVEY_ID, status="in_use"):
+def with_place(state, survey_id=SURVEY_ID, status="in_use", source="ui", lat=None, lon=None, timezone="Etc/UTC",
+               description=""):
     from tm_control.modules.location.places import Places
 
     places = Places(state)
-    places.create(survey_id, "", None, None, [], "ui", status, None, now=1000)
+    places.create(survey_id, description, lat, lon, [], source, status, None, now=1000, timezone=timezone)
     places.mark_reconciled(now=1000)
     return places
 
@@ -728,6 +727,56 @@ def test_location_with_no_place_says_no_location_is_set(apps, state):
     assert (check.status, check.detail) == ("ok", "No location is set.")
 
 
+NO_POINT = "This place has no latitude and longitude. Add the place where the unit is and deploy there."
+NO_ZONE = "This place has no time zone. Pick it on the Location page."
+NEITHER = (
+    "This place has no latitude and longitude, and no time zone. Add the place where the unit is, with its time zone, "
+    "and deploy there."
+)
+
+
+@pytest.mark.parametrize(
+    "place, status, detail",
+    [
+        pytest.param({"source": "default", "timezone": None}, "todo", NEITHER, id="default, no point, no zone"),
+        pytest.param({"source": "default"}, "todo", NO_POINT, id="default, no point, zone"),
+        pytest.param({"source": "ui", "timezone": None}, "todo", NO_ZONE, id="ui, no point, no zone"),
+        pytest.param({"source": "ui"}, "ok", f"Place {SURVEY_ID} is in use.", id="ui, no point, zone"),
+        pytest.param({"source": "imported_config", "lat": 45.5, "lon": -122.6, "timezone": None}, "todo", NO_ZONE,
+                     id="imported, point, no zone"),
+        pytest.param({"source": "default", "lat": 45.5, "lon": -122.6}, "ok", f"Place {SURVEY_ID} is in use.",
+                     id="default, point, zone"),
+    ],
+)
+def test_location_says_what_the_place_in_use_still_needs(apps, state, place, status, detail):
+    with_place(state, **place)
+    check = location_check(apps, state, survey_id=SURVEY_ID)
+    assert (check.status, check.detail) == (status, detail)
+    assert fix_of(check) == (LOCATION_LINK if status == "todo" else None)
+
+
+@pytest.mark.parametrize(
+    "place",
+    [
+        {"source": "default", "timezone": "America/Denver"},
+        {"source": "imported_config", "lat": 45.5, "lon": -122.6, "timezone": None},
+    ],
+    ids=["no point, a zone", "a point, no zone"],
+)
+def test_location_to_do_names_no_description_coordinate_or_zone(apps, state, place):
+    with_place(state, description="Elm Street at 4th", **place)
+    check = location_check(apps, state, survey_id=SURVEY_ID)
+    assert check.status == "todo"
+    for word in ("Elm", "4th", "45.5", "122.6", "Denver"):
+        assert word not in check.detail
+
+
+def test_location_errors_and_warnings_come_before_to_do(apps, state):
+    with_place(state, source="default", timezone=None)
+    assert location_check(apps, state, lat="north").status == "error"
+    assert location_check(apps, state, lat=45.0, survey_id="ffffffff-si").status == "warn"
+
+
 def test_location_without_a_state_skips_the_places_check(apps):
     check = location_check(apps, survey_id=SURVEY_ID)  # no State in the Context: nothing to compare with
     assert check.status == "ok"
@@ -751,6 +800,101 @@ def test_a_status_body_from_older_flows_reads_the_same(apps):
 def test_deployment_missing_is_ok(apps):
     apps.edit_config_yml(lambda data: data.pop("deployment"))
     assert config_group(apps)["config.deployment"].status == "ok"
+
+
+# Mounting. The fixture's top-level deployment block has heading_deg 0 and no road_angle_deg, and has one enabled camera
+# and one enabled radar.
+
+MOUNTING_LINK = ("link", "/location/mounting", "Open the Mounting page")
+RADAR = "TM_RADAR_SERIAL_PORT_00"
+NO_ANGLE = f"No angle into the road is set for {RADAR}, so speeds aren't corrected for it."
+
+
+def mounting_check(apps, edit=None):
+    if edit is not None:
+        apps.edit_config_yml(edit)
+    return config_group(apps)["config.mounting"]
+
+
+def test_mounting_says_a_radar_has_no_angle(apps):
+    check = mounting_check(apps)
+    assert (check.status, check.detail, fix_of(check)) == ("todo", NO_ANGLE, MOUNTING_LINK)
+
+
+def test_mounting_says_which_sensors_have_no_heading(apps):
+    check = mounting_check(apps, lambda data: data["deployment"].update(heading_deg=None, road_angle_deg=20))
+    assert (check.status, check.detail, fix_of(check)) == (
+        "todo", f"No heading is set for picam_h265 and {RADAR}.", MOUNTING_LINK)
+
+
+def test_mounting_says_both_with_the_heading_first(apps):
+    check = mounting_check(apps, lambda data: data["deployment"].pop("heading_deg"))
+    assert (check.status, check.detail, fix_of(check)) == (
+        "todo", f"No heading is set for picam_h265 and {RADAR}. {NO_ANGLE}", MOUNTING_LINK)
+
+
+def test_mounting_names_a_camera_as_the_cameras_check_does(apps):
+    point_at(apps, NEUTRAL, "picam_h265")
+    check = mounting_check(apps, lambda data: data["deployment"].update(heading_deg=None, road_angle_deg=20))
+    assert check.detail == f"No heading is set for {NEUTRAL} (picam_h265) and {RADAR}."
+
+
+def test_mounting_reads_a_sensors_own_block_before_the_top_level_one(apps):
+    def edit(data):
+        data["deployment"].update(heading_deg=None)
+        data["sensors"]["cameras"]["picam_h265"]["deployment"] = {"heading_deg": 40}
+        data["sensors"]["radars"][RADAR]["deployment"] = {"heading_deg": 220, "road_angle_deg": 5}
+
+    check = mounting_check(apps, edit)
+    assert (check.status, check.detail) == (
+        "ok", "Each sensor has its heading, and each radar its angle into the road.")
+
+
+def test_mounting_is_ok_with_everything_set(apps):
+    check = mounting_check(apps, lambda data: data["deployment"].update(road_angle_deg=0))
+    assert (check.status, check.detail, check.fix) == (
+        "ok", "Each sensor has its heading, and each radar its angle into the road.", None)
+
+
+def test_mounting_does_not_name_a_disabled_radar(apps):
+    def edit(data):
+        data["sensors"]["radars"][RADAR]["enabled"] = False
+        data["sensors"]["radars"]["TM_RADAR_SERIAL_PORT_01"] = {"enabled": False}
+
+    check = mounting_check(apps, edit)
+    assert (check.status, check.detail, check.fix) == ("ok", "Each sensor has its heading.", None)
+
+
+def test_mounting_does_not_name_an_air_quality_monitor(apps):
+    def edit(data):
+        data["deployment"].update(road_angle_deg=10)
+        data["sensors"]["airquality_monitors"]["sensorname01"]["enabled"] = True
+
+    check = mounting_check(apps, edit)
+    assert check.status == "ok" and "sensorname01" not in check.detail
+
+
+def test_mounting_with_no_camera_or_radar_enabled(apps):
+    def edit(data):
+        data["sensors"]["cameras"]["picam_h265"]["enabled"] = False
+        data["sensors"]["radars"][RADAR]["enabled"] = False
+
+    check = mounting_check(apps, edit)
+    assert (check.status, check.detail, check.fix) == ("ok", "No camera or radar is enabled.", None)
+
+
+@pytest.mark.parametrize(
+    "problem, opening",
+    [("missing", "config.yml is missing"), ("invalid", "config.yml has a YAML error")],
+)
+def test_mounting_cannot_be_checked_without_config_yml(apps, problem, opening):
+    if problem == "missing":
+        apps.config_yml.unlink()
+    else:
+        apps.config_yml.write_text("sensors:\n  cameras: [unclosed\n")
+    check = config_group(apps)["config.mounting"]
+    assert (check.status, check.fix) == ("unknown", None)
+    assert check.detail == f"{opening}, so how the sensors are mounted can't be checked."
 
 
 # ThingsBoard upload. The fixture's thingsboard block is the template's: enabled false, a host, protocol http.
@@ -1681,3 +1825,202 @@ def test_no_check_quotes_a_name(apps):
     words = [word.lower() for word in (title + " " + profile.replace("_", " ")).split()]
     for detail in details:
         assert not any(word in detail.lower().replace("'", " ").split() for word in words)
+
+
+# The Detection check (config.detection)
+
+def detection_check(apps, reading, **detect):
+    """config.detection with Node-RED's reading set (None: it can't say), and Frigate's detection per camera."""
+    for name, on in detect.items():
+        apps.edit_json(FRIGATE_CONFIG, lambda config, name=name, on=on: config["cameras"][name]["detect"].update(
+            enabled=on))
+    context = apps.context()
+    context.probes["setup.counted"] = reading
+    group = run_group(contracts.GROUP, context)
+    return {check.id: check for check in group.checks}["config.detection"]
+
+
+def two_cameras_a_and_b(apps):
+    import copy
+
+    def entries(data):
+        data["sensors"]["cameras"] = {"a": {"enabled": True}, "b": {"enabled": True}}
+
+    apps.edit_config_yml(entries)
+    apps.edit_json(FRIGATE_CONFIG, lambda config: config.update(cameras={
+        "a": config["cameras"]["picam_h265"], "b": copy.deepcopy(config["cameras"]["picam_h265"])}))
+
+
+OFF_TODO = "Detection is off for picam_h265, so nothing is counted yet."
+OFF_WARN = ("Detection is off for picam_h265, which counted here before, so counting has stopped. Turn Frigate "
+            "detection back on.")
+
+
+def test_detection_is_to_do_while_a_new_camera_has_it_off(apps):
+    check = detection_check(apps, {"picam_h265": False}, picam_h265=False)
+    assert (check.status, check.title, check.detail, check.fix) == (
+        "todo", "Detection", OFF_TODO, contracts.CAMERAS_LINK)
+
+
+def test_detection_is_a_warning_when_a_camera_that_counted_has_it_off(apps):
+    check = detection_check(apps, {"picam_h265": True}, picam_h265=False)
+    assert (check.status, check.detail, check.fix) == ("warn", OFF_WARN, contracts.CAMERAS_LINK)
+
+
+def test_detection_is_a_warning_when_node_red_cannot_say(apps):
+    check = detection_check(apps, None, picam_h265=False)
+    assert (check.status, check.detail, check.fix) == ("warn", OFF_WARN, contracts.CAMERAS_LINK)
+
+
+def test_detection_names_the_warning_first_then_the_to_do(apps):
+    two_cameras_a_and_b(apps)
+    check = detection_check(apps, {"a": True, "b": False}, a=False, b=False)
+    assert (check.status, check.fix) == ("warn", contracts.CAMERAS_LINK)
+    assert check.detail == (
+        "Detection is off for a, which counted here before, so counting has stopped. Turn Frigate detection back on. "
+        "Detection is off for b, so nothing is counted yet.")
+
+
+def test_detection_lists_the_cameras_it_names(apps):
+    two_cameras_a_and_b(apps)
+    check = detection_check(apps, {"a": False, "b": False}, a=False, b=False)
+    assert (check.status, check.detail) == ("todo", "Detection is off for a and b, so nothing is counted yet.")
+
+
+def test_detection_to_do_when_no_camera_records(apps):
+    apps.edit_config_yml(lambda data: data["sensors"]["cameras"]["picam_h265"].update(enabled=False))
+    check = detection_check(apps, {})
+    assert (check.status, check.fix, check.detail) == (
+        "todo", contracts.CAMERAS_LINK,
+        "No camera has both Frigate detection and Database capture on, so nothing is counted.")
+
+
+def test_detection_is_ok_when_it_is_on(apps):
+    for reading in ({"picam_h265": False}, {"picam_h265": True}, None):
+        check = detection_check(apps, reading)
+        assert (check.status, check.detail, check.fix) == ("ok", "Detection is on for picam_h265.", None)
+
+
+def test_detection_asks_node_red_only_when_a_camera_is_off(apps):
+    context = apps.context()
+    group = run_group(contracts.GROUP, context)
+    assert "setup.counted" not in context.probes
+    assert {check.id: check for check in group.checks}["config.detection"].status == "ok"
+
+
+def test_detection_is_unknown_when_frigate_does_not_answer(apps):
+    apps.answers[FRIGATE_VERSION] = (None, None)
+    check = detection_check(apps, {"picam_h265": True})
+    assert (check.status, check.fix) == ("unknown", None)
+    assert check.detail == "Frigate isn't answering, so detection can't be checked."
+
+
+def test_detection_is_unknown_in_safe_mode(apps):
+    safe_mode(apps)
+    check = detection_check(apps, {"picam_h265": True})
+    assert (check.status, check.fix) == ("unknown", None)
+    assert check.detail == "Frigate is in safe mode, with no cameras, so detection can't be checked."
+
+
+def test_detection_is_unknown_without_config_yml(apps):
+    apps.config_yml.unlink()
+    check = detection_check(apps, {})
+    assert (check.status, check.detail) == ("unknown", "config.yml is missing, so detection can't be checked.")
+
+
+# The Zones check's note (config.zones): to do until a recorded camera's zones change after its place was set up, or an
+# administrator says they fit
+
+ZONES_TODO = ("The zones of picam_h265 are as they were when this place was set up. Adjust them in Frigate to fit the "
+              "street, or say on the Cameras page that they fit.")
+ZONES_OK = ("Each enabled camera has zone_capture, zone_near, zone_far, and zone_radar, turned on. They were adjusted "
+            "or confirmed for this place.")
+
+
+def zones_check(apps, state, reading):
+    """config.zones with the state store and Node-RED's reading set (None: it can't say)."""
+    from tm_control.modules.apps import setup
+
+    context = apps.context(state)
+    context.probes[setup.COUNTED] = reading
+    [check] = contracts.zones(context)
+    return check
+
+
+def move_a_corner(apps):
+    apps.edit_json(FRIGATE_CONFIG, lambda config: config["cameras"]["picam_h265"]["zones"]["zone_capture"].update(
+        coordinates="0.11,0.12,0.53,0.14,0.55,0.56"))
+
+
+def test_zones_are_to_do_while_a_new_camera_has_them_as_they_were(apps, state):
+    check = zones_check(apps, state, {"picam_h265": False})
+    assert (check.status, check.detail, check.fix) == ("todo", ZONES_TODO, contracts.CAMERAS_LINK)
+
+
+def test_zones_of_a_camera_that_counted_under_an_earlier_version_are_done(apps, state):
+    """Review focus 2: the first note of a camera in service starts as fitting."""
+    check = zones_check(apps, state, {"picam_h265": True})
+    assert (check.status, check.detail, check.fix) == ("ok", ZONES_OK, None)
+
+
+def test_zones_wait_while_node_red_cant_say_whether_a_camera_with_no_note_counted(apps, state):
+    """Review focus 1: flows from before this version answer 404; nothing reads done, and nothing is noted."""
+    from tm_control.modules.location.setup_marks import ZoneNotes
+
+    check = zones_check(apps, state, None)
+    assert (check.status, check.fix) == ("unknown", None)
+    assert check.detail == ("Node-RED didn't answer, so it isn't known yet whether the zones of picam_h265 were "
+                            "adjusted for this place.")
+    assert ZoneNotes(state).settle({"picam_h265": "any"}, None) == {"picam_h265": "pending"}  # no note was taken
+
+
+def test_zones_moved_after_the_note_are_done(apps, state):
+    assert zones_check(apps, state, {"picam_h265": False}).status == "todo"
+    move_a_corner(apps)
+    check = zones_check(apps, state, {"picam_h265": False})
+    assert (check.status, check.detail, check.fix) == ("ok", ZONES_OK, None)
+
+
+def test_zones_an_administrator_said_fit_are_done(apps, state):
+    from tm_control.modules.cameras.zones import zones_hash
+    from tm_control.modules.location.setup_marks import ZoneNotes
+
+    assert zones_check(apps, state, {"picam_h265": False}).status == "todo"
+    frigate = probes.frigate_config(apps.context())
+    ZoneNotes(state).fit("picam_h265", zones_hash(frigate["cameras"]["picam_h265"]))
+    check = zones_check(apps, state, {"picam_h265": False})
+    assert (check.status, check.detail, check.fix) == ("ok", ZONES_OK, None)
+
+
+def test_a_missing_zone_is_still_the_warning_with_a_note(apps, state):
+    assert zones_check(apps, state, {"picam_h265": False}).status == "todo"
+    apps.edit_json(FRIGATE_CONFIG, lambda config: config["cameras"]["picam_h265"]["zones"].pop("zone_far"))
+    check = zones_check(apps, state, {"picam_h265": False})
+    assert check.status == "warn"
+    assert check.detail == (
+        "Camera picam_h265 has no zone_far in Frigate; without zone_near and zone_far, events get a direction only "
+        "from the radar. Draw the missing zones in Frigate, named exactly as listed."
+    )
+    assert check.fix == contracts.frigate_zones_link("picam_h265")
+
+
+def test_zones_without_the_state_store_are_as_before(apps):
+    context = apps.context()
+    [check] = contracts.zones(context)
+    assert (check.status, check.detail, check.fix) == (
+        "ok", "Each enabled camera has zone_capture, zone_near, zone_far, and zone_radar, turned on.", None)
+    assert "setup.counted" not in context.probes
+
+
+def test_zones_with_no_camera_recorded_are_as_before(apps, state):
+    apps.edit_config_yml(lambda data: data["sensors"]["cameras"]["picam_h265"].update(enabled=False))
+    check = zones_check(apps, state, {"picam_h265": False})
+    assert (check.status, check.detail) == (
+        "ok", "Each enabled camera has zone_capture, zone_near, zone_far, and zone_radar, turned on.")
+
+
+def test_zones_name_a_camera_by_its_key_and_frigates_name(apps, state):
+    point_at(apps, NEUTRAL, "picam_h265")
+    check = zones_check(apps, state, {NEUTRAL: False})
+    assert check.status == "todo"
+    assert check.detail.startswith(f"The zones of {NEUTRAL} (picam_h265) are as they were")

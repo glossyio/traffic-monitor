@@ -55,7 +55,9 @@ Rules for migrations:
 From the repo root, in the dev venv:
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install -r script/requirements-dev   # once
+python3 -m venv .venv                                                           # once, with the next two lines
+.venv/bin/pip install --require-hashes -r tm-control/backend/requirements.lock
+.venv/bin/pip install -r script/requirements-dev
 .venv/bin/python -m pytest container/node-red-tm/schema/tests
 ```
 

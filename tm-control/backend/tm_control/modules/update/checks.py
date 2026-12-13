@@ -87,8 +87,14 @@ def power(context: Context) -> list[Check]:
 
 
 def clock(context: Context) -> list[Check]:
-    """The Date and time row; a clock before 2026 stays an error, because GitHub's certificate can't be checked."""
-    return [row.model_copy(update={"id": "update.clock", "title": "Clock"}) for row in time_clock(context)]
+    """The Date and time row; a clock before 2026 stays an error, because GitHub's certificate can't be checked. A
+    setup step's to-do is a warning here: this row is no step."""
+    return [
+        row.model_copy(
+            update={"id": "update.clock", "title": "Clock", "status": "warn" if row.status == "todo" else row.status}
+        )
+        for row in time_clock(context)
+    ]
 
 
 def restart(context: Context) -> list[Check]:

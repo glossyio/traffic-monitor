@@ -165,6 +165,15 @@ class NodeRed:
             raise NodeRedError("unexpected")
         return dict(found)
 
+    def counted(self, survey_id: str) -> dict[str, bool]:
+        """For each camera (a sensors.cameras key) with an open deployment at the survey: whether that deployment has
+        an event that entered zone_capture. Flows from before this route answer 404, which is "unexpected", never
+        "nothing counted"."""
+        found = self._object(f"/surveys/{quote(survey_id, safe='')}/counted").get("cameras")
+        if not isinstance(found, dict) or not all(isinstance(value, bool) for value in found.values()):
+            raise NodeRedError("unexpected")
+        return dict(found)
+
     def tracked(self, camera: str) -> _Tracked | None:
         """What Frigate is tracking on the camera (a sensors.cameras key) right now: each object's label and whether it
         is stationary, in Frigate's order, and nothing else. None when Frigate gave no list to trust (its detection is

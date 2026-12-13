@@ -8,6 +8,7 @@ import {
   radarChoices,
   rowState,
   zoneNote,
+  zonesNoteLine,
   zonesText,
 } from '../src/modules/cameras/rows'
 import { MADE_UP_ZONE, RADARS, ZONE_NAMES, cameraRow, newRow, type CameraRadar } from './fake-api'
@@ -314,5 +315,35 @@ describe('intersectionAdvice', () => {
     expect(intersectionAdvice(cameraRow({ intersection: false }))).toBeNull()
     expect(intersectionAdvice(cameraRow({ intersection: null }))).toBeNull()
     expect(intersectionAdvice(newRow('main_st'))).toBeNull()
+  })
+})
+
+describe('zonesNoteLine', () => {
+  it('says the zones are as they were, and offers the button, for untouched', () => {
+    expect(zonesNoteLine(cameraRow({ zones_note: 'untouched' }))).toEqual({
+      text:
+        'Zones: as they were when this place was set up. Adjust them in Frigate to fit the street, or say that ' +
+        'they fit.',
+      action: true,
+    })
+  })
+
+  it('says the zones were adjusted, with no button, for changed', () => {
+    expect(zonesNoteLine(cameraRow({ zones_note: 'changed' }))).toEqual({
+      text: 'Zones: adjusted since this place was set up.',
+      action: false,
+    })
+  })
+
+  it('says the zones are confirmed, with no button, for fits', () => {
+    expect(zonesNoteLine(cameraRow({ zones_note: 'fits' }))).toEqual({
+      text: 'Zones: confirmed as fitting this place.',
+      action: false,
+    })
+  })
+
+  it('is nothing for no note', () => {
+    expect(zonesNoteLine(cameraRow({ zones_note: null }))).toBeNull()
+    expect(zonesNoteLine(cameraRow({ zones_note: undefined }))).toBeNull()
   })
 })

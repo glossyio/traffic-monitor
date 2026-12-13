@@ -19,6 +19,12 @@ describe('the home page', () => {
     expect(link.text()).toBe('2 problems need attention')
   })
 
+  it('counts the setup steps left in the health line', async () => {
+    signedIn(VIEWER, { 'GET /api/v1/system/device': DEVICE, 'GET /api/v1/status': report([counts(30, 0, 0, 0, 5)]) })
+    const { wrapper } = await mountApp('/')
+    expect(wrapper.find('main a[href="/status"]').text()).toBe('No problems found. 5 steps left to set up.')
+  })
+
   it('leaves the health line out when the status can\'t be read', async () => {
     signedIn(VIEWER, { 'GET /api/v1/system/device': DEVICE })
     const { wrapper } = await mountApp('/')

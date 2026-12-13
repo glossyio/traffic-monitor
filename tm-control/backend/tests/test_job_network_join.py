@@ -246,7 +246,11 @@ def load_job():
     loader = importlib.machinery.SourceFileLoader("tm_job_network_join", str(JOB))
     spec = importlib.util.spec_from_loader("tm_job_network_join", loader)
     module = importlib.util.module_from_spec(spec)
-    loader.exec_module(module)
+    before, sys.dont_write_bytecode = sys.dont_write_bytecode, True  # no __pycache__ beside the job
+    try:
+        loader.exec_module(module)
+    finally:
+        sys.dont_write_bytecode = before
     return module
 
 
