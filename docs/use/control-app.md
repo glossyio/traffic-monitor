@@ -48,9 +48,11 @@ The code works once. After several wrong codes, setup makes you wait before the 
 
 ## The system password
 
-The system password is the password of the Raspberry Pi user account: the one you log in to Cockpit and SSH with. Setup offers to change it, with a **Use the same password as my account** checkbox. Skip the step to keep the password the account has. To change it later, use Cockpit's **Accounts** page, or run `passwd` over SSH.
+The system password is the password of the Raspberry Pi user account: the one you log in to Cockpit and SSH with. Setup offers to change it, with a **Use the same password as my account** checkbox. With the box ticked there is one password to remember and no spare, because the system password is how a lost administrator password is reset. Skip the step to keep the password the account has. On a device that came with a printed card, that is the system password on the card; set a new one if anyone else has seen the card.
 
-If someone else installed the device, you may not know the account's name. Setup's system-password step and the home page's **Cockpit** tile show it to the administrator.
+To change it later, an administrator opens **System password** on the [Device page](device-health.md#system-password). Nothing shows the current password. Cockpit's **Accounts** page and `passwd` in a terminal work too.
+
+If someone else installed the device, you may not know the account's name. Setup's system-password step, the Device page's **System password** section, and the home page's **Cockpit** tile show it to the administrator.
 
 ## Log in
 
@@ -100,10 +102,11 @@ Open **Account** from the menu. Under **Change your password**, enter your curre
 
 * **A viewer's password:** the administrator sets a new one on the **Users** page.
 * **The administrator's password:** see the next section.
+* **The system password:** the administrator sets a new one in **System password** on the Device page.
 
 ### If the administrator's password is lost
 
-Someone who can log in to the device with the Raspberry Pi user account can start over. Open a terminal over SSH, or in Cockpit at `http://<device>:9090`, and run:
+Someone who can log in to the device with the Raspberry Pi user account can start over. On a device that came with a printed card, the card has the account's name and its system password, unless the password has been changed since. Such a device has SSH turned off, so use Cockpit's terminal. Open a terminal over SSH, or in Cockpit at `http://<device>:9090`, and run:
 
 ```bash
 sudo tm-control reset-admin

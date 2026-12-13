@@ -145,6 +145,10 @@ Administrators set the credentials the device uses for outside services in **Tok
 
 An older device may have kept a token in `config.yml` or in the add-on's env file, or a Frigate+ key in `frigate.env`. The installer moves it to the device's secrets, so uploads, plate reads, and Frigate+ keep working, and the Sharing page, the Device page, and the Detection page show each as set. A warning on the Status page's ThingsBoard upload check says when `config.yml` still holds a token key, which nothing reads, or when the upload is on without a token.
 
+### System password
+
+Administrators can set a new password for the system account, the one for Cockpit and SSH. Open **System password**, enter the new password twice, and choose **Set system password**. The password the account had stops working. Nothing shows a system password, so keep the new one somewhere safe. The section names the account.
+
 ### Radar settings
 
 Administrators change what a radar reports in **Radar settings**. The section is closed when the page opens; select its heading to open it. It has a form for each radar listed under `sensors.radars` in `config.yml`, a radar that is turned off included, headed by the radar's name and, when the radar has answered, its model and firmware, such as "OPS243-A, firmware 1.2.1." Until it has answered, the form says "No answer from the radar yet." The angles that correct the radar's speeds aren't here: they belong to how the radar is aimed at the road, on the [Location page](location.md#what-the-radar-reports).
