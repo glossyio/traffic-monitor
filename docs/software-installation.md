@@ -60,4 +60,4 @@ Remote devices reboot by themselves when the install needs it. The installer pri
 ## Next steps
 
 1. [Choose a site and mount](deployment-and-mounting-guide.md) the device.
-2. [First-time setup](setup-guide.md): claim the device, turn on detection, adjust the zones, and record the location.
+2. [First-time setup](setup-guide.md): claim the device, set the clock, record the location and how it is mounted, turn on detection, adjust the zones, and check the first count.
