@@ -2140,6 +2140,18 @@ def test_a_save_that_starts_a_deployment_shows_the_setup_steps_again(admin, reco
     assert steps_hidden(admin) is False
 
 
+def test_a_save_expires_the_status_report_after_it_lets_go_of_the_lock(admin, recorded, monkeypatch):
+    """expire() waits for a report that is being made, and that report's reconcile waits for the lock a save holds."""
+    in_use = first_place(admin)
+    fill_camera(admin, in_use)
+    app_state = admin.app.state
+    held = []
+    expire = app_state.status.expire
+    monkeypatch.setattr(app_state.status, "expire", lambda: (held.append(app_state.reconcile_lock.locked()), expire()))
+    saved(admin, in_use, [item(CAMERA, **{**POLE, "heading_deg": 90})], moved=True)
+    assert held == [False]
+
+
 def test_a_save_that_starts_nothing_leaves_the_setup_steps_hidden(admin, recorded):
     in_use = first_place(admin)
     fill_camera(admin, in_use)

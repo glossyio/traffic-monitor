@@ -1972,7 +1972,6 @@ def save_mounting(survey_id: str, body: MountingIn, request: Request, admin: Use
             corrected.append((row, each))
         if starting:  # before the file moves the unit: a save that fails after it leaves the notes due, never current
             ZoneNotes(app_state.state).mark_all_due()
-            app_state.status.expire()  # the setup steps show again at once
         try:
             for each in written:
                 config.set_sensor_mounting(each.sensor_type, each.sensor_name, each)
@@ -2030,6 +2029,9 @@ def save_mounting(survey_id: str, body: MountingIn, request: Request, admin: Use
     for name, pair in changed.items():
         audit.record(admin.id, "survey.radar_cosine", _cosine_detail(place.id, name, radars.file(name), pair))
     if starting:
+        # The setup steps show again at once. After the lock: expire() waits for a report that is being made, and that
+        # report's reconcile waits for this lock.
+        app_state.status.expire()
         answer["reloaded"], latest = _poll_rows(
             app_state.nodered, place.id, lambda rows: starting <= _started(rows, saved_at)
         )
