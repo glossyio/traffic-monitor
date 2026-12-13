@@ -119,6 +119,38 @@ def test_generated_at_is_iso_8601_with_an_offset_to_the_second():
     assert generated.microsecond == 0
 
 
+def test_the_hidden_hook_sets_steps_hidden():
+    cache = StatusCache([], context, hidden=lambda: True)
+    assert cache.report().steps_hidden is True
+
+
+def test_no_hidden_hook_leaves_steps_hidden_false():
+    assert StatusCache([], context).report().steps_hidden is False
+
+
+def test_a_hidden_hook_that_raises_reads_as_false_and_is_logged_by_class(caplog):
+    def hidden():
+        raise RuntimeError("secret-value")
+
+    cache = StatusCache([CheckGroup("demo", "Demo", [lambda ctx: [ok_check("demo.check")]])], context, hidden=hidden)
+    with caplog.at_level(logging.WARNING):
+        report = cache.report()
+    assert report.steps_hidden is False
+    assert [c.id for g in report.groups for c in g.checks] == ["demo.check"]
+    assert [r.getMessage() for r in caplog.records] == ["the status report's hidden hook failed: RuntimeError"]
+
+
+def test_the_hidden_hook_is_called_once_per_fresh_report():
+    calls = []
+    cache = StatusCache([], context, ttl=5.0, hidden=lambda: calls.append(1) or False)
+    cache.report()
+    cache.report()
+    assert len(calls) == 1
+    cache.expire()
+    cache.report()
+    assert len(calls) == 2
+
+
 def test_cache_reuses_a_fresh_report_and_force_bypasses_it():
     fn = counting(lambda ctx: [ok_check("demo.count")])
     fn.__name__ = "count"

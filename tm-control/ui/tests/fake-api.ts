@@ -84,10 +84,83 @@ export type Group = components['schemas']['Group']
 export type Check = components['schemas']['Check']
 type Fix = components['schemas']['Fix']
 
-export function report(groups: Group[], generatedAt = '2026-10-28T14:32:00-07:00') {
+export type Step = components['schemas']['Step']
+
+export function report(
+  groups: Group[],
+  extra: { generated_at?: string; steps?: Step[]; steps_hidden?: boolean } = {},
+) {
   const summary = { ok: 0, todo: 0, warn: 0, error: 0, unknown: 0 }
   for (const check of groups.flatMap((group) => group.checks)) summary[check.status] += 1
-  return { generated_at: generatedAt, summary, groups, steps: [] }
+  return {
+    generated_at: extra.generated_at ?? '2026-10-28T14:32:00-07:00',
+    summary,
+    groups,
+    steps: extra.steps ?? [],
+    steps_hidden: extra.steps_hidden ?? false,
+  }
+}
+
+// The setup steps as the backend's STEPS table has them (check, title, optional), and what each step's check says
+// when it isn't ok: its page and its fix link, as the backend words them.
+export const STEPS: Step[] = [
+  { check: 'time.plausible', title: 'Clock', optional: false },
+  { check: 'config.deployment', title: 'Location', optional: false },
+  { check: 'config.mounting', title: 'Mounting', optional: false },
+  { check: 'config.detection', title: 'Detection', optional: false },
+  { check: 'config.zones', title: 'Zones', optional: false },
+  { check: 'apps.first_count', title: 'First count', optional: false },
+  { check: 'network.wifi', title: 'Wi-Fi', optional: true },
+  { check: 'config.sharing', title: 'Sharing', optional: true },
+]
+
+type Page = components['schemas']['Page']
+
+const STEP_PAGES: Record<string, Page> = {
+  'time.plausible': { text: 'Date and time', href: '/time', external: false },
+  'config.deployment': { text: 'Location', href: '/location', external: false },
+  'config.mounting': { text: 'Mounting', href: '/location/mounting', external: false },
+  'config.detection': { text: 'Cameras', href: '/cameras', external: false },
+  'config.zones': { text: 'Cameras', href: '/cameras', external: false },
+  'apps.first_count': { text: 'Dashboard', href: '/dashboard/', external: true },
+  'network.wifi': { text: 'Network', href: '/network', external: false },
+  'config.sharing': { text: 'Sharing', href: '/sharing', external: false },
+}
+
+const STEP_FIXES: Record<string, Fix | undefined> = {
+  'time.plausible': { kind: 'link', text: 'Set the date and time', href: '/time', external: false },
+  'config.deployment': { kind: 'link', text: 'Open the Location page', href: '/location', external: false },
+  'config.mounting': { kind: 'link', text: 'Open the Mounting page', href: '/location/mounting', external: false },
+  'config.detection': { kind: 'link', text: 'Open the Cameras page', href: '/cameras', external: false },
+  'config.zones': { kind: 'link', text: 'Open the Cameras page', href: '/cameras', external: false },
+  'apps.first_count': undefined, // "Waiting for detection." has no link
+  'network.wifi': undefined,
+  'config.sharing': { kind: 'link', text: 'Review sharing', href: '/sharing', external: false },
+}
+
+// A whole report with the eight steps and one check for each. `statuses` maps a check id to its status (a missing id is
+// ok); `overrides[id]` replaces fields of that check. To test a check the report doesn't have, filter it out of the
+// group.
+export function stepsReport(
+  statuses: Record<string, Check['status']> = {},
+  overrides: Record<string, Partial<Check>> = {},
+  extra: { generated_at?: string; steps_hidden?: boolean } = {},
+) {
+  const checks: Check[] = STEPS.map((step) => {
+    const status = statuses[step.check] ?? 'ok'
+    const waiting = step.check === 'apps.first_count' && status !== 'ok'
+    const check: Check = {
+      id: step.check,
+      title: step.title,
+      status,
+      detail: waiting ? 'Waiting for detection.' : status === 'ok' ? `${step.title} is set.` : `${step.title} isn't set.`,
+      page: STEP_PAGES[step.check],
+    }
+    const fix = status === 'ok' ? undefined : STEP_FIXES[step.check]
+    if (fix) check.fix = fix
+    return { ...check, ...overrides[step.check] }
+  })
+  return report([{ id: 'setup', title: 'Setup', checks }], { ...extra, steps: STEPS })
 }
 
 // A group of n checks with each status, for the verdict

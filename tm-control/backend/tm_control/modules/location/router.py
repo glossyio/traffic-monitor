@@ -1005,6 +1005,7 @@ def deploy_place(survey_id: str, body: DeployIn, request: Request, admin: User =
         audit.record(admin.id, "survey.map", f"{place.id} display={shown.display} size={shown.size}")
     if flag_changed:  # a deploy deletes no picture, so the row has no count
         audit.record(admin.id, "survey.pictures_on" if body.keep_pictures else "survey.pictures_off", place.id)
+    app_state.status.expire()  # a move shows the setup steps again at once
     reloaded, rows = _wait_for_rows(app_state.nodered, place.id, waiting, deployed_at)
     return DeployOut(deployed_at=deployed_at, reloaded=reloaded, deployments=rows, previous=previous)
 
@@ -1971,6 +1972,7 @@ def save_mounting(survey_id: str, body: MountingIn, request: Request, admin: Use
             corrected.append((row, each))
         if starting:  # before the file moves the unit: a save that fails after it leaves the notes due, never current
             ZoneNotes(app_state.state).mark_all_due()
+            app_state.status.expire()  # the setup steps show again at once
         try:
             for each in written:
                 config.set_sensor_mounting(each.sensor_type, each.sensor_name, each)

@@ -28,6 +28,31 @@ def mark_due(notes):
         setup_marks.restart(con)
 
 
+def test_hide_is_for_one_place(state):
+    setup_marks.hide(state, "3f9a1c2e-si")
+    assert setup_marks.hidden_for(state) == "3f9a1c2e-si"
+    setup_marks.show(state)
+    assert setup_marks.hidden_for(state) is None
+
+
+def test_hiding_again_for_another_place_replaces_the_first(state):
+    setup_marks.hide(state, "3f9a1c2e-si")
+    setup_marks.hide(state, "7b00d4aa-si")
+    assert setup_marks.hidden_for(state) == "7b00d4aa-si"
+
+
+def test_show_with_nothing_hidden_is_a_no_op(state):
+    setup_marks.show(state)
+    assert setup_marks.hidden_for(state) is None
+
+
+def test_restart_clears_hide(state):
+    setup_marks.hide(state, "3f9a1c2e-si")
+    with _writing(state) as con:
+        setup_marks.restart(con)
+    assert setup_marks.hidden_for(state) is None
+
+
 def row(notes, camera="cam"):
     with _reading(notes.state) as con:
         found = con.execute("SELECT zones_hash, due, fits FROM zone_notes WHERE camera = ?", (camera,)).fetchone()

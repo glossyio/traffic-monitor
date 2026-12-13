@@ -2829,6 +2829,14 @@ def note_due(client):
         return con.execute("SELECT due FROM zone_notes WHERE camera = 'cam'").fetchone()[0]
 
 
+def test_a_deploy_to_another_place_shows_the_setup_steps_again(admin):
+    first_place(admin)
+    assert admin.put("/api/v1/status/steps", json={"hidden": True}, headers=ORIGIN).status_code == 200
+    assert admin.get("/api/v1/status").json()["steps_hidden"] is True
+    deploy(admin, create(admin)["id"])
+    assert admin.get("/api/v1/status").json()["steps_hidden"] is False
+
+
 def test_a_deploy_to_another_place_makes_the_zones_note_due(admin):
     first_place(admin)
     ZoneNotes(admin.app.state.state).fit("cam", "h")
