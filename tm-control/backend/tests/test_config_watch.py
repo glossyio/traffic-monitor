@@ -160,6 +160,16 @@ def test_looks_that_raise_count_toward_the_limit(tmp_path):
     assert unit.runs == RUNS_MAX
 
 
+def test_a_claim_that_cant_be_read_is_asked_again_and_spends_nothing(tmp_path, caplog):
+    unit = Unit(tmp_path, claimed=RuntimeError("synthetic"))
+    with caplog.at_level(logging.INFO, logger=watch.__name__):
+        assert [unit.watch.run_once() for _ in range(RUNS_MAX * 3)] == [False] * (RUNS_MAX * 3)
+        assert len(unit.watch._runs) == 0
+        unit.claimed = True
+        assert unit.watch.run_once() is True  # at once: nothing was spent
+    assert messages(caplog) == [FAILED % "RuntimeError", AGAIN % "RuntimeError"]
+
+
 def test_the_runs_own_save_gets_one_more_look(tmp_path):
     unit = Unit(tmp_path)
     saves = iter([True])

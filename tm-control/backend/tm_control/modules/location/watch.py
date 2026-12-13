@@ -13,8 +13,9 @@ reset file put right within a second usually never reaches the radar. There is n
 On a unit nobody has claimed it marks the file as handled and makes no run: the claim reconciles by itself. While a
 write holds reconcile_lock (unattended answers None) the file stays unhandled and the next look tries again. A run that
 failed counts as handled, as it does for a status report; the next change, page, or report tries again. A look that
-raised (the claim's read, or a run that raised past unattended) leaves the file unhandled. At most RUNS_MAX runs and
-looks that raised are made in any WINDOW, on the monotonic clock, so a file that something keeps rewriting can't keep
+raised (the claim's read, or a run that raised past unattended) leaves the file unhandled. A claim that can't be read
+is asked again at the next look; that read is not a run and isn't counted. At most RUNS_MAX runs, those that raised
+among them, are made in any WINDOW, on the monotonic clock, so a file that something keeps rewriting can't keep
 Node-RED reloading.
 
 Nothing here logs a coordinate, an id, or anything read from the file: a failure is logged by its class name only, once
@@ -34,7 +35,7 @@ from pathlib import Path
 log = logging.getLogger(__name__)
 
 INTERVAL = 0.5  # seconds between looks: inside Node-RED's two seconds with about a second to spare
-RUNS_MAX = 20  # runs, and looks that raised, in any WINDOW
+RUNS_MAX = 20  # runs, those that raised among them, in any WINDOW
 WINDOW = 60.0  # seconds
 
 
@@ -66,7 +67,7 @@ class ConfigWatch:
         self._lock = threading.Lock()  # guards _thread; run_once is only called from the watch's own thread
         self._thread: threading.Thread | None = None
         self._seen: object = object()  # the signature last handled; a private object, so the first look differs
-        self._runs: deque[float] = deque()  # when each run, or look that raised, within WINDOW was made
+        self._runs: deque[float] = deque()  # when each run within WINDOW was made, those that raised among them
         self._waiting = False  # RUNS_MAX was reached and has been logged
         self._failure: str | None = None  # the class name of the failure last logged, until a run goes through
 
@@ -76,13 +77,18 @@ class ConfigWatch:
         if now == self._seen:  # self._seen starts as a private object(), so the first look always differs
             return False
         try:
-            if not self._claimed():
-                self._seen = now  # the claim reconciles by itself
-                return False
-            if self._spent():
-                return False
-            result = self._run()
+            claimed = self._claimed()
         except Exception as error:  # noqa: BLE001: the thread must go on; the text could hold what the file does
+            self._note(type(error).__name__)  # not a run: nothing to count, and the next look asks again
+            return False
+        if not claimed:
+            self._seen = now  # the claim reconciles by itself
+            return False
+        if self._spent():
+            return False
+        try:
+            result = self._run()
+        except Exception as error:  # noqa: BLE001: likewise
             self._runs.append(self._clock())
             self._note(type(error).__name__)
             return False
