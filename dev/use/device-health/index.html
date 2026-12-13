@@ -987,6 +987,28 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#setup-steps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Setup steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-clock-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The Clock check
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-network-group" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2511,6 +2533,28 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#setup-steps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Setup steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-clock-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The Clock check
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-network-group" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2727,7 +2771,11 @@
 <tbody>
 <tr>
 <td>Everything is working</td>
-<td>Every check passed.</td>
+<td>Every check passed, and every setup step is done.</td>
+</tr>
+<tr>
+<td>No problems found. 4 steps left to set up.</td>
+<td>Nothing is wrong, but some of the <a href="#setup-steps">setup steps</a> aren't done.</td>
 </tr>
 <tr>
 <td>Working, with 2 things to look at</td>
@@ -2743,7 +2791,8 @@
 </tr>
 </tbody>
 </table>
-<p>Below it, each check shows a mark, its name, and one or two sentences about what it found and what to do. A tick means it passed, a triangle a warning, a cross a problem, and a question mark that the check couldn't run. The page checks again every 10 seconds while it's open. <strong>Refresh</strong> checks at once.</p>
+<p>When setup steps are left too, the sentence ends with how many: <strong>Working, with 2 things to look at. 4 steps left to set up.</strong> The mark beside the sentence is the worst one in the report, and an open circle when only setup steps are left.</p>
+<p>Below it, each check shows a mark, its name, and one or two sentences about what it found and what to do. A tick means it passed, an open circle a setup step that isn't done yet, a triangle a warning, a cross a problem, and a question mark that the check couldn't run. A viewer is shown no link to a page only an administrator can open. The page checks again every 10 seconds while it's open. <strong>Refresh</strong> checks at once.</p>
 <p>The checks come in groups:</p>
 <table>
 <thead>
@@ -2759,11 +2808,11 @@
 </tr>
 <tr>
 <td>Apps</td>
-<td>Frigate answers, isn't in safe mode (with no cameras because of a config error), and gets frames from each camera. The Cameras check also says when Frigate reports frames from a camera whose stream it has stopped reading; see <a href="#when-a-cameras-feed-stops">When a camera's feed stops</a>. When Frigate stopped on an error, the Frigate check quotes it. When Frigate isn't answering because it keeps stopping itself, the check says so and points at the Hardware group and the diagnostics. Node-RED answers, loaded <code>config.yml</code> without errors, and has its database at the version this install expects. The camera streams run, and Frigate reads them. The MQTT broker requires its login while port 1883 is open to the network. The Sharing server check says how the server the device uploads to last answered; see <a href="../sharing/#check-that-the-server-gets-the-data">Check that the server gets the data</a>. The Setup history check says whether the device is recording the detection model and camera settings; see <a href="#the-setup-history-checks">The setup history checks</a>.</td>
+<td>Frigate answers, isn't in safe mode (with no cameras because of a config error), and gets frames from each camera. The Cameras check also says when Frigate reports frames from a camera whose stream it has stopped reading; see <a href="#when-a-cameras-feed-stops">When a camera's feed stops</a>. When Frigate stopped on an error, the Frigate check quotes it. When Frigate isn't answering because it keeps stopping itself, the check says so and points at the Hardware group and the diagnostics. Node-RED answers, loaded <code>config.yml</code> without errors, and has its database at the version this install expects. The camera streams run, and Frigate reads them. The MQTT broker requires its login while port 1883 is open to the network. The Sharing server check says how the server the device uploads to last answered; see <a href="../sharing/#check-that-the-server-gets-the-data">Check that the server gets the data</a>. The Setup history check says whether the device is recording the detection model and camera settings; see <a href="#the-setup-history-checks">The setup history checks</a>. The First count check says whether anything has been counted at this place; see <a href="#setup-steps">The setup steps</a>.</td>
 </tr>
 <tr>
 <td>Configuration</td>
-<td>Frigate and <code>config.yml</code> agree on the names that link them: each Frigate camera has an entry under <code>sensors.cameras</code> that is enabled (see <a href="#the-camera-checks">The camera checks</a>), it has the zones <code>zone_capture</code>, <code>zone_near</code>, <code>zone_far</code>, and <code>zone_radar</code>, no other zone has a name that looks like an address or a person's name, each radar under <code>sensors.radars</code> is named after one of the <code>TM_RADAR_SERIAL_PORT_</code> variables in <code>node-red-tm.env</code>, and each camera's radar is enabled. The Location check is a problem when a <code>deployment</code> value in <code>config.yml</code> is one Node-RED won't accept, such as a coordinate out of range or a heading that isn't a whole number from 0 to 359, and names the key. It warns when a sensor still has its own <code>lat</code> or <code>lon</code>, when a <code>bearing</code>, the old name for which way a sensor faces, is still in the file (Node-RED converts one of the eight compass points when it next starts, and any other value is yours to replace with <code>heading_deg</code>, as <a href="../../configuration/node-red-config/#if-your-file-still-says-bearing">If your file still says <code>bearing</code></a> explains), when the device's places haven't been set up since an update, which the control app does by itself once Node-RED answers, and when <code>survey_id</code> names a place the device doesn't have, and links to the <a href="../location/">Location page</a>. In safe mode Frigate has no cameras, so the checks that read them, here and in the Apps group, report that they couldn't run and point at the Frigate check. It also checks the ThingsBoard upload: its settings, and that a token is set when the upload is on. The Sharing check says what the device shares, in one of five sentences ("Not sharing.", "Sharing data, with no location.", "Sharing data, with an approximate location.", "Sharing data and the exact location.", or, when the device <a href="../sharing/#share-by-file">shares by file</a>, "Sharing by file. Nothing is uploaded."), adds "The public map is on." when it is, and warns when the <a href="../sharing/">Sharing page</a> needs a look, as it does when the notice has changed since sharing by file was chosen. The Frigate+ check says whether a Frigate+ key and a Frigate+ model are set together, and whether Frigate can use the model; see <a href="../../configuration/frigate-config/#the-frigate-check">The Frigate+ check</a>. The Model and profile names check warns when the running model's title, a local model's file name, or Frigate's active profile has a name that looks like an address or a person's name, because all three are saved in the database; see <a href="#the-setup-history-checks">The setup history checks</a>. See <a href="../../configuration/node-red-config/">config.yml settings</a> and <a href="../../setup-guide/">First-time setup</a>.</td>
+<td>Frigate and <code>config.yml</code> agree on the names that link them: each Frigate camera has an entry under <code>sensors.cameras</code> that is enabled (see <a href="#the-camera-checks">The camera checks</a>), it has the zones <code>zone_capture</code>, <code>zone_near</code>, <code>zone_far</code>, and <code>zone_radar</code>, Frigate's detection is on for each camera that is recorded, no other zone has a name that looks like an address or a person's name, each radar under <code>sensors.radars</code> is named after one of the <code>TM_RADAR_SERIAL_PORT_</code> variables in <code>node-red-tm.env</code>, and each camera's radar is enabled. The Location check is a problem when a <code>deployment</code> value in <code>config.yml</code> is one Node-RED won't accept, such as a coordinate out of range or a heading that isn't a whole number from 0 to 359, and names the key. It warns when a sensor still has its own <code>lat</code> or <code>lon</code>, when a <code>bearing</code>, the old name for which way a sensor faces, is still in the file (Node-RED converts one of the eight compass points when it next starts, and any other value is yours to replace with <code>heading_deg</code>, as <a href="../../configuration/node-red-config/#if-your-file-still-says-bearing">If your file still says <code>bearing</code></a> explains), when the device's places haven't been set up since an update, which the control app does by itself once Node-RED answers, and when <code>survey_id</code> names a place the device doesn't have, and links to the <a href="../location/">Location page</a>. It is a setup step to do while the place in use is the first one the unit made and has no latitude and longitude, or has no time zone. The Mounting check reads each sensor's heading and each radar's angle into the road, and links to the <a href="../location/#record-how-the-unit-is-mounted">Mounting page</a>. In safe mode Frigate has no cameras, so the checks that read them, here and in the Apps group, report that they couldn't run and point at the Frigate check. It also checks the ThingsBoard upload: its settings, and that a token is set when the upload is on. The Sharing check says what the device shares, in one of five sentences ("Not sharing.", "Sharing data, with no location.", "Sharing data, with an approximate location.", "Sharing data and the exact location.", or, when the device <a href="../sharing/#share-by-file">shares by file</a>, "Sharing by file. Nothing is uploaded."), adds "The public map is on." when it is, and warns when the <a href="../sharing/">Sharing page</a> needs a look, as it does when the notice has changed since sharing by file was chosen. The Frigate+ check says whether a Frigate+ key and a Frigate+ model are set together, and whether Frigate can use the model; see <a href="../../configuration/frigate-config/#the-frigate-check">The Frigate+ check</a>. The Model and profile names check warns when the running model's title, a local model's file name, or Frigate's active profile has a name that looks like an address or a person's name, because all three are saved in the database; see <a href="#the-setup-history-checks">The setup history checks</a>. See <a href="../../configuration/node-red-config/">config.yml settings</a> and <a href="../../setup-guide/">First-time setup</a>.</td>
 </tr>
 <tr>
 <td>Hardware</td>
@@ -2779,11 +2828,101 @@
 </tr>
 <tr>
 <td>Date and time</td>
-<td>Whether the clock was ever set, and whether it keeps time from the internet.</td>
+<td>Whether the clock was ever set, and whether it keeps time, from the internet or from the unit's own clock chip. See <a href="#the-clock-check">The Clock check</a>.</td>
 </tr>
 <tr>
 <td>Software update</td>
 <td>Whether an update is running or was cut off while it switched. <strong>No update is running</strong> passes. While one runs, the row passes and says that apps can be slow and that the device stops answering for a few minutes when it switches. A cut-off update is a problem, with a link to the <strong>Software update</strong> page, where <strong>Finish the update</strong> carries it on; see <a href="../../build-your-own-device-diy/update/#if-an-update-stops">If an update stops</a>.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="setup-steps">Setup steps<a class="headerlink" href="#setup-steps" title="Permanent link">&para;</a></h3>
+<p>Six checks are also steps of setting up a unit. A step that nobody has done yet reads <strong>To do</strong>, with an open circle, instead of a warning, because nothing is broken: the unit hasn't been set up. The top sentence counts the ones left, and each one's row sits in the group of its check: Clock under Date and time, First count under Apps, and the other four under Configuration.</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>It is done when</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Clock</strong></td>
+<td>The clock is synchronized, or the unit's clock chip has kept the time. See <a href="#the-clock-check">The Clock check</a>.</td>
+<td>Set the date and time, or join Wi-Fi.</td>
+</tr>
+<tr>
+<td><strong>Location</strong></td>
+<td>The place in use has a time zone and, when it is the place the unit started with, a latitude and longitude. A place you added and deployed with no location is done: leaving it out is your choice.</td>
+<td>On the <a href="../location/">Location page</a>, add the place where the unit is, with its time zone, and deploy there. If the place lacks only its time zone, pick it there.</td>
+</tr>
+<tr>
+<td><strong>Mounting</strong></td>
+<td>Each camera and radar has its heading, and each radar its angle into the road.</td>
+<td>Set them on the <a href="../location/#record-how-the-unit-is-mounted">Mounting page</a>.</td>
+</tr>
+<tr>
+<td><strong>Detection</strong></td>
+<td>Frigate's detection is on for each camera that is recorded.</td>
+<td>Turn it on for the camera on the <a href="../cameras/#change-a-cameras-settings">Cameras page</a>.</td>
+</tr>
+<tr>
+<td><strong>Zones</strong></td>
+<td>Each recorded camera's zones were adjusted after the place was set up, or an administrator said they fit.</td>
+<td>Adjust the zones in Frigate, or choose <strong>These zones fit</strong> on the <a href="../cameras/#the-cameras-page">Cameras page</a>.</td>
+</tr>
+<tr>
+<td><strong>First count</strong></td>
+<td>Every recorded camera has counted something at this place.</td>
+<td>Move something through the view and open the <a href="../../ui/monitoring/">Dashboard</a>. If nothing arrives, check in Frigate that <code>zone_capture</code> covers the area to count.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Wi-Fi</strong> and <strong>Sharing</strong> are two more steps, which are optional. They are listed after the six, and are never to do: a unit that stays offline, or doesn't share, is working.</p>
+<p>The Clock and Detection steps are to do only until the place has counted for the first time. After that, the same finding is a warning, because something that worked has stopped: detection turned off for a camera that counted here before, or a clock that has lost the time. Putting another place in use, or moving the unit, starts new deployments, which haven't counted yet, so those two read as to do again until they have. The other four steps don't depend on it: Location and Mounting are to do until the values are set, First count until each recorded camera has counted at the place, and Zones until the zones change or you say they fit.</p>
+<h3 id="the-clock-check">The Clock check<a class="headerlink" href="#the-clock-check" title="Permanent link">&para;</a></h3>
+<p>The unit's clock chip, which a Raspberry Pi 5 keeps running from a clock battery while the unit is off, is how the check tells a unit whose clock is right from one whose clock has stopped. The check passes when the clock is synchronized with a time source, and also when no time source is reachable but the chip reads 2026 or later and is within an hour of the clock. A clock set by hand on a device whose chip can't be read passes when internet time is off.</p>
+<p>Each sentence that passes ends with the device's time zone, as the first one below does, so a wrong zone is seen. Each one that is to do or a warning ends with <strong>Set the date and time, or join Wi-Fi.</strong></p>
+<table>
+<thead>
+<tr>
+<th>What it says</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Synchronized. Time zone Europe/Berlin.</strong></td>
+<td>Passed.</td>
+</tr>
+<tr>
+<td><strong>No time source is reachable. The unit's clock has kept the time since it was last set.</strong></td>
+<td>Passed. The unit is offline, and its battery kept the time.</td>
+</tr>
+<tr>
+<td><strong>The time service is off. The unit's clock has kept the time since it was last set.</strong></td>
+<td>Passed. Internet time is turned off, and the chip has the time.</td>
+</tr>
+<tr>
+<td><strong>Set by hand.</strong></td>
+<td>Passed. Internet time is turned off, and the device has no clock chip it can read.</td>
+</tr>
+<tr>
+<td><strong>The clock stopped while the unit was off, so it is behind by as long as the unit was off.</strong></td>
+<td>To do, or a warning once the unit has counted. The chip reads a date before 2026, as it does when it had no battery power while the unit was off.</td>
+</tr>
+<tr>
+<td><strong>The clock and the unit's clock chip disagree.</strong></td>
+<td>To do, or a warning once the unit has counted.</td>
+</tr>
+<tr>
+<td><strong>No time source is reachable, so the clock runs on its own.</strong></td>
+<td>To do, or a warning once the unit has counted. This is the reading when the chip can't be read.</td>
+</tr>
+<tr>
+<td><strong>The clock is wrong; set it on the Date and time page.</strong></td>
+<td>A problem: the date is before 2026.</td>
 </tr>
 </tbody>
 </table>
@@ -2839,11 +2978,11 @@
 </tr>
 <tr>
 <td>Warning</td>
-<td>An entry is enabled, but Frigate doesn't have that camera, or has it turned off. Or a camera's events are dropped on one side: its <strong>Database capture</strong> is off while Frigate detects objects on it, or Frigate's detection is off while its <strong>Database capture</strong> is on. Either is fine if you turned it off on purpose.</td>
+<td>An entry is enabled, but Frigate doesn't have that camera, or has it turned off. Or a camera's events are dropped: its <strong>Database capture</strong> is off while Frigate detects objects on it. That is fine if you turned it off on purpose.</td>
 </tr>
 <tr>
 <td>Passed</td>
-<td>Every camera that is on in Frigate has an entry, and each one's <strong>Frigate detection</strong> and <strong>Database capture</strong> are both on, so its events are recorded, or both off, so nothing is detected and nothing is dropped. A camera with no entry passes when its Frigate detection is off.</td>
+<td>Every camera that is on in Frigate has an entry. A camera with detection on is recorded when its <strong>Database capture</strong> is on; one with both off detects nothing and drops nothing. A camera with no entry passes when its Frigate detection is off. The <strong>Detection</strong> check, below, says when detection is off.</td>
 </tr>
 <tr>
 <td>Couldn't run</td>
@@ -2851,7 +2990,36 @@
 </tr>
 </tbody>
 </table>
-<p>The check names an entry by its name in <code>config.yml</code> and, when that differs, Frigate's name for the camera in brackets. The <strong>Zones</strong> check looks at the same pairs: it warns when a camera that is on in Frigate and enabled in <code>config.yml</code> lacks one of the zones the flows expect, or has one turned off in Frigate (in its configuration or from its live view), because an object never enters a zone that is off. Zones are drawn in Frigate, so when one camera has the problem, its link, <strong>Edit its zones in Frigate</strong>, opens Frigate's masks and zones settings at that camera; with several, it opens the Cameras page, which links each one. The <strong>Zone names</strong> check warns when one of those cameras has a zone that is on and whose name looks like an address or a person's name, because the name is saved with every event that enters the zone. It counts the names and doesn't show them, because the <a href="#download-diagnostics">diagnostics file</a> includes the checks; the Cameras page shows which, and <a href="../cameras/#zone-names-are-saved-with-your-data">Zone names are saved with your data</a> says what it looks for. The <strong>Radar names</strong> check warns when a camera is paired with a radar that is missing from <code>sensors.radars</code> or turned off. The camera is still recorded, but it gets no speed or direction from a radar. A radar named differently from the <code>node-red-tm.env</code> variables is a problem, and has no link, because you fix that name in <code>config.yml</code>.</p>
+<p>The check names an entry by its name in <code>config.yml</code> and, when that differs, Frigate's name for the camera in brackets.</p>
+<p>The <strong>Detection</strong> check looks at the same pairs, a camera that has <strong>Database capture</strong> on and is on in Frigate:</p>
+<table>
+<thead>
+<tr>
+<th>Result</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>To do</td>
+<td>Frigate's detection is off for a camera that hasn't counted at this place yet, so nothing is counted yet. It is also to do when no camera has both Frigate detection and <strong>Database capture</strong> on. Turn <strong>Frigate detection</strong> on in the camera's settings on the <a href="../cameras/#change-a-cameras-settings">Cameras page</a>.</td>
+</tr>
+<tr>
+<td>Warning</td>
+<td>Detection is off for a camera that counted here before, so counting has stopped. Turn it back on. When some cameras are new and others have counted, the row says both, and is a warning.</td>
+</tr>
+<tr>
+<td>Passed</td>
+<td>Detection is on for each recorded camera.</td>
+</tr>
+<tr>
+<td>Couldn't run</td>
+<td>Frigate isn't answering or is in safe mode, or <code>config.yml</code> can't be read.</td>
+</tr>
+</tbody>
+</table>
+<p>The <strong>First count</strong> check, in the Apps group, says whether each recorded camera has counted something that entered <code>zone_capture</code> at this place, the test the Dashboard's counts use. It reads <strong>Waiting for detection.</strong> while detection is off, and otherwise names the cameras that haven't counted yet. It passes once every recorded camera has. Its link, <strong>Open the Dashboard</strong>, shows the counts. It couldn't run when Node-RED doesn't answer, or runs flows from before this check.</p>
+<p>The <strong>Zones</strong> check looks at the same pairs: it warns when a camera that is on in Frigate and enabled in <code>config.yml</code> lacks one of the zones the flows expect, or has one turned off in Frigate (in its configuration or from its live view), because an object never enters a zone that is off. Zones are drawn in Frigate, so when one camera has the problem, its link, <strong>Edit its zones in Frigate</strong>, opens Frigate's masks and zones settings at that camera; with several, it opens the Cameras page, which links each one. When the four zones are all there, the check is a setup step: it is to do for a recorded camera whose zones are still as they were when the place was set up, and passes once you change a zone in Frigate, or choose <strong>These zones fit</strong> on the Cameras page. The control app remembers each camera's four zones, and nothing else about them, to tell. A camera that has already counted when the device first looks at its zones, as on a unit that ran an earlier version, passes the step, and its Cameras line reads "Zones: confirmed as fitting this place." A move to another place makes the note due again. The <strong>Zone names</strong> check warns when one of those cameras has a zone that is on and whose name looks like an address or a person's name, because the name is saved with every event that enters the zone. It counts the names and doesn't show them, because the <a href="#download-diagnostics">diagnostics file</a> includes the checks; the Cameras page shows which, and <a href="../cameras/#zone-names-are-saved-with-your-data">Zone names are saved with your data</a> says what it looks for. The <strong>Radar names</strong> check warns when a camera is paired with a radar that is missing from <code>sensors.radars</code> or turned off. The camera is still recorded, but it gets no speed or direction from a radar. A radar named differently from the <code>node-red-tm.env</code> variables is a problem, and has no link, because you fix that name in <code>config.yml</code>.</p>
 <h3 id="when-a-cameras-feed-stops">When a camera's feed stops<a class="headerlink" href="#when-a-cameras-feed-stops" title="Permanent link">&para;</a></h3>
 <p>Frigate can stop reading a camera's stream and not start again by itself. This has been seen after the clock moved ahead by several minutes, as it does when a device that was off for a while gets its time from the internet. Frigate then keeps reporting the last frame rate it measured, and nothing is counted for that camera. The <strong>Cameras</strong> check is a problem while this lasts.</p>
 <p>The device looks for this every 30 seconds. When a camera has been in that state for 2 minutes, the device restarts Frigate, and traffic is counted again about a minute later. Every camera stops for that restart. Right after the restart, the <strong>Cameras</strong> check may say that the device just restarted Frigate and that this should clear within a minute. For the next 24 hours it says that the device restarted Frigate, and how long ago.</p>
@@ -3039,12 +3207,12 @@
 <p>Moving the clock ahead by more than about 20 seconds stops Frigate's camera feed, and a move of a few minutes can stop it until Frigate restarts. So when a change moves the clock ahead by that much, the device restarts Frigate and the page says so. Traffic isn't counted for about a minute. Moving the clock back restarts nothing, unless internet time briefly puts the device's later time back while it's being set, and then the page says so.</p>
 <div class="admonition info">
 <p class="admonition-title">When the device has no internet</p>
-<p>A Raspberry Pi keeps no time while it's off, unless it has a clock battery. A device without internet then starts with a clock that may be wrong. The Status page's <strong>Clock</strong> check shows a warning that no time source is reachable, or a problem if the date is before 2026. Open <strong>Date and time</strong> on your phone or computer and choose <strong>Set from this browser</strong>. The clock is usually behind after a power-off, so this moves it ahead and restarts Frigate; the camera is back in about a minute. Internet time stays on, so the device corrects its clock by itself once it's online; until then the warning stays. If the device's clock was ahead, turning internet time back on puts that wrong time back, so the device sets your time again, leaves internet time off, and the page says so. Turn on <strong>Keep time from the internet</strong> once the device is online. If that puts the wrong time back for a moment, the device restarts Frigate; the camera is back in about a minute. If a later correction stops the camera, the device restarts Frigate by itself within a few minutes; see <a href="#when-a-cameras-feed-stops">When a camera's feed stops</a>. A device that is never online keeps time from its own clock, which drifts; set it again now and then.</p>
+<p>A Raspberry Pi keeps no time while it's off, unless it has a clock battery. A unit with one keeps the time of its clock chip through a power-off, and the Status page's <strong>Clock</strong> check reads that chip and passes while it has the time, so an offline unit that was set once isn't told to set it again; see <a href="#the-clock-check">The Clock check</a>. Setting the time on this page writes it to the clock chip as well, so a unit with a battery keeps the time you set through its next power-off. A device without a battery, or with a flat one, starts with a clock that may be wrong, and the check says so: it is a setup step to do on a unit being set up, a warning on one that has counted, and a problem if the date is before 2026. Open <strong>Date and time</strong> on your phone or computer and choose <strong>Set from this browser</strong>. The clock is usually behind after a power-off, so this moves it ahead and restarts Frigate; the camera is back in about a minute. Internet time stays on, so the device corrects its clock by itself once it's online. If the device's clock was ahead, turning internet time back on puts that wrong time back, so the device sets your time again, leaves internet time off, and the page says so. Turn on <strong>Keep time from the internet</strong> once the device is online. If that puts the wrong time back for a moment, the device restarts Frigate; the camera is back in about a minute. If a later correction stops the camera, the device restarts Frigate by itself within a few minutes; see <a href="#when-a-cameras-feed-stops">When a camera's feed stops</a>. A device that is never online keeps time from its own clock, which drifts; set it again now and then.</p>
 </div>
 <h2 id="what-viewers-see">What viewers see<a class="headerlink" href="#what-viewers-see" title="Permanent link">&para;</a></h2>
 <p>Viewers see all five pages, and the <a href="../sharing/">Sharing</a> page, but can't change anything:</p>
 <ul>
-<li><strong>Status</strong>: the same checks, without the Restart and Re-scan buttons.</li>
+<li><strong>Status</strong>: the same checks, without the Restart and Re-scan buttons, and without a link to a page only an administrator can open.</li>
 <li><strong>Device</strong>: the card and the software versions, without <strong>Tokens and keys</strong>, <strong>Radar settings</strong>, <strong>Diagnostics</strong>, and <strong>Power</strong>.</li>
 <li><strong>Detection</strong>: the models and the label lists, without the action buttons and the Frigate+ key form; see <a href="../detection/#the-detection-page">Choose the detection model</a>.</li>
 <li><strong>Date and time</strong>: the clocks, the time zone, and where the time comes from, without the button, the zone picker, or the switch.</li>

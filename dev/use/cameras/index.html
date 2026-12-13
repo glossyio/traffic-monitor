@@ -1121,6 +1121,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#whether-a-cameras-zones-fit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Whether a camera's zones fit
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#zone-advice-for-an-intersection" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2566,6 +2577,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#whether-a-cameras-zones-fit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Whether a camera's zones fit
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#zone-advice-for-an-intersection" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2798,7 +2820,7 @@
 <p>An entry whose camera is on in Frigate also has <strong>Reference picture</strong> on its row, while Frigate answers; see <a href="#take-a-reference-picture">Take a reference picture</a>.</p>
 <p>A Frigate camera that no entry is paired with shows its <strong>Frigate detection</strong>, and <strong>Database capture: off</strong>.</p>
 <h3 id="what-needs-attention">What needs attention<a class="headerlink" href="#what-needs-attention" title="Permanent link">&para;</a></h3>
-<p>The page marks each problem the Status page's <a href="../device-health/#the-camera-checks">camera checks</a> report, on the camera it's about, in the same colors: red for a problem, amber for a warning. Above the list, a line says how many cameras need attention. Each marked row has a box for each problem that says what's wrong and what to do on this page:</p>
+<p>The page marks each problem the Status page's <a href="../device-health/#the-camera-checks">camera checks</a> report, on the camera it's about (Frigate's detection being off is the Status page's <strong>Detection</strong> check, and a setup step until the camera has counted), in the same colors: red for a problem, amber for a warning. Above the list, a line says how many cameras need attention. Each marked row has a box for each problem that says what's wrong and what to do on this page:</p>
 <ul>
 <li>Red: a camera <strong>is new in Frigate and isn't recorded</strong> while Frigate detects objects on it (point an entry at it, or add it), or another entry <strong>already records this Frigate camera</strong> (remove this one).</li>
 <li>Amber: <strong>Frigate no longer has</strong> the camera (point the entry at its new name, or remove it); the camera is turned off in Frigate, Frigate's detection is off, or <strong>Database capture</strong> is off, so its events <strong>aren't recorded</strong>; zones are missing or turned off, with a link, <strong>Edit its zones in Frigate</strong>, that opens Frigate's masks and zones settings at that camera; the camera's radar isn't turned on in <code>config.yml</code>; or a zone's name <strong>looks like an address or a person's name</strong>.</li>
@@ -2806,6 +2828,31 @@
 <p>A grey note names the zones whose names have a word the Traffic Monitor doesn't recognize, and asks you to review them. It isn't a problem, and it doesn't count toward the line above the list.</p>
 <p>A row with no box is in step. A new Frigate camera whose <strong>Frigate detection</strong> is off has no box either: nothing is detected, so nothing is dropped. You can still point an entry at it or add it. The page and the checks come from the same comparison, so they always agree.</p>
 <p>When Frigate isn't answering, or has stopped itself in safe mode with no cameras, the page says so and can't compare. The settings stay editable, and the other buttons wait until Frigate answers.</p>
+<h3 id="whether-a-cameras-zones-fit">Whether a camera's zones fit<a class="headerlink" href="#whether-a-cameras-zones-fit" title="Permanent link">&para;</a></h3>
+<p>A recorded camera, one with <strong>Database capture</strong> on whose Frigate camera is on, has a line about its four zones. The zones in Frigate start as the installer drew them, and a setup step, <strong>Zones</strong> on the <a href="../device-health/#setup-steps">Status page</a>, stays to do until they fit the street. The line says which it is:</p>
+<table>
+<thead>
+<tr>
+<th>The line</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Zones: as they were when this place was set up. Adjust them in Frigate to fit the street, or say that they fit.</strong></td>
+<td>Nobody has changed the four zones since the place was set up, or since the unit moved. The line has <strong>Edit its zones in Frigate</strong> and <strong>These zones fit</strong>.</td>
+</tr>
+<tr>
+<td><strong>Zones: adjusted since this place was set up.</strong></td>
+<td>A zone changed in Frigate, so someone looked at them.</td>
+</tr>
+<tr>
+<td><strong>Zones: confirmed as fitting this place.</strong></td>
+<td>An administrator chose <strong>These zones fit</strong>.</td>
+</tr>
+</tbody>
+</table>
+<p>Choose <strong>These zones fit</strong> when the zones as they are cover the street: the device then counts the Zones step as done and keeps the zones as its reference, so a later change in Frigate reads as adjusted. A camera whose entry or Frigate camera is off has no line, and neither has one with a zone missing or turned off: its box says what is wrong, and the line comes back once the four zones are there and on. If Frigate isn't answering when you choose <strong>These zones fit</strong>, the page says so, and you can try again. When the device moves to another place, or you put another place in use, the zones are due to be looked at again there, and a line that said they fit reads as untouched until you adjust or confirm them. The device keeps only a fingerprint of each camera's four zones, never their shapes or names, to tell whether they changed.</p>
 <h3 id="zone-advice-for-an-intersection">Zone advice for an intersection<a class="headerlink" href="#zone-advice-for-an-intersection" title="Permanent link">&para;</a></h3>
 <p>A camera whose view is recorded as an intersection has a grey note under its zones. It is there while the camera's <strong>This view takes in an intersection</strong> tick is set, with or without a radar. The tick is set on the <a href="../location/#at-an-intersection">Mounting page</a>: a radar's box there sets it on every camera that names the radar. This page doesn't set it. The note says how to draw the zones so that the radar's speeds belong to one street:</p>
 <ul>
