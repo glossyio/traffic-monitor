@@ -13,6 +13,7 @@ from tm_control.core.settings import Settings
 
 REMOVE, RESET, KEEP = "remove", "reset", "keep"
 FRIGATE_COPY, NODE_RED_COPY = "frigate-config.yml", "node-red-config.yml"
+CORAL_LABELS = "labels-coco17.txt"  # the installer puts the Coral model's labels beside Frigate's settings
 # What the installer writes in Node-RED's data folder (flows.json is rendered, the rest copied), and the modules the
 # image's build installs there. Node-RED's own hidden files go, and come back at its next start.
 NODE_RED_DATA_KEEP = ("flows.json", "flows_cred.json", "README.md", "settings.js", "package.json",
@@ -123,7 +124,7 @@ def stores(layout: Layout) -> tuple[Store, ...]:
               contents=True),
         # Frigate keeps a camera's detection switch in .runtime_state.json, not in its settings file
         Store("frigate.config", frigate / "config", REMOVE, "Frigate's database, live switches, and the settings' "
-              "backups", contents=True, keep=("config.yml", "model_cache")),
+              "backups", contents=True, keep=("config.yml", "model_cache", CORAL_LABELS)),
         Store("frigate.settings", frigate / "config/config.yml", RESET, "Frigate's settings",
               reset="frigate_settings"),
         Store("frigate.models", frigate / "config/model_cache", KEEP, "the detection models", contents=True),

@@ -17,6 +17,7 @@ from tm_control.core.settings import Settings
 from tm_control.seal import SealError, wipe
 from tm_control.seal.facts import TM_CONTROL
 from tm_control.seal.stores import (
+    CORAL_LABELS,
     FRIGATE_COPY,
     KEEP,
     NODE_RED_COPY,
@@ -380,7 +381,7 @@ def test_no_backup_is_left_beside_the_settings(unit):
     unit.migrate = migrate_with_a_backup
     unit.carry_out()
     assert names(unit.nodered.parent) == ["config.yml"]
-    assert names(unit.frigate.parent) == ["config.yml", "model_cache"]
+    assert names(unit.frigate.parent) == ["config.yml", CORAL_LABELS, "model_cache"]
 
 
 # Wi-Fi, the first-boot files, the setup code, the logs
@@ -634,3 +635,11 @@ def test_the_state_folder_must_be_empty_before_the_new_database_is_made(unit, mo
         unit.carry_out()
     assert not any(call[-1] == "set-setup-code" for call in unit.calls)
 
+
+def test_the_coral_models_labels_stay(unit):
+    """On a unit with a Coral the installer puts the model's labels beside Frigate's settings; Frigate won't start
+    without them, so the seal keeps them."""
+    labels = unit.layout.codedir / "frigate/config/labels-coco17.txt"
+    unit._file(labels, "person\nbicycle\n")
+    unit.carry_out()
+    assert labels.read_text() == "person\nbicycle\n"

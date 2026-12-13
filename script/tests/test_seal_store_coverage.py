@@ -3,6 +3,7 @@ the folders the installer makes, the secret lists, and the copies the installer 
 data, with no entry in the list, fails one of these."""
 
 import dataclasses
+import fnmatch
 import json
 import re
 import sys
@@ -18,7 +19,7 @@ from tm_control.core import jobs  # noqa: E402
 from tm_control.core.manifest import Manifest  # noqa: E402
 from tm_control.core.secrets import DEVICE_SECRETS, ENTERED_SECRETS, HOTSPOT_PASSWORD, THINGSBOARD_ACCESS_TOKEN  # noqa: E402
 from tm_control.core.settings import Settings  # noqa: E402
-from tm_control.seal.stores import FRIGATE_COPY, NODE_RED_COPY, NODE_RED_DATA_KEEP, Layout, speaks_for, stores  # noqa: E402
+from tm_control.seal.stores import REMOVE, FRIGATE_COPY, NODE_RED_COPY, NODE_RED_DATA_KEEP, Layout, speaks_for, stores  # noqa: E402
 
 MANIFEST = Manifest.model_validate(
     json.loads((REPO / "tm-control" / "backend" / "tests" / "fixtures" / "manifest.json").read_text()))
@@ -117,6 +118,49 @@ def test_every_folder_the_installer_makes_has_an_entry():
             seen += 1
             assert speaks_for(Path(rendered(path)), STORES) is not None, (task["name"], path)
     assert seen > 20
+
+
+FILE_MODULES = ("ansible.builtin.copy", "ansible.builtin.template", "ansible.builtin.get_url")
+# Entries that may remove a file an install task writes, and why.
+REMOVED_ON_PURPOSE = {"code.tmp": "the installer's scratch folder: what it writes there is used during the install"}
+
+
+def _file_tasks():
+    for task_file in sorted((ROLE / "tasks").glob("*.yml")):
+        todo = list(load_role_yaml(f"tasks/{task_file.name}") or [])
+        while todo:
+            task = todo.pop()
+            for key in ("block", "rescue", "always"):
+                todo += task.get(key) or []
+            for name in FILE_MODULES:
+                module = task.get(name)
+                if isinstance(module, dict) and isinstance(module.get("dest"), str):
+                    yield task, module["dest"]
+
+
+def _removed_by_the_seal(path):
+    entry = speaks_for(path, STORES)
+    if entry is None or entry.mark != REMOVE:
+        return None
+    if entry.path == path:
+        return entry
+    inside = path.relative_to(entry.path).parts[0]
+    if inside in entry.keep or (entry.only and not any(fnmatch.fnmatch(inside, pattern) for pattern in entry.only)):
+        return None
+    return entry
+
+
+def test_the_seal_removes_no_file_the_installer_writes():
+    """A file an install task writes (a model's labels, a unit, a setting) is what a fresh install holds: the seal
+    keeps or resets it, never removes it, so a folder the seal empties lists it in its keep-list."""
+    seen = 0
+    for task, dest in _file_tasks():
+        if not renders_from_the_role(dest):
+            continue
+        seen += 1
+        entry = _removed_by_the_seal(Path(rendered(dest)))
+        assert entry is None or entry.key in REMOVED_ON_PURPOSE, (task["name"], dest, entry.key)
+    assert seen > 40
 
 
 def test_every_secret_has_an_entry_and_no_entry_names_another():
