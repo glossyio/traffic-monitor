@@ -1552,12 +1552,15 @@ def test_the_watch_puts_a_radars_aim_and_keys_back_and_no_deployment_starts(unit
     assert unit.nodered.rows == rows
 
 
-def test_the_watch_puts_a_reset_file_back_while_node_red_is_down(unit):
+def test_the_watch_puts_a_reset_file_back_while_node_red_is_down(unit, caplog):
     place = with_zone(unit)  # a zone the reset file lacks, so the run asks Node-RED to correct the rows' zone
     edit(unit, f"{FIXTURE_POINT}    heading_deg: 0\n    survey_id: {place.id}\n", RESET)
     unit.nodered.calls.clear()
     unit.nodered.down = True
-    assert watching(unit).run_once() is True
+    watched = "tm_control.modules.location.watch"
+    with caplog.at_level(logging.WARNING, logger=watched):
+        assert watching(unit).run_once() is True
+    assert [record for record in caplog.records if record.name == watched] == []  # the run itself didn't fail
     deployment = file_deployment(unit)
     assert (deployment["survey_id"], deployment["timezone"]) == (place.id, NEW_YORK)
     assert unit.nodered.named("set_timezone") != []  # it was asked, failed, and the run went on
