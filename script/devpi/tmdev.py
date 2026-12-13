@@ -25,6 +25,7 @@ from contextlib import nullcontext
 from pathlib import Path
 
 import devlog
+import factory
 from devlog import DevPiError
 
 SSH_OPTIONS = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10"]
@@ -356,6 +357,66 @@ def cmd_pi_login(args):
     return 0
 
 
+# --- Units for other people ------------------------------------------------------------------
+
+def cmd_factory_card(args):
+    """Give a freshly written card a unit's name, the bench login, and key-only SSH, and list the unit in the
+    factory inventory. The inventory records the unit before the card is written, so a code that reached a card is
+    always listed; a card that can't be written leaves its code used."""
+    login = args.login or DEFAULT_LOGIN
+    if not LOGIN_NAME.match(login):
+        raise DevPiError(f"{login!r} isn't a valid login name")
+    if not re.fullmatch(r"[A-Za-z]{2}", args.country):
+        raise DevPiError("--country takes a two-letter country code, such as US")
+    country = args.country.upper()
+    public = public_key_path(args.key or DEFAULT_KEY)
+    key = read_public_key(public)
+    user_data = factory.check_boot(args.boot)
+    try:
+        text = user_data.read_text()
+    except UnicodeDecodeError:
+        raise DevPiError(factory.NOT_CLOUD_CONFIG) from None
+    except OSError as exc:
+        raise DevPiError(f"can't read {user_data}: {exc.strerror}") from None
+    path = factory.inventory_path()
+    with factory.locked(path):
+        inventory = factory.load(path)
+        listed = factory.units(inventory)
+        again = factory.card_name(text, login)
+        again = again if again in listed else None
+        name = again or "tm-" + factory.new_code(factory.issued(inventory))
+        edited, system = factory.edit_user_data(text, hostname=name, login=login, public_key=key)
+        entry = factory.unit_entry(address=args.address or f"{name}.local", login=login,
+                                   key_file=str(public.with_suffix("").absolute()), system_user=system,
+                                   country=country,
+                                   ai=args.ai, air_quality=args.air_quality,
+                                   carded=devlog.utc_now().strftime("%Y-%m-%dT%H:%M:%SZ"))
+        factory.add_unit(inventory, name, entry)
+        factory.save(path, inventory)
+        try:
+            factory.write_user_data(user_data, edited)
+        except OSError as exc:
+            why = exc.strerror or type(exc).__name__
+            if again:
+                factory.add_unit(inventory, name, listed[name])  # a card named before stays listed as it was
+            else:
+                factory.remove_unit(inventory, name)
+            try:
+                factory.save(path, inventory)
+            except DevPiError as also:
+                raise DevPiError(f"The card couldn't be written ({why}), and then {also} It lists {name}, whose"
+                                 " card was not written.") from None
+            raise DevPiError(f"The card couldn't be written ({why}). No unit was added; the code {name[3:]} stays"
+                             " used.") from None
+    if again:
+        print(f"{name}: this card already had its name. Written again.")
+    else:
+        print(f"{name}: the card is ready. Its hotspot will be TM-{name[3:].upper()}.")
+    print("Unmount the card before you take it out.")
+    print(f"{'Still in' if again else 'Added to'} {path} (system account: {system}, Wi-Fi country: {country}).")
+    return 0
+
+
 # --- commands --------------------------------------------------------------------------------
 
 def cmd_hosts(args):
@@ -542,6 +603,20 @@ def main(argv=None):
                           help=f"SSH key: a name in ~/.ssh, or a path; its .pub file is used "
                                f"(default: the host's key, else {DEFAULT_KEY})")
     pi_login.add_argument("--shell", action="store_true", help="print shell commands for a Pi that's already running")
+    factory_group = commands.add_parser("factory", help="prepare units for other people (card)")
+    factory_actions = factory_group.add_subparsers(dest="action", required=True)
+    factory_card = factory_actions.add_parser(
+        "card", help="name a freshly written card, give it the bench login and key-only SSH, and list the unit in "
+                     "the factory inventory; run it before the unit's first boot")
+    factory_card.add_argument("boot", help="the card's boot partition, mounted")
+    factory_card.add_argument("--ai", required=True, choices=factory.AI, help="the unit's AI accelerator")
+    factory_card.add_argument("--air-quality", action="store_true", help="the unit has the air quality monitor")
+    factory_card.add_argument("--country", default="US", help="the unit's Wi-Fi country, two letters (default: US)")
+    factory_card.add_argument("--login", help=f"the bench login's name (default: {DEFAULT_LOGIN})")
+    factory_card.add_argument("--key", metavar="NAME|PATH",
+                              help=f"SSH key: a name in ~/.ssh, or a path; its .pub file is used "
+                                   f"(default: {DEFAULT_KEY})")
+    factory_card.add_argument("--address", help="how the bench reaches the unit (default: <name>.local)")
     commands.add_parser("hosts", help="list the dev Pis in the inventory")
     deploy = commands.add_parser("deploy",
                                  help="run a checkout's tmsetup.sh for a dev Pi; tmsetup.sh options go after --")
@@ -588,7 +663,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     args.extra = extra
 
-    handlers = {"pi-login": cmd_pi_login, "hosts": cmd_hosts, "deploy": cmd_deploy, "run": cmd_run,
+    handlers = {"pi-login": cmd_pi_login, "factory": lambda a: {"card": cmd_factory_card}[a.action](a),
+                "hosts": cmd_hosts, "deploy": cmd_deploy, "run": cmd_run,
                 "test": cmd_test, "log": cmd_log,
                 "check": lambda a: {"start": check_start, "item": check_item, "status": check_status,
                                     "end": check_end, "reopen": check_reopen}[a.action](a)}

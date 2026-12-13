@@ -540,6 +540,7 @@ def test_entered_secrets_move_before_any_config_template_renders():
         assert "runuser" not in " ".join(rendered)  # root writes the secret files
         # Node-RED's start converts a bearing (node-red-tm.container.j2): the old Node-RED runs during this pass
         assert "--node-red-headings" not in rendered
+        assert "--node-red-coordinates" not in rendered
     for exists, runs in [((False, False, False), False), ((True, False, False), True), ((False, True, False), True),
                          ((False, False, True), True), ((True, True, True), True)]:
         assert evaluate("{{ %s }}" % move["when"],
@@ -567,6 +568,20 @@ def test_only_node_red_s_start_converts_a_bearing():
     container = (ROLE / "templates" / "container").resolve()  # a symlink to the top-level container/
     found = sorted({path.resolve() for root in (templates, container) for path in root.rglob("*")
                     if path.is_file() and "--node-red-headings" in path.read_text(encoding="utf-8", errors="replace")})
+    assert found == [REPO / "container" / "node-red-tm" / "node-red-tm.container.j2"]
+
+
+def test_only_node_red_s_start_removes_a_sensors_own_coordinates():
+    """The installer pass may not change a key a running engine compares, and v0.7.1's compares a sensor's lat and
+    lon, so no installer task passes --node-red-coordinates. Only node-red-tm.service's pre-start line does."""
+    tasks = [path for path in (ROLE / "tasks").rglob("*") if path.is_file()]
+    assert tasks
+    assert [path for path in tasks if "--node-red-coordinates" in path.read_text(encoding="utf-8")] == []
+    templates = (ROLE / "templates").resolve()
+    container = (ROLE / "templates" / "container").resolve()  # a symlink to the top-level container/
+    found = sorted({path.resolve() for root in (templates, container) for path in root.rglob("*")
+                    if path.is_file()
+                    and "--node-red-coordinates" in path.read_text(encoding="utf-8", errors="replace")})
     assert found == [REPO / "container" / "node-red-tm" / "node-red-tm.container.j2"]
 
 
@@ -1408,6 +1423,12 @@ def test_the_hotspots_name_is_made_by_the_helper_and_never_from_the_serial():
     assert argv[argv.index("--ssid-prefix") + 1] == "TM-"
     assert "--ssid" not in argv
     assert "tmsetup_raspberry_pi_serial" not in (ROLE / "tasks" / "wifi_setup.yml").read_text()
+
+
+def test_the_hotspot_task_hands_the_helper_the_units_hostname():
+    argv = wifi_tasks()[HOTSPOT_TASK]["ansible.builtin.command"]["argv"]
+    assert argv[argv.index("--hostname") + 1] == "{{ ansible_facts['hostname'] }}"
+    assert argv.index("--hostname") > argv.index("--ssid-prefix")
 
 
 def test_the_radio_is_turned_on_only_when_the_hotspot_is_wanted():

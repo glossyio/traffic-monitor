@@ -32,6 +32,7 @@ from tm_control.modules.location.coordinates import exact, point_centre, read_he
 from tm_control.modules.location.mounting import missing as missing_mounting
 from tm_control.modules.location.places import Places
 from tm_control.modules.location.setup_marks import ZoneNotes
+from tm_control.modules.services.units import restart_fix
 from tm_control.modules.sharing import in_force
 from tm_control.modules.sharing.consents import FILE, MAINTAINER, PRE_CONSENT, Consents, target_key
 
@@ -489,8 +490,11 @@ def location(context: Context) -> list[Check]:
 
     warnings = old_bearings
     if ignored:
-        warnings.append(f"In config.yml, {listed(ignored)} {'is' if len(ignored) == 1 else 'are'} ignored; the "
-                        "location is per unit; tmsetup removes it.")
+        one = len(ignored) == 1
+        them = "it" if one else "them"
+        warnings.append(f"In config.yml, {listed(ignored)} {'is' if one else 'are'} ignored: a location belongs to "
+                        "the whole unit and is set on the Location page, not per sensor. Restart Node-RED to remove "
+                        f"{them} now; Node-RED also removes {them} whenever it starts.")
     if context.state is not None:
         places = Places(context.state)
         if places.reconciled_at() is None:
@@ -498,7 +502,9 @@ def location(context: Context) -> list[Check]:
         elif settings.survey_id is not None and places.get(settings.survey_id) is None:
             warnings.append("deployment.survey_id names a place this device doesn't have.")
     if warnings:
-        return check("warn", " ".join(warnings), LOCATION_LINK)
+        # A restart is the whole cure when the stray coordinates are all there is; anything else needs the page
+        fix = restart_fix("node-red-tm.service") if ignored and len(warnings) == 1 else None
+        return check("warn", " ".join(warnings), fix or LOCATION_LINK)
     unset = _place_to_do(context)
     if unset is not None:
         return check("todo", unset, LOCATION_LINK)

@@ -642,7 +642,7 @@ def _apply_bearing_change(config, kind, path, block, centre):
 
 def _sensor_coordinates(config):
     """(path, own deployment block) of every sensor under sensors.<type>.<name> whose deployment block still holds a lat
-    or lon: the location is per unit, so tmsetup removes them (a sensor's own heading stays)."""
+    or lon: the location is per unit, so Node-RED's start removes them (a sensor's own heading stays)."""
     found = []
     sensors = config.get("sensors") if isinstance(config, dict) else None
     for sensor_type, named in (sensors.items() if isinstance(sensors, dict) else ()):
@@ -735,15 +735,16 @@ def _save_node_red(document, config_path, steps):
 
 def run_node_red(config_path, secrets_dir, dry_run=False):
     """The installer's pass over Node-RED's config.yml: move thingsboard.access_token and addons.plate_recognizer.token
-    to the secret files and delete keys left with no value, remove deployment.database_precision, point the old
-    placeholder ThingsBoard host at the maintainer's, and remove a sensor's own lat/lon. Return a process exit code.
+    to the secret files and delete keys left with no value, remove deployment.database_precision, and point the old
+    placeholder ThingsBoard host at the maintainer's. Return a process exit code.
 
     A secret file that already holds a value keeps it, and the key is deleted all the same (with a warning when the
     two differ; the backup keeps the other value). Nothing printed holds a value or the file's text.
 
-    It never touches a bearing: the installer runs this while the old Node-RED is still up, and that Node-RED's config
-    watch compares each block's bearing with the open deployment and starts a new one when it changes. A key that a
-    running engine compares changes at Node-RED's start instead (run_node_red_headings).
+    It never touches a bearing or a sensor's own lat and lon: the installer runs this while the old Node-RED is still
+    up, and that Node-RED's config watch compares each block's bearing, and in v0.7.1 a sensor's lat and lon, with the
+    open deployment and starts a new one when they change. A key that a running engine compares changes at Node-RED's
+    start instead (run_node_red_headings, run_node_red_coordinates).
     """
     return _unexpected(config_path, _run_node_red, Path(config_path), Path(secrets_dir), dry_run)
 
@@ -777,6 +778,36 @@ def _run_node_red_headings(config_path, dry_run):
         return 0
     for kind, path, block, centre in bearing_changes:
         _apply_bearing_change(document.data, kind, path, block, centre)
+    return _save_node_red(document, config_path, steps)
+
+
+def run_node_red_coordinates(config_path, dry_run=False):
+    """Node-RED's start, before any flow runs: remove lat and lon from every sensor's own deployment block in
+    config.yml, and the block when that leaves it empty, and nothing else. The location is per unit, so nothing reads
+    them. The installer's pass doesn't do this: it runs while the old Node-RED is up, and v0.7.1's engine compares a
+    sensor's lat and lon with its open deployment row and starts another when they change. Return a process exit
+    code. It needs no secrets, so the code owner can run it. Nothing printed holds a value."""
+    return _unexpected(config_path, _run_node_red_coordinates, Path(config_path), dry_run)
+
+
+def _run_node_red_coordinates(config_path, dry_run):
+    document = _load_node_red(config_path)
+    if document is None:
+        return 1
+    sensor_coordinates = _sensor_coordinates(document.data)
+    steps = []  # (what a dry run would do, what was done)
+    for path, _ in sensor_coordinates:
+        dotted = ".".join(str(part) for part in path)
+        what = f"lat/lon under {dotted}.deployment; the location is per unit"
+        steps.append((f"remove {what}", f"removed {what}"))
+    if not steps:
+        print(f"{PREFIX} {config_path}: up to date")
+        return 0
+    if dry_run:
+        print(f"{PREFIX} {config_path}: would " + ", ".join(would for would, _ in steps))
+        return 0
+    for path, own in sensor_coordinates:
+        _remove_sensor_coordinates(document.data, path, own)
     return _save_node_red(document, config_path, steps)
 
 
@@ -1253,9 +1284,9 @@ def _run_node_red(config_path, secrets_dir, dry_run):
             steps.append((f"move {dotted} to the secrets file", f"moved {dotted} to the secrets file"))
         deletions.append((path, prune))
 
-    # The deployment keys (the Location page's): the old stored precision, which Node-RED no longer reads and nothing
-    # adds, and the per-sensor coordinates. Nothing here opens state.sqlite: migrate runs as root, and a file it made
-    # in the service's state directory would break it.
+    # The deployment key (the Location page's): the old stored precision, which Node-RED no longer reads and nothing
+    # adds. Nothing here opens state.sqlite: migrate runs as root, and a file it made in the service's state directory
+    # would break it.
     deployment = document.data.get("deployment") if isinstance(document.data, dict) else None
     if isinstance(deployment, dict) and "database_precision" in deployment:
         steps.append(("remove deployment.database_precision", "removed deployment.database_precision"))
@@ -1263,11 +1294,6 @@ def _run_node_red(config_path, secrets_dir, dry_run):
     placeholder_host = _placeholder_host_section(document.data)
     if placeholder_host is not None:
         steps.append(("rewrite thingsboard.host", "rewrote thingsboard.host"))
-    sensor_coordinates = _sensor_coordinates(document.data)
-    for path, _ in sensor_coordinates:
-        dotted = ".".join(str(part) for part in path)
-        what = f"lat/lon under {dotted}.deployment; the location is per unit"
-        steps.append((f"remove {what}", f"removed {what}"))
 
     if not steps:
         print(f"{PREFIX} {config_path}: up to date")
@@ -1287,8 +1313,6 @@ def _run_node_red(config_path, secrets_dir, dry_run):
         _delete(document.data, path, prune)
     if placeholder_host is not None:
         placeholder_host["host"] = _requoted(placeholder_host["host"], MAINTAINER_HOST)
-    for path, own in sensor_coordinates:
-        _remove_sensor_coordinates(document.data, path, own)
     return _save_node_red(document, config_path, steps)
 
 
