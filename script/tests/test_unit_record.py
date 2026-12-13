@@ -30,6 +30,10 @@ def fresh():
         f"{CODE}/node-red-tm/db/tmdb.sqlite": entry(owner="tmadmin:tmadmin"),
         f"{CODE}/frigate/config/frigate.db": entry(),
         f"{CODE}/frigate/config/config.yml": entry(owner="tmadmin:tmadmin"),
+        f"{CODE}/frigate/config/.exports": entry(),
+        f"{CODE}/frigate/config/.vacuum": entry(),
+        f"{CODE}/frigate/config/.search_stats.json": entry(),
+        f"{CODE}/node-red-tm/data/.config.runtime.json": entry(owner="tmadmin:tmadmin"),
         f"{CODE}/node-red-tm/node-red-tm.env": entry(owner="tmadmin:tmadmin", mode="0640"),
         f"{SECRETS}/thingsboard_access_token": entry(sha256=None, mode="0640"),
         "/etc/traffic-monitor/setup-code": entry(sha256=None, mode="0600"),
@@ -89,7 +93,20 @@ ALLOWED = {
     "a lease written again": lambda r: r["files"].update({"/var/lib/NetworkManager/dnsmasq-wlan0.leases":
                                                           entry(sha256=None)}),
     "the networks' timestamps": lambda r: r["files"].update({"/var/lib/NetworkManager/timestamps": entry(sha256=None)}),
+    "Frigate's exports file written again": lambda r: r["files"][f"{CODE}/frigate/config/.exports"].update(
+        sha256=HASH_B),
+    "Frigate's vacuum time written again": lambda r: r["files"][f"{CODE}/frigate/config/.vacuum"].update(
+        sha256=HASH_B),
+    "Frigate's search stats not written yet": lambda r: r["files"].pop(f"{CODE}/frigate/config/.search_stats.json"),
+    "Node-RED's runtime file written again": lambda r: r["files"][
+        f"{CODE}/node-red-tm/data/.config.runtime.json"].update(sha256=HASH_B),
 }
+
+
+def test_another_file_beside_frigates_settings_is_still_named():
+    """Only the files Frigate and Node-RED write at a start are passed over: another hidden file there is named."""
+    found = changed(lambda r: r["files"].update({f"{CODE}/frigate/config/.timeline": entry()}))
+    assert found == [f"{CODE}/frigate/config/.timeline is on the sealed unit but wasn't on the fresh one."]
 
 
 @pytest.mark.parametrize("change", ALLOWED.values(), ids=ALLOWED.keys())
@@ -154,10 +171,10 @@ def test_another_secret_set_is_a_difference():
 
 
 def test_what_a_start_writes_is_allowed_only_by_name(monkeypatch):
-    path = f"{CODE}/node-red-tm/data/.config.runtime.json"
+    path = f"{CODE}/node-red-tm/data/.made-up-start-file"
     found = changed(lambda r: r["files"].update({path: entry(owner="tmadmin:tmadmin")}))
     assert found == [f"{path} is on the sealed unit but wasn't on the fresh one."]
-    monkeypatch.setattr(unit_record, "RESTART_WRITES", ("{codedir}/node-red-tm/data/.config.runtime.json",))
+    monkeypatch.setattr(unit_record, "RESTART_WRITES", ("{codedir}/node-red-tm/data/.made-up-start-file",))
     assert changed(lambda r: r["files"].update({path: entry(owner="tmadmin:tmadmin")})) == []
 
 

@@ -31,7 +31,14 @@ NM_FOLDER = "/var/lib/NetworkManager"  # its leases name the phones that joined 
 # What Node-RED, Frigate, and the control app write again at each start, which a fresh unit and a sealed one both
 # have but with other bytes, or which only one of them has. Patterns over the record's paths, with the layout's
 # folders as {codedir}, {state_dir}, and so on. Each is named here only after a run on a unit showed it.
-RESTART_WRITES: tuple[str, ...] = ()
+# What Frigate and Node-RED write for themselves, found by the seal's bench run: each is different (or not yet
+# written) after any start, and none holds a user's data.
+RESTART_WRITES: tuple[str, ...] = (
+    "{codedir}/frigate/config/.exports",  # Frigate, at its start
+    "{codedir}/frigate/config/.vacuum",  # Frigate: when it last tidied its database
+    "{codedir}/frigate/config/.search_stats.json",  # Frigate, while it runs: not yet there after a fresh start
+    "{codedir}/node-red-tm/data/.config.runtime.json",  # Node-RED's instance id (its credential key is in the env)
+)
 FIELDS = (("sha256", "its contents"), ("type", "its type"), ("owner", "its owner"), ("mode", "its mode"),
           ("target", "its target"))
 
