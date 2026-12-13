@@ -59,7 +59,7 @@ Where the device is. Every event and reading is stored with a deployment id that
 
 A change of `survey_id`, or of a sensor's `heading_deg`, `pitch_deg`, `height_m`, `view_distance_m`, or `mount`, or, for a radar, of `road_angle_deg`, closes that sensor's current deployment and starts a new one. A change of `lat`, `lon`, or `timezone` doesn't: a new time zone is written onto the current deployment and the place's earlier ones. While `survey_id` is empty, current deployments stay as they are, and a change of any of these waits until you set one. When you first set `survey_id`, a current deployment with no survey id, the same heading, the same mounting, and, for a radar, the same `road_angle_deg` takes it over and keeps its deployment id. The street's facts, which a radar's `deployment:` block can also hold, don't have to match: the deployment takes the ones in `config.yml`.
 
-A `deployment:` block under a camera or radar can hold `heading_deg`, for a device whose cameras face different ways, and the four mounting settings below. A `lat` or `lon` there isn't read, because the location belongs to the whole device. The installer removes it, and the Status page's Location check warns about it until then.
+A `deployment:` block under a camera or radar can hold `heading_deg`, for a device whose cameras face different ways, and the four mounting settings below. A `lat` or `lon` there isn't read, because the location belongs to the whole device. Node-RED removes it the next time it starts. Until then, the Status page's Location check warns about it; when that is all it warns about, its **Restart Node-RED** button removes it at once.
 
 ### How a sensor is mounted
 

@@ -2600,7 +2600,7 @@ bash<span class="w"> </span>script/tmsetup.sh
 <h2 id="places-after-an-update">Places after an update<a class="headerlink" href="#places-after-an-update" title="Permanent link">&para;</a></h2>
 <p>An update from a version without the control app's Location page brings the location settings up to date:</p>
 <ul>
-<li>The installer removes <code>database_precision</code> from <code>config.yml</code>, whatever it holds, because the database always stores the location rounded to about 1 km. It removes any <code>lat</code> and <code>lon</code> under a camera or radar, because the location belongs to the whole device, and its output names each sensor.</li>
+<li>The installer removes <code>database_precision</code> from <code>config.yml</code>, whatever it holds, because the database always stores the location rounded to about 1 km. Any <code>lat</code> and <code>lon</code> under a camera or radar leave <code>config.yml</code> when Node-RED first starts after the update, because the location belongs to the whole device, and Node-RED's log names each sensor.</li>
 <li>When Node-RED first starts, it saves a copy of the database, gives each location in the stored rows a place id, and rounds the stored coordinates to two decimal places, once. The copy keeps the exact rows until the next update that changes the database replaces it; see <a href="../../data-and-payloads/data-overview/#schema-versions">Schema versions</a>.</li>
 </ul>
 <p>Then open the control app and log in, as any user. The first time its home page, Status page, or <a href="../../use/location/">Location page</a> opens after Node-RED has started, the control app sets up the device's places:</p>
@@ -2616,7 +2616,7 @@ bash<span class="w"> </span>script/tmsetup.sh
 <p>If there's no copy, or the control app can't read it, the control app skips the import and makes only the place in use, from <code>config.yml</code>. The past places' records stay in the database, grouped by place id, but the Location page doesn't list those places.</p>
 <details class="note">
 <summary>A device whose sensors had their own coordinates</summary>
-<p>The update gives each sensor's own location a place of its own. Once the control app writes the place in use into <code>config.yml</code>, each sensor whose location differed from the device's starts a new deployment there. Its earlier records stay with their own place, which the Location page lists as used.</p>
+<p>The update gives each sensor's own location a place of its own. Once the control app writes the place in use into <code>config.yml</code>, each sensor whose location differed from the device's starts a new deployment there. Its earlier records stay with their own place, which the Location page lists as used. A copy of <code>config.yml</code> saved beside it keeps the sensor's own <code>lat</code> and <code>lon</code>.</p>
 </details>
 <h2 id="headings-after-an-update">Headings after an update<a class="headerlink" href="#headings-after-an-update" title="Permanent link">&para;</a></h2>
 <p>A release that records which way each sensor faces in whole degrees replaces the compass point called <code>bearing</code>. The update converts what the device holds, and starts no new deployment:</p>
