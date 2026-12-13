@@ -1099,6 +1099,14 @@ def test_unattended_makes_no_run_while_a_write_holds_the_lock(unit, monkeypatch)
     assert Places(unit.state).reconciled_at() is None
 
 
+def test_a_status_report_that_finds_a_write_in_progress_logs_one_line(unit, monkeypatch, caplog):
+    monkeypatch.setattr(reconcile, "STATUS_LOCK_WAIT", 0.05)
+    with caplog.at_level(logging.INFO, logger=reconcile.__name__), unit.reconcile_lock:
+        reconcile.for_status_report(unit)
+    assert [record.getMessage() for record in caplog.records if record.name == reconcile.__name__] == [
+        "reconcile skipped for the status report: a write is in progress"]
+
+
 # The place's time zone: the store is the source, and the file follows it on every run
 
 NEW_YORK, BERLIN = "America/New_York", "Europe/Berlin"
@@ -1545,12 +1553,14 @@ def test_the_watch_puts_a_radars_aim_and_keys_back_and_no_deployment_starts(unit
 
 
 def test_the_watch_puts_a_reset_file_back_while_node_red_is_down(unit):
-    reconcile.ensure(unit)
-    place = Places(unit.state).in_use()
+    place = with_zone(unit)  # a zone the reset file lacks, so the run asks Node-RED to correct the rows' zone
     edit(unit, f"{FIXTURE_POINT}    heading_deg: 0\n    survey_id: {place.id}\n", RESET)
+    unit.nodered.calls.clear()
     unit.nodered.down = True
     assert watching(unit).run_once() is True
-    assert file_deployment(unit)["survey_id"] == place.id
+    deployment = file_deployment(unit)
+    assert (deployment["survey_id"], deployment["timezone"]) == (place.id, NEW_YORK)
+    assert unit.nodered.named("set_timezone") != []  # it was asked, failed, and the run went on
 
 
 def test_the_watch_makes_nothing_on_an_unclaimed_unit(unit):

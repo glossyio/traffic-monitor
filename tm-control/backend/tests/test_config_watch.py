@@ -189,6 +189,8 @@ def test_the_loop_looks_every_half_second(tmp_path):
     waits = []
 
     def wait(seconds):
+        if not waits:
+            assert unit.runs == 1  # the first look comes before the first wait
         waits.append(seconds)
         if len(waits) == 3:
             unit.watch.stop()
