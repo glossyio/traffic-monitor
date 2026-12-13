@@ -5,6 +5,13 @@
 dtoverlay=vc4-kms-v3d,cma-512
 max_framebuffers=2
 
+{% if not tmsetup_clock_battery_charging_off_register.stat.exists %}
+## Clock (RTC) battery
+# Charge the Raspberry Pi 5's clock battery at 3.0 V, the voltage Raspberry Pi's documentation gives.
+# To leave it uncharged, for a cell that isn't rechargeable: tmsetup.sh -t detectors -C no_clock_battery_charging
+dtparam=rtc_bbat_vchg=3000000
+
+{% endif %}
 {% if tmsetup_detectors.edgetpu_pci is defined and
   tmsetup_detectors.edgetpu_pci.exists | bool
 %}

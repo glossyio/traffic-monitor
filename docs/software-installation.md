@@ -23,6 +23,10 @@ Connect over SSH with the username and hostname you chose:
 ssh <username>@<hostname>.local
 ```
 
+!!! warning "A clock battery that isn't the official one"
+
+    The installer turns on charging for the Raspberry Pi 5's [clock battery](build-your-own-device-diy/recommended-hardware.md#clock-battery). If the device has a cell on its battery connector that isn't the official rechargeable battery, add `-C no_clock_battery_charging` to the installer command, here or under [Install from another computer](#install-from-another-computer).
+
 Then download the repository and run the installer:
 
 ```bash

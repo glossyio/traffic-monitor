@@ -13,7 +13,7 @@ from .state import Failed
 
 # What an update does with each tmsetup.sh -C option. Every name in tmsetup.sh's _VALID_CUSTOM_VARS is in exactly one.
 OPTIONS_PASSED_BACK = ()  # a standing choice, passed again as tmsetup_bool_<name>=true
-OPTIONS_KEPT_IN_FILES = ("mqtt_lan",)  # acted once; its result is in a file the installer keeps
+OPTIONS_KEPT_IN_FILES = ("mqtt_lan", "no_clock_battery_charging")  # acted once; the result is in a file that is kept
 OPTIONS_REFUSED = ("plate_recognizer",)  # a device that has it is not updated this way
 
 _BASE = 8_000_000_000
