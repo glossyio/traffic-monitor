@@ -359,7 +359,6 @@ def test_hevc_passed_needs_the_unit_line_and_a_running_frigate(hw):
     assert (check.status, check.fix) == ("error", RESTART_FRIGATE)
 
 
-
 def _frigate(hw, state, age=None, restarts="0"):
     """frigate.service in the given state; age is the seconds it has been active, None for no start time (as
     test_app_checks.frigate_unit)."""
@@ -387,11 +386,14 @@ def test_a_stopped_frigate_keeps_the_restart(hw):
         assert check.detail == "Frigate gets the decoder, but isn't running. Restart Frigate."
 
 
-def test_a_frigate_started_again_after_a_failure_keeps_the_restart(hw):
-    _frigate(hw, "activating", restarts="3")
+@pytest.mark.parametrize("status, times", [
+    ("1", (100.1, 110.1, 120.1)),           # systemd started it again after failures
+    ("143", (100.1, 140.1, 180.1, 220.1)),  # a loop of Frigate's own restarts
+])
+def test_a_frigate_started_again_after_a_failure_keeps_the_restart(hw, status, times):
+    _frigate(hw, "activating", restarts=str(len(times)))
     context = hw.context()
-    context.probes[f"{units.AUTOMATIC_RESTARTS}.frigate.service"] = [
-        AutomaticRestart("1", at) for at in (100.1, 110.1, 120.1)]
+    context.probes[f"{units.AUTOMATIC_RESTARTS}.frigate.service"] = [AutomaticRestart(status, at) for at in times]
     checks = {check.id: check for check in run_group(hardware_checks.GROUP, context).checks}
     assert (checks["hardware.hevc.passed"].status, checks["hardware.hevc.passed"].fix) == ("error", RESTART_FRIGATE)
 
@@ -411,6 +413,17 @@ def test_a_detector_without_a_pid_after_the_start_time_is_the_error(hw):
         check = hardware_group(hw)["hardware.detector.edgetpu_usb"]
         assert (check.status, check.fix) == ("error", RESTART_FRIGATE), age
         assert "isn't running" in check.detail
+
+
+def test_a_detector_without_a_pid_while_frigate_stops_is_the_error(hw):
+    # the accelerator's row asks only for a start: a stats answer with no detector process from a Frigate that is
+    # stopping is the problem it is today
+    _no_pid(hw)
+    _frigate(hw, "deactivating")
+    check = hardware_group(hw)["hardware.detector.edgetpu_usb"]
+    assert (check.status, check.fix) == ("error", RESTART_FRIGATE)
+    assert "isn't running" in check.detail
+
 
 def test_unreadable_unit_file_is_unknown(hw):
     (hw.units / "frigate.container").unlink()

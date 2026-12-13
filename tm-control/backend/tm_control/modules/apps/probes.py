@@ -102,6 +102,7 @@ def frigate_phase(context: Context) -> Literal["starting", "stopping"] | None:
     age = active_for(values)
     return "starting" if age is not None and age < FRIGATE_START else None
 
+
 def nodered_status(context: Context) -> tuple[int | None, dict | None]:
     """(HTTP status, body) of Node-RED's /tm-internal/status; (None, None) when it doesn't answer."""
     return context.probe(NODERED_STATUS, lambda: nodered.status(context.secrets.node_red_internal_token))

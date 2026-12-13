@@ -395,7 +395,6 @@ def test_restart_from_the_control_app(host, address, tm_login):
     assert not waiting, f"{UNIT_RESTART_SECONDS} s after the restart was queued, {waiting} wasn't active again"
 
 
-
 STARTING_ROWS = ("apps.frigate.reachable", "apps.frigate.cameras", "apps.go2rtc.streams", "hardware.hevc.passed")
 STARTING_WATCH_SECONDS = 100  # from the restart's request; under the control app's FRIGATE_START (120 from active)
 
@@ -422,6 +421,7 @@ def test_a_frigate_restart_shows_no_problem_while_it_starts(host, address, tm_lo
     wait_until_ready(host, RESTART_TIMEOUT_SECONDS)
     assert not waiting, f"{UNIT_RESTART_SECONDS} s after the restart was queued, {waiting} wasn't active again"
     assert not problems, f"while Frigate started, rows that were passing read as a problem: {problems[:3]}"
+
 
 def test_frigate_restarting_itself_stays_ok(host, address, tm_login):
     """Frigate restarts itself when its config is saved, which systemd counts as a restart after a failure. Restarted

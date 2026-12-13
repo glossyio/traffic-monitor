@@ -110,7 +110,6 @@ def active_since(values: dict[str, str]) -> datetime | None:
     return datetime.fromtimestamp(seconds).astimezone() if seconds > 0 else None
 
 
-
 def active_for(values: dict[str, str], now: float | None = None) -> float | None:
     """The seconds since an active unit became active; None when it isn't active or systemd gives no usable time.
 
@@ -128,6 +127,7 @@ def active_for(values: dict[str, str], now: float | None = None) -> float | None
     now = time.clock_gettime(time.CLOCK_MONOTONIC) if now is None else now
     age = now - micros / 1_000_000
     return age if age >= 0 else None
+
 
 SHOW_UNITS = "services.show_units"
 
