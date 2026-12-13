@@ -1604,7 +1604,7 @@
         "x": 74,
         "y": 1099,
         "w": 1836,
-        "h": 2082
+        "h": 2182
     },
     {
         "id": "484071aff09e5ec2",
@@ -3302,12 +3302,20 @@
             "82504a20bd8b043f",
             "712fa247a928d654",
             "b8602cd7a771d4d4",
-            "9e1579a5e79ef7a4"
+            "9e1579a5e79ef7a4",
+            "8f07a9ac8561a7c5",
+            "25dacef68f971ed7",
+            "276041a60cd893dd",
+            "6a9657bad0692d2d",
+            "4d8fda2083975168",
+            "9e7a23f0b5c7d1a0",
+            "4aeed03a0d2f2156",
+            "5bc45554a0118385"
         ],
         "x": 94,
         "y": 1419,
         "w": 1786,
-        "h": 1162
+        "h": 1262
     },
     {
         "id": "fc8558ca801e2e70",
@@ -3340,7 +3348,7 @@
             "2c2c37df33f37838"
         ],
         "x": 94,
-        "y": 2601,
+        "y": 2701,
         "w": 1786,
         "h": 360
     },
@@ -3355,7 +3363,7 @@
         "upload": false,
         "swaggerDoc": "",
         "x": 290,
-        "y": 2640,
+        "y": 2740,
         "wires": [
             [
                 "6b382c2da7bcd551"
@@ -3376,7 +3384,7 @@
         "finalize": "",
         "libs": [],
         "x": 560,
-        "y": 2640,
+        "y": 2740,
         "wires": [
             [
                 "91884d5e4502aca4"
@@ -3400,7 +3408,7 @@
         "finalize": "",
         "libs": [],
         "x": 820,
-        "y": 2640,
+        "y": 2740,
         "wires": [
             [
                 "81e08b68e847f62b"
@@ -3419,7 +3427,7 @@
         "statusCode": "401",
         "headers": {},
         "x": 820,
-        "y": 2680,
+        "y": 2780,
         "wires": []
     },
     {
@@ -3431,7 +3439,7 @@
         "statusCode": "",
         "headers": {},
         "x": 1080,
-        "y": 2680,
+        "y": 2780,
         "wires": []
     },
     {
@@ -3853,7 +3861,8 @@
             "ac9c1f431f070f3a",
             "0204bc17a2650741",
             "52facc3cf1d876db",
-            "b773eb1df09cc254"
+            "b773eb1df09cc254",
+            "6a9657bad0692d2d"
         ],
         "uncaught": false,
         "x": 310,
@@ -15556,6 +15565,146 @@
         "wires": []
     },
     {
+        "id": "8f07a9ac8561a7c5",
+        "type": "http in",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "",
+        "url": "/tm-internal/surveys/:id/counted",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 290,
+        "y": 2580,
+        "wires": [
+            [
+                "25dacef68f971ed7"
+            ]
+        ]
+    },
+    {
+        "id": "25dacef68f971ed7",
+        "type": "function",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "tm-internal: check token",
+        "func": "// tm-control reads this endpoint on loopback: the pod publishes port 1880 on 127.0.0.1 only, and nginx answers 404\n// for /nr/tm-internal/. The token is a 32-character device secret, so a plain compare is enough. Without a token in\n// node-red-tm.env, every request is refused.\nconst expected = env.get(\"TM_INTERNAL_TOKEN\");\nconst given = msg.req.headers[\"x-tm-internal-token\"];\nif (typeof expected === \"string\" && expected !== \"\" && given === expected) {\n    return [msg, null];\n}\nmsg.payload = { error: \"unauthorized\" };\nreturn [null, msg];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 560,
+        "y": 2580,
+        "wires": [
+            [
+                "276041a60cd893dd"
+            ],
+            [
+                "4aeed03a0d2f2156"
+            ]
+        ]
+    },
+    {
+        "id": "276041a60cd893dd",
+        "type": "function",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "tm-internal: validate counted path",
+        "func": "// Only a survey id reaches the query, so a malformed path answers 400 without touching tmdb.\nconst surveyId = (msg.req.params || {}).id;\nif (typeof surveyId === \"string\" && /^[0-9a-f]{8}-si$/.test(surveyId)) {\n    msg.params = { $survey_id: surveyId };\n    return [msg, null];\n}\nmsg.statusCode = 400;\nmsg.payload = { error: \"bad_request\", detail: \"survey_id\" };\nreturn [null, msg];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 820,
+        "y": 2580,
+        "wires": [
+            [
+                "6a9657bad0692d2d"
+            ],
+            [
+                "5bc45554a0118385"
+            ]
+        ]
+    },
+    {
+        "id": "6a9657bad0692d2d",
+        "type": "sqlite",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "mydb": "2f60c1ab30a6fc8f",
+        "sqlquery": "prepared",
+        "sql": "SELECT d.sensorName AS camera,\n    MAX(EXISTS (SELECT 1 FROM events e\n        WHERE e.deployment_id = d.id AND e.entered_zones LIKE '%zone_capture%')) AS counted\nFROM deployment d\nWHERE d.survey_id = $survey_id AND d.sensorType = 'cameras' AND d.entryEndDateTime IS NULL\nGROUP BY d.sensorName;\n",
+        "name": "read survey counted",
+        "x": 1080,
+        "y": 2580,
+        "wires": [
+            [
+                "4d8fda2083975168"
+            ]
+        ]
+    },
+    {
+        "id": "4d8fda2083975168",
+        "type": "function",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "tm-internal: answer survey counted",
+        "func": "// Which cameras at the survey have counted: true once a camera's open deployment has an event that entered\n// zone_capture (the Dashboard's own test), else false. Keyed by camera key; a camera with no open deployment\n// here isn't listed.\nconst cameras = {};\nfor (const row of Array.isArray(msg.payload) ? msg.payload : []) {\n    cameras[row.camera] = row.counted === 1;\n}\nmsg.payload = { cameras };\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1340,
+        "y": 2580,
+        "wires": [
+            [
+                "9e7a23f0b5c7d1a0"
+            ]
+        ]
+    },
+    {
+        "id": "9e7a23f0b5c7d1a0",
+        "type": "http response",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "x": 1580,
+        "y": 2580,
+        "wires": []
+    },
+    {
+        "id": "4aeed03a0d2f2156",
+        "type": "http response",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "",
+        "statusCode": "401",
+        "headers": {},
+        "x": 820,
+        "y": 2620,
+        "wires": []
+    },
+    {
+        "id": "5bc45554a0118385",
+        "type": "http response",
+        "z": "3dae026ab340962a",
+        "g": "3da2c0e89c06736d",
+        "name": "",
+        "statusCode": "400",
+        "headers": {},
+        "x": 1080,
+        "y": 2620,
+        "wires": []
+    },
+    {
         "id": "42ab4681bb24d9f1",
         "type": "group",
         "z": "05fcb02c571dcfee",
@@ -15931,7 +16080,7 @@
         "sql": "SELECT * FROM setup_device WHERE ended IS NULL ORDER BY started DESC, id DESC;\n",
         "name": "read open setup_device",
         "x": 1090,
-        "y": 2640,
+        "y": 2740,
         "wires": [
             [
                 "47ad2479608c5f08"
@@ -15959,7 +16108,7 @@
         "to": "",
         "reg": false,
         "x": 1340,
-        "y": 2640,
+        "y": 2740,
         "wires": [
             [
                 "ea82e1bc3f359912"
@@ -15976,7 +16125,7 @@
         "sql": "SELECT * FROM setup_camera WHERE ended IS NULL ORDER BY started DESC, id DESC;\n",
         "name": "read open setup_camera",
         "x": 1590,
-        "y": 2640,
+        "y": 2740,
         "wires": [
             [
                 "64a84c0c2197e5eb"
@@ -16004,7 +16153,7 @@
         "to": "",
         "reg": false,
         "x": 360,
-        "y": 2800,
+        "y": 2900,
         "wires": [
             [
                 "02692ea73db6605b"
@@ -16025,7 +16174,7 @@
         "finalize": "",
         "libs": [],
         "x": 600,
-        "y": 2800,
+        "y": 2900,
         "wires": [
             [
                 "b20cf5f74c76ef7a"
@@ -16057,7 +16206,7 @@
         "sql": "UPDATE setup_device SET ended = $ended WHERE id = $id;\n",
         "name": "close setup_device",
         "x": 880,
-        "y": 2740,
+        "y": 2840,
         "wires": [
             []
         ]
@@ -16072,7 +16221,7 @@
         "sql": "INSERT INTO setup_device (id, started, tm_version, tm_commit, schema_version, frigate_version, unit_system, detector, model_id, model_file, model_sha256, model_kind, model_title, model_trained_at, model_base, model_type, model_width, model_height, labels_available)\nVALUES ($id, $started, $tm_version, $tm_commit, $schema_version, $frigate_version, $unit_system, $detector, $model_id, $model_file, $model_sha256, $model_kind, $model_title, $model_trained_at, $model_base, $model_type, $model_width, $model_height, $labels_available);\n",
         "name": "insert setup_device",
         "x": 880,
-        "y": 2780,
+        "y": 2880,
         "wires": [
             []
         ]
@@ -16087,7 +16236,7 @@
         "sql": "UPDATE setup_camera SET ended = $ended WHERE id = $id;\n",
         "name": "close setup_camera",
         "x": 880,
-        "y": 2820,
+        "y": 2920,
         "wires": [
             []
         ]
@@ -16102,7 +16251,7 @@
         "sql": "INSERT INTO setup_camera (id, started, camera, detect_width, detect_height, detect_fps, stationary_threshold, stationary_interval, lens_hfov, labels_tracked, thresholds, zones, masks, profile)\nVALUES ($id, $started, $camera, $detect_width, $detect_height, $detect_fps, $stationary_threshold, $stationary_interval, $lens_hfov, $labels_tracked, $thresholds, $zones, $masks, $profile);\n",
         "name": "insert setup_camera",
         "x": 880,
-        "y": 2860,
+        "y": 2960,
         "wires": [
             []
         ]
@@ -16116,7 +16265,7 @@
         "statusCode": "",
         "headers": {},
         "x": 880,
-        "y": 2900,
+        "y": 3000,
         "wires": []
     },
     {
@@ -16131,7 +16280,7 @@
         ],
         "uncaught": false,
         "x": 1090,
-        "y": 2740,
+        "y": 2840,
         "wires": [
             [
                 "c1cca813e49a5808"
@@ -16152,7 +16301,7 @@
         "finalize": "",
         "libs": [],
         "x": 1340,
-        "y": 2740,
+        "y": 2840,
         "wires": [
             [
                 "14a96b9cab881583"
@@ -16168,7 +16317,7 @@
         "statusCode": "500",
         "headers": {},
         "x": 1590,
-        "y": 2740,
+        "y": 2840,
         "wires": []
     },
     {
@@ -16182,7 +16331,7 @@
             "9a5e0554842d82a7"
         ],
         "x": 880,
-        "y": 2815,
+        "y": 2915,
         "wires": []
     },
     {
@@ -16299,7 +16448,7 @@
             "39ff6f00770ddc9e"
         ],
         "x": 94,
-        "y": 2981,
+        "y": 3081,
         "w": 1786,
         "h": 180
     },
@@ -16314,7 +16463,7 @@
         "upload": false,
         "swaggerDoc": "",
         "x": 290,
-        "y": 3020,
+        "y": 3120,
         "wires": [
             [
                 "7b59c1b92c0c6cb6"
@@ -16335,7 +16484,7 @@
         "finalize": "",
         "libs": [],
         "x": 560,
-        "y": 3020,
+        "y": 3120,
         "wires": [
             [
                 "53992660181dd7d9"
@@ -16354,7 +16503,7 @@
         "statusCode": "401",
         "headers": {},
         "x": 820,
-        "y": 3060,
+        "y": 3160,
         "wires": []
     },
     {
@@ -16371,7 +16520,7 @@
         "finalize": "",
         "libs": [],
         "x": 820,
-        "y": 3020,
+        "y": 3120,
         "wires": [
             [
                 "2281542cb441d61c"
@@ -16390,7 +16539,7 @@
         "statusCode": "404",
         "headers": {},
         "x": 1080,
-        "y": 3060,
+        "y": 3160,
         "wires": []
     },
     {
@@ -16407,7 +16556,7 @@
         "finalize": "",
         "libs": [],
         "x": 1080,
-        "y": 3020,
+        "y": 3120,
         "wires": [
             [
                 "4e60c2599c2da813"
@@ -16433,7 +16582,7 @@
         "expiry": "",
         "broker": "a5d65dd0e3566daa",
         "x": 1370,
-        "y": 3020,
+        "y": 3120,
         "wires": []
     },
     {
@@ -16455,7 +16604,7 @@
         "allowrate": false,
         "outputs": 1,
         "x": 1350,
-        "y": 3060,
+        "y": 3160,
         "wires": [
             [
                 "8bf2df3d3181c2e3"
@@ -16477,7 +16626,7 @@
         "rh": 0,
         "inputs": 0,
         "x": 1350,
-        "y": 3100,
+        "y": 3200,
         "wires": [
             [
                 "8bf2df3d3181c2e3"
@@ -16498,7 +16647,7 @@
         "finalize": "",
         "libs": [],
         "x": 1600,
-        "y": 3060,
+        "y": 3160,
         "wires": [
             [
                 "39ff6f00770ddc9e"
@@ -16514,7 +16663,7 @@
         "statusCode": "",
         "headers": {},
         "x": 1800,
-        "y": 3060,
+        "y": 3160,
         "wires": []
     }
 ]

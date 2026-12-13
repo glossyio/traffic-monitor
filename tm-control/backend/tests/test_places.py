@@ -4,9 +4,10 @@ from pathlib import Path
 import pytest
 
 import tm_control
-from tm_control.core.auth import Device
+from tm_control.core.auth import Device, _reading
 from tm_control.core.state import State
 from tm_control.modules.location.mounting import Mounting
+from tm_control.modules.location.setup_marks import ZoneNotes
 from tm_control.modules.location.places import MapDisplay, Places, SensorHeading, check_maps, clear_maps_in, write_maps
 
 HEADINGS = [SensorHeading(sensor_type="cameras", sensor_name="picam_h265", heading_deg=0),
@@ -547,3 +548,24 @@ def test_clear_maps_in_counts_what_it_cleared(places):
     assert _in_one_write(places, clear_maps_in) == 2
     assert [place.shown_as for place in places.list()] == [None, None, None]
     assert _in_one_write(places, clear_maps_in) == 0
+
+
+def _due(state):
+    with _reading(state) as con:
+        return [tuple(row) for row in con.execute("SELECT due FROM zone_notes")]
+
+
+def test_putting_another_place_in_use_makes_every_zones_note_due(places, state):
+    _create(places, "00000001-si", "in_use", now=100)
+    _create(places, "00000002-si", "planned", now=200)
+    ZoneNotes(state).fit("cam", "h")
+    assert _due(state) == [(0,)]
+    places.set_in_use("00000002-si", now=400)
+    assert _due(state) == [(1,)]
+
+
+def test_the_place_already_in_use_leaves_the_zones_note_alone(places, state):
+    _create(places, "00000001-si", "in_use", now=100)
+    ZoneNotes(state).fit("cam", "h")
+    places.set_in_use("00000001-si")
+    assert _due(state) == [(0,)]

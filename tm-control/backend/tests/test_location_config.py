@@ -1856,3 +1856,29 @@ def test_set_radar_settings_for_a_radar_not_in_the_file_is_a_key_error(path):
     with pytest.raises(KeyError):
         config.set_radar_settings(R0, "mph", None, None, [])
     assert config.save() is False
+
+
+MOUNTINGS_FILES = {
+    "fixture": None,
+    "top-level heading copied down": (
+        "deployment:\n    heading_deg: 90\n    height_m: 3.0\n    road_angle_deg: 12.5\n"
+        "sensors:\n    cameras:\n"
+        "        plain:\n            enabled: true\n"
+        "        own:\n            enabled: true\n            deployment:\n                heading_deg: 10\n"
+        "        off:\n            enabled: false\n"
+        "    radars:\n        r:\n            enabled: true\n            deployment:\n                height_m:\n"
+        "    airquality_monitors:\n        aq:\n            enabled: true\n"
+    ),
+}
+
+
+@pytest.mark.parametrize("name", list(MOUNTINGS_FILES))
+def test_mountings_of_reads_a_parsed_file_as_the_class_does(path, name):
+    from tm_control.modules.location.config import mountings_of
+
+    text = MOUNTINGS_FILES[name]
+    if text is not None:  # else the fixture the `path` fixture copied
+        path.write_text(text)
+    parsed = yaml.safe_load(path.read_text())
+    found = mountings_of(parsed)
+    assert found and found == NodeRedConfig(path).mountings()

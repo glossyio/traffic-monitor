@@ -1268,6 +1268,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cameras/{name}/zones/fit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Zones Fit
+         * @description An administrator says the camera's zones fit this place: its zones note becomes Frigate's zones as they are now,
+         *     fitting, and the Zones check reads it at the next report.
+         */
+        post: operations["zones_fit_api_v1_cameras__name__zones_fit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cameras/{name}/reference": {
         parameters: {
             query?: never;
@@ -2103,6 +2124,8 @@ export interface components {
              * @default []
              */
             issues: components["schemas"]["CameraIssue"][];
+            /** Zones Note */
+            zones_note?: ("untouched" | "changed" | "fits") | null;
         };
         /** CameraSettings */
         CameraSettings: {
@@ -2148,10 +2171,11 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "ok" | "warn" | "error" | "unknown";
+            status: "ok" | "todo" | "warn" | "error" | "unknown";
             /** Detail */
             detail: string;
             fix?: components["schemas"]["Fix"] | null;
+            page?: components["schemas"]["Page"] | null;
         };
         /** CheckRequest */
         CheckRequest: {
@@ -3098,6 +3122,21 @@ export interface components {
              */
             looked: true;
         };
+        /**
+         * Page
+         * @description The page that controls a check, which the UI links to for an administrator.
+         */
+        Page: {
+            /** Text */
+            text: string;
+            /** Href */
+            href: string;
+            /**
+             * External
+             * @default false
+             */
+            external: boolean;
+        };
         /** PasswordChange */
         PasswordChange: {
             /** Current Password */
@@ -3474,6 +3513,11 @@ export interface components {
             };
             /** Groups */
             groups: components["schemas"]["Group"][];
+            /**
+             * Steps
+             * @default []
+             */
+            steps: components["schemas"]["Step"][];
         };
         /** RestartQueued */
         RestartQueued: {
@@ -3883,6 +3927,21 @@ export interface components {
             status: "starting" | "failed";
             /** Reason */
             reason: string | null;
+        };
+        /**
+         * Step
+         * @description One setup step: the check that says whether it is done, and its name for a page that lacks the check.
+         */
+        Step: {
+            /** Check */
+            check: string;
+            /** Title */
+            title: string;
+            /**
+             * Optional
+             * @default false
+             */
+            optional: boolean;
         };
         /** Street */
         Street: {
@@ -6098,6 +6157,37 @@ export interface operations {
                 "application/json": components["schemas"]["CameraDetection"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CamerasState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    zones_fit_api_v1_cameras__name__zones_fit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

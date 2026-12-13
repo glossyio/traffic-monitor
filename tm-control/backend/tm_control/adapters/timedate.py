@@ -7,6 +7,7 @@ Reading needs no privilege; polkit lets tm-control's user set the time, the time
 import logging
 import threading
 from datetime import UTC, datetime
+from pathlib import Path
 
 from pydantic import BaseModel
 
@@ -20,6 +21,7 @@ SET_TIMEOUT = 10
 MAX_OUTPUT = 65536  # list-timezones prints about 600 names
 # TimeUSec is left out: on the Pi it's a local string such as "Wed 2026-10-28 14:41:35 PDT", and systemd 257's
 # timedatectl has no --timestamp= option. The device's time comes from tm-control's own clock instead (now()).
+CHIP = Path("/sys/class/rtc/rtc0/since_epoch")  # the clock chip's time, in whole seconds since 1970
 PROPERTIES = ["Timezone", "NTP", "NTPSynchronized", "CanNTP", "RTCTimeUSec"]
 
 
@@ -43,6 +45,14 @@ def now() -> datetime:
 
 def device_time() -> str:
     return now().isoformat(timespec="seconds")
+
+
+def chip_time() -> int | None:
+    """The whole seconds the unit's clock chip reads; None when it can't be read (no chip, no permission, no number)."""
+    try:
+        return int(CHIP.read_text(encoding="ascii").strip())
+    except (OSError, ValueError):
+        return None
 
 
 def show() -> TimeState | None:

@@ -17,6 +17,7 @@ from tm_control.modules.location import reconcile
 from tm_control.modules.location.config import NodeRedConfig
 from tm_control.modules.location.mounting import Mounting, cosines
 from tm_control.modules.location.places import MapDisplay, Places, SensorHeading
+from tm_control.modules.location.setup_marks import ZoneNotes
 from tm_control.modules.sharing import follow, public_map
 from tm_control.modules.sharing.consents import MAINTAINER, PRE_CONSENT, Consents, Level
 
@@ -1466,3 +1467,16 @@ def test_an_imported_place_and_a_first_place_get_no_display(unit):
     found = Places(unit.state).list()
     assert len(found) == 3 and all(each.shown_as is None for each in found)
     assert listed_ids(unit) == []
+
+
+def test_following_a_known_survey_id_makes_the_zones_notes_due(unit):
+    reconcile.ensure(unit)
+    places = Places(unit.state)
+    first = places.in_use().id
+    edit(unit, f"survey_id: {first}", "survey_id: 3f9a1c2e-si")
+    reconcile.ensure(unit)
+    ZoneNotes(unit.state).fit("cam", "h")
+    edit(unit, "survey_id: 3f9a1c2e-si", f"survey_id: {first}")  # a place the device knows
+    assert reconcile.ensure(unit).followed == "none"
+    with unit.state.connect() as con:
+        assert [tuple(row) for row in con.execute("SELECT due FROM zone_notes")] == [(1,)]

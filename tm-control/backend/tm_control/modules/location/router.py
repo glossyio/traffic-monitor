@@ -92,6 +92,7 @@ from tm_control.modules.location.mounting import (
 from tm_control.modules.location.mounting import read as read_mounting
 from tm_control.modules.location.places import MapDisplay, Places, SensorHeading, Survey
 from tm_control.modules.location.region import LatLon, region
+from tm_control.modules.location.setup_marks import ZoneNotes
 from tm_control.modules.location.square import SIZES, across_m
 from tm_control.modules.location.zones import ZONE_MAX, read_zone
 from tm_control.modules.pictures.errors import storage_error
@@ -980,6 +981,8 @@ def deploy_place(survey_id: str, body: DeployIn, request: Request, admin: User =
                 except KeyError:
                     pass  # an entry that isn't a mapping has no keys
         places = Places(app_state.state)
+        if waiting:  # a heading or the place changes: Node-RED starts deployments once the file is saved
+            ZoneNotes(app_state.state).mark_all_due()
         surveys = places.list()
         if body.map is not None:
             surveys = _with_display(surveys, place.id, wanted)
@@ -1966,6 +1969,8 @@ def save_mounting(survey_id: str, body: MountingIn, request: Request, admin: Use
                 _put_rows_back(app_state.nodered, [*corrected, (row, each)])
                 raise _nodered_error(error) from None
             corrected.append((row, each))
+        if starting:  # before the file moves the unit: a save that fails after it leaves the notes due, never current
+            ZoneNotes(app_state.state).mark_all_due()
         try:
             for each in written:
                 config.set_sensor_mounting(each.sensor_type, each.sensor_name, each)
