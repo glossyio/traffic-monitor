@@ -9,7 +9,7 @@ import pytest
 
 from tm_control.adapters.nodered import NodeRedError
 from tm_control.adapters.yamlfile import read_config
-from tm_control.core.auth import Users
+from tm_control.core.auth import Device, Users
 from tm_control.core.manifest import load_manifest
 from tm_control.core.state import State
 from tm_control.fake import FakeNodeRed
@@ -18,6 +18,7 @@ from tm_control.modules.location.config import NodeRedConfig
 from tm_control.modules.location.mounting import Mounting, cosines
 from tm_control.modules.location.places import MapDisplay, Places, SensorHeading
 from tm_control.modules.location.setup_marks import ZoneNotes
+from tm_control.modules.location.watch import ConfigWatch
 from tm_control.modules.sharing import follow, public_map
 from tm_control.modules.sharing.consents import MAINTAINER, PRE_CONSENT, Consents, Level
 
@@ -1502,3 +1503,71 @@ def test_following_a_known_survey_id_makes_the_zones_notes_due(unit):
     assert reconcile.ensure(unit).followed == "none"
     with unit.state.connect() as con:
         assert [tuple(row) for row in con.execute("SELECT due FROM zone_notes")] == [(1,)]
+
+
+# The config watch (watch.py): the same run, with nobody signed in
+
+RESET = "lat:\n    lon:\n    heading_deg:\n    survey_id:\n"
+
+
+def watching(unit, claimed=None):
+    return ConfigWatch(
+        unit.config_path, claimed or (lambda: Device(unit.state).is_claimed()), lambda: reconcile.unattended(unit)
+    )
+
+
+def test_the_watch_puts_a_reset_file_back_with_no_request(unit):
+    reconcile.ensure(unit)
+    place = Places(unit.state).in_use()
+    watch = watching(unit)
+    assert watch.run_once() is True  # the start's run: nothing to put back
+    edit(unit, f"{FIXTURE_POINT}    heading_deg: 0\n    survey_id: {place.id}\n", RESET)
+    assert watch.run_once() is True
+    deployment = file_deployment(unit)
+    assert (deployment["survey_id"], deployment["lat"], deployment["lon"]) == (place.id, 45.0, -122.0)
+    assert sensor_heading(unit, "radars", "TM_RADAR_SERIAL_PORT_00") == 0
+    text = unit.config_path.read_text()
+    assert [watch.run_once(), watch.run_once()] == [True, False]  # its own save, looked at once more
+    assert unit.config_path.read_text() == text
+
+
+def test_the_watch_puts_a_radars_aim_and_keys_back_and_no_deployment_starts(unit):
+    place, given = aimed_unit(unit)  # the file is reset
+    unit.nodered.after_config_write()
+    rows = [dict(row) for row in unit.nodered.rows]
+    assert watching(unit).run_once() is True
+    assert file_deployment(unit)["survey_id"] == place.id
+    assert radar_keys(unit) == {
+        "cosine_inbound_deg": given.cosine_inbound_deg, "cosine_outbound_deg": given.cosine_outbound_deg,
+    }
+    unit.nodered.after_config_write()
+    assert unit.nodered.rows == rows
+
+
+def test_the_watch_puts_a_reset_file_back_while_node_red_is_down(unit):
+    reconcile.ensure(unit)
+    place = Places(unit.state).in_use()
+    edit(unit, f"{FIXTURE_POINT}    heading_deg: 0\n    survey_id: {place.id}\n", RESET)
+    unit.nodered.down = True
+    assert watching(unit).run_once() is True
+    assert file_deployment(unit)["survey_id"] == place.id
+
+
+def test_the_watch_makes_nothing_on_an_unclaimed_unit(unit):
+    text = unit.config_path.read_text()
+    watch = watching(unit, claimed=lambda: False)  # the fixture's unit has an admin; this one has none yet
+    assert watch.run_once() is False
+    places = Places(unit.state)
+    assert places.list() == [] and places.reconciled_at() is None
+    assert unit.config_path.read_text() == text
+    assert sorted(path.name for path in unit.config_path.parent.iterdir()) == ["config.yml"]  # no backup either
+
+
+def test_the_watch_follows_a_hand_edit(unit):
+    reconcile.ensure(unit)
+    watch = watching(unit)
+    watch.run_once()
+    first = Places(unit.state).in_use().id
+    edit(unit, f"survey_id: {first}", f"survey_id: {SECOND}")
+    assert watch.run_once() is True
+    assert Places(unit.state).get(SECOND) is not None  # an id no place has becomes a place, as on a page's request
