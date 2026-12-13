@@ -137,6 +137,16 @@ def test_no_upload_node_sends_the_settings(host, codedir):
     assert not found, "the deployed flows.json still mentions config_tm (run tmsetup.sh -t node-red-tm)"
 
 
+def test_the_dashboard_loads_its_charts_library_from_the_device(host, codedir):
+    """The deployed flows.json names the device's own copy of the charts library and no content delivery network, so
+    the radar charts draw with no internet. Only the two answers are kept, not the file."""
+    flows = read_root_file(host, f"{codedir}/node-red-tm/data/flows.json")
+    found = ("cdn.jsdelivr.net" in flows, "/vendor/echarts.min.js" in flows)
+    del flows
+    assert found == (False, True), \
+        "the deployed flows.json: (names the CDN, names /vendor/echarts.min.js) (run tmsetup.sh -t node-red-tm)"
+
+
 WATCH_MARK_SECONDS = 300
 WATCH_MAX_AGE_SECONDS = 400
 # The first mark after a start writes nothing, so the first rows come at the second mark: up to ten minutes

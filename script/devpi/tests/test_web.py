@@ -803,6 +803,23 @@ def test_home_button_script_is_served_without_a_login(address):
         "/home-button.js: (status, type, Cache-Control, within 10240 bytes)"
 
 
+def test_the_charts_library_is_served_without_a_login(address):
+    """/vendor/echarts.min.js, which the Monitoring dashboard's radar charts load, comes from the device: with no
+    session, as JavaScript, never served stale, and whole (ECharts is about 1.1 MB)."""
+    answer = request_from_this_machine(address, "/vendor/echarts.min.js")
+    kind = (answer.headers.get("Content-Type") or "").split(";")[0]
+    found = (answer.status, kind, answer.headers.get("Cache-Control"), len(answer.body) > 500_000,
+             b".echarts=" in answer.body[:4096])
+    assert found == (200, "application/javascript", "no-cache", True, True), \
+        "/vendor/echarts.min.js: (status, type, Cache-Control, over 500 000 bytes, sets window.echarts)"
+
+
+def test_a_vendor_file_that_isnt_there_is_a_404(address):
+    """Never the control app's page with a 200: a browser would try to run it as a script."""
+    answer = request_from_this_machine(address, "/vendor/none.js")
+    assert answer.status == 404, f"/vendor/none.js answered {answer.status}"
+
+
 def test_setup_status_names_the_unit_without_a_login(host, address):
     """The login, setup, and license pages put the unit's name in the tab and the title. Only whether it matches
     comes back, so no device name reaches the output."""
