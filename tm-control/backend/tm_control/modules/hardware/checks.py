@@ -2,7 +2,8 @@
 from the host to the app that uses it. A check's status is its first layer that fails.
 
 Every check that isn't ok offers to re-scan, unless its cure is a restart; the next step is in its detail. While
-Frigate starts or stops, a row whose cure would be Frigate's restart is a warning, and offers the re-scan instead.
+Frigate starts, a row whose cure would be Frigate's restart is a warning, and offers the re-scan instead; the
+decoder's row does so while Frigate stops too.
 """
 
 from datetime import datetime, timezone
