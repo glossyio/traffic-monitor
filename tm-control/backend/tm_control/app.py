@@ -9,7 +9,7 @@ from fastapi import FastAPI, Request
 from tm_control import fake, modules
 from tm_control.adapters import systemd
 from tm_control.adapters.nodered import NodeRed, config_file_path
-from tm_control.core.auth import Backoff, DownloadGrants, NodeRedToken, Sessions
+from tm_control.core.auth import Backoff, Device, DownloadGrants, NodeRedToken, Sessions
 from tm_control.core.checks import Context, StatusCache
 from tm_control.core.csrf import CsrfMiddleware
 from tm_control.core.drain import DrainMiddleware
@@ -26,6 +26,7 @@ from tm_control.modules.detection.inventory import MODEL_FILE_MAX
 from tm_control.modules.location import reconcile, setup_marks
 from tm_control.modules.location.places import Places
 from tm_control.modules.location.reconcile import backup_dir
+from tm_control.modules.location.watch import ConfigWatch
 from tm_control.modules.pictures.clock import Clock
 from tm_control.modules.pictures import taker as picture_taker
 from tm_control.modules.pictures.handover import Handover
@@ -120,6 +121,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         read=recovery.reading,
         restart=recovery.restart_frigate,
         record=lambda: recovery.record_restart(app.state.state),
+    )
+    # The config watch: makes the status report's reconcile when the app starts and whenever Node-RED's config.yml
+    # changes, so a file the installer's -f or a hand reset left without the place gets it back with nobody signed in.
+    # Built in both modes, started by serve() on a device only.
+    app.state.config_watch = ConfigWatch(
+        app.state.config_path,
+        claimed=lambda: Device(app.state.state).is_claimed(),
+        run=lambda: reconcile.unattended(app.state),
     )
     # The takes of reference pictures: built in both modes, started by serve() on a device, and in fake mode only for
     # screenshots (TM_CONTROL_FAKE_PICTURES=1), with every wait divided by 60.

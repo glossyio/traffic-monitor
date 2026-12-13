@@ -117,6 +117,27 @@ def test_create_app_builds_the_feed_recovery_and_starts_no_thread(settings):
     assert [t for t in threading.enumerate() if t.name == "feed-recovery"] == []
 
 
+def test_create_app_builds_the_config_watch_and_starts_no_thread(settings):
+    import threading
+
+    from tm_control.core.auth import Device
+    from tm_control.modules.location.places import Places
+    from tm_control.modules.location.watch import ConfigWatch
+
+    app = create_app(settings)
+    watch = app.state.config_watch
+    assert isinstance(watch, ConfigWatch) and watch.started is False
+    assert [t for t in threading.enumerate() if t.name == "config-watch"] == []
+    assert watch._path == app.state.config_path
+    assert watch.run_once() is False  # unclaimed: no run
+    assert Places(app.state.state).reconciled_at() is None
+    Device(app.state.state).claim("admin", "correct horse 1", app.state.eula.version)
+    assert watch.run_once() is False  # the file is as the first look saw it
+    app.state.config_path.write_text(app.state.config_path.read_text() + "\n")
+    assert watch.run_once() is True  # the app's own run: the status report's
+    assert Places(app.state.state).reconciled_at() is not None
+
+
 def test_create_app_builds_the_picture_taker_and_starts_no_thread(settings, monkeypatch):
     import threading
 
