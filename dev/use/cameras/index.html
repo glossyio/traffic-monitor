@@ -2813,7 +2813,7 @@
 <li><strong>Frigate detection</strong>: whether Frigate detects objects on the camera now. A camera turned off in Frigate detects nothing, so it reads off.</li>
 <li><strong>Database capture</strong>: whether the Traffic Monitor saves the camera's events in its database and sends them on. An event is recorded only when both are on.</li>
 <li><strong>Radar</strong>, and, when the Plate Recognizer add-on is installed, <strong>Plates</strong>.</li>
-<li><strong>Recommended zones present</strong> and the four zones the <a href="../../setup-guide/#3-adjust-the-zones">flows expect</a>, or <strong>Recommended zones missing in Frigate</strong> and the ones the camera lacks, or <strong>turned off in Frigate</strong> and the ones that are there but switched off. Frigate can turn a zone off in its configuration or from its live view, and an object never enters a zone that is off, so it counts as missing for the Traffic Monitor.</li>
+<li><strong>Recommended zones present</strong> and the four zones the <a href="../../setup-guide/#6-adjust-the-zones">flows expect</a>, or <strong>Recommended zones missing in Frigate</strong> and the ones the camera lacks, or <strong>turned off in Frigate</strong> and the ones that are there but switched off. Frigate can turn a zone off in its configuration or from its live view, and an object never enters a zone that is off, so it counts as missing for the Traffic Monitor.</li>
 <li><strong>Other zones enabled</strong>: the camera's other zones that are on, by their IDs, with your name beside an ID that Frigate made up. Their IDs are saved with every event; see <a href="#zone-names-are-saved-with-your-data">Zone names are saved with your data</a>.</li>
 <li><strong>Off in Frigate</strong>, when the camera is in Frigate's configuration but turned off there.</li>
 </ul>
@@ -2893,7 +2893,7 @@
 <p>The drop-down lists the radars the device was installed with, each with its state:</p>
 <ul>
 <li><strong>off in config.yml</strong>: the radar's entry has <code>enabled: false</code>, so it reads nothing.</li>
-<li><strong>port closed</strong>: Node-RED hasn't opened the radar's serial port, for example because the radar is unplugged, or was plugged in after Node-RED started. The Status page's radar row says which; see <a href="../device-health/#the-radar-check">The radar check</a>. A radar that is off in <code>config.yml</code> shows both marks. See <a href="../../setup-guide/#5-check-the-counts">First-time setup</a>.</li>
+<li><strong>port closed</strong>: Node-RED hasn't opened the radar's serial port, for example because the radar is unplugged, or was plugged in after Node-RED started. The Status page's radar row says which; see <a href="../device-health/#the-radar-check">The radar check</a>. A radar that is off in <code>config.yml</code> shows both marks. See <a href="../../setup-guide/#7-check-the-counts">First-time setup</a>.</li>
 <li><strong>not set up in config.yml</strong>: the radar has no entry under <code>sensors.radars</code>, so it can't be chosen. Pairing a camera with it would record no speeds.</li>
 <li><strong>missing</strong>: the camera's current radar isn't one of the device's radars. Choose another, or <strong>No radar</strong>.</li>
 </ul>

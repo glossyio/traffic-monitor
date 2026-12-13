@@ -2451,7 +2451,7 @@
 <li>If the object entered any zone, it works out the direction from the zones, and the speed from the camera's radar, or from Frigate's own estimate when the radar gave none, as described below. It adds <code>radar</code> to <code>provenance</code> when the radar's speed was used.</li>
 <li>It writes the row, publishes today's counts on <code>tm/counts/today</code>, and uploads the event to ThingsBoard if that is on. See <a href="../integrations/">MQTT and ThingsBoard</a>.</li>
 </ol>
-<p><a href="../../setup-guide/#3-adjust-the-zones">First-time setup</a> describes the four zones.</p>
+<p><a href="../../setup-guide/#6-adjust-the-zones">First-time setup</a> describes the four zones.</p>
 <h2 id="direction-and-speed">Direction and speed<a class="headerlink" href="#direction-and-speed" title="Permanent link">&para;</a></h2>
 <p>The zones give a direction when the object entered both <code>zone_near</code> and <code>zone_far</code>: <code>zone_near</code> then <code>zone_far</code> is outbound, and the reverse is inbound. This works on any camera.</p>
 <p>When the camera has an enabled radar, the radar's readings come from the time the object was in view, with a two-second margin on each side. For an object that stood still, the readings from while Frigate held it as stationary are left out, with the same two-second margin, so most of the traffic that passed a parked car doesn't count toward its speed. Frigate's flag starts about ten seconds into a stop, so the readings from those first seconds stay in. The radar reports a direction with each reading, and the speed is the median of the readings in the chosen direction. When the radar gives no speed, <code>speed_calc</code> takes Frigate's, if Frigate made an estimate.</p>

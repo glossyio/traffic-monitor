@@ -2637,7 +2637,7 @@ bash<span class="w"> </span>script/tmsetup.sh
 <p>An update doesn't change Frigate's config file. A device installed before v0.8.0 keeps the labels and zones it was installed with until you change them in Frigate:</p>
 <ul>
 <li>To count trucks and buses as cars, add the lines in <a href="../../configuration/frigate-config/#installed-before-080">A device installed before v0.8.0</a>.</li>
-<li>Its zones were drawn for a larger picture and reach outside it. Draw them again; see the note under <a href="../../setup-guide/#3-adjust-the-zones">3. Adjust the zones</a>.</li>
+<li>Its zones were drawn for a larger picture and reach outside it. Draw them again; see the note under <a href="../../setup-guide/#6-adjust-the-zones">6. Adjust the zones</a>.</li>
 </ul>
 <h2 id="what-an-update-changes">What an update changes<a class="headerlink" href="#what-an-update-changes" title="Permanent link">&para;</a></h2>
 <p>An update replaces the container images, service units, Node-RED flows, and the reverse proxy configuration. It keeps your settings files, the database, Frigate's recordings, and the device's accounts. With <code>-f</code>, it also replaces the settings files with fresh copies from the templates and keeps each old file beside the new one with a timestamp. The fresh <code>config.yml</code> has the upload off, which turns off every <a href="../../use/sharing/#what-the-installers-f-does-to-sharing">sharing</a> choice. <a href="../../reference/tmsetup/#what-f-replaces">What <code>-f</code> replaces</a> lists the files.</p>

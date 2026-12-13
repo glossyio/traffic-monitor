@@ -66,7 +66,7 @@ The angle into the road is how far the radar points across the road: 0 is straig
 - Choose a clear view of the road. Objects are still tracked when they pass briefly behind a tree or lamp post.
 - Keep the radar off parking spots and other places where vehicles stop, because stationary vehicles get in the way of its readings.
 - The camera detects objects anywhere in its field of view, so frame the whole stretch of road you care about.
-- Think about which [zones](https://docs.trafficmonitor.ai/dev/setup-guide/#3-adjust-the-zones) your use case needs, and whether the view lets you draw them.
+- Think about which [zones](https://docs.trafficmonitor.ai/dev/setup-guide/#6-adjust-the-zones) your use case needs, and whether the view lets you draw them.
 
 ### Sample deployments
 

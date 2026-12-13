@@ -9,7 +9,7 @@ An event is one object that Frigate detected and tracked until it left the frame
 1. If the object entered any zone, it works out the direction from the zones, and the speed from the camera's radar, or from Frigate's own estimate when the radar gave none, as described below. It adds `radar` to `provenance` when the radar's speed was used.
 1. It writes the row, publishes today's counts on `tm/counts/today`, and uploads the event to ThingsBoard if that is on. See [MQTT and ThingsBoard](https://docs.trafficmonitor.ai/dev/data-and-payloads/integrations/index.md).
 
-[First-time setup](https://docs.trafficmonitor.ai/dev/setup-guide/#3-adjust-the-zones) describes the four zones.
+[First-time setup](https://docs.trafficmonitor.ai/dev/setup-guide/#6-adjust-the-zones) describes the four zones.
 
 ## Direction and speed
 

@@ -115,7 +115,7 @@ The device needs a clear view of the roadway, and the radar needs a shallow angl
 
 ## 3. Set it up
 
-Power it on and follow [First-time setup](https://docs.trafficmonitor.ai/dev/setup-guide/index.md): open the home page, turn on detection, adjust the zones to your roadway, and record the device's location. This takes about half an hour.
+Power it on and follow [First-time setup](https://docs.trafficmonitor.ai/dev/setup-guide/index.md): open the home page, set the clock, record the device's location and mounting, turn on detection, adjust the zones to your roadway, and check the first count. This takes about half an hour.
 
 ## 4. Use the data
 
@@ -458,7 +458,7 @@ The device doesn't upload its settings files, and the legacy dashboard has no Ba
 An update doesn't change Frigate's config file. A device installed before v0.8.0 keeps the labels and zones it was installed with until you change them in Frigate:
 
 - To count trucks and buses as cars, add the lines in [A device installed before v0.8.0](https://docs.trafficmonitor.ai/dev/configuration/frigate-config/#installed-before-080).
-- Its zones were drawn for a larger picture and reach outside it. Draw them again; see the note under [3. Adjust the zones](https://docs.trafficmonitor.ai/dev/setup-guide/#3-adjust-the-zones).
+- Its zones were drawn for a larger picture and reach outside it. Draw them again; see the note under [6. Adjust the zones](https://docs.trafficmonitor.ai/dev/setup-guide/#6-adjust-the-zones).
 
 ## What an update changes
 
@@ -544,7 +544,7 @@ Remote devices reboot by themselves when the install needs it. The installer pri
 ## Next steps
 
 1. [Choose a site and mount](https://docs.trafficmonitor.ai/dev/deployment-and-mounting-guide/index.md) the device.
-1. [First-time setup](https://docs.trafficmonitor.ai/dev/setup-guide/index.md): claim the device, turn on detection, adjust the zones, and record the location.
+1. [First-time setup](https://docs.trafficmonitor.ai/dev/setup-guide/index.md): claim the device, set the clock, record the location and how it is mounted, turn on detection, adjust the zones, and check the first count.
 # Deploy
 
 # Choose a site and mount
@@ -615,7 +615,7 @@ The angle into the road is how far the radar points across the road: 0 is straig
 - Choose a clear view of the road. Objects are still tracked when they pass briefly behind a tree or lamp post.
 - Keep the radar off parking spots and other places where vehicles stop, because stationary vehicles get in the way of its readings.
 - The camera detects objects anywhere in its field of view, so frame the whole stretch of road you care about.
-- Think about which [zones](https://docs.trafficmonitor.ai/dev/setup-guide/#3-adjust-the-zones) your use case needs, and whether the view lets you draw them.
+- Think about which [zones](https://docs.trafficmonitor.ai/dev/setup-guide/#6-adjust-the-zones) your use case needs, and whether the view lets you draw them.
 
 ### Sample deployments
 
@@ -655,9 +655,11 @@ Plug the device in. It starts by itself, and the green LED on the Raspberry Pi s
 
 # First-time setup
 
-Do these steps once the device is [mounted](https://docs.trafficmonitor.ai/dev/deployment-and-mounting-guide/index.md) and powered on, and again whenever you move it. You need a computer or phone on the same network or on the device's own hotspot, and the device's setup code or administrator login. A device without a radar also needs an SSH client for step 4.
+Do these steps once the device is powered on, and again whenever you move it. You need a computer or phone on the same network or on the device's own hotspot, and the device's setup code or administrator login. A device without a radar also needs an SSH client for step 4.
 
-As installed, the camera and the first radar are turned on in the Traffic Monitor's settings, but Frigate's object detection is off. Nothing is counted until you turn it on in step 2.
+As installed, the camera and the first radar are turned on in the Traffic Monitor's settings, but Frigate's object detection is off. Nothing is counted until you turn it on in step 5.
+
+After you claim the device, the administrator's [home page](https://docs.trafficmonitor.ai/dev/use/home-page/index.md) lists the steps below under **Set up this place**. Each row shows whether its step is done and, when it isn't, what to do and a link to the page where you do it. The list goes by itself once steps 2 and 4 to 7 are done, and you can hide it sooner. Each step below names its row and says what turns it done.
 
 ## 1. Claim the device
 
@@ -676,7 +678,54 @@ A device that hasn't been claimed opens its setup page:
 
 [Control app and login](https://docs.trafficmonitor.ai/dev/use/control-app/index.md) explains each step, and how to add accounts for other people. If the device was claimed already, log in as the administrator.
 
-## 2. Turn on detection
+## 2. Set the clock and the time zone
+
+This is the **Clock** row. Every time the device records is stamped from its clock, so set it first. Open **Date and time** in the control app as the administrator. The page shows the device's clock beside your phone's or computer's. If they differ, choose **Set from this browser**, and check that the time zone is the one where the device stands. A unit at the roadside has no internet, so it keeps time from its own clock chip when it has a battery, and otherwise starts with a clock that is wrong after each power-off. The row is done when the clock is synchronized with a time source, or the unit's clock chip has kept the time. [The Date and time page](https://docs.trafficmonitor.ai/dev/use/device-health/#the-date-and-time-page) explains each button, and [The Clock check](https://docs.trafficmonitor.ai/dev/use/device-health/#the-clock-check) the sentences the row can show.
+
+## 3. Mount the unit
+
+The rest of the steps assume the unit is where it will count, because the location, the way it faces, and the zones all depend on where it stands. [Choose a site and mount](https://docs.trafficmonitor.ai/dev/deployment-and-mounting-guide/index.md) says how to choose the spot and fix the unit there. A trial on a table is fine to try the steps, but go through the location, Mounting, and zones steps again once the unit is in place.
+
+## 4. Set the location and the sensors
+
+This covers two rows, **Location** and **Mounting**.
+
+**Location.** Each place the unit has stood is recorded as a place, with its own time zone, and the data the unit counts there is kept under it. Add the place where the unit stands now, and deploy there:
+
+1. Open **Location** from the control app's menu, as the administrator.
+1. Choose **Add a place**. Enter a description that only you see, paste the latitude and longitude from any maps app, and choose which way each sensor faces, as a compass point. Choose **Save**.
+1. Open the new place in the list, choose **Deploy here**, check the review, and choose **Deploy**.
+
+The review shows the place's time zone, which starts as the clock's. Change it there if the unit stands in another zone; [Set the place's time zone](https://docs.trafficmonitor.ai/dev/use/location/#set-the-places-time-zone) explains it. The row is done when the place in use has a time zone and, for the place the unit started with, a latitude and longitude. Recording a location is your choice: a place you add and deploy with no location also makes the row done, and a unit that stays in one place and never shares its data can count without one. A place that lacks only its time zone needs only that, which you pick on the Location page.
+
+**Mounting.** To record the way the sensors face, and how the unit is mounted, choose **Mounting** on the place in use, and fill in the page. Set each sensor's heading on its dial, then its height above the road and its tilt or the distance to the centre of its view, and for a radar the angle into the road, or start from a usual mount. A radar needs its angle into the road so that it measures speeds right. The page records no roll, so level the camera from side to side when you mount it. The row is done when each camera and radar has its heading, and each radar its angle into the road. [Places and location](https://docs.trafficmonitor.ai/dev/use/location/index.md) explains each step, and how precisely the database stores the location.
+
+Then check that the sensors in the Traffic Monitor's settings match the hardware. A device with the Pi camera and one radar needs no change. On a device without a radar, open **Cameras** in the control app, open the camera's **Settings**, and set **Radar** to **No radar**. The camera's other settings are there too, and [Cameras](https://docs.trafficmonitor.ai/dev/use/cameras/index.md) explains them. Turning off the radar itself takes a line in the settings file, so connect over SSH and open it:
+
+```
+sudo nano /opt/traffic-monitor/node-red-tm/config/config.yml
+```
+
+The camera and radar, as installed. A device without a radar needs `enabled: false` under `TM_RADAR_SERIAL_PORT_00`:
+
+```
+sensors:
+    cameras:
+        picam_h265:
+            enabled: true
+            camera_radar: TM_RADAR_SERIAL_PORT_00
+    radars:
+        TM_RADAR_SERIAL_PORT_00:
+            enabled: true
+```
+
+Save with Ctrl+O and leave nano with Ctrl+X. The Traffic Monitor reads the file again as soon as you save it, so no restart is needed. A change that doesn't take effect usually means a YAML error, such as a wrong indent.
+
+[config.yml settings](https://docs.trafficmonitor.ai/dev/configuration/node-red-config/index.md) describes every setting in this file, including the optional [ThingsBoard](https://docs.trafficmonitor.ai/dev/data-and-payloads/integrations/index.md) upload.
+
+## 5. Turn on detection
+
+This is the **Detection** row. The row is done when Frigate's detection is on for each camera that is recorded.
 
 1. Open **Cameras** from the home page, logged in as the administrator.
 1. Choose **Settings** on the camera's row.
@@ -684,12 +733,16 @@ A device that hasn't been claimed opens its setup page:
 
 The switch takes effect when you save, without restarting Frigate; see [Change a camera's settings](https://docs.trafficmonitor.ai/dev/use/cameras/#change-a-cameras-settings). Frigate's live view then draws a box around anything that moves past the camera.
 
-## 3. Adjust the zones
+## 6. Adjust the zones
+
+This is the **Zones** row. The row is done when you have adjusted the zones in Frigate after the place was set up, or have said they fit.
 
 The Traffic Monitor looks for four zones with fixed names. A new device has all four drawn as a generic starting layout: `zone_capture` over the whole picture, `zone_far` over the top half, `zone_near` over the bottom half, and `zone_radar` in the middle. Drag their corners to fit your road.
 
 1. In Frigate, go to **Settings > Camera configuration > Masks / Zones**.
 1. Edit each zone in the table below, then save. Frigate restarts.
+
+If the zones as they are already cover the street, open **Cameras** and choose **These zones fit** on the camera's line; [Whether a camera's zones fit](https://docs.trafficmonitor.ai/dev/use/cameras/#whether-a-cameras-zones-fit) says more.
 
 | Zone           | Draw it over                                                                                                                                                                                                                                                                                                                                                                                     | Used for                                                                                                                                                                                                                                                                                                                 |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -719,53 +772,29 @@ Zones for a unit that looks along one street toward a crossing. The dashed leg z
 
 Then record that the camera's view takes in an intersection. Open **Location**, choose **Mounting** on the place in use, and tick **This view takes in an intersection** in the radar's section, or at the end of the camera's section on a unit with no radar; [At an intersection](https://docs.trafficmonitor.ai/dev/use/location/#at-an-intersection) says more. The tick is the `intersection` setting in the sensor's `deployment:` block, as in [How a sensor is mounted](https://docs.trafficmonitor.ai/dev/configuration/node-red-config/#how-a-sensor-is-mounted). On a camera with an enabled radar, a radar speed then goes only to an event that entered `zone_radar` and moved the way the radar saw. An event that never entered `zone_radar`, such as a vehicle seen only in a leg zone, gets no radar speed, and its `direction_source` is `zones_intersection`. Frigate's own speed still fills in where Frigate measured one, but Frigate measures a speed only in a zone whose side lengths you entered, usually `zone_radar`, so such an event usually has no speed at all. [Direction and speed](https://docs.trafficmonitor.ai/dev/data-and-payloads/events-payload/#direction-and-speed) has the details.
 
-## 4. Record the location and sensors
+## 7. Check the counts
 
-The installer leaves the device's time zone as Raspberry Pi OS or Raspberry Pi Imager set it, and the dashboards show times in that zone. Whether or not you record a location, open **Date and time** in the control app as the administrator and check that the zone is the one where the device stands; [the Date and time page](https://docs.trafficmonitor.ai/dev/use/device-health/#the-date-and-time-page) explains how to change it.
-
-The location is optional. If the device stays in one place and you never share its data, it can count without one. To record where the device is and which way it faces:
-
-1. Open **Location** from the control app's menu, as the administrator.
-1. Choose **Add a place**. Enter a description that only you see, paste the latitude and longitude from any maps app, and choose which way each sensor faces, as a compass point. Choose **Save**.
-1. Open the new place in the list, choose **Deploy here**, check the review, and choose **Deploy**.
-
-To record the way the sensors face, and how the unit is mounted, choose **Mounting** on the place in use, **First location**, and fill in the page. Set each sensor's heading on its dial, then its height above the road and its tilt or the distance to the centre of its view, and for a radar the angle into the road, or start from a usual mount. The page records no roll, so level the camera from side to side when you mount it. [Places and location](https://docs.trafficmonitor.ai/dev/use/location/index.md) explains each step, and how precisely the database stores the location.
-
-Then check that the sensors in the Traffic Monitor's settings match the hardware. A device with the Pi camera and one radar needs no change. On a device without a radar, open **Cameras** in the control app, open the camera's **Settings**, and set **Radar** to **No radar**. The camera's other settings are there too, and [Cameras](https://docs.trafficmonitor.ai/dev/use/cameras/index.md) explains them. Turning off the radar itself takes a line in the settings file, so connect over SSH and open it:
-
-```
-sudo nano /opt/traffic-monitor/node-red-tm/config/config.yml
-```
-
-The camera and radar, as installed. A device without a radar needs `enabled: false` under `TM_RADAR_SERIAL_PORT_00`:
-
-```
-sensors:
-    cameras:
-        picam_h265:
-            enabled: true
-            camera_radar: TM_RADAR_SERIAL_PORT_00
-    radars:
-        TM_RADAR_SERIAL_PORT_00:
-            enabled: true
-```
-
-Save with Ctrl+O and leave nano with Ctrl+X. The Traffic Monitor reads the file again as soon as you save it, so no restart is needed. A change that doesn't take effect usually means a YAML error, such as a wrong indent.
-
-[config.yml settings](https://docs.trafficmonitor.ai/dev/configuration/node-red-config/index.md) describes every setting in this file, including the optional [ThingsBoard](https://docs.trafficmonitor.ai/dev/data-and-payloads/integrations/index.md) upload.
-
-## 5. Check the counts
-
-Open **Dashboard** from the home page. It opens on [Monitoring](https://docs.trafficmonitor.ai/dev/ui/monitoring/index.md), which shows a count a few seconds after each object passes through `zone_capture`, and speed statistics for objects that also passed through `zone_radar`. Today's counts run from 04:00 to 04:00 local time.
+This is the **First count** row. The row is done when every recorded camera has counted something at this place. Move something through the camera's view, or wait for traffic, and open **Dashboard** from the home page. It opens on [Monitoring](https://docs.trafficmonitor.ai/dev/ui/monitoring/index.md), which shows a count a few seconds after each object passes through `zone_capture`, and speed statistics for objects that also passed through `zone_radar`. Today's counts run from 04:00 to 04:00 local time.
 
 No counts?
 
 Work down the list:
 
-1. **Frigate shows no boxes around moving objects.** Detection is off (step 2), or the camera is off: in the configuration editor, `cameras: picam_h265:` needs `enabled: true`. If the live view is black, open **Camera feeds** from the home page to check that the camera itself streams.
-1. **Frigate detects objects, but the dashboard stays at zero.** The objects aren't passing through `zone_capture` (step 3), or the camera isn't recorded: on the control app's [Cameras page](https://docs.trafficmonitor.ai/dev/use/cameras/index.md), the camera needs **Frigate detection** and **Database capture** on, and Frigate's camera must have an entry, or the page shows it as new in Frigate. If your edits in the settings file don't take effect, check it for a YAML error.
+1. **Frigate shows no boxes around moving objects.** Detection is off (step 5), or the camera is off: in the configuration editor, `cameras: picam_h265:` needs `enabled: true`. If the live view is black, open **Camera feeds** from the home page to check that the camera itself streams.
+1. **Frigate detects objects, but the dashboard stays at zero.** The objects aren't passing through `zone_capture` (step 6), or the camera isn't recorded: on the control app's [Cameras page](https://docs.trafficmonitor.ai/dev/use/cameras/index.md), the camera needs **Frigate detection** and **Database capture** on, and Frigate's camera must have an entry, or the page shows it as new in Frigate. If your edits in the settings file don't take effect, check it for a YAML error.
 1. **Counts but no speeds.** The radar must be `enabled: true` and named in the camera's `camera_radar`, and `zone_radar` must cover the road. The Status page's radar row says whether the radar is plugged in and read; see [The radar check](https://docs.trafficmonitor.ai/dev/use/device-health/#the-radar-check). A radar plugged in after Node-RED started needs a restart of Node-RED, which the row offers. A radar added after the software was installed needs `bash traffic-monitor/script/tmsetup.sh -t node-red-tm`.
 1. **Still nothing.** Look at the logs in [System administration](https://docs.trafficmonitor.ai/dev/use/system-admin/index.md), then ask in the [chat](https://docs.trafficmonitor.ai/dev/help-and-faq/where-can-i-get-support/index.md).
+
+## 8. Join Wi-Fi, share data, or show on the public map (optional)
+
+The home page lists **Wi-Fi** and **Sharing** after the six steps. They are never to do: a unit that stays offline, or shares nothing, is working, and neither counts toward "done".
+
+- **Wi-Fi:** to put the unit on a network, open **Network** as the administrator, choose **Refresh**, pick the network, and type its password; [Put the unit on a Wi-Fi network](https://docs.trafficmonitor.ai/dev/use/wifi-hotspot/#put-the-unit-on-a-wi-fi-network) walks through it.
+- **Sharing:** the **Sharing** page chooses whether the unit uploads its data, how much of its location goes with it, and whether the place appears on the public map. Nothing is shared until you turn it on; [Share data](https://docs.trafficmonitor.ai/dev/use/sharing/index.md) explains the choices.
+
+## After you move the unit
+
+Moving the unit to a new place starts the steps again. Add the new place on the **Location** page and deploy there, as in step 4. The list on the home page comes back, even if you hid it, and the rows that depend on the place, such as Zones and First count, read as to do again until you have set them for the new place. [Move or turn the device](https://docs.trafficmonitor.ai/dev/use/location/#move-or-turn-the-device) says what each kind of move changes.
 # Use the device
 
 # Update the software
@@ -1011,7 +1040,7 @@ An entry's row shows its name in bold, and Frigate's name beside it when the two
 - **Frigate detection**: whether Frigate detects objects on the camera now. A camera turned off in Frigate detects nothing, so it reads off.
 - **Database capture**: whether the Traffic Monitor saves the camera's events in its database and sends them on. An event is recorded only when both are on.
 - **Radar**, and, when the Plate Recognizer add-on is installed, **Plates**.
-- **Recommended zones present** and the four zones the [flows expect](https://docs.trafficmonitor.ai/dev/setup-guide/#3-adjust-the-zones), or **Recommended zones missing in Frigate** and the ones the camera lacks, or **turned off in Frigate** and the ones that are there but switched off. Frigate can turn a zone off in its configuration or from its live view, and an object never enters a zone that is off, so it counts as missing for the Traffic Monitor.
+- **Recommended zones present** and the four zones the [flows expect](https://docs.trafficmonitor.ai/dev/setup-guide/#6-adjust-the-zones), or **Recommended zones missing in Frigate** and the ones the camera lacks, or **turned off in Frigate** and the ones that are there but switched off. Frigate can turn a zone off in its configuration or from its live view, and an object never enters a zone that is off, so it counts as missing for the Traffic Monitor.
 - **Other zones enabled**: the camera's other zones that are on, by their IDs, with your name beside an ID that Frigate made up. Their IDs are saved with every event; see [Zone names are saved with your data](#zone-names-are-saved-with-your-data).
 - **Off in Frigate**, when the camera is in Frigate's configuration but turned off there.
 
@@ -1068,7 +1097,7 @@ Choose **Settings** on a camera's row. The row opens to its settings. Change the
 The drop-down lists the radars the device was installed with, each with its state:
 
 - **off in config.yml**: the radar's entry has `enabled: false`, so it reads nothing.
-- **port closed**: Node-RED hasn't opened the radar's serial port, for example because the radar is unplugged, or was plugged in after Node-RED started. The Status page's radar row says which; see [The radar check](https://docs.trafficmonitor.ai/dev/use/device-health/#the-radar-check). A radar that is off in `config.yml` shows both marks. See [First-time setup](https://docs.trafficmonitor.ai/dev/setup-guide/#5-check-the-counts).
+- **port closed**: Node-RED hasn't opened the radar's serial port, for example because the radar is unplugged, or was plugged in after Node-RED started. The Status page's radar row says which; see [The radar check](https://docs.trafficmonitor.ai/dev/use/device-health/#the-radar-check). A radar that is off in `config.yml` shows both marks. See [First-time setup](https://docs.trafficmonitor.ai/dev/setup-guide/#7-check-the-counts).
 - **not set up in config.yml**: the radar has no entry under `sensors.radars`, so it can't be chosen. Pairing a camera with it would record no speeds.
 - **missing**: the camera's current radar isn't one of the device's radars. Choose another, or **No radar**.
 
@@ -1261,7 +1290,7 @@ To change the entries by hand, see [`sensors.cameras`](https://docs.trafficmonit
 
 # Control app and login
 
-The device's [home page](https://docs.trafficmonitor.ai/dev/use/home-page/index.md) is its control app. It holds the device's accounts, and one login there opens the apps your account may use: the dashboards, Frigate, the Node-RED editor, and the camera feeds. [Cockpit](https://docs.trafficmonitor.ai/dev/use/system-admin/#cockpit) has its own address and its own login. Its Status, Device, and Date and time pages show whether the device works and help you fix it; see [Check and fix the device](https://docs.trafficmonitor.ai/dev/use/device-health/index.md). Its Detection page shows the object detection model and lets the administrator change it; see [Choose the detection model](https://docs.trafficmonitor.ai/dev/use/detection/index.md). Its Cameras page keeps each camera's settings in step with Frigate; see [Cameras](https://docs.trafficmonitor.ai/dev/use/cameras/index.md). Its Location page records where the device is and how precisely the database stores it; see [Places and location](https://docs.trafficmonitor.ai/dev/use/location/index.md). Its Sharing page chooses whether the device uploads its data to a server and how much of its location goes with it; see [Share data](https://docs.trafficmonitor.ai/dev/use/sharing/index.md). Its About page names the open source projects the device is built on and gives the license notices. These accounts belong to the device. They're separate from the Raspberry Pi user account you created when you imaged the card. That account's password is the **system password**.
+The device's [home page](https://docs.trafficmonitor.ai/dev/use/home-page/index.md) is its control app. It holds the device's accounts, and one login there opens the apps your account may use: the dashboards, Frigate, the Node-RED editor, and the camera feeds. [Cockpit](https://docs.trafficmonitor.ai/dev/use/system-admin/#cockpit) has its own address and its own login. Its Status, Device, and Date and time pages show whether the device works and help you fix it; see [Check and fix the device](https://docs.trafficmonitor.ai/dev/use/device-health/index.md). Its Detection page shows the object detection model and lets the administrator change it; see [Choose the detection model](https://docs.trafficmonitor.ai/dev/use/detection/index.md). Its Cameras page keeps each camera's settings in step with Frigate; see [Cameras](https://docs.trafficmonitor.ai/dev/use/cameras/index.md). Its home page lists the steps of setting up a place for the administrator; see [Set up this place](https://docs.trafficmonitor.ai/dev/use/home-page/#set-up-this-place). Its Location page records where the device is and how precisely the database stores it; see [Places and location](https://docs.trafficmonitor.ai/dev/use/location/index.md). Its Sharing page chooses whether the device uploads its data to a server and how much of its location goes with it; see [Share data](https://docs.trafficmonitor.ai/dev/use/sharing/index.md). Its About page names the open source projects the device is built on and gives the license notices. These accounts belong to the device. They're separate from the Raspberry Pi user account you created when you imaged the card. That account's password is the **system password**.
 
 What the login protects
 
@@ -1317,21 +1346,22 @@ After five wrong passwords in a row, the device makes you wait before the next t
 
 Each device has one administrator, the account created when it was claimed, and any number of viewers.
 
-| App or page                                                                                  | Administrator | Viewer                                                                                                    |
-| -------------------------------------------------------------------------------------------- | ------------- | --------------------------------------------------------------------------------------------------------- |
-| Dashboard and Legacy Dashboard                                                               | Yes           | Yes                                                                                                       |
-| Downloads on the [Data export](https://docs.trafficmonitor.ai/dev/ui/database/index.md) page | Yes           | No                                                                                                        |
-| Frigate: live view, review, and explore                                                      | Yes           | Yes                                                                                                       |
-| Frigate: settings and the configuration editor                                               | Yes           | No                                                                                                        |
-| Node-RED editor and Camera feeds                                                             | Yes           | No                                                                                                        |
-| The **Users** page                                                                           | Yes           | No                                                                                                        |
-| Status, Device, and Date and time pages                                                      | Yes           | Read only; see [What viewers see](https://docs.trafficmonitor.ai/dev/use/device-health/#what-viewers-see) |
-| The **Detection** page                                                                       | Yes           | Read only; see [The Detection page](https://docs.trafficmonitor.ai/dev/use/detection/#the-detection-page) |
-| The **Cameras** page                                                                         | Yes           | No                                                                                                        |
-| The **Software update** page                                                                 | Yes           | No                                                                                                        |
-| The **Location** page                                                                        | Yes           | No                                                                                                        |
-| The **Sharing** page                                                                         | Yes           | Read only; see [What viewers see](https://docs.trafficmonitor.ai/dev/use/device-health/#what-viewers-see) |
-| The **About** page                                                                           | Yes           | Yes                                                                                                       |
+| App or page                                                                                  | Administrator                                                                                     | Viewer                                                                                                    |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Dashboard and Legacy Dashboard                                                               | Yes                                                                                               | Yes                                                                                                       |
+| Downloads on the [Data export](https://docs.trafficmonitor.ai/dev/ui/database/index.md) page | Yes                                                                                               | No                                                                                                        |
+| Frigate: live view, review, and explore                                                      | Yes                                                                                               | Yes                                                                                                       |
+| Frigate: settings and the configuration editor                                               | Yes                                                                                               | No                                                                                                        |
+| Node-RED editor and Camera feeds                                                             | Yes                                                                                               | No                                                                                                        |
+| The **Users** page                                                                           | Yes                                                                                               | No                                                                                                        |
+| Status, Device, and Date and time pages                                                      | Yes                                                                                               | Read only; see [What viewers see](https://docs.trafficmonitor.ai/dev/use/device-health/#what-viewers-see) |
+| The setup steps on the home page                                                             | Yes; see [Set up this place](https://docs.trafficmonitor.ai/dev/use/home-page/#set-up-this-place) | No                                                                                                        |
+| The **Detection** page                                                                       | Yes                                                                                               | Read only; see [The Detection page](https://docs.trafficmonitor.ai/dev/use/detection/#the-detection-page) |
+| The **Cameras** page                                                                         | Yes                                                                                               | No                                                                                                        |
+| The **Software update** page                                                                 | Yes                                                                                               | No                                                                                                        |
+| The **Location** page                                                                        | Yes                                                                                               | No                                                                                                        |
+| The **Sharing** page                                                                         | Yes                                                                                               | Read only; see [What viewers see](https://docs.trafficmonitor.ai/dev/use/device-health/#what-viewers-see) |
+| The **About** page                                                                           | Yes                                                                                               | Yes                                                                                                       |
 
 A viewer who opens an administrator's app from a link sees a page that says so, with a way back to the home page.
 
@@ -1571,6 +1601,8 @@ Six checks are also steps of setting up a unit. A step that nobody has done yet 
 
 **Wi-Fi** and **Sharing** are two more steps, which are optional. They are listed after the six, and are never to do: a unit that stays offline, or doesn't share, is working.
 
+The administrator's [home page](https://docs.trafficmonitor.ai/dev/use/home-page/#set-up-this-place) lists the same steps under **Set up this place**, and **Hide** there hides the list. While it is hidden and one of the six steps isn't done, the Status page tells the administrator so, below the summary sentence and the line with **Refresh**: **The setup steps are hidden on Home.** Its **Show the setup steps on Home** button shows them again and goes to the home page. Hiding changes nothing on this page: the steps still count in the top sentence, and each row stays in its group.
+
 The Clock and Detection steps are to do only until the place has counted for the first time. After that, the same finding is a warning, because something that worked has stopped: detection turned off for a camera that counted here before, or a clock that has lost the time. Putting another place in use, or moving the unit, starts new deployments, which haven't counted yet, so those two read as to do again until they have. The other four steps don't depend on it: Location and Mounting are to do until the values are set, First count until each recorded camera has counted at the place, and Zones until the zones change or you say they fit.
 
 ### The Clock check
@@ -1806,6 +1838,20 @@ The home page is the device's [control app](https://docs.trafficmonitor.ai/dev/u
 
 Cockpit is the one app with its own port. It asks for the Raspberry Pi user account, not your control app login.
 
+## Set up this place
+
+While a unit still has setup to do, the administrator's home page shows a list called **Set up this place**, under the device card and above the apps. It follows the steps of [First-time setup](https://docs.trafficmonitor.ai/dev/setup-guide/index.md): **Clock**, **Location**, **Mounting**, **Detection**, **Zones**, and **First count**. Above the rows it says how many are done, such as **1 of 6 done**, and reminds you to do them with the unit mounted where it will count.
+
+Each row shows a mark (a tick when the step is done, an open circle when it isn't, a triangle when it needs a look, a cross when something is wrong, a question mark when it couldn't be checked) and the check's own words. A step that isn't done usually has a link to the page where you do it; **First count** has none while it waits for detection. They are the same findings as the [Status page](https://docs.trafficmonitor.ai/dev/use/device-health/#setup-steps), which describes when each step is done. **Wi-Fi** and **Sharing** are listed after the six, with no mark, because they're optional and never counted. While the list shows and the page is on screen, the home page reads the device's checks again every 10 seconds, so a row turns to done soon after you finish it on another page.
+
+- **Who sees it:** only the administrator. Viewers see no list.
+- **When it goes:** when all six steps are done. It stays gone unless one stops being done, as when detection is turned off.
+- **Hide:** the **Hide** button under the rows hides the list. The device remembers it for the place the unit is at, so it stays hidden on every phone and computer, not just the one where you pressed it. Under the rows, **Moving the unit? Add the new place and deploy there** links to the [Location page](https://docs.trafficmonitor.ai/dev/use/location/index.md).
+- **Show it again:** while the list is hidden and a step isn't done, the Status page tells the administrator so, with a **Show the setup steps on Home** button.
+- **After a move:** the list comes back by itself when the unit moves to another place, or its mounting changes to say it moved or turned, because the steps for the new place aren't done. See [Move or turn the device](https://docs.trafficmonitor.ai/dev/use/location/#move-or-turn-the-device).
+
+Hide needs a place in use. A device that has none says "This device has no place in use yet."
+
 ## Getting back to the home page
 
 Every app except Cockpit shows a small home button. Press it to come back to the home page. Viewers see it on the dashboards and Frigate. Administrators also see it on the Node-RED editor and the camera feeds.
@@ -1949,7 +1995,7 @@ If Node-RED hasn't loaded the new settings within about 20 seconds, the page say
 
 A deploy records none of a sensor's tilt, height, distance, or mount, at a place the unit was at before just as at a new one, because the unit was taken down and put up again. The sensors have none of the four until you record them on the Mounting page (see also [How a sensor is mounted](https://docs.trafficmonitor.ai/dev/configuration/node-red-config/#how-a-sensor-is-mounted)). The heading is the one you choose in the review, which starts from the place's last one.
 
-A move usually also needs the camera's zones adjusted; see [First-time setup](https://docs.trafficmonitor.ai/dev/setup-guide/#3-adjust-the-zones).
+A move usually also needs the camera's zones adjusted; see [First-time setup](https://docs.trafficmonitor.ai/dev/setup-guide/#6-adjust-the-zones).
 
 ## How a place shows on the public map
 
@@ -2812,7 +2858,7 @@ sudo podman ps                                  # running containers
 | Add a radar the device wasn't installed with       | Rerun the installer for Node-RED, which switches the radar's serial port on in the flows: `bash traffic-monitor/script/tmsetup.sh -t node-red-tm`.                                                                                                                                                                                                                                                               |
 | Add or change an AI accelerator                    | Rerun the installer with `-t detectors -t frigate`, then update Frigate's detector settings. See [Add an accelerator later](https://docs.trafficmonitor.ai/dev/reference/tmsetup/#add-an-accelerator-later).                                                                                                                                                                                                     |
 | See a page saying the control app isn't answering  | `sudo systemctl restart tm-control.service`, or restart it in Cockpit on port 9090. See [If the control app is down](https://docs.trafficmonitor.ai/dev/use/control-app/#if-the-control-app-is-down).                                                                                                                                                                                                            |
-| Move the device to a new site                      | Choose **Deploy here** on the new place on the [Location page](https://docs.trafficmonitor.ai/dev/use/location/#move-or-turn-the-device), then adjust the zones as in [First-time setup](https://docs.trafficmonitor.ai/dev/setup-guide/#3-adjust-the-zones).                                                                                                                                                    |
+| Move the device to a new site                      | Choose **Deploy here** on the new place on the [Location page](https://docs.trafficmonitor.ai/dev/use/location/#move-or-turn-the-device), then adjust the zones as in [First-time setup](https://docs.trafficmonitor.ai/dev/setup-guide/#6-adjust-the-zones).                                                                                                                                                    |
 
 ## The device's card
 
@@ -3151,7 +3197,7 @@ Counts and statistics come from the `events` table; see [Events](https://docs.tr
 
 Open `http://<device>/dashboard/movements`. Movements counts objects by the path they took through your zones, which is how you check the device against a manual count or confirm that the zones capture what you want.
 
-Movements come from the `entered_zones` of each [event](https://docs.trafficmonitor.ai/dev/data-and-payloads/events-payload/index.md), so they depend on how the [zones](https://docs.trafficmonitor.ai/dev/setup-guide/#3-adjust-the-zones) are drawn.
+Movements come from the `entered_zones` of each [event](https://docs.trafficmonitor.ai/dev/data-and-payloads/events-payload/index.md), so they depend on how the [zones](https://docs.trafficmonitor.ai/dev/setup-guide/#6-adjust-the-zones) are drawn.
 
 The Movements page
 
@@ -3268,7 +3314,7 @@ Frigate's [masks](https://docs.frigate.video/configuration/masks) page has the d
 
 The Pi camera is set up to produce two streams. Frigate uses `picam_h265_detect` at 1536×864 by default, which gives the best balance of detail and load. A second stream, `picam_h265_detect_hr`, runs at 2304×1296 for cases where objects are small in the frame. Both read the camera's whole sensor; the smaller stream is the same view scaled down.
 
-To switch, change two things in the configuration editor under `cameras: picam_h265:`: the input `path` to `rtsp://{FRIGATE_GO2RTC_RTSP_USER}:{FRIGATE_GO2RTC_RTSP_PASSWORD}@host.containers.internal:8554/picam_h265_detect_hr`, and `detect: width: 2304` with `height: 1296`. Frigate fills in the `{…}` values from `frigate.env`. On a device installed at v0.8.0 or later, the [zones](https://docs.trafficmonitor.ai/dev/setup-guide/#3-adjust-the-zones) still fit: the installer's, and any you draw in Frigate's zone editor, are fractions of the picture. The higher resolution costs CPU and may lower the frame rate on a busy road.
+To switch, change two things in the configuration editor under `cameras: picam_h265:`: the input `path` to `rtsp://{FRIGATE_GO2RTC_RTSP_USER}:{FRIGATE_GO2RTC_RTSP_PASSWORD}@host.containers.internal:8554/picam_h265_detect_hr`, and `detect: width: 2304` with `height: 1296`. Frigate fills in the `{…}` values from `frigate.env`. On a device installed at v0.8.0 or later, the [zones](https://docs.trafficmonitor.ai/dev/setup-guide/#6-adjust-the-zones) still fit: the installer's, and any you draw in Frigate's zone editor, are fractions of the picture. The higher resolution costs CPU and may lower the frame rate on a busy road.
 
 ## Speed without a radar
 
@@ -4124,7 +4170,7 @@ An event is one object that Frigate detected and tracked until it left the frame
 1. If the object entered any zone, it works out the direction from the zones, and the speed from the camera's radar, or from Frigate's own estimate when the radar gave none, as described below. It adds `radar` to `provenance` when the radar's speed was used.
 1. It writes the row, publishes today's counts on `tm/counts/today`, and uploads the event to ThingsBoard if that is on. See [MQTT and ThingsBoard](https://docs.trafficmonitor.ai/dev/data-and-payloads/integrations/index.md).
 
-[First-time setup](https://docs.trafficmonitor.ai/dev/setup-guide/#3-adjust-the-zones) describes the four zones.
+[First-time setup](https://docs.trafficmonitor.ai/dev/setup-guide/#6-adjust-the-zones) describes the four zones.
 
 ## Direction and speed
 
@@ -5158,7 +5204,7 @@ The limits:
 
 The dashboard shows no counts
 
-Follow the checklist in [First-time setup](https://docs.trafficmonitor.ai/dev/setup-guide/#5-check-the-counts). The usual causes, in order: detection is off in Frigate, the objects don't pass through `zone_capture`, or the camera isn't enabled in `config.yml`.
+Follow the checklist in [First-time setup](https://docs.trafficmonitor.ai/dev/setup-guide/#7-check-the-counts). The usual causes, in order: detection is off in Frigate, the objects don't pass through `zone_capture`, or the camera isn't enabled in `config.yml`.
 
 Counts, but no speeds
 
@@ -6107,6 +6153,8 @@ The Hardware group's accelerator check claims only the host side ("Ready on the 
 `todo` is a fifth status: a setting nobody has made yet, never a fault. It is allowed only on the check of a required setup step, and the report enforces that when it runs: `StatusCache` turns a `todo` from any other check into a `warn` (and logs the id once), so a mistake in a check never shows a person a to-do that isn't a step.
 
 `modules/status/steps.py` holds the two tables. `STEPS` is the ordered list of steps, each `Step(check, title, optional)`: the six required ones (`time.plausible`, `config.deployment`, `config.mounting`, `config.detection`, `config.zones`, `apps.first_count`), then `network.wifi` and `config.sharing`, which are optional and never `todo`. The report carries it as `steps`, each with its title, so a page can name a step whose check is missing from a report. The step ids are never renamed. `PAGES` maps a check id, or a prefix that ends in a dot, to the `Page` that controls it (a name, an `href`, and `external` for another app's page such as the Dashboard); `NO_PAGE` lists the ids that have none. An exact id wins over a prefix, and the longest prefix wins. `page_for(id)` reads them, and `known(id)` says whether an id is in either, which a test holds for every check of a real report and of fake mode's.
+
+The home page lists the steps for an administrator while one of the six isn't done, and reads the report again every 10 seconds while the list shows. Hide is the report's `steps_hidden`: one row in the `device` table, `steps_hidden`, whose value is the id of the place the list was hidden for (`hide`, `show`, and `hidden_for` in `modules/location/setup_marks.py`). The report says `true` only while that place is the one in use, so another place put in use shows the list again, and `restart` deletes the row where it makes the zone notes due (below), so a unit that moved or turned where it stands shows it too. `PUT /status/steps` (admins, `{"hidden": true}` or `false`) sets it, refuses a hide with 409 `no_place` when no place is in use, and records `status.steps_hidden` or `status.steps_shown` with the place's id. It then expires the cached report, as a deploy and a Mounting save that starts a deployment do, so the next `GET /status` says so. `expire()` waits for a report that is being made, and that report's reconcile waits for the reconcile lock, so call it after the lock is let go. Hide changes nothing else in the report: every check runs, and the top sentence counts the steps.
 
 The UI draws what the report says and works nothing out. The top sentence counts `summary.todo`: "No problems found. 4 steps left to set up." when only steps are left, and the same count after any other sentence. The mark is an open circle, `mdiCircleOutline`, labelled "To do". A viewer gets no link to a page only an administrator can open: `components/links.ts` drops a link whose route is `adminOnly`, and leaves an address the router doesn't know (the Dashboard's) alone.
 

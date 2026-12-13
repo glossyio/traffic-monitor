@@ -20,7 +20,7 @@ The device needs a clear view of the roadway, and the radar needs a shallow angl
 
 ## 3. Set it up
 
-Power it on and follow [First-time setup](https://docs.trafficmonitor.ai/dev/setup-guide/index.md): open the home page, turn on detection, adjust the zones to your roadway, and record the device's location. This takes about half an hour.
+Power it on and follow [First-time setup](https://docs.trafficmonitor.ai/dev/setup-guide/index.md): open the home page, set the clock, record the device's location and mounting, turn on detection, adjust the zones to your roadway, and check the first count. This takes about half an hour.
 
 ## 4. Use the data
 

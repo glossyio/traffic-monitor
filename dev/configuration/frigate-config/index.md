@@ -98,7 +98,7 @@ Frigate's [masks](https://docs.frigate.video/configuration/masks) page has the d
 
 The Pi camera is set up to produce two streams. Frigate uses `picam_h265_detect` at 1536×864 by default, which gives the best balance of detail and load. A second stream, `picam_h265_detect_hr`, runs at 2304×1296 for cases where objects are small in the frame. Both read the camera's whole sensor; the smaller stream is the same view scaled down.
 
-To switch, change two things in the configuration editor under `cameras: picam_h265:`: the input `path` to `rtsp://{FRIGATE_GO2RTC_RTSP_USER}:{FRIGATE_GO2RTC_RTSP_PASSWORD}@host.containers.internal:8554/picam_h265_detect_hr`, and `detect: width: 2304` with `height: 1296`. Frigate fills in the `{…}` values from `frigate.env`. On a device installed at v0.8.0 or later, the [zones](https://docs.trafficmonitor.ai/dev/setup-guide/#3-adjust-the-zones) still fit: the installer's, and any you draw in Frigate's zone editor, are fractions of the picture. The higher resolution costs CPU and may lower the frame rate on a busy road.
+To switch, change two things in the configuration editor under `cameras: picam_h265:`: the input `path` to `rtsp://{FRIGATE_GO2RTC_RTSP_USER}:{FRIGATE_GO2RTC_RTSP_PASSWORD}@host.containers.internal:8554/picam_h265_detect_hr`, and `detect: width: 2304` with `height: 1296`. Frigate fills in the `{…}` values from `frigate.env`. On a device installed at v0.8.0 or later, the [zones](https://docs.trafficmonitor.ai/dev/setup-guide/#6-adjust-the-zones) still fit: the installer's, and any you draw in Frigate's zone editor, are fractions of the picture. The higher resolution costs CPU and may lower the frame rate on a busy road.
 
 ## Speed without a radar
 

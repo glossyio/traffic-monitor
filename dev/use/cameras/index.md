@@ -24,7 +24,7 @@ An entry's row shows its name in bold, and Frigate's name beside it when the two
 - **Frigate detection**: whether Frigate detects objects on the camera now. A camera turned off in Frigate detects nothing, so it reads off.
 - **Database capture**: whether the Traffic Monitor saves the camera's events in its database and sends them on. An event is recorded only when both are on.
 - **Radar**, and, when the Plate Recognizer add-on is installed, **Plates**.
-- **Recommended zones present** and the four zones the [flows expect](https://docs.trafficmonitor.ai/dev/setup-guide/#3-adjust-the-zones), or **Recommended zones missing in Frigate** and the ones the camera lacks, or **turned off in Frigate** and the ones that are there but switched off. Frigate can turn a zone off in its configuration or from its live view, and an object never enters a zone that is off, so it counts as missing for the Traffic Monitor.
+- **Recommended zones present** and the four zones the [flows expect](https://docs.trafficmonitor.ai/dev/setup-guide/#6-adjust-the-zones), or **Recommended zones missing in Frigate** and the ones the camera lacks, or **turned off in Frigate** and the ones that are there but switched off. Frigate can turn a zone off in its configuration or from its live view, and an object never enters a zone that is off, so it counts as missing for the Traffic Monitor.
 - **Other zones enabled**: the camera's other zones that are on, by their IDs, with your name beside an ID that Frigate made up. Their IDs are saved with every event; see [Zone names are saved with your data](#zone-names-are-saved-with-your-data).
 - **Off in Frigate**, when the camera is in Frigate's configuration but turned off there.
 
@@ -81,7 +81,7 @@ Choose **Settings** on a camera's row. The row opens to its settings. Change the
 The drop-down lists the radars the device was installed with, each with its state:
 
 - **off in config.yml**: the radar's entry has `enabled: false`, so it reads nothing.
-- **port closed**: Node-RED hasn't opened the radar's serial port, for example because the radar is unplugged, or was plugged in after Node-RED started. The Status page's radar row says which; see [The radar check](https://docs.trafficmonitor.ai/dev/use/device-health/#the-radar-check). A radar that is off in `config.yml` shows both marks. See [First-time setup](https://docs.trafficmonitor.ai/dev/setup-guide/#5-check-the-counts).
+- **port closed**: Node-RED hasn't opened the radar's serial port, for example because the radar is unplugged, or was plugged in after Node-RED started. The Status page's radar row says which; see [The radar check](https://docs.trafficmonitor.ai/dev/use/device-health/#the-radar-check). A radar that is off in `config.yml` shows both marks. See [First-time setup](https://docs.trafficmonitor.ai/dev/setup-guide/#7-check-the-counts).
 - **not set up in config.yml**: the radar has no entry under `sensors.radars`, so it can't be chosen. Pairing a camera with it would record no speeds.
 - **missing**: the camera's current radar isn't one of the device's radars. Choose another, or **No radar**.
 

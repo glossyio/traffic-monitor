@@ -2,7 +2,7 @@
 
 Open `http://<device>/dashboard/movements`. Movements counts objects by the path they took through your zones, which is how you check the device against a manual count or confirm that the zones capture what you want.
 
-Movements come from the `entered_zones` of each [event](https://docs.trafficmonitor.ai/dev/data-and-payloads/events-payload/index.md), so they depend on how the [zones](https://docs.trafficmonitor.ai/dev/setup-guide/#3-adjust-the-zones) are drawn.
+Movements come from the `entered_zones` of each [event](https://docs.trafficmonitor.ai/dev/data-and-payloads/events-payload/index.md), so they depend on how the [zones](https://docs.trafficmonitor.ai/dev/setup-guide/#6-adjust-the-zones) are drawn.
 
 The Movements page
 

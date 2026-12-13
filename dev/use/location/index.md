@@ -115,7 +115,7 @@ If Node-RED hasn't loaded the new settings within about 20 seconds, the page say
 
 A deploy records none of a sensor's tilt, height, distance, or mount, at a place the unit was at before just as at a new one, because the unit was taken down and put up again. The sensors have none of the four until you record them on the Mounting page (see also [How a sensor is mounted](https://docs.trafficmonitor.ai/dev/configuration/node-red-config/#how-a-sensor-is-mounted)). The heading is the one you choose in the review, which starts from the place's last one.
 
-A move usually also needs the camera's zones adjusted; see [First-time setup](https://docs.trafficmonitor.ai/dev/setup-guide/#3-adjust-the-zones).
+A move usually also needs the camera's zones adjusted; see [First-time setup](https://docs.trafficmonitor.ai/dev/setup-guide/#6-adjust-the-zones).
 
 ## How a place shows on the public map
 

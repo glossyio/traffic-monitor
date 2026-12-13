@@ -116,7 +116,7 @@ The device doesn't upload its settings files, and the legacy dashboard has no Ba
 An update doesn't change Frigate's config file. A device installed before v0.8.0 keeps the labels and zones it was installed with until you change them in Frigate:
 
 - To count trucks and buses as cars, add the lines in [A device installed before v0.8.0](https://docs.trafficmonitor.ai/dev/configuration/frigate-config/#installed-before-080).
-- Its zones were drawn for a larger picture and reach outside it. Draw them again; see the note under [3. Adjust the zones](https://docs.trafficmonitor.ai/dev/setup-guide/#3-adjust-the-zones).
+- Its zones were drawn for a larger picture and reach outside it. Draw them again; see the note under [6. Adjust the zones](https://docs.trafficmonitor.ai/dev/setup-guide/#6-adjust-the-zones).
 
 ## What an update changes
 

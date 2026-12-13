@@ -60,4 +60,4 @@ Remote devices reboot by themselves when the install needs it. The installer pri
 ## Next steps
 
 1. [Choose a site and mount](https://docs.trafficmonitor.ai/dev/deployment-and-mounting-guide/index.md) the device.
-1. [First-time setup](https://docs.trafficmonitor.ai/dev/setup-guide/index.md): claim the device, turn on detection, adjust the zones, and record the location.
+1. [First-time setup](https://docs.trafficmonitor.ai/dev/setup-guide/index.md): claim the device, set the clock, record the location and how it is mounted, turn on detection, adjust the zones, and check the first count.

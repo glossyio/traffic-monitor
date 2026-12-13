@@ -4,7 +4,7 @@
 
 The dashboard shows no counts
 
-Follow the checklist in [First-time setup](https://docs.trafficmonitor.ai/dev/setup-guide/#5-check-the-counts). The usual causes, in order: detection is off in Frigate, the objects don't pass through `zone_capture`, or the camera isn't enabled in `config.yml`.
+Follow the checklist in [First-time setup](https://docs.trafficmonitor.ai/dev/setup-guide/#7-check-the-counts). The usual causes, in order: detection is off in Frigate, the objects don't pass through `zone_capture`, or the camera isn't enabled in `config.yml`.
 
 Counts, but no speeds
 
