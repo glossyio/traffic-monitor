@@ -38,11 +38,16 @@ const health = computed(() => (report.value ? verdict(report.value.summary) : nu
 const rows = computed(() => stepRows(report.value))
 const stepsShown = computed(() => showSteps(report.value, session.isAdmin))
 
+// Bumped when Hide answers: a read that was asked before then answers with what the device said before it, and must
+// not put the list back.
+let hideAnswers = 0
+
 async function loadHealth() {
   loadingHealth.value = true
+  const asked = hideAnswers
   try {
     const { data } = await api.GET('/api/v1/status')
-    if (data) report.value = data as Report
+    if (data && asked === hideAnswers) report.value = data as Report
   } catch {
     // keep what is drawn
   } finally {
@@ -59,6 +64,7 @@ async function hideSteps() {
   hideError.value = ''
   try {
     const { data } = await api.PUT('/api/v1/status/steps', { body: { hidden: true } })
+    hideAnswers += 1
     if (data && report.value) report.value = { ...report.value, steps_hidden: data.hidden }
   } catch (caught) {
     hideError.value = messageOf(caught)

@@ -44,16 +44,14 @@ const mark = (row: StepRow) => MARKS[row.status === 'missing' ? 'unknown' : row.
         </div>
       </v-list-item>
       <v-list-item v-for="row in optional" :key="row.id" class="px-0 py-2">
-        <!-- no mark: an optional step is never counted, so its row starts under the marks' own column -->
-        <div class="d-flex ga-3 pe-1">
-          <span class="flex-shrink-0" style="width: 24px" aria-hidden="true" />
-          <div class="flex-grow-1">
-            <div class="text-body-1">{{ row.title }}</div>
-            <div class="text-body-2 text-secondary">
-              {{ row.detail }}
-              <a v-if="row.link?.external" :href="row.link.to" class="text-primary">{{ row.link.text }}</a>
-              <router-link v-else-if="row.link" :to="row.link.to" class="text-primary">{{ row.link.text }}</router-link>
-            </div>
+        <!-- no mark: an optional step is never counted. Its text starts where the counted rows' text does:
+             the mark's 24 px and the 12 px gap (ms-9 is 36 px) -->
+        <div class="ms-9 pe-1">
+          <div class="text-body-1">{{ row.title }}</div>
+          <div class="text-body-2 text-secondary">
+            {{ row.detail }}
+            <a v-if="row.link?.external" :href="row.link.to" class="text-primary">{{ row.link.text }}</a>
+            <router-link v-else-if="row.link" :to="row.link.to" class="text-primary">{{ row.link.text }}</router-link>
           </div>
         </div>
       </v-list-item>

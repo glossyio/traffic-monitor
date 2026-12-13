@@ -316,6 +316,30 @@ describe('the home page and the setup steps', () => {
     expect(polls(api.sent)).toHaveLength(1)
   })
 
+  it('keeps a Hide over a status read that was already on its way', async () => {
+    vi.useFakeTimers()
+    let calls = 0
+    let release: (response: Response) => void = () => {}
+    signedIn(ADMIN, {
+      'GET /api/v1/system/device': DEVICE,
+      'GET /api/v1/status': () => {
+        calls += 1
+        if (calls === 1) return json(200, stepsReport({ ...NEW_UNIT }))
+        return new Promise<Response>((resolve) => (release = resolve))
+      },
+      'PUT /api/v1/status/steps': { hidden: true },
+    })
+    const { wrapper } = await mountApp('/')
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(calls).toBe(2) // the poll's read is waiting for the device
+    await button(wrapper, 'Hide').trigger('click')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(wrapper.find('[data-setup-steps]').exists()).toBe(false)
+    release(json(200, stepsReport({ ...NEW_UNIT }, {}, { steps_hidden: false })))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(wrapper.find('[data-setup-steps]').exists()).toBe(false)
+  })
+
   it("shows the API's message beside Hide when it refuses, and keeps the list", async () => {
     signedIn(ADMIN, {
       'GET /api/v1/system/device': DEVICE,
