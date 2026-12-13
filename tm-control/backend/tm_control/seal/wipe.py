@@ -26,6 +26,8 @@ from tm_control.seal import SealError
 from tm_control.seal.facts import TM_CONTROL
 from tm_control.seal.stores import FRIGATE_COPY, NM_STATE, NODE_RED_COPY, REMOVE, Layout, matches, stores
 
+# What `tm-control set-setup-code` makes in the emptied state folder: the new database, in WAL mode.
+NEW_STATE = ("state.sqlite", "state.sqlite-wal", "state.sqlite-shm")
 WIPE_RESETS = frozenset({"setup_code", "node_red_settings", "frigate_settings", "wifi_networks", "logs", "first_boot"})
 USER_DATA = "#cloud-config\nhostname: {hostname}\nmanage_etc_hosts: true\nusers: []\nssh_pwauth: false\n"
 RUNUSER = "/usr/sbin/runuser"
@@ -349,6 +351,9 @@ def carry_out(layout: Layout, manifest: Manifest, hostname: str, run) -> None:
                 remove(entry.path)
     forget_wifi(run)
     scrub_first_boot(layout, hostname)
+    # Storing the code makes the new state database, so whether the old one went is judged before that.
+    if _left_inside(layout.state_dir, (), ()):
+        raise SealError("Some places still hold data: control.state.")
     new_setup_code(layout, run)
     clear_logs(layout, run)
 
@@ -372,6 +377,8 @@ def leftovers(layout: Layout) -> list[str]:
         path = entry.path
         if entry.key == "network.state":
             left = False  # NetworkManager writes them again while it runs; the last step clears them once more
+        elif entry.key == "control.state":
+            left = _left_inside(path, NEW_STATE, ())  # emptied before the code was stored, which made these
         elif entry.mark == REMOVE:
             left = _left_inside(path, entry.keep, entry.only) if entry.contents else os.path.lexists(path)
         elif entry.reset == "setup_code":

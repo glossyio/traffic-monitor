@@ -165,6 +165,10 @@ class Unit:
                 self.migrate(argv)
             return CommandResult(0, f"{argv[-1]}: up to date\n", "", False)
         if argv[-1] == "set-setup-code":
+            # As on a device: storing the code opens the control app's database, which makes a new one in the state
+            # folder the removing just emptied (WAL mode, so with its two side files).
+            for name in ("state.sqlite", "state.sqlite-wal", "state.sqlite-shm"):
+                self._file(self.layout.state_dir / name, "the new state database")
             return CommandResult(0, "stored\n", "", False)
         return CommandResult(0, "", "", False)
 
@@ -600,3 +604,33 @@ def test_the_hotspot_goes_down_by_its_profile_name(status, down):
 
     assert hotspot_down("tm-hotspot", run) is down  # 10: not active, so already down
     assert calls == [["nmcli", "connection", "down", "id", "tm-hotspot"]]
+
+
+def test_the_new_state_database_is_no_leftover(unit):
+    """Storing the new setup code makes the control app's new database in the state folder the removing emptied;
+    that database (and its side files) is what a fresh install holds, not something left."""
+    unit.carry_out()
+    assert names(unit.layout.state_dir) == ["state.sqlite", "state.sqlite-shm", "state.sqlite-wal"]
+    assert leftovers(unit.layout) == []
+
+
+def test_anything_else_in_the_state_folder_is_a_leftover(unit):
+    unit.carry_out()
+    (unit.layout.state_dir / "pictures").mkdir()
+    assert leftovers(unit.layout) == ["control.state"]
+
+
+def test_the_state_folder_must_be_empty_before_the_new_database_is_made(unit, monkeypatch):
+    """Whether the old database went is judged before the new one exists: a state.sqlite still there when the code
+    would be stored stops the seal, and the code is never stored."""
+    scrub = wipe.scrub_first_boot
+
+    def scrub_then_a_stray(layout, hostname):
+        scrub(layout, hostname)
+        unit._file(layout.state_dir / "state.sqlite", "the old database")
+
+    monkeypatch.setattr(wipe, "scrub_first_boot", scrub_then_a_stray)
+    with pytest.raises(SealError, match="control.state"):
+        unit.carry_out()
+    assert not any(call[-1] == "set-setup-code" for call in unit.calls)
+

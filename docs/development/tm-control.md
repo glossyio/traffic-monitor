@@ -657,7 +657,7 @@ Audit rows are `update.check`, `update.start`, and, once when a request first se
 1. Take the run lock `tmsetup.sh` and `tm-update` take. Held by another, it refuses.
 2. Look up the system account, build the layout, and run every refusal (`seal/refuse.py`). Any refusal is printed, and nothing changes.
 3. Stop the apps. If they don't stop, it starts them again and refuses.
-4. Remove and reset (`seal/wipe.py`): the two settings files from the installer's copies in `/etc/traffic-monitor/as-installed/` (then `tm-control migrate`), each `remove` entry, the saved Wi-Fi networks, the first-boot files, a new setup code, and the logs. From here a failure starts the apps again and ends `FAILED`.
+4. Remove and reset (`seal/wipe.py`): the two settings files from the installer's copies in `/etc/traffic-monitor/as-installed/` (then `tm-control migrate`), each `remove` entry, the saved Wi-Fi networks, the first-boot files, a new setup code, and the logs. The state folder must be empty before the setup code is stored, because `tm-control set-setup-code` makes the new state database there; after it, the check of what is left lets that folder hold the new database and nothing else. From here a failure starts the apps again and ends `FAILED`.
 5. Start the apps, and wait until the control app, Node-RED, Frigate, and the units an update waits for answer.
 6. Check its own work (`seal/check.py`). Any fault is printed, and no card is made.
 7. Make a new system password (`seal/accounts.py`), kept in memory only.
