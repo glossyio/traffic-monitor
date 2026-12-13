@@ -19,6 +19,7 @@ from tm_control.seal.wipe import USER_DATA
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 TOKEN = "a-made-up-access-token"
 KEY_VALUE = "a-made-up-frigate-plus-key"
+HOTSPOT_PASSWORD = "HSPW-MADE-UP7"
 HASH = "$y$j9T$made-up-hash"
 KEY_LINE = "ssh-ed25519 AAAAmade-up-key bench"
 SHADOW = f"root:*:20000:0:99999:7:::\npi:{HASH}:20000:0:99999:7:::\ntmdev:!:20000:0:99999:7:::\n" \
@@ -39,6 +40,7 @@ class Sealed:
         for name in ("frigate_plus_api_key", "plate_recognizer_token", "plate_recognizer_license_key"):
             self._file(self.layout.secrets_dir / name, "")
         self._file(self.layout.secrets_dir / "thingsboard_access_token", TOKEN + "\n", 0o640)
+        self._file(self.layout.secrets_dir / "hotspot_password", HOTSPOT_PASSWORD + "\n", 0o640)
         self.config = self.layout.codedir / "node-red-tm/config/config.yml"
         self._file(self.config, "thingsboard:\n    enabled: false\n")
         self._file(self.layout.boot_dir / "user-data", USER_DATA.format(hostname="tm-4f2a"))
@@ -52,6 +54,8 @@ class Sealed:
         self.detection = False
         monkeypatch.setattr(facts, "event_span", lambda settings: self.span)
         monkeypatch.setattr(facts, "detection_on", lambda: self.detection)
+        self.safe_mode = False
+        monkeypatch.setattr(facts, "frigate_safe_mode", lambda: self.safe_mode)
         monkeypatch.setattr(network, "saved_wifi", lambda: self.saved)
         monkeypatch.setattr(network, "hotspot", lambda profile: self.hotspot if profile == "tm-hotspot" else None)
 
@@ -113,6 +117,10 @@ def fault(sealed, name):
         sealed.state = dataclasses.replace(UNCLAIMED, sharing_granted=True)
     elif name == "detection on":
         sealed.detection = True
+    elif name == "safe mode":
+        sealed.safe_mode = True
+    elif name == "no hotspot password":
+        (sealed.layout.secrets_dir / "hotspot_password").unlink()
     elif name == "user-data":
         (sealed.layout.boot_dir / "user-data").write_text(f"#cloud-config\nusers:\n  - passwd: {HASH}\n")
     elif name == "network-config":
@@ -127,14 +135,14 @@ def fault(sealed, name):
 
 FAULTS = ["claimed", "no code stored", "no code file", "an account", "a place", "an event", "a network", "no hotspot",
           "token gone", "a key set", "upload on", "a grant", "detection on", "user-data", "network-config",
-          "a second password", "an empty password"]
+          "a second password", "an empty password", "safe mode", "no hotspot password"]
 
 
 @pytest.mark.parametrize("name", FAULTS)
 def test_each_fault_is_one_sentence_and_names_no_value(sealed, name):
     fault(sealed, name)
     [sentence] = after_start(**sealed.asked())
-    for value in (TOKEN, KEY_VALUE, HASH, KEY_LINE, "AAAAmade-up-key", "ABCD-EFGH"):
+    for value in (TOKEN, KEY_VALUE, HASH, KEY_LINE, "AAAAmade-up-key", "ABCD-EFGH", HOTSPOT_PASSWORD):
         assert value not in sentence
 
 
@@ -175,6 +183,16 @@ def test_a_question_nothing_answers_is_a_failure(sealed, silence):
         (sealed.layout.root / "etc/shadow").unlink()
     [sentence] = after_start(**sealed.asked())
     assert sentence
+
+
+@pytest.mark.parametrize("password", ["", None])
+def test_a_hotspot_without_security_needs_no_stored_password(sealed, password):
+    sealed.hotspot = network.Hotspot(True, "TM-4F2A", "", False)
+    if password is None:
+        (sealed.layout.secrets_dir / "hotspot_password").unlink()
+    else:
+        (sealed.layout.secrets_dir / "hotspot_password").write_text(password)
+    assert after_start(**sealed.asked()) == []
 
 
 def test_key_files_are_left_to_the_last_step(sealed):

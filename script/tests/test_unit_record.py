@@ -190,6 +190,22 @@ def layout(tmp_path):
     return Layout.of(Settings.from_env({}), manifest, Path("/home/pi"))
 
 
+def test_the_record_compares_only_what_it_records():
+    assert {key for key, _ in unit_record.FIELDS} == {"sha256", "type", "owner", "mode", "target"}
+
+
+def test_a_link_with_a_new_target_is_named():
+    record = fresh()
+    record["files"]["/etc/localtime"] = entry(sha256=None, kind="link") | {"target": "/usr/share/zoneinfo/Etc/UTC"}
+    sealed = copy.deepcopy(record)
+    sealed["files"]["/etc/localtime"]["target"] = "/usr/share/zoneinfo/Europe/Berlin"
+    assert unit_record.differences(record, sealed) == ["/etc/localtime changed: its target."]
+
+
+def test_the_pi_script_records_a_links_target_outside_the_private_places():
+    assert 'os.readlink(path)' in unit_record.PI_RECORD
+
+
 def test_the_pi_script_compiles():
     compile(unit_record.PI_RECORD, "pi-record", "exec")
 

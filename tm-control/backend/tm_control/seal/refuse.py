@@ -20,6 +20,7 @@ from tm_control.seal.stores import FRIGATE_COPY, NODE_RED_COPY, Layout, stores
 REGULAR_UIDS = range(1000, 60000)  # Debian's range for accounts people log in with
 
 WRONG_NAME = "The name given isn't this unit's name. Give the name printed on its card: --name <this unit's name>."
+UNFIT_HOSTNAME = "This unit's hostname isn't one the seal can write into the first-boot settings."
 FAKE_MODE = "This is the control app's fake mode, not a unit."
 UPDATING = "An update is part-way through on this unit. Let it finish, or restart the unit, then run the seal again."
 PLATE_RECOGNIZER = "This unit has the Plate Recognizer add-on, which the seal doesn't handle."
@@ -78,6 +79,8 @@ def refusals(layout: Layout, manifest: Manifest, settings: Settings, *, name: st
     found = []
     if name.strip().lower() != facts.hostname().strip().lower():
         found.append(WRONG_NAME)
+    if not wipe.HOSTNAME.fullmatch(facts.hostname()):
+        found.append(UNFIT_HOSTNAME)
     if settings.fake:
         found.append(FAKE_MODE)
     if (layout.update_dir / "resume.json").exists():

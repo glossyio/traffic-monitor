@@ -32,7 +32,7 @@ TOKEN_LINE = "TM_THINGSBOARD_ACCESS_TOKEN="
 # folders as {codedir}, {state_dir}, and so on. Each is named here only after a run on a unit showed it.
 RESTART_WRITES: tuple[str, ...] = ()
 FIELDS = (("sha256", "its contents"), ("type", "its type"), ("owner", "its owner"), ("mode", "its mode"),
-          ("size", "its size"))
+          ("target", "its target"))
 
 # Run on the Pi as root with one argument, the plan as base64 JSON. Prints the record as one JSON line.
 PI_RECORD = r"""import base64, grp, hashlib, json, os, pwd, stat, subprocess, sys
@@ -75,6 +75,9 @@ def note(path):
         try: sha = digest(path)
         except OSError: sha = "unreadable"
     files[path] = {"type": kind, "sha256": sha, "owner": owner(st), "mode": "%04o" % stat.S_IMODE(st.st_mode)}
+    if kind == "link" and not under(path, plan["paths_only"]):
+        try: files[path]["target"] = os.readlink(path)
+        except OSError: files[path]["target"] = "unreadable"
 
 for top in plan["roots"]:
     note(top)

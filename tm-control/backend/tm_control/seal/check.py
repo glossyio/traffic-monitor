@@ -8,7 +8,7 @@ from pathlib import Path
 
 from tm_control.adapters import network
 from tm_control.core.manifest import Manifest
-from tm_control.core.secrets import ENTERED_SECRETS, THINGSBOARD_ACCESS_TOKEN, Secrets
+from tm_control.core.secrets import ENTERED_SECRETS, THINGSBOARD_ACCESS_TOKEN, Secrets, read_hotspot_password
 from tm_control.core.settings import Settings
 from tm_control.seal import accounts, facts
 from tm_control.seal.stores import Layout
@@ -32,6 +32,8 @@ UPLOAD_ON = "The upload is turned on in Node-RED's settings."
 GRANT_LEFT = "The control app still records a sharing choice."
 FRIGATE_SILENT = "Frigate didn't answer, so the seal can't tell whether detection is off."
 DETECTION_ON = "A camera has detection turned on in Frigate."
+SAFE_MODE = "Frigate is in safe mode: its restored settings don't validate."
+NO_HOTSPOT_PASSWORD = "The hotspot's password isn't stored on this unit."
 USER_DATA_LEFT = "user-data on the boot partition isn't the five lines the seal writes."
 NETWORK_CONFIG_LEFT = "The boot partition still has a network-config."
 SHADOW_UNREAD = "The seal couldn't read the accounts' passwords."
@@ -59,7 +61,7 @@ def after_start(layout: Layout, manifest: Manifest, settings: Settings, *, token
         found.append(SPAN_UNREAD)
     elif span["event_count"]:
         found.append(EVENTS_LEFT)
-    found += _network(manifest)
+    found += _network(manifest, layout)
     secrets = Secrets(layout.secrets_dir)
     if secrets.is_set(THINGSBOARD_ACCESS_TOKEN) != token_was_set:
         found.append(TOKEN_CHANGED)
@@ -77,6 +79,8 @@ def after_start(layout: Layout, manifest: Manifest, settings: Settings, *, token
         found.append(FRIGATE_SILENT)
     elif detection:
         found.append(DETECTION_ON)
+    if facts.frigate_safe_mode():
+        found.append(SAFE_MODE)
     user_data = layout.boot_dir / "user-data"
     if os.path.lexists(user_data) and not user_data_scrubbed(user_data):
         found.append(USER_DATA_LEFT)
@@ -94,7 +98,7 @@ def _root_only(path: Path) -> bool:
     return stat.S_ISREG(info.st_mode) and stat.S_IMODE(info.st_mode) == 0o600 and info.st_size > 0
 
 
-def _network(manifest: Manifest) -> list[str]:
+def _network(manifest: Manifest, layout: Layout) -> list[str]:
     found = []
     saved = network.saved_wifi()
     if saved is None:
@@ -106,6 +110,8 @@ def _network(manifest: Manifest) -> list[str]:
         found.append(HOTSPOT_UNREAD)
     elif hotspot is False:
         found.append(NO_HOTSPOT)
+    elif hotspot.key_mgmt and not read_hotspot_password(layout.secrets_dir):  # the card prints it
+        found.append(NO_HOTSPOT_PASSWORD)
     return found
 
 

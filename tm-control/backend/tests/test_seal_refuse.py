@@ -90,6 +90,13 @@ def test_the_name_is_compared_in_lower_case(unit):
     assert refusals(**unit.asked(name="TM-4F2A")) == []
 
 
+@pytest.mark.parametrize("hostname", ["tm_4f2a", "-tm-4f2a", "a" * 64])
+def test_a_hostname_the_scrub_cant_write_is_refused(unit, monkeypatch, hostname):
+    monkeypatch.setattr(facts, "hostname", lambda: hostname)
+    assert refusals(**unit.asked(name=hostname)) == [refuse.UNFIT_HOSTNAME]
+    assert refuse.UNFIT_HOSTNAME == "This unit's hostname isn't one the seal can write into the first-boot settings."
+
+
 def test_fake_mode_is_refused(unit):
     [sentence] = refusals(**unit.asked(settings=dataclasses.replace(unit.settings, fake=True)))
     assert "fake mode" in sentence

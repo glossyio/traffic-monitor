@@ -419,11 +419,14 @@ COPIES = ("frigate-config.yml", "node-red-config.yml")
 
 def test_the_installer_kept_its_two_copies(host):
     """The installer keeps a copy of Frigate's and Node-RED's config.yml as it wrote them, which the seal puts back:
-    both are there, root's, mode 0600. Their content isn't read."""
+    both are there, root's, mode 0600. Their content isn't read. A unit with neither was installed before the copies:
+    a skip, not a failure; one copy alone fails."""
     with host.sudo():
         found = {name: (f.exists, f.user if f.exists else None, f.group if f.exists else None,
                         oct(f.mode) if f.exists else None)
                  for name in COPIES for f in [host.file(f"{AS_INSTALLED}/{name}")]}
+    if not any(there for there, *_ in found.values()):
+        pytest.skip("installed before the installer kept copies; one run with -f makes them")
     assert found == {name: (True, "root", "root", "0o600") for name in COPIES}, f"the copies in {AS_INSTALLED}"
 
 

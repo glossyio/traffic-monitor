@@ -38,7 +38,8 @@ def frigate_detection(host):
 
 
 def use_the_unit(host, address, expect, codedir, node_red_config, frigate_config):
-    """Claim the unit with a made-up administrator, add a viewer, plan a place at a made-up point, enter a placeholder
+    """Claim the unit with a made-up administrator, add a viewer, plan a place at a made-up point and deploy there (so
+    config.yml changes and a deployment row is written), enter a placeholder
     access token, save a made-up Wi-Fi network, and publish two made-up events; with TM_DEV_SEAL_DETECTION=1, turn one
     camera's detection on. Nothing here is real."""
     status = request_from_this_machine(address, f"{API}/setup/status").json()
@@ -59,6 +60,8 @@ def use_the_unit(host, address, expect, codedir, node_red_config, frigate_config
     place = request_from_this_machine(address, f"{API}/surveys", "POST", cookie,
                                       {"description": "made-up place", "lat": 1.5, "lon": 2.5})
     assert place.status == 201, f"planning a place answered {place.status}"
+    deployed = request_from_this_machine(address, f"{API}/surveys/{place.json()['id']}/deploy", "POST", cookie, {})
+    assert deployed.status == 200, f"deploying the place answered {deployed.status}"
     started = request_from_this_machine(address, f"{API}/secrets/{TOKEN}", "POST", cookie,
                                         {"value": TOKEN_PLACEHOLDER})
     job = started.json().get("id") if started.status == 202 else None

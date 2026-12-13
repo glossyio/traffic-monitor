@@ -20,6 +20,7 @@ import pwd
 import select
 import sys
 import syslog
+import termios
 import time
 import urllib.error
 import urllib.request
@@ -45,6 +46,7 @@ APP_UNITS = ("traffic-monitor.service", "frigate.service", "node-red-tm.service"
              "go2rtc_server.service")
 STOP_SECONDS, START_SECONDS, STATUS_SECONDS, POWEROFF_SECONDS, HEALTH_SECONDS = 300, 900, 30, 60, 5
 MAX_ANSWER = 256  # bytes: a longer line is no answer
+MAX_DRAIN = 1 << 20  # bytes discarded before the card at most
 
 NOT_ROOT_LINE = "tm-control: seal must run as root: sudo tm-control seal --name <this unit's name>"
 LOCK_HELD = "An install or update is running on this unit."
@@ -179,6 +181,25 @@ def card_line(card: card_module.Card, *, system_user: str, system_password: str,
     return json.dumps(values) + "\n"
 
 
+def drain_input(fd: int) -> None:
+    """Discard what is waiting on the input, so a line typed before the card is shown is never taken as the answer:
+    flush a terminal's queue, then read while something is waiting, stopping at the end of the input or after
+    MAX_DRAIN bytes."""
+    try:
+        termios.tcflush(fd, termios.TCIFLUSH)
+    except (termios.error, OSError, ValueError):
+        pass  # not a terminal: a pipe, or a session that has gone
+    drained = 0
+    try:
+        while drained < MAX_DRAIN and select.select([fd], [], [], 0)[0]:
+            chunk = os.read(fd, 4096)
+            if not chunk:
+                return
+            drained += len(chunk)
+    except (OSError, ValueError):
+        pass
+
+
 def wait_for_answer(fd: int, seconds: float) -> bool:
     """True only for a first line that is ANSWER once stripped. The end of the input, a read error, another word, a
     line longer than MAX_ANSWER, or the time running out is False."""
@@ -306,6 +327,7 @@ def _in_unit(settings: Settings, name: str, bench_login: str | None, used_unit: 
     except Exception as error:  # noqa: BLE001
         _failed(error)
         return FAILED
+    drain_input(INPUT_FD)  # a line typed before the card is not the answer
     try:
         sys.stdout.write(line)
         sys.stdout.flush()

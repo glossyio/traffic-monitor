@@ -28,6 +28,7 @@ from tm_control.seal.command import (
     STOP_UNITS,
     STOPPED,
     card_line,
+    drain_input,
     seal,
     take_lock,
     wait_for_answer,
@@ -69,9 +70,10 @@ class World:
         self.keys = []
         self.failing = set()  # events whose command answers 1
         self.raising = {}  # step name -> exception it raises
-        self.answer = "printed\n"
+        self.answer = "printed\n"  # typed after the card
+        self.typed_before = ""  # typed before the card
         self.token_set = True
-        self.read_end = None
+        self.read_end = self.write_end = None
         monkeypatch.setattr(command, "ROOT", tmp_path / "root")
         monkeypatch.setattr(command, "geteuid", lambda: 0)
         monkeypatch.setattr(command, "execvp", self.execvp)
@@ -94,6 +96,7 @@ class World:
         monkeypatch.setattr(accounts, "key_files", self.step("key_files", lambda layout, homes: self.keys))
         monkeypatch.setattr(accounts, "ssh_off", self.step("ssh_off", lambda run: None))
         monkeypatch.setattr(card_module, "read_card", self.step("card", self.read_card))
+        monkeypatch.setattr(command, "drain_input", self.drain_then_answer)
         # The seal reads the unit's files under its root, as Layout.of places them.
         self.token_file = tmp_path / "root" / self.settings.secrets_dir.relative_to("/") / "thingsboard_access_token"
         self.token_file.parent.mkdir(parents=True, exist_ok=True)
@@ -145,15 +148,22 @@ class World:
         self.card_claimed = claimed
         return CARD
 
+    def drain_then_answer(self, fd):
+        """The real drain, then the person's answer, once the card is about to be shown."""
+        drain_input(fd)
+        if self.write_end is not None:
+            os.write(self.write_end, self.answer.encode())
+            os.close(self.write_end)
+            self.write_end = None
+
     def manifest_value(self, key):
         return getattr(load_manifest(self.settings.manifest_path), key)
 
     def seal(self, **options):
         if self.token_set:
             self.token_file.write_text("a-made-up-token\n")
-        read_end, write_end = os.pipe()
-        os.write(write_end, self.answer.encode())
-        os.close(write_end)
+        read_end, self.write_end = os.pipe()
+        os.write(self.write_end, self.typed_before.encode())
         self.read_end = read_end
         options.setdefault("name", HOSTNAME)
         options.setdefault("bench_login", "tmdev")
@@ -164,6 +174,9 @@ class World:
                 return seal(self.settings, **options)
         finally:
             os.close(read_end)
+            if self.write_end is not None:  # the seal stopped before the card
+                os.close(self.write_end)
+                self.write_end = None
 
 
 @pytest.fixture
@@ -392,6 +405,30 @@ def test_a_card_that_cant_be_written_is_no_answer(world, monkeypatch):
     monkeypatch.setattr(sys, "stdout", BrokenStream())
     world.answer = ""
     assert world.seal() == STOPPED
+
+
+def test_a_line_typed_before_the_card_is_not_the_answer(world):
+    world.typed_before, world.answer = "printed\n", ""
+    assert world.seal() == STOPPED
+    assert not LOGINS & set(world.events)
+
+
+def test_draining_stops_at_the_end_of_the_input():
+    read_end, write_end = os.pipe()
+    try:
+        os.write(write_end, b"printed\nmore\n")
+        drain_input(read_end)  # the input stays open: it returns once nothing is waiting
+        os.write(write_end, b"after\n")
+        assert os.read(read_end, 64) == b"after\n"
+        os.write(write_end, b"printed\n")
+        os.close(write_end)
+        write_end = None
+        drain_input(read_end)  # the end of the input: it returns rather than reading for ever
+        assert os.read(read_end, 64) == b""
+    finally:
+        os.close(read_end)
+        if write_end is not None:
+            os.close(write_end)
 
 
 def test_a_run_after_a_stop_at_the_answer_goes_the_whole_way(world):

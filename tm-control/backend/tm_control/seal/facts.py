@@ -16,6 +16,7 @@ from tm_control.core.auth import Device, Users
 from tm_control.core.claim_cli import open_state
 from tm_control.core.secrets import Secrets
 from tm_control.core.settings import Settings
+from tm_control.modules.apps import probes
 from tm_control.modules.location.config import read_sharing
 from tm_control.modules.location.places import Places
 from tm_control.modules.sharing.consents import Consents
@@ -111,3 +112,10 @@ def detection_on() -> bool | None:
             return None
         found = found or detect.get("enabled") is True
     return found
+
+
+def frigate_safe_mode() -> bool | None:
+    """Whether Frigate started in safe mode (its settings didn't validate, so it runs with no cameras), as the Status
+    page's check reads it from the config Frigate runs with. None when Frigate doesn't answer."""
+    config = frigate.config()
+    return None if config is None else probes.frigate_safe_mode(config)

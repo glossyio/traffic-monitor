@@ -137,6 +137,13 @@ def test_detection_is_read_from_frigates_running_config(monkeypatch, config, exp
     assert facts.detection_on() is expected
 
 
+@pytest.mark.parametrize("config, expected", [(None, None), ({"cameras": {}}, False),
+                                             ({"safe_mode": True, "cameras": {}}, True)])
+def test_safe_mode_is_read_from_frigates_running_config(monkeypatch, config, expected):
+    monkeypatch.setattr(frigate, "config", lambda: config)
+    assert facts.frigate_safe_mode() is expected
+
+
 def test_the_seal_facts_command_is_on_the_command_line(settings, monkeypatch, capsys):
     from tm_control.cli import main
 
