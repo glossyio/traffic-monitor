@@ -2,7 +2,8 @@
   The Status page (GET /status): one sentence that sums up the device, then each group of checks. It checks again
   every 10 seconds while the page is visible, and replaces the list in place. Admins can restart a unit a check names
   (POST /services/{unit}/restart, after a confirmation) and re-scan the hardware (POST /status/rescan); viewers see
-  the same checks without buttons.
+  the same checks without buttons. While an admin has hidden the home page's setup steps and one of them isn't done,
+  a line says so, with a button that shows them again (PUT /status/steps) and goes to the home page.
 -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
@@ -15,6 +16,7 @@ import { ago } from '../../components/relative-time'
 import { MARKS, type Note, verdict } from '../../components/status'
 import { useVisiblePoll } from '../../components/visiblePoll'
 import { useSession } from '../../stores/session'
+import { stepsLeft } from '../home/steps'
 import { restartFor } from './restarts'
 
 type Report = components['schemas']['Report']
@@ -83,7 +85,10 @@ async function refresh() {
 }
 
 // The setup steps, hidden on Home: an administrator can show them again. The device remembers it; Home draws them
-// when it reads the report.
+// when it reads the report. Once the steps are done Home has no list, hidden or not, so the line goes too.
+const stepsHidden = computed(
+  () => session.isAdmin && report.value?.steps_hidden === true && stepsLeft(report.value),
+)
 const showing = ref(false)
 const showError = ref('')
 
@@ -178,7 +183,7 @@ onBeforeUnmount(() => clearInterval(tick))
         <p class="text-body-2 text-secondary">{{ checked }}</p>
         <v-btn variant="text" color="primary" min-height="44" :loading="refreshing" @click="refresh">Refresh</v-btn>
       </div>
-      <div v-if="session.isAdmin && report.steps_hidden" class="mb-6">
+      <div v-if="stepsHidden" class="mb-6">
         <p class="text-body-2 text-secondary">The setup steps are hidden on Home.</p>
         <v-btn variant="outlined" color="primary" min-height="44" class="mt-2" :loading="showing" @click="showSteps">
           Show the setup steps on Home

@@ -46,7 +46,11 @@ export function stepsDone(rows: StepRow[]): { done: number; of: number } {
   return { done: counted.filter((row) => row.status === 'ok').length, of: counted.length }
 }
 
-export function showSteps(report: Report | null, admin: boolean): boolean {
-  if (!admin || !report || report.steps_hidden) return false
+// Whether a step that counts isn't done: only then is there a list to show, or to hide
+export function stepsLeft(report: Report | null): boolean {
   return stepRows(report).some((row) => !row.optional && row.status !== 'ok')
+}
+
+export function showSteps(report: Report | null, admin: boolean): boolean {
+  return admin && report !== null && !report.steps_hidden && stepsLeft(report)
 }

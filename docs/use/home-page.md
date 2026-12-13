@@ -28,7 +28,7 @@ Each row shows a mark (a tick when the step is done, an open circle when it isn'
 * **Who sees it:** only the administrator. Viewers see no list.
 * **When it goes:** when all six steps are done. It stays gone unless one stops being done, as when detection is turned off.
 * **Hide:** the **Hide** button under the rows hides the list. The device remembers it for the place the unit is at, so it stays hidden on every phone and computer, not just the one where you pressed it. Under the rows, **Moving the unit? Add the new place and deploy there** links to the [Location page](location.md).
-* **Show it again:** while the list is hidden, the Status page tells the administrator so, with a **Show the setup steps on Home** button.
+* **Show it again:** while the list is hidden and a step isn't done, the Status page tells the administrator so, with a **Show the setup steps on Home** button.
 * **After a move:** the list comes back by itself when the unit moves to another place, or its mounting changes to say it moved or turned, because the steps for the new place aren't done. See [Move or turn the device](location.md#move-or-turn-the-device).
 
 Hide needs a place in use. A device that has none says "This device has no place in use yet."

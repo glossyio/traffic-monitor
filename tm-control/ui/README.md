@@ -404,8 +404,9 @@ Under the device card, for an administrator, the setup steps (`SetupSteps.vue`, 
 - Hide sends `PUT /status/steps` and takes `hidden` from its answer. A read that was asked before the answer came may
   still carry the old value, so the page counts each Hide answer and drops an older read's. A refusal ("This device has
   no place in use yet.") shows under the button. The Status page, for an administrator while the report says
-  `steps_hidden`, shows "The setup steps are hidden on Home." and a button "Show the setup steps on Home" that sends
-  `hidden: false` and goes to `/`.
+  `steps_hidden` and a counted row isn't `ok` (`stepsLeft`, the test `showSteps` uses), shows "The setup steps are
+  hidden on Home." and a button "Show the setup steps on Home" that sends `hidden: false` and goes to `/`. With the six
+  done the home page has no list, hidden or not, so the line would offer nothing.
 
 The page shown when the session can't be loaded (`App.vue`: the control app is stopped, or the device is) is a column
 of its own with the red error and Try again. It asks nginx's `/update-switching` once, with a plain `fetch` (never the

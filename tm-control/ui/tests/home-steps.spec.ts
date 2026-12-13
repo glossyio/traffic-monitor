@@ -1,7 +1,7 @@
 // The home page's setup steps, worked out from the report: which rows, their words and links, the count, and whether
 // the list shows.
 import { describe, expect, it } from 'vitest'
-import { stepRows, stepsDone, showSteps } from '../src/modules/home/steps'
+import { stepRows, stepsDone, stepsLeft, showSteps } from '../src/modules/home/steps'
 import { report, stepsReport } from './fake-api'
 
 const IDS = [
@@ -139,5 +139,14 @@ describe('whether the list shows', () => {
     ['a report with no steps', report([]), true, false],
   ])('%s', (_name, input, admin, shown) => {
     expect(showSteps(input, admin)).toBe(shown)
+  })
+
+  it('says a step is left whoever asks and whether or not the list is hidden', () => {
+    expect(stepsLeft(stepsReport({ 'config.zones': 'todo' }, {}, { steps_hidden: true }))).toBe(true)
+    expect(stepsLeft(missing)).toBe(true)
+    expect(stepsLeft(allOk)).toBe(false)
+    expect(stepsLeft(stepsReport({ 'network.wifi': 'todo' }))).toBe(false)
+    expect(stepsLeft(report([]))).toBe(false)
+    expect(stepsLeft(null)).toBe(false)
   })
 })
