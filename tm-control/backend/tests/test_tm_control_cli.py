@@ -31,7 +31,8 @@ def test_migrate_requires_a_config_option(capsys):
     assert exit_info.value.code == 2
     err = capsys.readouterr().err
     for option in ("--frigate-config", "--node-red-config", "--node-red-headings", "--node-red-cosine",
-                   "--node-red-street", "--node-red-radar-settings", "--plate-recognizer-env", "--frigate-env"):
+                   "--node-red-street", "--node-red-radar-settings", "--node-red-coordinates", "--plate-recognizer-env",
+                   "--frigate-env"):
         assert option in err
 
 
@@ -212,6 +213,59 @@ def test_migrate_node_red_radar_settings_runs_after_the_cosine_and_street_steps(
     assert main(["migrate", "--node-red-radar-settings", path, "--node-red-street", path,
                  "--node-red-cosine", path]) == 0
     assert order == ["cosine", "street", "radar settings"]
+
+
+def test_migrate_node_red_coordinates_alone_removes_the_keys_and_reads_no_secrets(tmp_path, monkeypatch, capsys):
+    """Node-RED's start runs it as the code owner, who can't read the secrets directory."""
+    monkeypatch.setenv("TM_CONTROL_SECRETS_DIR", str(tmp_path / "no-such-secrets"))
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("--node-red-coordinates has no secrets to move")
+
+    monkeypatch.setattr(migrate, "_read_secret", refuse)
+    config = tmp_path / "config.yml"
+    config.write_text("sensors:\n    radars:\n        TM_RADAR_SERIAL_PORT_00:\n            enabled: true\n"
+                      "            deployment:\n                lat: 45.1\n                lon: -122.1\n"
+                      "                heading_deg: 90\n")
+    assert main(["migrate", "--node-red-coordinates", str(config)]) == 0
+    assert config.read_text() == (
+        "sensors:\n    radars:\n        TM_RADAR_SERIAL_PORT_00:\n            enabled: true\n"
+        "            deployment:\n                heading_deg: 90\n"
+    )
+    printed = capsys.readouterr().out
+    assert "removed lat/lon under sensors.radars.TM_RADAR_SERIAL_PORT_00.deployment" in printed
+    assert "45.1" not in printed and "-122.1" not in printed
+
+
+def test_migrate_node_red_coordinates_dry_run_writes_nothing(tmp_path, capsys):
+    config = tmp_path / "config.yml"
+    text = "sensors:\n    radars:\n        R:\n            deployment:\n                lon: -122.1\n"
+    config.write_text(text)
+    assert main(["migrate", "--node-red-coordinates", str(config), "--dry-run"]) == 0
+    assert config.read_text() == text
+    assert capsys.readouterr().out == (
+        f"tm-control migrate: {config}: would remove lat/lon under sensors.radars.R.deployment; the location is per "
+        "unit\n"
+    )
+
+
+def test_migrate_node_red_coordinates_calls_the_step_with_its_path_and_the_dry_run(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(migrate, "run_node_red_coordinates",
+                        lambda path, dry_run=False: calls.append((path, dry_run)) or 0)
+    assert main(["migrate", "--node-red-coordinates", str(tmp_path / "config.yml"), "--dry-run"]) == 0
+    assert calls == [(tmp_path / "config.yml", True)]
+
+
+def test_migrate_node_red_coordinates_runs_after_the_radar_settings_step(tmp_path, monkeypatch):
+    order = []
+    monkeypatch.setattr(migrate, "run_node_red_radar_settings",
+                        lambda path, dry_run=False: order.append("radar settings") or 0)
+    monkeypatch.setattr(migrate, "run_node_red_coordinates",
+                        lambda path, dry_run=False: order.append("coordinates") or 0)
+    path = str(tmp_path / "config.yml")
+    assert main(["migrate", "--node-red-coordinates", path, "--node-red-radar-settings", path]) == 0
+    assert order == ["radar settings", "coordinates"]
 
 
 def test_migrate_plate_recognizer_env_moves_the_values(tmp_path, monkeypatch):

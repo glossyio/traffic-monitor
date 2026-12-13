@@ -73,7 +73,7 @@ To update several devices from your computer, use the remote form of the install
 
 An update from a version without the control app's Location page brings the location settings up to date:
 
-* The installer removes `database_precision` from `config.yml`, whatever it holds, because the database always stores the location rounded to about 1 km. It removes any `lat` and `lon` under a camera or radar, because the location belongs to the whole device, and its output names each sensor.
+* The installer removes `database_precision` from `config.yml`, whatever it holds, because the database always stores the location rounded to about 1 km. Any `lat` and `lon` under a camera or radar leave `config.yml` when Node-RED first starts after the update, because the location belongs to the whole device, and Node-RED's log names each sensor.
 * When Node-RED first starts, it saves a copy of the database, gives each location in the stored rows a place id, and rounds the stored coordinates to two decimal places, once. The copy keeps the exact rows until the next update that changes the database replaces it; see [Schema versions](../data-and-payloads/data-overview.md#schema-versions).
 
 Then open the control app and log in, as any user. The first time its home page, Status page, or [Location page](../use/location.md) opens after Node-RED has started, the control app sets up the device's places:
@@ -90,7 +90,7 @@ If there's no copy, or the control app can't read it, the control app skips the 
 
 ??? note "A device whose sensors had their own coordinates"
 
-    The update gives each sensor's own location a place of its own. Once the control app writes the place in use into `config.yml`, each sensor whose location differed from the device's starts a new deployment there. Its earlier records stay with their own place, which the Location page lists as used.
+    The update gives each sensor's own location a place of its own. Once the control app writes the place in use into `config.yml`, each sensor whose location differed from the device's starts a new deployment there. Its earlier records stay with their own place, which the Location page lists as used. A copy of `config.yml` saved beside it keeps the sensor's own `lat` and `lon`.
 
 ## Headings after an update
 
