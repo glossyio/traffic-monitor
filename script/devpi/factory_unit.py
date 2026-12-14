@@ -34,6 +34,7 @@ READER = ("import json, sqlite3, sys; "
           "con = sqlite3.connect('file:' + sys.argv[1] + '?mode=ro', uri=True); "
           "print(json.dumps(con.execute(sys.argv[2]).fetchall()))")
 LIVE_PASS_SECONDS, LIVE_PASS_EVERY, OFF_TRIES = 300, 5, 3
+READ_AGAIN = 5  # seconds before Frigate is asked again when it gave no answer to the read-back
 POLL_TRIES = 3  # failed polls in a row that fail the pass: one lost read isn't worth another switch-on
 CHECKS = Path(__file__).resolve().parent / "tests" / "devpi_checks.py"
 _checks = None
@@ -279,10 +280,14 @@ def _turn_off(unit, cookie, camera):
                 break
         except (Exception, KeyboardInterrupt):  # noqa: BLE001 - every try counts, whatever it raised
             pass
-    for _ in range(OFF_TRIES):
+    state = None
+    for attempt in range(OFF_TRIES):
         try:
+            if attempt:
+                unit.sleep(READ_AGAIN)  # a Frigate busy with the switch may not answer at once
             state = unit.detection()
-            break
+            if state is not None:
+                break
         except (Exception, KeyboardInterrupt):  # noqa: BLE001
             state = None
     return state is not None and not any(state.values())

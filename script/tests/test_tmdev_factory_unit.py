@@ -429,6 +429,21 @@ def test_detection_that_cant_be_read_back_off_isnt_off():
     assert run_pass(PassUnit(detection=({"cam": False, "other": False},)))[0].off is True
 
 
+def test_a_frigate_that_doesnt_answer_the_read_back_is_asked_again_after_a_wait():
+    one = PassUnit(polls=[[[1001.0, "outbound", -9.0]]], detection=(None, {"cam": False}))
+    result, _ = run_pass(one)
+    assert result.off is True
+    assert one.clock_value == factory_unit.READ_AGAIN  # the pass itself found its event at once
+
+
+def test_a_frigate_that_never_answers_the_read_back_is_asked_three_times_and_isnt_off():
+    reads = []
+    one = PassUnit(polls=[[[1001.0, "outbound", -9.0]]], detection=(None,))
+    real = one.detection
+    one.detection = lambda: reads.append(1) or real()
+    assert run_pass(one)[0].off is False and len(reads) == factory_unit.OFF_TRIES
+
+
 def test_turning_off_is_tried_three_times():
     one = PassUnit(off_answers=[False, KeyboardInterrupt(), False, True])
     result, _ = run_pass(one)
