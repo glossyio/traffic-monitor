@@ -1082,6 +1082,25 @@ def test_a_seal_that_stopped_before_printed_reached_it_is_not_sealed(sealer, cap
     assert "didn't power down" not in out
 
 
+def test_an_interrupt_while_the_unit_powers_down_is_recorded_with_words(sealer, capsys, monkeypatch):
+    calls = []
+
+    def answering(self):
+        calls.append(1)
+        if len(calls) > 1:
+            raise KeyboardInterrupt
+        return True
+
+    monkeypatch.setattr(SealUnit, "answering", answering)
+    assert tmdev.main(["factory", "seal", "tm-4f2a"]) == 1
+    row = tmdev.recorded("tm-4f2a")[tmdev.SEALED]
+    assert (row["status"], row["note"]) == ("fail", "interrupted while powering down")
+    assert ("Stopped waiting for tm-4f2a to power down. It was told to finish: if its power light turns red, it is "
+            "sealed and the card that printed is its card. Its record stays open, and it stays in the factory "
+            "inventory.") in capsys.readouterr().out
+    assert "tm-4f2a" in factory.units(factory.load(factory.inventory_path())) and pages_left(sealer) == []
+
+
 def test_a_unit_that_stays_up_is_not_sealed(sealer, capsys):
     SealUnit.answers = [True]
     assert tmdev.main(["factory", "seal", "tm-4f2a"]) == 1

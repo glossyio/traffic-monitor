@@ -951,6 +951,38 @@ def end(process):
         process.kill()
 
 
+def wait_until_down(name, client, process, progress):
+    """After printed: None once the unit hasn't answered for DOWN_QUIET seconds in a row, else the command's status,
+    with the record and the words already given."""
+    deadline, quiet_since = client.clock() + DOWN_SECONDS, None
+    while True:
+        status = process.poll()  # 0 or 255 are a seal that got as far as dropping the session: wait for the quiet
+        if status == STOPPED:
+            record(name, SEALED, "fail", "the unit stopped waiting")
+            print("The unit stopped waiting. " + NOT_SEALED.format(name=name))
+            return 1
+        if status == FAILED:
+            progress.join(timeout=5)  # its own Failed line first
+            record(name, SEALED, "fail", "the last step failed")
+            print(f"{name}'s last step failed and it stays up, not sealed: read the seal's lines above. Don't ship it, "
+                  "and destroy the card that printed.")
+            return 1
+        answered = client.answering()
+        now = client.clock()
+        if answered:
+            quiet_since = None  # one lost answer isn't a unit powered down: the quiet starts over
+        else:
+            quiet_since = now if quiet_since is None else quiet_since
+            if now - quiet_since >= DOWN_QUIET:
+                return None
+        if quiet_since is None and now >= deadline:
+            record(name, SEALED, "fail", "the unit is still up")
+            print(f"{name} didn't power down, so its last step failed. The card that printed is its card. Log in to "
+                  "Cockpit with the card's system account and read the journal for tm-seal.")
+            return 1
+        client.sleep(DOWN_EVERY)
+
+
 def cmd_factory_seal(args):
     """Start the unit's own seal, print its card from memory-backed storage, and give the unit its answer."""
     if not terminal():
@@ -1034,33 +1066,16 @@ def cmd_factory_seal(args):
     finally:
         factory_insert.remove_pages()
         held.clear()
-    deadline, quiet_since = client.clock() + DOWN_SECONDS, None
-    while True:
-        status = process.poll()  # 0 or 255 are a seal that got as far as dropping the session: wait for the quiet
-        if status == STOPPED:
-            record(name, SEALED, "fail", "the unit stopped waiting")
-            print("The unit stopped waiting. " + NOT_SEALED.format(name=name))
-            return 1
-        if status == FAILED:
-            progress.join(timeout=5)  # its own Failed line first
-            record(name, SEALED, "fail", "the last step failed")
-            print(f"{name}'s last step failed and it stays up, not sealed: read the seal's lines above. Don't ship it, "
-                  "and destroy the card that printed.")
-            return 1
-        answered = client.answering()
-        now = client.clock()
-        if answered:
-            quiet_since = None  # one lost answer isn't a unit powered down: the quiet starts over
-        else:
-            quiet_since = now if quiet_since is None else quiet_since
-            if now - quiet_since >= DOWN_QUIET:
-                break
-        if quiet_since is None and now >= deadline:
-            record(name, SEALED, "fail", "the unit is still up")
-            print(f"{name} didn't power down, so its last step failed. The card that printed is its card. Log in to "
-                  "Cockpit with the card's system account and read the journal for tm-seal.")
-            return 1
-        client.sleep(DOWN_EVERY)
+    try:
+        ended = wait_until_down(name, client, process, progress)
+    except KeyboardInterrupt:  # after the answer: the unit seals by itself, so say what is known
+        record(name, SEALED, "fail", "interrupted while powering down")
+        print(f"Stopped waiting for {name} to power down. It was told to finish: if its power light turns red, it is "
+              "sealed and the card that printed is its card. Its record stays open, and it stays in the factory "
+              "inventory.")
+        return 1
+    if ended is not None:
+        return ended
     if process.poll() is None:
         process.kill()  # the connection ends with the unit; don't wait for SSH to notice
     progress.join(timeout=5)
