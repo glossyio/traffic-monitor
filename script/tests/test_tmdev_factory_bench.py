@@ -149,3 +149,231 @@ def test_status_lists_each_unit_with_its_items(capsys):
     assert tmdev.main(["factory", "status", "tm-9k3p"]) == 0
     assert "no record" in capsys.readouterr().out
     assert tmdev.main(["factory", "status", "tm-zzz2"]) == 2
+
+
+# --- Shared stand-ins for the commands -------------------------------------------------------------
+
+import os
+import subprocess
+
+GIT = ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false",
+       "-c", "tag.gpgsign=false"]
+FAKE_TMSETUP = """#!/bin/bash
+printf '%s\\n' "$@" > "$FAKE_ARGS"
+echo "ok: [tm-4f2a.local] => msg: This device isn't claimed yet. Open http://tm-4f2a.local/ (or its IP address)\
+ and enter the setup code ABCD-EFGH to create the administrator account."
+exit "${FAKE_EXIT:-0}"
+"""
+
+
+def make_checkout(root, version="0.8.0", tag=True):
+    root.mkdir(parents=True)
+    (root / "script" / "ansible" / "roles" / "tmsetup" / "vars").mkdir(parents=True)
+    (root / "script" / "tmsetup.sh").write_text(FAKE_TMSETUP)
+    (root / "script" / "ansible" / "roles" / "tmsetup" / "vars" / "main.yml").write_text(
+        f"---\ntmsetup_tm_version: '{version}'  # the version\n")
+    subprocess.run([*GIT, "init", "-q", str(root)], check=True)
+    subprocess.run([*GIT, "-C", str(root), "add", "."], check=True)
+    subprocess.run([*GIT, "-C", str(root), "commit", "-q", "-m", "release"], check=True)
+    if tag:
+        subprocess.run([*GIT, "-C", str(root), "tag", f"v{version}"], check=True)
+    return root, subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True,
+                                check=True).stdout.strip()
+
+
+def add_units(*names, **overrides):
+    """List made-up units in the test's factory inventory; overrides is {name: {path: value}} (path 'tm_factory.x')."""
+    path = factory.inventory_path()
+    with factory.locked(path):
+        inventory = factory.load(path)
+        for name in names:
+            entry = factory.unit_entry(address=f"{name}.local", login="tmdev", key_file="/keys/tm_dev",
+                                       system_user="owner", country="US", ai="hailo8l", air_quality=False,
+                                       carded="2026-12-10T18:04:05Z")
+            for key, value in overrides.get(name, {}).items():
+                *parents, last = key.split(".")
+                target = entry
+                for parent in parents:
+                    target = target[parent]
+                target[last] = value
+            factory.add_unit(inventory, name, entry)
+        factory.save(path, inventory)
+
+
+class FakeUnit:
+    """A Unit stand-in. Class attributes configure each unit by name; instances record what was asked."""
+    reachable = {}      # name -> bool (default True)
+    commits = {}        # name -> the manifest's commit
+    answers_after = {}  # name -> whether wait_until_answering succeeds (default True)
+    calls = []
+
+    def __init__(self, name, hostvars, **kwargs):
+        self.name, self.hostvars = name, hostvars
+        self.address = hostvars.get("ansible_host", name)
+
+    def ssh(self, command, **kwargs):
+        FakeUnit.calls.append((self.name, "ssh", command))
+        if not FakeUnit.reachable.get(self.name, True):
+            raise DevPiError(f"ssh to {self.name} failed (exit 255)")
+        return subprocess.CompletedProcess([], 0, "", "")
+
+    def wait_until_answering(self, limit=600):
+        FakeUnit.calls.append((self.name, "wait"))
+        return FakeUnit.answers_after.get(self.name, True)
+
+    def manifest(self):
+        return {"tm_version": "0.8.0", "commit": FakeUnit.commits.get(self.name), "modified": False,
+                "channel": "stable", "device_id": "tm-0123456789abcdef"}
+
+
+@pytest.fixture
+def fake_units(monkeypatch):
+    for attribute in ("reachable", "commits", "answers_after"):
+        monkeypatch.setattr(FakeUnit, attribute, {})
+    monkeypatch.setattr(FakeUnit, "calls", [])
+    monkeypatch.setattr(tmdev.factory_unit, "Unit", FakeUnit)
+    return FakeUnit
+
+
+@pytest.fixture
+def installer(tmp_path, monkeypatch, fake_units):
+    """A clean release checkout at v0.8.0 whose tmsetup.sh records its arguments; both units name its commit."""
+    root, commit = make_checkout(tmp_path / "checkout")
+    monkeypatch.setenv("FAKE_ARGS", str(tmp_path / "args"))
+    monkeypatch.delenv("FAKE_EXIT", raising=False)
+    add_units("tm-4f2a", "tm-9k3p")
+    fake_units.commits.update({"tm-4f2a": commit, "tm-9k3p": commit})
+    return root, commit
+
+
+def installer_args(tmp_path):
+    path = tmp_path / "args"
+    return path.read_text().splitlines() if path.exists() else None
+
+
+# --- Task 5: factory install -----------------------------------------------------------------------
+
+def test_install_runs_the_installer_once_for_all_units(installer, tmp_path):
+    root, commit = installer
+    assert tmdev.main(["factory", "install", "tm-4f2a,tm-9k3p", "--src", str(root)]) == 0
+    args = installer_args(tmp_path)
+    assert args[args.index("-H") + 1] == "tm-4f2a.local,tm-9k3p.local"
+    assert args[args.index("-l") + 1] == "tmdev"
+    assert "-private-key=/keys/tm_dev" in args and args[args.index("-w") + 1] == "US"
+    assert "e tmsetup_installing_user=owner" in args and "e tmsetup_allow_other_version=true" not in args
+    assert "-y" in args and args[args.index("-L") + 1] == "/dev/null"
+    for name in ("tm-4f2a", "tm-9k3p"):
+        items = tmdev.recorded(name)
+        assert items[tmdev.INSTALLED]["status"] == "pass"
+        assert items[tmdev.INSTALLED]["note"] == f"0.8.0 ({commit[:7]}), stable"
+        assert items[tmdev.CARD] == {**items[tmdev.CARD], "status": "pass", "note": "2026-12-10T18:04:05Z"}
+    deploys = [row for row in devlog.read_index() if row["kind"] == "deploy"]
+    assert sorted(row["host"] for row in deploys) == ["tm-4f2a", "tm-9k3p"] and all(row["ok"] for row in deploys)
+
+
+@pytest.mark.parametrize("key, value, words", [
+    ("tm_factory.wifi_country", "GB", "their Wi-Fi country differs"),
+    ("tm_factory.system_user", "someone", "their system account differs"),
+    ("ansible_ssh_private_key_file", "/keys/other", "their SSH key differs"),
+    ("ansible_user", "other", "their bench login differs"),
+])
+def test_units_that_differ_cant_share_a_run(installer, tmp_path, capsys, key, value, words):
+    root, _ = installer
+    add_units("tm-9k3p", **{"tm-9k3p": {key: value}})
+    assert tmdev.main(["factory", "install", "tm-4f2a,tm-9k3p", "--src", str(root)]) == 2
+    assert f"tm-4f2a and tm-9k3p can't share a run: {words}. Install them in separate runs." in capsys.readouterr().err
+    assert installer_args(tmp_path) is None and FakeUnit.calls == []
+
+
+@pytest.mark.parametrize("fault, words", [("dirty", "has changes"), ("dev", "not a release"),
+                                          ("untagged", "release tag")])
+def test_a_checkout_that_isnt_a_clean_release_is_refused(tmp_path, monkeypatch, capsys, fake_units, fault, words):
+    root, _ = make_checkout(tmp_path / "checkout", version="0.8.1-dev" if fault == "dev" else "0.8.0",
+                            tag=fault != "untagged")
+    if fault == "dirty":
+        (root / "new-file").write_text("x")
+    monkeypatch.setenv("FAKE_ARGS", str(tmp_path / "args"))
+    add_units("tm-4f2a")
+    assert tmdev.main(["factory", "install", "tm-4f2a", "--src", str(root)]) == 2
+    err = capsys.readouterr().err
+    assert words in err and "Check out a release tag, or add --rehearsal for a unit that won't ship." in err
+    assert installer_args(tmp_path) is None and FakeUnit.calls == []
+
+
+def test_a_rehearsal_installs_from_any_checkout_and_says_so(tmp_path, monkeypatch, fake_units):
+    root, commit = make_checkout(tmp_path / "checkout", version="0.8.1-dev", tag=False)
+    (root / "new-file").write_text("x")
+    monkeypatch.setenv("FAKE_ARGS", str(tmp_path / "args"))
+    add_units("tm-4f2a")
+    fake_units.commits["tm-4f2a"] = commit
+    assert tmdev.main(["factory", "install", "tm-4f2a", "--src", str(root), "--rehearsal"]) == 0
+    assert "e tmsetup_allow_other_version=true" in installer_args(tmp_path)
+    assert tmdev.recorded("tm-4f2a")[tmdev.INSTALLED]["note"].endswith(", rehearsal")
+    [row] = [row for row in devlog.read_index() if row["kind"] == "deploy"]
+    assert devlog.Run.load(devlog.log_dir() / row["run"]).meta["rehearsal"] is True
+
+
+def test_a_unit_that_doesnt_answer_stops_the_run_before_the_installer(installer, tmp_path, capsys):
+    root, _ = installer
+    FakeUnit.reachable["tm-9k3p"] = False
+    assert tmdev.main(["factory", "install", "tm-4f2a,tm-9k3p", "--src", str(root)]) == 2
+    assert "tm-9k3p doesn't answer over SSH" in capsys.readouterr().err
+    assert installer_args(tmp_path) is None and tmdev.recorded("tm-4f2a") == {}
+
+
+def test_a_failed_installer_is_a_failed_install_for_every_unit(installer, monkeypatch):
+    root, _ = installer
+    monkeypatch.setenv("FAKE_EXIT", "4")
+    assert tmdev.main(["factory", "install", "tm-4f2a,tm-9k3p", "--src", str(root)]) == 1
+    for name in ("tm-4f2a", "tm-9k3p"):
+        assert tmdev.recorded(name)[tmdev.INSTALLED] == {**tmdev.recorded(name)[tmdev.INSTALLED], "status": "fail",
+                                                         "note": "the installer exited 4"}
+    assert not any(row["ok"] for row in devlog.read_index() if row["kind"] == "deploy")
+
+
+def test_a_unit_that_names_another_commit_is_not_installed(installer):
+    root, _ = installer
+    FakeUnit.commits["tm-9k3p"] = "b" * 40
+    assert tmdev.main(["factory", "install", "tm-4f2a,tm-9k3p", "--src", str(root)]) == 1
+    assert tmdev.recorded("tm-4f2a")[tmdev.INSTALLED]["status"] == "pass"
+    assert tmdev.recorded("tm-9k3p")[tmdev.INSTALLED]["note"] == "the unit doesn't name this commit"
+
+
+def test_a_unit_that_doesnt_come_back_is_not_installed(installer):
+    root, _ = installer
+    FakeUnit.answers_after["tm-9k3p"] = False
+    assert tmdev.main(["factory", "install", "tm-4f2a,tm-9k3p", "--src", str(root)]) == 1
+    assert tmdev.recorded("tm-9k3p")[tmdev.INSTALLED]["status"] == "fail"
+
+
+def test_an_install_marks_the_tests_as_not_run(installer):
+    root, _ = installer
+    for item in (tmdev.TESTS, tmdev.LIVE_PASS):
+        tmdev.record("tm-4f2a", item, "pass")
+    assert tmdev.main(["factory", "install", "tm-4f2a", "--src", str(root)]) == 0
+    items = tmdev.recorded("tm-4f2a")
+    for item in (tmdev.TESTS, tmdev.LIVE_PASS):
+        assert (items[item]["status"], items[item]["note"]) == ("skip", "installed again since")
+    assert tmdev.AIR_QUALITY not in items and tmdev.CARD not in items  # the record wasn't new, so no card line
+
+
+def test_a_second_install_at_once_is_refused(installer, tmp_path, capsys):
+    root, _ = installer
+    with devlog.remote_install_lock():
+        assert tmdev.main(["factory", "install", "tm-4f2a", "--src", str(root)]) == 2
+    assert "another remote install" in capsys.readouterr().err and installer_args(tmp_path) is None
+
+
+def test_the_installers_setup_code_is_not_in_the_saved_log(installer, capsys):
+    root, _ = installer
+    assert tmdev.main(["factory", "install", "tm-4f2a", "--src", str(root)]) == 0
+    [row] = [row for row in devlog.read_index() if row["kind"] == "deploy"]
+    saved = (devlog.log_dir() / row["run"] / "tmsetup.log").read_text()
+    assert "ABCD-EFGH" not in saved and "<redacted>" in saved
+    assert "ABCD-EFGH" not in capsys.readouterr().out
+
+
+def test_an_unknown_unit_is_refused_before_anything(installer, tmp_path, capsys):
+    root, _ = installer
+    assert tmdev.main(["factory", "install", "tm-zzz2", "--src", str(root)]) == 2
+    assert "has: tm-4f2a, tm-9k3p" in capsys.readouterr().err and installer_args(tmp_path) is None

@@ -26,6 +26,7 @@ from pathlib import Path
 
 import devlog
 import factory
+import factory_unit
 from devlog import DevPiError
 
 SSH_OPTIONS = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10"]
@@ -482,6 +483,154 @@ def cmd_factory_card(args):
     return 0
 
 
+VERSION_LINE = re.compile(r"""^tmsetup_tm_version:[ \t]*['"]?([^'"\s#]+)""", re.MULTILINE)
+REHEARSAL_HINT = ". Check out a release tag, or add --rehearsal for a unit that won't ship."
+# What one install run takes once for all its units: (its words, where a unit's entry holds it).
+SHARED = (("bench login", ("ansible_user",)), ("SSH key", ("ansible_ssh_private_key_file",)),
+          ("system account", ("tm_factory", "system_user")), ("Wi-Fi country", ("tm_factory", "wifi_country")))
+INSTALLED_AGAIN = "installed again since"
+
+
+def refuse(sentences):
+    """Print each refusal and give the refusal status."""
+    for sentence in sentences:
+        log(f"ERROR: {sentence}")
+    return 2
+
+
+def factory_units(names):
+    """{name: entry} for the units named, in order, from the factory inventory."""
+    inventory = factory.load(factory.inventory_path())
+    return {name: factory.unit(inventory, name) for name in names}
+
+
+def checkout_version(src):
+    text = (src / "script" / "ansible" / "roles" / "tmsetup" / "vars" / "main.yml").read_text()
+    match = VERSION_LINE.search(text)
+    if match is None:
+        raise DevPiError(f"{src} has no tmsetup_tm_version in the role's vars/main.yml")
+    return match.group(1)
+
+
+def git_out(src, *args):
+    result = subprocess.run(["git", "-C", str(src), *args], capture_output=True, text=True)
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
+def release_refusals(src, version):
+    """Why the checkout isn't a clean release, in fixed words; [] when it is."""
+    sentences = []
+    if git_out(src, "status", "--porcelain"):
+        sentences.append("this checkout has changes" + REHEARSAL_HINT)
+    if version.endswith("-dev"):
+        sentences.append(f"this checkout is {version}, not a release" + REHEARSAL_HINT)
+    if git_out(src, "describe", "--exact-match", "--tags", "--match", "v*", "HEAD") != f"v{version}":
+        sentences.append(f"this checkout isn't at the release tag v{version}" + REHEARSAL_HINT)
+    return sentences
+
+
+def shared_refusals(units):
+    """The units of one run must agree on what the installer takes once."""
+    def value(entry, keys):
+        for key in keys:
+            entry = entry.get(key) if isinstance(entry, dict) else None
+        return entry
+
+    names = list(units)
+    sentences = []
+    for other in names[1:]:
+        for words, keys in SHARED:
+            if value(units[names[0]], keys) != value(units[other], keys):
+                sentences.append(f"{names[0]} and {other} can't share a run: their {words} differs. Install them in"
+                                 " separate runs.")
+    return sentences
+
+
+def mark_tests_not_run(name):
+    """Tests recorded before an install no longer speak for what is installed."""
+    items = recorded(name)
+    for item in (TESTS, LIVE_PASS, AIR_QUALITY):
+        if item in items:
+            record(name, item, "skip", INSTALLED_AGAIN)
+
+
+def cmd_factory_install(args):
+    """Install a release on one or more units over the bench login, in one tmsetup.sh -H run."""
+    names = [name for name in args.units.split(",") if name]
+    units = factory_units(names)
+    src = source_tree(args.src) if args.src else devlog.REPO_ROOT
+    version = checkout_version(src)
+    sentences = shared_refusals(units)
+    if not args.rehearsal:
+        sentences += release_refusals(src, version)
+    if sentences:
+        return refuse(sentences)
+    commit = git_out(src, "rev-parse", "HEAD") or ""
+    first = units[names[0]]
+    with devlog.remote_install_lock():
+        clients = {name: factory_unit.Unit(name, entry) for name, entry in units.items()}
+        silent = []
+        for name, client in clients.items():
+            try:
+                client.ssh("true")  # takes the unit's host key the first time
+            except DevPiError as exc:
+                silent.append(f"{name} doesn't answer over SSH ({exc}). Nothing was installed.")
+        if silent:
+            return refuse(silent)
+        argv = ["bash", str(src / "script" / "tmsetup.sh"), "-y", "-L", "/dev/null",
+                "-H", ",".join(client.address for client in clients.values()), "-l", first["ansible_user"],
+                "-a", f"-private-key={Path(first['ansible_ssh_private_key_file']).expanduser()}",
+                "-w", first["tm_factory"]["wifi_country"],
+                "-a", f"e tmsetup_installing_user={first['tm_factory']['system_user']}"]
+        if args.rehearsal:
+            argv += ALLOW_OTHER_VERSION
+        new = {name: not recorded(name) for name in names}
+        for name in names:
+            unit_record(name, src=src)
+        runs = {name: devlog.Run.start("deploy", name, code=devlog.code_state(src), mode="factory",
+                                       rehearsal=bool(args.rehearsal), tmsetup_args=argv[2:],
+                                       previous_deploy=devlog.last_deploy(name)) for name in names}
+        log(f"installing {devlog.code_label(runs[names[0]].meta['code'])} on {', '.join(names)}; "
+            f"log: {runs[names[0]].dir}")
+        try:
+            code = stream(argv, runs[names[0]].dir / "tmsetup.log")
+        except BaseException as exc:
+            for run in runs.values():
+                run.finish(f"error ({type(exc).__name__})", False)
+            for name in names:
+                mark_tests_not_run(name)
+            raise
+    every = True
+    for name, client in clients.items():
+        if code:
+            result, why = f"fail (exit {code})", f"the installer exited {code}"
+        elif not client.wait_until_answering():
+            result, why = "fail (no answer)", "the unit doesn't answer after the install"
+        else:
+            try:
+                manifest = client.manifest()
+            except DevPiError:
+                manifest = {}
+            if manifest.get("commit") == commit:
+                result, why = "pass", None
+            else:
+                result, why = "fail (another commit)", "the unit doesn't name this commit"
+        runs[name].finish(result, why is None)
+        if new[name]:
+            record(name, CARD, "pass", units[name].get("tm_factory", {}).get("carded") or "")
+        mark_tests_not_run(name)
+        if why is None:
+            note = f"{manifest.get('tm_version')} ({commit[:7]}), {manifest.get('channel')}"
+            note += ", rehearsal" if args.rehearsal else ""
+            record(name, INSTALLED, "pass", note)
+            print(f"{name}: installed {note}.")
+        else:
+            every = False
+            record(name, INSTALLED, "fail", why)
+            print(f"{name}: not installed: {why}.")
+    return 0 if every else 1
+
+
 def cmd_factory_status(args):
     """With no unit, one line per unit in the factory inventory; with one, its record's checklist."""
     path = factory.inventory_path()
@@ -684,7 +833,7 @@ def cmd_log(args):
     return 0
 
 
-FACTORY_ACTIONS = {"card": cmd_factory_card, "status": cmd_factory_status}
+FACTORY_ACTIONS = {"card": cmd_factory_card, "install": cmd_factory_install, "status": cmd_factory_status}
 
 
 def main(argv=None):
@@ -718,6 +867,13 @@ def main(argv=None):
                               help=f"SSH key: a name in ~/.ssh, or a path; its .pub file is used "
                                    f"(default: {DEFAULT_KEY})")
     factory_card.add_argument("--address", help="how the bench reaches the unit (default: <name>.local)")
+    factory_install = factory_actions.add_parser(
+        "install", help="install a release on one or more units over the bench login, in one run")
+    factory_install.add_argument("units", metavar="UNIT[,UNIT...]", help="units from the factory inventory")
+    factory_install.add_argument("--src", metavar="DIR", help="the checkout to install from (default: this one)")
+    factory_install.add_argument("--rehearsal", action="store_true",
+                                 help="install from a checkout with changes or that isn't a release, for a unit that "
+                                      "won't ship")
     factory_status = factory_actions.add_parser(
         "status", help="list the units in the factory inventory with what their records hold, or show one record")
     factory_status.add_argument("unit", nargs="?", help="show this unit's record")
