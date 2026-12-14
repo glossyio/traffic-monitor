@@ -1007,7 +1007,8 @@ def cmd_factory_seal(args):
         print(f"Not sealed: that isn't {name}'s name. Nothing changed.")
         return 2
     run = unit_record(name)
-    process = start_seal([*client.ssh_argv(), f"sudo tm-control seal --name {name} --bench-login {entry['ansible_user']}"])
+    process = start_seal([*client.ssh_argv(), f"sudo tm-control seal --name {shlex.quote(name)} --bench-login "
+                                              f"{shlex.quote(str(entry['ansible_user']))}"])
     last_words = threading.Event()
     progress = threading.Thread(target=show_progress, args=(process.stderr, run.dir / "seal.log", last_words),
                                 daemon=True)

@@ -993,6 +993,15 @@ def test_a_wrong_name_typed_starts_nothing(sealer, capsys):
                                "on: "]
 
 
+def test_the_seals_command_quotes_what_the_inventory_gives(sealer):
+    path = factory.inventory_path()
+    inventory = factory.load(path)
+    factory.units(inventory)["tm-4f2a"]["ansible_user"] = "tmdev; touch x"  # a hand edit
+    factory.save(path, inventory)
+    tmdev.main(["factory", "seal", "tm-4f2a"])
+    assert sealer["process"].argv[-1] == "sudo tm-control seal --name tm-4f2a --bench-login 'tmdev; touch x'"
+
+
 def test_seal_never_adds_used_unit(sealer):
     tmdev.main(["factory", "seal", "tm-4f2a"])
     assert "--used-unit" not in " ".join(sealer["process"].argv)
