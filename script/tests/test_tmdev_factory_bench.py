@@ -693,3 +693,393 @@ def test_a_hang_up_or_a_terminate_during_the_pass_is_an_interrupt():
                 os.kill(os.getpid(), number)
                 time.sleep(1)  # the handler runs before this returns
         assert signal.getsignal(number) == before
+
+
+# --- Task 9: factory seal --------------------------------------------------------------------------
+
+import io
+
+CARD = {"hostname": "tm-4f2a", "local_url": "http://tm-4f2a.local/",
+        "hotspot": {"name": "TM-4F2A", "password": "HOTSPOT-MARKER", "url": "http://10.42.0.1/"}, "claimed": False,
+        "setup_code": "CODE-MARKER", "system_user": "owner", "system_password": "SYSTEM-MARKER",
+        "device_id": "tm-0123456789abcdef", "tm_version": "0.8.0", "token_set": True}
+MARKERS = ("HOTSPOT-MARKER", "CODE-MARKER", "SYSTEM-MARKER")
+COMMIT = "abc1234" + "0" * 33
+
+
+class Stdin(io.StringIO):
+    def close(self):
+        self.closed_text = self.getvalue()
+        self.was_closed = True
+
+
+class SealProcess:
+    """The SSH process running the seal: scripted progress, one card line (or none), and an exit status. ends_at
+    says when it ends on its own: 'card' (before the answer, like a timeout), else after the answer."""
+
+    def __init__(self, argv, card=None, status=0, progress=("seal: Checking the unit.\n",), ends_before_answer=False):
+        self.argv = argv
+        self.stdin = Stdin()
+        self.stdin.was_closed = False
+        self.stdout = io.StringIO(card if card is not None else "")
+        self.stderr = io.StringIO("".join(progress))
+        self.status, self.ends_before_answer = status, ends_before_answer
+        self.no_card = card is None
+        self.killed = False
+
+    def poll(self):
+        if self.no_card or self.ends_before_answer or self.stdin.was_closed or self.stdin.getvalue():
+            return self.status
+        return None
+
+    def wait(self, timeout=None):
+        return self.status
+
+    def kill(self):
+        self.killed = True
+
+    terminate = kill
+
+
+class SealUnit:
+    manifest_value = {"tm_version": "0.8.0", "commit": COMMIT, "modified": False, "channel": "stable",
+                      "device_id": "tm-0123456789abcdef"}
+    token = True
+    answers = [False]  # answering() after "printed"; the last value repeats
+
+    def __init__(self, name, hostvars, **kwargs):
+        self.name, self.hostvars = name, hostvars
+        self.address = hostvars.get("ansible_host", name)
+        self.now_value = 0.0
+        self.answers = list(SealUnit.answers)
+
+    def clock(self):
+        return self.now_value
+
+    def sleep(self, seconds):
+        self.now_value += seconds
+
+    def ssh_argv(self):
+        return ["ssh", "-i", "/keys/tm_dev", f"tmdev@{self.address}"]
+
+    def manifest(self):
+        return dict(SealUnit.manifest_value)
+
+    def session(self, username, password):
+        return "tm_session=abc"
+
+    def token_set(self, cookie):
+        return SealUnit.token
+
+    def answering(self):
+        return self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
+
+
+@pytest.fixture
+def sealer(monkeypatch, tmp_path):
+    """A unit installed, claimed, tested, with a token; a terminal; answers typed in turn; a seal that hands over the
+    card; pages written in a memory-backed folder (the check replaced) and opened by nothing."""
+    monkeypatch.setattr(SealUnit, "manifest_value", dict(SealUnit.manifest_value))
+    monkeypatch.setattr(SealUnit, "token", True)
+    monkeypatch.setattr(SealUnit, "answers", [False])
+    monkeypatch.setattr(tmdev.factory_unit, "Unit", SealUnit)
+    add_units("tm-4f2a", "tm-9k3p")
+    inventory = factory.load(factory.inventory_path())
+    factory.set_login(inventory, "tm-4f2a", "bench", "PASSWORD-MARKER")
+    factory.save(factory.inventory_path(), inventory)
+    for item, note in ((tmdev.INSTALLED, "0.8.0 (abc1234), stable"), (tmdev.CLAIMED, ""), (tmdev.TOKEN_SET, ""),
+                       (tmdev.TESTS, "182 passed"), (tmdev.LIVE_PASS, "event after 12 s")):
+        tmdev.record("tm-4f2a", item, "pass", note)
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path / "run"))
+    (tmp_path / "run").mkdir(mode=0o700)
+    monkeypatch.delenv("TM_FACTORY_INSERT", raising=False)
+    monkeypatch.setattr(tmdev.factory_insert, "filesystem_type", lambda path: "tmpfs")
+    monkeypatch.setattr(tmdev.factory_insert, "opener", lambda: ["true"])
+    state = {"answers": ["tm-4f2a", "yes"], "asked": [], "process": None, "opened": [], "forgot": [],
+             "card": json.dumps(CARD) + "\n", "status": 0, "ends_before_answer": False,
+             "progress": ("seal: Checking the unit.\n", "seal: Removing and resetting.\n")}
+
+    def fake_ask(prompt):
+        state["asked"].append(prompt)
+        answer = state["answers"].pop(0)
+        if isinstance(answer, BaseException):
+            raise answer
+        return answer
+
+    def fake_start(argv):
+        state["process"] = SealProcess(argv, card=state["card"], status=state["status"], progress=state["progress"],
+                                       ends_before_answer=state["ends_before_answer"])
+        return state["process"]
+
+    def fake_open(path, popen=None):
+        state["opened"].append(path)
+        state["page"] = path.read_text()
+        state["page_mode"] = path.stat().st_mode & 0o777
+
+    monkeypatch.setattr(tmdev, "terminal", lambda: True)
+    monkeypatch.setattr(tmdev, "ask", fake_ask)
+    monkeypatch.setattr(tmdev, "start_seal", fake_start)
+    monkeypatch.setattr(tmdev.factory_insert, "open_page", fake_open)
+    monkeypatch.setattr(tmdev, "forget_host_key", lambda address: state["forgot"].append(address))
+    state["pages"] = tmp_path / "run" / "tm-factory"
+    return state
+
+
+def pages_left(sealer):
+    return list(sealer["pages"].iterdir()) if sealer["pages"].exists() else []
+
+
+def everything_written(name="tm-4f2a"):
+    """Every file of every unit run, and the factory inventory."""
+    text = ""
+    for run in (devlog.log_dir() / "runs").glob(f"*-unit-{name}*"):
+        text += "".join(path.read_text() for path in run.iterdir() if path.is_file())
+    return text
+
+
+def test_a_tested_unit_with_a_token_is_sealed(sealer, capsys):
+    assert tmdev.main(["factory", "seal", "tm-4f2a"]) == 0
+    process = sealer["process"]
+    assert process.argv == ["ssh", "-i", "/keys/tm_dev", "tmdev@tm-4f2a.local",
+                            "sudo tm-control seal --name tm-4f2a --bench-login tmdev"]
+    assert process.stdin.closed_text == "printed\n"
+    [row] = [row for row in devlog.read_index() if row["kind"] == "unit"]
+    assert row["result"] == "pass (sealed)" and row["ok"]
+    inventory = factory.load(factory.inventory_path())
+    assert "tm-4f2a" not in factory.units(inventory) and "4f2a" in factory.issued(inventory)
+    assert sealer["forgot"] == ["tm-4f2a.local"] and pages_left(sealer) == []
+    assert "tm-4f2a is sealed and powered down. Put the card in its box." in capsys.readouterr().out
+    assert sealer["page_mode"] == 0o600 and all(marker in sealer["page"] for marker in MARKERS)
+
+
+def test_the_progress_is_shown_and_saved(sealer, capsys):
+    sealer["progress"] = ("seal: Checking the unit.\n", "seal: token: abc123\n")
+    assert tmdev.main(["factory", "seal", "tm-4f2a"]) == 0
+    out = capsys.readouterr().out
+    assert "seal: Checking the unit." in out and "abc123" not in out
+    saved = [path for run in (devlog.log_dir() / "runs").glob("*-unit-tm-4f2a*") for path in run.glob("seal.log")]
+    assert saved and "seal: Checking the unit." in saved[0].read_text() and "abc123" not in saved[0].read_text()
+
+
+@pytest.mark.parametrize("missing, option", [("tests", "--untested"), ("live pass", "--untested"),
+                                             ("token", "--no-token"), ("release", "--rehearsal")])
+def test_each_refusal_is_lifted_only_by_its_own_option(sealer, capsys, missing, option):
+    if missing == "tests":
+        tmdev.record("tm-4f2a", tmdev.TESTS, "fail")
+    elif missing == "live pass":
+        tmdev.record("tm-4f2a", tmdev.LIVE_PASS, "skip", "installed again since")
+    elif missing == "token":
+        SealUnit.token = False
+        sealer["card"] = json.dumps({**CARD, "token_set": False}) + "\n"
+    else:
+        SealUnit.manifest_value["tm_version"] = "0.8.1-dev"
+    others = [o for o in ("--untested", "--no-token", "--rehearsal") if o != option]
+    assert tmdev.main(["factory", "seal", "tm-4f2a", *others]) == 2
+    assert sealer["process"] is None and sealer["asked"] == []
+    capsys.readouterr()
+    assert tmdev.main(["factory", "seal", "tm-4f2a", option]) == 0
+
+
+def test_a_changed_tree_is_a_release_refusal(sealer, capsys):
+    SealUnit.manifest_value["modified"] = True
+    assert tmdev.main(["factory", "seal", "tm-4f2a"]) == 2
+    assert ("tm-4f2a runs a version that isn't a release. Add --rehearsal for a unit that won't ship."
+            in capsys.readouterr().err)
+
+
+def test_the_refusals_come_together_in_their_words(sealer, capsys):
+    tmdev.record("tm-4f2a", tmdev.TESTS, "fail")
+    SealUnit.token = False
+    assert tmdev.main(["factory", "seal", "tm-4f2a"]) == 2
+    err = capsys.readouterr().err
+    assert ("tm-4f2a hasn't passed its device tests and live pass on what is installed. Run factory test, or add "
+            "--untested.") in err
+    assert "tm-4f2a has no access token. Run factory token, or add --no-token." in err
+
+
+def test_a_unit_not_installed_or_claimed_by_this_flow_is_refused(sealer, capsys):
+    tmdev.record("tm-4f2a", tmdev.CLAIMED, "fail")
+    assert tmdev.main(["factory", "seal", "tm-4f2a", "--untested", "--no-token", "--rehearsal"]) == 2
+    assert sealer["process"] is None
+
+
+def test_a_unit_whose_commit_isnt_the_records_is_refused(sealer, capsys):
+    SealUnit.manifest_value["commit"] = "def5678" + "0" * 33
+    assert tmdev.main(["factory", "seal", "tm-4f2a", "--untested"]) == 2
+    assert ("tm-4f2a was installed again since its record. Run factory install and factory test for it."
+            in capsys.readouterr().err)
+    assert sealer["process"] is None
+
+
+def test_the_page_is_checked_before_the_seal_starts(sealer, monkeypatch, tmp_path, capsys):
+    template = tmp_path / "insert.html"
+    template.write_text(tmdev.factory_insert.DEFAULT_TEMPLATE.read_text().replace("$setup_code", "setup code"))
+    monkeypatch.setenv("TM_FACTORY_INSERT", str(template))
+    assert tmdev.main(["factory", "seal", "tm-4f2a"]) == 2
+    assert "doesn't show $setup_code" in capsys.readouterr().err and sealer["process"] is None
+    monkeypatch.delenv("TM_FACTORY_INSERT")
+    monkeypatch.setattr(tmdev.factory_insert, "filesystem_type", lambda path: "ext4")
+    assert tmdev.main(["factory", "seal", "tm-4f2a"]) == 2 and sealer["process"] is None
+
+
+def test_a_wrong_name_typed_starts_nothing(sealer, capsys):
+    sealer["answers"] = ["tm-9k3p"]
+    assert tmdev.main(["factory", "seal", "tm-4f2a"]) == 2
+    assert sealer["process"] is None
+    assert sealer["asked"] == ["Sealing removes everything on tm-4f2a and can't be undone. Type the unit's name to go "
+                               "on: "]
+
+
+def test_seal_never_adds_used_unit(sealer):
+    tmdev.main(["factory", "seal", "tm-4f2a"])
+    assert "--used-unit" not in " ".join(sealer["process"].argv)
+
+
+def test_no_is_answered_and_the_unit_stays_on_the_bench(sealer, capsys):
+    sealer["answers"] = ["tm-4f2a", "no"]
+    assert tmdev.main(["factory", "seal", "tm-4f2a"]) == 1
+    assert sealer["process"].stdin.closed_text == "no\n"
+    row = tmdev.recorded("tm-4f2a")[tmdev.SEALED]
+    assert (row["status"], row["note"]) == ("fail", "stopped at the answer")
+    assert "tm-4f2a" in factory.units(factory.load(factory.inventory_path())) and pages_left(sealer) == []
+    assert ("tm-4f2a is not sealed. Its bench login still works. Destroy the page if any of it printed: the next run "
+            "makes a new card.") in capsys.readouterr().out
+
+
+def test_an_answer_after_the_unit_stopped_waiting_finishes_nothing(sealer, capsys):
+    sealer["ends_before_answer"], sealer["status"] = True, 3
+    assert tmdev.main(["factory", "seal", "tm-4f2a"]) == 1
+    assert sealer["process"].stdin.getvalue() == ""
+    row = tmdev.recorded("tm-4f2a")[tmdev.SEALED]
+    assert (row["status"], row["note"]) == ("fail", "the unit stopped waiting")
+    assert "The unit stopped waiting. tm-4f2a is not sealed." in capsys.readouterr().out
+    assert pages_left(sealer) == [] and "tm-4f2a" in factory.units(factory.load(factory.inventory_path()))
+
+
+@pytest.mark.parametrize("status, words", [
+    (1, "The unit refused, and nothing on it changed."),
+    (4, "The seal failed after it began removing. The bench login still works: read the lines above, and run factory"
+        " seal again."),
+    (255, "The connection dropped. The seal goes on by itself and stops at its answer: wait a few minutes, then run"
+          " factory seal again."),
+    (2, "The seal ended with status 2."),
+])
+def test_a_seal_that_ends_with_no_card_says_why(sealer, capsys, status, words):
+    sealer["card"], sealer["status"] = None, status
+    assert tmdev.main(["factory", "seal", "tm-4f2a"]) == 1
+    assert words in capsys.readouterr().out
+    row = tmdev.recorded("tm-4f2a")[tmdev.SEALED]
+    assert (row["status"], row["note"]) == ("fail", words)
+    assert sealer["opened"] == []
+
+
+def test_a_refusal_from_the_unit_says_nothing_changed(sealer, capsys):
+    sealer["card"], sealer["status"] = None, 1
+    assert tmdev.main(["factory", "seal", "tm-4f2a"]) == 1
+    assert "The unit refused, and nothing on it changed." in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("card", [dict(CARD, hostname="tm-9k3p"), dict(CARD, token_set=False), "not json"])
+def test_a_card_for_another_unit_is_answered_no(sealer, capsys, card):
+    sealer["card"] = (card if isinstance(card, str) else json.dumps(card)) + "\n"
+    assert tmdev.main(["factory", "seal", "tm-4f2a"]) == 1
+    assert sealer["process"].stdin.closed_text == "no\n" and sealer["opened"] == []
+    out = capsys.readouterr().out
+    assert "The unit's card isn't what this command expects. Nothing was printed." in out
+    assert not any(marker in out for marker in MARKERS)
+
+
+def test_a_unit_that_stays_up_is_not_sealed(sealer, capsys):
+    SealUnit.answers = [True]
+    assert tmdev.main(["factory", "seal", "tm-4f2a"]) == 1
+    row = tmdev.recorded("tm-4f2a")[tmdev.SEALED]
+    assert (row["status"], row["note"]) == ("fail", "the unit is still up")
+    assert "tm-4f2a" in factory.units(factory.load(factory.inventory_path()))
+    assert "tm-4f2a didn't power down, so its last step failed." in capsys.readouterr().out
+
+
+def test_the_page_is_deleted_on_every_way_out(sealer, monkeypatch):
+    def run(answers=None, **changes):
+        sealer.update(changes)
+        sealer["answers"] = answers or ["tm-4f2a", "yes"]
+        sealer["opened"].clear()
+        tmdev.main(["factory", "seal", "tm-4f2a"])
+        return pages_left(sealer)
+
+    assert run() == []
+    add_units("tm-4f2a")
+    inventory = factory.load(factory.inventory_path())
+    factory.set_login(inventory, "tm-4f2a", "bench", "PASSWORD-MARKER")
+    factory.save(factory.inventory_path(), inventory)
+    for item in (tmdev.INSTALLED, tmdev.CLAIMED, tmdev.TESTS, tmdev.LIVE_PASS):
+        tmdev.record("tm-4f2a", item, "pass", "0.8.0 (abc1234), stable" if item == tmdev.INSTALLED else "")
+    assert run(["tm-4f2a", "no"]) == []
+    assert run(ends_before_answer=True, status=255) == []
+    sealer["ends_before_answer"], sealer["status"] = False, 0
+    assert run(["tm-4f2a", KeyboardInterrupt()]) == []
+    assert sealer["process"].stdin.was_closed and sealer["process"].stdin.getvalue() == ""
+
+    def failing_open(path, popen=None):
+        raise DevPiError("the page couldn't be opened (exit 3)")
+    monkeypatch.setattr(tmdev.factory_insert, "open_page", failing_open)
+    assert run() == []
+    assert sealer["process"].stdin.closed_text == "no\n"
+
+
+def test_no_value_of_the_card_reaches_the_terminal_or_the_record(sealer, capsys, monkeypatch):
+    def run(answers, **changes):
+        sealer.update(changes)
+        sealer["answers"] = list(answers)
+        tmdev.main(["factory", "seal", "tm-4f2a"])
+
+    run(["tm-4f2a", "no"])
+    run(["tm-4f2a", KeyboardInterrupt()])
+    run(["tm-4f2a", "yes"], ends_before_answer=True, status=3)
+    run(["tm-4f2a", "yes"], ends_before_answer=False, status=0)
+    out, err = capsys.readouterr()
+    for marker in MARKERS + ("PASSWORD-MARKER",):
+        assert marker not in out + err + everything_written()
+
+
+def test_a_rehearsal_page_says_it_is_one(sealer):
+    SealUnit.manifest_value["tm_version"] = "0.8.1-dev"
+    assert tmdev.main(["factory", "seal", "tm-4f2a", "--rehearsal"]) == 0
+    assert "Rehearsal unit: not for shipping" in sealer["page"]
+
+
+def test_a_page_for_a_unit_that_ships_doesnt_say_rehearsal(sealer):
+    assert tmdev.main(["factory", "seal", "tm-4f2a"]) == 0
+    assert "Rehearsal" not in sealer["page"]
+
+
+def test_seal_without_a_terminal_is_refused(sealer, monkeypatch):
+    monkeypatch.setattr(tmdev, "terminal", lambda: False)
+    assert tmdev.main(["factory", "seal", "tm-4f2a"]) == 2 and sealer["process"] is None
+
+
+def test_a_page_left_by_an_earlier_run_is_removed_first(sealer):
+    sealer["pages"].mkdir(mode=0o700)
+    (sealer["pages"] / "insert-tm-4f2a.html").write_text("old")
+    sealer["answers"] = ["tm-9k3p"]
+    tmdev.main(["factory", "seal", "tm-4f2a"])
+    assert pages_left(sealer) == []
+
+
+def test_the_seals_own_question_is_left_out_and_its_last_words_come_before_ours(sealer, monkeypatch, capsys):
+    sealer["progress"] = ("seal: Making a new system password.\n",
+                          "seal: The card is the line on standard output. Any other answer than printed, or none in "
+                          "15 minutes, stops the seal before its last step.\n",
+                          "seal: After printed, the seal sets the system password on the card and powers down.\n",
+                          "\nseal: Is the card on paper? Type printed and press Enter: \n")
+    seen_before_question = []
+
+    def ask(prompt):
+        if prompt.startswith("The card for"):
+            seen_before_question.append(capsys.readouterr().out)
+        return sealer["answers"].pop(0)
+
+    monkeypatch.setattr(tmdev, "ask", ask)
+    assert tmdev.main(["factory", "seal", "tm-4f2a"]) == 0
+    out = seen_before_question[0] + capsys.readouterr().out
+    assert "seal: After printed" in seen_before_question[0]
+    assert "standard output" not in out and "Type printed" not in out

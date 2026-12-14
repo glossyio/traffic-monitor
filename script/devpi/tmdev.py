@@ -23,12 +23,14 @@ import shlex
 import signal
 import subprocess
 import sys
+import threading
 import time
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
 import devlog
 import factory
+import factory_insert
 import factory_unit
 from devlog import DevPiError
 
@@ -819,6 +821,235 @@ def cmd_factory_test(args):
     return 1
 
 
+SEAL_CONFIRM = "Sealing removes everything on {name} and can't be undone. Type the unit's name to go on: "
+SEAL_QUESTION = ("The card for {name} is open. Print it now, on a printer you control, and close its window.\n"
+                 "The unit waits 15 minutes. Did it print, and can you read every line? Type yes to finish the unit: ")
+SEAL_PROMPT = "seal: Is the card on paper? Type printed and press Enter: "  # the seal's own, answered by this command
+SEAL_ASK = "seal: The card is the line on standard output."  # the seal's words for a script, not for the person
+SEAL_LAST_WORDS = "seal: After printed,"  # the seal's last line before it waits; this command's question comes after
+LAST_WORDS_WAIT = 5
+SEAL_ENDED = {
+    1: "The unit refused, and nothing on it changed.",
+    4: "The seal failed after it began removing. The bench login still works: read the lines above, and run factory"
+       " seal again.",
+    255: "The connection dropped. The seal goes on by itself and stops at its answer: wait a few minutes, then run"
+         " factory seal again.",
+}
+NOT_SEALED = ("{name} is not sealed. Its bench login still works. Destroy the page if any of it printed: the next run "
+              "makes a new card.")
+BAD_CARD = "The unit's card isn't what this command expects. Nothing was printed."
+DOWN_SECONDS, DOWN_EVERY, STOP_SECONDS = 180, 5, 120
+COMMIT_NOTE = re.compile(r"\(([0-9a-f]{7})\)")
+
+
+def start_seal(argv):
+    """The seal over SSH, with three pipes."""
+    return subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                            errors="replace", bufsize=1)
+
+
+def forget_host_key(address):
+    subprocess.run(["ssh-keygen", "-R", address], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                   stderr=subprocess.DEVNULL)
+
+
+def seal_refusals(name, entry, client, args):
+    """Every reason not to start the seal, in fixed words; [] when there is none. Changes nothing."""
+    items = recorded(name)
+    sentences = []
+
+    def passed(item):
+        return items.get(item, {}).get("status") == "pass"
+
+    if not (passed(INSTALLED) and passed(CLAIMED)):
+        sentences.append(f"{name} hasn't been installed and claimed by factory install and factory claim. Run them "
+                         "first.")
+    if not args.untested and not (passed(TESTS) and passed(LIVE_PASS)):
+        sentences.append(f"{name} hasn't passed its device tests and live pass on what is installed. Run factory test,"
+                         " or add --untested.")
+    try:
+        manifest = client.manifest()
+    except DevPiError as exc:
+        sentences.append(f"{name}'s manifest couldn't be read ({exc}).")
+        manifest = None
+    if manifest is not None:
+        note = COMMIT_NOTE.search(items.get(INSTALLED, {}).get("note", ""))
+        if note and not str(manifest.get("commit") or "").startswith(note.group(1)):
+            sentences.append(f"{name} was installed again since its record. Run factory install and factory test for"
+                             " it.")
+        if not args.rehearsal and (str(manifest.get("tm_version") or "").endswith("-dev")
+                                   or manifest.get("modified") is not False):
+            sentences.append(f"{name} runs a version that isn't a release. Add --rehearsal for a unit that won't ship.")
+    if not args.no_token:
+        try:
+            login = entry.get("tm_control_login") or {}
+            if not client.token_set(client.session(login.get("username"), login.get("password"))):
+                sentences.append(f"{name} has no access token. Run factory token, or add --no-token.")
+        except DevPiError as exc:
+            sentences.append(f"whether {name} has an access token couldn't be read ({exc}).")
+    for check in (lambda: factory_insert.load_template(factory_insert.template_path()), factory_insert.page_dir,
+                  factory_insert.opener):
+        try:
+            check()
+        except DevPiError as exc:
+            sentences.append(str(exc))
+    return sentences
+
+
+def show_progress(stream_in, save_to, last_words):
+    """Print each progress line of the seal as it comes, redacted, and save it. The seal's own question and its words
+    for a script are left out: this command asks the person. last_words is set once the seal has said what its last
+    step does, and when its output ends."""
+    with open(save_to, "a") as saved:
+        for line in stream_in:
+            line = devlog.redact(line.replace(SEAL_PROMPT, ""))
+            if not line.strip() or line.startswith(SEAL_ASK):
+                continue
+            saved.write(line)
+            saved.flush()
+            try:
+                sys.stdout.write(line)
+                sys.stdout.flush()
+            except (OSError, ValueError):
+                pass
+            if line.startswith(SEAL_LAST_WORDS):
+                last_words.set()  # once it is shown
+    last_words.set()
+
+
+def answer(process, word):
+    """Write the answer and close the seal's input; False when the seal has already gone."""
+    try:
+        process.stdin.write(f"{word}\n")
+        process.stdin.flush()
+        process.stdin.close()
+        return True
+    except (BrokenPipeError, OSError, ValueError):
+        return False
+
+
+def stop_waiting(process):
+    """End the seal's wait without an answer (the end of its input), then let it end."""
+    try:
+        process.stdin.close()
+    except (OSError, ValueError):
+        pass
+    end(process)
+
+
+def end(process):
+    try:
+        process.wait(timeout=STOP_SECONDS)
+    except subprocess.TimeoutExpired:
+        process.kill()
+
+
+def cmd_factory_seal(args):
+    """Start the unit's own seal, print its card from memory-backed storage, and give the unit its answer."""
+    if not terminal():
+        raise DevPiError("factory seal asks a person to type the unit's name and to say the card printed, so it needs"
+                         " a terminal.")
+    factory_insert.remove_pages()
+    name, path = args.unit, factory.inventory_path()
+    entry = factory_units([name])[name]
+    client = factory_unit.Unit(name, entry)
+    sentences = seal_refusals(name, entry, client, args)
+    if sentences:
+        return refuse(sentences)
+    if ask(SEAL_CONFIRM.format(name=name)).strip() != name:
+        print(f"Not sealed: that isn't {name}'s name. Nothing changed.")
+        return 2
+    run = unit_record(name)
+    process = start_seal([*client.ssh_argv(), f"sudo tm-control seal --name {name} --bench-login {entry['ansible_user']}"])
+    last_words = threading.Event()
+    progress = threading.Thread(target=show_progress, args=(process.stderr, run.dir / "seal.log", last_words),
+                                daemon=True)
+    progress.start()
+    line = process.stdout.readline()
+    if not line:
+        status = process.wait()
+        progress.join(timeout=5)
+        words = SEAL_ENDED.get(status, f"The seal ended with status {status}.")
+        record(name, SEALED, "fail", words)
+        print(words)
+        return 1
+    held = {}
+    try:
+        try:
+            held["card"] = factory_insert.read_card(line)
+            if held["card"]["hostname"] != name or (not args.no_token and held["card"]["token_set"] is not True):
+                raise DevPiError(BAD_CARD)
+        except DevPiError:
+            answer(process, "no")
+            end(process)
+            record(name, SEALED, "fail", "the card wasn't the unit's")
+            print(BAD_CARD)
+            print(NOT_SEALED.format(name=name))
+            return 1
+        finally:
+            del line
+        try:
+            held["page"] = factory_insert.render(factory_insert.load_template(factory_insert.template_path()),
+                                                 factory_insert.fields(held["card"], args.rehearsal))
+            factory_insert.open_page(factory_insert.write_page(held.pop("page"), name))
+            last_words.wait(LAST_WORDS_WAIT)
+            reply = ask(SEAL_QUESTION.format(name=name)).strip()
+        except (DevPiError, KeyboardInterrupt) as exc:
+            factory_insert.remove_pages()
+            if process.poll() is None:
+                if isinstance(exc, KeyboardInterrupt):
+                    stop_waiting(process)
+                else:
+                    answer(process, "no")
+                    end(process)
+            record(name, SEALED, "fail", "interrupted at the answer" if isinstance(exc, KeyboardInterrupt)
+                   else "the page couldn't be shown")
+            if isinstance(exc, DevPiError):
+                print(str(exc))
+            print(NOT_SEALED.format(name=name))
+            return 1
+        factory_insert.remove_pages()
+        if process.poll() is not None:
+            record(name, SEALED, "fail", "the unit stopped waiting")
+            print("The unit stopped waiting. " + NOT_SEALED.format(name=name))
+            return 1
+        if reply != "yes":
+            answer(process, "no")
+            end(process)
+            record(name, SEALED, "fail", "stopped at the answer")
+            print(NOT_SEALED.format(name=name))
+            return 1
+        if not answer(process, "printed"):
+            record(name, SEALED, "fail", "the unit stopped waiting")
+            print("The unit stopped waiting. " + NOT_SEALED.format(name=name))
+            return 1
+        token_on_card = held["card"]["token_set"] is True
+    finally:
+        factory_insert.remove_pages()
+        held.clear()
+    deadline = client.clock() + DOWN_SECONDS
+    while client.answering():
+        if client.clock() >= deadline:
+            record(name, SEALED, "fail", "the unit is still up")
+            print(f"{name} didn't power down, so its last step failed. The card that printed is its card. Log in to "
+                  "Cockpit with the card's system account and read the journal for tm-seal.")
+            return 1
+        client.sleep(DOWN_EVERY)
+    if process.poll() is None:
+        process.kill()  # the connection ends with the unit; don't wait for SSH to notice
+    progress.join(timeout=5)
+    record(name, SEALED, "pass", devlog.stamp(devlog.utc_now()))
+    record(name, TOKEN_SET, "pass" if token_on_card else "skip", "as on the card")
+    close_record(name, "pass (sealed)", True)
+    with factory.locked(path):
+        inventory = factory.load(path)
+        factory.remove_unit(inventory, name)  # its code stays issued
+        factory.save(path, inventory)
+    forget_host_key(client.address)
+    print(f"{name} is sealed and powered down. Put the card in its box.")
+    return 0
+
+
 def cmd_factory_status(args):
     """With no unit, one line per unit in the factory inventory; with one, its record's checklist."""
     path = factory.inventory_path()
@@ -1022,7 +1253,8 @@ def cmd_log(args):
 
 
 FACTORY_ACTIONS = {"card": cmd_factory_card, "install": cmd_factory_install, "claim": cmd_factory_claim,
-                   "token": cmd_factory_token, "test": cmd_factory_test, "status": cmd_factory_status}
+                   "token": cmd_factory_token, "test": cmd_factory_test, "seal": cmd_factory_seal,
+                   "status": cmd_factory_status}
 
 
 def main(argv=None):
@@ -1042,7 +1274,8 @@ def main(argv=None):
                           help=f"SSH key: a name in ~/.ssh, or a path; its .pub file is used "
                                f"(default: the host's key, else {DEFAULT_KEY})")
     pi_login.add_argument("--shell", action="store_true", help="print shell commands for a Pi that's already running")
-    factory_group = commands.add_parser("factory", help="prepare units for other people (card)")
+    factory_group = commands.add_parser(
+        "factory", help="prepare units for other people (card, install, claim, token, test, seal, status)")
     factory_actions = factory_group.add_subparsers(dest="action", required=True)
     factory_card = factory_actions.add_parser(
         "card", help="name a freshly written card, give it the bench login and key-only SSH, and list the unit in "
@@ -1076,6 +1309,14 @@ def main(argv=None):
     only = factory_test.add_mutually_exclusive_group()
     only.add_argument("--checks-only", action="store_true", help="the device tests alone")
     only.add_argument("--live-only", action="store_true", help="the live pass alone")
+    factory_seal = factory_actions.add_parser(
+        "seal", help="start the unit's own seal, print its card, and give the unit its answer")
+    factory_seal.add_argument("unit")
+    factory_seal.add_argument("--no-token", action="store_true", help="seal a unit that has no access token")
+    factory_seal.add_argument("--untested", action="store_true",
+                              help="seal a unit that hasn't passed its device tests and live pass")
+    factory_seal.add_argument("--rehearsal", action="store_true",
+                              help="seal a unit whose version isn't a release; its card says it is a rehearsal unit")
     factory_status = factory_actions.add_parser(
         "status", help="list the units in the factory inventory with what their records hold, or show one record")
     factory_status.add_argument("unit", nargs="?", help="show this unit's record")
