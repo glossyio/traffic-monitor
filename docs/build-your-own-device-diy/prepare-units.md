@@ -102,7 +102,7 @@ For a unit with the air quality sensor, do these steps after the token and befor
 
 The page comes from a template, [`insert-template.html`](https://github.com/glossyio/traffic-monitor/blob/main/script/devpi/insert-template.html). To change it, copy it to `~/.config/traffic-monitor/insert-template.html` and edit the copy, or name another file in `TM_FACTORY_INSERT`. The comment at its top lists the values it can show. The command refuses a template that doesn't show the Wi-Fi network and password, the setup code, and the system account and password, before the seal starts.
 
-The command opens the page with your desktop's opener. To use another program, such as a browser's private window, set `TM_FACTORY_OPEN`, for example `TM_FACTORY_OPEN="firefox --private-window"`. A browser installed as a snap, as Firefox is on Ubuntu, can read only its own folder in memory, so for one the command writes the page there.
+The command opens the page with your desktop's opener. A browser can keep the page's address, with the unit's name, in its history, so a private window is better: set `TM_FACTORY_OPEN="firefox --private-window"`, or name another program in `TM_FACTORY_OPEN`. A browser installed as a snap, as Firefox is on Ubuntu, can read only its own folder in memory, so for one the command writes the page there.
 
 To run the commands over SSH from another computer, connect with `ssh -X` so the page opens on that computer's screen, and print from that window. With Firefox from a snap, first run `export XAUTHORITY=$HOME/.Xauthority` in that shell, or Firefox can't reach the screen.
 
@@ -138,6 +138,8 @@ The seal puts Frigate's settings back from the copy the installer made, so a mod
 
 It also puts Frigate's other settings back as installed. The unit must be tested again before the seal, and the model must suit the unit's AI accelerator: the seal checks that Frigate starts with it, and stops otherwise. A Frigate+ model chosen by its ID can't ship this way, because the seal refuses a unit with a Frigate+ key.
 
+On an air quality unit, `--force-configs` also turns the sensor's entry in `config.yml` off again: turn it back on, as in [Air quality units](#air-quality-units), before you test the unit.
+
 ## The record
 
 Each unit gets a record in the dev tools' run log, on your computer: when it was installed and from which version, claimed, given its token, the device checks' counts, the live pass and how long it took, and sealed. `factory status tm-4f2a` shows one unit's record, and `tmdev.py log` lists the sealed units with the rest of the log. The record holds no setup code, password, or token.
@@ -148,7 +150,7 @@ To try the flow on a unit that won't ship, add `--rehearsal` to `factory install
 
 ## The card as JSON
 
-`sudo tm-control card --json` on a unit prints its card's values as JSON, for a label or a packing slip:
+On a unit that hasn't been sealed, `sudo tm-control card --json` prints its card's values as JSON, for checking them on the bench. A sealed unit has SSH turned off, so the command can't be run on it.
 
 ```json
 {

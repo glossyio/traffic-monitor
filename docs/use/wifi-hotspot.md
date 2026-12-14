@@ -172,7 +172,7 @@ The hotspot restarts with the new password, and phones on it are disconnected. E
 
 ### For sellers
 
-If you prepare units for other people, [Prepare units for other people](../build-your-own-device-diy/prepare-units.md) covers the printed card for each unit's box. It also shows `sudo tm-control card --json`, which prints the card's values as JSON for a label or a packing slip.
+If you prepare units for other people, [Prepare units for other people](../build-your-own-device-diy/prepare-units.md) covers the printed card for each unit's box. It also shows `sudo tm-control card --json`, which prints the card's values as JSON while a unit is still on the bench.
 
 ## Rename the hotspot or hide its name
 

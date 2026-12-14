@@ -27,7 +27,7 @@ REHEARSAL = "Rehearsal unit: not for shipping"
 FOLDER = "tm-factory"
 MEMORY = ("tmpfs", "ramfs")
 NO_MEMORY = ("there is no memory-backed folder for the page ($XDG_RUNTIME_DIR isn't set, or isn't tmpfs). The page "
-             "is never written to a disk.")
+             "is written only to memory.")
 NOT_THE_CARD = "the unit's card isn't what this command expects"
 COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)  # an unclosed one hides the rest of the page
 PAGE_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,62}")
