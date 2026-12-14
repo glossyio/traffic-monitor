@@ -24,6 +24,7 @@ from tm_control.modules.location import square
 from tm_control.modules.location.mounting import AIM_FIELDS, COSINE_KEYS
 from tm_control.modules.location.config import NodeRedConfig
 from tm_control.modules.location.places import MapDisplay, Places
+from tm_control.modules.location.setup_marks import ZoneNotes
 from tm_control.modules.pictures.store import Pictures
 from tm_control.modules.pictures.takes import Takes
 from tm_control.modules.sharing import follow
@@ -2821,3 +2822,47 @@ def test_a_server_save_after_by_file_is_not_read_as_by_file(admin):
     share(admin, location="approximate", size=4)
     state = places(admin)
     assert state["sharing"]["target"] == "maintainer" and state["public_map"]["target"] == "maintainer"
+
+
+def note_due(client):
+    with sqlite3.connect(client.app.state.state.path) as con:
+        return con.execute("SELECT due FROM zone_notes WHERE camera = 'cam'").fetchone()[0]
+
+
+def test_a_deploy_to_another_place_shows_the_setup_steps_again(admin):
+    first_place(admin)
+    assert admin.put("/api/v1/status/steps", json={"hidden": True}, headers=ORIGIN).status_code == 200
+    assert admin.get("/api/v1/status").json()["steps_hidden"] is True
+    deploy(admin, create(admin)["id"])
+    assert admin.get("/api/v1/status").json()["steps_hidden"] is False
+
+
+def test_a_deploy_to_another_place_makes_the_zones_note_due(admin):
+    first_place(admin)
+    ZoneNotes(admin.app.state.state).fit("cam", "h")
+    assert note_due(admin) == 0
+    deploy(admin, create(admin)["id"])
+    assert note_due(admin) == 1
+
+
+def test_a_deploy_at_the_place_in_use_with_a_changed_heading_makes_the_zones_note_due(admin):
+    place = first_place(admin)
+    ZoneNotes(admin.app.state.state).fit("cam", "h")
+    deploy(admin, place)  # nothing changes: the headings are the file's own
+    assert note_due(admin) == 0
+    deploy(admin, place, headings=[heading(CAMERA, 90)])
+    assert note_due(admin) == 1
+
+
+def test_the_zones_note_is_due_before_a_deploy_writes_the_file(admin, monkeypatch):
+    first_place(admin)  # the reconcile has run, so it can't be what marks the note
+    place = create(admin)["id"]
+    ZoneNotes(admin.app.state.state).fit("cam", "h")
+
+    def refused(app_state, config):
+        raise surveys_router.ApiError(409, "config_changed", "refused")
+
+    monkeypatch.setattr(surveys_router, "save_config", refused)
+    r = admin.post(f"/api/v1/surveys/{place}/deploy", json={"headings": []}, headers=ORIGIN)
+    assert r.status_code == 409
+    assert note_due(admin) == 1

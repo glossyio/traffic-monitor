@@ -3,9 +3,11 @@
 import base64
 import re
 import subprocess
+from pathlib import Path
 
 import jinja2
 import pytest
+from required_tools import needs
 from tmsetup_render import REPO, ROLE, _environment, evaluate, load_role_yaml
 
 # Every tag whose run renders the pod, revproxy, the broker login, tm-control, or Frigate's credentials. nginx's
@@ -82,7 +84,7 @@ def test_node_reds_start_step_is_installed_under_its_tag_before_its_unit():
     assert "node-red-tm" in scripts["tags"] and scripts_at < by_file["node-red-tm_setup.yml"][0]
     [copy] = [task for task in load_role_yaml("tasks/tm-control_setup.yml")
               if task["name"] == "TMSetup - tm-control Setup - Copy the job scripts"]
-    assert copy["ansible.builtin.copy"]["src"] == "tm-control/jobs/" and "when" not in copy
+    assert "tm-node-red-devices" in copy["loop"] and "when" not in copy
     assert (REPO / "tm-control" / "jobs" / "tm-node-red-devices").is_file()
 
 
@@ -538,6 +540,7 @@ def test_entered_secrets_move_before_any_config_template_renders():
         assert "runuser" not in " ".join(rendered)  # root writes the secret files
         # Node-RED's start converts a bearing (node-red-tm.container.j2): the old Node-RED runs during this pass
         assert "--node-red-headings" not in rendered
+        assert "--node-red-coordinates" not in rendered
     for exists, runs in [((False, False, False), False), ((True, False, False), True), ((False, True, False), True),
                          ((False, False, True), True), ((True, True, True), True)]:
         assert evaluate("{{ %s }}" % move["when"],
@@ -565,6 +568,20 @@ def test_only_node_red_s_start_converts_a_bearing():
     container = (ROLE / "templates" / "container").resolve()  # a symlink to the top-level container/
     found = sorted({path.resolve() for root in (templates, container) for path in root.rglob("*")
                     if path.is_file() and "--node-red-headings" in path.read_text(encoding="utf-8", errors="replace")})
+    assert found == [REPO / "container" / "node-red-tm" / "node-red-tm.container.j2"]
+
+
+def test_only_node_red_s_start_removes_a_sensors_own_coordinates():
+    """The installer pass may not change a key a running engine compares, and v0.7.1's compares a sensor's lat and
+    lon, so no installer task passes --node-red-coordinates. Only node-red-tm.service's pre-start line does."""
+    tasks = [path for path in (ROLE / "tasks").rglob("*") if path.is_file()]
+    assert tasks
+    assert [path for path in tasks if "--node-red-coordinates" in path.read_text(encoding="utf-8")] == []
+    templates = (ROLE / "templates").resolve()
+    container = (ROLE / "templates" / "container").resolve()  # a symlink to the top-level container/
+    found = sorted({path.resolve() for root in (templates, container) for path in root.rglob("*")
+                    if path.is_file()
+                    and "--node-red-coordinates" in path.read_text(encoding="utf-8", errors="replace")})
     assert found == [REPO / "container" / "node-red-tm" / "node-red-tm.container.j2"]
 
 
@@ -1035,10 +1052,85 @@ def test_job_script_is_installed_root_owned_outside_codedir():
     copy = tasks["TMSetup - tm-control Setup - Copy the job scripts"]["ansible.builtin.copy"]
     libexec = load_role_yaml("vars/main.yml")["tmsetup_libexec_dir"]
     assert libexec == "/usr/local/libexec/traffic-monitor"
-    assert copy["src"] == "tm-control/jobs/"
-    assert copy["dest"] == "{{ tmsetup_libexec_dir }}/"
+    assert copy["src"] == "tm-control/jobs/{{ item }}"
+    assert copy["dest"] == "{{ tmsetup_libexec_dir }}/{{ item }}"
     assert (copy["owner"], copy["group"], copy["mode"]) == ("root", "root", "0755")
     assert "{{ tmsetup_libexec_dir }}" in tasks["TMSetup - tm-control Setup - Create install directories"]["loop"]
+
+
+JOB_COPY = "TMSetup - tm-control Setup - Copy the job scripts"
+JOB_CACHE_REMOVAL = "TMSetup - tm-control Setup - Remove a Python cache folder from the job scripts"
+
+
+@needs("git")
+def test_the_job_copy_names_the_tracked_job_scripts_and_nothing_else():
+    """The installer runs from a working copy, whose jobs folder can hold more than git tracks: Python's __pycache__
+    once the tests have run there. So the copy names each script, and the names are the folder's tracked files."""
+    task = tm_control_setup_tasks()[JOB_COPY]
+    listed = subprocess.run(["git", "-C", str(REPO), "ls-files", "-z", "--", "tm-control/jobs"],
+                            capture_output=True, text=True, check=True).stdout
+    tracked = [Path(path) for path in listed.split("\0") if path]
+    assert tracked and all(path.parent == Path("tm-control/jobs") for path in tracked)  # no folder inside it
+    assert task["loop"] == sorted(path.name for path in tracked), "the list is the files git tracks there, sorted"
+    assert all((REPO / path).is_file() for path in tracked)
+
+
+def test_no_job_script_is_copied_as_a_folder():
+    """ansible.builtin.copy takes all of a folder it is given, so no src under jobs/ may name one, here or in the
+    Wi-Fi tasks, which copy two of the scripts for -t wifi alone."""
+    sources = []
+    for file in ("tasks/tm-control_setup.yml", "tasks/wifi_setup.yml"):
+        for task in load_role_yaml(file):
+            src = str(task.get("ansible.builtin.copy", {}).get("src", ""))
+            if src.startswith("tm-control/jobs"):
+                sources += [src.replace("{{ item }}", item) for item in task.get("loop", [""])]
+    assert len(sources) == len(tm_control_setup_tasks()[JOB_COPY]["loop"]) + 2
+    for src in sources:
+        assert (REPO / src).is_file() and not src.endswith("/"), src
+
+
+def test_a_cache_folder_already_in_the_job_folder_is_removed():
+    """An install from before the copy named its files could leave __pycache__ there. Only that one path goes."""
+    tasks = tm_control_setup_tasks()
+    names = list(tasks)
+    remove = tasks[JOB_CACHE_REMOVAL]
+    assert names.index(JOB_CACHE_REMOVAL) == names.index(JOB_COPY) + 1
+    assert remove["become"] is True and "when" not in remove and "notify" not in remove and "loop" not in remove
+    assert remove["ansible.builtin.file"] == {"path": "{{ tmsetup_libexec_dir }}/__pycache__", "state": "absent"}
+
+
+# Every folder a task copies whole from the working copy the installer runs from, with why that is all right. Such a
+# copy takes whatever the folder holds, tracked or not, so a new one is a decision: add it here with its reason, or
+# name its files, as the job scripts are named.
+WHOLE_FOLDER_COPIES = {
+    "utils/": "the code owner's helper scripts; nothing imports them, so no cache folder is made beside them",
+    "tm-control/backend/tm_control": "a Python package, where Python keeps cache folders on the device too",
+    "container/node-red-tm/schema/migrations/": "SQL files only; a later task removes what the checkout doesn't have",
+}
+
+
+def _tasks_with_blocks(tasks):
+    for task in tasks:
+        yield task
+        for part in ("block", "rescue", "always"):
+            yield from _tasks_with_blocks(task.get(part) or [])
+
+
+def test_the_folders_copied_whole_from_the_working_copy_are_the_known_ones():
+    """A source this can't work out counts as a folder, so it is looked at too: Jinja other than a listed loop's
+    item, or an item with no list to read it from."""
+    found = set()
+    for file in sorted((ROLE / "tasks").glob("*.yml")):
+        for task in _tasks_with_blocks(load_role_yaml(f"tasks/{file.name}") or []):
+            for module in ("ansible.builtin.copy", "ansible.legacy.copy", "copy"):
+                copy = task.get(module)
+                if not isinstance(copy, dict) or copy.get("remote_src") or "src" not in copy:
+                    continue
+                items = task["loop"] if isinstance(task.get("loop"), list) else []
+                for src in [str(copy["src"]).replace("{{ item }}", str(item)) for item in items] or [str(copy["src"])]:
+                    if "{{" in src or (ROLE / "files" / src).is_dir():
+                        found.add(src)
+    assert found == set(WHOLE_FOLDER_COPIES)
 
 
 def test_setup_code_notice_is_the_last_task_and_runs_only_while_unclaimed():
@@ -1805,6 +1897,42 @@ def test_flows_json_is_no_longer_in_the_static_copy_loop():
     assert "node-red-tm/data/flows_cred.json" in copy["loop"]
     writers = [task["name"] for task in load_role_yaml(NODE_RED_SETUP) if "flows.json" in str(task)]
     assert writers == ["TMSetup - Node-RED-TM Setup - Write flows.json with the serial nodes of missing radars off"]
+
+
+# Jinja tests that Ansible works out on the computer running Ansible, as that user and without become, so on a run
+# with -H, or by an account that can't read the install folder, they look at the wrong folder (#507).
+CONTROLLER_PATH_TESTS = re.compile(r"\bis\s+(?:not\s+)?(?:exists|file|directory|link|mount|same_file)\b")
+
+
+def _task_lists(tasks):
+    for task in tasks or []:
+        yield task
+        for key in ("block", "rescue", "always"):
+            yield from _task_lists(task.get(key))
+
+
+def test_no_task_tests_a_path_on_the_computer_running_ansible():
+    found = []
+    for path in sorted((ROLE / "tasks").glob("*.yml")) + [ROLE / "handlers/main.yml"]:
+        for task in _task_lists(load_role_yaml(path.relative_to(ROLE))):
+            conditions = task.get("when", [])
+            for condition in conditions if isinstance(conditions, list) else [conditions]:
+                if CONTROLLER_PATH_TESTS.search(str(condition)):
+                    found.append(f"{path.name}: {task.get('name')}")
+    assert found == []
+
+
+def test_the_hailo_driver_clone_is_skipped_when_the_pi_has_it():
+    """The skip reads the folder on the Pi, as root: the code owner's install folder is 0750 (#507)."""
+    tasks = load_role_yaml("tasks/hailo8_setup.yml")
+    names = [task["name"] for task in tasks]
+    (look,) = [task for task in tasks if "ansible.builtin.stat" in task]
+    (clone,) = [task for task in tasks if "ansible.builtin.git" in task]
+    assert names.index(look["name"]) < names.index(clone["name"])
+    assert look["become"] is True
+    assert look["ansible.builtin.stat"] == {"path": "{{ tmsetup_hailo_driver_dir }}"}
+    assert look["register"] == "tmsetup_hailo_driver_dir_register"
+    assert clone["when"] == "not tmsetup_hailo_driver_dir_register.stat.exists"
 
 
 # --- The as-installed copies of the two settings files, which the seal puts back ------------------------------------

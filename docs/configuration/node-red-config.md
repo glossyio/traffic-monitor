@@ -63,7 +63,7 @@ Where the device is. Every event and reading is stored with a deployment id that
 
 A change of `survey_id`, or of a sensor's `heading_deg`, `pitch_deg`, `height_m`, `view_distance_m`, or `mount`, or, for a radar, of `road_angle_deg`, closes that sensor's current deployment and starts a new one. A change of `lat`, `lon`, or `timezone` doesn't: a new time zone is written onto the current deployment and the place's earlier ones. While `survey_id` is empty, current deployments stay as they are, and a change of any of these waits until you set one. When you first set `survey_id`, a current deployment with no survey id, the same heading, the same mounting, and, for a radar, the same `road_angle_deg` takes it over and keeps its deployment id. The street's facts, which a radar's `deployment:` block can also hold, don't have to match: the deployment takes the ones in `config.yml`.
 
-A `deployment:` block under a camera or radar can hold `heading_deg`, for a device whose cameras face different ways, and the four mounting settings below. A `lat` or `lon` there isn't read, because the location belongs to the whole device. The installer removes it, and the Status page's Location check warns about it until then.
+A `deployment:` block under a camera or radar can hold `heading_deg`, for a device whose cameras face different ways, and the four mounting settings below. A `lat` or `lon` there isn't read, because the location belongs to the whole device. Node-RED removes it the next time it starts. Until then, the Status page's Location check warns about it; when that is all it warns about, its **Restart Node-RED** button removes it at once.
 
 ### How a sensor is mounted
 
@@ -105,7 +105,7 @@ If you write the tick by hand, note that Node-RED matches a radar's speeds to ev
 
 #### After a reset of this file
 
-A reset of this file, such as `tmsetup.sh -f`, gets back what was saved through the control app for the place in use: the angle, the street's facts, the ticks, and the two cosine keys, exactly as saved. Only values written by hand and never saved are lost. For a radar whose angle was only written by hand, the reset starts a new deployment once the control app puts the place back, and writing the angle in again starts another. See also [Edit the location by hand](#edit-the-location-by-hand).
+A reset of this file, such as `tmsetup.sh -f`, gets back what was saved through the control app for the place in use: the angle, the street's facts, the ticks, and the two cosine keys, exactly as saved. The control app puts them back within a few seconds of the reset, without being opened, and usually before Node-RED has sent the radar the reset file's angles: Node-RED waits two seconds after a change before it sets a radar up. If the control app isn't running, it puts them back when it starts. Only values written by hand and never saved are lost. For a radar whose angle was only written by hand, the reset starts a new deployment once the control app puts the place back, and writing the angle in again starts another. See also [Edit the location by hand](#edit-the-location-by-hand).
 
 #### When the unit moves
 
@@ -132,7 +132,7 @@ A `bearing` written into the file while Node-RED runs stays there until Node-RED
 
 ### Edit the location by hand
 
-Use the [Location page](../use/location.md) to move the device or fix a value. If you edit this section by hand instead, Node-RED applies the change as soon as you save the file, and the control app records it the next time it's opened, on its home page, Status page, or Location page:
+Use the [Location page](../use/location.md) to move the device or fix a value. If you edit this section by hand instead, Node-RED applies the change as soon as you save the file, and the control app records it within a few seconds, whether or not anyone has it open. On a device nobody has claimed yet, it records it at the claim. Every save counts, so finish an edit before you save it. What each edit does:
 
 * **`survey_id` set to a place the page lists** is a move there. The file takes that place's location, replacing any `lat` or `lon` you changed in the same edit. Node-RED starts the new deployments as soon as you save, at the location the file held then, and the control app gives them the place's location when it records the move. If the place has no location, those deployments keep the one the file held. The sensors keep the mounting the file holds. The values last saved for that place aren't written; the control app offers them until someone saves them, as after **Deploy here**.
 * **`survey_id` set to an id the page doesn't list** becomes a new place, in use, at this file's `lat` and `lon`.

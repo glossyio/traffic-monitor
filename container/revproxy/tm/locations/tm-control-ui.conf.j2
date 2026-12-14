@@ -35,3 +35,15 @@ location /assets/ {
     try_files $uri =404;
     add_header Cache-Control "public, max-age=31536000, immutable";
 }
+
+# The charts library the Monitoring dashboard's radar charts load (vendor/echarts.min.js), and its license texts.
+# The UI build copies them from the pinned echarts package. The name stays when the version changes, so the browser
+# asks on every load whether the file changed, as for index.html. A missing file is a 404, never index.html, which
+# a browser would fail to run as a script. No login: it sits beside the UI's own files, and it is the same
+# published file for everyone. The library holds non-ASCII text, so both files are sent with the charset.
+location /vendor/ {
+    root /usr/share/nginx/ui;
+    try_files $uri =404;
+    add_header Cache-Control "no-cache" always;
+    charset utf-8;
+}

@@ -1,12 +1,12 @@
 ---
-description: The Movements dashboard: counts of objects by the sequence of zones they passed through, for checking against manual counts.
+description: "The Movements dashboard: counts of objects by the sequence of zones they passed through, for checking against manual counts."
 ---
 
 # Movements
 
 Open `http://<device>/dashboard/movements`. Movements counts objects by the path they took through your zones, which is how you check the device against a manual count or confirm that the zones capture what you want.
 
-Movements come from the `entered_zones` of each [event](../data-and-payloads/events-payload.md), so they depend on how the [zones](../setup-guide.md#3-adjust-the-zones) are drawn.
+Movements come from the `entered_zones` of each [event](../data-and-payloads/events-payload.md), so they depend on how the [zones](../setup-guide.md#6-adjust-the-zones) are drawn.
 
 <figure markdown="span">
   ![Movements dashboard with a zone checklist, a time range, and a table of counts by object and zone sequence](../assets/images/tm-dash-2026-03-movement.png)

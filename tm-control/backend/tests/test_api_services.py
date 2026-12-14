@@ -11,6 +11,7 @@ from tm_control.adapters.command import TRUNCATED, CommandResult
 from tm_control.core.checks import Fix
 from tm_control.core.settings import FAKE_STATUS
 from tm_control.modules import MODULES
+from tm_control.modules.services import units
 from tm_control.modules.services.units import UNITS, restart_fix, units_for
 
 BASE = "http://tm-test.local"
@@ -55,6 +56,7 @@ class FakeSystemctl:
                 "SubState": "running",
                 "NRestarts": "0",
                 "ActiveEnterTimestamp": f"@{int(STARTED.timestamp())}",
+                "ActiveEnterTimestampMonotonic": "1000000",
                 "InvocationID": "0123456789abcdef0123456789abcdef",
             } | self.units.get(name, {})
             return CommandResult(0, "".join(f"{key}={value}\n" for key, value in values.items()), "", False)
@@ -119,6 +121,32 @@ def test_restart_fix_names_the_unit():
     assert restart_fix("traffic-monitor.service").text == "Restart Traffic Monitor pod"
     assert restart_fix("tm-control.service") is None
     assert restart_fix("sshd.service") is None
+
+
+def _unit(state="active", monotonic="", wall=""):
+    return {"ActiveState": state, "ActiveEnterTimestampMonotonic": monotonic, "ActiveEnterTimestamp": wall}
+
+
+def test_active_for_reads_the_monotonic_time_only():
+    assert units.active_for(_unit(monotonic="1000000"), now=31.0) == 30.0
+    # the wall-clock time says nothing: years ago, or in the future
+    assert units.active_for(_unit(monotonic="1000000", wall="@1"), now=31.0) == 30.0
+    assert units.active_for(_unit(monotonic="1000000", wall="@99999999999"), now=31.0) == 30.0
+    assert units.active_for(_unit(monotonic="1000000"), now=120.9) == pytest.approx(119.9)
+    assert units.active_for(_unit(monotonic="1000000"), now=121.0) == 120.0
+
+
+@pytest.mark.parametrize("values", [
+    _unit(monotonic=""), _unit(monotonic="0"), _unit(monotonic="-5"), _unit(monotonic="soon"),
+    _unit(monotonic="32000000"),               # later than now
+    _unit(state="activating", monotonic="1000000"), _unit(state="failed", monotonic="1000000"), {},
+])
+def test_active_for_is_none_without_a_usable_time(values):
+    assert units.active_for(values, now=31.0) is None
+
+
+def test_the_units_start_time_is_asked_for():
+    assert "ActiveEnterTimestampMonotonic" in units.PROPERTIES
 
 
 def test_fake_report_restart_fixes_match_the_device():

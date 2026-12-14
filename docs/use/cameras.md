@@ -30,7 +30,7 @@ An entry's row shows its name in bold, and Frigate's name beside it when the two
 * **Frigate detection**: whether Frigate detects objects on the camera now. A camera turned off in Frigate detects nothing, so it reads off.
 * **Database capture**: whether the Traffic Monitor saves the camera's events in its database and sends them on. An event is recorded only when both are on.
 * **Radar**, and, when the Plate Recognizer add-on is installed, **Plates**.
-* **Recommended zones present** and the four zones the [flows expect](../setup-guide.md#3-adjust-the-zones), or **Recommended zones missing in Frigate** and the ones the camera lacks, or **turned off in Frigate** and the ones that are there but switched off. Frigate can turn a zone off in its configuration or from its live view, and an object never enters a zone that is off, so it counts as missing for the Traffic Monitor.
+* **Recommended zones present** and the four zones the [flows expect](../setup-guide.md#6-adjust-the-zones), or **Recommended zones missing in Frigate** and the ones the camera lacks, or **turned off in Frigate** and the ones that are there but switched off. Frigate can turn a zone off in its configuration or from its live view, and an object never enters a zone that is off, so it counts as missing for the Traffic Monitor.
 * **Other zones enabled**: the camera's other zones that are on, by their IDs, with your name beside an ID that Frigate made up. Their IDs are saved with every event; see [Zone names are saved with your data](#zone-names-are-saved-with-your-data).
 * **Off in Frigate**, when the camera is in Frigate's configuration but turned off there.
 
@@ -40,7 +40,7 @@ A Frigate camera that no entry is paired with shows its **Frigate detection**, a
 
 ### What needs attention
 
-The page marks each problem the Status page's [camera checks](device-health.md#the-camera-checks) report, on the camera it's about, in the same colors: red for a problem, amber for a warning. Above the list, a line says how many cameras need attention. Each marked row has a box for each problem that says what's wrong and what to do on this page:
+The page marks each problem the Status page's [camera checks](device-health.md#the-camera-checks) report, on the camera it's about (Frigate's detection being off is the Status page's **Detection** check, and a setup step until the camera has counted), in the same colors: red for a problem, amber for a warning. Above the list, a line says how many cameras need attention. Each marked row has a box for each problem that says what's wrong and what to do on this page:
 
 * Red: a camera **is new in Frigate and isn't recorded** while Frigate detects objects on it (point an entry at it, or add it), or another entry **already records this Frigate camera** (remove this one).
 * Amber: **Frigate no longer has** the camera (point the entry at its new name, or remove it); the camera is turned off in Frigate, Frigate's detection is off, or **Database capture** is off, so its events **aren't recorded**; zones are missing or turned off, with a link, **Edit its zones in Frigate**, that opens Frigate's masks and zones settings at that camera; the camera's radar isn't turned on in `config.yml`; or a zone's name **looks like an address or a person's name**.
@@ -50,6 +50,18 @@ A grey note names the zones whose names have a word the Traffic Monitor doesn't 
 A row with no box is in step. A new Frigate camera whose **Frigate detection** is off has no box either: nothing is detected, so nothing is dropped. You can still point an entry at it or add it. The page and the checks come from the same comparison, so they always agree.
 
 When Frigate isn't answering, or has stopped itself in safe mode with no cameras, the page says so and can't compare. The settings stay editable, and the other buttons wait until Frigate answers.
+
+### Whether a camera's zones fit
+
+A recorded camera, one with **Database capture** on whose Frigate camera is on, has a line about its four zones. The zones in Frigate start as the installer drew them, and a setup step, **Zones** on the [Status page](device-health.md#setup-steps), stays to do until they fit the street. The line says which it is:
+
+| The line | What it means |
+|---|---|
+| **Zones: as they were when this place was set up. Adjust them in Frigate to fit the street, or say that they fit.** | Nobody has changed the four zones since the place was set up, or since the unit moved. The line has **Edit its zones in Frigate** and **These zones fit**. |
+| **Zones: adjusted since this place was set up.** | A zone changed in Frigate, so someone looked at them. |
+| **Zones: confirmed as fitting this place.** | An administrator chose **These zones fit**. |
+
+Choose **These zones fit** when the zones as they are cover the street: the device then counts the Zones step as done and keeps the zones as its reference, so a later change in Frigate reads as adjusted. A camera whose entry or Frigate camera is off has no line, and neither has one with a zone missing or turned off: its box says what is wrong, and the line comes back once the four zones are there and on. If Frigate isn't answering when you choose **These zones fit**, the page says so, and you can try again. When the device moves to another place, or you put another place in use, the zones are due to be looked at again there, and a line that said they fit reads as untouched until you adjust or confirm them. The device keeps only a fingerprint of each camera's four zones, never their shapes or names, to tell whether they changed.
 
 ### Zone advice for an intersection
 
@@ -77,7 +89,7 @@ Choose **Settings** on a camera's row. The row opens to its settings. Change the
 The drop-down lists the radars the device was installed with, each with its state:
 
 * **off in config.yml**: the radar's entry has `enabled: false`, so it reads nothing.
-* **port closed**: Node-RED hasn't opened the radar's serial port, for example because the radar is unplugged, or was plugged in after Node-RED started. The Status page's radar row says which; see [The radar check](device-health.md#the-radar-check). A radar that is off in `config.yml` shows both marks. See [First-time setup](../setup-guide.md#5-check-the-counts).
+* **port closed**: Node-RED hasn't opened the radar's serial port, for example because the radar is unplugged, or was plugged in after Node-RED started. The Status page's radar row says which; see [The radar check](device-health.md#the-radar-check). A radar that is off in `config.yml` shows both marks. See [First-time setup](../setup-guide.md#7-check-the-counts).
 * **not set up in config.yml**: the radar has no entry under `sensors.radars`, so it can't be chosen. Pairing a camera with it would record no speeds.
 * **missing**: the camera's current radar isn't one of the device's radars. Choose another, or **No radar**.
 

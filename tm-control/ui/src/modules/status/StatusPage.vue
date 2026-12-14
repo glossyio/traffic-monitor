@@ -2,17 +2,21 @@
   The Status page (GET /status): one sentence that sums up the device, then each group of checks. It checks again
   every 10 seconds while the page is visible, and replaces the list in place. Admins can restart a unit a check names
   (POST /services/{unit}/restart, after a confirmation) and re-scan the hardware (POST /status/rescan); viewers see
-  the same checks without buttons.
+  the same checks without buttons. While an admin has hidden the home page's setup steps and one of them isn't done,
+  a line says so, with a button that shows them again (PUT /status/steps) and goes to the home page.
 -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { api, messageOf } from '../../api/client'
 import type { components } from '../../api/schema'
 import CheckList from '../../components/CheckList.vue'
 import ConfirmDialog from '../../components/ConfirmDialog.vue'
 import { ago } from '../../components/relative-time'
 import { MARKS, type Note, verdict } from '../../components/status'
+import { useVisiblePoll } from '../../components/visiblePoll'
 import { useSession } from '../../stores/session'
+import { stepsLeft } from '../home/steps'
 import { restartFor } from './restarts'
 
 type Report = components['schemas']['Report']
@@ -20,6 +24,7 @@ type Report = components['schemas']['Report']
 const POLL_MS = 10_000
 
 const session = useSession()
+const router = useRouter()
 const report = ref<Report | null>(null)
 const loadError = ref('')
 const loading = ref(false)
@@ -79,6 +84,27 @@ async function refresh() {
   refreshing.value = false
 }
 
+// The setup steps, hidden on Home: an administrator can show them again. The device remembers it; Home draws them
+// when it reads the report. Once the steps are done Home has no list, hidden or not, so the line goes too.
+const stepsHidden = computed(
+  () => session.isAdmin && report.value?.steps_hidden === true && stepsLeft(report.value),
+)
+const showing = ref(false)
+const showError = ref('')
+
+async function showSteps() {
+  showing.value = true
+  showError.value = ''
+  try {
+    await api.PUT('/api/v1/status/steps', { body: { hidden: false } })
+    await router.push('/')
+  } catch (caught) {
+    showError.value = messageOf(caught)
+  } finally {
+    showing.value = false
+  }
+}
+
 // Restarting a unit, after the admin confirms
 const confirming = ref<{ unit: string; text: string } | null>(null)
 const confirmOpen = computed({
@@ -123,27 +149,16 @@ async function rescan() {
 }
 
 // Checking again: every 10 seconds while the page is visible, and at once when it becomes visible again
-const visible = () => document.visibilityState === 'visible'
-function whenVisible() {
-  if (visible()) void load()
-}
-let poll: ReturnType<typeof setInterval> | undefined
+useVisiblePoll(() => void load(), { ms: POLL_MS, busy: () => loading.value })
+
 let tick: ReturnType<typeof setInterval> | undefined
 
 onMounted(() => {
   void load()
-  poll = setInterval(() => {
-    if (visible() && !loading.value) void load()
-  }, POLL_MS)
   tick = setInterval(() => (now.value = Date.now()), 1000)
-  document.addEventListener('visibilitychange', whenVisible)
 })
 
-onBeforeUnmount(() => {
-  clearInterval(poll)
-  clearInterval(tick)
-  document.removeEventListener('visibilitychange', whenVisible)
-})
+onBeforeUnmount(() => clearInterval(tick))
 </script>
 
 <template>
@@ -167,6 +182,13 @@ onBeforeUnmount(() => {
       <div class="d-flex align-center justify-space-between flex-wrap ga-2 mt-1 mb-6">
         <p class="text-body-2 text-secondary">{{ checked }}</p>
         <v-btn variant="text" color="primary" min-height="44" :loading="refreshing" @click="refresh">Refresh</v-btn>
+      </div>
+      <div v-if="stepsHidden" class="mb-6">
+        <p class="text-body-2 text-secondary">The setup steps are hidden on Home.</p>
+        <v-btn variant="outlined" color="primary" min-height="44" class="mt-2" :loading="showing" @click="showSteps">
+          Show the setup steps on Home
+        </v-btn>
+        <v-alert v-if="showError" type="error" density="compact" class="mt-2">{{ showError }}</v-alert>
       </div>
       <!-- A later check failed: the list below is the last one that came back -->
       <v-alert v-if="loadError" type="error" class="mb-6">{{ loadError }}</v-alert>

@@ -3084,19 +3084,25 @@ TM_INTERNAL_PATHS = {"/tm-internal/status", "/tm-internal/deployments", "/tm-int
                      "/tm-internal/surveys/:id/location", "/tm-internal/deployments/:id/heading",
                      "/tm-internal/deployments/:id/mounting", "/tm-internal/surveys/:id/recorded",
                      "/tm-internal/surveys/:id/timezone", "/tm-internal/database/copy",
-                     "/tm-internal/setup", "/tm-internal/cameras/:key/objects", "/tm-internal/events/span"}
+                     "/tm-internal/setup", "/tm-internal/cameras/:key/objects", "/tm-internal/surveys/:id/counted",
+                     "/tm-internal/events/span"}
 TM_INTERNAL_METHODS = {"/tm-internal/status": "get", "/tm-internal/deployments": "get",
                        "/tm-internal/surveys/usage": "get", "/tm-internal/surveys/:id/events": "get",
                        "/tm-internal/surveys/:id/location": "post", "/tm-internal/deployments/:id/heading": "post",
                        "/tm-internal/deployments/:id/mounting": "post", "/tm-internal/surveys/:id/recorded": "get",
                        "/tm-internal/surveys/:id/timezone": "post", "/tm-internal/database/copy": "post",
                        "/tm-internal/setup": "post", "/tm-internal/cameras/:key/objects": "get",
-                       "/tm-internal/events/span": "get"}
+                       "/tm-internal/surveys/:id/counted": "get", "/tm-internal/events/span": "get"}
 RECORDED_SQL = (
     "SELECT d.id AS id, CASE d.sensorType WHEN 'cameras' THEN EXISTS (SELECT 1 FROM events WHERE deployment_id = d.id) "
     "WHEN 'radars' THEN EXISTS (SELECT 1 FROM radar_dov WHERE time >= d.entryStartDateTime / 1000.0 - 86400 "
     "AND deployment_id = d.id) END AS recorded FROM deployment d "
     "WHERE d.survey_id = $survey_id AND d.entryEndDateTime IS NULL")
+COUNTED_SQL = (
+    "SELECT d.sensorName AS camera, MAX(EXISTS (SELECT 1 FROM events e WHERE e.deployment_id = d.id "
+    "AND e.entered_zones LIKE '%zone_capture%')) AS counted FROM deployment d "
+    "WHERE d.survey_id = $survey_id AND d.sensorType = 'cameras' AND d.entryEndDateTime IS NULL "
+    "GROUP BY d.sensorName")
 SURVEY_SQL = {
     "/tm-internal/deployments": ("read survey deployments",
                                  "SELECT id, entryStartDateTime, entryEndDateTime, lat, lon, heading_deg, "
@@ -3114,6 +3120,7 @@ SURVEY_SQL = {
                                         "MAX(start_time) AS last_event FROM events WHERE deployment_id IN (SELECT id "
                                         "FROM deployment WHERE survey_id = $survey_id)"),
     "/tm-internal/surveys/:id/recorded": ("read survey recorded", RECORDED_SQL),
+    "/tm-internal/surveys/:id/counted": ("read survey counted", COUNTED_SQL),
     "/tm-internal/events/span": ("read event span",
                                  "SELECT COUNT(*) AS event_count, MIN(start_time) AS first_event, "
                                  "MAX(start_time) AS last_event FROM events"),
@@ -3123,6 +3130,7 @@ VALIDATORS = {"/tm-internal/deployments": "tm-internal: validate survey query",
               "/tm-internal/deployments/:id/heading": "tm-internal: validate heading correction",
               "/tm-internal/deployments/:id/mounting": "tm-internal: validate mounting correction",
               "/tm-internal/surveys/:id/recorded": "tm-internal: validate recorded path",
+              "/tm-internal/surveys/:id/counted": "tm-internal: validate counted path",
               "/tm-internal/surveys/:id/timezone": "tm-internal: validate timezone correction",
               "/tm-internal/surveys/:id/events": "tm-internal: validate survey path",
               "/tm-internal/database/copy": "tm-internal: validate database copy",
@@ -3255,6 +3263,9 @@ def bad_request(detail):
     ("tm-internal: validate recorded path", {"req": {"params": {"id": "3f9a1c2e-si"}}}, True),
     ("tm-internal: validate recorded path", {"req": {"params": {"id": "3f9a1c2e"}}}, False),
     ("tm-internal: validate recorded path", {"req": {"params": {"id": "3f9a1c2e-si "}}}, False),
+    ("tm-internal: validate counted path", {"req": {"params": {"id": "3f9a1c2e-si"}}}, True),
+    ("tm-internal: validate counted path", {"req": {"params": {"id": "3f9a1c2e"}}}, False),
+    ("tm-internal: validate counted path", {"req": {"params": {"id": "3f9a1c2e-si "}}}, False),
 ])
 def test_tm_internal_validators(name, msg, ok):
     validator = named(json.loads(FLOWS.read_text()), name)
@@ -3363,7 +3374,7 @@ def test_database_errors_answer_500():
     flows, by_id, endpoints = tm_internal_endpoints()
     queries = {node["id"] for node in reachable(by_id, [endpoints[url]["id"] for url in TM_INTERNAL_PATHS])
                if node["type"] == "sqlite"}
-    assert len(queries) == 15
+    assert len(queries) == 16
     writes = {node["id"] for node in flows if node["type"] == "sqlite"
               and node.get("name") in ("close setup_device", "insert setup_device", "close setup_camera",
                                        "insert setup_camera")}
@@ -6640,6 +6651,66 @@ def test_survey_recorded_answer(rows, expected):
     msg = {"params": {"$survey_id": SURVEY_ID}, "payload": rows}
     [step] = run_functions([(shape("/tm-internal/surveys/:id/recorded"), msg)])["results"]
     assert step["result"]["payload"] == {"deployments": expected}
+    assert step["result"].get("statusCode") in (None, 200)
+
+
+def counted_database():
+    """Open camera rows at 3f9a1c2e-si: c-counted (an event with ["zone_capture","zone_near"]), c-other-zone
+    (["zone_near"]), c-null (entered_zones NULL), c-empty ('[]'), c-quiet (no event), c-twice (two open rows, one with a
+    counting event). Also: a closed row of c-quiet with a counting event, c-elsewhere open at 7b2e9d41-si with one,
+    and an open radars row."""
+    con = sqlite3.connect(":memory:")
+    con.executescript(SCHEMA_SQL.read_text())
+    start = 1761800000000
+    rows = [("c-counted-d", "cameras", "c-counted", None, SURVEY_ID),
+            ("c-other-zone-d", "cameras", "c-other-zone", None, SURVEY_ID),
+            ("c-null-d", "cameras", "c-null", None, SURVEY_ID),
+            ("c-empty-d", "cameras", "c-empty", None, SURVEY_ID),
+            ("c-quiet-d", "cameras", "c-quiet", None, SURVEY_ID),
+            ("c-quiet-closed-d", "cameras", "c-quiet", start + 5000, SURVEY_ID),
+            ("c-twice-1-d", "cameras", "c-twice", None, SURVEY_ID),
+            ("c-twice-2-d", "cameras", "c-twice", None, SURVEY_ID),
+            ("c-elsewhere-d", "cameras", "c-elsewhere", None, "7b2e9d41-si"),
+            ("r-open-d", "radars", "r-open", None, SURVEY_ID)]
+    for deployment_id, sensor_type, name, ended, survey_id in rows:
+        con.execute("INSERT INTO deployment (id, entryStartDateTime, entryEndDateTime, sensorType, sensorName, "
+                    "survey_id) VALUES (?, ?, ?, ?, ?, ?)", (deployment_id, start, ended, sensor_type, name, survey_id))
+    counting = '["zone_capture","zone_near"]'
+    for deployment_id, zones in (("c-counted-d", counting), ("c-other-zone-d", '["zone_near"]'), ("c-null-d", None),
+                                 ("c-empty-d", "[]"), ("c-quiet-closed-d", counting), ("c-twice-2-d", counting),
+                                 ("c-elsewhere-d", counting), ("r-open-d", counting)):
+        con.execute("INSERT INTO events (id, camera, deployment_id, entered_zones) VALUES (?, 'camera_1', ?, ?)",
+                    ("e-" + deployment_id, deployment_id, zones))
+    con.row_factory = sqlite3.Row
+    return con
+
+
+def test_survey_counted_statement():
+    query = named(json.loads(FLOWS.read_text()), "read survey counted")
+    assert sql_text(query) == COUNTED_SQL
+    con = counted_database()
+    rows = {row["camera"]: row["counted"] for row in con.execute(query["sql"], {"survey_id": "3f9a1c2e-si"})}
+    assert rows == {"c-counted": 1, "c-other-zone": 0, "c-null": 0, "c-empty": 0, "c-quiet": 0, "c-twice": 1}
+    plan = " ".join(row[3] for row in con.execute("EXPLAIN QUERY PLAN " + query["sql"], {"survey_id": "x"}))
+    assert "index_events_deployment_id" in plan
+
+
+def test_first_count_uses_the_dashboards_zone_test():
+    flows = json.loads(FLOWS.read_text())
+    test = "entered_zones LIKE '%zone_capture%'"
+    assert test in named(flows, "read survey counted")["sql"]
+    assert test in next(n for n in flows if n["id"] == "170ddffb726db9e0")["func"]
+
+
+@needs_node
+@pytest.mark.parametrize("rows, expected", [
+    ([{"camera": "a", "counted": 1}, {"camera": "b", "counted": 0}], {"a": True, "b": False}),
+    ([], {}),
+], ids=["two", "none"])
+def test_survey_counted_answer(rows, expected):
+    msg = {"params": {"$survey_id": SURVEY_ID}, "payload": rows}
+    [step] = run_functions([(shape("/tm-internal/surveys/:id/counted"), msg)])["results"]
+    assert step["result"]["payload"] == {"cameras": expected}
     assert step["result"].get("statusCode") in (None, 200)
 
 
@@ -11967,3 +12038,111 @@ def test_the_dashboard_opens_on_monitoring():
     pages = [node for node in json.loads(FLOWS.read_text()) if node["type"] == "ui-page"]
     assert [(page["name"], page["order"]) for page in sorted(pages, key=lambda page: page["order"])] == [
         ("Monitoring", 1), ("Movements", 2), ("Database", 3)]
+
+
+# The radar charts on the Monitoring dashboard. Their charts library comes from the device (the UI build copies it
+# into the reverse proxy's image), never from an address outside it, and a card says when it didn't load.
+
+CHARTS_PAGE = "463d933f207505c2"  # Dashboard 2 - Monitoring: Latest Observations (updated as they happen)
+CHARTS_SCRIPT = "/vendor/echarts.min.js"
+CHARTS_MISSING = "The charts didn't load. Reload the page to try again."
+UI = REPO / "tm-control" / "ui"
+
+
+def loaded_addresses(text):
+    """What a template's text makes a browser load: the src of each <script>, the href of each <link>, and each
+    style rule's @import or url() that names a host."""
+    found = []
+    for tag, attribute in (("script", "src"), ("link", "href")):
+        for match in re.finditer(rf"<{tag}\b[^>]*>", text, re.I):
+            address = re.search(rf"""\b{attribute}\s*=\s*["']?([^"'\s>]+)""", match.group(0), re.I)
+            if address:
+                found.append(address.group(1))
+    found += re.findall(r"""@import\s+["']?([^"';\s]+)""", text, re.I)
+    found += re.findall(r"""url\(\s*["']?((?:[a-z][a-z0-9+.-]*:)?//[^"')\s]+)""", text, re.I)
+    return found
+
+
+def test_the_radar_charts_load_the_library_from_the_device():
+    assert loaded_addresses(node_by_id(CHARTS_PAGE)["format"]) == [CHARTS_SCRIPT]
+
+
+def test_no_template_loads_a_script_or_a_style_sheet_from_outside_the_device():
+    """A script from another server runs as whoever is signed in, and is missing where there is no internet. This
+    reads each node's markup and style rules; it can't see a script that a node's code adds."""
+    outside = [(node["id"], address) for node in json.loads(FLOWS.read_text()) for value in node.values()
+               if isinstance(value, str) for address in loaded_addresses(value) if not re.match(r"/(?!/)", address)]
+    assert outside == []
+
+
+def test_the_ui_build_writes_the_library_where_the_page_asks_for_it():
+    """The page is Node-RED's and the file is in the reverse proxy's image: this is the one place that ties them."""
+    [built] = re.findall(r"^export const CHARTS_LIBRARY = '([^']+)'$", (UI / "vite.charts.ts").read_text(), re.M)
+    assert "/" + built == CHARTS_SCRIPT
+
+
+def test_the_charts_library_is_pinned_to_one_exact_version():
+    version = json.loads((UI / "package.json").read_text())["dependencies"]["echarts"]
+    assert re.fullmatch(r"\d+\.\d+\.\d+", version)
+    assert json.loads((UI / "package-lock.json").read_text())["packages"]["node_modules/echarts"]["version"] == version
+
+
+# Runs mounted()'s body with a setInterval that hands back its function; looks LOOKS times, or until the looking is
+# stopped, and the library arrives at look number ARRIVES (0: never). said is the look at which the cards first say so,
+# and draws is each time the charts were drawn: after the page updated ($nextTick), or at once.
+CHARTS_WAIT_HARNESS = r"""
+const window = {};
+let look = null, stopped = 0;
+const setInterval = (fn, ms) => { look = fn; return ms; };
+const clearInterval = (id) => { if (id === 100) stopped += 1; };
+let updated = false;
+const draws = [];
+const self = {
+    echartsReady: false,
+    echartsMissing: false,
+    $nextTick(fn) { updated = true; fn(); updated = false; },
+    renderCharts() { draws.push(updated ? "after the page updates" : "at once"); },
+};
+new Function("window", "setInterval", "clearInterval", BODY).call(self, window, setInterval, clearInterval);
+const said = [];
+for (let n = 1; n <= LOOKS && stopped === 0; n += 1) {
+    if (n === ARRIVES) window.echarts = {};
+    look();
+    if (self.echartsMissing && said.length === 0) said.push(n);
+}
+console.log(JSON.stringify({ ready: self.echartsReady, missing: self.echartsMissing, stopped, said, draws }));
+"""
+
+
+@needs_node
+@pytest.mark.parametrize(
+    "looks, arrives, expected",
+    [
+        (1, 1, {"ready": True, "missing": False, "stopped": 1, "said": [], "draws": ["after the page updates"]}),
+        (99, 0, {"ready": False, "missing": False, "stopped": 0, "said": [], "draws": []}),
+        (100, 0, {"ready": False, "missing": True, "stopped": 0, "said": [100], "draws": []}),
+        (300, 0, {"ready": False, "missing": True, "stopped": 0, "said": [100], "draws": []}),
+        (300, 150, {"ready": True, "missing": False, "stopped": 1, "said": [100], "draws": ["after the page updates"]}),
+    ],
+    ids=["there", "just-under-ten-seconds", "ten-seconds", "never", "late"],
+)
+def test_the_cards_say_so_after_ten_seconds_without_the_library(looks, arrives, expected):
+    """Every 100 ms the page looks for the library. After 100 looks without it the cards say so, and the looking goes
+    on, so a library that arrives late clears it. When the library is found, the cards already on the page are drawn,
+    once, after the page has updated (a late library's chart areas are hidden until then)."""
+    body = method_body(node_by_id(CHARTS_PAGE), "mounted() {")
+    script = (CHARTS_WAIT_HARNESS.replace("LOOKS", str(looks)).replace("ARRIVES", str(arrives))
+              .replace("BODY", json.dumps(body)))
+    result = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == expected
+
+
+def test_a_card_with_radar_readings_says_the_charts_did_not_load():
+    page = node_by_id(CHARTS_PAGE)["format"]
+    assert ('<p v-if="echartsMissing && item.details.radar_values.length > 0" class="chart-missing">'
+            + CHARTS_MISSING + "</p>") in page
+    assert page.count('<div v-show="!echartsMissing">') == 2  # the two chart areas give up their space
+    # Declared in data(), or Vue keeps the flag without watching it and no card ever says so
+    assert "echartsMissing: false" in method_body(node_by_id(CHARTS_PAGE), "data() {")
+    assert "clearInterval(this.echartsTimer);" in method_body(node_by_id(CHARTS_PAGE), "unmounted() {")

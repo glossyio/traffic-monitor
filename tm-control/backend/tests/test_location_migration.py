@@ -1,7 +1,8 @@
-"""tm-control migrate's deployment steps on Node-RED's config.yml. The installer's pass (--node-red-config) adds
-removes deployment.database_precision, which nothing reads now, and the per-sensor lat/lon that the location being per unit made meaningless;
-it never touches a bearing. Node-RED's start (--node-red-headings) turns an old bearing into a heading_deg and does
-nothing else. Migrate never opens state.sqlite; the printed lines name keys and sensors, never a value."""
+"""tm-control migrate's deployment steps on Node-RED's config.yml. The installer's pass (--node-red-config) removes
+deployment.database_precision, which nothing reads now, and never touches a bearing or a sensor's own lat/lon.
+Node-RED's start converts a bearing into a heading_deg (--node-red-headings) and removes a sensor's own lat/lon, which
+the location being per unit made meaningless (--node-red-coordinates), each step doing nothing else. Migrate never
+opens state.sqlite; the printed lines name keys and sensors, never a value."""
 
 import os
 import shutil
@@ -107,11 +108,11 @@ def with_sensor_coordinates(config_yml, block):
     return text
 
 
-def test_migrate_removes_per_sensor_coordinates_and_names_the_sensor(config_yml, secrets_dir, capsys):
+def test_the_start_removes_per_sensor_coordinates_and_names_the_sensor(config_yml, capsys):
     with_sensor_coordinates(
         config_yml, "            deployment:\n                lat: 45.0\n                lon: -122.0\n                heading_deg: 90\n"
     )
-    assert migrate.run_node_red(config_yml, secrets_dir) == 0
+    assert migrate.run_node_red_coordinates(config_yml) == 0
 
     config = data(config_yml.read_text())
     assert config["sensors"]["cameras"]["picam_h265"]["deployment"] == {"heading_deg": 90}
@@ -121,9 +122,9 @@ def test_migrate_removes_per_sensor_coordinates_and_names_the_sensor(config_yml,
     assert "45.0" not in printed and "-122.0" not in printed  # with the sign: the backup's name has a time stamp
 
 
-def test_migrate_prunes_a_deployment_block_the_removal_empties(config_yml, secrets_dir, capsys):
+def test_the_start_prunes_a_deployment_block_the_removal_empties(config_yml, capsys):
     with_sensor_coordinates(config_yml, "            deployment:\n                lat: 45.0\n                lon: -122.0\n")
-    assert migrate.run_node_red(config_yml, secrets_dir) == 0
+    assert migrate.run_node_red_coordinates(config_yml) == 0
 
     camera = data(config_yml.read_text())["sensors"]["cameras"]["picam_h265"]
     assert camera == {"enabled": True, "camera_radar": "TM_RADAR_SERIAL_PORT_00"}  # the sensor itself stays
@@ -131,12 +132,12 @@ def test_migrate_prunes_a_deployment_block_the_removal_empties(config_yml, secre
 
 
 @pytest.mark.parametrize("block", ["lat: 45.0", "lon: -122.0", "lat:\n                lon:"])
-def test_migrate_removes_either_key_alone(config_yml, secrets_dir, block, capsys):
+def test_the_start_removes_either_key_alone(config_yml, block, capsys):
     with_sensor_coordinates(config_yml, f"            deployment:\n                {block}\n                heading_deg: 270\n")
-    assert migrate.run_node_red(config_yml, secrets_dir) == 0
+    assert migrate.run_node_red_coordinates(config_yml) == 0
     assert data(config_yml.read_text())["sensors"]["cameras"]["picam_h265"]["deployment"] == {"heading_deg": 270}
     capsys.readouterr()
-    assert migrate.run_node_red(config_yml, secrets_dir) == 0
+    assert migrate.run_node_red_coordinates(config_yml) == 0
     assert output(capsys) == f"tm-control migrate: {config_yml}: up to date\n"
 
 
@@ -150,13 +151,26 @@ def test_migrate_converts_a_sensor_deployment_with_only_a_bearing(config_yml, ca
     assert output(capsys) == f"tm-control migrate: {config_yml}: up to date\n"
 
 
-def test_migrate_dry_run_reports_both_steps_and_writes_nothing(config_yml, secrets_dir, capsys):
+def due_precision_and_coordinates(config_yml):
     with_sensor_coordinates(config_yml, "            deployment:\n                lat: 45.0\n                lon: -122.0\n")
     config_yml.write_text(config_yml.read_text().replace("    heading_deg: 0\n", "    heading_deg: 0\n    database_precision: '2'\n"))
-    before = config_yml.read_text()
+    return config_yml.read_text()
+
+
+def test_the_installer_pass_dry_run_names_the_precision_and_no_coordinates(config_yml, secrets_dir, capsys):
+    before = due_precision_and_coordinates(config_yml)
     assert migrate.run_node_red(config_yml, secrets_dir, dry_run=True) == 0
     printed = output(capsys)
-    assert "would remove deployment.database_precision, remove lat/lon under" in printed
+    assert "would remove deployment.database_precision" in printed and "lat/lon" not in printed
+    assert config_yml.read_text() == before and backups(config_yml) == []
+
+
+def test_the_coordinates_step_dry_run_writes_nothing(config_yml, capsys):
+    before = due_precision_and_coordinates(config_yml)
+    assert migrate.run_node_red_coordinates(config_yml, dry_run=True) == 0
+    assert output(capsys) == (
+        f"tm-control migrate: {config_yml}: would remove lat/lon under {SENSOR_PATH}.deployment; the location is per unit\n"
+    )
     assert config_yml.read_text() == before and backups(config_yml) == []
 
 
@@ -444,11 +458,12 @@ def test_migrates_compass_points_are_the_location_modules():
     assert migrate.COMPASS_POINTS == coordinates.POINTS
 
 
-# The installer's pass never touches a bearing. The rule: the installer pass may not change a key that a running engine
-# compares. It runs while the old Node-RED is still up, and that Node-RED's config watch (5ffb7c9c38b8c5b0, in v0.7.1
-# and dev before the heading) re-reads config.yml and compares each block's bearing (and survey_id) with the open
-# deployment row: a change there closes the row and starts another. Node-RED's own start converts the bearing, with
-# no flows running (--node-red-headings, the ExecStartPre in node-red-tm.container.j2).
+# The installer's pass never touches a bearing, a survey_id, or a sensor's own lat and lon. The rule: the installer pass
+# may not change a key that a running engine compares. It runs while the old Node-RED is still up, and that Node-RED's
+# config watch (5ffb7c9c38b8c5b0, in v0.7.1 and dev before the heading) re-reads config.yml and compares each block's
+# bearing, survey_id, and a sensor's own lat and lon with the open deployment row: a change there closes the row and
+# starts another. Node-RED's own start changes them, with no flows running (--node-red-headings and
+# --node-red-coordinates, the ExecStartPre lines in node-red-tm.container.j2).
 EVERY_KIND_OF_BEARING = (
     "    bearing: 'ne'\n",  # convert
     "                heading_deg:\n                bearing: 'w'\n",  # fill
@@ -486,7 +501,8 @@ def test_the_installer_pass_does_its_other_steps_and_keeps_every_bearing_line(co
     assert migrate.run_node_red(config_yml, secrets_dir) == 0
     new = config_yml.read_text()
     assert "database_precision" not in data(new)["deployment"]
-    assert "lat" not in data(new)["sensors"]["cameras"]["picam_h265"]["deployment"]
+    camera = data(new)["sensors"]["cameras"]["picam_h265"]["deployment"]
+    assert (camera["lat"], camera["lon"]) == (45.0, -122.0)
     assert [line for line in new.splitlines() if "bearing" in line] == [
         line for line in text.splitlines() if "bearing" in line
     ]
@@ -495,26 +511,37 @@ def test_the_installer_pass_does_its_other_steps_and_keeps_every_bearing_line(co
 
 
 def sensor_blocks(config):
-    """{path: (bearing, survey_id)} for the top-level deployment block and each sensor's own, a missing key as None."""
+    """{path: (bearing, survey_id, lat, lon)} for the top-level deployment block and each sensor's own, a missing key
+    as "missing": the keys a released or development engine has compared with the open deployment row (v0.7.1's:
+    lat, lon, bearing; dev's before the heading: bearing, survey_id)."""
     found = {"deployment": config.get("deployment") or {}}
     for sensor_type, named in (config.get("sensors") or {}).items():
         for name, sensor in (named or {}).items():
             if isinstance((sensor or {}).get("deployment"), dict):
                 found[f"sensors.{sensor_type}.{name}"] = sensor["deployment"]
-    return {path: (block.get("bearing", "missing"), block.get("survey_id", "missing")) for path, block in found.items()}
+    return {path: tuple(block.get(key, "missing") for key in ("bearing", "survey_id", "lat", "lon"))
+            for path, block in found.items()}
 
 
 @pytest.mark.parametrize("fixture", ["node_red_config_v071_bearing.yml", "node_red_config_dev_bearing.yml"])
 def test_the_installer_pass_changes_no_key_a_running_engine_compares(tmp_path, secrets_dir, fixture):
     """The guard for the rule above, on a file shaped like v0.7.1's and one like dev's before the heading: the pass
-    still has work to do on each (the old placeholder host, the empty token, the old stored precision, a sensor's own
-    lat/lon), and every bearing and survey_id stays as it was."""
+    still has work to do on each (the old placeholder host, the empty token, the old stored precision), and every
+    bearing, survey_id, and a sensor's own lat and lon stay as they were."""
     config = tmp_path / "config.yml"
     shutil.copy(FIXTURES / fixture, config)
     before = config.read_text()
     assert migrate.run_node_red(config, secrets_dir) == 0
     assert config.read_text() != before  # it did change something
     assert sensor_blocks(data(config.read_text())) == sensor_blocks(data(before))
+
+
+def test_the_installer_pass_leaves_a_sensors_own_coordinates_alone(config_yml, secrets_dir, capsys):
+    original = with_sensor_coordinates(
+        config_yml, "            deployment:\n                lat: 45.1\n                lon: -122.1\n")
+    assert migrate.run_node_red(config_yml, secrets_dir) == 0
+    assert config_yml.read_text() == original and backups(config_yml) == []
+    assert output(capsys) == f"tm-control migrate: {config_yml}: up to date\n"
 
 
 # Node-RED's start: --node-red-headings changes the bearings and nothing else.
@@ -539,8 +566,8 @@ def test_the_start_converts_every_kind_of_bearing(config_yml, capsys):
 
 @pytest.mark.parametrize("fixture", ["node_red_config_v071_bearing.yml", "node_red_config_dev_bearing.yml"])
 def test_the_start_does_none_of_the_installers_steps(tmp_path, fixture, capsys):
-    """The host, the token, the old precision key, and a sensor's own lat/lon are the installer pass's; only bearings
-    change."""
+    """The host, the token, and the old precision key are the installer pass's, and a sensor's own lat/lon the
+    coordinates step's; only bearings change."""
     config = tmp_path / "config.yml"
     shutil.copy(FIXTURES / fixture, config)
     before = data(config.read_text())
@@ -580,4 +607,60 @@ def test_the_start_reads_no_secrets(config_yml, monkeypatch):
 
 def test_the_start_reports_a_file_it_cannot_read(tmp_path, capsys):
     assert migrate.run_node_red_headings(tmp_path / "missing.yml") == 1
+    assert f"ERROR reading {tmp_path / 'missing.yml'}" in output(capsys)
+
+
+# Node-RED's start: --node-red-coordinates removes a sensor's own lat and lon and nothing else.
+@pytest.mark.parametrize("fixture", ["node_red_config_v071_bearing.yml", "node_red_config_dev_bearing.yml"])
+def test_the_coordinates_step_does_none_of_the_other_steps(tmp_path, fixture, capsys):
+    """The host, the token, the old precision key, and every bearing stay: only a sensor's own lat and lon go."""
+    config = tmp_path / "config.yml"
+    shutil.copy(FIXTURES / fixture, config)
+    expected = data(config.read_text())
+    for named in expected["sensors"].values():
+        for sensor in named.values():
+            for key in ("lat", "lon"):
+                (sensor.get("deployment") or {}).pop(key, None)
+    assert migrate.run_node_red_coordinates(config) == 0
+    assert data(config.read_text()) == expected
+    printed = output(capsys)
+    assert "database_precision" not in printed and "bearing" not in printed and "host" not in printed
+
+
+def test_the_coordinates_step_reaches_a_sensor_that_is_off_and_skips_an_empty_entry(config_yml, capsys):
+    text = config_yml.read_text().replace(
+        "            enabled: false\n",
+        "            enabled: false\n            deployment:\n                lat: 45.1\n                lon: -122.1\n",
+    ) + "    spare:\n        empty_entry:\n        blank_block:\n            deployment:\n"
+    config_yml.write_text(text)
+    assert migrate.run_node_red_coordinates(config_yml) == 0
+    sensors = data(config_yml.read_text())["sensors"]
+    assert "deployment" not in sensors["airquality_monitors"]["sensorname01"]
+    assert sensors["spare"] == {"empty_entry": None, "blank_block": {"deployment": None}}
+    assert "removed lat/lon under sensors.airquality_monitors.sensorname01.deployment" in output(capsys)
+
+
+def test_both_start_steps_leave_only_the_heading_and_keep_the_original(tmp_path):
+    config = tmp_path / "config.yml"
+    shutil.copy(FIXTURES / "node_red_config_v071_bearing.yml", config)
+    original = config.read_text()
+    assert migrate.run_node_red_headings(config) == 0
+    assert migrate.run_node_red_coordinates(config) == 0
+    assert data(config.read_text())["sensors"]["cameras"]["picam_h265"]["deployment"] == {"heading_deg": 90}
+    kept = backups(config)
+    assert len(kept) == 2 and original in {backup.read_text() for backup in kept}
+
+
+def test_the_coordinates_step_reads_no_secrets(config_yml, monkeypatch):
+    def refuse(*args, **kwargs):
+        raise AssertionError("the start's step has no secrets to move")
+
+    monkeypatch.setattr(migrate, "_read_secret", refuse)
+    monkeypatch.setattr(migrate, "_write_secret", refuse)
+    with_sensor_coordinates(config_yml, "            deployment:\n                lat: 45.1\n")
+    assert migrate.run_node_red_coordinates(config_yml) == 0
+
+
+def test_the_coordinates_step_reports_a_file_it_cannot_read(tmp_path, capsys):
+    assert migrate.run_node_red_coordinates(tmp_path / "missing.yml") == 1
     assert f"ERROR reading {tmp_path / 'missing.yml'}" in output(capsys)

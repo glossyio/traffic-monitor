@@ -36,7 +36,8 @@ def serve():
     else:
         log.info("pictures handover: %d folders removed", folders)
     if not settings.fake:
-        app.state.setup_poster.start()  # a daemon thread, so it ends with the process
+        app.state.config_watch.start()  # a daemon thread; its first run comes at once
+        app.state.setup_poster.start()  # the same, so it ends with the process
         app.state.feed_recovery.start()  # the same; its first reading comes 30 seconds after the start
         app.state.picture_taker.start()  # the same: it drops the takes of another power-on first
     elif os.environ.get("TM_CONTROL_FAKE_PICTURES") == "1":  # screenshots: the takes run, every wait divided by 60
@@ -72,6 +73,8 @@ def run_migrate(args):
         codes.append(migrate.run_node_red_street(args.node_red_street, dry_run=args.dry_run))
     if args.node_red_radar_settings:
         codes.append(migrate.run_node_red_radar_settings(args.node_red_radar_settings, dry_run=args.dry_run))
+    if args.node_red_coordinates:
+        codes.append(migrate.run_node_red_coordinates(args.node_red_coordinates, dry_run=args.dry_run))
     if args.plate_recognizer_env:
         codes.append(migrate.run_plate_recognizer_env(args.plate_recognizer_env, secrets_dir, dry_run=args.dry_run))
     if args.frigate_env:
@@ -89,7 +92,7 @@ def main(argv=None):
         "--node-red-config",
         type=Path,
         help="path to Node-RED's config.yml: move its secrets out and update the deployment keys (the installer's "
-        "pass; never a bearing)",
+        "pass; never a bearing or a sensor's own lat and lon)",
     )
     migrate_parser.add_argument(
         "--node-red-headings",
@@ -117,6 +120,12 @@ def main(argv=None):
         help="path to Node-RED's config.yml: move a hand-set R>, M>, or speed unit command from a radar's "
         "opt_api_commands_array into its speed_min, magnitude_min, or speed_unit (Node-RED's start runs this after "
         "the cosine step and before any flow; it needs no secrets)",
+    )
+    migrate_parser.add_argument(
+        "--node-red-coordinates",
+        type=Path,
+        help="path to Node-RED's config.yml: remove lat and lon from every sensor's own deployment block, and nothing "
+        "else (Node-RED's start runs this before any flow does; it needs no secrets)",
     )
     migrate_parser.add_argument(
         "--plate-recognizer-env",
@@ -213,12 +222,12 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.command == "migrate":
         if not (args.frigate_config or args.node_red_config or args.node_red_headings or args.node_red_cosine
-                or args.node_red_street or args.node_red_radar_settings or args.plate_recognizer_env
-                or args.frigate_env):
+                or args.node_red_street or args.node_red_radar_settings or args.node_red_coordinates
+                or args.plate_recognizer_env or args.frigate_env):
             migrate_parser.error(
                 "give at least one of --frigate-config, --node-red-config, --node-red-headings, "
-                "--node-red-cosine, --node-red-street, --node-red-radar-settings, --plate-recognizer-env, "
-                "--frigate-env"
+                "--node-red-cosine, --node-red-street, --node-red-radar-settings, --node-red-coordinates, "
+                "--plate-recognizer-env, --frigate-env"
             )
         return run_migrate(args)
     if args.command == "serve":

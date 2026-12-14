@@ -88,6 +88,16 @@
     ]
   },
   {
+    "name": "Apache ECharts",
+    "license": "Apache-2.0",
+    "url": "https://echarts.apache.org/",
+    "group": "data",
+    "note": "For the radar charts on the Monitoring dashboard",
+    "covers": [
+      "ui:echarts"
+    ]
+  },
+  {
     "name": "Node-RED Dashboard",
     "license": "Apache-2.0",
     "url": "https://github.com/node-red/node-red-dashboard",

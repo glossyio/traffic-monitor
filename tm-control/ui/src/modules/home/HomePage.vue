@@ -1,33 +1,83 @@
 <!--
   The home page: a line about a software update, for everyone, and one about a Wi-Fi join in progress, for an admin;
-  then the device card, with the Status page's verdict as a link to it, then a tile for each app the device has.
-  Viewers get only the apps everyone may use; the API leaves the admin-only ones out for them.
+  then the device card, with the Status page's verdict as a link to it; then, for an admin while a step that counts
+  isn't done and the list isn't hidden, the setup steps (SetupSteps.vue, from the same GET /status, which this page
+  asks again every 10 seconds while the list shows and the page is visible); then a tile for each app the device has.
+  Viewers get only the apps everyone may use; the API leaves the admin-only ones out for them, and they get no steps
+  and no polling.
 -->
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { api, messageOf } from '../../api/client'
+import type { components } from '../../api/schema'
 import type { Device, DeviceApp } from '../../api/types'
 import JoinBanner from '../../components/JoinBanner.vue'
 import StatusCard from '../../components/StatusCard.vue'
 import UpdateBanner from '../../components/UpdateBanner.vue'
 import { MARKS, verdict } from '../../components/status'
+import { useVisiblePoll } from '../../components/visiblePoll'
+import { useSession } from '../../stores/session'
 import { appDetails, appHref } from './apps'
+import SetupSteps from './SetupSteps.vue'
+import { showSteps, stepRows } from './steps'
+
+type Report = components['schemas']['Report']
+
+const session = useSession()
 
 const device = ref<Device | null>(null)
 const error = ref('')
 
-// The verdict from GET /status. The checks can take a few seconds, so it arrives after the card; if it can't be
-// read, the card goes without it.
-const health = ref<ReturnType<typeof verdict> | null>(null)
+// The report from GET /status: the verdict is worked out from it, and so are the setup steps. The checks can take a
+// few seconds, so it arrives after the card; if the first read fails the card goes without it. A later read that
+// fails leaves the last report as it was, because the device may be busy and the page shouldn't flicker.
+const report = ref<Report | null>(null)
+const loadingHealth = ref(false)
+
+const health = computed(() => (report.value ? verdict(report.value.summary) : null))
+const rows = computed(() => stepRows(report.value))
+const stepsShown = computed(() => showSteps(report.value, session.isAdmin))
+
+// Bumped when Hide answers: a read that was asked before then answers with what the device said before it, and must
+// not put the list back.
+let hideAnswers = 0
 
 async function loadHealth() {
+  loadingHealth.value = true
+  const asked = hideAnswers
   try {
     const { data } = await api.GET('/api/v1/status')
-    if (data) health.value = verdict(data.summary)
+    if (data && asked === hideAnswers) report.value = data as Report
   } catch {
-    health.value = null
+    // keep what is drawn
+  } finally {
+    loadingHealth.value = false
   }
 }
+
+// Hide: the device remembers it, and its answer says whether the list is hidden now
+const hiding = ref(false)
+const hideError = ref('')
+
+async function hideSteps() {
+  hiding.value = true
+  hideError.value = ''
+  try {
+    const { data } = await api.PUT('/api/v1/status/steps', { body: { hidden: true } })
+    hideAnswers += 1
+    if (data && report.value) report.value = { ...report.value, steps_hidden: data.hidden }
+  } catch (caught) {
+    hideError.value = messageOf(caught)
+  } finally {
+    hiding.value = false
+  }
+}
+
+useVisiblePoll(() => void loadHealth(), {
+  ms: 10_000,
+  active: () => stepsShown.value,
+  busy: () => loadingHealth.value,
+})
 
 // The device's own clock, as it reports it: "2026-10-27 14:32 (UTC-04:00)"
 function deviceTime(iso: string) {
@@ -94,6 +144,8 @@ onMounted(() => {
           <router-link to="/status" class="text-body-1 text-primary">{{ health.text }}</router-link>
         </div>
       </StatusCard>
+
+      <SetupSteps v-if="stepsShown" :rows="rows" :hiding="hiding" :error="hideError" @hide="hideSteps" />
 
       <section v-for="group in groups" :key="group.title" class="mt-10">
         <h2 class="text-h6 mb-4">{{ group.title }}</h2>

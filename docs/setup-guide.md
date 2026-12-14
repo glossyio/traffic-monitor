@@ -1,12 +1,14 @@
 ---
-description: Turn on detection, adjust the zones to your roadway, and record the device's location so it starts counting.
+description: Claim the device, set the clock, record the location, turn on detection, and adjust the zones so it starts counting.
 ---
 
 # First-time setup
 
-Do these steps once the device is [mounted](deployment-and-mounting-guide.md) and powered on, and again whenever you move it. You need a computer or phone on the same network or on the device's own hotspot, and the device's setup code or administrator login. A device without a radar also needs an SSH client for step 4.
+Do these steps once the device is powered on, and again whenever you move it. You need a computer or phone on the same network or on the device's own hotspot, and the device's setup code or administrator login. A device without a radar also needs an SSH client for step 4.
 
-As installed, the camera and the first radar are turned on in the Traffic Monitor's settings, but Frigate's object detection is off. Nothing is counted until you turn it on in step 2.
+As installed, the camera and the first radar are turned on in the Traffic Monitor's settings, but Frigate's object detection is off. Nothing is counted until you turn it on in step 5.
+
+After you claim the device, the administrator's [home page](use/home-page.md) lists the steps below under **Set up this place**. Each row shows whether its step is done and, when it isn't, what to do and a link to the page where you do it. The list goes by itself once steps 2 and 4 to 7 are done, and you can hide it sooner. Each step below names its row and says what turns it done.
 
 ## 1. Claim the device
 
@@ -25,7 +27,54 @@ A device that hasn't been claimed opens its setup page:
 
 [Control app and login](use/control-app.md) explains each step, and how to add accounts for other people. If the device was claimed already, log in as the administrator.
 
-## 2. Turn on detection
+## 2. Set the clock and the time zone
+
+This is the **Clock** row. Every time the device records is stamped from its clock, so set it first. Open **Date and time** in the control app as the administrator. The page shows the device's clock beside your phone's or computer's. If they differ, choose **Set from this browser**, and check that the time zone is the one where the device stands. A unit at the roadside has no internet, so it keeps time from its own clock chip when it has a battery, and otherwise starts with a clock that is wrong after each power-off. The row is done when the clock is synchronized with a time source, or the unit's clock chip has kept the time. [The Date and time page](use/device-health.md#the-date-and-time-page) explains each button, and [The Clock check](use/device-health.md#the-clock-check) the sentences the row can show.
+
+## 3. Mount the unit
+
+The rest of the steps assume the unit is where it will count, because the location, the way it faces, and the zones all depend on where it stands. [Choose a site and mount](deployment-and-mounting-guide.md) says how to choose the spot and fix the unit there. A trial on a table is fine to try the steps, but go through the location, Mounting, and zones steps again once the unit is in place.
+
+## 4. Set the location and the sensors
+
+This covers two rows, **Location** and **Mounting**.
+
+**Location.** Each place the unit has stood is recorded as a place, with its own time zone, and the data the unit counts there is kept under it. Add the place where the unit stands now, and deploy there:
+
+1. Open **Location** from the control app's menu, as the administrator.
+2. Choose **Add a place**. Enter a description that only you see, paste the latitude and longitude from any maps app, and choose which way each sensor faces, as a compass point. Choose **Save**.
+3. Open the new place in the list, choose **Deploy here**, check the review, and choose **Deploy**.
+
+The review shows the place's time zone, which starts as the clock's. Change it there if the unit stands in another zone; [Set the place's time zone](use/location.md#set-the-places-time-zone) explains it. The row is done when the place in use has a time zone and, for the place the unit started with, a latitude and longitude. Recording a location is your choice: a place you add and deploy with no location also makes the row done, and a unit that stays in one place and never shares its data can count without one. A place that lacks only its time zone needs only that, which you pick on the Location page.
+
+**Mounting.** To record the way the sensors face, and how the unit is mounted, choose **Mounting** on the place in use, and fill in the page. Set each sensor's heading on its dial, then its height above the road and its tilt or the distance to the centre of its view, and for a radar the angle into the road, or start from a usual mount. A radar needs its angle into the road so that it measures speeds right. The page records no roll, so level the camera from side to side when you mount it. The row is done when each camera and radar has its heading, and each radar its angle into the road. [Places and location](use/location.md) explains each step, and how precisely the database stores the location.
+
+Then check that the sensors in the Traffic Monitor's settings match the hardware. A device with the Pi camera and one radar needs no change. On a device without a radar, open **Cameras** in the control app, open the camera's **Settings**, and set **Radar** to **No radar**. The camera's other settings are there too, and [Cameras](use/cameras.md) explains them. Turning off the radar itself takes a line in the settings file, so connect over SSH and open it:
+
+```bash
+sudo nano /opt/traffic-monitor/node-red-tm/config/config.yml
+```
+
+The camera and radar, as installed. A device without a radar needs `enabled: false` under `TM_RADAR_SERIAL_PORT_00`:
+
+```yaml
+sensors:
+    cameras:
+        picam_h265:
+            enabled: true
+            camera_radar: TM_RADAR_SERIAL_PORT_00
+    radars:
+        TM_RADAR_SERIAL_PORT_00:
+            enabled: true
+```
+
+Save with Ctrl+O and leave nano with Ctrl+X. The Traffic Monitor reads the file again as soon as you save it, so no restart is needed. A change that doesn't take effect usually means a YAML error, such as a wrong indent.
+
+[config.yml settings](configuration/node-red-config.md) describes every setting in this file, including the optional [ThingsBoard](data-and-payloads/integrations.md) upload.
+
+## 5. Turn on detection
+
+This is the **Detection** row. The row is done when Frigate's detection is on for each camera that is recorded.
 
 1. Open **Cameras** from the home page, logged in as the administrator.
 2. Choose **Settings** on the camera's row.
@@ -33,12 +82,16 @@ A device that hasn't been claimed opens its setup page:
 
 The switch takes effect when you save, without restarting Frigate; see [Change a camera's settings](use/cameras.md#change-a-cameras-settings). Frigate's live view then draws a box around anything that moves past the camera.
 
-## 3. Adjust the zones
+## 6. Adjust the zones
+
+This is the **Zones** row. The row is done when you have adjusted the zones in Frigate after the place was set up, or have said they fit.
 
 The Traffic Monitor looks for four zones with fixed names. A new device has all four drawn as a generic starting layout: `zone_capture` over the whole picture, `zone_far` over the top half, `zone_near` over the bottom half, and `zone_radar` in the middle. Drag their corners to fit your road.
 
 1. In Frigate, go to **Settings > Camera configuration > Masks / Zones**.
 2. Edit each zone in the table below, then save. Frigate restarts.
+
+If the zones as they are already cover the street, open **Cameras** and choose **These zones fit** on the camera's line; [Whether a camera's zones fit](use/cameras.md#whether-a-cameras-zones-fit) says more.
 
 | Zone | Draw it over | Used for |
 |---|---|---|
@@ -73,50 +126,26 @@ Where the camera's view takes in a crossing, the radar can't tell one street fro
 
 Then record that the camera's view takes in an intersection. Open **Location**, choose **Mounting** on the place in use, and tick **This view takes in an intersection** in the radar's section, or at the end of the camera's section on a unit with no radar; [At an intersection](use/location.md#at-an-intersection) says more. The tick is the `intersection` setting in the sensor's `deployment:` block, as in [How a sensor is mounted](configuration/node-red-config.md#how-a-sensor-is-mounted). On a camera with an enabled radar, a radar speed then goes only to an event that entered `zone_radar` and moved the way the radar saw. An event that never entered `zone_radar`, such as a vehicle seen only in a leg zone, gets no radar speed, and its `direction_source` is `zones_intersection`. Frigate's own speed still fills in where Frigate measured one, but Frigate measures a speed only in a zone whose side lengths you entered, usually `zone_radar`, so such an event usually has no speed at all. [Direction and speed](data-and-payloads/events-payload.md#direction-and-speed) has the details.
 
-## 4. Record the location and sensors
+## 7. Check the counts
 
-The installer leaves the device's time zone as Raspberry Pi OS or Raspberry Pi Imager set it, and the dashboards show times in that zone. Whether or not you record a location, open **Date and time** in the control app as the administrator and check that the zone is the one where the device stands; [the Date and time page](use/device-health.md#the-date-and-time-page) explains how to change it.
-
-The location is optional. If the device stays in one place and you never share its data, it can count without one. To record where the device is and which way it faces:
-
-1. Open **Location** from the control app's menu, as the administrator.
-2. Choose **Add a place**. Enter a description that only you see, paste the latitude and longitude from any maps app, and choose which way each sensor faces, as a compass point. Choose **Save**.
-3. Open the new place in the list, choose **Deploy here**, check the review, and choose **Deploy**.
-
-To record the way the sensors face, and how the unit is mounted, choose **Mounting** on the place in use, **First location**, and fill in the page. Set each sensor's heading on its dial, then its height above the road and its tilt or the distance to the centre of its view, and for a radar the angle into the road, or start from a usual mount. The page records no roll, so level the camera from side to side when you mount it. [Places and location](use/location.md) explains each step, and how precisely the database stores the location.
-
-Then check that the sensors in the Traffic Monitor's settings match the hardware. A device with the Pi camera and one radar needs no change. On a device without a radar, open **Cameras** in the control app, open the camera's **Settings**, and set **Radar** to **No radar**. The camera's other settings are there too, and [Cameras](use/cameras.md) explains them. Turning off the radar itself takes a line in the settings file, so connect over SSH and open it:
-
-```bash
-sudo nano /opt/traffic-monitor/node-red-tm/config/config.yml
-```
-
-The camera and radar, as installed. A device without a radar needs `enabled: false` under `TM_RADAR_SERIAL_PORT_00`:
-
-```yaml
-sensors:
-    cameras:
-        picam_h265:
-            enabled: true
-            camera_radar: TM_RADAR_SERIAL_PORT_00
-    radars:
-        TM_RADAR_SERIAL_PORT_00:
-            enabled: true
-```
-
-Save with Ctrl+O and leave nano with Ctrl+X. The Traffic Monitor reads the file again as soon as you save it, so no restart is needed. A change that doesn't take effect usually means a YAML error, such as a wrong indent.
-
-[config.yml settings](configuration/node-red-config.md) describes every setting in this file, including the optional [ThingsBoard](data-and-payloads/integrations.md) upload.
-
-## 5. Check the counts
-
-Open **Dashboard** from the home page. It opens on [Monitoring](ui/monitoring.md), which shows a count a few seconds after each object passes through `zone_capture`, and speed statistics for objects that also passed through `zone_radar`. Today's counts run from 04:00 to 04:00 local time.
+This is the **First count** row. The row is done when every recorded camera has counted something at this place. Move something through the camera's view, or wait for traffic, and open **Dashboard** from the home page. It opens on [Monitoring](ui/monitoring.md), which shows a count a few seconds after each object passes through `zone_capture`, and speed statistics for objects that also passed through `zone_radar`. Today's counts run from 04:00 to 04:00 local time.
 
 ??? question "No counts?"
 
     Work down the list:
 
-    1. **Frigate shows no boxes around moving objects.** Detection is off (step 2), or the camera is off: in the configuration editor, `cameras: picam_h265:` needs `enabled: true`. If the live view is black, open **Camera feeds** from the home page to check that the camera itself streams.
-    2. **Frigate detects objects, but the dashboard stays at zero.** The objects aren't passing through `zone_capture` (step 3), or the camera isn't recorded: on the control app's [Cameras page](use/cameras.md), the camera needs **Frigate detection** and **Database capture** on, and Frigate's camera must have an entry, or the page shows it as new in Frigate. If your edits in the settings file don't take effect, check it for a YAML error.
+    1. **Frigate shows no boxes around moving objects.** Detection is off (step 5), or the camera is off: in the configuration editor, `cameras: picam_h265:` needs `enabled: true`. If the live view is black, open **Camera feeds** from the home page to check that the camera itself streams.
+    2. **Frigate detects objects, but the dashboard stays at zero.** The objects aren't passing through `zone_capture` (step 6), or the camera isn't recorded: on the control app's [Cameras page](use/cameras.md), the camera needs **Frigate detection** and **Database capture** on, and Frigate's camera must have an entry, or the page shows it as new in Frigate. If your edits in the settings file don't take effect, check it for a YAML error.
     3. **Counts but no speeds.** The radar must be `enabled: true` and named in the camera's `camera_radar`, and `zone_radar` must cover the road. The Status page's radar row says whether the radar is plugged in and read; see [The radar check](use/device-health.md#the-radar-check). A radar plugged in after Node-RED started needs a restart of Node-RED, which the row offers. A radar added after the software was installed needs `bash traffic-monitor/script/tmsetup.sh -t node-red-tm`.
     4. **Still nothing.** Look at the logs in [System administration](use/system-admin.md), then ask in the [chat](help-and-faq/where-can-i-get-support.md).
+
+## 8. Join Wi-Fi, share data, or show on the public map (optional)
+
+The home page lists **Wi-Fi** and **Sharing** after the six steps. They are never to do: a unit that stays offline, or shares nothing, is working, and neither counts toward "done".
+
+* **Wi-Fi:** to put the unit on a network, open **Network** as the administrator, choose **Refresh**, pick the network, and type its password; [Put the unit on a Wi-Fi network](use/wifi-hotspot.md#put-the-unit-on-a-wi-fi-network) walks through it.
+* **Sharing:** the **Sharing** page chooses whether the unit uploads its data, how much of its location goes with it, and whether the place appears on the public map. Nothing is shared until you turn it on; [Share data](use/sharing.md) explains the choices.
+
+## After you move the unit
+
+Moving the unit to a new place starts the steps again. Add the new place on the **Location** page and deploy there, as in step 4. The list on the home page comes back, even if you hid it, and the rows that depend on the place, such as Zones and First count, read as to do again until you have set them for the new place. [Move or turn the device](use/location.md#move-or-turn-the-device) says what each kind of move changes.

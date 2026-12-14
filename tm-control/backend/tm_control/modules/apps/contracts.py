@@ -17,10 +17,11 @@ from urllib.parse import quote
 
 from tm_control.core.checks import Check, CheckGroup, Context, Fix
 from tm_control.core.secrets import FRIGATE_PLUS_API_KEY, THINGSBOARD_ACCESS_TOKEN
-from tm_control.modules.apps import probes
+from tm_control.modules.apps import probes, setup
 from tm_control.modules.apps.checks import REFUSED_KEY, listed, quoted, traceback_last_line, validation_messages
 from tm_control.modules.location.config import (
     camera_entries,
+    mountings_of,
     read_deployment,
     read_sharing,
     sends_public_map,
@@ -28,7 +29,10 @@ from tm_control.modules.location.config import (
     sharing_kind,
 )
 from tm_control.modules.location.coordinates import exact, point_centre, read_heading
+from tm_control.modules.location.mounting import missing as missing_mounting
 from tm_control.modules.location.places import Places
+from tm_control.modules.location.setup_marks import ZoneNotes
+from tm_control.modules.services.units import restart_fix
 from tm_control.modules.sharing import in_force
 from tm_control.modules.sharing.consents import FILE, MAINTAINER, PRE_CONSENT, Consents, target_key
 
@@ -74,6 +78,21 @@ def _compared(read, frigate: dict | None):
     return compare(camera_entries(read.data), cameras, radars)
 
 
+def camera_rows(context: Context) -> tuple[list | None, str]:
+    """(the Cameras page's rows, "") for config.yml and Frigate's config, or (None, why not): "config.yml is missing"
+    (or its two siblings from CONFIG_YML_PROBLEM), "Frigate isn't answering", or "Frigate is in safe mode, with no
+    cameras". A check puts its own ending after the reason."""
+    read = probes.config_yml(context)
+    if read.data is None:
+        return None, CONFIG_YML_PROBLEM[read.problem]
+    frigate = probes.frigate_config(context)
+    if frigate is None:
+        return None, "Frigate isn't answering"
+    if probes.frigate_safe_mode(frigate):
+        return None, "Frigate is in safe mode, with no cameras"
+    return _compared(read, frigate), ""
+
+
 def _codes(row) -> set[str]:
     return {issue.code for issue in row.issues}
 
@@ -87,9 +106,10 @@ def frigate_zones_link(frigate_camera: str) -> Fix:
 def cameras_in_config(context: Context) -> list[Check]:
     """Every Frigate camera that is on, with detection not off, has a sensors.cameras entry that points at it (by
     frigate_camera, else by its key), no two entries point at the same camera, and an entry that records is paired with
-    a camera that detects. An entry whose Database capture is off is flagged only while Frigate detects on its camera,
-    and not at all when its camera is gone or turned off: nothing is recorded from it, so nothing is dropped. With no
-    camera having both switches on, the check passes."""
+    a camera that is on. An entry whose Database capture is off is flagged only while Frigate detects on its camera,
+    and not at all when its camera is gone or turned off: nothing is recorded from it, so nothing is dropped. Whether
+    Frigate's detection is on is the Detection check's to say, not this one's. With no camera having both switches on,
+    the check passes."""
 
     def check(status, detail, fix=None):
         return [Check(id="config.cameras", title="Cameras in config.yml", status=status, detail=detail, fix=fix)]
@@ -120,9 +140,6 @@ def cameras_in_config(context: Context) -> list[Check]:
         elif "capture_off" in codes:
             warnings.append(f"Events from {label} are not recorded: Database capture is off for it in config.yml. "
                             "Turn it on if you want them.")
-        elif "detect_off" in codes:
-            warnings.append(f"Events from {label} are not recorded: Frigate's detection is off for it. Turn Frigate "
-                            "detection on if you want them.")
         elif "gone" in codes or "camera_off" in codes:
             gone.append(label)
         elif row.in_frigate == "on" and row.enabled:
@@ -143,8 +160,49 @@ def cameras_in_config(context: Context) -> list[Check]:
                        "config.yml.")
 
 
+def detection(context: Context) -> list[Check]:
+    """Frigate's detection is on for every recorded camera (an entry with Database capture on, paired with an enabled
+    Frigate camera). Off is "to do" for a camera that hasn't counted at this place, and a warning for one that has, or
+    when Node-RED can't say. With no camera recorded it is "to do" too."""
+
+    def check(status, detail):
+        return [Check(id="config.detection", title="Detection", status=status, detail=detail,
+                      fix=None if status in ("ok", "unknown") else CAMERAS_LINK)]
+
+    rows, why = camera_rows(context)
+    if rows is None:
+        return check("unknown", f"{why}, so detection can't be checked.")
+    recorded = setup.recorded(rows)
+    if not recorded:
+        return check("todo", "No camera has both Frigate detection and Database capture on, so nothing is counted.")
+    stopped, new, on = [], [], []
+    off = [row for row in recorded if row.detect is False]
+    reading = setup.counted(context) if off else None
+    for row in recorded:
+        label = _label(row.name, row.frigate_camera)
+        if row.detect is not False:
+            on.append(label)
+        elif setup.in_service(reading, row.name):
+            stopped.append(label)
+        else:
+            new.append(label)
+    sentences = []
+    if stopped:
+        sentences.append(f"Detection is off for {listed(stopped)}, which counted here before, so counting has "
+                         "stopped. Turn Frigate detection back on.")
+    if new:
+        sentences.append(f"Detection is off for {listed(new)}, so nothing is counted yet.")
+    if stopped:
+        return check("warn", " ".join(sentences))
+    if new:
+        return check("todo", " ".join(sentences))
+    return check("ok", f"Detection is on for {listed(on)}.")
+
+
 def zones(context: Context) -> list[Check]:
-    """Each camera enabled in both has the zones the flows expect in Frigate, turned on."""
+    """Each camera enabled in both has the zones the flows expect in Frigate, turned on. Then each recorded camera's
+    zones note: "to do" while its zones are as they were when the place was set up and nobody has said they fit, and
+    "couldn't be checked" for a camera with no note while Node-RED can't say whether it has counted."""
 
     def check(status, detail, fix=None):
         return [Check(id="config.zones", title="Zones", status=status, detail=detail, fix=fix)]
@@ -159,7 +217,8 @@ def zones(context: Context) -> list[Check]:
         return check("unknown", "Frigate is in safe mode, with no cameras, so the cameras' zones can't be checked; see "
                                 "the Frigate check under Apps.")
     problems, cameras, any_missing, off_count = [], [], False, 0
-    for row in _compared(read, frigate):
+    rows = _compared(read, frigate)
+    for row in rows:
         # A duplicate's Frigate camera is its first entry's, which is checked there
         if "zones" not in _codes(row):
             continue
@@ -185,7 +244,34 @@ def zones(context: Context) -> list[Check]:
         # Zones are drawn in Frigate: one camera's link opens its zones there; the Cameras page marks each of several
         link = frigate_zones_link(cameras[0]) if len(cameras) == 1 else CAMERAS_LINK
         return check("warn", " ".join(problems) + " " + fix, link)
-    return check("ok", f"Each enabled camera has {listed(ZONES)}, turned on.")
+    present = f"Each enabled camera has {listed(ZONES)}, turned on."
+    if context.state is None:
+        return check("ok", present)
+    recorded = setup.recorded(rows)
+    if not recorded:
+        return check("ok", present)
+    notes = _zone_notes(context, recorded, probes.mapping(frigate.get("cameras")))
+    untouched = [_label(row.name, row.frigate_camera) for row in recorded if notes[row.name] == "untouched"]
+    pending = [_label(row.name, row.frigate_camera) for row in recorded if notes[row.name] == "pending"]
+    # "To do" comes before "couldn't be checked": a camera known to be untouched is something to do now, whatever
+    # another camera's note turns out to be once Node-RED answers
+    if untouched:
+        return check("todo", f"The zones of {listed(untouched)} are as they were when this place was set up. Adjust "
+                             "them in Frigate to fit the street, or say on the Cameras page that they fit.",
+                     CAMERAS_LINK)
+    if pending:
+        return check("unknown", f"Node-RED didn't answer, so it isn't known yet whether the zones of {listed(pending)} "
+                                "were adjusted for this place.")
+    return check("ok", f"{present} They were adjusted or confirmed for this place.")
+
+
+def _zone_notes(context: Context, recorded: list, cameras: dict) -> dict:
+    """Each recorded camera's zones note, settled against Frigate's running config (by the camera's config.yml key)."""
+    # Imported here: the cameras package imports this module.
+    from tm_control.modules.cameras.zones import zones_hash
+
+    hashes = {row.name: zones_hash(probes.mapping(cameras.get(row.frigate_camera))) for row in recorded}
+    return ZoneNotes(context.state).settle(hashes, setup.counted(context))
 
 
 def zone_names(context: Context) -> list[Check]:
@@ -293,6 +379,7 @@ def radar_names(context: Context) -> list[Check]:
 
 
 LOCATION_LINK = Fix(kind="link", href="/location", text="Open the Location page")
+MOUNTING_LINK = Fix(kind="link", href="/location/mounting", text="Open the Mounting page")
 HEADINGS_JOURNAL = 'sudo journalctl -u node-red-tm | grep "tm-control migrate"'  # what the bearing conversion prints
 
 
@@ -348,6 +435,28 @@ def _sensor_deployments(data: dict) -> list[tuple[str, dict, bool]]:
     return found
 
 
+def _place_to_do(context: Context) -> str | None:
+    """What the place in use still lacks: the first place the unit made (source `default`) with no point, and any
+    place with no time zone. None when the places can't be read, none is in use, or nothing lacks. Never says which
+    place, where, or in which zone."""
+    if context.state is None:
+        return None
+    place = Places(context.state).in_use()
+    if place is None:
+        return None
+    no_point = place.source == "default" and (place.lat is None or place.lon is None)
+    no_zone = place.timezone is None
+    if no_point and no_zone:
+        # Not "correct this place's location": a place with no point can't be corrected to one (409 no_location).
+        return ("This place has no latitude and longitude, and no time zone. Add the place where the unit is, with "
+                "its time zone, and deploy there.")
+    if no_point:
+        return "This place has no latitude and longitude. Add the place where the unit is and deploy there."
+    if no_zone:
+        return "This place has no time zone. Pick it on the Location page."
+    return None
+
+
 def location(context: Context) -> list[Check]:
     """The deployment block holds values Node-RED accepts (coordinates, headings, survey id), no
     sensor carries its own coordinates, and the survey id in the file is a place this device has. Never shows a
@@ -381,8 +490,11 @@ def location(context: Context) -> list[Check]:
 
     warnings = old_bearings
     if ignored:
-        warnings.append(f"In config.yml, {listed(ignored)} {'is' if len(ignored) == 1 else 'are'} ignored; the "
-                        "location is per unit; tmsetup removes it.")
+        one = len(ignored) == 1
+        them = "it" if one else "them"
+        warnings.append(f"In config.yml, {listed(ignored)} {'is' if one else 'are'} ignored: a location belongs to "
+                        "the whole unit and is set on the Location page, not per sensor. Restart Node-RED to remove "
+                        f"{them} now; Node-RED also removes {them} whenever it starts.")
     if context.state is not None:
         places = Places(context.state)
         if places.reconciled_at() is None:
@@ -390,12 +502,50 @@ def location(context: Context) -> list[Check]:
         elif settings.survey_id is not None and places.get(settings.survey_id) is None:
             warnings.append("deployment.survey_id names a place this device doesn't have.")
     if warnings:
-        return check("warn", " ".join(warnings), LOCATION_LINK)
+        # A restart is the whole cure when the stray coordinates are all there is; anything else needs the page
+        fix = restart_fix("node-red-tm.service") if ignored and len(warnings) == 1 else None
+        return check("warn", " ".join(warnings), fix or LOCATION_LINK)
+    unset = _place_to_do(context)
+    if unset is not None:
+        return check("todo", unset, LOCATION_LINK)
     if settings.survey_id is not None:
         return check("ok", f"Place {settings.survey_id} is in use.")
     if deployment.get("lat") in (None, "") and deployment.get("lon") in (None, ""):
         return check("ok", "No location is set.")
     return check("ok", "The location's values are valid.")
+
+
+def mounting(context: Context) -> list[Check]:
+    """Each enabled camera and radar has a heading, and each enabled radar its angle into the road, read as the engine
+    reads them (a top-level value copied down to a sensor with none of its own). Not set is "to do"."""
+
+    def check(status, detail, fix=None):
+        return [Check(id="config.mounting", title="Mounting", status=status, detail=detail, fix=fix)]
+
+    read = probes.config_yml(context)
+    if read.data is None:
+        return check("unknown", f"{CONFIG_YML_PROBLEM[read.problem]}, so how the sensors are mounted can't be "
+                                "checked.")
+    found = [m for m in mountings_of(read.data) if m.sensor_type in ("cameras", "radars")]
+    frigate = {entry.name: entry.frigate_camera for entry in camera_entries(read.data)}
+    no_heading, no_angle = [], []
+    for sensor_type, name, field in missing_mounting(found):
+        if field == "road_angle_deg":
+            no_angle.append(name)
+        else:
+            no_heading.append(_label(name, frigate[name]) if sensor_type == "cameras" else name)
+    sentences = []
+    if no_heading:
+        sentences.append(f"No heading is set for {listed(no_heading)}.")
+    if no_angle:
+        sentences.append(f"No angle into the road is set for {listed(no_angle)}, so speeds aren't corrected for it.")
+    if sentences:
+        return check("todo", " ".join(sentences), MOUNTING_LINK)
+    if not found:
+        return check("ok", "No camera or radar is enabled.")
+    if any(m.sensor_type == "radars" for m in found):
+        return check("ok", "Each sensor has its heading, and each radar its angle into the road.")
+    return check("ok", "Each sensor has its heading.")
 
 
 # config.yml keys that held a secret before the secrets moved to their own files. Nothing reads them now.
@@ -679,5 +829,6 @@ def frigate_plus(context: Context) -> list[Check]:
 GROUP = CheckGroup(
     "config",
     "Configuration",
-    [cameras_in_config, zones, zone_names, setup_names, radar_names, location, thingsboard, sharing, frigate_plus],
+    [cameras_in_config, detection, zones, zone_names, setup_names, radar_names, location, mounting, thingsboard,
+     sharing, frigate_plus],
 )

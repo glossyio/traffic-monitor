@@ -11,8 +11,9 @@ confirmed for the place where a sensor has none in the file and faces as stored,
 over whatever the installer rendered; blank lat and lon get the place's point back too, since a place with a point is
 never corrected to none (decision 9).
 
-Runs at claim, on every GET /surveys, and on every status report (decision 5), always under app_state.reconcile_lock,
-and so does the sharing follow step after it (modules/sharing/follow.py).
+Runs at claim, on every GET /surveys, on every status report (decision 5), and from the config watch (watch.py) when
+the app starts and after each change to the file, always under app_state.reconcile_lock, and so does the sharing
+follow step after it (modules/sharing/follow.py).
 Nothing here logs a coordinate, a description, an id, or anything read from a file: only exception class names and
 counts.
 """
@@ -107,21 +108,39 @@ def for_status_report(app_state) -> None:
     """ensure() for a status report, which any user's request may start (so no user id), and which it must never
     fail or hold up for long: a write in progress (a deploy that waits for Node-RED) leaves this run to the next
     report, and an error is logged by its class name only."""
-    lock = app_state.reconcile_lock
-    if not lock.acquire(timeout=STATUS_LOCK_WAIT):
+    result = unattended(app_state)
+    if result is None:
         log.info("reconcile skipped for the status report: a write is in progress")
         return
+    places, sharing = result
+    if places is not None:
+        log.warning("reconcile for the status report failed: %s", places)
+    if sharing is not None:
+        log.warning("the sharing follow for the status report failed: %s", sharing)
+
+
+def unattended(app_state) -> tuple[str | None, str | None] | None:
+    """The run a status report and the config watch (watch.py) make: ensure() with no user, which must never fail or
+    hold up for long. None when a write held app_state.reconcile_lock for STATUS_LOCK_WAIT and nothing ran. Otherwise
+    (places, sharing): the class name of what the places part and of what the sharing follow raised, each None when that
+    part went through; the follow runs whatever the places part did. Logs nothing and never raises: each caller logs
+    in its own words."""
+    lock = app_state.reconcile_lock
+    if not lock.acquire(timeout=STATUS_LOCK_WAIT):
+        return None
+    places = sharing = None
     try:
         try:
             _ensure(app_state, None)
         except Exception as error:  # a ConfigError (the file changed meanwhile, or isn't writable) or anything else
-            log.warning("reconcile for the status report failed: %s", type(error).__name__)
+            places = type(error).__name__
         try:
             follow.run(app_state)
         except Exception as error:  # likewise
-            log.warning("the sharing follow for the status report failed: %s", type(error).__name__)
+            sharing = type(error).__name__
     finally:
         lock.release()
+    return places, sharing
 
 
 def _ensure(app_state, user_id) -> Outcome:

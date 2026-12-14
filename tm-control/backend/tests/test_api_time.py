@@ -10,6 +10,7 @@ from tm_control.adapters import timedate
 from tm_control.adapters.command import CommandResult
 from tm_control.core.checks import Context, Fix
 from tm_control.modules import MODULES
+from tm_control.modules.apps import setup
 from tm_control.modules.time.checks import clock
 
 # The module, not the APIRouter that tm_control.modules.time exports under the same name
@@ -487,7 +488,8 @@ def test_an_ntp_toggle_runs_before_the_zone_and_its_failure_leaves_the_zone(
     assert systemctl == [] and tzset == []
 
 
-def test_a_failed_set_time_offline_turns_ntp_back_on(device_client, login, timedatectl, systemctl):
+def test_a_failed_set_time_offline_turns_ntp_back_on(device_client, login, timedatectl, systemctl, monkeypatch):
+    monkeypatch.setattr(timedate, "chip_time", lambda: None)  # the bench's own chip must not answer
     timedatectl.props["NTPSynchronized"] = "no"
     timedatectl.failing["set-time"] = 1
     login(device_client, *ADMIN)
@@ -911,37 +913,142 @@ def test_openapi_declares_the_time_models(client):
 # The check
 
 
-def run_clock(monkeypatch, timedatectl, now=None):
+LINK = Fix(kind="link", text="Set the date and time", href="/time")
+ZONE = "America/Los_Angeles"
+OFFLINE = "No time source is reachable, so the clock runs on its own. Set the date and time, or join Wi-Fi."
+STOPPED = ("The clock stopped while the unit was off, so it is behind by as long as the unit was off. "
+           "Set the date and time, or join Wi-Fi.")
+DISAGREE = "The clock and the unit's clock chip disagree. Set the date and time, or join Wi-Fi."
+NOW = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
+NOW_S = int(NOW.timestamp())
+
+
+def run_clock(monkeypatch, timedatectl, now=None, chip=None, counted=None):
+    """The check, with the clock chip's seconds (None: unreadable) and Node-RED's `counted` answer faked."""
     monkeypatch.setattr(timedate, "run", timedatectl)
     if now is not None:
         monkeypatch.setattr(timedate, "now", lambda: now)
+    monkeypatch.setattr(timedate, "chip_time", lambda: chip)
+    monkeypatch.setattr(setup, "counted", lambda context: counted)
     return clock(Context(None, None, None))
+
+
+def offline(**props):
+    fake = FakeTimedatectl()
+    fake.props["NTPSynchronized"] = "no"
+    fake.props.update(props)
+    return fake
 
 
 def test_time_checks(monkeypatch):
     fake = FakeTimedatectl()
     (check,) = run_clock(monkeypatch, fake)
-    assert (check.id, check.title, check.status, check.detail) == ("time.plausible", "Clock", "ok", "Synchronized.")
+    assert (check.id, check.title, check.status, check.detail) == (
+        "time.plausible", "Clock", "ok", f"Synchronized. Time zone {ZONE}.")
     assert check.fix is None
 
-    link = Fix(kind="link", text="Set the date and time", href="/time")
     (check,) = run_clock(monkeypatch, fake, datetime(2020, 5, 1, 12, 0, tzinfo=timezone.utc))
-    assert check.status == "error" and check.fix == link
+    assert check.status == "error" and check.fix == LINK
     assert check.detail == "The clock is wrong; set it on the Date and time page."
-
-    monkeypatch.undo()
-    fake.props["NTPSynchronized"] = "no"
-    (check,) = run_clock(monkeypatch, fake)
-    assert check.status == "warn" and check.fix == link
-    assert check.detail == "No time source reachable (offline?); the clock runs on its own."
-
-    fake.props["NTP"] = "no"
-    (check,) = run_clock(monkeypatch, fake)
-    assert (check.status, check.detail, check.fix) == ("ok", "Set by hand.", None)
 
     fake.failing["show"] = 1
     (check,) = run_clock(monkeypatch, fake)
     assert check.status == "unknown" and check.title == "Clock" and check.fix is None
+    assert check.detail == "The device's date and time couldn't be read."
+
+
+def test_a_chip_that_kept_the_time_is_ok_offline(monkeypatch):
+    (check,) = run_clock(monkeypatch, offline(), NOW, chip=NOW_S - 40, counted={"picam_h265": False})
+    assert (check.status, check.detail, check.fix) == (
+        "ok", f"No time source is reachable. The unit's clock has kept the time since it was last set. "
+              f"Time zone {ZONE}.", None)
+
+
+def test_a_chip_that_kept_the_time_with_the_time_service_off_is_ok(monkeypatch):
+    (check,) = run_clock(monkeypatch, offline(NTP="no"), NOW, chip=NOW_S - 40)
+    assert (check.status, check.detail, check.fix) == (
+        "ok", f"The time service is off. The unit's clock has kept the time since it was last set. "
+              f"Time zone {ZONE}.", None)
+
+
+def test_a_synchronized_clock_ignores_the_chip(monkeypatch):
+    (check,) = run_clock(monkeypatch, FakeTimedatectl(), NOW, chip=11)
+    assert (check.status, check.detail) == ("ok", f"Synchronized. Time zone {ZONE}.")
+
+
+def test_a_chip_that_lost_power_is_to_do_then_a_warning(monkeypatch):
+    for counted, status in (({"picam_h265": False}, "todo"), ({"picam_h265": True}, "warn"), (None, "warn"),
+                            ({}, "todo")):
+        (check,) = run_clock(monkeypatch, offline(), NOW, chip=11, counted=counted)
+        assert (check.status, check.detail, check.fix) == (status, STOPPED, LINK), counted
+
+
+def test_a_chip_that_lost_power_is_to_do_with_the_time_service_off_too(monkeypatch):
+    (check,) = run_clock(monkeypatch, offline(NTP="no"), NOW, chip=11, counted={"picam_h265": False})
+    assert (check.status, check.detail, check.fix) == ("todo", STOPPED, LINK)
+
+
+def test_a_chip_and_clock_far_apart_disagree(monkeypatch):
+    for counted, status in (({"picam_h265": False}, "todo"), ({"picam_h265": True}, "warn")):
+        (check,) = run_clock(monkeypatch, offline(), NOW, chip=NOW_S - 86400, counted=counted)
+        assert (check.status, check.detail, check.fix) == (status, DISAGREE, LINK)
+    (check,) = run_clock(monkeypatch, offline(), NOW, chip=NOW_S + 86400, counted={"picam_h265": False})
+    assert (check.status, check.detail) == ("todo", DISAGREE)
+
+
+def test_an_hour_apart_is_the_limit(monkeypatch):
+    (check,) = run_clock(monkeypatch, offline(), NOW, chip=NOW_S - 3600, counted={})
+    assert check.status == "ok"
+    (check,) = run_clock(monkeypatch, offline(), NOW, chip=NOW_S - 3601, counted={})
+    assert (check.status, check.detail) == ("todo", DISAGREE)
+    (check,) = run_clock(monkeypatch, offline(), NOW, chip=NOW_S + 3600, counted={})
+    assert check.status == "ok"
+    (check,) = run_clock(monkeypatch, offline(), NOW, chip=NOW_S + 3601, counted={})
+    assert check.status == "todo"
+
+
+def test_an_unreadable_chip_with_the_time_service_off_is_set_by_hand(monkeypatch):
+    (check,) = run_clock(monkeypatch, offline(NTP="no"), NOW, chip=None, counted={})
+    assert (check.status, check.detail, check.fix) == ("ok", f"Set by hand. Time zone {ZONE}.", None)
+
+
+def test_an_unreadable_chip_and_no_time_source_is_to_do_then_a_warning(monkeypatch):
+    for counted, status in (({"picam_h265": False}, "todo"), ({"picam_h265": True}, "warn"), (None, "warn")):
+        (check,) = run_clock(monkeypatch, offline(), NOW, chip=None, counted=counted)
+        assert (check.status, check.detail, check.fix) == (status, OFFLINE, LINK), counted
+
+
+def test_a_clock_before_2026_is_an_error_whatever_the_chip_says(monkeypatch):
+    (check,) = run_clock(monkeypatch, offline(), datetime(2020, 5, 1, tzinfo=timezone.utc), chip=NOW_S, counted={})
+    assert (check.status, check.fix) == ("error", LINK)
+
+
+def test_the_update_pages_context_reads_a_stopped_chip_as_a_warning(monkeypatch):
+    from tm_control.modules.update import checks
+
+    monkeypatch.setattr(timedate, "run", offline())
+    monkeypatch.setattr(timedate, "now", lambda: NOW)
+    monkeypatch.setattr(timedate, "chip_time", lambda: 11)
+    (found,) = checks.clock(Context(None, None, None))
+    assert (found.id, found.status, found.detail, found.fix) == ("update.clock", "warn", STOPPED, LINK)
+
+
+def test_chip_time_reads_whole_seconds_and_never_raises(monkeypatch, tmp_path):
+    path = tmp_path / "since_epoch"
+    monkeypatch.setattr(timedate, "CHIP", path)
+    assert timedate.chip_time() is None  # missing
+    path.write_text("1796126400\n")
+    assert timedate.chip_time() == 1796126400
+    path.write_text("11")
+    assert timedate.chip_time() == 11
+    for text in ("", "\n", "soon", "12.5"):
+        path.write_text(text)
+        assert timedate.chip_time() is None, text
+    path.write_bytes(b"\xff\xfe")
+    assert timedate.chip_time() is None
+    path.unlink()
+    path.mkdir()  # a directory can't be read
+    assert timedate.chip_time() is None
 
 
 def test_device_client_reports_the_clock_without_running_timedatectl(device_client, login, monkeypatch):

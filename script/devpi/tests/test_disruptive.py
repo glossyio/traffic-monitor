@@ -395,6 +395,34 @@ def test_restart_from_the_control_app(host, address, tm_login):
     assert not waiting, f"{UNIT_RESTART_SECONDS} s after the restart was queued, {waiting} wasn't active again"
 
 
+STARTING_ROWS = ("apps.frigate.reachable", "apps.frigate.cameras", "apps.go2rtc.streams", "hardware.hevc.passed")
+STARTING_WATCH_SECONDS = 100  # from the restart's request; under the control app's FRIGATE_START (120 from active)
+
+
+def test_a_frigate_restart_shows_no_problem_while_it_starts(host, address, tm_login):
+    """While Frigate starts after a restart from the control app, no row that was passing before it reads as a
+    problem: the rows say Frigate is starting. Restarts Frigate once."""
+    cookie = session(address, *tm_login)
+    checks = status_checks(address, cookie)
+    watched = [check_id for check_id, (status, _) in checks.items()
+               if status == "ok" and (check_id in STARTING_ROWS or check_id.startswith("hardware.detector."))]
+    assert watched, "none of the rows was passing before the restart, so there is nothing to watch"
+    before = {"frigate.service": invocation(host, "frigate.service")}
+    answer = request_from_this_machine(address, f"{API}/services/frigate.service/restart", "POST", cookie, {})
+    assert answer.status == 202, f"POST {API}/services/frigate.service/restart answered {answer.status}"
+    problems = []
+    deadline = time.monotonic() + STARTING_WATCH_SECONDS
+    while time.monotonic() < deadline:
+        checks = status_checks(address, cookie)
+        problems += [(check_id, checks[check_id]) for check_id in watched
+                     if checks.get(check_id, ("missing", None))[0] == "error"]
+        time.sleep(STATUS_POLL_SECONDS)
+    waiting = not_restarted(host, before, UNIT_RESTART_SECONDS)
+    wait_until_ready(host, RESTART_TIMEOUT_SECONDS)
+    assert not waiting, f"{UNIT_RESTART_SECONDS} s after the restart was queued, {waiting} wasn't active again"
+    assert not problems, f"while Frigate started, rows that were passing read as a problem: {problems[:3]}"
+
+
 def test_frigate_restarting_itself_stays_ok(host, address, tm_login):
     """Frigate restarts itself when its config is saved, which systemd counts as a restart after a failure. Restarted
     through Frigate's own API, as its Save does, the Services row stays ok and says so. A restart from the control app
@@ -420,7 +448,7 @@ def test_frigate_restarting_itself_stays_ok(host, address, tm_login):
 
 
 TOKEN = "thingsboard_access_token"
-# A test value, never a real token: 22 characters, so GET /secrets shows its last four
+# A test value, never a real token
 TOKEN_PLACEHOLDER = "tmdev-placeholder-0001"
 KEY = "frigate_plus_api_key"
 # A test value, never a real key, in the format Frigate's PlusApi accepts (77 characters): the same placeholder as
@@ -446,18 +474,20 @@ def wait_for_job(address, cookie, job_id, timeout):
 
 
 def secret_state(address, cookie, name):
-    """GET /secrets' (set, ends_with) for one entered secret, or the HTTP status when it can't be read."""
+    """GET /secrets' (set, whether the answer still carries an ending: no version from 0.8.0 does) for one entered
+    secret, or the HTTP status when it can't be read. Booleans only, never part of a value, so a failure or a skip may
+    print it."""
     answer = request_from_this_machine(address, f"{API}/secrets", cookie=cookie)
     found = answer.json() if answer.status == 200 else None
     listed = found.get("secrets") if isinstance(found, dict) else None
     for entry in listed if isinstance(listed, list) else []:
         if entry.get("name") == name:
-            return entry.get("set"), entry.get("ends_with")
+            return entry.get("set"), entry.get("ends_with") is not None
     return f"HTTP {answer.status}"
 
 
 def token_state(address, cookie):
-    """GET /secrets' (set, ends_with) for the ThingsBoard token, or the HTTP status when it can't be read."""
+    """secret_state for the ThingsBoard token."""
     return secret_state(address, cookie, TOKEN)
 
 
@@ -502,7 +532,7 @@ def test_set_and_remove_the_thingsboard_token_from_the_control_app(host, address
     before = token_state(address, cookie)
     if isinstance(before, tuple) and before[0] is True:
         pytest.skip("a ThingsBoard token is already set and can't be restored; remove it on the Device page first")
-    assert before == (False, None), f"GET {API}/secrets before the test: {before}"
+    assert before == (False, False), f"GET {API}/secrets before the test: {before}"
     del before
     line = "node-red-tm/node-red-tm.env:TM_THINGSBOARD_ACCESS_TOKEN"
     removed = False
@@ -511,13 +541,13 @@ def test_set_and_remove_the_thingsboard_token_from_the_control_app(host, address
         states = entered_secret_states(host, codedir, [TOKEN], {TOKEN: TOKEN_PLACEHOLDER})
         assert (states[f"secret {TOKEN}"], states[line]) == ("equal", "equal"), (
             f"after Save, (the file against the placeholder, the env line against the file): {states}")
-        assert token_state(address, cookie) == (True, None), f"GET {API}/secrets after Save"
+        assert token_state(address, cookie) == (True, False), f"GET {API}/secrets after Save"
         set_token(host, address, cookie, "")
         removed = True
         states = entered_secret_states(host, codedir, [TOKEN], {TOKEN: ""})
         assert (states[f"secret {TOKEN}"], states[line]) == ("equal", "equal"), (
             f"after Remove, (the file against empty, the env line against the file): {states}")
-        assert token_state(address, cookie) == (False, None), f"GET {API}/secrets after Remove"
+        assert token_state(address, cookie) == (False, False), f"GET {API}/secrets after Remove"
     finally:
         if not removed:  # put the token back to empty, even when Save failed partway; a failure here chains
             try:
@@ -540,7 +570,7 @@ def test_set_and_remove_the_frigate_plus_key_from_the_control_app(host, address,
     before = secret_state(address, cookie, KEY)
     if isinstance(before, tuple) and before[0] is True:
         pytest.skip("a Frigate+ API key is already set and can't be restored; remove it on the Device page first")
-    assert before == (False, None), f"GET {API}/secrets before the test: {before}"
+    assert before == (False, False), f"GET {API}/secrets before the test: {before}"
     del before
     line = "frigate/frigate.env:PLUS_API_KEY"
     restarts, untouched = ["frigate.service"], ["node-red-tm.service"]
@@ -550,13 +580,13 @@ def test_set_and_remove_the_frigate_plus_key_from_the_control_app(host, address,
         states = entered_secret_states(host, codedir, [KEY], {KEY: KEY_PLACEHOLDER})
         assert (states[f"secret {KEY}"], states[line]) == ("equal", "equal"), (
             f"after Save, (the file against the placeholder, the env line against the file): {states}")
-        assert secret_state(address, cookie, KEY) == (True, KEY_PLACEHOLDER[-4:]), f"GET {API}/secrets after Save"
+        assert secret_state(address, cookie, KEY) == (True, False), f"GET {API}/secrets after Save"
         set_secret(host, address, cookie, KEY, "", restarts, untouched)
         removed = True
         states = entered_secret_states(host, codedir, [KEY], {KEY: ""})
         assert (states[f"secret {KEY}"], states[line]) == ("equal", "equal"), (
             f"after Remove, (the file against empty, the env line against the file): {states}")
-        assert secret_state(address, cookie, KEY) == (False, None), f"GET {API}/secrets after Remove"
+        assert secret_state(address, cookie, KEY) == (False, False), f"GET {API}/secrets after Remove"
     finally:
         if not removed:  # put the key back to empty, even when Save failed partway; a failure here chains
             try:
@@ -658,7 +688,7 @@ def test_using_a_plus_model_by_id_without_a_key_changes_nothing(host, address, e
     require_pii_free(expect)
     cookie = session(address, *tm_login)
     state = secret_state(address, cookie, KEY)
-    if state != (False, None):
+    if state != (False, False):
         pytest.skip(f"the Frigate+ key isn't empty ({state}); remove it on the Detection page first")
     path = f"{API}/models/plus/{'f' * 32}/use"
     frigate = invocation(host, "frigate.service")

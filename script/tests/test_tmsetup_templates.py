@@ -85,7 +85,7 @@ def test_node_red_converts_a_bearing_at_its_start_after_the_schema():
     and its config watch would start a deployment. So the start converts config.yml's bearing, before any flow runs,
     as the code owner (who owns config.yml), and a failure never keeps Node-RED down: the flows read a bearing too."""
     starts = migration_starts()
-    assert len(starts) == 6
+    assert len(starts) == 7
     assert all(line.startswith("ExecStartPre=-") for line in starts)
     assert "tmdb_migrate.py" in starts[0]
     assert starts[1] == (
@@ -176,20 +176,42 @@ def test_node_red_moves_a_hand_set_radar_setting_at_its_start_after_the_street_l
     assert "Node-RED anyway" in comment
 
 
+def test_node_red_removes_a_sensors_own_coordinates_at_its_start_after_the_radar_settings_line():
+    """Every start of Node-RED removes lat and lon from a sensor's own deployment block, before any flow runs, so a
+    config.yml put back from an older backup is converted too. The installer's pass doesn't: it runs while the old
+    Node-RED is up, and v0.7.1's engine starts a new deployment when a sensor's lat or lon changes."""
+    unit = node_red_unit()
+    starts = migration_starts()
+    assert starts[5] == (
+        "ExecStartPre=-/usr/sbin/runuser -u tmowner -- /usr/bin/timeout 60 /usr/local/bin/tm-control migrate "
+        "--node-red-coordinates /opt/traffic-monitor/node-red-tm/config/config.yml"
+    )
+    assert unit.index(starts[4]) < unit.index(starts[5]) < unit.index(starts[6])
+    above = []
+    for line in reversed(unit[:unit.index(starts[5])]):
+        if not line.startswith("#"):
+            break
+        above.append(line)
+    comment = " ".join(above)
+    assert "installer" in comment and "0.7.1" in comment
+    assert "backup" in comment and "every start" in comment
+    assert "Node-RED anyway" in comment
+
+
 def test_node_red_replaces_the_serial_in_old_rows_at_its_start():
     """Every start of Node-RED puts the device id in place of the serial number in deployment rows written before the
     id existed, after the schema's line and before any flow runs, so a database put back from an older copy is
     converted too. It reads two lines of the env file and prints a count, never a value."""
     unit = node_red_unit()
     starts = migration_starts()
-    assert starts[5] == (
+    assert starts[6] == (
         "ExecStartPre=-/usr/sbin/runuser -u tmowner -- /usr/bin/timeout 30 /usr/bin/python3 "
         "/opt/traffic-monitor/node-red-tm/schema/tmdb_device_id.py --db /opt/traffic-monitor/node-red-tm/db/tmdb.sqlite "
         "--env /opt/traffic-monitor/node-red-tm/node-red-tm.env"
     )
-    assert unit.index(starts[0]) < unit.index(starts[5])
+    assert unit.index(starts[0]) < unit.index(starts[6])
     above = []
-    for line in reversed(unit[:unit.index(starts[5])]):
+    for line in reversed(unit[:unit.index(starts[6])]):
         if not line.startswith("#"):
             break
         above.append(line)
@@ -672,6 +694,20 @@ def test_ui_root_declares_utf8_for_the_license_notice():
     blocks = dict(top_level_blocks(location("tm-control-ui.conf")))
     assert "charset utf-8;" in blocks["location /"]
     assert "charset" not in blocks["location /assets/"]
+
+
+def test_the_charts_library_is_revalidated_and_never_falls_back_to_the_page():
+    """/vendor/ holds the charts library the Monitoring dashboard loads, with its license texts. Its name stays when
+    its version changes, so it is revalidated like index.html; a missing file is a 404, never index.html, which a
+    browser would fail to run as a script. It needs no login and gets no home button line."""
+    blocks = dict(top_level_blocks(location("tm-control-ui.conf")))
+    vendor = blocks["location /vendor/"]
+    assert "root /usr/share/nginx/ui;" in vendor
+    assert "try_files $uri =404;" in vendor
+    assert "index.html" not in vendor
+    assert 'add_header Cache-Control "no-cache" always;' in vendor
+    assert "charset utf-8;" in vendor
+    assert "auth-" not in vendor and "sub_filter" not in vendor and "home-button" not in vendor
 
 
 def test_unavailable_page_names_cockpit_and_the_service():

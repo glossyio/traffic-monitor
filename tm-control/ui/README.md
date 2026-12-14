@@ -40,6 +40,13 @@ backend with `TM_CONTROL_FAKE_RADAR=late` (the radar keeps the answer it gave at
 so a save waits and says the radar hasn't confirmed yet), `silent` (no answer at all), or `no_angles` (an answer
 without the two angles). Any other value stops the backend at start.
 
+The Status page's fake report is a mixed one, with one setup step to do. Start the backend with
+`TM_CONTROL_FAKE_STEPS=new` to see a unit nobody has set up (six steps to do) or `TM_CONTROL_FAKE_STEPS=done` to see
+one with them done; any other value stops the backend at start. On the Cameras page a recorded camera's zones line and its These zones fit button
+show at once, because the first read writes the camera's note as untouched; the button turns the line to "confirmed". The fake Node-RED
+says a camera has counted 30 seconds after its deployment opens, which only matters for a note first made after that: its line
+reads "confirmed as fitting" with no button, as on a unit that ran an earlier version.
+
 To see the Sharing and Location pages' public map choices, which the test manifest keeps "Not live yet", start the
 backend with `TM_CONTROL_FAKE_MAP_LIVE=1`. It is ignored outside fake mode.
 
@@ -52,10 +59,12 @@ the backend or a login, it's the icon alone. The build leaves this page out.
 `npm run build` writes the site to `dist/`, and the home button's script beside it as `dist/home-button.js` (the
 build fails if that grows past 10 240 bytes), and `dist/third-party-licenses.txt`, the license texts of the libraries
 bundled into the pages. The build tool writes that file (`build.license` in `vite.config.ts`); it is generated and never
-edited, and the About page links to it. `npm test` runs the Vitest tests in `tests/`. Each test may take up to 20
-seconds (`testTimeout` in `vite.config.ts`), because drawing a page in jsdom on a CI runner can take several times
-as long as on a laptop; the limit is there to catch a test that hangs. To use the same Node as the device's build,
-run them in the pinned image:
+edited, and the About page links to it. The build also copies the charts library that the Monitoring dashboard loads to
+`dist/vendor/echarts.min.js`, with its license texts in `dist/vendor/echarts-licenses.txt` (`vite.charts.ts`); "Keeping
+the credits current" in `docs/development/tm-control.md` says how it is kept. `npm test` runs the Vitest tests in
+`tests/`. Each test may take up to 20 seconds (`testTimeout` in `vite.config.ts`), because drawing a page in jsdom on a
+CI runner can take several times as long as on a laptop; the limit is there to catch a test that hangs. To use the same
+Node as the device's build, run them in the pinned image:
 
 ```bash
 podman run --rm -v "$PWD/tm-control/ui:/ui:Z" -w /ui docker.io/library/node:22.23.4-alpine \
@@ -140,6 +149,11 @@ from an existing lockfile without trouble, so the image still builds and tests t
   isn't a problem and doesn't count toward the alert above the list. A name that looks like an address is an issue box.
   A key Frigate made up (`zone_a9bacc03`) is what an event saves, so it leads; Frigate's name follows it in brackets
   only so the operator can find the zone in Frigate.
+  A recorded camera's zones have one more line, from the API's `zones_note` (`zonesNoteLine` in `rows.ts`: untouched,
+  changed, fits, or none). Only while the zones are untouched does it carry the link to Frigate's zones and the button
+  These zones fit, an outlined primary button that POSTs `/cameras/{name}/zones/fit` and takes the page's new state
+  from the answer, as every other action does. The page decides nothing: a camera that isn't recorded, or whose note
+  isn't known yet, or that has a zone missing or turned off (its issue box says so), gets no line.
   A row recorded at an intersection (`intersection` true) has the zone advice under those lines (`intersectionAdvice`),
   a neutral note with **Show the example**; "The intersection tick, and the zone advice" has it.
   The Radar field is a drop-down, because the radars are a short fixed list and a typed name could only be wrong:
@@ -354,6 +368,48 @@ home page loads and every 10 seconds while the update runs, works out "2 hours a
 when it can't read its first answer, and leaves its line alone when a later ask fails, because the device is expected to
 go quiet in the switch.
 
+Under the device card, for an administrator, the setup steps (`SetupSteps.vue`, drawn from `GET /status`'s `steps`):
+
+```text
++------------------------------------------+
+| Set up this place      1 of 6 done       |  h6, then a text-body-2 count
+| Do these with the unit mounted where     |
+| it will count.                           |
+| (v) Clock                                |  mark, name, the check's words
+| (o) Location                             |  and its link, from steps.ts
+|     Add the place where the unit is ...  |
+|     Open the Location page               |
+| (o) Mounting ... Detection ... Zones ... |
+| (o) First count                          |
+|     Wi-Fi (optional)                     |  no mark; never counted
+|     Sharing (optional)                   |
+| Moving the unit? Add the new place and   |
+| deploy there                             |  link to /location
+|                              [ Hide ]    |  outlined, 44 px, right
++------------------------------------------+
+| Apps ...                                 |
+```
+
+- It is a list on the page, not a card: the device card is the page's one card, because the device is the one object,
+  and a second card would give the checklist the same weight as the device's name. The list uses the page's own
+  `h2` and secondary text, as the apps' headings do.
+- The page works out nothing. `steps.ts` looks each step's check up in the report by id, in the report's order, and
+  shapes a row: the mark from the check's status, the check's `detail`, and its link (a counted step's link is the
+  check's `fix` link; an optional step's is "Open the <page> page", from the check's `page`). A step whose check isn't in
+  the report gets the question mark and "Couldn't be checked." The count is the rows that aren't optional and are `ok`.
+  `showSteps` is true for an administrator while the report doesn't say `steps_hidden` and a counted row isn't `ok`.
+  The list never names a place: no description and no coordinate, because the check's words carry none.
+- Polling (`components/visiblePoll.ts`, the composable the Status page uses too): the home page reads `GET /status`
+  every 10 seconds only while the list shows and the page is visible, skips a tick while a read runs, and reads at once
+  when the page becomes visible again. A viewer's page makes no extra request and polls nothing. A read that fails
+  leaves the last report drawn.
+- Hide sends `PUT /status/steps` and takes `hidden` from its answer. A read that was asked before the answer came may
+  still carry the old value, so the page counts each Hide answer and drops an older read's. A refusal ("This device has
+  no place in use yet.") shows under the button. The Status page, for an administrator while the report says
+  `steps_hidden` and a counted row isn't `ok` (`stepsLeft`, the test `showSteps` uses), shows "The setup steps are
+  hidden on Home." and a button "Show the setup steps on Home" that sends `hidden: false` and goes to `/`. With the six
+  done the home page has no list, hidden or not, so the line would offer nothing.
+
 The page shown when the session can't be loaded (`App.vue`: the control app is stopped, or the device is) is a column
 of its own with the red error and Try again. It asks nginx's `/update-switching` once, with a plain `fetch` (never the
 API client, which would send the question to the control app that isn't there). A 204 means an update is switching, and
@@ -425,10 +481,11 @@ for objects, no toasts, results where they happened, nothing that depends on hov
 
 #### Color and type
 
-- No new colors. The four check statuses use Vuetify's dark-theme success (`#4CAF50`), warning (`#FB8C00`), and
-  error (`#CF6679`), and the secondary text color for "unknown", only on each check's status mark and the verdict's
-  icon. Titles and details stay in the text colors: a page of colored rows looks alarming and says nothing.
-- Shape carries the status as well as color: a tick (`mdiCheckCircle`), a triangle (`mdiAlert`), a cross
+- No new colors. The five check statuses use Vuetify's dark-theme success (`#4CAF50`), warning (`#FB8C00`), and
+  error (`#CF6679`), and the secondary text color for "unknown" and for "to do", only on each check's status mark and
+  the verdict's icon. Titles and details stay in the text colors: a page of colored rows looks alarming and says nothing.
+- Shape carries the status as well as color: a tick (`mdiCheckCircle`), an open circle (`mdiCircleOutline`, "To do",
+  for a setup step nobody has done, which is neither fine nor a fault), a triangle (`mdiAlert`), a cross
   (`mdiCloseCircle`), and a question mark (`mdiHelpCircle`). Each row also names its status for screen readers
   ("Problem: Frigate"). Both live in `src/components/status.ts`.
 - The verdict is `text-h5` in the body text color, not the heading blue, which would fight the status icon beside
@@ -468,12 +525,17 @@ Status (an admin's view; viewers see the same list with no buttons but Refresh):
 ```
 
 - The verdict sums up the report: "Everything is working", "Working, with N things to look at" (warnings only),
-  "N problems need attention" (any error), or "Some checks couldn't run" (unknowns and nothing worse). The home page's
-  device card shows the same sentence as a link to `/status`.
+  "N problems need attention" (any error), or "Some checks couldn't run" (unknowns and nothing worse). Setup steps left
+  are counted after it, as "N steps left to set up." (`verdict` in `status.ts`: "No problems found. 4 steps left to set
+  up." when only steps are left, with the open circle beside it, and the same words after another sentence, such as
+  "1 problem needs attention. 4 steps left to set up."). The home page's device card shows the same sentence as a link
+  to `/status`. The UI counts what the report's `summary` says and decides no step itself.
 - One plain list per group, with no tiles, counts, or collapsing: a problem is never hidden behind a tap.
 - A check's fix shows as the API words it (`CheckList.vue`). A restart fix is a button named for the unit ("Restart
   Frigate"), right-aligned under the detail, for admins only. A group with any re-scan fix gets one "Re-scan
-  hardware" button at its end. A link fix is a link at the end of the detail; a hint is a sentence after it.
+  hardware" button at its end. A link fix is a link at the end of the detail; a hint is a sentence after it. A link to a page only an administrator can open is left out for a viewer
+  (`components/links.ts` asks the router whether the route is `adminOnly`); an address the router doesn't know, such as
+  the Dashboard's, is drawn.
 - A restart asks first and says what the person will notice ("The camera view stops for about a minute while Frigate
   restarts."; `modules/status/restarts.ts`). Its result stays under the button until the check stops offering the
   restart.
@@ -512,7 +574,7 @@ Device:
 |   opened:                        |
 |   Credentials this device ...    |
 |   Plate Recognizer API token     |
-|   Set, ending in 0001.           |
+|   Set.                           |
 |   [ Plate Recognizer token   (o)]|
 |   [Save] [Remove]                |
 | +------------------------------+ |
@@ -558,11 +620,11 @@ Device:
   page shows no problem there, so closing it hides nothing a person needs to see: the Status page warns about a
   missing token. The panel's title, a button, sits inside the `h2`, so the heading stays a heading for
   screen readers. Each form is a small heading
-  with the secret's name, a line saying whether it's set ("Set, ending in 0001.", "Set." when the device shows no
-  ending, "Not set."), a field that is always empty when the page loads, Save, and Remove when there's something to
-  remove. The value is never shown back, so the field can't hold the current one; the ending is how an admin tells
-  which token the device has. The field hides what's typed, with an eye button ("Show"/"Hide") to check a long
-  token before saving it, and it's emptied once the device has the value.
+  with the secret's name, a line saying whether it's set ("Set." or "Not set."), a field that is always empty when the
+  page loads, Save, and Remove when there's something to remove. No part of the value is ever shown back, so the field
+  can't hold the current one; an admin who isn't sure which value the device has saves it again. The field hides
+  what's typed, with an eye button ("Show"/"Hide") to check a long token before saving it, and it's emptied once the
+  device has the value.
 - Saving or removing restarts the apps that read the value, so it takes as long as they do. While the job runs, an
   info line under the buttons says so ("Saving. Node-RED restarts, which takes about thirty seconds."), as setup's
   system-password step does, rather than leaving only a spinner for half a minute. The time is the sum of each app's
@@ -694,7 +756,7 @@ The pages were checked in fake mode at 375 px and 1366 px wide, as an admin and 
   first build showed only a spinner on Save while the job ran, which on a device lasts half a minute or more. The
   info line under the buttons came from that.
 - Looked at and kept: each token's name shows twice, as the form's heading and as the field's label. The heading
-  carries the "Set, ending in 0001." line, and the label is what a screen reader announces in the field.
+  carries the "Set." line, and the label is what a screen reader announces in the field.
 - Looked at and kept: when Frigate is down, three checks offer "Restart Frigate", and a restart's result shows under
   all three, because each button does the same thing and the result tells the person not to press the others. On a
   wide screen the right-aligned buttons sit far from their row's text, but they line up in one column with Refresh,
@@ -771,7 +833,7 @@ Object detection, Model in use, Frigate+, Other models on this device.
 | its ID below, or ...               |  <- both paragraphs: everyone
 | When it's offline, an              |
 | administrator can upload ...       |
-| > API key  set, ending in 0001     |  <- admins: two panels, closed (an
+| > API key  set                     |  <- admins: two panels, closed (an
 | > Use a model by its ID            |     h3 holds each title); a viewer
 |                                    |     sees no panels
 |                                    |
@@ -863,7 +925,7 @@ and the Frigate+ text.
   Frigate+ model come before a list of models already on the device. Its heading is an h2 outside any panel, and its
   two paragraphs show for everyone. An admin gets two panels under them, "API key" and "Use a model by its ID", both
   closed when the page opens, on the page's background rather than Vuetify's `surface`, so the card in use stays the
-  only tinted thing. The key's state is grey text beside the first title: "not set", "set", or "set, ending in ab12",
+  only tinted thing. The key's state is grey text beside the first title: "not set" or "set",
   with ", in use" while Frigate runs a Frigate+ model, and nothing until the secrets answer. A viewer gets the text
   and no panels. The section does not wait for `GET /models`, so it shows, and the key's form works, when the models
   can't load. The Status page's "Set the key" links to `/detection#frigate-plus`, which opens the key's panel and

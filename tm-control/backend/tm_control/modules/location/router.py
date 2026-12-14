@@ -92,6 +92,7 @@ from tm_control.modules.location.mounting import (
 from tm_control.modules.location.mounting import read as read_mounting
 from tm_control.modules.location.places import MapDisplay, Places, SensorHeading, Survey
 from tm_control.modules.location.region import LatLon, region
+from tm_control.modules.location.setup_marks import ZoneNotes
 from tm_control.modules.location.square import SIZES, across_m
 from tm_control.modules.location.zones import ZONE_MAX, read_zone
 from tm_control.modules.pictures.errors import storage_error
@@ -980,6 +981,8 @@ def deploy_place(survey_id: str, body: DeployIn, request: Request, admin: User =
                 except KeyError:
                     pass  # an entry that isn't a mapping has no keys
         places = Places(app_state.state)
+        if waiting:  # a heading or the place changes: Node-RED starts deployments once the file is saved
+            ZoneNotes(app_state.state).mark_all_due()
         surveys = places.list()
         if body.map is not None:
             surveys = _with_display(surveys, place.id, wanted)
@@ -1002,6 +1005,7 @@ def deploy_place(survey_id: str, body: DeployIn, request: Request, admin: User =
         audit.record(admin.id, "survey.map", f"{place.id} display={shown.display} size={shown.size}")
     if flag_changed:  # a deploy deletes no picture, so the row has no count
         audit.record(admin.id, "survey.pictures_on" if body.keep_pictures else "survey.pictures_off", place.id)
+    app_state.status.expire()  # a move shows the setup steps again at once
     reloaded, rows = _wait_for_rows(app_state.nodered, place.id, waiting, deployed_at)
     return DeployOut(deployed_at=deployed_at, reloaded=reloaded, deployments=rows, previous=previous)
 
@@ -1966,6 +1970,8 @@ def save_mounting(survey_id: str, body: MountingIn, request: Request, admin: Use
                 _put_rows_back(app_state.nodered, [*corrected, (row, each)])
                 raise _nodered_error(error) from None
             corrected.append((row, each))
+        if starting:  # before the file moves the unit: a save that fails after it leaves the notes due, never current
+            ZoneNotes(app_state.state).mark_all_due()
         try:
             for each in written:
                 config.set_sensor_mounting(each.sensor_type, each.sensor_name, each)
@@ -2023,6 +2029,9 @@ def save_mounting(survey_id: str, body: MountingIn, request: Request, admin: Use
     for name, pair in changed.items():
         audit.record(admin.id, "survey.radar_cosine", _cosine_detail(place.id, name, radars.file(name), pair))
     if starting:
+        # The setup steps show again at once. After the lock: expire() waits for a report that is being made, and that
+        # report's reconcile waits for this lock.
+        app_state.status.expire()
         answer["reloaded"], latest = _poll_rows(
             app_state.nodered, place.id, lambda rows: starting <= _started(rows, saved_at)
         )

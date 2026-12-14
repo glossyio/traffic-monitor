@@ -1,5 +1,5 @@
 ---
-description: The events table: one row per object the camera detected, with its label, times, zones, path, direction, speed, and how long it stopped and spent in each zone.
+description: "The events table: one row per object the camera detected, with its label, times, zones, path, direction, speed, and how long it stopped and spent in each zone."
 ---
 
 # Events
@@ -13,7 +13,7 @@ An event is one object that Frigate detected and tracked until it left the frame
 3. If the object entered any zone, it works out the direction from the zones, and the speed from the camera's radar, or from Frigate's own estimate when the radar gave none, as described below. It adds `radar` to `provenance` when the radar's speed was used.
 4. It writes the row, publishes today's counts on `tm/counts/today`, and uploads the event to ThingsBoard if that is on. See [MQTT and ThingsBoard](integrations.md).
 
-[First-time setup](../setup-guide.md#3-adjust-the-zones) describes the four zones.
+[First-time setup](../setup-guide.md#6-adjust-the-zones) describes the four zones.
 
 ## Direction and speed
 

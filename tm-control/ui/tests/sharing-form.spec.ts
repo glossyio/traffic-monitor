@@ -121,7 +121,7 @@ describe('the sharing form', () => {
 
   it('says only that the token is set', () => {
     // An answer that still carried an ending (an older version's) is not drawn: no part of the token shows
-    const set = mountForm({ token: { ...TOKEN_SET, ends_with: '0001' } })
+    const set = mountForm({ token: { ...TOKEN_SET, ends_with: '0001' } as typeof TOKEN_SET })
     expect(set.get('#token').text()).toContain('Set.')
     expect(set.text()).not.toContain('ending in')
     expect(set.text()).not.toContain('0001')

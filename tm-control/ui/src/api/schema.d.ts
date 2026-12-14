@@ -1268,6 +1268,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cameras/{name}/zones/fit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Zones Fit
+         * @description An administrator says the camera's zones fit this place: its zones note becomes Frigate's zones as they are now,
+         *     fitting, and the Zones check reads it at the next report.
+         */
+        post: operations["zones_fit_api_v1_cameras__name__zones_fit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cameras/{name}/reference": {
         parameters: {
             query?: never;
@@ -1481,6 +1502,26 @@ export interface paths {
         put?: never;
         /** Rescan */
         post: operations["rescan_api_v1_status_rescan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/status/steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Steps Hidden
+         * @description Hide the setup steps for the place in use, or show them. Hiding with no place in use is 409 `no_place`.
+         */
+        put: operations["steps_hidden_api_v1_status_steps_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2103,6 +2144,8 @@ export interface components {
              * @default []
              */
             issues: components["schemas"]["CameraIssue"][];
+            /** Zones Note */
+            zones_note?: ("untouched" | "changed" | "fits") | null;
         };
         /** CameraSettings */
         CameraSettings: {
@@ -2148,10 +2191,11 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "ok" | "warn" | "error" | "unknown";
+            status: "ok" | "todo" | "warn" | "error" | "unknown";
             /** Detail */
             detail: string;
             fix?: components["schemas"]["Fix"] | null;
+            page?: components["schemas"]["Page"] | null;
         };
         /** CheckRequest */
         CheckRequest: {
@@ -3098,6 +3142,21 @@ export interface components {
              */
             looked: true;
         };
+        /**
+         * Page
+         * @description The page that controls a check, which the UI links to for an administrator.
+         */
+        Page: {
+            /** Text */
+            text: string;
+            /** Href */
+            href: string;
+            /**
+             * External
+             * @default false
+             */
+            external: boolean;
+        };
         /** PasswordChange */
         PasswordChange: {
             /** Current Password */
@@ -3474,6 +3533,16 @@ export interface components {
             };
             /** Groups */
             groups: components["schemas"]["Group"][];
+            /**
+             * Steps
+             * @default []
+             */
+            steps: components["schemas"]["Step"][];
+            /**
+             * Steps Hidden
+             * @default false
+             */
+            steps_hidden: boolean;
         };
         /** RestartQueued */
         RestartQueued: {
@@ -3553,8 +3622,6 @@ export interface components {
             title: string;
             /** Set */
             set: boolean;
-            /** Ends With */
-            ends_with: string | null;
             /** Restarts */
             restarts: string[];
         };
@@ -3885,6 +3952,31 @@ export interface components {
             status: "starting" | "failed";
             /** Reason */
             reason: string | null;
+        };
+        /**
+         * Step
+         * @description One setup step: the check that says whether it is done, and its name for a page that lacks the check.
+         */
+        Step: {
+            /** Check */
+            check: string;
+            /** Title */
+            title: string;
+            /**
+             * Optional
+             * @default false
+             */
+            optional: boolean;
+        };
+        /** StepsHiddenIn */
+        StepsHiddenIn: {
+            /** Hidden */
+            hidden: boolean;
+        };
+        /** StepsHiddenOut */
+        StepsHiddenOut: {
+            /** Hidden */
+            hidden: boolean;
         };
         /** Street */
         Street: {
@@ -6121,6 +6213,37 @@ export interface operations {
             };
         };
     };
+    zones_fit_api_v1_cameras__name__zones_fit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CamerasState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     take_reference_api_v1_cameras__name__reference_post: {
         parameters: {
             query?: never;
@@ -6444,6 +6567,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Report"];
+                };
+            };
+        };
+    };
+    steps_hidden_api_v1_status_steps_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepsHiddenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepsHiddenOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

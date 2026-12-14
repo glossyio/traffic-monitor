@@ -9,7 +9,7 @@ from fastapi import FastAPI, Request
 from tm_control import fake, modules
 from tm_control.adapters import systemd
 from tm_control.adapters.nodered import NodeRed, config_file_path
-from tm_control.core.auth import Backoff, DownloadGrants, NodeRedToken, Sessions
+from tm_control.core.auth import Backoff, Device, DownloadGrants, NodeRedToken, Sessions
 from tm_control.core.checks import Context, StatusCache
 from tm_control.core.csrf import CsrfMiddleware
 from tm_control.core.drain import DrainMiddleware
@@ -23,8 +23,10 @@ from tm_control.modules.apps import recovery
 from tm_control.modules.cameras.reference import References
 from tm_control.modules.detection.fetch import Fetches
 from tm_control.modules.detection.inventory import MODEL_FILE_MAX
-from tm_control.modules.location import reconcile
+from tm_control.modules.location import reconcile, setup_marks
+from tm_control.modules.location.places import Places
 from tm_control.modules.location.reconcile import backup_dir
+from tm_control.modules.location.watch import ConfigWatch
 from tm_control.modules.pictures.clock import Clock
 from tm_control.modules.pictures import taker as picture_taker
 from tm_control.modules.pictures.handover import Handover
@@ -33,6 +35,7 @@ from tm_control.modules.setup.eula import load_eula
 from tm_control.modules.setup_history import snapshot
 from tm_control.modules.setup_history.poster import Poster
 from tm_control.modules.sharing.notice import load_notice
+from tm_control.modules.status import steps
 from tm_control.modules.update.router import Memory as UpdateMemory
 
 API_PREFIX = "/api/v1"
@@ -119,6 +122,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         restart=recovery.restart_frigate,
         record=lambda: recovery.record_restart(app.state.state),
     )
+    # The config watch: makes the status report's reconcile when the app starts and whenever Node-RED's config.yml
+    # changes, so a file the installer's -f or a hand reset left without the place gets it back with nobody signed in.
+    # Built in both modes, started by serve() on a device only.
+    app.state.config_watch = ConfigWatch(
+        app.state.config_path,
+        claimed=lambda: Device(app.state.state).is_claimed(),
+        run=lambda: reconcile.unattended(app.state),
+    )
     # The takes of reference pictures: built in both modes, started by serve() on a device, and in fake mode only for
     # screenshots (TM_CONTROL_FAKE_PICTURES=1), with every wait divided by 60.
     quick = 60.0 if settings.fake and os.environ.get("TM_CONTROL_FAKE_PICTURES") == "1" else 1.0
@@ -132,7 +143,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         tick=picture_taker.TICK / quick,
         zone=lambda: _device_zone(app.state),
     )
-    check_groups = fake.status_groups() if settings.fake else [g for m in modules.MODULES for g in m.check_groups]
+    if settings.fake:
+        check_groups = fake.status_groups(fake.status_preset(os.environ.get("TM_CONTROL_FAKE_STEPS")))
+    else:
+        check_groups = [g for m in modules.MODULES for g in m.check_groups]
     # Each report reconciles the places first (decision 5), so the Location check reads the result.
     app.state.status = StatusCache(
         check_groups,
@@ -142,6 +156,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             feed=app.state.feed_recovery.summary() if app.state.feed_recovery.started else None,
         ),
         prepare=lambda: reconcile.for_status_report(app.state),
+        steps=steps.STEPS,
+        page_for=steps.page_for,
+        hidden=lambda: (place := Places(app.state.state).in_use()) is not None
+        and setup_marks.hidden_for(app.state.state) == place.id,
     )
     install_error_handlers(app)
     app.add_middleware(CsrfMiddleware)

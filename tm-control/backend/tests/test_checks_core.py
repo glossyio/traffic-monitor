@@ -7,7 +7,7 @@ from datetime import datetime
 
 import pytest
 
-from tm_control.core.checks import Check, CheckGroup, Context, StatusCache, run_group
+from tm_control.core.checks import Check, CheckGroup, Context, Page, Step, StatusCache, run_group
 
 
 def context():
@@ -103,13 +103,13 @@ def test_summary_counts_every_status():
 
     cache = StatusCache([CheckGroup("a", "A", [oks]), CheckGroup("b", "B", [others])], context)
     report = cache.report()
-    assert report.summary == {"ok": 2, "warn": 1, "error": 1, "unknown": 1}
+    assert report.summary == {"ok": 2, "todo": 0, "warn": 1, "error": 1, "unknown": 1}
     assert [g.id for g in report.groups] == ["a", "b"]
 
 
 def test_summary_has_every_key_when_a_status_is_absent():
     report = StatusCache([], context).report()
-    assert report.summary == {"ok": 0, "warn": 0, "error": 0, "unknown": 0}
+    assert report.summary == {"ok": 0, "todo": 0, "warn": 0, "error": 0, "unknown": 0}
     assert report.groups == []
 
 
@@ -117,6 +117,38 @@ def test_generated_at_is_iso_8601_with_an_offset_to_the_second():
     generated = datetime.fromisoformat(StatusCache([], context).report().generated_at)
     assert generated.utcoffset() is not None
     assert generated.microsecond == 0
+
+
+def test_the_hidden_hook_sets_steps_hidden():
+    cache = StatusCache([], context, hidden=lambda: True)
+    assert cache.report().steps_hidden is True
+
+
+def test_no_hidden_hook_leaves_steps_hidden_false():
+    assert StatusCache([], context).report().steps_hidden is False
+
+
+def test_a_hidden_hook_that_raises_reads_as_false_and_is_logged_by_class(caplog):
+    def hidden():
+        raise RuntimeError("secret-value")
+
+    cache = StatusCache([CheckGroup("demo", "Demo", [lambda ctx: [ok_check("demo.check")]])], context, hidden=hidden)
+    with caplog.at_level(logging.WARNING):
+        report = cache.report()
+    assert report.steps_hidden is False
+    assert [c.id for g in report.groups for c in g.checks] == ["demo.check"]
+    assert [r.getMessage() for r in caplog.records] == ["the status report's hidden hook failed: RuntimeError"]
+
+
+def test_the_hidden_hook_is_called_once_per_fresh_report():
+    calls = []
+    cache = StatusCache([], context, ttl=5.0, hidden=lambda: calls.append(1) or False)
+    cache.report()
+    cache.report()
+    assert len(calls) == 1
+    cache.expire()
+    cache.report()
+    assert len(calls) == 2
 
 
 def test_cache_reuses_a_fresh_report_and_force_bypasses_it():
@@ -229,3 +261,74 @@ def test_groups_run_concurrently_so_a_report_takes_about_one_timeout():
     report = cache.report()
     assert time.monotonic() - started < 0.6  # one timeout and room to spare; two in series take at least 0.6 s
     assert [c.status for g in report.groups for c in g.checks] == ["unknown", "unknown"]
+
+
+def cache(groups, steps=(), page_for=None, **kwargs):
+    return StatusCache(groups, context, steps=steps, page_for=page_for, **kwargs)
+
+
+def group_of(*checks):
+    def fn(ctx):
+        return list(checks)
+
+    fn.__name__ = "demo_checks"
+    return CheckGroup("demo", "Demo", [fn])
+
+
+def statuses(report):
+    return {check.id: check.status for group in report.groups for check in group.checks}
+
+
+def pages(report):
+    return {check.id: check.page for group in report.groups for check in group.checks}
+
+
+def test_the_summary_counts_five_statuses():
+    report = cache([group_of(ok_check("a.b"))]).report()
+    assert list(report.summary) == ["ok", "todo", "warn", "error", "unknown"]
+
+
+def test_todo_stays_on_a_required_step_and_nowhere_else(caplog):
+    steps = [Step(check="a.step", title="A"), Step(check="a.optional", title="B", optional=True)]
+    status = cache(
+        [group_of(ok_check("a.step", "todo"), ok_check("a.optional", "todo"), ok_check("a.other", "todo"))],
+        steps=steps,
+    )
+    with caplog.at_level(logging.WARNING):
+        report = status.report()
+        status.report(force=True)
+    assert statuses(report) == {"a.step": "todo", "a.optional": "warn", "a.other": "warn"}
+    assert report.summary["todo"] == 1 and report.summary["warn"] == 2
+    assert report.steps == steps
+    # Once per process for each id, and only the id is named.
+    messages = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert sorted(messages) == sorted(
+        [
+            "the status report turned a to-do check that is not a required step into a warning: a.optional",
+            "the status report turned a to-do check that is not a required step into a warning: a.other",
+        ]
+    )
+
+
+def test_every_check_gets_its_page():
+    page = Page(text="Cameras", href="/cameras")
+    report = cache([group_of(ok_check("a.b"), ok_check("a.c"))], page_for={"a.b": page}.get).report()
+    assert pages(report) == {"a.b": page, "a.c": None}
+    assert page.external is False
+
+
+def test_a_report_with_no_steps_or_pages_says_so():
+    report = cache([group_of(ok_check("a.b"))]).report()
+    assert report.steps == [] and pages(report) == {"a.b": None}
+
+
+def test_expire_makes_the_next_report_fresh():
+    fn = counting(lambda ctx: [ok_check("demo.count")])
+    fn.__name__ = "count"
+    status = StatusCache([CheckGroup("demo", "Demo", [fn])], context, ttl=5.0)
+    status.report()
+    status.report()
+    assert fn.calls == 1
+    status.expire()
+    status.report()
+    assert fn.calls == 2

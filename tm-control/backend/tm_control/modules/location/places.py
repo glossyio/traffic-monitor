@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 from tm_control.core.auth import _reading, _timestamp, _writing
 from tm_control.core.state import State
+from tm_control.modules.location import setup_marks
 from tm_control.modules.location.mounting import AIM_FIELDS, COSINE_FIELDS, TICKS, Mounting
 from tm_control.modules.location.square import SIZES
 
@@ -258,6 +259,7 @@ class Places:
                 "UPDATE survey_sensors SET unconfirmed = 1 "
                 f"WHERE survey_id = ? AND ({_HOLDS_THE_FOUR} OR {_HOLDS_THE_AIM})", (survey_id,)
             )
+            setup_marks.restart(con)
 
     def set_point(self, survey_id: str, lat: float | None, lon: float | None, now: float | None = None) -> None:
         with _writing(self.state) as con:

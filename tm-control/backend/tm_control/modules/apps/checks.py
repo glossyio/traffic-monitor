@@ -11,7 +11,7 @@ from pathlib import Path
 from tm_control.adapters import mqtt
 from tm_control.core.checks import Check, CheckGroup, Context, Fix
 from tm_control.core.secrets import FRIGATE_PLUS_API_KEY, VALUE_PATTERNS
-from tm_control.modules.apps import probes, recovery
+from tm_control.modules.apps import probes, recovery, setup
 from tm_control.modules.apps.feed import STREAM, STUCK, feed_states, has_reader
 from tm_control.modules.pictures.checks import reference_pictures
 from tm_control.modules.services.units import RESTART_LOOP_SPACING, restart_fix, restart_loop
@@ -139,6 +139,13 @@ def frigate(context: Context) -> list[Check]:
             return check("error", f"Frigate isn't answering: it keeps stopping itself ({plural(count, 'restart')} so "
                                   f"far, the last two less than {RESTART_LOOP_SPACING // 60} minutes apart), and "
                                   f"systemd starts it again. {probes.FRIGATE.restart_loop_hint}", DIAGNOSTICS)
+        # While the unit is being started, the journal read is the tail of the run before, which can hold that run's
+        # error; a restart then would only start Frigate over. So the phase comes before the log.
+        phase = probes.frigate_phase(context)
+        if phase == "starting":
+            return check("warn", "Frigate is starting, and isn't answering yet.")
+        if phase == "stopping":
+            return check("warn", "Frigate is stopping.")
         # The Frigate+ check quotes the same line with its model advice, but only for a plus:// model; without one,
         # this check is the only one that names a crash loop's cause. A quoted line is one Frigate's process crashed
         # on, which a restart alone repeats, so the fix is Diagnostics and the restart stays in the Services row.
@@ -200,6 +207,11 @@ def cameras(context: Context) -> list[Check]:
         )
     stalled = [name for name in names if not fps(name) > 0]
     if stalled:
+        phase = probes.frigate_phase(context)
+        if phase == "starting":
+            return check("warn", f"Frigate is starting, and has no frames from {listed(stalled)} yet.")
+        if phase == "stopping":
+            return check("warn", f"Frigate is stopping, and has no frames from {listed(stalled)}.")
         return check(
             "error",
             f"Frigate gets no frames from {listed(stalled)}. Restart Frigate; if that doesn't help, check the "
@@ -339,6 +351,9 @@ def camera_streams(context: Context) -> list[Check]:
     if probes.frigate_safe_mode(config):
         return check("unknown", "Frigate is in safe mode, with no cameras, so the streams its cameras read can't be "
                                 "listed; see the Frigate check.")
+    # While Frigate starts or stops, a stream it isn't reading is waiting for it, not a problem (a stopping Frigate ends
+    # its readers before its unit is down); go2rtc's own problems are still reported first.
+    phase = probes.frigate_phase(context)
     reads: dict[str, str] = {}  # stream -> the first camera that reads it
     for camera_name, camera in probes.frigate_cameras(config).items():
         for stream_input in probes.mapping(camera.get("ffmpeg")).get("inputs") or []:
@@ -348,11 +363,15 @@ def camera_streams(context: Context) -> list[Check]:
     if not reads:
         return check("ok", "No camera in Frigate reads a go2rtc stream.")
     problems = []
+    waiting = []  # streams Frigate isn't reading while it starts or stops
     frigates = False  # a stream Frigate reads has no reader, so its capture stopped
     for stream, camera_name in reads.items():
         if stream not in streams:
             problems.append(f"go2rtc has no stream {stream}, which camera {camera_name} reads")
         elif not has_reader(streams[stream]):
+            if phase is not None:
+                waiting.append(stream)
+                continue
             problems.append(f"Frigate isn't reading stream {stream} for camera {camera_name}, so it gets no video")
             frigates = True
         elif not any(_running(p) for p in probes.mapping(streams[stream]).get("producers") or []):
@@ -365,6 +384,11 @@ def camera_streams(context: Context) -> list[Check]:
                                   "the Device page.", restart_fix("frigate.service"))
         return check("error", f"{detail}. Restart go2rtc; if that doesn't help, check the camera and its cable.",
                      restart)
+    if waiting:
+        named = f"{'stream' if len(waiting) == 1 else 'streams'} {listed(waiting)}"
+        if phase == "starting":
+            return check("warn", f"Frigate is starting, and isn't reading {named} yet.")
+        return check("warn", f"Frigate is stopping, and isn't reading {named}.")
     return check("ok", f"{'Stream' if len(reads) == 1 else 'Streams'} {listed(reads)} running.")
 
 
@@ -475,5 +499,5 @@ GROUP = CheckGroup(
     "apps",
     "Apps",
     [frigate, cameras, node_red, node_red_configuration, database_schema, camera_streams, mqtt_broker, sharing_server,
-     setup_history, reference_pictures],
+     setup_history, reference_pictures, setup.first_count],
 )
