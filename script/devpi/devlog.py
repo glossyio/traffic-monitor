@@ -42,9 +42,9 @@ LOG_HEADER = """# Dev-Pi run log
 
 Location: {root} (on this machine, outside the repo)
 
-One row per deploy, device-test run, and PR check, newest last. The Run column links to
-runs/<name>/ in this directory: meta.json plus tmsetup.log (deploy), summary.md (suite),
-or checklist.md (check).
+One row per deploy, device-test run, PR check, and unit prepared for someone else, newest
+last. The Run column links to runs/<name>/ in this directory: meta.json plus tmsetup.log
+(deploy), summary.md (suite), or checklist.md (check, unit).
 
 """ + LOG_TABLE
 

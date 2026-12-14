@@ -184,7 +184,10 @@ def latest_items(run):
 
 def write_checklist(run):
     meta = run.meta
-    title = (f"PR {meta['pr']} check" if meta["pr"] else "Check") + f": {meta['title']}"
+    if meta["kind"] == UNIT_KIND:
+        title = meta["title"]
+    else:
+        title = (f"PR {meta['pr']} check" if meta["pr"] else "Check") + f": {meta['title']}"
     lines = [
         f"# {title}",
         "",
@@ -290,6 +293,68 @@ def check_reopen(args):
         write_marker(marker_path(host), run)
     log(f"check reopened: {directory}; ending it again adds a new row to the log")
     return 0
+
+
+# --- A unit's record ------------------------------------------------------------------------
+# Each unit prepared for someone else has one open record at a time: a run of kind "unit" whose checklist holds the
+# fixed items below, so a later command reads what an earlier one recorded. It isn't a check, so the check commands
+# never see it. A note is redacted, and no command records a setup code, a password, or a token.
+
+UNIT_KIND = "unit"
+UNIT_MARKER = "factory-unit"  # the marker file is "<UNIT_MARKER>-<name>" in the log folder
+CARD, INSTALLED, CLAIMED, TOKEN_SET, TESTS, LIVE_PASS, AIR_QUALITY, SEALED = (
+    "Card made", "Installed", "Claimed", "Access token set", "Device tests", "Live pass", "Air quality reading",
+    "Sealed")
+
+
+def unit_marker(name):
+    return devlog.log_dir() / f"{UNIT_MARKER}-{name}"
+
+
+def unit_record(name, create=True, src=None):
+    """The unit's open record; a new one when it has none and create is true, else None."""
+    path = unit_marker(name)
+    with devlog.index_lock():  # as in check_start: from the unit's record to its marker, and no Run.finish inside
+        run = read_marker(path)
+        made = run is None and create
+        if made:
+            run = devlog.Run.start(UNIT_KIND, name, code=devlog.code_state(src) if src else None,
+                                   src=str(src) if src else None, title=f"Unit {name}",
+                                   deploy=devlog.last_deploy(name))
+            write_marker(path, run)
+    if made:
+        write_checklist(run)
+    return run
+
+
+def record(name, item, status, note=""):
+    """Record one of the unit's items; recording it again replaces its status."""
+    if status not in STATUSES:
+        raise DevPiError(f"{status!r} isn't a status: {', '.join(STATUSES)}")
+    run = unit_record(name)
+    row = {"time": devlog.stamp(devlog.utc_now()), "item": item, "status": status, "evidence": [],
+           "note": devlog.redact(note)}
+    with open(run.dir / "items.jsonl", "a") as items:
+        items.write(json.dumps(row) + "\n")
+    write_checklist(run)
+
+
+def recorded(name):
+    """{item: its newest row} of the unit's open record; {} with none."""
+    run = unit_record(name, create=False)
+    return {item["item"]: item for item in latest_items(run)} if run else {}
+
+
+def close_record(name, result, ok):
+    """Finish the unit's record, which adds its row to the log, and remove its marker."""
+    run = unit_record(name, create=False)
+    if run is None:
+        return
+    run.finish(result, ok)
+    write_checklist(run)
+    path = unit_marker(name)
+    if (named := read_marker(path)) is not None and named.dir == run.dir:
+        path.unlink(missing_ok=True)
 
 
 # --- Pi login --------------------------------------------------------------------------------
@@ -414,6 +479,31 @@ def cmd_factory_card(args):
         print(f"{name}: the card is ready. Its hotspot will be TM-{name[3:].upper()}.")
     print("Unmount the card before you take it out.")
     print(f"{'Still in' if again else 'Added to'} {path} (system account: {system}, Wi-Fi country: {country}).")
+    return 0
+
+
+def cmd_factory_status(args):
+    """With no unit, one line per unit in the factory inventory; with one, its record's checklist."""
+    path = factory.inventory_path()
+    inventory = factory.load(path)
+    listed = factory.units(inventory)
+    if args.unit:
+        factory.unit(inventory, args.unit)
+        run = unit_record(args.unit, create=False)
+        if run is None:
+            print(f"{args.unit} has no record yet: its first factory command starts one.")
+            return 0
+        write_checklist(run)
+        print((run.dir / "checklist.md").read_text(), end="")
+        return 0
+    if not listed:
+        print(f"No units in {path}")
+        return 0
+    for name, entry in listed.items():
+        expect = entry.get("tm_expect") or {}
+        items = "".join(f"  {item}={row['status']}" for item, row in recorded(name).items())
+        print(f"{name}  {entry.get('ansible_host', name)}  ai={expect.get('ai_coprocessor', '?')}"
+              f"  air_quality={'yes' if expect.get('environmental') else 'no'}{items}")
     return 0
 
 
@@ -594,6 +684,9 @@ def cmd_log(args):
     return 0
 
 
+FACTORY_ACTIONS = {"card": cmd_factory_card, "status": cmd_factory_status}
+
+
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     extra = []
@@ -625,6 +718,9 @@ def main(argv=None):
                               help=f"SSH key: a name in ~/.ssh, or a path; its .pub file is used "
                                    f"(default: {DEFAULT_KEY})")
     factory_card.add_argument("--address", help="how the bench reaches the unit (default: <name>.local)")
+    factory_status = factory_actions.add_parser(
+        "status", help="list the units in the factory inventory with what their records hold, or show one record")
+    factory_status.add_argument("unit", nargs="?", help="show this unit's record")
     commands.add_parser("hosts", help="list the dev Pis in the inventory")
     deploy = commands.add_parser("deploy",
                                  help="run a checkout's tmsetup.sh for a dev Pi; tmsetup.sh options go after --")
@@ -673,7 +769,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     args.extra = extra
 
-    handlers = {"pi-login": cmd_pi_login, "factory": lambda a: {"card": cmd_factory_card}[a.action](a),
+    handlers = {"pi-login": cmd_pi_login, "factory": lambda a: FACTORY_ACTIONS[a.action](a),
                 "hosts": cmd_hosts, "deploy": cmd_deploy, "run": cmd_run,
                 "test": cmd_test, "log": cmd_log,
                 "check": lambda a: {"start": check_start, "item": check_item, "status": check_status,
