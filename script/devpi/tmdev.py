@@ -841,6 +841,7 @@ SEAL_ENDED = {
 NOT_SEALED = ("{name} is not sealed. Its bench login still works. Destroy the page if any of it printed: the next run "
               "makes a new card.")
 BAD_CARD = "The unit's card isn't what this command expects. Nothing was printed."
+STOPPED, FAILED = 3, 4  # the seal's statuses for no answer in time and for a failure after it began
 DOWN_SECONDS, DOWN_EVERY, DOWN_QUIET, STOP_SECONDS = 180, 5, 20, 120  # down: DOWN_QUIET s with no answer at all
 COMMIT_NOTE = re.compile(r"\(([0-9a-f]{7})\)")
 
@@ -1035,6 +1036,17 @@ def cmd_factory_seal(args):
         held.clear()
     deadline, quiet_since = client.clock() + DOWN_SECONDS, None
     while True:
+        status = process.poll()  # 0 or 255 are a seal that got as far as dropping the session: wait for the quiet
+        if status == STOPPED:
+            record(name, SEALED, "fail", "the unit stopped waiting")
+            print("The unit stopped waiting. " + NOT_SEALED.format(name=name))
+            return 1
+        if status == FAILED:
+            progress.join(timeout=5)  # its own Failed line first
+            record(name, SEALED, "fail", "the last step failed")
+            print(f"{name}'s last step failed and it stays up, not sealed: read the seal's lines above. Don't ship it, "
+                  "and destroy the card that printed.")
+            return 1
         answered = client.answering()
         now = client.clock()
         if answered:

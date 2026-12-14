@@ -1058,6 +1058,30 @@ def test_down_means_twenty_seconds_with_no_answer(sealer, monkeypatch):
     assert clocks[-1] - first_of_the_last_quiet >= tmdev.DOWN_QUIET
 
 
+def test_a_last_step_that_fails_is_said_at_once(sealer, capsys):
+    SealUnit.answers = [True]
+    sealer["status"] = 4  # the seal took printed, then its last step failed while the session still held
+    assert tmdev.main(["factory", "seal", "tm-4f2a"]) == 1
+    row = tmdev.recorded("tm-4f2a")[tmdev.SEALED]
+    assert (row["status"], row["note"]) == ("fail", "the last step failed")
+    out = capsys.readouterr().out
+    assert ("tm-4f2a's last step failed and it stays up, not sealed: read the seal's lines above. Don't ship it, and "
+            "destroy the card that printed.") in out
+    assert "didn't power down" not in out
+    assert "tm-4f2a" in factory.units(factory.load(factory.inventory_path()))
+
+
+def test_a_seal_that_stopped_before_printed_reached_it_is_not_sealed(sealer, capsys):
+    SealUnit.answers = [True]
+    sealer["status"] = 3  # the 15 minutes ended as the answer was written
+    assert tmdev.main(["factory", "seal", "tm-4f2a"]) == 1
+    row = tmdev.recorded("tm-4f2a")[tmdev.SEALED]
+    assert (row["status"], row["note"]) == ("fail", "the unit stopped waiting")
+    out = capsys.readouterr().out
+    assert "The unit stopped waiting. tm-4f2a is not sealed. Its bench login still works." in out
+    assert "didn't power down" not in out
+
+
 def test_a_unit_that_stays_up_is_not_sealed(sealer, capsys):
     SealUnit.answers = [True]
     assert tmdev.main(["factory", "seal", "tm-4f2a"]) == 1
