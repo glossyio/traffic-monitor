@@ -1,0 +1,155 @@
+---
+description: "Build, test, and seal Traffic Monitors that other people will set up: one command per stage, a tested unit, and a printed card that only its owner has."
+---
+
+# Prepare units for other people
+
+When you build Traffic Monitors for other people, each unit goes through the same stages on your bench: a card, an install, a claim, the access token, a test, and a seal. One command runs each stage. A sealed unit is back to the state the installer left it in, with its own setup code and system password on a printed card that goes in its box. No copy of the card is kept.
+
+## What you need
+
+* This repository checked out at a release tag, with its dev tools installed: `python3 -m venv .venv && .venv/bin/pip install -r script/requirements-dev`.
+* A bench network with a cable for each unit. The units join it by Ethernet: the seal refuses a unit that has joined a Wi-Fi network.
+* A printer you control.
+* For each unit, a card written by Raspberry Pi Imager, with a user name and password set (that account becomes the unit's system account) and nothing set for Wi-Fi.
+
+Every command here runs from the repository's folder as `.venv/bin/python script/devpi/tmdev.py factory <stage>`. The examples use a unit named `tm-4f2a`.
+
+## The stages
+
+| Stage | Command | What it does |
+|---|---|---|
+| Card | `factory card <boot partition> --ai <accelerator>` | Names the card's unit and adds the bench login, before its first boot |
+| Install | `factory install tm-4f2a` | Installs the release over the bench login |
+| Claim | `factory claim tm-4f2a` | Claims the unit with a bench account |
+| Token | `factory token tm-4f2a` | Enters the access token for the data server |
+| Test | `factory test tm-4f2a` | Runs the device checks, then one live pass with a real object |
+| Air quality | by hand | Only for a unit with the air quality sensor: see [Air quality units](#air-quality-units) |
+| Seal | `factory seal tm-4f2a` | Removes everything the bench added, prints the card, and powers the unit down |
+
+`factory status` lists your units and how far each one got. Every stage can be run again, and a command that refuses says why before it changes anything.
+
+### Card
+
+Write the card with Raspberry Pi Imager, mount its boot partition, and run `factory card` on it before the card ever starts a Pi. The command gives the unit its name, such as `tm-4f2a`, which its hotspot shares (`TM-4F2A`). It adds the bench login, a key-only account the other commands use and the seal removes, and lists the unit in the factory inventory on your computer. [The dev-Pi tools' README](https://github.com/glossyio/traffic-monitor/blob/main/script/devpi/README.md#units-for-other-people) lists its options.
+
+### Install
+
+Put the card in the unit, connect it to the bench network, and power it on. Once it answers, install:
+
+```bash
+.venv/bin/python script/devpi/tmdev.py factory install tm-4f2a
+.venv/bin/python script/devpi/tmdev.py factory install tm-4f2a,tm-9k3p   # several units in one run
+```
+
+The command runs the installer for every unit named, from your checkout. It refuses a checkout with changes, a version that isn't a release, or a checkout that isn't at its release tag. Units of one run must share a Wi-Fi country, a system account name, the bench login, and its key; install units that differ in separate runs. Only one install runs at a time on your computer.
+
+A unit counts as installed when the installer finishes without an error and the unit reports the checkout's version. A unit installed from a release offers later releases on its [Software update](update.md) page. Installing a unit again marks its earlier tests as not run, so it is tested again before it is sealed.
+
+If the install fails, read the installer's output above the failure, fix the cause, and run the command again.
+
+### Claim
+
+```bash
+.venv/bin/python script/devpi/tmdev.py factory claim tm-4f2a
+```
+
+The command claims the unit with a bench account named `bench`, whose password it makes. The password stays in the factory inventory until the unit is sealed, and the seal removes the account. The command refuses a unit that someone else has claimed.
+
+### Token
+
+```bash
+.venv/bin/python script/devpi/tmdev.py factory token tm-4f2a
+```
+
+The command asks for the access token without showing it, or reads the first line of what you pipe to it, such as the output of a password manager. It never takes the token as an argument. The unit keeps the token, and sharing stays off until its owner turns it on during setup.
+
+### Test
+
+```bash
+.venv/bin/python script/devpi/tmdev.py factory test tm-4f2a
+```
+
+First the command runs the device checks, including the ones that restart the services and the unit, which take about 40 minutes. A unit that fails a check gets no live pass: read the failures, fix them, and run the command again.
+
+Then the live pass checks the whole path from the camera and the radar to the database. The command asks before it turns object detection on for the unit's camera. While detection is on, the camera records what it sees, so the unit records your bench until the pass ends; the seal removes those recordings. When the command says "Detection is on", move past the unit.
+
+<!-- Pending the bench reading of what a radar counts at a bench: replace this paragraph with what was found. -->
+A person at a brisk walk or a jog, about three metres in front of the unit, is enough for the radar: it doesn't report anything slower than 5 mph.
+
+The pass ends at the first event with a direction and a radar speed, or after five minutes. Either way, the command turns detection off again and checks that Frigate reports it off. If it can't confirm that, it says so in capitals and exits with status 3: open the unit's Cameras page and turn Frigate's detection off by hand.
+
+`--checks-only` runs the device checks alone, and `--live-only` the live pass alone, so a failed pass can be tried again without the 40 minutes.
+
+## Air quality units
+
+For a unit with the air quality sensor, do these steps after the token and before the test. Everything under the bench login is removed with it, so the sensor's software belongs to the unit's system account.
+
+1. Log in over the bench login, then become the system account (here `owner`):
+
+    ```bash
+    ssh -i ~/.ssh/tm_dev tmdev@tm-4f2a.local
+    sudo -iu owner
+    ```
+
+2. Install the sensor's software as that account, in its home folder, with its service running as that account. Follow the [Air quality sensor](../add-ons/air-quality.md#sensor-software) page, with `mqtt_broker_name` set to `localhost` and no broker login.
+3. Turn the sensor's entry on in `config.yml`, as that page's [Turn the sensor on](../add-ons/air-quality.md#turn-the-sensor-on-in-the-traffic-monitor) section says.
+4. If you know where the unit is going, set the site's location keys now, using the town's coordinates and not the address.
+5. Run `factory test`. It records whether a reading arrived.
+
+## The printed card
+
+`factory seal` prints one card for the unit's box. It shows the unit's address, its Wi-Fi network and password, the setup code, the system account and its password, and four numbered lines that take the new owner from the plug to the setup page. Its foot shows the unit's device ID and version. A rehearsal unit's card says so.
+
+The page comes from a template, [`insert-template.html`](https://github.com/glossyio/traffic-monitor/blob/main/script/devpi/insert-template.html). To change it, copy it to `~/.config/traffic-monitor/insert-template.html` and edit the copy, or name another file in `TM_FACTORY_INSERT`. The comment at its top lists the values it can show. The command refuses a template that doesn't show the Wi-Fi network and password, the setup code, and the system account and password, before the seal starts.
+
+The command opens the page with your desktop's opener. To use another program, such as a browser's private window, set `TM_FACTORY_OPEN`, for example `TM_FACTORY_OPEN="firefox --private-window"`.
+
+Nobody keeps a copy of a card. The command writes the page to memory, opens it for you to print, and deletes it when you answer, whether or not it printed.
+
+Don't paste a card into a document, and don't print it to a PDF. Either one is a copy that outlives the unit's box, and a document in a cloud service is a copy on someone else's computer.
+
+<!-- Pending the bench reading of the print system: adjust the second and third sentences to what was found. -->
+Print on a printer you control. A print system can keep a copy of what it printed: on Linux, CUPS keeps each job's document for a time set by `PreserveJobFiles`. Set it to `No` on the computer you print from.
+
+If a page is lost or smeared before you answer, answer no. The unit stays on the bench, and the next run makes a new card.
+
+## Seal
+
+```bash
+.venv/bin/python script/devpi/tmdev.py factory seal tm-4f2a
+```
+
+The command refuses a unit that hasn't passed its device checks and live pass on what is installed, or that has no access token, unless you add `--untested` or `--no-token`. It asks you to type the unit's name, then starts the unit's own seal and shows its progress. When the seal has made the unit's card, the command opens the page. Print it, check that you can read every line, close its window, and type `yes`. The unit then sets its new system password, removes the bench login and every SSH key, turns SSH off, and powers down. The command waits until the unit has stopped answering, removes it from the factory inventory, and says to put the card in its box.
+
+The unit waits 15 minutes for your answer. With any other answer, or none, nothing is finished: the unit stays on the bench with its bench login, and the next run makes a new card. If the unit's power light doesn't turn red, its last step failed: the card that printed is its card, and the journal for `tm-seal` says why.
+
+### What the seal removes and keeps
+
+The seal removes the accounts, places, recordings, pictures, logs, and saved Wi-Fi networks the bench added. It puts Frigate's and Node-RED's settings back as the installer wrote them, and makes a new setup code and system password. It keeps the software, the detection models, the hotspot's name and password, and the access token. [Return a device to as-installed](../use/system-admin.md#return-a-device-to-as-installed) has the full lists and what the seal refuses.
+
+<!-- Pending the maintainer's choice of how the installer's -f run is started for a model of your own. -->
+
+## The record
+
+Each unit gets a record in the dev tools' run log, on your computer: when it was installed and from which version, claimed, given its token, the device checks' counts, the live pass and how long it took, and sealed. `factory status tm-4f2a` shows one unit's record, and `tmdev.py log` lists the sealed units with the rest of the log. The record holds no setup code, password, or token.
+
+## A rehearsal
+
+To try the flow on a unit that won't ship, add `--rehearsal` to `factory install` and `factory seal`. The install then runs from any checkout, and the seal accepts a version that isn't a release. The unit's card says "Rehearsal unit: not for shipping". Write a new card for a rehearsal unit before you use it for anything else.
+
+## The card as JSON
+
+`sudo tm-control card --json` on a unit prints its card's values as JSON, for a label or a packing slip:
+
+```json
+{
+  "hostname": "tm-4f2a",
+  "local_url": "http://tm-4f2a.local/",
+  "hotspot": {"name": "TM-4F2A", "password": "ABCD-EFGH-JKLM", "url": "http://10.42.0.1/"},
+  "claimed": false,
+  "setup_code": "ABCD-EFGH"
+}
+```
+
+`setup_code` is `null` once the unit is claimed. The command needs `sudo`, and it prints to the terminal only. Nothing stores or logs the card.

@@ -60,6 +60,7 @@ plugins:
           - build-your-own-device-diy/recommended-hardware.md
           - build-your-own-device-diy/assembly-instructions.md
           - build-your-own-device-diy/update-with-the-installer.md
+          - build-your-own-device-diy/prepare-units.md
           - software-installation.md
         Deploy:
           - deployment-and-mounting-guide.md
@@ -124,6 +125,7 @@ nav:
       - Assembly: build-your-own-device-diy/assembly-instructions.md
       - Install the software: software-installation.md
       - Update with the installer: build-your-own-device-diy/update-with-the-installer.md
+      - Prepare units for other people: build-your-own-device-diy/prepare-units.md
   - Deploy:
       - Choose a site and mount: deployment-and-mounting-guide.md
       - First-time setup: setup-guide.md

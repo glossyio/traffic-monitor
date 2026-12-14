@@ -78,7 +78,7 @@ A device you installed yourself has SSH as you set it when you wrote the card.
 
 ## Return a device to as-installed
 
-If you prepare devices for other people, `sudo tm-control seal` returns a tested device to the state the installer left it in, prints its card, and powers it down:
+If you prepare devices for other people, `sudo tm-control seal` returns a tested device to the state the installer left it in, prints its card, and powers it down. [Prepare units for other people](../build-your-own-device-diy/prepare-units.md) has the bench commands that drive it and print the card:
 
 ```bash
 sudo tm-control seal --name <the device's name>

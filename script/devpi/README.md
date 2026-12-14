@@ -324,7 +324,7 @@ Made-up messages on `frigate/events` test the flows, but not what Frigate itself
 
 ## Units for other people
 
-The `factory` commands are for a person who prepares units for other people. The first, `factory card`, gets a freshly written card ready before the unit's first boot. The commands for the rest (installing, testing, and sealing a unit) are not built yet.
+The `factory` commands are for a person who prepares units for other people. The first, `factory card`, gets a freshly written card ready before the unit's first boot; the rest install, claim, test, and seal the unit (see [the bench commands](#the-bench-commands) below). The person's guide is the docs page [Prepare units for other people](../../docs/build-your-own-device-diy/prepare-units.md).
 
 1. Write the card with Raspberry Pi Imager. Any hostname will do, because the command replaces it. Set a user name and password: that account becomes the unit's own system account. Set nothing for Wi-Fi.
 2. Mount the card's boot partition on your machine and run the command, before the card has ever started a Pi. On a card that has started a Pi, the command changes the file, but the Pi doesn't read it again.
@@ -347,6 +347,26 @@ The command edits `user-data` on the card:
 The account's own settings are left as they are. The file is written again whole, so its comments and layout are not kept. It holds that account's password hash: the command never prints the file or quotes it.
 
 The command also lists the unit in the factory inventory, with its accelerator, its Wi-Fi country, and the standard unit's camera and radar. The inventory is an Ansible inventory, kept outside any repo with mode 0600. It names real units, and each unit's name is its hotspot's name, so never commit it. The command writes it again whole each time, so edits are kept but comments are not. It keeps every code it has ever issued, so no code is given twice, even after a unit leaves the list. A code whose card couldn't be written stays used too. Run the command again on a card it has already named and the unit keeps its name. A card fresh from Imager always gets a new name, even when the hostname typed in Imager is a listed unit's.
+
+### The bench commands
+
+After the card, each stage is one command, run with the unit's name from the factory inventory:
+
+```bash
+.venv/bin/python script/devpi/tmdev.py factory install tm-4f2a[,tm-9k3p]   # the installer over the bench login, from a release tag (--rehearsal: any checkout)
+.venv/bin/python script/devpi/tmdev.py factory claim tm-4f2a               # claim with the bench account "bench"; its password goes in the inventory
+.venv/bin/python script/devpi/tmdev.py factory token tm-4f2a               # the access token, asked without echo or read from a pipe
+.venv/bin/python script/devpi/tmdev.py factory test tm-4f2a                # the device tests (--disruptive included), then one live pass
+.venv/bin/python script/devpi/tmdev.py factory seal tm-4f2a                # tm-control seal over SSH, the printed card, the answer
+.venv/bin/python script/devpi/tmdev.py factory status [tm-4f2a]            # every unit's progress, or one unit's record
+```
+
+- **The record.** Each unit has one open record in the run log: a run of kind `unit` with fixed items (card made, installed, claimed, access token set, device tests, live pass, air quality reading, sealed). It isn't a check, so `check` commands never see it. An install marks the tests as not run, and a seal that powered the unit down closes the record, which adds its row to `LOG.md`. No item holds a setup code, a password, or a token.
+- **The bench account.** `factory claim` keeps the bench account's login on the unit's inventory entry as `tm_control_login`, where the device tests read a login, so `factory test` runs them against the factory inventory as it is. The seal removes the unit's entry; its code stays issued.
+- **The live pass.** `factory test` asks, turns Frigate's detection on for the unit's one camera through the control app, waits up to five minutes for an event with a direction and a radar speed, and turns detection off again, read back from Frigate's `/api/config` with `X-Cache-Bypass: 1`, however the pass ends. It exits 3, with a line in capitals, when it can't confirm detection is off. On a dev Pi, the project's rule on turning detection on still applies: its question isn't the maintainer's consent.
+- **The page.** `factory seal` writes the card's page only under `$XDG_RUNTIME_DIR/tm-factory/` (refused unless that is tmpfs or ramfs), opens it, and deletes it on every way out. `TM_FACTORY_INSERT` names another template than `~/.config/traffic-monitor/insert-template.html` or the default `script/devpi/insert-template.html`, and `TM_FACTORY_OPEN` another opener than `xdg-open`.
+- **One remote install at a time.** `tmsetup.sh -H` writes every remote run's hosts to one file, `~/.tmsetup/inventory`, so `factory install` and `tmdev.py deploy` (without `--on-pi`) both take `~/.tmsetup/remote-install.lock` and refuse while another holds it.
+- **The setup code is hidden in the run log,** in a key and in the installer's sentence, so a deploy's saved output no longer shows a new dev unit's code: read it on the unit with `sudo tm-control card`.
 
 ## The run log
 
