@@ -589,6 +589,8 @@ def cmd_factory_install(args):
                 "-a", f"e tmsetup_installing_user={first['tm_factory']['system_user']}"]
         if args.rehearsal:
             argv += ALLOW_OTHER_VERSION
+        if args.force_configs:
+            argv.append("-f")  # -y answers its question
         new = {name: not recorded(name) for name in names}
         for name in names:
             unit_record(name, src=src)
@@ -627,6 +629,7 @@ def cmd_factory_install(args):
         if why is None:
             note = f"{manifest.get('tm_version')} ({commit[:7]}), {manifest.get('channel')}"
             note += ", rehearsal" if args.rehearsal else ""
+            note += ", settings rewritten" if args.force_configs else ""
             record(name, INSTALLED, "pass", note)
             print(f"{name}: installed {note}.")
         else:
@@ -1296,6 +1299,9 @@ def main(argv=None):
     factory_install.add_argument("--rehearsal", action="store_true",
                                  help="install from a checkout with changes or that isn't a release, for a unit that "
                                       "won't ship")
+    factory_install.add_argument("--force-configs", action="store_true",
+                                 help="rewrite the unit's settings files as installed (the installer's -f), so a "
+                                      "detection model chosen on the Detection page is kept by the seal")
     factory_claim = factory_actions.add_parser(
         "claim", help="claim an installed unit with a bench account; its password goes in the factory inventory")
     factory_claim.add_argument("unit")

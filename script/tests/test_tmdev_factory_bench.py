@@ -271,6 +271,19 @@ def test_install_runs_the_installer_once_for_all_units(installer, tmp_path):
     assert sorted(row["host"] for row in deploys) == ["tm-4f2a", "tm-9k3p"] and all(row["ok"] for row in deploys)
 
 
+
+def test_force_configs_rewrites_the_settings_and_says_so(installer, tmp_path):
+    # For a detection model of your own: the installer's -f takes the model into the copy the seal puts back.
+    root, commit = installer
+    assert tmdev.main(["factory", "install", "tm-4f2a", "--src", str(root)]) == 0
+    assert "-f" not in installer_args(tmp_path)
+    tmdev.record("tm-4f2a", tmdev.TESTS, "pass")
+    assert tmdev.main(["factory", "install", "tm-4f2a", "--src", str(root), "--force-configs"]) == 0
+    assert "-f" in installer_args(tmp_path) and "-y" in installer_args(tmp_path)
+    items = tmdev.recorded("tm-4f2a")
+    assert items[tmdev.INSTALLED]["note"] == f"0.8.0 ({commit[:7]}), stable, settings rewritten"
+    assert (items[tmdev.TESTS]["status"], items[tmdev.TESTS]["note"]) == ("skip", "installed again since")
+
 @pytest.mark.parametrize("key, value, words", [
     ("tm_factory.wifi_country", "GB", "their Wi-Fi country differs"),
     ("tm_factory.system_user", "someone", "their system account differs"),
