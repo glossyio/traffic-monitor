@@ -354,3 +354,14 @@ def test_a_linked_ssh_folder_in_any_home_is_refused_before_anything_goes(unit, t
     (home / ".ssh").symlink_to(outside)
     [sentence] = refusals(**unit.asked())
     assert str(home / ".ssh") in sentence and "link" in sentence
+
+
+def test_a_linked_ssh_folder_in_the_bench_logins_home_is_not_refused(unit, tmp_path):
+    """The last step removes the bench login, home and all, before it reads the homes, so its .ssh is never read."""
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "authorized_keys").write_text("a made-up key\n")
+    home = unit.layout.root / "home/tmdev"
+    home.mkdir(parents=True, exist_ok=True)
+    (home / ".ssh").symlink_to(outside)
+    assert refusals(**unit.asked()) == []

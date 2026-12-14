@@ -102,7 +102,8 @@ def refusals(layout: Layout, manifest: Manifest, settings: Settings, *, name: st
     if not all(_copy_ok(layout.as_installed_dir / copy) for copy in (FRIGATE_COPY, NODE_RED_COPY)):
         found.append(NO_COPIES)
     entries = accounts()
-    homes = account_files.homes(layout, entries)  # the last step removes the SSH keys of each
+    # the last step removes the SSH keys of each, after it has removed the bench login and its home
+    homes = account_files.homes(layout, [entry for entry in entries if entry.pw_name != bench_login])
     linked = [*wipe.links_in_place(layout), *account_files.linked_key_folders(layout, homes)]
     found += [f"{path} is a link where the seal expects a folder. Put the folder back, then run the seal again."
               for path in dict.fromkeys(linked)]
