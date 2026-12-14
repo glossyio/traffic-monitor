@@ -213,12 +213,19 @@ def _rules(layout: dict):
                          f"{boot}/user-data", f"{boot}/network-config", "/etc/cloud/cloud-init.disabled")
                 or any(path.startswith(prefix) for prefix in ("/var/lib/cloud/", "/var/log/", "/run/"))
                 or any(fnmatch.fnmatchcase(path, pattern) for pattern in restart) or path in companions
+                or byte_code(path)
                 or (path.rpartition("/")[0] == NM_FOLDER and matches(path.rpartition("/")[2], NM_STATE)))
 
     databases = {f"{state}/state.sqlite", f"{code}/node-red-tm/db/tmdb.sqlite", f"{code}/frigate/config/frigate.db"}
     # SQLite's files beside a database (a write-ahead log, its shared memory, a rollback journal) come and go with its
     # writes, so either record can have them, with any bytes; found by the run from a first install
     companions = {f"{database}{suffix}" for database in databases for suffix in ("-wal", "-shm", "-journal")}
+
+    def byte_code(path):
+        """Python's caches of code the installer put there: root's run of the seal writes them in the control app's
+        root-owned code folder, where its own service can't, so a first install has none. Found by a Hailo run."""
+        folder, _, name = path.rpartition("/")
+        return name == "__pycache__" or (folder.rpartition("/")[2] == "__pycache__" and name.endswith(".pyc"))
 
     def appears(path, entry):
         """What the sealed unit may have that the fresh one didn't: the run lock the seal takes (a remote install

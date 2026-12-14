@@ -17,6 +17,7 @@ import unit_record  # noqa: E402
 BACKEND = Path(__file__).resolve().parents[2] / "tm-control" / "backend"
 
 CODE, STATE, SECRETS, HOME = "/opt/traffic-monitor", "/var/lib/tm-control", "/etc/traffic-monitor/secrets", "/home/pi"
+TM_CONTROL = "/usr/local/lib/traffic-monitor/tm-control/backend/tm_control"
 HASH_A, HASH_B = "a" * 64, "b" * 64
 
 
@@ -112,7 +113,22 @@ ALLOWED = {
         f"{CODE}/frigate/storage/clips/previews/picam_h265": entry(sha256=None, mode="0755", kind="dir")}),
     "the run lock the seal takes": lambda r: r["files"].update({
         "/var/lib/traffic-monitor/update/lock": entry(sha256=None)}),
+    "Python's byte-code caches written by the seal": lambda r: r["files"].update({
+        f"{TM_CONTROL}/__pycache__": entry(sha256=None, mode="0755", kind="dir"),
+        f"{TM_CONTROL}/__pycache__/fake.cpython-313.pyc": entry()}),
 }
+
+
+def test_a_file_in_a_byte_code_cache_that_isnt_byte_code_is_named():
+    path = f"{TM_CONTROL}/__pycache__/notes.txt"
+    assert changed(lambda r: r["files"].update({path: entry()})) == [
+        f"{path} is on the sealed unit but wasn't on the fresh one."]
+
+
+def test_a_byte_code_file_outside_a_cache_is_named():
+    path = f"{TM_CONTROL}/fake.pyc"
+    assert changed(lambda r: r["files"].update({path: entry()})) == [
+        f"{path} is on the sealed unit but wasn't on the fresh one."]
 
 
 def test_a_file_in_frigates_preview_folder_is_still_named():
