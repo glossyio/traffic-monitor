@@ -758,6 +758,7 @@ class SealUnit:
     manifest_value = {"tm_version": "0.8.0", "commit": COMMIT, "modified": False, "channel": "stable",
                       "device_id": "tm-0123456789abcdef"}
     token = True
+    claimed = True  # False after a seal that stopped: the accounts went before the card
     answers = [False]  # answering() after "printed"; the last value repeats
 
     def __init__(self, name, hostvars, **kwargs):
@@ -778,7 +779,12 @@ class SealUnit:
     def manifest(self):
         return dict(SealUnit.manifest_value)
 
+    def setup_status(self):
+        return {"claimed": SealUnit.claimed, "eula": {"version": "3"}}
+
     def session(self, username, password):
+        if not SealUnit.claimed:
+            raise DevPiError("the login answered 409")
         return "tm_session=abc"
 
     def token_set(self, cookie):
@@ -794,6 +800,7 @@ def sealer(monkeypatch, tmp_path):
     card; pages written in a memory-backed folder (the check replaced) and opened by nothing."""
     monkeypatch.setattr(SealUnit, "manifest_value", dict(SealUnit.manifest_value))
     monkeypatch.setattr(SealUnit, "token", True)
+    monkeypatch.setattr(SealUnit, "claimed", True)
     monkeypatch.setattr(SealUnit, "answers", [False])
     monkeypatch.setattr(tmdev.factory_unit, "Unit", SealUnit)
     add_units("tm-4f2a", "tm-9k3p")
@@ -1000,6 +1007,32 @@ def test_a_card_for_another_unit_is_answered_no(sealer, capsys, card):
     out = capsys.readouterr().out
     assert "The unit's card isn't what this command expects. Nothing was printed." in out
     assert not any(marker in out for marker in MARKERS)
+
+
+def test_a_seal_run_again_after_one_that_stopped_isnt_refused(sealer, capsys):
+    sealer["answers"] = ["tm-4f2a", "no"]
+    assert tmdev.main(["factory", "seal", "tm-4f2a"]) == 1
+    SealUnit.claimed = False  # the stopped seal removed the accounts, the bench account among them
+    sealer["answers"] = ["tm-4f2a", "yes"]
+    capsys.readouterr()
+    assert tmdev.main(["factory", "seal", "tm-4f2a"]) == 0
+    assert sealer["process"].stdin.closed_text == "printed\n"
+    assert "couldn't be read" not in capsys.readouterr().err
+
+
+def test_after_a_seal_that_stopped_the_card_still_needs_the_token(sealer, capsys):
+    SealUnit.claimed = False
+    sealer["card"] = json.dumps({**CARD, "token_set": False}) + "\n"
+    assert tmdev.main(["factory", "seal", "tm-4f2a"]) == 1
+    assert sealer["process"].stdin.closed_text == "no\n" and sealer["opened"] == []
+    assert "The unit's card isn't what this command expects. Nothing was printed." in capsys.readouterr().out
+
+
+def test_an_unclaimed_unit_the_flow_never_claimed_is_still_refused(sealer, capsys):
+    SealUnit.claimed = False
+    tmdev.record("tm-4f2a", tmdev.CLAIMED, "fail")
+    assert tmdev.main(["factory", "seal", "tm-4f2a"]) == 2
+    assert sealer["process"] is None
 
 
 def test_a_unit_that_stays_up_is_not_sealed(sealer, capsys):

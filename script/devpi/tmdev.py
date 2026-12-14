@@ -883,7 +883,10 @@ def seal_refusals(name, entry, client, args):
         if not args.rehearsal and (str(manifest.get("tm_version") or "").endswith("-dev")
                                    or manifest.get("modified") is not False):
             sentences.append(f"{name} runs a version that isn't a release. Add --rehearsal for a unit that won't ship.")
-    if not args.no_token:
+    status = client.setup_status() if not args.no_token else None
+    if not args.no_token and not (passed(CLAIMED) and status is not None and status.get("claimed") is False):
+        # An unclaimed unit this flow claimed is one whose seal stopped after removing the accounts, the bench
+        # account among them: no login can ask it, and the card's token_set is checked before anything prints.
         try:
             login = entry.get("tm_control_login") or {}
             if not client.token_set(client.session(login.get("username"), login.get("password"))):
