@@ -28,6 +28,7 @@ MANIFEST = "/etc/traffic-monitor/manifest.json"
 IMAGES = "/var/lib/containers"
 TOKEN_LINE = "TM_THINGSBOARD_ACCESS_TOKEN="
 NM_FOLDER = "/var/lib/NetworkManager"  # its leases name the phones that joined the hotspot: recorded by path only
+CONTROL_CODE = "/usr/local/lib/traffic-monitor"  # the control.code entry: where root's run of the seal writes byte code
 # What Node-RED, Frigate, and the control app write again at each start, which a fresh unit and a sealed one both
 # have but with other bytes, or which only one of them has. Patterns over the record's paths, with the layout's
 # folders as {codedir}, {state_dir}, and so on. Each is named here only after a run on a unit showed it.
@@ -212,25 +213,26 @@ def _rules(layout: dict):
         return (path in (f"{layout['secrets_dir']}/{THINGSBOARD_ACCESS_TOKEN}", layout["setup_code_file"],
                          f"{boot}/user-data", f"{boot}/network-config", "/etc/cloud/cloud-init.disabled")
                 or any(path.startswith(prefix) for prefix in ("/var/lib/cloud/", "/var/log/", "/run/"))
-                or any(fnmatch.fnmatchcase(path, pattern) for pattern in restart) or path in companions
-                or byte_code(path)
+                or any(fnmatch.fnmatchcase(path, pattern) for pattern in restart)
                 or (path.rpartition("/")[0] == NM_FOLDER and matches(path.rpartition("/")[2], NM_STATE)))
 
     databases = {f"{state}/state.sqlite", f"{code}/node-red-tm/db/tmdb.sqlite", f"{code}/frigate/config/frigate.db"}
-    # SQLite's files beside a database (a write-ahead log, its shared memory, a rollback journal) come and go with its
-    # writes, so either record can have them, with any bytes; found by the run from a first install
-    companions = {f"{database}{suffix}" for database in databases for suffix in ("-wal", "-shm", "-journal")}
-
-    def byte_code(path):
+    def byte_code(path, entry):
         """Python's caches of code the installer put there: root's run of the seal writes them in the control app's
-        root-owned code folder, where its own service can't, so a first install has none. Found by a Hailo run."""
+        root-owned code folder, where its own service can't, so a first install has none. Found by a Hailo run. Only
+        there, only a __pycache__ folder or a .pyc file in one, and never a link."""
+        if not _under(path, CONTROL_CODE):
+            return False
         folder, _, name = path.rpartition("/")
-        return name == "__pycache__" or (folder.rpartition("/")[2] == "__pycache__" and name.endswith(".pyc"))
+        if name == "__pycache__":
+            return entry.get("type") == "dir"
+        return folder.rpartition("/")[2] == "__pycache__" and name.endswith(".pyc") and entry.get("type") == "file"
 
     def appears(path, entry):
         """What the sealed unit may have that the fresh one didn't: the run lock the seal takes (a remote install
-        takes none), and the empty preview folders Frigate makes while it runs, never a file in them."""
-        return (path == f"{layout['update_dir']}/lock"
+        takes none), the empty preview folders Frigate makes while it runs, never a file in them, and Python's byte
+        code in the control app's code folder."""
+        return (path == f"{layout['update_dir']}/lock" or byte_code(path, entry)
                 or (entry.get("type") == "dir" and _under(path, f"{code}/frigate/storage/clips/previews")))
 
     def gone(path):
@@ -239,7 +241,18 @@ def _rules(layout: dict):
                 or (parent == home and (fnmatch.fnmatchcase(name, "tmsetup-*.log") or name in HISTORY))
                 or _under(path, "/root/.ansible") or path == "/root/.bash_history")
 
-    return any_change, databases, gone, appears
+    # SQLite's files beside a database (a write-ahead log, its shared memory, a rollback journal) come and go with its
+    # writes, so either record can have them, as a file, with any bytes; found by the run from a first install. Only the
+    # control app and seal-facts open state.sqlite, both as its owner, so its companions must have its owner too
+    companions = {f"{database}{suffix}": database for database in databases for suffix in ("-wal", "-shm", "-journal")}
+
+    def companion_in_one(path, entry, record):
+        if entry.get("type") != "file":
+            return False
+        database = companions[path]
+        return database != f"{state}/state.sqlite" or entry.get("owner") == record.get(database, {}).get("owner")
+
+    return any_change, databases, gone, appears, companions, companion_in_one
 
 
 def _sets(kind: str, fresh: set, sealed: set, word: str = "is") -> list[str]:
@@ -252,12 +265,16 @@ def _sets(kind: str, fresh: set, sealed: set, word: str = "is") -> list[str]:
 
 def differences(fresh: dict, sealed: dict) -> list[str]:
     """One sentence for each difference the seal isn't allowed to leave, naming a path or a name, never content."""
-    any_change, databases, gone, appears = _rules(fresh["layout"])
+    any_change, databases, gone, appears, companions, companion_in_one = _rules(fresh["layout"])
     found = []
     before, after = fresh["files"], sealed["files"]
     for path in sorted(set(before) | set(after)):
         if any_change(path):
             continue
+        if path in companions and (path in before) != (path in after):
+            record = before if path in before else after
+            if companion_in_one(path, record[path], record):
+                continue
         if path not in after:
             if not gone(path):
                 found.append(f"{path} was on the fresh unit but is gone from the sealed one.")
@@ -266,7 +283,7 @@ def differences(fresh: dict, sealed: dict) -> list[str]:
                 found.append(f"{path} is on the sealed unit but wasn't on the fresh one.")
         else:
             fields = [words for key, words in FIELDS if before[path].get(key) != after[path].get(key)
-                      and not (key == "sha256" and path in databases)]
+                      and not (key == "sha256" and (path in databases or path in companions))]
             if fields:
                 found.append(f"{path} changed: {', '.join(fields)}.")
     found += _sets("image", set(fresh["images"]), set(sealed["images"]))

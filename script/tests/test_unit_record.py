@@ -131,6 +131,54 @@ def test_a_byte_code_file_outside_a_cache_is_named():
         f"{path} is on the sealed unit but wasn't on the fresh one."]
 
 
+def test_a_byte_code_cache_outside_the_control_apps_code_is_named():
+    """Only root's run of the seal writes byte code, and only in the control app's code folder: a cache in a folder
+    the seal empties is named."""
+    path = f"{STATE}/__pycache__/x.cpython-313.pyc"
+    assert changed(lambda r: r["files"].update({path: entry()})) == [
+        f"{path} is on the sealed unit but wasn't on the fresh one."]
+
+
+def test_a_link_named_like_a_byte_code_cache_is_named():
+    path = f"{TM_CONTROL}/__pycache__"
+    assert changed(lambda r: r["files"].update({path: entry(sha256=None, kind="link")})) == [
+        f"{path} is on the sealed unit but wasn't on the fresh one."]
+
+
+def test_a_byte_code_file_that_goes_is_named():
+    path = f"{TM_CONTROL}/__pycache__/x.cpython-313.pyc"
+    before = fresh()
+    before["files"][path] = entry()
+    sealed = copy.deepcopy(before)
+    sealed["files"].pop(path)
+    assert unit_record.differences(before, sealed) == [f"{path} was on the fresh unit but is gone from the sealed one."]
+
+
+def test_a_root_owned_companion_of_the_control_apps_records_is_named():
+    """Only the control app and seal-facts open state.sqlite, both as its owner: a companion owned by anyone else is
+    the trace of another opening it."""
+    path = f"{STATE}/state.sqlite-shm"
+    assert changed(lambda r: r["files"].update({path: entry(mode="0600")})) == [
+        f"{path} is on the sealed unit but wasn't on the fresh one."]
+
+
+def test_a_companion_of_the_control_apps_records_with_their_owner_is_allowed():
+    path = f"{STATE}/state.sqlite-wal"
+    assert changed(lambda r: r["files"].update({path: entry(owner="tmadmin:tmadmin", mode="0600")})) == []
+
+
+def test_a_companion_that_isnt_a_file_is_named():
+    path = f"{CODE}/node-red-tm/db/tmdb.sqlite-wal"
+    assert changed(lambda r: r["files"].update({path: entry(sha256=None, mode="0755", kind="dir")})) == [
+        f"{path} is on the sealed unit but wasn't on the fresh one."]
+
+
+def test_a_companion_whose_owner_changed_is_named():
+    path = f"{CODE}/frigate/config/frigate.db-wal"
+    found = changed(lambda r: r["files"][path].update(owner="tmadmin:tmadmin", sha256=HASH_B))
+    assert found == [f"{path} changed: its owner."]
+
+
 def test_a_file_in_frigates_preview_folder_is_still_named():
     """Frigate makes its preview folders while it runs; a preview in them would be data, so a file there is named."""
     path = f"{CODE}/frigate/storage/clips/previews/picam_h265/1.mp4"
