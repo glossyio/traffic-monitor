@@ -54,6 +54,7 @@ def runtime(tmp_path, monkeypatch):
     monkeypatch.delenv("TM_FACTORY_OPEN", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     monkeypatch.setattr(factory_insert, "filesystem_type", lambda path: "tmpfs")
+    monkeypatch.setattr(factory_insert, "opener_snap", lambda: None)  # the real one is tried below
     return tmp_path / "run"
 
 
@@ -262,3 +263,96 @@ def test_an_opener_that_isnt_installed_is_refused(monkeypatch):
     monkeypatch.setenv("TM_FACTORY_OPEN", "")
     with pytest.raises(DevPiError):
         factory_insert.opener()
+
+
+def test_a_snap_opener_gets_the_page_in_the_snaps_own_folder(runtime, monkeypatch):
+    # A browser installed as a snap may read its own runtime folder and not the rest of XDG_RUNTIME_DIR.
+    monkeypatch.setattr(factory_insert, "opener_snap", lambda: "firefox")
+    path = factory_insert.write_page("<p>CODE-MARKER</p>", "tm-4f2a")
+    assert path == runtime / "snap.firefox" / "tm-factory" / "insert-tm-4f2a.html"
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    assert stat.S_IMODE(path.parent.stat().st_mode) == 0o700
+    assert stat.S_IMODE(path.parent.parent.stat().st_mode) == 0o700
+    assert not (runtime / "tm-factory").exists()
+
+
+def test_a_snaps_folder_that_isnt_the_users_own_is_refused(runtime, monkeypatch, tmp_path):
+    monkeypatch.setattr(factory_insert, "opener_snap", lambda: "firefox")
+    (tmp_path / "elsewhere").mkdir()
+    (runtime / "snap.firefox").symlink_to(tmp_path / "elsewhere")
+    with pytest.raises(DevPiError, match="isn't a folder of yours"):
+        factory_insert.write_page("CODE-MARKER", "tm-4f2a")
+    assert list((tmp_path / "elsewhere").iterdir()) == []
+
+
+def test_remove_pages_also_clears_a_snaps_folder(runtime, monkeypatch):
+    plain = factory_insert.page_dir()
+    (plain / "insert-tm-4f2a.html").write_text("x")
+    monkeypatch.setattr(factory_insert, "opener_snap", lambda: "firefox")
+    snapped = factory_insert.page_dir()
+    (snapped / "insert-tm-9k3p.html").write_text("x")
+    monkeypatch.setattr(factory_insert, "opener_snap", lambda: None)  # however the opener is set now
+    assert factory_insert.remove_pages() == 2
+    assert list(plain.iterdir()) == [] and not snapped.exists() and (runtime / "snap.firefox").is_dir()
+
+
+real_opener_snap = load(DEVPI / "factory_insert.py", "factory_insert_snap").opener_snap
+
+
+def snap_module(monkeypatch, tmp_path, which):
+    module = load(DEVPI / "factory_insert.py", "factory_insert_snap_case")
+    monkeypatch.setattr(module.shutil, "which", which)
+    monkeypatch.setattr(module, "SNAP_DESKTOP", tmp_path / "desktop")
+    (tmp_path / "desktop").mkdir(exist_ok=True)
+    return module
+
+
+def test_a_program_in_the_snap_folder_is_that_snap(monkeypatch, tmp_path):
+    module = snap_module(monkeypatch, tmp_path, lambda name: f"/snap/bin/{name}")
+    monkeypatch.setenv("TM_FACTORY_OPEN", "firefox --private-window")
+    assert module.opener_snap() == "firefox"
+    monkeypatch.setenv("TM_FACTORY_OPEN", "chromium.chromedriver")
+    assert module.opener_snap() == "chromium"
+
+
+def test_a_script_that_runs_a_snap_is_that_snap(monkeypatch, tmp_path):
+    # Ubuntu's /usr/bin/firefox is a short script that runs /snap/bin/firefox.
+    wrapper = tmp_path / "firefox"
+    wrapper.write_text('#!/bin/sh\nif ! [ -x /snap/bin/firefox ]; then exit 1; fi\nexec /snap/bin/firefox "$@"\n')
+    plain = tmp_path / "other"
+    plain.write_bytes(b"\x7fELF" + b"\0" * 60)
+    module = snap_module(monkeypatch, tmp_path, lambda name: str(tmp_path / name))
+    monkeypatch.setenv("TM_FACTORY_OPEN", "firefox")
+    assert module.opener_snap() == "firefox"
+    monkeypatch.setenv("TM_FACTORY_OPEN", "other")
+    assert module.opener_snap() is None
+
+
+def test_xdg_open_is_the_snap_of_the_default_browser(monkeypatch, tmp_path):
+    module = snap_module(monkeypatch, tmp_path, lambda name: f"/usr/bin/{name}")
+    answers = []
+
+    def run(argv, **kwargs):
+        assert argv == ["xdg-mime", "query", "default", "text/html"] and not kwargs.get("shell")
+        return subprocess.CompletedProcess(argv, answers[0][0], answers[0][1], "")
+
+    monkeypatch.setattr(module.subprocess, "run", run)
+    (tmp_path / "desktop" / "firefox_firefox.desktop").write_text("")
+    answers[:] = [(0, "firefox_firefox.desktop\n")]
+    assert module.opener_snap() == "firefox"
+    answers[:] = [(0, "org.gnome.Epiphany.desktop\n")]  # not a snap's desktop file
+    assert module.opener_snap() is None
+    answers[:] = [(1, "")]
+    assert module.opener_snap() is None
+
+
+@pytest.mark.parametrize("name", ["../x", "x/y", "Firefox", ""])
+def test_a_snap_name_that_isnt_one_is_no_snap(monkeypatch, tmp_path, name):
+    module = snap_module(monkeypatch, tmp_path, lambda program: f"/snap/bin/{name}")
+    monkeypatch.setenv("TM_FACTORY_OPEN", "browser")
+    assert module.opener_snap() is None
+
+
+def test_an_opener_that_isnt_installed_is_no_snap(monkeypatch, tmp_path):
+    module = snap_module(monkeypatch, tmp_path, lambda name: None)
+    assert module.opener_snap() is None

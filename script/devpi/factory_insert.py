@@ -30,6 +30,10 @@ NO_MEMORY = ("there is no memory-backed folder for the page ($XDG_RUNTIME_DIR is
              "is never written to a disk.")
 NOT_THE_CARD = "the unit's card isn't what this command expects"
 PAGE_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,62}")
+SNAP_BIN = Path("/snap/bin")
+SNAP_DESKTOP = Path("/var/lib/snapd/desktop/applications")  # where snapd puts a snap's desktop files
+SNAP_NAME = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?")
+DESKTOP_FILE = re.compile(r"[A-Za-z0-9._-]+\.desktop")
 OPEN_WAIT = 10  # seconds an opener may take to hand the page over; one still running then has it open
 
 
@@ -114,16 +118,13 @@ def filesystem_type(path):
     return kind
 
 
-def _folder():
+def _runtime():
     base = os.environ.get("XDG_RUNTIME_DIR")
-    return Path(base) / FOLDER if base else None
+    return Path(base) if base else None
 
 
-def page_dir():
-    """$XDG_RUNTIME_DIR/tm-factory, mode 0700, made when missing; refused unless it is on tmpfs or ramfs."""
-    folder = _folder()
-    if folder is None or not folder.parent.is_dir() or filesystem_type(folder.parent) not in MEMORY:
-        raise DevPiError(NO_MEMORY)
+def _own_folder(folder):
+    """Make folder, mode 0700, when missing; refused unless it is a folder of the user's, not a link."""
     try:
         folder.mkdir(mode=0o700, exist_ok=True)
         if folder.is_symlink() or not folder.is_dir() or folder.stat().st_uid != os.getuid():
@@ -131,6 +132,58 @@ def page_dir():
         folder.chmod(0o700)
     except OSError as exc:
         raise DevPiError(f"the page's folder ({folder}) couldn't be made ({exc.strerror}).") from None
+
+
+def _is_snap(name):
+    return bool(SNAP_NAME.fullmatch(name))
+
+
+def opener_snap():
+    """The snap the opener runs, or None. A browser installed as a snap reads only its own part of XDG_RUNTIME_DIR:
+    a program in /snap/bin, a short script that runs one (Ubuntu's /usr/bin/firefox), or, for xdg-open, the default
+    browser when its desktop file is a snap's."""
+    try:
+        argv = opener()
+    except DevPiError:
+        return None
+    found = Path(shutil.which(argv[0]))
+    if found.parent == SNAP_BIN:
+        name = found.name.split(".")[0]
+        return name if _is_snap(name) else None
+    if found.name == "xdg-open":
+        try:
+            answer = subprocess.run(["xdg-mime", "query", "default", "text/html"], capture_output=True, text=True,
+                                    timeout=10, stdin=subprocess.DEVNULL)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        desktop = answer.stdout.strip() if answer.returncode == 0 else ""
+        if not DESKTOP_FILE.fullmatch(desktop) or not (SNAP_DESKTOP / desktop).is_file():
+            return None
+        name = desktop.split("_")[0]
+        return name if _is_snap(name) else None
+    try:
+        with open(found, "rb") as program:
+            start = program.read(4096)
+    except OSError:
+        return None
+    name = found.name.split(".")[0]
+    if start.startswith(b"#!") and f"{SNAP_BIN}/{name}".encode() in start and _is_snap(name):
+        return name
+    return None
+
+
+def page_dir():
+    """$XDG_RUNTIME_DIR/tm-factory, or for an opener that is a snap $XDG_RUNTIME_DIR/snap.<name>/tm-factory; mode
+    0700, made when missing; refused unless it is on tmpfs or ramfs."""
+    runtime = _runtime()
+    if runtime is None or not runtime.is_dir() or filesystem_type(runtime) not in MEMORY:
+        raise DevPiError(NO_MEMORY)
+    snap = opener_snap()
+    base = runtime / f"snap.{snap}" if snap else runtime
+    if snap:
+        _own_folder(base)
+    folder = base / FOLDER
+    _own_folder(folder)
     if filesystem_type(folder) not in MEMORY:
         raise DevPiError(NO_MEMORY)
     return folder
@@ -157,20 +210,29 @@ def write_page(text, name):
 
 
 def remove_pages():
-    """Delete every file in the page's folder; how many went. No folder is none."""
-    folder = _folder()
-    if folder is None or not folder.is_dir() or folder.is_symlink():
+    """Delete every file in the page's folder, and in the folder inside any snap's runtime folder, whichever opener is
+    set now; a snap's page folder goes too. How many files went. No folder is none."""
+    runtime = _runtime()
+    if runtime is None or not runtime.is_dir():
         return 0
     removed = 0
-    for entry in folder.iterdir():
-        try:
-            entry.unlink()
-            removed += 1
-        except IsADirectoryError:
-            shutil.rmtree(entry, ignore_errors=True)
-            removed += 1
-        except FileNotFoundError:
-            pass
+    for folder in [runtime / FOLDER, *sorted(runtime.glob(f"snap.*/{FOLDER}"))]:
+        if not folder.is_dir() or folder.is_symlink() or folder.parent.is_symlink():
+            continue
+        for entry in folder.iterdir():
+            try:
+                entry.unlink()
+                removed += 1
+            except IsADirectoryError:
+                shutil.rmtree(entry, ignore_errors=True)
+                removed += 1
+            except FileNotFoundError:
+                pass
+        if folder.parent != runtime:
+            try:
+                folder.rmdir()
+            except OSError:
+                pass
     return removed
 
 
