@@ -72,10 +72,9 @@ The command asks for the access token without showing it, or reads the first lin
 
 First the command runs the device checks, including the ones that restart the services and the unit, which take about 40 minutes. A unit that fails a check gets no live pass: read the failures, fix them, and run the command again.
 
-Then the live pass checks the whole path from the camera and the radar to the database. The command asks before it turns object detection on for the unit's camera. While detection is on, the camera records what it sees, so the unit records your bench until the pass ends; the seal removes those recordings. When the command says "Detection is on", move past the unit.
+Then the live pass checks the whole path from the camera and the radar to the database. The command asks before it turns object detection on for the unit's camera. While detection is on, the unit tracks and counts what moves in front of it, so your bench ends up in its counts; the seal removes them.
 
-<!-- Pending the bench reading of what a radar counts at a bench: replace this paragraph with what was found. -->
-A person at a brisk walk or a jog, about three metres in front of the unit, is enough for the radar: it doesn't report anything slower than 5 mph.
+Aim the unit along a room or a hallway with about eight metres clear in front of it. When the command says "Detection is on", start close in front of the unit and walk away from it through the middle of its view at an ordinary pace. Walk back and repeat until the pass ends. The pass needs the direction the unit's zones give, and walking away takes you from the near zone into the far one; walking across in front of the unit, or toward it, usually doesn't. An ordinary walk is enough for the radar.
 
 The pass ends at the first event with a direction and a radar speed, or after five minutes. Either way, the command turns detection off again and checks that Frigate reports it off. If it can't confirm that, it says so in capitals and exits with status 3: open the unit's Cameras page and turn Frigate's detection off by hand.
 
@@ -103,14 +102,15 @@ For a unit with the air quality sensor, do these steps after the token and befor
 
 The page comes from a template, [`insert-template.html`](https://github.com/glossyio/traffic-monitor/blob/main/script/devpi/insert-template.html). To change it, copy it to `~/.config/traffic-monitor/insert-template.html` and edit the copy, or name another file in `TM_FACTORY_INSERT`. The comment at its top lists the values it can show. The command refuses a template that doesn't show the Wi-Fi network and password, the setup code, and the system account and password, before the seal starts.
 
-The command opens the page with your desktop's opener. To use another program, such as a browser's private window, set `TM_FACTORY_OPEN`, for example `TM_FACTORY_OPEN="firefox --private-window"`.
+The command opens the page with your desktop's opener. To use another program, such as a browser's private window, set `TM_FACTORY_OPEN`, for example `TM_FACTORY_OPEN="firefox --private-window"`. A browser installed as a snap, as Firefox is on Ubuntu, can read only its own folder in memory, so for one the command writes the page there.
+
+To run the commands over SSH from another computer, connect with `ssh -X` so the page opens on that computer's screen, and print from that window. With Firefox from a snap, first run `export XAUTHORITY=$HOME/.Xauthority` in that shell, or Firefox can't reach the screen.
 
 Nobody keeps a copy of a card. The command writes the page to memory, opens it for you to print, and deletes it when you answer, whether or not it printed.
 
 Don't paste a card into a document, and don't print it to a PDF. Either one is a copy that outlives the unit's box, and a document in a cloud service is a copy on someone else's computer.
 
-<!-- Pending the bench reading of the print system: adjust the second and third sentences to what was found. -->
-Print on a printer you control. A print system can keep a copy of what it printed: on Linux, CUPS keeps each job's document for a time set by `PreserveJobFiles`. Set it to `No` on the computer you print from.
+Print on a printer you control, and make sure the print system doesn't keep a copy. On Linux, CUPS keeps each printed job's document for a day unless told otherwise. On the computer the page is printed from, add the line `PreserveJobFiles No` to `/etc/cups/cupsd.conf`, then run `sudo systemctl restart cups`.
 
 If a page is lost or smeared before you answer, answer no. The unit stays on the bench, and the next run makes a new card.
 
@@ -128,7 +128,15 @@ The unit waits 15 minutes for your answer. With any other answer, or none, nothi
 
 The seal removes the accounts, places, recordings, pictures, logs, and saved Wi-Fi networks the bench added. It puts Frigate's and Node-RED's settings back as the installer wrote them, and makes a new setup code and system password. It keeps the software, the detection models, the hotspot's name and password, and the access token. [Return a device to as-installed](../use/system-admin.md#return-a-device-to-as-installed) has the full lists and what the seal refuses.
 
-<!-- Pending the maintainer's choice of how the installer's -f run is started for a model of your own. -->
+### A detection model of your own
+
+The seal puts Frigate's settings back from the copy the installer made, so a model chosen on the [Detection page](../use/detection.md) is kept only when that copy names it. Upload the model and choose **Use**, then install again with `--force-configs`, which rewrites the settings files as installed and takes the model into the copy:
+
+```bash
+.venv/bin/python script/devpi/tmdev.py factory install tm-4f2a --force-configs
+```
+
+It also puts Frigate's other settings back as installed. The unit must be tested again before the seal, and the model must suit the unit's AI accelerator: the seal checks that Frigate starts with it, and stops otherwise. A Frigate+ model chosen by its ID can't ship this way, because the seal refuses a unit with a Frigate+ key.
 
 ## The record
 
