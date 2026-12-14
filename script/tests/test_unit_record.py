@@ -29,6 +29,8 @@ def fresh():
         f"{STATE}/state.sqlite": entry(owner="tmadmin:tmadmin", mode="0600"),
         f"{CODE}/node-red-tm/db/tmdb.sqlite": entry(owner="tmadmin:tmadmin"),
         f"{CODE}/frigate/config/frigate.db": entry(),
+        f"{CODE}/frigate/config/frigate.db-wal": entry(),
+        f"{CODE}/node-red-tm/db/tmdb.sqlite-journal": entry(owner="tmadmin:tmadmin"),
         f"{CODE}/frigate/config/config.yml": entry(owner="tmadmin:tmadmin"),
         f"{CODE}/frigate/config/.exports": entry(),
         f"{CODE}/frigate/config/.vacuum": entry(),
@@ -50,7 +52,8 @@ def fresh():
     }
     return {
         "layout": {"codedir": CODE, "state_dir": STATE, "secrets_dir": SECRETS, "system_home": HOME,
-                   "boot_dir": "/boot/firmware", "setup_code_file": "/etc/traffic-monitor/setup-code"},
+                   "boot_dir": "/boot/firmware", "setup_code_file": "/etc/traffic-monitor/setup-code",
+                   "update_dir": "/var/lib/traffic-monitor/update"},
         "files": files,
         "images": ["localhost/frigate-tm:0.8.0@1111", "localhost/node-red-tm:0.8.0@2222"],
         "wifi": {"tm-hotspot": "802-11-wireless", "Wired connection 1": "802-3-ethernet"},
@@ -100,7 +103,42 @@ ALLOWED = {
     "Frigate's search stats not written yet": lambda r: r["files"].pop(f"{CODE}/frigate/config/.search_stats.json"),
     "Node-RED's runtime file written again": lambda r: r["files"][
         f"{CODE}/node-red-tm/data/.config.runtime.json"].update(sha256=HASH_B),
+    "a database's write-ahead log written again": lambda r: r["files"][f"{CODE}/frigate/config/frigate.db-wal"].update(
+        sha256=HASH_B),
+    "a database's shared memory made": lambda r: r["files"].update({f"{CODE}/frigate/config/frigate.db-shm": entry()}),
+    "a database's journal gone": lambda r: r["files"].pop(f"{CODE}/node-red-tm/db/tmdb.sqlite-journal"),
+    "Frigate's preview folders": lambda r: r["files"].update({
+        f"{CODE}/frigate/storage/clips/previews": entry(sha256=None, mode="0755", kind="dir"),
+        f"{CODE}/frigate/storage/clips/previews/picam_h265": entry(sha256=None, mode="0755", kind="dir")}),
+    "the run lock the seal takes": lambda r: r["files"].update({
+        "/var/lib/traffic-monitor/update/lock": entry(sha256=None)}),
 }
+
+
+def test_a_file_in_frigates_preview_folder_is_still_named():
+    """Frigate makes its preview folders while it runs; a preview in them would be data, so a file there is named."""
+    path = f"{CODE}/frigate/storage/clips/previews/picam_h265/1.mp4"
+    assert changed(lambda r: r["files"].update({path: entry(sha256=None)})) == [
+        f"{path} is on the sealed unit but wasn't on the fresh one."]
+
+
+def test_a_companion_of_a_file_that_isnt_a_database_is_named():
+    path = f"{CODE}/frigate/config/config.yml-wal"
+    assert changed(lambda r: r["files"].update({path: entry()})) == [
+        f"{path} is on the sealed unit but wasn't on the fresh one."]
+
+
+def test_the_run_lock_going_is_named():
+    def lock_gone(r):
+        r["files"].pop("/var/lib/traffic-monitor/update/lock")
+    def with_lock(r):
+        r["files"]["/var/lib/traffic-monitor/update/lock"] = entry(sha256=None)
+    before = fresh()
+    with_lock(before)
+    sealed = copy.deepcopy(before)
+    lock_gone(sealed)
+    assert unit_record.differences(before, sealed) == [
+        "/var/lib/traffic-monitor/update/lock was on the fresh unit but is gone from the sealed one."]
 
 
 def test_another_file_beside_frigates_settings_is_still_named():

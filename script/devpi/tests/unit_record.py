@@ -168,7 +168,7 @@ def wifi_in_the_way(connection: str, hotspot_profile: str) -> list[str]:
 def _layout_paths(layout: Layout) -> dict:
     return {"codedir": str(layout.codedir), "state_dir": str(layout.state_dir), "secrets_dir": str(layout.secrets_dir),
             "system_home": str(layout.system_home), "boot_dir": str(layout.boot_dir),
-            "setup_code_file": str(layout.setup_code_file)}
+            "setup_code_file": str(layout.setup_code_file), "update_dir": str(layout.update_dir)}
 
 
 def take(host, layout: Layout) -> dict:
@@ -212,10 +212,19 @@ def _rules(layout: dict):
         return (path in (f"{layout['secrets_dir']}/{THINGSBOARD_ACCESS_TOKEN}", layout["setup_code_file"],
                          f"{boot}/user-data", f"{boot}/network-config", "/etc/cloud/cloud-init.disabled")
                 or any(path.startswith(prefix) for prefix in ("/var/lib/cloud/", "/var/log/", "/run/"))
-                or any(fnmatch.fnmatchcase(path, pattern) for pattern in restart)
+                or any(fnmatch.fnmatchcase(path, pattern) for pattern in restart) or path in companions
                 or (path.rpartition("/")[0] == NM_FOLDER and matches(path.rpartition("/")[2], NM_STATE)))
 
     databases = {f"{state}/state.sqlite", f"{code}/node-red-tm/db/tmdb.sqlite", f"{code}/frigate/config/frigate.db"}
+    # SQLite's files beside a database (a write-ahead log, its shared memory, a rollback journal) come and go with its
+    # writes, so either record can have them, with any bytes; found by the run from a first install
+    companions = {f"{database}{suffix}" for database in databases for suffix in ("-wal", "-shm", "-journal")}
+
+    def appears(path, entry):
+        """What the sealed unit may have that the fresh one didn't: the run lock the seal takes (a remote install
+        takes none), and the empty preview folders Frigate makes while it runs, never a file in them."""
+        return (path == f"{layout['update_dir']}/lock"
+                or (entry.get("type") == "dir" and _under(path, f"{code}/frigate/storage/clips/previews")))
 
     def gone(path):
         parent, name = path.rpartition("/")[::2]
@@ -223,7 +232,7 @@ def _rules(layout: dict):
                 or (parent == home and (fnmatch.fnmatchcase(name, "tmsetup-*.log") or name in HISTORY))
                 or _under(path, "/root/.ansible") or path == "/root/.bash_history")
 
-    return any_change, databases, gone
+    return any_change, databases, gone, appears
 
 
 def _sets(kind: str, fresh: set, sealed: set, word: str = "is") -> list[str]:
@@ -236,7 +245,7 @@ def _sets(kind: str, fresh: set, sealed: set, word: str = "is") -> list[str]:
 
 def differences(fresh: dict, sealed: dict) -> list[str]:
     """One sentence for each difference the seal isn't allowed to leave, naming a path or a name, never content."""
-    any_change, databases, gone = _rules(fresh["layout"])
+    any_change, databases, gone, appears = _rules(fresh["layout"])
     found = []
     before, after = fresh["files"], sealed["files"]
     for path in sorted(set(before) | set(after)):
@@ -246,7 +255,8 @@ def differences(fresh: dict, sealed: dict) -> list[str]:
             if not gone(path):
                 found.append(f"{path} was on the fresh unit but is gone from the sealed one.")
         elif path not in before:
-            found.append(f"{path} is on the sealed unit but wasn't on the fresh one.")
+            if not appears(path, after[path]):
+                found.append(f"{path} is on the sealed unit but wasn't on the fresh one.")
         else:
             fields = [words for key, words in FIELDS if before[path].get(key) != after[path].get(key)
                       and not (key == "sha256" and path in databases)]
