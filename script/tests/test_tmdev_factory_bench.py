@@ -377,3 +377,164 @@ def test_an_unknown_unit_is_refused_before_anything(installer, tmp_path, capsys)
     root, _ = installer
     assert tmdev.main(["factory", "install", "tm-zzz2", "--src", str(root)]) == 2
     assert "has: tm-4f2a, tm-9k3p" in capsys.readouterr().err and installer_args(tmp_path) is None
+
+
+# --- Task 6: factory claim and factory token -------------------------------------------------------
+
+class BenchUnit:
+    """A Unit stand-in for the control app's side. Class attributes configure it; `log` records what was asked."""
+    claimed = False
+    code = "CODE-MARKER"
+    claim_fails = False
+    sessions = {}       # username -> password that logs in
+    token = False
+    log = []
+    seen_inventory = None
+
+    def __init__(self, name, hostvars, **kwargs):
+        self.name, self.hostvars = name, hostvars
+        self.address = hostvars.get("ansible_host", name)
+
+    def setup_status(self):
+        return {"claimed": BenchUnit.claimed, "eula": {"version": "3"}}
+
+    def setup_code(self):
+        if BenchUnit.claimed:
+            raise DevPiError("the unit's card has no setup code: it is already claimed")
+        return BenchUnit.code
+
+    def claim(self, username, password):
+        BenchUnit.seen_inventory = factory.load(factory.inventory_path())
+        BenchUnit.log.append(("claim", username, password))
+        if BenchUnit.claim_fails:
+            raise DevPiError("the claim answered 403")
+        BenchUnit.claimed = True
+        BenchUnit.sessions[username] = password
+
+    def session(self, username, password):
+        if BenchUnit.sessions.get(username) != password:
+            raise DevPiError("the login answered 401")
+        return "tm_session=abc"
+
+    def set_token(self, cookie, value):
+        BenchUnit.log.append(("set_token", cookie, value))
+        BenchUnit.token = True
+
+    def token_set(self, cookie):
+        return BenchUnit.token
+
+
+@pytest.fixture
+def bench(monkeypatch):
+    monkeypatch.setattr(BenchUnit, "claimed", False)
+    monkeypatch.setattr(BenchUnit, "claim_fails", False)
+    monkeypatch.setattr(BenchUnit, "sessions", {})
+    monkeypatch.setattr(BenchUnit, "token", False)
+    monkeypatch.setattr(BenchUnit, "log", [])
+    monkeypatch.setattr(BenchUnit, "seen_inventory", None)
+    monkeypatch.setattr(tmdev.factory_unit, "Unit", BenchUnit)
+    add_units("tm-4f2a")
+    return BenchUnit
+
+
+def login_of(name="tm-4f2a"):
+    return factory.units(factory.load(factory.inventory_path()))[name].get("tm_control_login")
+
+
+def test_claim_saves_the_login_before_it_claims(bench):
+    assert tmdev.main(["factory", "claim", "tm-4f2a"]) == 0
+    seen = factory.units(bench.seen_inventory)["tm-4f2a"]["tm_control_login"]
+    [(_, username, password)] = bench.log
+    assert seen == {"username": "bench", "password": password} == login_of() and username == "bench"
+    assert len(password) >= 24
+    assert tmdev.recorded("tm-4f2a")[tmdev.CLAIMED]["status"] == "pass"
+
+
+def test_a_failed_claim_leaves_no_login(bench, capsys):
+    bench.claim_fails = True
+    assert tmdev.main(["factory", "claim", "tm-4f2a"]) == 2
+    assert login_of() is None and "the claim answered 403" in capsys.readouterr().err
+    assert tmdev.CLAIMED not in tmdev.recorded("tm-4f2a")
+
+
+def test_a_unit_claimed_by_the_bench_account_is_a_pass_without_a_second_claim(bench, capsys):
+    assert tmdev.main(["factory", "claim", "tm-4f2a"]) == 0
+    bench.log.clear()
+    capsys.readouterr()
+    assert tmdev.main(["factory", "claim", "tm-4f2a"]) == 0
+    assert bench.log == [] and "tm-4f2a: already claimed with the bench account." in capsys.readouterr().out
+
+
+def test_a_unit_claimed_by_someone_else_is_refused(bench, capsys):
+    bench.claimed = True
+    assert tmdev.main(["factory", "claim", "tm-4f2a"]) == 2
+    assert ("tm-4f2a is claimed, and not with a bench account this inventory knows. factory claim only claims an"
+            " unclaimed unit.") in capsys.readouterr().err
+    assert bench.log == []
+
+
+def test_claim_prints_no_code_and_no_password(bench, capsys):
+    assert tmdev.main(["factory", "claim", "tm-4f2a"]) == 0
+    [(_, _, password)] = bench.log
+    out, err = capsys.readouterr()
+    assert "tm-4f2a: claimed with the bench account. Its password is in the factory inventory until the unit is" \
+           " sealed." in out
+    run = tmdev.unit_record("tm-4f2a", create=False).dir
+    record = "".join(path.read_text() for path in run.iterdir() if path.is_file())
+    for secret in ("CODE-MARKER", password):
+        assert secret not in out + err + record
+
+
+def claimed_unit(bench):
+    assert tmdev.main(["factory", "claim", "tm-4f2a"]) == 0
+    bench.log.clear()
+
+
+def test_token_reads_without_echo_and_records_only_that_one_is_set(bench, monkeypatch, capsys):
+    claimed_unit(bench)
+    prompts = []
+    monkeypatch.setattr(tmdev, "terminal", lambda: True)
+    monkeypatch.setattr(tmdev.getpass, "getpass", lambda prompt: prompts.append(prompt) or "TOKEN-MARKER")
+    capsys.readouterr()
+    assert tmdev.main(["factory", "token", "tm-4f2a"]) == 0
+    assert prompts == ["Access token for tm-4f2a (not shown): "]
+    assert bench.log == [("set_token", "tm_session=abc", "TOKEN-MARKER")]
+    out, err = capsys.readouterr()
+    assert "tm-4f2a: the access token is set. Sharing stays off until the owner turns it on." in out
+    assert tmdev.recorded("tm-4f2a")[tmdev.TOKEN_SET]["status"] == "pass"
+    run = tmdev.unit_record("tm-4f2a", create=False).dir
+    record = "".join(path.read_text() for path in run.iterdir() if path.is_file())
+    assert "TOKEN-MARKER" not in out + err + record
+
+
+def test_token_from_a_pipe_takes_the_first_line(bench, monkeypatch):
+    claimed_unit(bench)
+    monkeypatch.setattr(tmdev, "terminal", lambda: False)
+    monkeypatch.setattr(tmdev.sys, "stdin", __import__("io").StringIO("TOKEN-MARKER\nsecond line\n"))
+    assert tmdev.main(["factory", "token", "tm-4f2a"]) == 0
+    assert bench.log == [("set_token", "tm_session=abc", "TOKEN-MARKER")]
+
+
+def test_token_without_a_claim_is_refused(bench, monkeypatch, capsys):
+    monkeypatch.setattr(tmdev, "terminal", lambda: False)
+    monkeypatch.setattr(tmdev.sys, "stdin", __import__("io").StringIO("TOKEN-MARKER\n"))
+    assert tmdev.main(["factory", "token", "tm-4f2a"]) == 2
+    assert "tm-4f2a has no bench account yet. Run factory claim first." in capsys.readouterr().err
+    assert bench.log == []
+
+
+def test_an_empty_token_is_refused_and_nothing_is_sent(bench, monkeypatch):
+    claimed_unit(bench)
+    monkeypatch.setattr(tmdev, "terminal", lambda: False)
+    monkeypatch.setattr(tmdev.sys, "stdin", __import__("io").StringIO("\n"))
+    assert tmdev.main(["factory", "token", "tm-4f2a"]) == 2
+    assert bench.log == [] and tmdev.TOKEN_SET not in tmdev.recorded("tm-4f2a")
+
+
+def test_a_token_the_unit_doesnt_list_as_set_is_a_failure(bench, monkeypatch):
+    claimed_unit(bench)
+    monkeypatch.setattr(tmdev, "terminal", lambda: False)
+    monkeypatch.setattr(tmdev.sys, "stdin", __import__("io").StringIO("TOKEN-MARKER\n"))
+    monkeypatch.setattr(BenchUnit, "token_set", lambda self, cookie: False)
+    assert tmdev.main(["factory", "token", "tm-4f2a"]) == 2
+    assert tmdev.TOKEN_SET not in tmdev.recorded("tm-4f2a")

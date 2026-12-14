@@ -14,9 +14,11 @@ repo's dev venv, from any directory:
 
 import argparse
 import collections
+import getpass
 import json
 import os
 import re
+import secrets
 import shlex
 import subprocess
 import sys
@@ -631,6 +633,91 @@ def cmd_factory_install(args):
     return 0 if every else 1
 
 
+def terminal():
+    """Whether a person is at this command: its standard input is a terminal."""
+    return sys.stdin.isatty()
+
+
+def save_login(path, name, username=None, password=None):
+    """Set (or, with no username, clear) the unit's bench account in the factory inventory, under its lock."""
+    with factory.locked(path):
+        inventory = factory.load(path)
+        if username is None:
+            factory.clear_login(inventory, name)
+        else:
+            factory.set_login(inventory, name, username, password)
+        factory.save(path, inventory)
+
+
+def bench_session(name):
+    """The unit's client and a session with its bench account, or a refusal."""
+    entry = factory_units([name])[name]
+    login = entry.get("tm_control_login")
+    if not isinstance(login, dict) or not login.get("username") or not login.get("password"):
+        raise DevPiError(f"{name} has no bench account yet. Run factory claim first.")
+    client = factory_unit.Unit(name, entry)
+    return client, client.session(login["username"], login["password"])
+
+
+def cmd_factory_claim(args):
+    """Claim an unclaimed unit with a bench account whose password this command makes and keeps in the inventory."""
+    name, path = args.unit, factory.inventory_path()
+    entry = factory_units([name])[name]
+    client = factory_unit.Unit(name, entry)
+    status = client.setup_status()
+    if status is None:
+        raise DevPiError(f"{name} doesn't answer. Is it on the bench network, and installed?")
+    if status.get("claimed"):
+        login = entry.get("tm_control_login")
+        if isinstance(login, dict) and login.get("username") and login.get("password"):
+            try:
+                client.session(login["username"], login["password"])
+            except DevPiError:
+                pass
+            else:
+                record(name, CLAIMED, "pass")
+                print(f"{name}: already claimed with the bench account.")
+                return 0
+        raise DevPiError(f"{name} is claimed, and not with a bench account this inventory knows. factory claim only"
+                         " claims an unclaimed unit.")
+    client.setup_code()  # refuses a unit with no setup code before a login is kept
+    password = secrets.token_urlsafe(24)
+    save_login(path, name, factory.BENCH_USER, password)  # before the claim: a claim that went through keeps its login
+    try:
+        client.claim(factory.BENCH_USER, password)
+    except BaseException:
+        save_login(path, name)
+        raise
+    finally:
+        del password
+    record(name, CLAIMED, "pass")
+    print(f"{name}: claimed with the bench account. Its password is in the factory inventory until the unit is sealed.")
+    return 0
+
+
+def cmd_factory_token(args):
+    """Enter the access token through the unit's control app. It is read without echo, or as the first line of a
+    pipe, and never taken as an argument. Nothing else changes: sharing stays off."""
+    name = args.unit
+    client, cookie = bench_session(name)
+    if terminal():
+        token = getpass.getpass(f"Access token for {name} (not shown): ")
+    else:
+        token = sys.stdin.readline()
+    token = token.strip()
+    if not token:
+        raise DevPiError("no access token was given. Nothing was sent.")
+    try:
+        client.set_token(cookie, token)
+    finally:
+        del token
+    if not client.token_set(cookie):
+        raise DevPiError(f"{name}'s control app doesn't list the access token as set.")
+    record(name, TOKEN_SET, "pass")
+    print(f"{name}: the access token is set. Sharing stays off until the owner turns it on.")
+    return 0
+
+
 def cmd_factory_status(args):
     """With no unit, one line per unit in the factory inventory; with one, its record's checklist."""
     path = factory.inventory_path()
@@ -833,7 +920,8 @@ def cmd_log(args):
     return 0
 
 
-FACTORY_ACTIONS = {"card": cmd_factory_card, "install": cmd_factory_install, "status": cmd_factory_status}
+FACTORY_ACTIONS = {"card": cmd_factory_card, "install": cmd_factory_install, "claim": cmd_factory_claim,
+                   "token": cmd_factory_token, "status": cmd_factory_status}
 
 
 def main(argv=None):
@@ -874,6 +962,13 @@ def main(argv=None):
     factory_install.add_argument("--rehearsal", action="store_true",
                                  help="install from a checkout with changes or that isn't a release, for a unit that "
                                       "won't ship")
+    factory_claim = factory_actions.add_parser(
+        "claim", help="claim an installed unit with a bench account; its password goes in the factory inventory")
+    factory_claim.add_argument("unit")
+    factory_token = factory_actions.add_parser(
+        "token", help="enter the unit's access token through its control app (asked for, never an argument); "
+                      "sharing stays off")
+    factory_token.add_argument("unit")
     factory_status = factory_actions.add_parser(
         "status", help="list the units in the factory inventory with what their records hold, or show one record")
     factory_status.add_argument("unit", nargs="?", help="show this unit's record")
