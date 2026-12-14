@@ -34,6 +34,7 @@ READER = ("import json, sqlite3, sys; "
           "con = sqlite3.connect('file:' + sys.argv[1] + '?mode=ro', uri=True); "
           "print(json.dumps(con.execute(sys.argv[2]).fetchall()))")
 LIVE_PASS_SECONDS, LIVE_PASS_EVERY, OFF_TRIES = 300, 5, 3
+POLL_TRIES = 3  # failed polls in a row that fail the pass: one lost read isn't worth another switch-on
 CHECKS = Path(__file__).resolve().parent / "tests" / "devpi_checks.py"
 _checks = None
 
@@ -302,8 +303,18 @@ def live_pass(unit, cookie, *, say, limit=LIVE_PASS_SECONDS, every=LIVE_PASS_EVE
                 raise DevPiError("detection didn't turn on")
             started = unit.clock()
             say("Detection is on. Move past the unit now.")
+            failed_polls = 0
             while True:
-                if unit.events_since(since):
+                try:
+                    found = unit.events_since(since)
+                except Exception:  # noqa: BLE001 - counted; the last one is judged below as before
+                    failed_polls += 1
+                    if failed_polls >= POLL_TRIES:
+                        raise
+                    found = None
+                else:
+                    failed_polls = 0
+                if found:
                     passed, seconds = True, unit.clock() - started
                     break
                 if unit.clock() - started >= limit:

@@ -403,9 +403,24 @@ def test_an_error_while_turning_detection_on_still_turns_it_off():
 
 
 def test_an_unexpected_error_in_the_wait_still_turns_detection_off_and_quotes_nothing():
-    one = PassUnit(polls=[ValueError("MARKER")])
+    one = PassUnit(polls=[ValueError("MARKER")] * factory_unit.POLL_TRIES)
     result, _ = run_pass(one)
     assert one.switches[-1] == ("camera_1", False) and "MARKER" not in result.why and "ValueError" in result.why
+
+
+def test_a_poll_that_fails_now_and_then_doesnt_fail_the_pass():
+    lost = factory_unit.DevPiError("python3 on tm-4f2a didn't end in 60 s")
+    one = PassUnit(polls=[lost, [], lost, lost, [[1001.0, "outbound", -9.0]]])
+    result, _ = run_pass(one)
+    assert result.passed is True and result.off is True
+
+
+def test_polls_that_fail_three_times_in_a_row_fail_the_pass():
+    lost = factory_unit.DevPiError("python3 on tm-4f2a didn't end in 60 s")
+    one = PassUnit(polls=[[], lost, lost, lost, [[1001.0, "outbound", -9.0]]])
+    result, _ = run_pass(one)
+    assert result.passed is False and result.why == "python3 on tm-4f2a didn't end in 60 s" and result.off is True
+    assert one.polled == 4 and one.switches[-1] == ("camera_1", False)
 
 
 def test_detection_that_cant_be_read_back_off_isnt_off():
