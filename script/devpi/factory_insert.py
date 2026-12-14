@@ -29,6 +29,7 @@ MEMORY = ("tmpfs", "ramfs")
 NO_MEMORY = ("there is no memory-backed folder for the page ($XDG_RUNTIME_DIR isn't set, or isn't tmpfs). The page "
              "is never written to a disk.")
 NOT_THE_CARD = "the unit's card isn't what this command expects"
+COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)  # an unclosed one hides the rest of the page
 PAGE_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,62}")
 SNAP_BIN = Path("/snap/bin")
 SNAP_DESKTOP = Path("/var/lib/snapd/desktop/applications")  # where snapd puts a snap's desktop files
@@ -60,8 +61,9 @@ def load_template(path):
         if word not in FIELDS:
             raise DevPiError(f"the insert template ({path}) names ${word}, which isn't one of the page's values: "
                              f"{', '.join(FIELDS)}")
+    shown = string.Template(COMMENT.sub("", template.template)).get_identifiers()  # a comment shows nothing
     for word in REQUIRED:
-        if word not in named:
+        if word not in shown:
             raise DevPiError(f"the insert template ({path}) doesn't show ${word}. A page without it is a lost card.")
     return template
 

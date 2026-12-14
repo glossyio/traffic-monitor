@@ -104,6 +104,23 @@ def test_a_template_without_a_required_value_is_refused(tmp_path, required):
         factory_insert.load_template(path)
 
 
+@pytest.mark.parametrize("hidden", ["<!-- $setup_code -->", "<!--\n  $setup_code\n-->", "<!-- $setup_code"])
+def test_a_required_value_only_in_a_comment_isnt_shown(tmp_path, hidden):
+    path = tmp_path / "insert.html"
+    text = factory_insert.DEFAULT_TEMPLATE.read_text()
+    path.write_text(text.replace("$setup_code", hidden) if "-->" in hidden
+                    else text.replace("$setup_code", "setup code") + hidden)
+    with pytest.raises(DevPiError, match=re.escape("doesn't show $setup_code. A page without it is a lost card.")):
+        factory_insert.load_template(path)
+
+
+def test_an_unknown_placeholder_in_a_comment_is_still_refused(tmp_path):
+    path = tmp_path / "insert.html"
+    path.write_text(factory_insert.DEFAULT_TEMPLATE.read_text().replace("-->", "$colour -->", 1))
+    with pytest.raises(DevPiError, match=re.escape("names $colour")):
+        factory_insert.load_template(path)
+
+
 def test_an_unknown_placeholder_is_refused(tmp_path):
     path = tmp_path / "insert.html"
     path.write_text(factory_insert.DEFAULT_TEMPLATE.read_text().replace("$setup_code", "$setup_cod", 1))
