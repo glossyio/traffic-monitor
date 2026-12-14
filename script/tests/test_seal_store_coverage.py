@@ -9,7 +9,7 @@ import re
 import sys
 from pathlib import Path
 
-from tmsetup_render import REPO, ROLE, load_role_yaml
+from tmsetup_render import REPO, ROLE, evaluate, load_role_yaml
 
 sys.path.insert(0, str(REPO / "tm-control" / "backend"))
 
@@ -19,14 +19,16 @@ from tm_control.core import jobs  # noqa: E402
 from tm_control.core.manifest import Manifest  # noqa: E402
 from tm_control.core.secrets import DEVICE_SECRETS, ENTERED_SECRETS, HOTSPOT_PASSWORD, THINGSBOARD_ACCESS_TOKEN  # noqa: E402
 from tm_control.core.settings import Settings  # noqa: E402
-from tm_control.seal.stores import REMOVE, FRIGATE_COPY, NODE_RED_COPY, NODE_RED_DATA_KEEP, Layout, speaks_for, stores  # noqa: E402
+from tm_control.seal.stores import KEEP, REMOVE, FRIGATE_COPY, NODE_RED_COPY, NODE_RED_DATA_KEEP, Layout, speaks_for, stores  # noqa: E402
 
 MANIFEST = Manifest.model_validate(
     json.loads((REPO / "tm-control" / "backend" / "tests" / "fixtures" / "manifest.json").read_text()))
 LAYOUT = Layout.of(Settings.from_env({}), MANIFEST, Path("/home/owner"))
 STORES = stores(LAYOUT)
 STATIC_DATA_FILES = "TMSetup - Node-RED-TM Setup - Copy relevant static files for node red deployment"
-ROLE_VARS = {**load_role_yaml("defaults/main.yml"), **load_role_yaml("vars/main.yml")}
+# The Pi's architecture file, which set_vars.yml loads by the architecture fact, gives tmsetup_dpkg_architecture
+ROLE_VARS = {**load_role_yaml("defaults/main.yml"), **load_role_yaml("vars/main.yml"),
+             **load_role_yaml("vars/aarch64_vars.yml")}
 
 # Folders the installer makes whose path the role's variables alone don't give, each with why it needs no entry
 RUN_TIME_FOLDERS = {
@@ -122,10 +124,29 @@ def test_every_folder_the_installer_makes_has_an_entry():
 
 FILE_MODULES = ("ansible.builtin.copy", "ansible.builtin.template", "ansible.builtin.get_url")
 # Entries that may remove a file an install task writes, and why.
-REMOVED_ON_PURPOSE = {"code.tmp": "the installer's scratch folder: what it writes there is used during the install"}
+REMOVED_ON_PURPOSE = {}
+# The start of each file path the installer writes that the role's variables alone don't give, and why it needs no
+# entry
+RUN_TIME_FILES = {
+    "{{ tmsetup_update_work_dir }}/": "inside the update folder, which tm-update passes",
+    "{{ tmsetup_update_stage_dir }}/": "inside the update folder, which tm-update passes",
+    "{{ tmsetup_update_reason_file }}": "inside the update folder, which tm-update passes",
+    '{{ tmsetup_revproxy_check_dir_register["path"] }}/': "a throwaway folder for nginx -t, removed at once",
+}
+
+
+def _loop_items(task):
+    """A task's loop as the values it takes: a list as written, or one {{ expression }} of the role's variables."""
+    loop = task.get("loop")
+    if loop is None:
+        return [None]
+    items = evaluate(loop, **ROLE_VARS) if isinstance(loop, str) else loop
+    assert isinstance(items, list) and all(isinstance(item, str) for item in items), (task["name"], loop)
+    return items
 
 
 def _file_tasks():
+    """Each install task that writes a file, with the path it writes, once for each item of its loop."""
     for task_file in sorted((ROLE / "tasks").glob("*.yml")):
         todo = list(load_role_yaml(f"tasks/{task_file.name}") or [])
         while todo:
@@ -135,7 +156,20 @@ def _file_tasks():
             for name in FILE_MODULES:
                 module = task.get(name)
                 if isinstance(module, dict) and isinstance(module.get("dest"), str):
-                    yield task, module["dest"]
+                    for item in _loop_items(task):
+                        dest = module["dest"]
+                        if item is not None:
+                            dest = re.sub(r"\{\{\s*item\s*\}\}", item, dest)
+                        yield task, dest
+
+
+def _rendered_file_tasks():
+    """The file tasks whose path the role's variables give, rendered; the rest must be in RUN_TIME_FILES."""
+    for task, dest in _file_tasks():
+        if renders_from_the_role(dest):
+            yield task, Path(rendered(dest))
+        else:
+            assert dest.startswith(tuple(RUN_TIME_FILES)), (task["name"], dest)
 
 
 def _removed_by_the_seal(path):
@@ -154,13 +188,31 @@ def test_the_seal_removes_no_file_the_installer_writes():
     """A file an install task writes (a model's labels, a unit, a setting) is what a fresh install holds: the seal
     keeps or resets it, never removes it, so a folder the seal empties lists it in its keep-list."""
     seen = 0
-    for task, dest in _file_tasks():
-        if not renders_from_the_role(dest):
-            continue
+    for task, dest in _rendered_file_tasks():
         seen += 1
-        entry = _removed_by_the_seal(Path(rendered(dest)))
-        assert entry is None or entry.key in REMOVED_ON_PURPOSE, (task["name"], dest, entry.key)
-    assert seen > 40
+        entry = _removed_by_the_seal(dest)
+        assert entry is None or entry.key in REMOVED_ON_PURPOSE, (task["name"], str(dest), entry.key)
+    assert seen > 100
+
+
+def test_a_looped_file_task_is_checked_for_each_item():
+    dests = {dest for _, dest in _rendered_file_tasks()}
+    assert Path("/opt/traffic-monitor/frigate/config/config.yml") in dests
+    assert Path("/etc/traffic-monitor/secrets/frigate_plus_api_key") in dests
+    assert Path("/opt/traffic-monitor/revproxy/tm/snippets/home-button.conf") in dests
+    assert Path("/var/lib/go2rtc/go2rtc_linux_arm64") in dests
+
+
+def test_every_file_the_installer_writes_in_a_folder_listed_item_by_item_has_an_entry():
+    """The install folder, the code folder, and the secrets folder have an entry for each thing in them; a file the
+    installer adds there needs one too."""
+    by_key = {entry.key: entry for entry in STORES}
+    folders = {by_key[key].path for key in ("control.etc", "code.dir", "control.secrets")}
+    assert all(by_key[key].mark == KEEP and not by_key[key].contents
+               for key in ("control.etc", "code.dir", "control.secrets"))
+    for task, dest in _rendered_file_tasks():
+        if dest.parent in folders:
+            assert speaks_for(dest, STORES) is not None, (task["name"], str(dest))
 
 
 def test_every_secret_has_an_entry_and_no_entry_names_another():
