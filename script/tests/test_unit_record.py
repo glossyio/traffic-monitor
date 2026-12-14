@@ -385,3 +385,34 @@ def test_networkmanagers_own_files_must_stay_as_they_were():
     sealed["files"].pop("/var/lib/NetworkManager/secret_key")
     assert unit_record.differences(record, sealed) == [
         "/var/lib/NetworkManager/secret_key was on the fresh unit but is gone from the sealed one."]
+
+
+IN_THE_WAY = {"system_user": "pi", "hotspot_profile": "tm-hotspot", "secrets_dir": SECRETS}
+
+
+def with_hotspot_password(record):
+    record["files"][f"{SECRETS}/hotspot_password"] = entry(sha256=None, mode="0640")
+    return record
+
+
+def test_a_fresh_record_has_nothing_in_the_way():
+    assert unit_record.in_the_way_from_the_record(with_hotspot_password(fresh()), **IN_THE_WAY) == []
+
+
+def test_another_working_password_is_named_before_the_unit_is_used():
+    record = with_hotspot_password(fresh())
+    record["accounts"]["root"] = {"password": True, "keys": False}
+    found = unit_record.in_the_way_from_the_record(record, **IN_THE_WAY)
+    assert len(found) == 1 and "root" in found[0] and "pi" not in found[0].split()
+
+
+def test_a_missing_hotspot_is_named_before_the_unit_is_used():
+    record = with_hotspot_password(fresh())
+    record["wifi"].pop("tm-hotspot")
+    found = unit_record.in_the_way_from_the_record(record, **IN_THE_WAY)
+    assert len(found) == 1 and "hotspot" in found[0]
+
+
+def test_a_missing_hotspot_password_is_named_before_the_unit_is_used():
+    found = unit_record.in_the_way_from_the_record(fresh(), **IN_THE_WAY)
+    assert len(found) == 1 and "password" in found[0]

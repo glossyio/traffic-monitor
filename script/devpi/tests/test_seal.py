@@ -119,6 +119,10 @@ def test_a_sealed_unit_equals_a_fresh_install(host, address, expect, codedir, no
                   for name in ("frigate-config.yml", "node-red-config.yml")]
     assert copies == [True, True], "the installer's two copies aren't both there"
     fresh = unit_record.take(host, layout)
+    in_the_way = unit_record.in_the_way_from_the_record(fresh, system_user=manifest.installing_user,
+                                                        hotspot_profile=manifest.network.hotspot_profile,
+                                                        secrets_dir=str(layout.secrets_dir))
+    assert in_the_way == [], " ".join(in_the_way)
 
     use_the_unit(host, address, expect, codedir, node_red_config, frigate_config)
     print(f"seal test: the detection part {'ran' if DETECTION else 'did not run (TM_DEV_SEAL_DETECTION unset)'}")

@@ -166,6 +166,25 @@ def wifi_in_the_way(connection: str, hotspot_profile: str) -> list[str]:
             "hotspot for the seal's test."]
 
 
+def in_the_way_from_the_record(record: dict, *, system_user: str, hotspot_profile: str, secrets_dir: str) -> list[str]:
+    """A sentence for each refusal of the seal that the fresh record shows: another account with a working password,
+    no hotspot profile, no stored hotspot password. An empty password reads as none here, so that one stays the
+    seal's."""
+    found = []
+    others = sorted(name for name, account in record["accounts"].items()
+                    if account.get("password") and name != system_user)
+    if others:
+        found.append(f"An account other than the system account has a password that works: {', '.join(others)}, "
+                     "which the seal refuses. Lock it with sudo passwd -l <name> before the seal's test.")
+    if hotspot_profile not in record["wifi"]:
+        found.append("This unit has no hotspot profile, which the seal refuses. Run the installer with -t wifi before "
+                     "the seal's test.")
+    if f"{secrets_dir}/hotspot_password" not in record["files"]:
+        found.append("The hotspot's password isn't stored on this unit, which the seal refuses. Run the installer with "
+                     "-t wifi before the seal's test.")
+    return found
+
+
 def _layout_paths(layout: Layout) -> dict:
     return {"codedir": str(layout.codedir), "state_dir": str(layout.state_dir), "secrets_dir": str(layout.secrets_dir),
             "system_home": str(layout.system_home), "boot_dir": str(layout.boot_dir),
