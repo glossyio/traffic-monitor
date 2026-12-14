@@ -382,8 +382,7 @@ def _in_unit(settings: Settings, name: str, bench_login: str | None, used_unit: 
         if bench_login:
             say("Removing the bench login.")
             accounts.remove_login(bench_login, layout, run)
-        homes = [layout.root / Path(entry.pw_dir).relative_to("/") for entry in accounts_list()
-                 if Path(entry.pw_dir).is_absolute()]
+        homes = accounts.homes(layout, accounts_list())
         say("Removing the SSH keys.")
         accounts.remove_keys(layout, homes)
         left = accounts.key_files(layout, homes)

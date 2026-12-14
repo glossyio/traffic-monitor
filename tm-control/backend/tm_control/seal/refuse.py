@@ -11,8 +11,9 @@ from ruamel.yaml import YAML
 from tm_control.adapters import network
 from tm_control.adapters.yamlfile import read_config, read_text
 from tm_control.core.manifest import Manifest
-from tm_control.core.secrets import Secrets
+from tm_control.core.secrets import Secrets, read_hotspot_password
 from tm_control.core.settings import Settings
+from tm_control.seal import accounts as account_files
 from tm_control.seal import facts, wipe
 from tm_control.seal.facts import USED_SPAN_SECONDS, StateFacts
 from tm_control.seal.stores import FRIGATE_COPY, NODE_RED_COPY, Layout, stores
@@ -38,6 +39,13 @@ SPANNED = "This unit looks used: its events span more than seven days."
 STATE_UNREAD = "The seal couldn't read the control app's records, so it can't tell whether this unit was used."
 FILE_UNREAD = "The seal couldn't read Node-RED's settings, so it can't tell whether this unit was used."
 SPAN_UNREAD = "Node-RED didn't answer, so the seal can't tell how long this unit has recorded."
+SHADOW_UNREAD = "The seal couldn't read the accounts' passwords."
+LOCK = "Lock it with sudo passwd -l <name>, then run the seal again."
+HOTSPOT_UNREAD = "The seal couldn't read the hotspot's profile."
+NO_HOTSPOT = ("This unit has no hotspot profile, and its new owner needs the hotspot. Run the installer with -t wifi, "
+              "which makes it, then run the seal again.")
+NO_HOTSPOT_PASSWORD = ("The hotspot's password isn't stored on this unit, and the card prints it. Run the installer "
+                       "with -t wifi, then run the seal again.")
 USED_UNIT = "To seal a unit that was used on purpose, such as a demonstration unit, add --used-unit."
 
 
@@ -93,10 +101,15 @@ def refusals(layout: Layout, manifest: Manifest, settings: Settings, *, name: st
             found.append(f"The {entry.path.name} secret is set on this unit. Clear it, then run the seal again.")
     if not all(_copy_ok(layout.as_installed_dir / copy) for copy in (FRIGATE_COPY, NODE_RED_COPY)):
         found.append(NO_COPIES)
+    entries = accounts()
+    homes = account_files.homes(layout, entries)  # the last step removes the SSH keys of each
+    linked = [*wipe.links_in_place(layout), *account_files.linked_key_folders(layout, homes)]
     found += [f"{path} is a link where the seal expects a folder. Put the folder back, then run the seal again."
-              for path in wipe.links_in_place(layout)]
-    found += _account_refusals(manifest, bench_login, accounts())
+              for path in dict.fromkeys(linked)]
+    found += _account_refusals(manifest, bench_login, entries)
+    found += _password_refusals(layout, manifest)
     found += _wifi_refusals(manifest)
+    found += _hotspot_refusals(layout, manifest)
     if _card_has_network(layout):
         found.append(CARD_WIFI)
     if not used_unit:
@@ -122,6 +135,37 @@ def _account_refusals(manifest: Manifest, bench_login: str | None, entries) -> l
         found.append(f"This unit has other accounts: {', '.join(others)}. Name the bench login with --bench-login, "
                      "or remove the others, then run the seal again.")
     return found
+
+
+def _password_refusals(layout: Layout, manifest: Manifest) -> list[str]:
+    """What the check after the wipe reads in /etc/shadow, which the seal changes only in its last step: refused now,
+    before anything is removed."""
+    shadow = account_files.read_shadow(layout)
+    if shadow is None:
+        return [SHADOW_UNREAD]
+    found = []
+    others = [name for name in account_files.working_passwords(shadow) if name != manifest.installing_user]
+    if others:
+        found.append(f"An account other than the system account has a password that works: {', '.join(others)}. "
+                     f"{LOCK}")
+    empty = account_files.empty_passwords(shadow)
+    if empty:
+        found.append(f"An account has an empty password, which lets some logins in without one: {', '.join(empty)}. "
+                     f"{LOCK}")
+    return found
+
+
+def _hotspot_refusals(layout: Layout, manifest: Manifest) -> list[str]:
+    """The hotspot's profile and stored password, which the seal keeps as they are: refused now if the check after the
+    wipe would find them missing."""
+    hotspot = network.hotspot(manifest.network.hotspot_profile)
+    if hotspot is None:
+        return [HOTSPOT_UNREAD]
+    if hotspot is False:
+        return [NO_HOTSPOT]
+    if hotspot.key_mgmt and not read_hotspot_password(layout.secrets_dir):
+        return [NO_HOTSPOT_PASSWORD]
+    return []
 
 
 def _card_has_network(layout: Layout) -> bool:

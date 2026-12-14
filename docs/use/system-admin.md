@@ -102,8 +102,9 @@ The seal is for a device you tested yourself. A device that comes back from some
 * a device that looks used (a place with a location, sharing turned on, or events over more than seven days), unless you add `--used-unit` for a device used on purpose, such as a demonstration unit
 * a running install or update
 * a Frigate+ key or the Plate Recognizer add-on
-* another login account it wasn't told about
+* another login account it wasn't told about, an account other than the system account whose password works, or an account with an empty password
 * a device joined to a Wi-Fi network, or a card written with one
+* a device with no hotspot, or with no hotspot password stored
 
 **How it ends:** it prints the device's card once, as one line of JSON, then stops at the question `Is the card on paper? Type printed and press Enter:` and waits there up to 15 minutes for you to type the word `printed`. Then it sets the system password printed on the card, removes the account given with `--bench-login` (the one you tested with) and every SSH key, turns SSH off, takes the hotspot down, and powers the device down. The device stays off, with its power light red, until you power it on again: it doesn't restart by itself. The new system password takes effect only in that last step. With any other answer, or none, it stops before the last step with no login changed, and you can run it again; it then makes a new setup code and a new system password.
 

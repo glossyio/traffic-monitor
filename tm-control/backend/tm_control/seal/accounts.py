@@ -58,6 +58,16 @@ def _hashes(shadow_text: str) -> Iterable[tuple[str, str]]:
             yield fields[0], fields[1]
 
 
+def read_shadow(layout: Layout) -> str | None:
+    """/etc/shadow's text, not through a link; None when it can't be read."""
+    try:
+        fd = os.open(layout.root / "etc" / "shadow", os.O_RDONLY | os.O_NOFOLLOW)
+        with os.fdopen(fd, encoding="utf-8") as handle:
+            return handle.read()
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
 def working_passwords(shadow_text: str) -> list[str]:
     """The accounts whose password field holds a hash: not empty, and starting with neither "!" (locked) nor "*"."""
     return [name for name, hashed in _hashes(shadow_text) if hashed and not hashed.startswith(("!", "*"))]
@@ -66,6 +76,12 @@ def working_passwords(shadow_text: str) -> list[str]:
 def empty_passwords(shadow_text: str) -> list[str]:
     """The accounts whose password field is empty, which lets some logins in with no password at all."""
     return [name for name, hashed in _hashes(shadow_text) if not hashed]
+
+
+def homes(layout: Layout, entries) -> list[Path]:
+    """The home folder of each account given, under the layout's root; a home that isn't an absolute path is left
+    out."""
+    return [layout.root / Path(entry.pw_dir).relative_to("/") for entry in entries if Path(entry.pw_dir).is_absolute()]
 
 
 def key_files(layout: Layout, homes: Iterable[Path]) -> list[Path]:
@@ -83,13 +99,22 @@ def remove_keys(layout: Layout, homes: Iterable[Path]) -> int:
     """Remove every file key_files finds; how many went. A key file that is a link is unlinked, never followed, and a
     .ssh folder that is a link is refused before anything goes."""
     found = key_files(layout, homes)
-    linked = [path.parent for path in found if path.parent.is_symlink()]
+    linked = linked_key_folders(layout, homes)
     if linked:
         raise SealError(f"{linked[0]} is a link where the seal expects a folder.")
     for path in found:
         with contextlib.suppress(FileNotFoundError):
             os.unlink(path)
     return len(found)
+
+
+def linked_key_folders(layout: Layout, homes: Iterable[Path]) -> list[Path]:
+    """Each .ssh folder that is a link and holds a key file remove_keys would find: it refuses those."""
+    found = []
+    for path in key_files(layout, homes):
+        if path.parent.is_symlink() and path.parent not in found:
+            found.append(path.parent)
+    return found
 
 
 # The bench login

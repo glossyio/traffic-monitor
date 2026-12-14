@@ -117,11 +117,8 @@ def _network(manifest: Manifest, layout: Layout) -> list[str]:
 
 def _accounts(layout: Layout, manifest: Manifest) -> list[str]:
     found = []
-    try:
-        fd = os.open(layout.root / "etc" / "shadow", os.O_RDONLY | os.O_NOFOLLOW)
-        with os.fdopen(fd, encoding="utf-8") as handle:
-            shadow = handle.read()
-    except (OSError, UnicodeDecodeError):
+    shadow = accounts.read_shadow(layout)
+    if shadow is None:
         found.append(SHADOW_UNREAD)
     else:
         others = [name for name in accounts.working_passwords(shadow) if name != manifest.installing_user]

@@ -20,6 +20,9 @@ HOSTNAME = "tm-4f2a"
 SECRET_VALUE = "a-made-up-frigate-plus-key-value"
 FRESH = StateFacts(claimed=True, users=1, places=1, located_places=0, sharing_granted=False, setup_code_stored=False)
 DAY = 86400
+HASH = "$y$j9T$made-up-hash"
+SHADOW = f"root:*:20000:0:99999:7:::\npi:{HASH}:20000:0:99999:7:::\ntmdev:!:20000:0:99999:7:::\n" \
+         "tmadmin:!*:20000::::::\n"
 
 
 def account(name, uid):
@@ -38,6 +41,9 @@ class Unit:
         (self.layout.as_installed_dir / FRIGATE_COPY).write_text("mqtt:\n  enabled: true\n")
         (self.layout.as_installed_dir / NODE_RED_COPY).write_text("thingsboard:\n    enabled: false\n")
         self.layout.secrets_dir.mkdir(parents=True)
+        (self.layout.secrets_dir / "hotspot_password").write_text("HSPW-MADE-UP7\n")
+        self.shadow = self.layout.root / "etc/shadow"
+        self.shadow.write_text(SHADOW)
         self.config = self.layout.codedir / "node-red-tm/config/config.yml"
         self.config.parent.mkdir(parents=True)
         self.config.write_text("thingsboard:\n    enabled: false\n")
@@ -48,10 +54,12 @@ class Unit:
         self.calls = []
         self.saved = [network.SavedWifi("uuid-home", "home", "home", True, 0, 0, False)]
         self.active = "uuid-hotspot"
+        self.hotspot = network.Hotspot(True, "TM-4F2A", "wpa-psk", False)
         monkeypatch.setattr(facts, "hostname", lambda: HOSTNAME)
         monkeypatch.setattr(facts, "event_span", lambda settings: self.span)
         monkeypatch.setattr(network, "saved_wifi", lambda: self.saved)
         monkeypatch.setattr(network, "active_uuid", lambda name: self.active)
+        monkeypatch.setattr(network, "hotspot", lambda profile: self.hotspot if profile == "tm-hotspot" else None)
 
     def run(self, argv, **kwargs):
         self.calls.append(list(argv))
@@ -291,3 +299,58 @@ def test_a_link_where_a_folder_the_seal_empties_should_be_is_refused(unit):
     storage.symlink_to(elsewhere)
     [sentence] = refusals(**unit.asked())
     assert str(storage) in sentence and "link" in sentence
+
+
+# What the check after the wipe would fail on, refused before it
+
+
+def test_another_account_with_a_password_that_works_is_named_and_its_hash_is_not(unit):
+    unit.shadow.write_text(SHADOW.replace("root:*:", f"root:{HASH}:"))
+    [sentence] = refusals(**unit.asked())
+    assert "root" in sentence and HASH not in sentence and "passwd -l" in sentence
+
+
+def test_an_empty_password_is_refused(unit):
+    unit.shadow.write_text(SHADOW.replace("tmadmin:!*:", "tmadmin::"))
+    [sentence] = refusals(**unit.asked())
+    assert "tmadmin" in sentence and "empty" in sentence
+
+
+def test_passwords_that_cant_be_read_are_refused(unit):
+    unit.shadow.unlink()
+    assert refusals(**unit.asked()) == [refuse.SHADOW_UNREAD]
+
+
+def test_a_missing_hotspot_profile_is_refused(unit):
+    unit.hotspot = False
+    assert refusals(**unit.asked()) == [refuse.NO_HOTSPOT]
+
+
+def test_a_hotspot_that_cant_be_read_is_refused(unit):
+    unit.hotspot = None
+    assert refusals(**unit.asked()) == [refuse.HOTSPOT_UNREAD]
+
+
+def test_a_secured_hotspot_without_its_stored_password_is_refused(unit):
+    (unit.layout.secrets_dir / "hotspot_password").unlink()
+    assert refusals(**unit.asked()) == [refuse.NO_HOTSPOT_PASSWORD]
+
+
+def test_an_open_hotspot_needs_no_stored_password(unit):
+    unit.hotspot = network.Hotspot(True, "TM-4F2A", "", False)
+    (unit.layout.secrets_dir / "hotspot_password").unlink()
+    assert refusals(**unit.asked()) == []
+
+
+def test_a_linked_ssh_folder_in_any_home_is_refused_before_anything_goes(unit, tmp_path):
+    """The last step removes the keys of every account's home after the password is set; a linked .ssh there would
+    stop it then, so it is refused now."""
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "authorized_keys").write_text("a made-up key\n")
+    unit.accounts.append(account("backup", 34))
+    home = unit.layout.root / "home/backup"
+    home.mkdir(parents=True)
+    (home / ".ssh").symlink_to(outside)
+    [sentence] = refusals(**unit.asked())
+    assert str(home / ".ssh") in sentence and "link" in sentence
