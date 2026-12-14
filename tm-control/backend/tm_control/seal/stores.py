@@ -133,7 +133,7 @@ def stores(layout: Layout) -> tuple[Store, ...]:
         Store("code.revproxy", code / "revproxy", KEEP, "the web server's settings and pages", contents=True),
         Store("code.plate", code / "plate-recognizer", KEEP, "the Plate Recognizer add-on (a unit with it is "
               "refused)", contents=True),
-        Store("code.tmp", code / "tmp", REMOVE, "the installer's scratch files", contents=True),
+        Store("code.tmp", code / "tmp", KEEP, "the drivers the installer builds (code only)", contents=True),
         # Updates
         Store("update.dir", layout.update_dir, REMOVE, "update logs, state, and work", contents=True,
               keep=("lock",)),

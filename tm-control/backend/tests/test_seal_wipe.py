@@ -643,3 +643,13 @@ def test_the_coral_models_labels_stay(unit):
     unit._file(labels, "person\nbicycle\n")
     unit.carry_out()
     assert labels.read_text() == "person\nbicycle\n"
+
+
+def test_the_installers_build_files_stay(unit):
+    """The installer builds the Coral's driver package and clones the Hailo's driver in the code folder's tmp, only on a
+    first install; it is public code and a built package, so the seal keeps it and a sealed unit holds what a fresh
+    one held."""
+    clone = unit.layout.codedir / "tmp/hailort-drivers/README.md"
+    unit._file(clone, "a driver's readme")
+    unit.carry_out()
+    assert clone.read_text() == "a driver's readme"

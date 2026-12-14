@@ -124,6 +124,13 @@ def test_the_clock_battery_choice_stays(layout):
     assert (entry.key, entry.mark) == ("control.clock_battery", KEEP)
 
 
+def test_the_installers_build_files_stay(layout):
+    """The code folder's tmp holds the drivers the installer builds on a first install: code only, kept whole."""
+    entry = speaks_for(layout.codedir / "tmp/hailort-drivers/x", stores(layout))
+    assert entry is not None
+    assert (entry.key, entry.mark, entry.contents) == ("code.tmp", KEEP, True)
+
+
 def test_the_authorized_keys_wait_for_the_last_step(layout):
     """The system account's and root's authorized_keys are reset in the last step, after the answer; known_hosts goes
     with the rest."""
