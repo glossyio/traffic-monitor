@@ -538,3 +538,158 @@ def test_a_token_the_unit_doesnt_list_as_set_is_a_failure(bench, monkeypatch):
     monkeypatch.setattr(BenchUnit, "token_set", lambda self, cookie: False)
     assert tmdev.main(["factory", "token", "tm-4f2a"]) == 2
     assert tmdev.TOKEN_SET not in tmdev.recorded("tm-4f2a")
+
+
+# --- Task 7: factory test --------------------------------------------------------------------------
+
+import json
+import signal
+import time
+
+LivePass = tmdev.factory_unit.LivePass
+
+
+@pytest.fixture
+def tester(bench, monkeypatch):
+    """A claimed unit, a terminal, a yes, a suite that passes, and a live pass that passes, each replaceable."""
+    claimed_unit(bench)
+    state = {"suite": ("182 passed, 14 skipped", True, []), "pytest": [], "pass": LivePass(True, 42.4, True, ""),
+             "passes": [], "answer": "y", "asked": []}
+
+    def fake_tests(argv, env):
+        state["pytest"].append((argv, env))
+        result, ok, results = state["suite"]
+        run = devlog.Run.start("suite", env["TM_DEV_HOSTS"])
+        (run.dir / "results.jsonl").write_text("".join(json.dumps(row) + "\n" for row in results))
+        run.finish(result, ok)
+        return 0 if ok else 1
+
+    def fake_pass(unit, cookie, *, say):
+        state["passes"].append(cookie)
+        return state["pass"]
+
+    monkeypatch.setattr(tmdev, "terminal", lambda: True)
+    monkeypatch.setattr(tmdev, "run_device_tests", fake_tests)
+    monkeypatch.setattr(tmdev.factory_unit, "live_pass", fake_pass)
+    monkeypatch.setattr(tmdev, "ask", lambda prompt: state["asked"].append(prompt) or state["answer"])
+    return state
+
+
+def test_the_device_tests_run_against_the_factory_inventory_with_the_disruptive_ones(tester, monkeypatch):
+    monkeypatch.setenv("TM_DEV_WIPE", "tm-4f2a")
+    assert tmdev.main(["factory", "test", "tm-4f2a"]) == 0
+    [(argv, env)] = tester["pytest"]
+    assert env["TM_DEV_INVENTORY"] == str(factory.inventory_path()) and env["TM_DEV_HOSTS"] == "tm-4f2a"
+    assert env["TM_DEV_DISRUPTIVE"] == "1" and "TM_DEV_WIPE" not in env
+    assert argv[1:3] == ["-m", "pytest"] and argv[3].endswith("devpi/tests") and "no:cacheprovider" in argv
+
+
+def test_the_counts_come_from_the_suites_row(tester):
+    assert tmdev.main(["factory", "test", "tm-4f2a"]) == 0
+    note = tmdev.recorded("tm-4f2a")[tmdev.TESTS]["note"]
+    assert note.startswith("182 passed, 14 skipped (runs/") and "-suite-tm-4f2a" in note
+    assert tmdev.recorded("tm-4f2a")[tmdev.LIVE_PASS] == {**tmdev.recorded("tm-4f2a")[tmdev.LIVE_PASS],
+                                                          "status": "pass",
+                                                          "note": "event after 42 s; detection off confirmed"}
+
+
+def test_a_failed_suite_stops_before_the_live_pass(tester):
+    tester["suite"] = ("170 passed, 3 failed", False, [])
+    assert tmdev.main(["factory", "test", "tm-4f2a"]) == 1
+    assert tmdev.recorded("tm-4f2a")[tmdev.TESTS]["status"] == "fail"
+    assert tester["passes"] == [] and tester["asked"] == [] and tmdev.LIVE_PASS not in tmdev.recorded("tm-4f2a")
+
+
+def test_a_suite_that_wrote_no_row_is_a_failure(tester, monkeypatch):
+    monkeypatch.setattr(tmdev, "run_device_tests", lambda argv, env: 4)
+    assert tmdev.main(["factory", "test", "tm-4f2a", "--checks-only"]) == 1
+    assert tmdev.recorded("tm-4f2a")[tmdev.TESTS]["status"] == "fail"
+
+
+def test_an_air_quality_unit_records_its_reading(tester):
+    add_units("tm-4f2a", **{"tm-4f2a": {"tm_expect.environmental": [dict(factory.AIR_QUALITY)]}})
+    factory_inventory = factory.load(factory.inventory_path())
+    factory.set_login(factory_inventory, "tm-4f2a", "bench", BenchUnit.sessions["bench"])
+    factory.save(factory.inventory_path(), factory_inventory)
+    tester["suite"] = ("2 passed", True, [
+        {"test": "test_environmental.py::test_monitors_enabled[x]", "outcome": "passed"},
+        {"test": "test_environmental.py::test_readings_recent[x]", "outcome": "passed"},
+        {"test": "test_status.py::test_other", "outcome": "failed"}])
+    assert tmdev.main(["factory", "test", "tm-4f2a", "--checks-only"]) == 0
+    assert tmdev.recorded("tm-4f2a")[tmdev.AIR_QUALITY]["status"] == "pass"
+    tester["suite"] = ("1 passed, 1 failed", True, [
+        {"test": "test_environmental.py::test_monitors_enabled[x]", "outcome": "passed"},
+        {"test": "test_environmental.py::test_readings_recent[x]", "outcome": "failed"}])
+    tmdev.main(["factory", "test", "tm-4f2a", "--checks-only"])
+    assert tmdev.recorded("tm-4f2a")[tmdev.AIR_QUALITY]["status"] == "fail"
+
+
+def test_a_unit_without_air_quality_records_no_reading(tester):
+    assert tmdev.main(["factory", "test", "tm-4f2a", "--checks-only"]) == 0
+    assert tmdev.AIR_QUALITY not in tmdev.recorded("tm-4f2a")
+
+
+def test_the_live_pass_asks_first_and_no_is_no(tester, capsys):
+    tester["answer"] = "n"
+    assert tmdev.main(["factory", "test", "tm-4f2a", "--live-only"]) == 2
+    assert tester["passes"] == [] and tmdev.LIVE_PASS not in tmdev.recorded("tm-4f2a")
+    assert tester["asked"] == [
+        "This turns object detection on for tm-4f2a's camera until the pass ends. Frigate records what the camera\n"
+        "sees in that time, and the seal removes it. Continue? [y/N] "]
+
+
+@pytest.mark.parametrize("answer", ["yes", "Y", " y "])
+def test_yes_goes_on(tester, answer):
+    tester["answer"] = answer
+    assert tmdev.main(["factory", "test", "tm-4f2a", "--live-only"]) == 0 and tester["passes"]
+
+
+def test_live_only_skips_the_suite_and_checks_only_skips_the_pass(tester):
+    assert tmdev.main(["factory", "test", "tm-4f2a", "--live-only"]) == 0
+    assert tester["pytest"] == [] and len(tester["passes"]) == 1
+    assert tmdev.main(["factory", "test", "tm-4f2a", "--checks-only"]) == 0
+    assert len(tester["pytest"]) == 1 and len(tester["passes"]) == 1 and len(tester["asked"]) == 1
+
+
+def test_a_failed_pass_is_recorded_with_its_reason(tester):
+    tester["pass"] = LivePass(False, None, True, "no event in 300 s")
+    assert tmdev.main(["factory", "test", "tm-4f2a", "--live-only"]) == 1
+    row = tmdev.recorded("tm-4f2a")[tmdev.LIVE_PASS]
+    assert (row["status"], row["note"]) == ("fail", "no event in 300 s")
+
+
+def test_detection_that_cant_be_confirmed_off_is_said_and_fails(tester, capsys):
+    tester["pass"] = LivePass(True, 12.0, False, "")
+    assert tmdev.main(["factory", "test", "tm-4f2a", "--live-only"]) == 3
+    assert ("DETECTION MAY STILL BE ON for tm-4f2a. Open its Cameras page and turn Frigate detection off, then run"
+            " this again.") in capsys.readouterr().out
+    row = tmdev.recorded("tm-4f2a")[tmdev.LIVE_PASS]
+    assert (row["status"], row["note"]) == ("fail", "detection not confirmed off")
+
+
+def test_test_without_a_terminal_is_refused_unless_checks_only(tester, monkeypatch):
+    monkeypatch.setattr(tmdev, "terminal", lambda: False)
+    assert tmdev.main(["factory", "test", "tm-4f2a"]) == 2
+    assert tmdev.main(["factory", "test", "tm-4f2a", "--live-only"]) == 2
+    assert tester["pytest"] == [] and tester["passes"] == []
+    assert tmdev.main(["factory", "test", "tm-4f2a", "--checks-only"]) == 0
+
+
+def test_test_without_a_bench_account_is_refused(bench, monkeypatch):
+    monkeypatch.setattr(tmdev, "terminal", lambda: True)
+    assert tmdev.main(["factory", "test", "tm-4f2a"]) == 2
+
+
+def test_checks_only_and_live_only_dont_go_together(tester):
+    with pytest.raises(SystemExit):
+        tmdev.main(["factory", "test", "tm-4f2a", "--checks-only", "--live-only"])
+
+
+def test_a_hang_up_or_a_terminate_during_the_pass_is_an_interrupt():
+    for number in (signal.SIGHUP, signal.SIGTERM):
+        before = signal.getsignal(number)
+        with pytest.raises(KeyboardInterrupt):
+            with tmdev.signals_interrupt():
+                os.kill(os.getpid(), number)
+                time.sleep(1)  # the handler runs before this returns
+        assert signal.getsignal(number) == before

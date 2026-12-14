@@ -14,6 +14,7 @@ import subprocess
 import sys
 import time
 import urllib.parse
+from dataclasses import dataclass
 from pathlib import Path
 
 from devlog import DevPiError
@@ -32,6 +33,7 @@ FRIGATE_CONFIG = "curl -fsS --max-time 10 -H 'X-Cache-Bypass: 1' http://127.0.0.
 READER = ("import json, sqlite3, sys; "
           "con = sqlite3.connect('file:' + sys.argv[1] + '?mode=ro', uri=True); "
           "print(json.dumps(con.execute(sys.argv[2]).fetchall()))")
+LIVE_PASS_SECONDS, LIVE_PASS_EVERY, OFF_TRIES = 300, 5, 3
 CHECKS = Path(__file__).resolve().parent / "tests" / "devpi_checks.py"
 _checks = None
 
@@ -76,7 +78,7 @@ class Unit:
         self.country = made.get("wifi_country")
         self.codedir = hostvars.get("tmsetup_codedir") or "/opt/traffic-monitor"  # devpi_checks.DEFAULT_CODEDIR
         self.expect = hostvars.get("tm_expect") or {}
-        self._run, self._request, self._sleep, self._clock = run, request, sleep, clock
+        self._run, self._request, self.sleep, self.clock = run, request, sleep, clock
 
     # --- SSH ---------------------------------------------------------------------------------
 
@@ -174,13 +176,13 @@ class Unit:
         return self.setup_status() is not None
 
     def wait_until_answering(self, limit=600):
-        deadline = self._clock() + limit
+        deadline = self.clock() + limit
         while True:
             if self.answering():
                 return True
-            if self._clock() >= deadline:
+            if self.clock() >= deadline:
                 return False
-            self._sleep(WAIT_EVERY)
+            self.sleep(WAIT_EVERY)
 
     def claim(self, username, password):
         status = self.setup_status()
@@ -217,16 +219,16 @@ class Unit:
         job = body.get("id") if isinstance(body, dict) else None
         if not isinstance(job, str):
             raise DevPiError(f"entering the token answered {answer.status}")
-        deadline, last = self._clock() + JOB_SECONDS, "unknown"
+        deadline, last = self.clock() + JOB_SECONDS, "unknown"
         while True:
             answer = self._ask(f"/jobs/{urllib.parse.quote(job, safe='')}", cookie=cookie)
             body = answer.json() if answer.status == 200 else None
             last = body.get("status", last) if isinstance(body, dict) else last
             if last == "succeeded":
                 return
-            if last == "failed" or self._clock() >= deadline:
+            if last == "failed" or self.clock() >= deadline:
                 raise DevPiError(f"the job that sets the token is {last}")
-            self._sleep(JOB_EVERY)
+            self.sleep(JOB_EVERY)
 
     def token_set(self, cookie):
         answer = self._ask("/secrets", cookie=cookie)
@@ -249,3 +251,65 @@ class Unit:
         answer = self._ask(f"/cameras/{urllib.parse.quote(camera, safe='')}/frigate-detection", "PUT", cookie=cookie,
                            body={"enabled": bool(on)})
         return answer.status == 200
+
+
+# --- The live pass -------------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class LivePass:
+    passed: bool
+    seconds: float | None  # from detection on to the event's row being read
+    off: bool  # detection read back as off for every camera
+    why: str  # "", "no event in 300 s", "interrupted", or the failure's words
+
+
+def _turn_off(unit, cookie, camera):
+    """Turn detection off, up to OFF_TRIES times, then read Frigate's own answer. An interrupt here counts as a try
+    and never stops the turning off."""
+    for _ in range(OFF_TRIES):
+        try:
+            if unit.set_detection(cookie, camera, False):
+                break
+        except (Exception, KeyboardInterrupt):  # noqa: BLE001 - every try counts, whatever it raised
+            pass
+    for _ in range(OFF_TRIES):
+        try:
+            state = unit.detection()
+            break
+        except (Exception, KeyboardInterrupt):  # noqa: BLE001
+            state = None
+    return state is not None and not any(state.values())
+
+
+def live_pass(unit, cookie, *, say, limit=LIVE_PASS_SECONDS, every=LIVE_PASS_EVERY):
+    """Turn Frigate's detection on for the unit's one camera in use, wait up to limit seconds for an event with a
+    direction and a radar speed, and turn detection off again, confirmed in Frigate's own answer, however the wait
+    ends. Nothing is turned on for a unit with no camera in use, or more than one."""
+    cameras = unit.cameras(cookie)
+    if len(cameras) != 1:
+        raise DevPiError("the live pass is for a unit with one camera in use")
+    camera, since = cameras[0], unit.now()
+    passed, seconds, why = False, None, ""
+    try:
+        try:
+            if not unit.set_detection(cookie, camera, True):
+                raise DevPiError("detection didn't turn on")
+            started = unit.clock()
+            say("Detection is on. Move past the unit now.")
+            while True:
+                if unit.events_since(since):
+                    passed, seconds = True, unit.clock() - started
+                    break
+                if unit.clock() - started >= limit:
+                    why = f"no event in {limit:g} s"
+                    break
+                unit.sleep(every)
+        except KeyboardInterrupt:
+            why = "interrupted"
+        except DevPiError as exc:
+            why = str(exc)
+        except Exception as exc:  # noqa: BLE001 - its text could quote what a command printed
+            why = f"error ({type(exc).__name__})"
+    finally:
+        off = _turn_off(unit, cookie, camera)
+    return LivePass(passed=passed, seconds=seconds, off=off, why=why)

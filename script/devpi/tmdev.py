@@ -20,10 +20,11 @@ import os
 import re
 import secrets
 import shlex
+import signal
 import subprocess
 import sys
 import time
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
 import devlog
@@ -718,6 +719,106 @@ def cmd_factory_token(args):
     return 0
 
 
+LIVE_PASS_QUESTION = ("This turns object detection on for {name}'s camera until the pass ends. Frigate records what "
+                      "the camera\nsees in that time, and the seal removes it. Continue? [y/N] ")
+NOT_OFF = ("DETECTION MAY STILL BE ON for {name}. Open its Cameras page and turn Frigate detection off, then run this"
+           " again.")
+DEVICE_TESTS = Path(__file__).resolve().parent / "tests"
+
+
+def ask(prompt):
+    return input(prompt)
+
+
+def run_device_tests(argv, env):
+    return subprocess.run(argv, env=env, stdin=subprocess.DEVNULL).returncode
+
+
+@contextmanager
+def signals_interrupt():
+    """For the block, a hang-up or a terminate is an interrupt, so the live pass's clean-up runs for those too."""
+    def interrupt(number, frame):
+        raise KeyboardInterrupt
+
+    numbers = (signal.SIGHUP, signal.SIGTERM)
+    before = {number: signal.signal(number, interrupt) for number in numbers}
+    try:
+        yield
+    finally:
+        for number, handler in before.items():
+            signal.signal(number, handler)
+
+
+def newest_suite(name, after):
+    """The newest suite row for the unit among the rows past the first `after`."""
+    rows = [row for row in devlog.read_index()[after:] if row["kind"] == "suite" and row["host"] == name]
+    return rows[-1] if rows else None
+
+
+def air_quality_result(run_dir):
+    """pass, fail, or skip from the outcomes of test_environmental.py's tests in a suite run."""
+    path = devlog.log_dir() / run_dir / "results.jsonl"
+    outcomes = [row["outcome"] for row in map(json.loads, path.read_text().splitlines() if path.exists() else [])
+                if row["test"].startswith("test_environmental.py::")]
+    if any(outcome in ("failed", "error") for outcome in outcomes):
+        return "fail", f"{outcomes.count('failed') + outcomes.count('error')} of {len(outcomes)} failed"
+    if "passed" in outcomes:
+        return "pass", f"{outcomes.count('passed')} passed"
+    return "skip", "no air quality test ran"
+
+
+def cmd_factory_test(args):
+    """The device tests, the ones that restart services and the unit included, then one live pass."""
+    name = args.unit
+    entry = factory_units([name])[name]
+    login = entry.get("tm_control_login")
+    if not isinstance(login, dict) or not login.get("username") or not login.get("password"):
+        raise DevPiError(f"{name} has no bench account yet. Run factory claim first.")
+    if not args.checks_only and not terminal():
+        raise DevPiError("factory test asks before it turns detection on, so it needs a terminal. Run it in one, or "
+                         "add --checks-only for the device tests alone.")
+    if not args.live_only:
+        env = dict(os.environ, TM_DEV_INVENTORY=str(factory.inventory_path()), TM_DEV_HOSTS=name,
+                   TM_DEV_DISRUPTIVE="1")
+        env.pop("TM_DEV_WIPE", None)  # never the tests that remove everything
+        before = len(devlog.read_index())
+        argv = [sys.executable, "-m", "pytest", str(DEVICE_TESTS), "-p", "no:cacheprovider", "-rfEs"]
+        code = run_device_tests(argv, env)
+        row = newest_suite(name, before)
+        if row is None:
+            record(name, TESTS, "fail", f"no suite was logged (pytest exited {code})")
+            return 1
+        ok = bool(row["ok"]) and code == 0
+        record(name, TESTS, "pass" if ok else "fail", f"{row['result']} ({row['run']})")
+        if (entry.get("tm_expect") or {}).get("environmental"):
+            record(name, AIR_QUALITY, *air_quality_result(row["run"]))
+        if not ok:
+            print(f"{name}: the device tests failed: {row['result']}. No live pass on a unit that failed a check.")
+            return 1
+        print(f"{name}: the device tests passed: {row['result']}.")
+    if args.checks_only:
+        return 0
+    if ask(LIVE_PASS_QUESTION.format(name=name)).strip().lower() not in ("y", "yes"):
+        print("No live pass. Detection wasn't turned on.")
+        return 2
+    client, cookie = bench_session(name)
+    with signals_interrupt():
+        result = factory_unit.live_pass(client, cookie, say=print)
+    # Each record comes before its line: after a hang-up, printing can fail.
+    if not result.off:
+        record(name, LIVE_PASS, "fail", "detection not confirmed off")
+        print(NOT_OFF.format(name=name))
+        return 3
+    if result.passed:
+        record(name, LIVE_PASS, "pass", f"event after {result.seconds:.0f} s; detection off confirmed")
+        print(f"{name}: the live pass passed: an event with a radar speed after {result.seconds:.0f} s. Detection "
+              "is off.")
+        return 0
+    record(name, LIVE_PASS, "fail", result.why)
+    print(f"{name}: the live pass failed: {result.why}. Detection is off.")
+    return 1
+
+
 def cmd_factory_status(args):
     """With no unit, one line per unit in the factory inventory; with one, its record's checklist."""
     path = factory.inventory_path()
@@ -921,7 +1022,7 @@ def cmd_log(args):
 
 
 FACTORY_ACTIONS = {"card": cmd_factory_card, "install": cmd_factory_install, "claim": cmd_factory_claim,
-                   "token": cmd_factory_token, "status": cmd_factory_status}
+                   "token": cmd_factory_token, "test": cmd_factory_test, "status": cmd_factory_status}
 
 
 def main(argv=None):
@@ -969,6 +1070,12 @@ def main(argv=None):
         "token", help="enter the unit's access token through its control app (asked for, never an argument); "
                       "sharing stays off")
     factory_token.add_argument("unit")
+    factory_test = factory_actions.add_parser(
+        "test", help="run the device tests, the disruptive ones included, then one live pass with detection on")
+    factory_test.add_argument("unit")
+    only = factory_test.add_mutually_exclusive_group()
+    only.add_argument("--checks-only", action="store_true", help="the device tests alone")
+    only.add_argument("--live-only", action="store_true", help="the live pass alone")
     factory_status = factory_actions.add_parser(
         "status", help="list the units in the factory inventory with what their records hold, or show one record")
     factory_status.add_argument("unit", nargs="?", help="show this unit's record")

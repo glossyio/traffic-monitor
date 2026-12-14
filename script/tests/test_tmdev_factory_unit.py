@@ -302,3 +302,116 @@ def test_the_device_tests_helpers_load_when_no_request_is_handed_in():
     checks = factory_unit.checks()
     assert checks.API == "/api/v1" and checks.DEFAULT_CODEDIR == unit().codedir
     assert callable(checks.request_from_this_machine)
+
+
+# --- Task 7: the live pass -------------------------------------------------------------------------
+
+class PassUnit:
+    """A Unit stand-in for the live pass: scripted polls, switch answers, and Frigate's read-back."""
+
+    def __init__(self, cameras=("camera_1",), polls=(), on_ok=True, off_answers=(True,), detection=({"cam": False},)):
+        self.clock_value = 0.0
+        self.cameras_list, self.polls = list(cameras), list(polls)
+        self.on_ok, self.off_answers, self.detections = on_ok, list(off_answers), list(detection)
+        self.switches, self.polled = [], 0
+
+    def clock(self):
+        return self.clock_value
+
+    def sleep(self, seconds):
+        self.clock_value += seconds
+
+    def cameras(self, cookie):
+        return self.cameras_list
+
+    def now(self):
+        return 1000.0
+
+    def set_detection(self, cookie, camera, on):
+        self.switches.append((camera, on))
+        if on:
+            if isinstance(self.on_ok, BaseException):
+                raise self.on_ok
+            return self.on_ok
+        answer = self.off_answers.pop(0) if self.off_answers else False
+        if isinstance(answer, BaseException):
+            raise answer
+        return answer
+
+    def detection(self):
+        return self.detections.pop(0) if len(self.detections) > 1 else self.detections[0]
+
+    def events_since(self, since):
+        assert since == 1000.0
+        self.polled += 1
+        poll = self.polls.pop(0) if self.polls else []
+        if isinstance(poll, BaseException):
+            raise poll
+        return poll
+
+
+def run_pass(one, limit=300, every=5):
+    said = []
+    result = factory_unit.live_pass(one, "c", say=said.append, limit=limit, every=every)
+    return result, said
+
+
+def test_a_radar_event_ends_the_pass_with_its_time():
+    one = PassUnit(polls=[[], [], [[1001.0, "inbound", 21.0]]])
+    result, said = run_pass(one)
+    assert result == factory_unit.LivePass(passed=True, seconds=10.0, off=True, why="")
+    assert said == ["Detection is on. Move past the unit now."]
+    assert one.switches == [("camera_1", True), ("camera_1", False)]
+
+
+def test_no_event_in_five_minutes_is_a_fail_with_detection_off():
+    one = PassUnit()
+    result, _ = run_pass(one)
+    assert result.passed is False and result.why == "no event in 300 s" and result.off is True
+    assert one.switches[-1] == ("camera_1", False) and 300 <= one.clock_value <= 305
+
+
+def test_an_interrupt_during_the_wait_still_turns_detection_off():
+    one = PassUnit(polls=[[], KeyboardInterrupt()])
+    result, _ = run_pass(one)
+    assert result.why == "interrupted" and result.off is True and result.passed is False
+    assert one.switches[-1] == ("camera_1", False)
+
+
+def test_an_error_while_turning_detection_on_still_turns_it_off():
+    one = PassUnit(on_ok=factory_unit.DevPiError("the unit doesn't answer"))
+    result, said = run_pass(one)
+    assert result.passed is False and "doesn't answer" in result.why and said == []
+    assert one.switches == [("camera_1", True), ("camera_1", False)]
+    one = PassUnit(on_ok=False)
+    result, _ = run_pass(one)
+    assert result.why == "detection didn't turn on" and one.switches[-1] == ("camera_1", False)
+
+
+def test_an_unexpected_error_in_the_wait_still_turns_detection_off_and_quotes_nothing():
+    one = PassUnit(polls=[ValueError("MARKER")])
+    result, _ = run_pass(one)
+    assert one.switches[-1] == ("camera_1", False) and "MARKER" not in result.why and "ValueError" in result.why
+
+
+def test_detection_that_cant_be_read_back_off_isnt_off():
+    assert run_pass(PassUnit(detection=(None,)))[0].off is False
+    assert run_pass(PassUnit(detection=({"cam": True, "other": False},)))[0].off is False
+    assert run_pass(PassUnit(detection=({"cam": False, "other": False},)))[0].off is True
+
+
+def test_turning_off_is_tried_three_times():
+    one = PassUnit(off_answers=[False, KeyboardInterrupt(), False, True])
+    result, _ = run_pass(one)
+    assert one.switches.count(("camera_1", False)) == 3
+    one = PassUnit(off_answers=[False, True])
+    run_pass(one)
+    assert one.switches.count(("camera_1", False)) == 2
+
+
+def test_a_unit_with_two_cameras_in_use_gets_no_pass_and_nothing_is_turned_on():
+    for cameras in (("camera_1", "camera_2"), ()):
+        one = PassUnit(cameras=cameras)
+        with pytest.raises(factory_unit.DevPiError, match="one camera in use"):
+            run_pass(one)
+        assert one.switches == []
