@@ -105,7 +105,7 @@ The seal is for a device you tested yourself. A device that comes back from some
 * another login account it wasn't told about
 * a device joined to a Wi-Fi network, or a card written with one
 
-**How it ends:** it prints the device's card once, as one line of JSON, and waits 15 minutes for you to type the word `printed`. Then it sets the system password printed on the card, removes the account given with `--bench-login` (the one you tested with) and every SSH key, turns SSH off, takes the hotspot down, and powers the device down. The new system password takes effect only in that last step. With any other answer, or none, it stops before the last step with no login changed, and you can run it again; it then makes a new setup code and a new system password.
+**How it ends:** it prints the device's card once, as one line of JSON, then stops at the question `Is the card on paper? Type printed and press Enter:` and waits there up to 15 minutes for you to type the word `printed`. Then it sets the system password printed on the card, removes the account given with `--bench-login` (the one you tested with) and every SSH key, turns SSH off, takes the hotspot down, and powers the device down. The device stays off, with its power light red, until you power it on again: it doesn't restart by itself. The new system password takes effect only in that last step. With any other answer, or none, it stops before the last step with no login changed, and you can run it again; it then makes a new setup code and a new system password.
 
 ## Where things are
 

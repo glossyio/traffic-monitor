@@ -22,7 +22,9 @@ from tm_control.seal.command import (
     APP_UNITS,
     DONE,
     FAILED,
+    AFTER_PRINTED,
     NOT_ROOT,
+    PROMPT,
     REFUSED,
     START_UNITS,
     STOP_UNITS,
@@ -413,6 +415,46 @@ def test_a_card_that_cant_be_written_is_no_answer(world, monkeypatch):
     monkeypatch.setattr(sys, "stdout", BrokenStream())
     world.answer = ""
     assert world.seal() == STOPPED
+
+
+def test_the_seal_waits_at_a_prompt_on_its_own_line(world, monkeypatch, capsys):
+    """At a terminal the cursor waits after the prompt, and the person's Enter ends the line."""
+    monkeypatch.setattr(command, "isatty", lambda fd: True)
+    assert world.seal() == DONE
+    err = capsys.readouterr().err
+    assert PROMPT.startswith("\n") and not PROMPT.endswith("\n") and "printed" in PROMPT
+    assert PROMPT + "seal: Setting the system password." in err
+
+
+def test_before_the_prompt_the_seal_says_what_printed_will_do(world, capsys):
+    """A person answering should know the unit powers down, and that an SSH session to it ends."""
+    world.seal()
+    err = capsys.readouterr().err
+    assert f"seal: {AFTER_PRINTED}\n" + PROMPT in err  # a blank line sets the question apart
+    for words in ("system password", "SSH off", "hotspot", "powers the unit down", "session"):
+        assert words in AFTER_PRINTED
+
+
+def test_the_seal_says_the_unit_stays_off_and_doesnt_restart(world, capsys):
+    """Before the answer and as it powers down: the unit halts, and someone has to power it on again."""
+    assert "does not restart" in AFTER_PRINTED and "power it on" in AFTER_PRINTED
+    assert world.seal() == DONE
+    last = capsys.readouterr().err.rstrip("\n").rsplit("\n", 1)[-1]
+    assert last.startswith("seal: ") and "stays off" in last and "power it on" in last
+
+
+def test_without_a_terminal_the_prompt_ends_its_own_line(world, capsys):
+    """Nothing echoes an answer that comes down a pipe, so the seal ends the prompt's line itself."""
+    world.answer = "no\n"
+    assert world.seal() == STOPPED
+    assert PROMPT + "\nseal: Stopped before its last step" in capsys.readouterr().err
+
+
+def test_no_answer_at_a_terminal_ends_the_prompts_line_before_the_stop(world, monkeypatch, capsys):
+    monkeypatch.setattr(command, "isatty", lambda fd: True)
+    world.answer = ""
+    assert world.seal() == STOPPED
+    assert PROMPT + "\nseal: Stopped before its last step" in capsys.readouterr().err
 
 
 def test_a_line_typed_before_the_card_is_not_the_answer(world):

@@ -55,9 +55,14 @@ NO_MANIFEST = "The seal couldn't read the control app's manifest."
 NO_UNIT = "systemd-run couldn't start the seal as a unit."
 HOTSPOT_UP = "The hotspot didn't go down, so the phones that joined it may still be in its leases."
 APPS_WOULDNT_STOP = "The apps didn't stop, so they were started again and nothing was removed."
-ASK = ("The card is the line on standard output. When it is on paper, answer printed. Any other answer, or none in "
-       "15 minutes, stops the seal before its last step. The system password on the card takes effect in the last "
-       "step.")
+ASK = ("The card is the line on standard output. Any other answer than printed, or none in 15 minutes, stops the "
+       "seal before its last step. The system password on the card takes effect in the last step.")
+AFTER_PRINTED = ("After printed, the seal sets the system password on the card, removes the bench login (if "
+                 "--bench-login named one) and every SSH key, turns SSH off, takes the hotspot down, and powers the "
+                 "unit down. It stays off and does not restart: its power light turns red. An SSH session to it ends "
+                 "there. To start it sealed, power it on again.")
+# Where the seal waits: the cursor stays after it, on its own line, so a person sees it waits for them.
+PROMPT = "\nseal: Is the card on paper? Type printed and press Enter: "
 STOPPED_LINE = ("Stopped before its last step: every login and SSH are as they were. Run the seal again to finish; it "
                 "makes a new setup code and a new system password.")
 
@@ -70,6 +75,7 @@ accounts_list = pwd.getpwall
 clock = time.monotonic
 sleep = time.sleep
 INPUT_FD = 0
+isatty = os.isatty
 ROOT = Path("/")
 
 
@@ -78,6 +84,25 @@ def journal(text: str) -> None:
         syslog.openlog(UNIT)
         syslog.syslog(syslog.LOG_INFO, text)
     except OSError:
+        pass
+
+
+def prompt() -> None:
+    """The question the seal waits at, on standard error with no line end. Not in the journal: say(ASK) is."""
+    try:
+        sys.stderr.write(PROMPT)
+        sys.stderr.flush()
+    except (OSError, ValueError):
+        pass
+
+
+def end_prompt_line(answered: bool) -> None:
+    """A terminal echoes the Enter of an answer; a pipe, or no answer, leaves the line open, so end it here."""
+    try:
+        if not (answered and isatty(INPUT_FD)):
+            sys.stderr.write("\n")
+            sys.stderr.flush()
+    except (OSError, ValueError):
         pass
 
 
@@ -336,7 +361,11 @@ def _in_unit(settings: Settings, name: str, bench_login: str | None, used_unit: 
         pass  # the session has gone, so no answer will come either
     del line
     say(ASK)
-    if not wait_for_answer(INPUT_FD, ANSWER_SECONDS):
+    say(AFTER_PRINTED)
+    prompt()
+    answered = wait_for_answer(INPUT_FD, ANSWER_SECONDS)
+    end_prompt_line(answered)
+    if not answered:
         del password
         say(STOPPED_LINE)
         return STOPPED
@@ -359,7 +388,8 @@ def _in_unit(settings: Settings, name: str, bench_login: str | None, used_unit: 
             raise SealError(f"An SSH key file is still there: {', '.join(str(path) for path in left)}.")
         say("Turning SSH off.")
         accounts.ssh_off(run)
-        say("Clearing the logs, taking the hotspot down, clearing its leases, and powering down.")
+        say("Clearing the logs, taking the hotspot down, clearing its leases, and powering down. The unit stays "
+            "off until you power it on again.")
         wipe.clear_logs(layout, run)
         if not wipe.hotspot_down(manifest.network.hotspot_profile, run):
             say(HOTSPOT_UP)
