@@ -882,13 +882,15 @@ def seal_refusals(name, entry, client, args):
     except DevPiError as exc:
         sentences.append(f"{name}'s manifest couldn't be read ({exc}).")
         manifest = None
+    installed_note = items.get(INSTALLED, {}).get("note", "")
     if manifest is not None:
-        note = COMMIT_NOTE.search(items.get(INSTALLED, {}).get("note", ""))
+        note = COMMIT_NOTE.search(installed_note)
         if note and not str(manifest.get("commit") or "").startswith(note.group(1)):
             sentences.append(f"{name} was installed again since its record. Run factory install and factory test for"
                              " it.")
         if not args.rehearsal and (str(manifest.get("tm_version") or "").endswith("-dev")
-                                   or manifest.get("modified") is not False):
+                                   or manifest.get("modified") is not False
+                                   or "rehearsal" in installed_note.split(", ")):  # a clean checkout off its tag
             sentences.append(f"{name} runs a version that isn't a release. Add --rehearsal for a unit that won't ship.")
     status = client.setup_status() if not args.no_token else None
     if not args.no_token and not (passed(CLAIMED) and status is not None and status.get("claimed") is False):

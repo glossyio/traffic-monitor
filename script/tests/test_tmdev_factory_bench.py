@@ -939,6 +939,17 @@ def test_a_changed_tree_is_a_release_refusal(sealer, capsys):
             in capsys.readouterr().err)
 
 
+@pytest.mark.parametrize("note", ["0.8.0 (abc1234), stable, rehearsal",
+                                  "0.8.0 (abc1234), stable, rehearsal, settings rewritten"])
+def test_a_rehearsal_install_is_a_release_refusal_though_its_manifest_looks_released(sealer, capsys, note):
+    tmdev.record("tm-4f2a", tmdev.INSTALLED, "pass", note)
+    assert tmdev.main(["factory", "seal", "tm-4f2a"]) == 2
+    assert ("tm-4f2a runs a version that isn't a release. Add --rehearsal for a unit that won't ship."
+            in capsys.readouterr().err)
+    assert sealer["process"] is None
+    assert tmdev.main(["factory", "seal", "tm-4f2a", "--rehearsal"]) == 0
+
+
 def test_the_refusals_come_together_in_their_words(sealer, capsys):
     tmdev.record("tm-4f2a", tmdev.TESTS, "fail")
     SealUnit.token = False
