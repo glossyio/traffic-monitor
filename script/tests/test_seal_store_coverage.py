@@ -122,7 +122,11 @@ def test_every_folder_the_installer_makes_has_an_entry():
     assert seen > 20
 
 
-FILE_MODULES = ("ansible.builtin.copy", "ansible.builtin.template", "ansible.builtin.get_url")
+# Each module that writes a file, with the argument that names it
+FILE_MODULES = {"ansible.builtin.copy": "dest", "ansible.builtin.template": "dest", "ansible.builtin.get_url": "dest",
+                "ansible.builtin.unarchive": "dest", "ansible.builtin.git": "dest",
+                "ansible.builtin.lineinfile": "path", "ansible.builtin.blockinfile": "path"}
+COMMAND_MODULES = ("ansible.builtin.command", "ansible.builtin.shell")
 # Entries that may remove a file an install task writes, and why.
 REMOVED_ON_PURPOSE = {}
 # The start of each file path the installer writes that the role's variables alone don't give, and why it needs no
@@ -153,14 +157,31 @@ def _file_tasks():
             task = todo.pop()
             for key in ("block", "rescue", "always"):
                 todo += task.get(key) or []
-            for name in FILE_MODULES:
-                module = task.get(name)
-                if isinstance(module, dict) and isinstance(module.get("dest"), str):
-                    for item in _loop_items(task):
-                        dest = module["dest"]
-                        if item is not None:
-                            dest = re.sub(r"\{\{\s*item\s*\}\}", item, dest)
-                        yield task, dest
+            for dest in _written_by(task):
+                if "item" not in dest:  # a loop over what goes in one file, such as lineinfile's lines
+                    yield task, dest
+                    continue
+                for item in _loop_items(task):
+                    yield task, dest if item is None else re.sub(r"\{\{\s*item\s*\}\}", item, dest)
+
+
+def _written_by(task):
+    """The paths one task writes, before its loop: a file module's dest or path, a file task's touch or link, and a
+    command's creates (joined to its chdir when relative)."""
+    for name, key in FILE_MODULES.items():
+        module = task.get(name)
+        if isinstance(module, dict) and isinstance(module.get(key), str):
+            yield module[key]
+    module = task.get("ansible.builtin.file")
+    if isinstance(module, dict) and module.get("state") in ("touch", "link", "hard"):
+        yield module.get("path") or module["dest"]
+    for name in COMMAND_MODULES:
+        if name not in task:
+            continue
+        args = {**(task.get("args") or {}), **(task[name] if isinstance(task[name], dict) else {})}
+        if isinstance(args.get("creates"), str):
+            creates = args["creates"]
+            yield creates if creates.startswith(("/", "{{")) else f"{args['chdir']}/{creates}"
 
 
 def _rendered_file_tasks():
@@ -201,6 +222,18 @@ def test_a_looped_file_task_is_checked_for_each_item():
     assert Path("/etc/traffic-monitor/secrets/frigate_plus_api_key") in dests
     assert Path("/opt/traffic-monitor/revproxy/tm/snippets/home-button.conf") in dests
     assert Path("/var/lib/go2rtc/go2rtc_linux_arm64") in dests
+
+
+def test_every_module_that_writes_a_file_is_read():
+    """A clone, an unpacked archive, a line or block added to a file, a link, and a command's creates: each writes a
+    file the seal must not remove, as copy and template do."""
+    dests = {dest for _, dest in _rendered_file_tasks()}
+    assert {Path("/opt/traffic-monitor/tmp/hailort-drivers"),
+            Path("/opt/traffic-monitor/tmp/gasket-dkms_1.0-18_all.deb"),
+            Path("/usr/local/lib/traffic-monitor/tm-control/backend"),
+            Path("/boot/firmware/config.txt"),
+            Path("/etc/default/sysstat")} <= dests
+    assert all(dest.is_absolute() for dest in dests)
 
 
 def test_every_file_the_installer_writes_in_a_folder_listed_item_by_item_has_an_entry():
