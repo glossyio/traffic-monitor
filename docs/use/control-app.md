@@ -32,7 +32,7 @@ To claim the device:
 2. Choose **Start setup**, read the license agreement, and accept it.
 3. Enter the setup code, then a username and password for the administrator account. Usernames are 3 to 32 characters: lowercase letters, digits, dots, dashes, and underscores. Passwords are at least 10 characters.
 4. Choose **Claim this device**. You're logged in as the administrator.
-5. Set a new [system password](#the-system-password), or choose **Skip for now**.
+5. Set a new [system password](#the-system-password), or choose **Skip and keep the current password**.
 6. Choose **Not now**, or, on a device that already has a ThingsBoard access token, set up [sharing](sharing.md). Nothing is shared unless you turn it on, and the Sharing page is there later.
 
 <figure markdown="span">

@@ -143,7 +143,7 @@ watch(samePassword, (same) => {
   confirmSystemPassword.value = same ? password.value : ''
 })
 
-// Leaving the page (Skip for now, or the browser's back button) stops the polling
+// Leaving the page (Skip and keep the current password, or the browser's back button) stops the polling
 let left = false
 let following: ReturnType<typeof followJob> | null = null
 onBeforeUnmount(() => {
@@ -370,11 +370,11 @@ function finish() {
             The system password wasn't set, so the account keeps the password it had. The device's log says:
             <pre v-if="job.log.length" class="text-body-2 mt-2 text-wrap">{{ job.log.join('\n') }}</pre>
           </v-alert>
-          <div class="d-flex ga-3 flex-wrap">
-            <v-btn variant="text" size="large" @click="step = 5">Skip for now</v-btn>
-            <v-spacer />
-            <v-btn type="submit" color="primary" size="large" :loading="jobRunning">Set system password</v-btn>
-          </div>
+          <!-- Stacked, the main action on top: the skip button's words don't fit beside it in the step's column -->
+          <v-btn type="submit" color="primary" size="large" block class="mb-3" :loading="jobRunning">
+            Set system password
+          </v-btn>
+          <v-btn variant="text" size="large" block @click="step = 5">Skip and keep the current password</v-btn>
         </v-form>
       </template>
     </section>
