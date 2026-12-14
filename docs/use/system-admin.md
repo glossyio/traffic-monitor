@@ -68,7 +68,7 @@ sudo podman ps                                  # running containers
 
 ## SSH on a device that came assembled
 
-A device that came assembled, with a printed card, has SSH turned off, and it accepts keys only, never a password. To use SSH:
+A device that came assembled, with a printed card, has SSH turned off. Once it's on, a key always works; whether the system password works too depends on how the card the device was prepared with was written. To use SSH with a key:
 
 1. Open Cockpit at `http://<device>:9090` and log in with the system account on the card.
 2. On the **Accounts** page, open your account and add your public key under **Authorized public SSH keys**.
