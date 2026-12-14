@@ -175,6 +175,20 @@ def test_a_refused_claim_says_the_status_and_no_value():
     assert "MARKER" not in str(error.value)
 
 
+def test_a_claim_with_no_answer_is_its_own_error_and_a_refusal_isnt():
+    runs = Runs({"sudo tm-control card --json": (0, json.dumps({"claimed": False, "setup_code": "CODE-MARKER"}))})
+    requests = Requests({("GET", "/api/v1/setup/status"): Answer(200, {"claimed": False, "eula": {"version": "3"}}),
+                         ("POST", "/api/v1/setup/claim"): Answer("no answer (TimeoutError)")})
+    with pytest.raises(factory_unit.ClaimUnanswered) as error:
+        unit(runs, requests).claim("bench", "PASSWORD-MARKER")
+    assert "MARKER" not in str(error.value)
+    requests = Requests({("GET", "/api/v1/setup/status"): Answer(200, {"claimed": False, "eula": {"version": "3"}}),
+                         ("POST", "/api/v1/setup/claim"): Answer(403, {})})
+    with pytest.raises(DevPiError) as error:
+        unit(runs, requests).claim("bench", "PASSWORD-MARKER")
+    assert not isinstance(error.value, factory_unit.ClaimUnanswered)
+
+
 def test_a_session_is_the_cookie_the_login_sets():
     requests = Requests({("POST", "/api/v1/auth/login"): Answer(200, {}, cookie="abc")})
     assert unit(requests=requests).session("bench", "PASSWORD-MARKER") == "tm_session=abc"

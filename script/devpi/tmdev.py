@@ -691,8 +691,14 @@ def cmd_factory_claim(args):
     save_login(path, name, factory.BENCH_USER, password)  # before the claim: a claim that went through keeps its login
     try:
         client.claim(factory.BENCH_USER, password)
+    except factory_unit.ClaimUnanswered:
+        # The unit may have taken it: the login stays, and the next run's session tells.
+        raise DevPiError(f"{name} didn't answer the claim, so its bench password stays in the factory inventory. Run "
+                         "factory claim again: it finds out whether the claim went through.") from None
+    except KeyboardInterrupt:
+        raise  # the same: a login kept for a unit that isn't claimed is replaced by the next run
     except BaseException:
-        save_login(path, name)
+        save_login(path, name)  # refused, or never sent
         raise
     finally:
         del password

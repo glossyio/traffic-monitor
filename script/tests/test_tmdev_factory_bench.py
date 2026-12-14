@@ -419,10 +419,16 @@ class BenchUnit:
     def claim(self, username, password):
         BenchUnit.seen_inventory = factory.load(factory.inventory_path())
         BenchUnit.log.append(("claim", username, password))
-        if BenchUnit.claim_fails:
+        if BenchUnit.claim_fails is True:
             raise DevPiError("the claim answered 403")
+        if BenchUnit.claim_fails == "before the claim":
+            raise KeyboardInterrupt
         BenchUnit.claimed = True
         BenchUnit.sessions[username] = password
+        if BenchUnit.claim_fails == "unanswered":  # the claim went through; its answer didn't come back
+            raise tmdev.factory_unit.ClaimUnanswered("the claim got no answer")
+        if BenchUnit.claim_fails == "interrupted":
+            raise KeyboardInterrupt
 
     def session(self, username, password):
         if BenchUnit.sessions.get(username) != password:
@@ -468,6 +474,31 @@ def test_a_failed_claim_leaves_no_login(bench, capsys):
     assert tmdev.main(["factory", "claim", "tm-4f2a"]) == 2
     assert login_of() is None and "the claim answered 403" in capsys.readouterr().err
     assert tmdev.CLAIMED not in tmdev.recorded("tm-4f2a")
+
+
+def test_a_claim_with_no_answer_keeps_its_login_and_the_next_run_finds_it(bench, capsys):
+    bench.claim_fails = "unanswered"
+    assert tmdev.main(["factory", "claim", "tm-4f2a"]) == 2
+    [(_, _, password)] = bench.log
+    assert login_of() == {"username": "bench", "password": password}
+    assert ("tm-4f2a didn't answer the claim, so its bench password stays in the factory inventory. Run factory "
+            "claim again: it finds out whether the claim went through.") in capsys.readouterr().err
+    bench.claim_fails, bench.log = False, []
+    assert tmdev.main(["factory", "claim", "tm-4f2a"]) == 0
+    assert bench.log == [] and "tm-4f2a: already claimed with the bench account." in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("when", ["interrupted", "before the claim"])
+def test_an_interrupted_claim_keeps_its_login_and_the_next_run_sorts_it_out(bench, when):
+    bench.claim_fails = when
+    with pytest.raises(KeyboardInterrupt):
+        tmdev.main(["factory", "claim", "tm-4f2a"])
+    [(_, _, password)] = bench.log
+    assert login_of() == {"username": "bench", "password": password}
+    bench.claim_fails, bench.log = False, []
+    assert tmdev.main(["factory", "claim", "tm-4f2a"]) == 0
+    assert tmdev.recorded("tm-4f2a")[tmdev.CLAIMED]["status"] == "pass"
+    assert BenchUnit.sessions["bench"] == login_of()["password"]
 
 
 def test_a_unit_claimed_by_the_bench_account_is_a_pass_without_a_second_claim(bench, capsys):

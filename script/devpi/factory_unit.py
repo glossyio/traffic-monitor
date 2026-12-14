@@ -66,6 +66,10 @@ def _message(answer):
     return message if isinstance(message, str) else None
 
 
+class ClaimUnanswered(DevPiError):
+    """The claim was sent and no answer came back, so whether the unit took it isn't known."""
+
+
 class Unit:
     def __init__(self, name, hostvars, *, run=subprocess.run, request=None, sleep=time.sleep, clock=time.monotonic):
         self.name = name
@@ -192,6 +196,8 @@ class Unit:
                 "eula_version": (status.get("eula") or {}).get("version")}
         answer = self._ask("/setup/claim", "POST", body=body)
         del body
+        if not isinstance(answer.status, int):
+            raise ClaimUnanswered(f"the claim got {answer.status}")
         if answer.status != 201:
             raise DevPiError(f"the claim answered {answer.status}")
 
