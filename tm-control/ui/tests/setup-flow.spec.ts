@@ -286,7 +286,7 @@ describe('setup', () => {
     const { job } = jobThatNeverFinishes()
     const { wrapper, router } = await mountApp('/setup')
     await startSystemPassword(wrapper)
-    expect(button(wrapper, 'Skip and keep the current password').attributes('disabled')).toBeUndefined() // usable while waiting
+    expect(button(wrapper, 'Continue without waiting').attributes('disabled')).toBeUndefined() // usable while waiting
 
     await vi.advanceTimersByTimeAsync(121_000)
     await flushPromises()
@@ -298,6 +298,16 @@ describe('setup', () => {
     await click(wrapper, 'Continue')
     await click(wrapper, 'Not now')
     await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/'))
+  })
+
+  it('says Continue without waiting while the password is being set', async () => {
+    jobThatNeverFinishes()
+    const { wrapper } = await mountApp('/setup')
+    await startSystemPassword(wrapper)
+    expect(wrapper.text()).toContain('Setting the system password.')
+    expect(wrapper.text()).not.toContain('Skip and keep the current password')
+    await click(wrapper, 'Continue without waiting')
+    expect(wrapper.text()).toContain('Step 5 of 5: Sharing')
   })
 
   it('names the system account when the job never reports a result', async () => {

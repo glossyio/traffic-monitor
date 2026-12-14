@@ -374,7 +374,10 @@ function finish() {
           <v-btn type="submit" color="primary" size="large" block class="mb-3" :loading="jobRunning">
             Set system password
           </v-btn>
-          <v-btn variant="text" size="large" block @click="step = 5">Skip and keep the current password</v-btn>
+          <!-- While the job runs it sets the new password anyway, so the button then promises nothing about it -->
+          <v-btn variant="text" size="large" block @click="step = 5">
+            {{ jobRunning ? 'Continue without waiting' : 'Skip and keep the current password' }}
+          </v-btn>
         </v-form>
       </template>
     </section>

@@ -449,7 +449,7 @@ Any other answer, or none, leaves the error page and Try again as they were.
 - Nothing depends on hover. The main action on each page is a large button (44 px tall), and menu rows are 48 px.
 - Keyboard focus is always visible, and moving between setup steps puts the focus on the new step's heading.
 - Nothing waits forever: the system-password step stops waiting for the device after two minutes and lets setup go
-  on, and "Skip and keep the current password" works while it waits.
+  on, and the skip button, which reads "Continue without waiting" then, works while it waits.
 - That step stacks its two buttons, each the width of the column, "Set system password" on top: the skip button's
   words don't fit beside it, and side by side they wrapped with the quieter one first.
 
