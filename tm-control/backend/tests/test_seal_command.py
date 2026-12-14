@@ -213,8 +213,14 @@ def test_outside_the_unit_it_starts_itself_as_a_unit_with_the_same_flags(world):
     world.seal(in_unit=False)
     assert world.events == ["execvp"]
     assert world.exec_args == ("systemd-run", [
-        "systemd-run", "--unit", "tm-seal", "--collect", "--quiet", "--wait", "--pipe", facts.TM_CONTROL, "seal",
-        "--name", "tm-4f2a", "--bench-login", "tmdev", "--in-unit"])
+        "systemd-run", "--unit", "tm-seal", "--description", "Traffic Monitor seal", "--collect", "--quiet", "--wait",
+        "--pipe", facts.TM_CONTROL, "seal", "--name", "tm-4f2a", "--bench-login", "tmdev", "--in-unit"])
+
+
+def test_the_units_description_names_no_login():
+    """systemd logs a unit's description as it stops it, which is after the seal cleared the logs, and without one
+    the description is the command line, the bench login's name in it."""
+    assert command.DESCRIPTION == "Traffic Monitor seal"
 
 
 def test_outside_the_unit_the_used_unit_switch_is_passed_on_and_a_missing_login_is_left_out(world):

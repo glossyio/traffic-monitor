@@ -37,6 +37,9 @@ from tm_control.seal import SealError, accounts, check, facts, refuse, wipe
 from tm_control.seal.stores import Layout
 
 UNIT = "tm-seal"
+# systemd logs this as it stops the unit at the power-down, after the logs were cleared: without it, the description
+# is the command line, which names the bench login.
+DESCRIPTION = "Traffic Monitor seal"
 ANSWER, ANSWER_SECONDS = "printed", 900
 DONE, REFUSED, NOT_ROOT, STOPPED, FAILED = 0, 1, 2, 3, 4
 STOP_UNITS = ("tm-control.service", "frigate.service", "node-red-tm.service", "traffic-monitor.service")
@@ -262,8 +265,8 @@ def seal(settings: Settings, *, name: str, bench_login: str | None = None, used_
         say(refuse.WRONG_NAME)
         return REFUSED
     if not in_unit:
-        argv = ["systemd-run", "--unit", UNIT, "--collect", "--quiet", "--wait", "--pipe", facts.TM_CONTROL, "seal",
-                "--name", name]
+        argv = ["systemd-run", "--unit", UNIT, "--description", DESCRIPTION, "--collect", "--quiet", "--wait",
+                "--pipe", facts.TM_CONTROL, "seal", "--name", name]
         if bench_login:
             argv += ["--bench-login", bench_login]
         if used_unit:
