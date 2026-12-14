@@ -27,6 +27,7 @@ GROUP = "tm_factory"
 CODES = "tm_factory_codes"
 AI = ("none", "edgetpu_usb", "edgetpu_pci", "hailo8l", "hailo8")  # devpi_checks.AI_COPROCESSORS; a test holds them
 TRIES = 1000
+BENCH_USER = "bench"  # the control app account factory claim makes; its password is the unit's tm_control_login
 HEADER = ("# Factory units, written by tmdev.py factory card. It names real units: never commit it."
           " Edits are kept; comments are not.\n")
 # The standard unit: one wide camera and one radar.
@@ -205,6 +206,24 @@ def add_unit(inventory, name, entry):
     codes = inventory["all"]["vars"][CODES]
     if (match := UNIT_NAME.fullmatch(name)) and match.group(1) not in codes:
         codes.append(match.group(1))
+
+
+def unit(inventory, name):
+    """The unit's entry, or a DevPiError that names the units the inventory has."""
+    listed = units(inventory)
+    if name not in listed:
+        raise DevPiError(f"{name} isn't in the factory inventory; the factory inventory has: "
+                         f"{', '.join(listed) or 'none'}")
+    return listed[name]
+
+
+def set_login(inventory, name, username, password):
+    """Keep the unit's bench account on its entry, where the device tests read a login (tm_control_login)."""
+    unit(inventory, name)["tm_control_login"] = {"username": username, "password": password}
+
+
+def clear_login(inventory, name):
+    unit(inventory, name).pop("tm_control_login", None)
 
 
 def remove_unit(inventory, name):

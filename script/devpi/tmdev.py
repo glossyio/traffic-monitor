@@ -488,7 +488,8 @@ def deploy_remote(name, hostvars, src, tmsetup_args, log_file):
         argv += ["-a", f"e ansible_port={port}"]
     if codedir := hostvars.get("tmsetup_codedir"):
         argv += ["-d", codedir]
-    return stream(argv + ALLOW_OTHER_VERSION + tmsetup_args, log_file)
+    with devlog.remote_install_lock():  # tmsetup.sh -H writes one inventory file for every remote run
+        return stream(argv + ALLOW_OTHER_VERSION + tmsetup_args, log_file)
 
 
 def source_args(src):
