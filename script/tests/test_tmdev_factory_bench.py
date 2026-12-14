@@ -868,7 +868,8 @@ def test_a_tested_unit_with_a_token_is_sealed(sealer, capsys):
     inventory = factory.load(factory.inventory_path())
     assert "tm-4f2a" not in factory.units(inventory) and "4f2a" in factory.issued(inventory)
     assert sealer["forgot"] == ["tm-4f2a.local"] and pages_left(sealer) == []
-    assert "tm-4f2a is sealed and powered down. Put the card in its box." in capsys.readouterr().out
+    assert ("tm-4f2a has stopped answering and is powering down. When its power light turns red, unplug it and put "
+            "the card in its box.") in capsys.readouterr().out
     assert sealer["page_mode"] == 0o600 and all(marker in sealer["page"] for marker in MARKERS)
 
 
@@ -1033,6 +1034,28 @@ def test_an_unclaimed_unit_the_flow_never_claimed_is_still_refused(sealer, capsy
     tmdev.record("tm-4f2a", tmdev.CLAIMED, "fail")
     assert tmdev.main(["factory", "seal", "tm-4f2a"]) == 2
     assert sealer["process"] is None
+
+
+def test_one_lost_answer_isnt_a_unit_powered_down(sealer, capsys):
+    SealUnit.answers = [False, True]  # one request lost, then the unit answers again and stays up
+    assert tmdev.main(["factory", "seal", "tm-4f2a"]) == 1
+    assert tmdev.recorded("tm-4f2a")[tmdev.SEALED]["status"] == "fail"
+    assert "tm-4f2a" in factory.units(factory.load(factory.inventory_path())) and sealer["forgot"] == []
+
+
+def test_down_means_twenty_seconds_with_no_answer(sealer, monkeypatch):
+    clocks = []
+    real = SealUnit.answering
+
+    def answering(self):
+        clocks.append(self.now_value)
+        return real(self)
+
+    monkeypatch.setattr(SealUnit, "answering", answering)
+    SealUnit.answers = [True, False, False, True, False]  # an answer in the middle starts the quiet over
+    assert tmdev.main(["factory", "seal", "tm-4f2a"]) == 0
+    first_of_the_last_quiet = clocks[4]
+    assert clocks[-1] - first_of_the_last_quiet >= tmdev.DOWN_QUIET
 
 
 def test_a_unit_that_stays_up_is_not_sealed(sealer, capsys):

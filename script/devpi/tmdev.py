@@ -841,7 +841,7 @@ SEAL_ENDED = {
 NOT_SEALED = ("{name} is not sealed. Its bench login still works. Destroy the page if any of it printed: the next run "
               "makes a new card.")
 BAD_CARD = "The unit's card isn't what this command expects. Nothing was printed."
-DOWN_SECONDS, DOWN_EVERY, STOP_SECONDS = 180, 5, 120
+DOWN_SECONDS, DOWN_EVERY, DOWN_QUIET, STOP_SECONDS = 180, 5, 20, 120  # down: DOWN_QUIET s with no answer at all
 COMMIT_NOTE = re.compile(r"\(([0-9a-f]{7})\)")
 
 
@@ -1033,9 +1033,17 @@ def cmd_factory_seal(args):
     finally:
         factory_insert.remove_pages()
         held.clear()
-    deadline = client.clock() + DOWN_SECONDS
-    while client.answering():
-        if client.clock() >= deadline:
+    deadline, quiet_since = client.clock() + DOWN_SECONDS, None
+    while True:
+        answered = client.answering()
+        now = client.clock()
+        if answered:
+            quiet_since = None  # one lost answer isn't a unit powered down: the quiet starts over
+        else:
+            quiet_since = now if quiet_since is None else quiet_since
+            if now - quiet_since >= DOWN_QUIET:
+                break
+        if quiet_since is None and now >= deadline:
             record(name, SEALED, "fail", "the unit is still up")
             print(f"{name} didn't power down, so its last step failed. The card that printed is its card. Log in to "
                   "Cockpit with the card's system account and read the journal for tm-seal.")
@@ -1052,7 +1060,8 @@ def cmd_factory_seal(args):
         factory.remove_unit(inventory, name)  # its code stays issued
         factory.save(path, inventory)
     forget_host_key(client.address)
-    print(f"{name} is sealed and powered down. Put the card in its box.")
+    print(f"{name} has stopped answering and is powering down. When its power light turns red, unplug it and put the "
+          "card in its box.")
     return 0
 
 
