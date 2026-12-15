@@ -16,6 +16,7 @@ The Traffic Monitor turns a Raspberry Pi 5 with a camera, Doppler radar, and an 
 - [Hardware](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/recommended-hardware/index.md)
 - [Assembly](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/assembly-instructions/index.md)
 - [Update with the installer](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/update-with-the-installer/index.md)
+- [Prepare units for other people](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/prepare-units/index.md)
 - [Install the software](https://docs.trafficmonitor.ai/dev/software-installation/index.md)
 
 ## Deploy

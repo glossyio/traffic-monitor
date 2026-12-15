@@ -448,6 +448,8 @@
       
         
       
+        
+      
     
     
     
@@ -601,6 +603,34 @@
     
   
     Update with the installer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../build-your-own-device-diy/prepare-units/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Prepare units for other people
   
 
     
@@ -3096,16 +3126,7 @@
 </ol>
 <p>The hotspot restarts with the new password, and phones on it are disconnected. Each phone must rejoin by hand, with the new password. The page types the password in the open and asks for it only once, so you see what you write down.</p>
 <h3 id="for-sellers">For sellers<a class="headerlink" href="#for-sellers" title="Permanent link">&para;</a></h3>
-<p><code>sudo tm-control card --json</code> prints the card's values as JSON, for a label or a packing slip:</p>
-<div class="highlight"><pre><span></span><code><span class="p">{</span>
-<span class="w">  </span><span class="nt">"hostname"</span><span class="p">:</span><span class="w"> </span><span class="s2">"tm-4f2a"</span><span class="p">,</span>
-<span class="w">  </span><span class="nt">"local_url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://tm-4f2a.local/"</span><span class="p">,</span>
-<span class="w">  </span><span class="nt">"hotspot"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"TM-4F2A"</span><span class="p">,</span><span class="w"> </span><span class="nt">"password"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ABCD-EFGH-JKLM"</span><span class="p">,</span><span class="w"> </span><span class="nt">"url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://10.42.0.1/"</span><span class="p">},</span>
-<span class="w">  </span><span class="nt">"claimed"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
-<span class="w">  </span><span class="nt">"setup_code"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ABCD-EFGH"</span>
-<span class="p">}</span>
-</code></pre></div>
-<p><code>setup_code</code> is <code>null</code> once the unit is claimed. The command needs <code>sudo</code>, and it prints to the terminal only. Nothing stores or logs the card, so don't paste the output where others can read it.</p>
+<p>If you prepare units for other people, <a href="../../build-your-own-device-diy/prepare-units/">Prepare units for other people</a> covers the printed card for each unit's box. It also shows <code>sudo tm-control card --json</code>, which prints the card's values as JSON while a unit is still on the bench.</p>
 <h2 id="rename-the-hotspot-or-hide-its-name">Rename the hotspot or hide its name<a class="headerlink" href="#rename-the-hotspot-or-hide-its-name" title="Permanent link">&para;</a></h2>
 <p>An administrator can change the name phones see, and hide it, in the <strong>Hotspot</strong> panel of the Network page.</p>
 <h3 id="rename-the-hotspot">Rename the hotspot<a class="headerlink" href="#rename-the-hotspot" title="Permanent link">&para;</a></h3>

@@ -448,6 +448,8 @@
       
         
       
+        
+      
     
     
     
@@ -601,6 +603,34 @@
     
   
     Update with the installer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../build-your-own-device-diy/prepare-units/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Prepare units for other people
   
 
     
@@ -2446,7 +2476,9 @@
 <h2 id="hardware">Hardware<a class="headerlink" href="#hardware" title="Permanent link">&para;</a></h2>
 <p>The Pimoroni <a href="https://www.pishop.us/product/enviro-for-raspberry-pi/">Enviro+</a> board with the Plantower <a href="https://www.pishop.us/product/pms5003-particulate-matter-sensor-with-cable/">PMS5003</a> particulate matter sensor, connected to the Raspberry Pi's GPIO header with a <a href="../../build-your-own-device-diy/recommended-hardware/#air-quality-sensor">ribbon cable</a>. The <a href="../../build-your-own-device-diy/assembly-instructions/#air-quality-sensor">assembly steps</a> show where the sensor sits in the enclosure. Pimoroni's <a href="https://learn.pimoroni.com/article/getting-started-with-enviro-plus">getting started guide</a> covers the board itself.</p>
 <h2 id="sensor-software">Sensor software<a class="headerlink" href="#sensor-software" title="Permanent link">&para;</a></h2>
-<p>The sensor is read by <a href="https://github.com/greendormer/enviroplus-monitor">greendormer/enviroplus-monitor</a>, a Python service that runs on the Raspberry Pi and publishes readings to the device's MQTT broker. Install it following that repository's instructions, then set these keys in its <code>config.json</code> (<a href="https://github.com/greendormer/enviroplus-monitor/blob/main/config_readme.md">key reference</a>):</p>
+<p>The sensor is read by <a href="https://github.com/greendormer/enviroplus-monitor">greendormer/enviroplus-monitor</a>, a Python service that runs on the Raspberry Pi and publishes readings to the device's MQTT broker.</p>
+<p>Install it as the device's system account, the one you log in to Cockpit with. On a device that came assembled, SSH is off: use Cockpit's terminal.</p>
+<p>Install it following that repository's instructions, and restart the device when its setup script asks. The script copies the software to <code>/var/lib/airquality/</code> and runs it from there as the service <code>airquality_server</code>, so the settings it reads are in <code>/var/lib/airquality/config.json</code>, not in the folder you cloned. Set these keys there (<a href="https://github.com/greendormer/enviroplus-monitor/blob/main/config_readme.md">key reference</a>):</p>
 <table>
 <thead>
 <tr>
@@ -2503,6 +2535,8 @@
 <span class="w">    </span><span class="p">]</span>
 <span class="p">}</span>
 </code></pre></div>
+<p>After you change the file, restart the service with <code>sudo systemctl restart airquality_server</code>.</p>
+<p>On a device that came assembled, these keys may already be set for your town. Change them in <code>/var/lib/airquality/config.json</code> from Cockpit's terminal as the system account, then restart the service.</p>
 <h2 id="turn-the-sensor-on-in-the-traffic-monitor">Turn the sensor on in the Traffic Monitor<a class="headerlink" href="#turn-the-sensor-on-in-the-traffic-monitor" title="Permanent link">&para;</a></h2>
 <p>In <code>/opt/traffic-monitor/node-red-tm/config/config.yml</code>, under <code>sensors: airquality_monitors:</code>, set the sensor's entry to <code>enabled: true</code>. The entry's name must match the middle part of the MQTT topic:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">sensors</span><span class="p">:</span>

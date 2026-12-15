@@ -171,19 +171,7 @@ The hotspot restarts with the new password, and phones on it are disconnected. E
 
 ### For sellers
 
-`sudo tm-control card --json` prints the card's values as JSON, for a label or a packing slip:
-
-```
-{
-  "hostname": "tm-4f2a",
-  "local_url": "http://tm-4f2a.local/",
-  "hotspot": {"name": "TM-4F2A", "password": "ABCD-EFGH-JKLM", "url": "http://10.42.0.1/"},
-  "claimed": false,
-  "setup_code": "ABCD-EFGH"
-}
-```
-
-`setup_code` is `null` once the unit is claimed. The command needs `sudo`, and it prints to the terminal only. Nothing stores or logs the card, so don't paste the output where others can read it.
+If you prepare units for other people, [Prepare units for other people](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/prepare-units/index.md) covers the printed card for each unit's box. It also shows `sudo tm-control card --json`, which prints the card's values as JSON while a unit is still on the bench.
 
 ## Rename the hotspot or hide its name
 
