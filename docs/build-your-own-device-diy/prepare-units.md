@@ -33,6 +33,8 @@ Every command here runs from the repository's folder as `.venv/bin/python script
 
 Write the card with Raspberry Pi Imager, mount its boot partition, and run `factory card` on it before the card ever starts a Pi. The command gives the unit its name, such as `tm-4f2a`, which its hotspot shares (`TM-4F2A`). It adds the bench login, a key-only account the other commands use and the seal removes, and lists the unit in the factory inventory on your computer. [The dev-Pi tools' README](https://github.com/glossyio/traffic-monitor/blob/main/script/devpi/README.md#units-for-other-people) lists its options.
 
+Before you eject the card, check on the computer it is plugged into that the file `user-data` on its boot partition isn't empty. A card written through a network mount, such as sshfs, can end up with an empty `user-data` while the mount still shows the whole file. A unit that starts from that card has SSH off, and the install can't reach it.
+
 ### Install
 
 Put the card in the unit, connect it to the bench network, and power it on. Once it answers, install:
