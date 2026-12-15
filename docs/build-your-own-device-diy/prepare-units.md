@@ -93,7 +93,7 @@ For a unit with the air quality sensor, do these steps after the token and befor
     sudo -iu owner
     ```
 
-2. Install the sensor's software as that account, in its home folder, with its service running as that account. Follow the [Air quality sensor](../add-ons/air-quality.md#sensor-software) page, with `mqtt_broker_name` set to `localhost` and no broker login.
+2. Install the sensor's software as that account, following the [Air quality sensor](../add-ons/air-quality.md#sensor-software) page, with `mqtt_broker_name` set to `localhost` and no broker login. Restart the unit when the setup script asks, before you go on.
 3. Turn the sensor's entry on in `config.yml`, as that page's [Turn the sensor on](../add-ons/air-quality.md#turn-the-sensor-on-in-the-traffic-monitor) section says.
 4. If you know where the unit is going, set the site's location keys now, using the town's coordinates and not the address.
 5. Run `factory test`. It records whether a reading arrived.
