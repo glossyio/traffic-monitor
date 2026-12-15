@@ -44,3 +44,21 @@ def test_every_locked_package_comes_from_the_npm_registry_with_a_hash():
         if path and not entry.get("link") and not bundled_in_npm:
             assert entry.get("resolved", "").startswith("https://registry.npmjs.org/"), f"{path}: {remake()}"
             assert entry.get("integrity", "").startswith("sha512-"), f"{path}: {remake()}"
+
+
+def locked_versions(name):
+    return {path: entry["version"] for path, entry in lock()["packages"].items()
+            if path.endswith(f"node_modules/{name}")}
+
+
+def test_the_overrides_reach_the_lock():
+    assert package()["overrides"] == {"mongodb": "7.10.0", "ws@7.5.13": "7.5.14"}
+    assert set(locked_versions("mongodb").values()) == {"7.10.0"}, remake()
+    assert "7.5.13" not in locked_versions("ws").values(), remake()
+
+
+def test_the_mqtt_client_keeps_its_own_ws():
+    """An override nested under @node-red/nodes would put the MQTT client's ws back to 7."""
+    packages = lock()["packages"]
+    entry = packages.get("node_modules/mqtt/node_modules/ws") or packages["node_modules/ws"]
+    assert entry["version"].startswith("8."), remake()

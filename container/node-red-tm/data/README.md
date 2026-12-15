@@ -18,6 +18,17 @@ lock=container/node-red-tm/data/package-lock.json
 podman run --rm -i --entrypoint sh "$image" -c 'touch node_modules/.package-lock.json && cat > package.json && npm install --package-lock-only --omit=dev --no-audit --no-fund >&2 && cat package-lock.json' < container/node-red-tm/data/package.json > "$lock.new" && mv "$lock.new" "$lock"
 ```
 
+`overrides` in `package.json` moves two packages that Node-RED and the broker node pin to versions with known vulnerabilities: `ws` 7.5.13, which Node-RED's editor uses, to 7.5.14, and `mongodb` to 7.10.0. The override names `ws@7.5.13` so that the MQTT client's own `ws` 8 stays where it is; `script/tests/test_node_red_lock.py` checks both. Remove an override when a new Node-RED or broker node brings a fixed version itself. Don't run `npm audit fix` here: it replaces Node-RED with an old release, because `package.json` asks for any version of it.
+
+When only an override changes, remake the lock from the committed one instead, so that only the packages the overrides touch move. Run these from the repo root:
+
+```sh
+vars=script/ansible/roles/tmsetup/vars/main.yml
+image="docker.io/nodered/node-red:$(sed -n "s/^tmsetup_node_red_tm_version: '\(.*\)'$/\1/p" $vars)@$(sed -n "s/^tmsetup_node_red_tm_image_digest: '\(.*\)'$/\1/p" $vars)"
+cd container/node-red-tm/data
+tar c package.json package-lock.json | podman run --rm -i --entrypoint sh "$image" -c 'mkdir /tmp/lock && cd /tmp/lock && tar x && npm install --package-lock-only --omit=dev --no-audit --no-fund >&2 && cat package-lock.json' > package-lock.json.new && mv package-lock.json.new package-lock.json
+```
+
 ### upload-lists.json
 
 What the ThingsBoard upload may send. `settings.js` reads it when Node-RED starts and puts it in the global context as `upload_lists`, and the "upload gate" function on the `thingsboard` tab sends only what it lists:
