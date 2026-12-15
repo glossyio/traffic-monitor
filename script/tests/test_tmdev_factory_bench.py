@@ -344,6 +344,26 @@ def test_a_failed_installer_is_a_failed_install_for_every_unit(installer, monkey
     assert not any(row["ok"] for row in devlog.read_index() if row["kind"] == "deploy")
 
 
+@pytest.mark.parametrize("stop", [KeyboardInterrupt, RuntimeError])
+def test_an_install_cut_short_is_a_failed_install_for_every_unit(installer, monkeypatch, capsys, stop):
+    # A unit installed before would otherwise keep its pass, and the seal's commit check reads a manifest written late.
+    root, _ = installer
+    assert tmdev.main(["factory", "install", "tm-4f2a,tm-9k3p", "--src", str(root)]) == 0
+    capsys.readouterr()
+
+    def cut_short(argv, path):
+        raise stop
+
+    monkeypatch.setattr(tmdev, "stream", cut_short)
+    with pytest.raises(stop):
+        tmdev.main(["factory", "install", "tm-4f2a,tm-9k3p", "--src", str(root)])
+    out = capsys.readouterr().out
+    for name in ("tm-4f2a", "tm-9k3p"):
+        installed = tmdev.recorded(name)[tmdev.INSTALLED]
+        assert (installed["status"], installed["note"]) == ("fail", "the install didn't finish")
+        assert f"{name}: not installed: the install didn't finish." in out
+
+
 def test_a_unit_that_names_another_commit_is_not_installed(installer):
     root, _ = installer
     FakeUnit.commits["tm-9k3p"] = "b" * 40

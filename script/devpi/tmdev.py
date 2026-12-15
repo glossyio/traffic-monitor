@@ -494,6 +494,7 @@ REHEARSAL_HINT = ". Check out a release tag, or add --rehearsal for a unit that 
 SHARED = (("bench login", ("ansible_user",)), ("SSH key", ("ansible_ssh_private_key_file",)),
           ("system account", ("tm_factory", "system_user")), ("Wi-Fi country", ("tm_factory", "wifi_country")))
 INSTALLED_AGAIN = "installed again since"
+INSTALL_UNFINISHED = "the install didn't finish"
 
 
 def refuse(sentences):
@@ -606,6 +607,8 @@ def cmd_factory_install(args):
                 run.finish(f"error ({type(exc).__name__})", False)
             for name in names:
                 mark_tests_not_run(name)
+                record(name, INSTALLED, "fail", INSTALL_UNFINISHED)  # a pass from before no longer speaks for it
+                print(f"{name}: not installed: {INSTALL_UNFINISHED}.")
             raise
     every = True
     for name, client in clients.items():
