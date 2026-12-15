@@ -126,6 +126,8 @@ The command refuses a unit that hasn't passed its device checks and live pass on
 
 The unit waits 15 minutes for your answer. With any other answer, or none, nothing is finished: the unit stays on the bench with its bench login, and the next run makes a new card. If the unit's power light doesn't turn red, its last step failed: the card that printed is its card, and the journal for `tm-seal` says why.
 
+Seal one unit at a time on each computer. Each run of the command first deletes every card page left on that computer, so a second run in another terminal deletes the first unit's page, even while it is printing.
+
 ### What the seal removes and keeps
 
 The seal removes the accounts, places, recordings, pictures, logs, and saved Wi-Fi networks the bench added. It puts Frigate's and Node-RED's settings back as the installer wrote them, and makes a new setup code and system password. It keeps the software, the detection models, the hotspot's name and password, and the access token. [Return a device to as-installed](../use/system-admin.md#return-a-device-to-as-installed) has the full lists and what the seal refuses.
