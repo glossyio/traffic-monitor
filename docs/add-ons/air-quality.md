@@ -14,7 +14,11 @@ The Pimoroni [Enviro+](https://www.pishop.us/product/enviro-for-raspberry-pi/) b
 
 ## Sensor software
 
-The sensor is read by [greendormer/enviroplus-monitor](https://github.com/greendormer/enviroplus-monitor), a Python service that runs on the Raspberry Pi and publishes readings to the device's MQTT broker. Install it following that repository's instructions, then set these keys in its `config.json` ([key reference](https://github.com/greendormer/enviroplus-monitor/blob/main/config_readme.md)):
+The sensor is read by [greendormer/enviroplus-monitor](https://github.com/greendormer/enviroplus-monitor), a Python service that runs on the Raspberry Pi and publishes readings to the device's MQTT broker.
+
+Install it as the device's system account, the one you log in to Cockpit with. On a device that came assembled, SSH is off: use Cockpit's terminal.
+
+Install it following that repository's instructions, and restart the device when its setup script asks. The script copies the software to `/var/lib/airquality/` and runs it from there as the service `airquality_server`, so the settings it reads are in `/var/lib/airquality/config.json`, not in the folder you cloned. Set these keys there ([key reference](https://github.com/greendormer/enviroplus-monitor/blob/main/config_readme.md)):
 
 | Key | Value | Why |
 |---|---|---|
@@ -38,6 +42,10 @@ Set the location keys for your site as well. The software uses them to calibrate
     ]
 }
 ```
+
+After you change the file, restart the service with `sudo systemctl restart airquality_server`.
+
+On a device that came assembled, these keys may already be set for your town. Change them in `/var/lib/airquality/config.json` from Cockpit's terminal as the system account, then restart the service.
 
 ## Turn the sensor on in the Traffic Monitor
 

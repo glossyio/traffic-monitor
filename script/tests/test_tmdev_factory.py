@@ -400,3 +400,29 @@ def test_a_relative_key_is_recorded_as_an_absolute_path(tmp_path, monkeypatch):
     status, _ = card(tmp_path, "--ai", "hailo8l", "--key", "./tm_dev.pub")
     [unit] = factory.units(factory.load(tmp_path / "factory-units.yml")).values()
     assert status == 0 and unit["ansible_ssh_private_key_file"] == str(tmp_path / "tm_dev")
+
+
+def test_the_login_is_kept_on_the_units_entry_and_removed(tmp_path):
+    path = tmp_path / "factory-units.yml"
+    inventory = factory.load(path)
+    factory.add_unit(inventory, "tm-4f2a", factory.unit_entry(
+        address="tm-4f2a.local", login="tmdev", key_file="/k", system_user="owner", country="US", ai="hailo8l",
+        air_quality=False, carded="2026-12-10T18:04:05Z"))
+    factory.set_login(inventory, "tm-4f2a", factory.BENCH_USER, "p")
+    factory.save(path, inventory)
+    loaded = factory.load(path)
+    assert factory.units(loaded)["tm-4f2a"]["tm_control_login"] == {"username": "bench", "password": "p"}
+    factory.clear_login(loaded, "tm-4f2a")
+    factory.save(path, loaded)
+    assert "tm_control_login" not in factory.units(factory.load(path))["tm-4f2a"]
+
+
+def test_an_unknown_unit_is_a_refusal_that_lists_the_units(tmp_path):
+    inventory = factory.load(tmp_path / "none.yml")
+    with pytest.raises(DevPiError, match="the factory inventory has: none"):
+        factory.unit(inventory, "tm-4f2a")
+    factory.add_unit(inventory, "tm-9k3p", dict(ENTRY))
+    factory.add_unit(inventory, "tm-4f2a", dict(ENTRY))
+    assert factory.unit(inventory, "tm-4f2a")["ansible_host"] == "tm-4f2a.local"
+    with pytest.raises(DevPiError, match="tm-zzz2.*has: tm-9k3p, tm-4f2a"):
+        factory.unit(inventory, "tm-zzz2")

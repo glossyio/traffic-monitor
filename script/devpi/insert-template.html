@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<!--
+  The card for a Traffic Monitor's box, made by tmdev.py factory seal.
+
+  To change it, copy this file to ~/.config/traffic-monitor/insert-template.html (or name another file in
+  TM_FACTORY_INSERT) and edit the copy. A placeholder is a dollar sign and a value's name; a dollar sign of your own is
+  written twice. The values are hostname, local_url, hotspot_name, hotspot_password, hotspot_url, setup_code,
+  system_user, system_password, device_id, tm_version, and rehearsal. A page must show hotspot_name,
+  hotspot_password, setup_code, system_user, and system_password: factory seal refuses a template without one of them,
+  or with a name that isn't a value.
+
+  The page loads nothing from anywhere: keep it free of scripts, fonts, pictures, and styles from other files.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta name="referrer" content="no-referrer">
+<title>Your Traffic Monitor</title>
+<style>
+  @page { size: auto; margin: 14mm; }
+  html { color: #000; background: #fff; }
+  body { font-family: "Helvetica Neue", Arial, "Liberation Sans", sans-serif; font-size: 12pt; line-height: 1.4;
+         max-width: 170mm; margin: 0 auto; }
+  h1 { font-size: 22pt; margin: 0 0 2mm; }
+  .address { font-family: "DejaVu Sans Mono", "Liberation Mono", Menlo, Consolas, monospace; font-size: 14pt;
+             margin: 0 0 8mm; }
+  table { border-collapse: collapse; width: 100%; margin: 0 0 8mm; }
+  th, td { border: 1px solid #000; padding: 3mm 4mm; text-align: left; vertical-align: middle; }
+  th { font-weight: normal; width: 38%; }
+  td { font-family: "DejaVu Sans Mono", "Liberation Mono", Menlo, Consolas, monospace; font-size: 18pt;
+       letter-spacing: 0.04em; word-break: break-all; }
+  ol { padding-left: 7mm; margin: 0 0 10mm; }
+  li { margin: 0 0 3mm; }
+  code { font-family: "DejaVu Sans Mono", "Liberation Mono", Menlo, Consolas, monospace; }
+  footer { font-size: 9pt; border-top: 1px solid #000; padding-top: 2mm; }
+  .rehearsal { font-weight: bold; }
+  table, ol, footer { break-inside: avoid; }
+</style>
+</head>
+<body>
+<h1>Your Traffic Monitor</h1>
+<p class="address">$local_url</p>
+<table>
+  <tr><th>Wi-Fi network</th><td>$hotspot_name</td></tr>
+  <tr><th>Wi-Fi password</th><td>$hotspot_password</td></tr>
+  <tr><th>Setup code</th><td>$setup_code</td></tr>
+  <tr><th>System account</th><td>$system_user</td></tr>
+  <tr><th>System password</th><td>$system_password</td></tr>
+</table>
+<ol>
+  <li>Plug the unit in and wait two minutes.</li>
+  <li>On a phone or laptop, join the Wi-Fi network <strong>$hotspot_name</strong> with the password on this card. A
+    sign-in window opens. If it doesn't, open <code>$hotspot_url</code> in a browser.</li>
+  <li>Enter the setup code and follow the steps.</li>
+  <li>Keep this card. Nobody else has a copy, and its system password is the way back in if you are ever locked
+    out.</li>
+</ol>
+<footer>
+  <p>Device ID $device_id · version $tm_version</p>
+  <p class="rehearsal">$rehearsal</p>
+</footer>
+</body>
+</html>

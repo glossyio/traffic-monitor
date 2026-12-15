@@ -27,20 +27,24 @@ DEFAULT_INVENTORY = "~/.config/traffic-monitor/dev-pis.yml"
 INVENTORY_GROUP = "tm_dev"
 # KEY=value or "key": value pairs where one part of the key, split at _ . -, names a secret
 # (FRIGATE_MQTT_PASSWORD, api_key, access_token, but not keyboard, bypass, or a private_key_file path).
-SECRET_WORD = r"(?:password|passwd|pass|pwd|secret|token|api[_-]?key|access[_-]?key|credentials?)"
+SECRET_WORD = r"(?:password|passwd|pass|pwd|secret|token|api[_-]?key|access[_-]?key|credentials?|setup[_-]?code)"
 SECRET_PAIR = re.compile(
     rf"""(?i)(?<![\w.-])(["']?(?:[\w.-]*[_.-])?{SECRET_WORD}(?:[_.-][\w.-]*)?["']?[ \t]*[:=][ \t]*)("[^"]*"|'[^']*'|[^\s;,'"]+)""")
 # Authorization headers ("Authorization: Bearer abc") and passwords in URLs (mqtt://user:pw@host)
 AUTH_HEADER = re.compile(r"(?i)(\bauthorization[ \t]*[:=][ \t]*(?:[\w-]+[ \t]+)?|\bbearer[ \t]+)[^\s'\"]+")
 URL_PASSWORD = re.compile(r"(?i)(\b[a-z][a-z0-9+.-]*://[^\s/:@]+:)[^\s/@]+(@)")
+# A setup code in a sentence, as the installer's last notice prints one ("enter the setup code ABCD-EFGH to ...").
+SETUP_CODE_TEXT = re.compile(r"(?i)(\bsetup code[ \t:=]+)[A-Z2-9]{4}-[A-Z2-9]{4}\b")
+# One lock for every remote install from this computer: tmsetup.sh -H writes the run's hosts to one inventory file.
+REMOTE_INSTALL_LOCK = "~/.tmsetup/remote-install.lock"
 LOG_TABLE = "| When (UTC) | Kind | Host | Code | PR | Result | Run |\n|---|---|---|---|---|---|---|\n"
 LOG_HEADER = """# Dev-Pi run log
 
 Location: {root} (on this machine, outside the repo)
 
-One row per deploy, device-test run, and PR check, newest last. The Run column links to
-runs/<name>/ in this directory: meta.json plus tmsetup.log (deploy), summary.md (suite),
-or checklist.md (check).
+One row per deploy, device-test run, PR check, and unit prepared for someone else, newest
+last. The Run column links to runs/<name>/ in this directory: meta.json plus tmsetup.log
+(deploy), summary.md (suite), or checklist.md (check, unit).
 
 """ + LOG_TABLE
 
@@ -52,6 +56,7 @@ class DevPiError(Exception):
 def redact(text):
     text = SECRET_PAIR.sub(r"\1<redacted>", text)
     text = AUTH_HEADER.sub(r"\1<redacted>", text)
+    text = SETUP_CODE_TEXT.sub(r"\1<redacted>", text)
     return URL_PASSWORD.sub(r"\1<redacted>\2", text)
 
 
@@ -91,6 +96,21 @@ def index_lock():
     check. Not reentrant: a second open of log.lock in the same process waits forever."""
     with open(log_dir() / "log.lock", "a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+@contextlib.contextmanager
+def remote_install_lock():
+    """Hold the remote install lock for the block, or refuse at once when another run holds it: two tmsetup.sh -H
+    runs at a time would share ~/.tmsetup/inventory, and the second's hosts would replace the first's."""
+    path = Path(REMOTE_INSTALL_LOCK).expanduser()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise DevPiError("another remote install is running on this computer: tmsetup.sh -H runs share one"
+                             " inventory file. Wait for it to end.") from None
         yield
 
 

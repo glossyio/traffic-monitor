@@ -14,18 +14,24 @@ repo's dev venv, from any directory:
 
 import argparse
 import collections
+import getpass
 import json
 import os
 import re
+import secrets
 import shlex
+import signal
 import subprocess
 import sys
+import threading
 import time
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
 import devlog
 import factory
+import factory_insert
+import factory_unit
 from devlog import DevPiError
 
 SSH_OPTIONS = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10"]
@@ -184,7 +190,10 @@ def latest_items(run):
 
 def write_checklist(run):
     meta = run.meta
-    title = (f"PR {meta['pr']} check" if meta["pr"] else "Check") + f": {meta['title']}"
+    if meta["kind"] == UNIT_KIND:
+        title = meta["title"]
+    else:
+        title = (f"PR {meta['pr']} check" if meta["pr"] else "Check") + f": {meta['title']}"
     lines = [
         f"# {title}",
         "",
@@ -290,6 +299,68 @@ def check_reopen(args):
         write_marker(marker_path(host), run)
     log(f"check reopened: {directory}; ending it again adds a new row to the log")
     return 0
+
+
+# --- A unit's record ------------------------------------------------------------------------
+# Each unit prepared for someone else has one open record at a time: a run of kind "unit" whose checklist holds the
+# fixed items below, so a later command reads what an earlier one recorded. It isn't a check, so the check commands
+# never see it. A note is redacted, and no command records a setup code, a password, or a token.
+
+UNIT_KIND = "unit"
+UNIT_MARKER = "factory-unit"  # the marker file is "<UNIT_MARKER>-<name>" in the log folder
+CARD, INSTALLED, CLAIMED, TOKEN_SET, TESTS, LIVE_PASS, AIR_QUALITY, SEALED = (
+    "Card made", "Installed", "Claimed", "Access token set", "Device tests", "Live pass", "Air quality reading",
+    "Sealed")
+
+
+def unit_marker(name):
+    return devlog.log_dir() / f"{UNIT_MARKER}-{name}"
+
+
+def unit_record(name, create=True, src=None):
+    """The unit's open record; a new one when it has none and create is true, else None."""
+    path = unit_marker(name)
+    with devlog.index_lock():  # as in check_start: from the unit's record to its marker, and no Run.finish inside
+        run = read_marker(path)
+        made = run is None and create
+        if made:
+            run = devlog.Run.start(UNIT_KIND, name, code=devlog.code_state(src) if src else None,
+                                   src=str(src) if src else None, title=f"Unit {name}",
+                                   deploy=devlog.last_deploy(name))
+            write_marker(path, run)
+    if made:
+        write_checklist(run)
+    return run
+
+
+def record(name, item, status, note=""):
+    """Record one of the unit's items; recording it again replaces its status."""
+    if status not in STATUSES:
+        raise DevPiError(f"{status!r} isn't a status: {', '.join(STATUSES)}")
+    run = unit_record(name)
+    row = {"time": devlog.stamp(devlog.utc_now()), "item": item, "status": status, "evidence": [],
+           "note": devlog.redact(note)}
+    with open(run.dir / "items.jsonl", "a") as items:
+        items.write(json.dumps(row) + "\n")
+    write_checklist(run)
+
+
+def recorded(name):
+    """{item: its newest row} of the unit's open record; {} with none."""
+    run = unit_record(name, create=False)
+    return {item["item"]: item for item in latest_items(run)} if run else {}
+
+
+def close_record(name, result, ok):
+    """Finish the unit's record, which adds its row to the log, and remove its marker."""
+    run = unit_record(name, create=False)
+    if run is None:
+        return
+    run.finish(result, ok)
+    write_checklist(run)
+    path = unit_marker(name)
+    if (named := read_marker(path)) is not None and named.dir == run.dir:
+        path.unlink(missing_ok=True)
 
 
 # --- Pi login --------------------------------------------------------------------------------
@@ -417,6 +488,651 @@ def cmd_factory_card(args):
     return 0
 
 
+VERSION_LINE = re.compile(r"""^tmsetup_tm_version:[ \t]*['"]?([^'"\s#]+)""", re.MULTILINE)
+REHEARSAL_HINT = ". Check out a release tag, or add --rehearsal for a unit that won't ship."
+# What one install run takes once for all its units: (its words, where a unit's entry holds it).
+SHARED = (("bench login", ("ansible_user",)), ("SSH key", ("ansible_ssh_private_key_file",)),
+          ("system account", ("tm_factory", "system_user")), ("Wi-Fi country", ("tm_factory", "wifi_country")))
+INSTALLED_AGAIN = "installed again since"
+INSTALL_UNFINISHED = "the install didn't finish"
+
+
+def refuse(sentences):
+    """Print each refusal and give the refusal status."""
+    for sentence in sentences:
+        log(f"ERROR: {sentence}")
+    return 2
+
+
+def factory_units(names):
+    """{name: entry} for the units named, in order, from the factory inventory."""
+    inventory = factory.load(factory.inventory_path())
+    return {name: factory.unit(inventory, name) for name in names}
+
+
+def checkout_version(src):
+    text = (src / "script" / "ansible" / "roles" / "tmsetup" / "vars" / "main.yml").read_text()
+    match = VERSION_LINE.search(text)
+    if match is None:
+        raise DevPiError(f"{src} has no tmsetup_tm_version in the role's vars/main.yml")
+    return match.group(1)
+
+
+def git_out(src, *args):
+    result = subprocess.run(["git", "-C", str(src), *args], capture_output=True, text=True)
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
+def release_refusals(src, version):
+    """Why the checkout isn't a clean release, in fixed words; [] when it is."""
+    sentences = []
+    if git_out(src, "status", "--porcelain"):
+        sentences.append("this checkout has changes" + REHEARSAL_HINT)
+    if version.endswith("-dev"):
+        sentences.append(f"this checkout is {version}, not a release" + REHEARSAL_HINT)
+    if git_out(src, "describe", "--exact-match", "--tags", "--match", "v*", "HEAD") != f"v{version}":
+        sentences.append(f"this checkout isn't at the release tag v{version}" + REHEARSAL_HINT)
+    return sentences
+
+
+def shared_refusals(units):
+    """The units of one run must agree on what the installer takes once."""
+    def value(entry, keys):
+        for key in keys:
+            entry = entry.get(key) if isinstance(entry, dict) else None
+        return entry
+
+    names = list(units)
+    sentences = []
+    for other in names[1:]:
+        for words, keys in SHARED:
+            if value(units[names[0]], keys) != value(units[other], keys):
+                sentences.append(f"{names[0]} and {other} can't share a run: their {words} differs. Install them in"
+                                 " separate runs.")
+    return sentences
+
+
+def mark_tests_not_run(name):
+    """Tests recorded before an install no longer speak for what is installed."""
+    items = recorded(name)
+    for item in (TESTS, LIVE_PASS, AIR_QUALITY):
+        if item in items:
+            record(name, item, "skip", INSTALLED_AGAIN)
+
+
+def cmd_factory_install(args):
+    """Install a release on one or more units over the bench login, in one tmsetup.sh -H run."""
+    names = [name for name in args.units.split(",") if name]
+    units = factory_units(names)
+    src = source_tree(args.src) if args.src else devlog.REPO_ROOT
+    version = checkout_version(src)
+    sentences = shared_refusals(units)
+    if not args.rehearsal:
+        sentences += release_refusals(src, version)
+    if sentences:
+        return refuse(sentences)
+    commit = git_out(src, "rev-parse", "HEAD") or ""
+    first = units[names[0]]
+    with devlog.remote_install_lock():
+        clients = {name: factory_unit.Unit(name, entry) for name, entry in units.items()}
+        silent = []
+        for name, client in clients.items():
+            try:
+                client.ssh("true")  # takes the unit's host key the first time
+            except DevPiError as exc:
+                silent.append(f"{name} doesn't answer over SSH ({exc}). Nothing was installed.")
+        if silent:
+            return refuse(silent)
+        argv = ["bash", str(src / "script" / "tmsetup.sh"), "-y", "-L", "/dev/null",
+                "-H", ",".join(client.address for client in clients.values()), "-l", first["ansible_user"],
+                "-a", f"-private-key={Path(first['ansible_ssh_private_key_file']).expanduser()}",
+                "-w", first["tm_factory"]["wifi_country"],
+                "-a", f"e tmsetup_installing_user={first['tm_factory']['system_user']}"]
+        if args.rehearsal:
+            argv += ALLOW_OTHER_VERSION
+        if args.force_configs:
+            argv.append("-f")  # -y answers its question
+        new = {name: not recorded(name) for name in names}
+        for name in names:
+            unit_record(name, src=src)
+        runs = {name: devlog.Run.start("deploy", name, code=devlog.code_state(src), mode="factory",
+                                       rehearsal=bool(args.rehearsal), tmsetup_args=argv[2:],
+                                       previous_deploy=devlog.last_deploy(name)) for name in names}
+        log(f"installing {devlog.code_label(runs[names[0]].meta['code'])} on {', '.join(names)}; "
+            f"log: {runs[names[0]].dir}")
+        try:
+            code = stream(argv, runs[names[0]].dir / "tmsetup.log")
+        except BaseException as exc:
+            for run in runs.values():
+                run.finish(f"error ({type(exc).__name__})", False)
+            for name in names:
+                mark_tests_not_run(name)
+                record(name, INSTALLED, "fail", INSTALL_UNFINISHED)  # a pass from before no longer speaks for it
+                print(f"{name}: not installed: {INSTALL_UNFINISHED}.")
+            raise
+    every = True
+    for name, client in clients.items():
+        if code:
+            result, why = f"fail (exit {code})", f"the installer exited {code}"
+        elif not client.wait_until_answering():
+            result, why = "fail (no answer)", "the unit doesn't answer after the install"
+        else:
+            try:
+                manifest = client.manifest()
+            except DevPiError:
+                manifest = {}
+            if manifest.get("commit") == commit:
+                result, why = "pass", None
+            else:
+                result, why = "fail (another commit)", "the unit doesn't name this commit"
+        runs[name].finish(result, why is None)
+        if new[name]:
+            record(name, CARD, "pass", units[name].get("tm_factory", {}).get("carded") or "")
+        mark_tests_not_run(name)
+        if why is None:
+            note = f"{manifest.get('tm_version')} ({commit[:7]}), {manifest.get('channel')}"
+            note += ", rehearsal" if args.rehearsal else ""
+            note += ", settings rewritten" if args.force_configs else ""
+            record(name, INSTALLED, "pass", note)
+            print(f"{name}: installed {note}.")
+        else:
+            every = False
+            record(name, INSTALLED, "fail", why)
+            print(f"{name}: not installed: {why}.")
+    return 0 if every else 1
+
+
+def terminal():
+    """Whether a person is at this command: its standard input is a terminal."""
+    return sys.stdin.isatty()
+
+
+def save_login(path, name, username=None, password=None):
+    """Set (or, with no username, clear) the unit's bench account in the factory inventory, under its lock."""
+    with factory.locked(path):
+        inventory = factory.load(path)
+        if username is None:
+            factory.clear_login(inventory, name)
+        else:
+            factory.set_login(inventory, name, username, password)
+        factory.save(path, inventory)
+
+
+def bench_session(name):
+    """The unit's client and a session with its bench account, or a refusal."""
+    entry = factory_units([name])[name]
+    login = entry.get("tm_control_login")
+    if not isinstance(login, dict) or not login.get("username") or not login.get("password"):
+        raise DevPiError(f"{name} has no bench account yet. Run factory claim first.")
+    client = factory_unit.Unit(name, entry)
+    return client, client.session(login["username"], login["password"])
+
+
+def cmd_factory_claim(args):
+    """Claim an unclaimed unit with a bench account whose password this command makes and keeps in the inventory."""
+    name, path = args.unit, factory.inventory_path()
+    entry = factory_units([name])[name]
+    client = factory_unit.Unit(name, entry)
+    status = client.setup_status()
+    if status is None:
+        raise DevPiError(f"{name} doesn't answer. Is it on the bench network, and installed?")
+    if status.get("claimed"):
+        login = entry.get("tm_control_login")
+        if isinstance(login, dict) and login.get("username") and login.get("password"):
+            try:
+                client.session(login["username"], login["password"])
+            except DevPiError:
+                pass
+            else:
+                record(name, CLAIMED, "pass")
+                print(f"{name}: already claimed with the bench account.")
+                return 0
+        raise DevPiError(f"{name} is claimed, and not with a bench account this inventory knows. factory claim only"
+                         " claims an unclaimed unit.")
+    client.setup_code()  # refuses a unit with no setup code before a login is kept
+    password = secrets.token_urlsafe(24)
+    save_login(path, name, factory.BENCH_USER, password)  # before the claim: a claim that went through keeps its login
+    # Only a refusal or a claim never sent clears it. Anything else, Ctrl-C among it, may have come after the unit took
+    # the claim: the login stays. A login kept for a unit that isn't claimed is replaced by the next run.
+    try:
+        client.claim(factory.BENCH_USER, password)
+    except (factory_unit.ClaimRefused, factory_unit.ClaimNotSent):
+        save_login(path, name)  # the unit didn't take it
+        raise
+    except factory_unit.ClaimUnanswered:
+        # The unit may have taken it: the login stays, and the next run's session tells.
+        raise DevPiError(f"{name} didn't answer the claim, so its bench password stays in the factory inventory. Run "
+                         "factory claim again: it finds out whether the claim went through.") from None
+    except factory_unit.ClaimErrored as exc:
+        raise DevPiError(f"{name} answered the claim with an error ({exc.status}), so its bench password stays in the "
+                         "factory inventory. Run factory claim again: it finds out whether the claim went "
+                         "through.") from None
+    finally:
+        del password
+    record(name, CLAIMED, "pass")
+    print(f"{name}: claimed with the bench account. Its password is in the factory inventory until the unit is sealed.")
+    return 0
+
+
+def cmd_factory_token(args):
+    """Enter the access token through the unit's control app. It is read without echo, or as the first line of a
+    pipe, and never taken as an argument. Nothing else changes: sharing stays off."""
+    name = args.unit
+    client, cookie = bench_session(name)
+    if terminal():
+        token = getpass.getpass(f"Access token for {name} (not shown): ")
+    else:
+        token = sys.stdin.readline()
+    token = token.strip()
+    if not token:
+        raise DevPiError("no access token was given. Nothing was sent.")
+    try:
+        client.set_token(cookie, token)
+    finally:
+        del token
+    if not client.token_set(cookie):
+        raise DevPiError(f"{name}'s control app doesn't list the access token as set.")
+    record(name, TOKEN_SET, "pass")
+    print(f"{name}: the access token is set. Sharing stays off until the owner turns it on.")
+    return 0
+
+
+LIVE_PASS_QUESTION = ("This turns object detection on for {name}'s camera until the pass ends. Frigate records what "
+                      "the camera\nsees in that time, and the seal removes it. Continue? [y/N] ")
+NOT_OFF = ("DETECTION MAY STILL BE ON for {name}. Open its Cameras page and turn Frigate detection off, then run this"
+           " again.")
+DEVICE_TESTS = Path(__file__).resolve().parent / "tests"
+
+
+def ask(prompt):
+    return input(prompt)
+
+
+def run_device_tests(argv, env):
+    return subprocess.run(argv, env=env, stdin=subprocess.DEVNULL).returncode
+
+
+@contextmanager
+def signals_interrupt():
+    """For the block, a hang-up or a terminate is an interrupt, so the live pass's clean-up runs for those too."""
+    def interrupt(number, frame):
+        raise KeyboardInterrupt
+
+    numbers = (signal.SIGHUP, signal.SIGTERM)
+    before = {number: signal.signal(number, interrupt) for number in numbers}
+    try:
+        yield
+    finally:
+        for number, handler in before.items():
+            signal.signal(number, handler)
+
+
+def newest_suite(name, after):
+    """The newest suite row for the unit among the rows past the first `after`."""
+    rows = [row for row in devlog.read_index()[after:] if row["kind"] == "suite" and row["host"] == name]
+    return rows[-1] if rows else None
+
+
+def air_quality_result(run_dir):
+    """pass, fail, or skip from the outcomes of test_environmental.py's tests in a suite run."""
+    path = devlog.log_dir() / run_dir / "results.jsonl"
+    outcomes = [row["outcome"] for row in map(json.loads, path.read_text().splitlines() if path.exists() else [])
+                if row["test"].startswith("test_environmental.py::")]
+    if any(outcome in ("failed", "error") for outcome in outcomes):
+        return "fail", f"{outcomes.count('failed') + outcomes.count('error')} of {len(outcomes)} failed"
+    if "passed" in outcomes:
+        return "pass", f"{outcomes.count('passed')} passed"
+    return "skip", "no air quality test ran"
+
+
+def cmd_factory_test(args):
+    """The device tests, the ones that restart services and the unit included, then one live pass."""
+    name = args.unit
+    entry = factory_units([name])[name]
+    login = entry.get("tm_control_login")
+    if not isinstance(login, dict) or not login.get("username") or not login.get("password"):
+        raise DevPiError(f"{name} has no bench account yet. Run factory claim first.")
+    if not args.checks_only and not terminal():
+        raise DevPiError("factory test asks before it turns detection on, so it needs a terminal. Run it in one, or "
+                         "add --checks-only for the device tests alone.")
+    if not args.live_only:
+        env = dict(os.environ, TM_DEV_INVENTORY=str(factory.inventory_path()), TM_DEV_HOSTS=name,
+                   TM_DEV_DISRUPTIVE="1")
+        env.pop("TM_DEV_WIPE", None)  # never the tests that remove everything
+        before = len(devlog.read_index())
+        argv = [sys.executable, "-m", "pytest", str(DEVICE_TESTS), "-p", "no:cacheprovider", "-rfEs"]
+        code = run_device_tests(argv, env)
+        row = newest_suite(name, before)
+        if row is None:
+            record(name, TESTS, "fail", f"no suite was logged (pytest exited {code})")
+            return 1
+        ok = bool(row["ok"]) and code == 0
+        record(name, TESTS, "pass" if ok else "fail", f"{row['result']} ({row['run']})")
+        if (entry.get("tm_expect") or {}).get("environmental"):
+            record(name, AIR_QUALITY, *air_quality_result(row["run"]))
+        if not ok:
+            print(f"{name}: the device tests failed: {row['result']}. No live pass on a unit that failed a check.")
+            return 1
+        print(f"{name}: the device tests passed: {row['result']}.")
+    if args.checks_only:
+        return 0
+    if ask(LIVE_PASS_QUESTION.format(name=name)).strip().lower() not in ("y", "yes"):
+        print("No live pass. Detection wasn't turned on.")
+        return 2
+    client, cookie = bench_session(name)
+    with signals_interrupt():
+        result = factory_unit.live_pass(client, cookie, say=print)
+    # Each record comes before its line: after a hang-up, printing can fail.
+    if not result.off:
+        record(name, LIVE_PASS, "fail", "detection not confirmed off")
+        print(NOT_OFF.format(name=name))
+        return 3
+    if result.passed:
+        record(name, LIVE_PASS, "pass", f"event after {result.seconds:.0f} s; detection off confirmed")
+        print(f"{name}: the live pass passed: an event with a radar speed after {result.seconds:.0f} s. Detection "
+              "is off.")
+        return 0
+    record(name, LIVE_PASS, "fail", result.why)
+    print(f"{name}: the live pass failed: {result.why}. Detection is off.")
+    return 1
+
+
+SEAL_CONFIRM = "Sealing removes everything on {name} and can't be undone. Type the unit's name to go on: "
+SEAL_QUESTION = ("The card for {name} is open. Print it now, on a printer you control, and close its window.\n"
+                 "The unit waits 15 minutes. Did it print, and can you read every line? Type yes to finish the unit: ")
+SEAL_PROMPT = "seal: Is the card on paper? Type printed and press Enter: "  # the seal's own, answered by this command
+SEAL_ASK = "seal: The card is the line on standard output."  # the seal's words for a script, not for the person
+SEAL_LAST_WORDS = "seal: After printed,"  # the seal's last line before it waits; this command's question comes after
+LAST_WORDS_WAIT = 5
+SEAL_ENDED = {
+    1: "The unit refused, and nothing on it changed.",
+    4: "The seal failed after it began removing. The bench login still works: read the lines above, and run factory"
+       " seal again.",
+    255: "The connection dropped. The seal goes on by itself and stops at its answer: wait a few minutes, then run"
+         " factory seal again.",
+}
+NOT_SEALED = ("{name} is not sealed. Its bench login still works. Destroy the page if any of it printed: the next run "
+              "makes a new card.")
+BAD_CARD = "The unit's card isn't what this command expects. Nothing was printed."
+STOPPED, FAILED = 3, 4  # the seal's statuses for no answer in time and for a failure after it began
+DOWN_SECONDS, DOWN_EVERY, DOWN_QUIET, STOP_SECONDS = 180, 5, 20, 120  # down: DOWN_QUIET s with no answer at all
+COMMIT_NOTE = re.compile(r"\(([0-9a-f]{7})\)")
+
+
+def start_seal(argv):
+    """The seal over SSH, with three pipes."""
+    return subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                            errors="replace", bufsize=1)
+
+
+def forget_host_key(address):
+    subprocess.run(["ssh-keygen", "-R", address], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                   stderr=subprocess.DEVNULL)
+
+
+def seal_refusals(name, entry, client, args):
+    """Every reason not to start the seal, in fixed words; [] when there is none. Changes nothing."""
+    items = recorded(name)
+    sentences = []
+
+    def passed(item):
+        return items.get(item, {}).get("status") == "pass"
+
+    if not (passed(INSTALLED) and passed(CLAIMED)):
+        sentences.append(f"{name} hasn't been installed and claimed by factory install and factory claim. Run them "
+                         "first.")
+    if not args.untested and not (passed(TESTS) and passed(LIVE_PASS)):
+        sentences.append(f"{name} hasn't passed its device tests and live pass on what is installed. Run factory test,"
+                         " or add --untested.")
+    try:
+        manifest = client.manifest()
+    except DevPiError as exc:
+        sentences.append(f"{name}'s manifest couldn't be read ({exc}).")
+        manifest = None
+    installed_note = items.get(INSTALLED, {}).get("note", "")
+    if manifest is not None:
+        note = COMMIT_NOTE.search(installed_note)
+        if note and not str(manifest.get("commit") or "").startswith(note.group(1)):
+            sentences.append(f"{name} was installed again since its record. Run factory install and factory test for"
+                             " it.")
+        if not args.rehearsal and (str(manifest.get("tm_version") or "").endswith("-dev")
+                                   or manifest.get("modified") is not False
+                                   or "rehearsal" in installed_note.split(", ")):  # a clean checkout off its tag
+            sentences.append(f"{name} runs a version that isn't a release. Add --rehearsal for a unit that won't ship.")
+    status = client.setup_status() if not args.no_token else None
+    if not args.no_token and not (passed(CLAIMED) and status is not None and status.get("claimed") is False):
+        # An unclaimed unit this flow claimed is one whose seal stopped after removing the accounts, the bench
+        # account among them: no login can ask it, and the card's token_set is checked before anything prints.
+        try:
+            login = entry.get("tm_control_login") or {}
+            if not client.token_set(client.session(login.get("username"), login.get("password"))):
+                sentences.append(f"{name} has no access token. Run factory token, or add --no-token.")
+        except DevPiError as exc:
+            sentences.append(f"whether {name} has an access token couldn't be read ({exc}).")
+    for check in (lambda: factory_insert.load_template(factory_insert.template_path()), factory_insert.page_dir,
+                  factory_insert.opener):
+        try:
+            check()
+        except DevPiError as exc:
+            sentences.append(str(exc))
+    return sentences
+
+
+def show_progress(stream_in, save_to, last_words):
+    """Print each progress line of the seal as it comes, redacted, and save it. The seal's own question and its words
+    for a script are left out: this command asks the person. last_words is set once the seal has said what its last
+    step does, and when its output ends."""
+    with open(save_to, "a") as saved:
+        for line in stream_in:
+            line = devlog.redact(line.replace(SEAL_PROMPT, ""))
+            if not line.strip() or line.startswith(SEAL_ASK):
+                continue
+            saved.write(line)
+            saved.flush()
+            try:
+                sys.stdout.write(line)
+                sys.stdout.flush()
+            except (OSError, ValueError):
+                pass
+            if line.startswith(SEAL_LAST_WORDS):
+                last_words.set()  # once it is shown
+    last_words.set()
+
+
+def answer(process, word):
+    """Write the answer and close the seal's input; False when the seal has already gone."""
+    try:
+        process.stdin.write(f"{word}\n")
+        process.stdin.flush()
+        process.stdin.close()
+        return True
+    except (BrokenPipeError, OSError, ValueError):
+        return False
+
+
+def stop_waiting(process):
+    """End the seal's wait without an answer (the end of its input), then let it end."""
+    try:
+        process.stdin.close()
+    except (OSError, ValueError):
+        pass
+    end(process)
+
+
+def end(process):
+    try:
+        process.wait(timeout=STOP_SECONDS)
+    except subprocess.TimeoutExpired:
+        process.kill()
+
+
+def wait_until_down(name, client, process, progress):
+    """After printed: None once the unit hasn't answered for DOWN_QUIET seconds in a row, else the command's status,
+    with the record and the words already given."""
+    deadline, quiet_since = client.clock() + DOWN_SECONDS, None
+    while True:
+        status = process.poll()  # 0 or 255 are a seal that got as far as dropping the session: wait for the quiet
+        if status == STOPPED:
+            record(name, SEALED, "fail", "the unit stopped waiting")
+            print("The unit stopped waiting. " + NOT_SEALED.format(name=name))
+            return 1
+        if status == FAILED:
+            progress.join(timeout=5)  # its own Failed line first
+            record(name, SEALED, "fail", "the last step failed")
+            print(f"{name}'s last step failed and it stays up, not sealed: read the seal's lines above. Don't ship it, "
+                  "and destroy the card that printed.")
+            return 1
+        answered = client.answering()
+        now = client.clock()
+        if answered:
+            quiet_since = None  # one lost answer isn't a unit powered down: the quiet starts over
+        else:
+            quiet_since = now if quiet_since is None else quiet_since
+            if now - quiet_since >= DOWN_QUIET:
+                return None
+        if quiet_since is None and now >= deadline:
+            record(name, SEALED, "fail", "the unit is still up")
+            print(f"{name} didn't power down, so its last step failed. The card that printed is its card. Log in to "
+                  "Cockpit with the card's system account and read the journal for tm-seal.")
+            return 1
+        client.sleep(DOWN_EVERY)
+
+
+def cmd_factory_seal(args):
+    """Start the unit's own seal, print its card from memory-backed storage, and give the unit its answer."""
+    if not terminal():
+        raise DevPiError("factory seal asks a person to type the unit's name and to say the card printed, so it needs"
+                         " a terminal.")
+    factory_insert.remove_pages()
+    name, path = args.unit, factory.inventory_path()
+    entry = factory_units([name])[name]
+    client = factory_unit.Unit(name, entry)
+    sentences = seal_refusals(name, entry, client, args)
+    if sentences:
+        return refuse(sentences)
+    if ask(SEAL_CONFIRM.format(name=name)).strip() != name:
+        print(f"Not sealed: that isn't {name}'s name. Nothing changed.")
+        return 2
+    run = unit_record(name)
+    process = start_seal([*client.ssh_argv(), f"sudo tm-control seal --name {shlex.quote(name)} --bench-login "
+                                              f"{shlex.quote(str(entry['ansible_user']))}"])
+    last_words = threading.Event()
+    progress = threading.Thread(target=show_progress, args=(process.stderr, run.dir / "seal.log", last_words),
+                                daemon=True)
+    progress.start()
+    line = process.stdout.readline()
+    if not line:
+        status = process.wait()
+        progress.join(timeout=5)
+        words = SEAL_ENDED.get(status, f"The seal ended with status {status}.")
+        record(name, SEALED, "fail", words)
+        print(words)
+        return 1
+    held = {}
+    try:
+        try:
+            held["card"] = factory_insert.read_card(line)
+            if held["card"]["hostname"] != name or (not args.no_token and held["card"]["token_set"] is not True):
+                raise DevPiError(BAD_CARD)
+        except DevPiError:
+            answer(process, "no")
+            end(process)
+            record(name, SEALED, "fail", "the card wasn't the unit's")
+            print(BAD_CARD)
+            print(NOT_SEALED.format(name=name))
+            return 1
+        finally:
+            del line
+        try:
+            held["page"] = factory_insert.render(factory_insert.load_template(factory_insert.template_path()),
+                                                 factory_insert.fields(held["card"], args.rehearsal))
+            factory_insert.open_page(factory_insert.write_page(held.pop("page"), name))
+            last_words.wait(LAST_WORDS_WAIT)
+            reply = ask(SEAL_QUESTION.format(name=name)).strip()
+        except (DevPiError, KeyboardInterrupt) as exc:
+            factory_insert.remove_pages()
+            if process.poll() is None:
+                if isinstance(exc, KeyboardInterrupt):
+                    stop_waiting(process)
+                else:
+                    answer(process, "no")
+                    end(process)
+            record(name, SEALED, "fail", "interrupted at the answer" if isinstance(exc, KeyboardInterrupt)
+                   else "the page couldn't be shown")
+            if isinstance(exc, DevPiError):
+                print(str(exc))
+            print(NOT_SEALED.format(name=name))
+            return 1
+        factory_insert.remove_pages()
+        if process.poll() is not None:
+            record(name, SEALED, "fail", "the unit stopped waiting")
+            print("The unit stopped waiting. " + NOT_SEALED.format(name=name))
+            return 1
+        if reply != "yes":
+            answer(process, "no")
+            end(process)
+            record(name, SEALED, "fail", "stopped at the answer")
+            print(NOT_SEALED.format(name=name))
+            return 1
+        if not answer(process, "printed"):
+            record(name, SEALED, "fail", "the unit stopped waiting")
+            print("The unit stopped waiting. " + NOT_SEALED.format(name=name))
+            return 1
+        token_on_card = held["card"]["token_set"] is True
+    finally:
+        factory_insert.remove_pages()
+        held.clear()
+    try:
+        ended = wait_until_down(name, client, process, progress)
+    except KeyboardInterrupt:  # after the answer: the unit seals by itself, so say what is known
+        record(name, SEALED, "fail", "interrupted while powering down")
+        print(f"Stopped waiting for {name} to power down. It was told to finish: if its power light turns red, it is "
+              "sealed and the card that printed is its card. Its record stays open, and it stays in the factory "
+              "inventory.")
+        return 1
+    if ended is not None:
+        return ended
+    if process.poll() is None:
+        process.kill()  # the connection ends with the unit; don't wait for SSH to notice
+    progress.join(timeout=5)
+    record(name, SEALED, "pass", devlog.stamp(devlog.utc_now()))
+    record(name, TOKEN_SET, "pass" if token_on_card else "skip", "as on the card")
+    close_record(name, "pass (sealed)", True)
+    with factory.locked(path):
+        inventory = factory.load(path)
+        factory.remove_unit(inventory, name)  # its code stays issued
+        factory.save(path, inventory)
+    forget_host_key(client.address)
+    print(f"{name} has stopped answering and is powering down. When its power light turns red, unplug it and put the "
+          "card in its box.")
+    return 0
+
+
+def cmd_factory_status(args):
+    """With no unit, one line per unit in the factory inventory; with one, its record's checklist."""
+    path = factory.inventory_path()
+    inventory = factory.load(path)
+    listed = factory.units(inventory)
+    if args.unit:
+        factory.unit(inventory, args.unit)
+        run = unit_record(args.unit, create=False)
+        if run is None:
+            print(f"{args.unit} has no record yet: its first factory command starts one.")
+            return 0
+        write_checklist(run)
+        print((run.dir / "checklist.md").read_text(), end="")
+        return 0
+    if not listed:
+        print(f"No units in {path}")
+        return 0
+    for name, entry in listed.items():
+        expect = entry.get("tm_expect") or {}
+        items = "".join(f"  {item}={row['status']}" for item, row in recorded(name).items())
+        print(f"{name}  {entry.get('ansible_host', name)}  ai={expect.get('ai_coprocessor', '?')}"
+              f"  air_quality={'yes' if expect.get('environmental') else 'no'}{items}")
+    return 0
+
+
 # --- commands --------------------------------------------------------------------------------
 
 def cmd_hosts(args):
@@ -488,7 +1204,8 @@ def deploy_remote(name, hostvars, src, tmsetup_args, log_file):
         argv += ["-a", f"e ansible_port={port}"]
     if codedir := hostvars.get("tmsetup_codedir"):
         argv += ["-d", codedir]
-    return stream(argv + ALLOW_OTHER_VERSION + tmsetup_args, log_file)
+    with devlog.remote_install_lock():  # tmsetup.sh -H writes one inventory file for every remote run
+        return stream(argv + ALLOW_OTHER_VERSION + tmsetup_args, log_file)
 
 
 def source_args(src):
@@ -593,6 +1310,11 @@ def cmd_log(args):
     return 0
 
 
+FACTORY_ACTIONS = {"card": cmd_factory_card, "install": cmd_factory_install, "claim": cmd_factory_claim,
+                   "token": cmd_factory_token, "test": cmd_factory_test, "seal": cmd_factory_seal,
+                   "status": cmd_factory_status}
+
+
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     extra = []
@@ -610,7 +1332,8 @@ def main(argv=None):
                           help=f"SSH key: a name in ~/.ssh, or a path; its .pub file is used "
                                f"(default: the host's key, else {DEFAULT_KEY})")
     pi_login.add_argument("--shell", action="store_true", help="print shell commands for a Pi that's already running")
-    factory_group = commands.add_parser("factory", help="prepare units for other people (card)")
+    factory_group = commands.add_parser(
+        "factory", help="prepare units for other people (card, install, claim, token, test, seal, status)")
     factory_actions = factory_group.add_subparsers(dest="action", required=True)
     factory_card = factory_actions.add_parser(
         "card", help="name a freshly written card, give it the bench login and key-only SSH, and list the unit in "
@@ -624,6 +1347,40 @@ def main(argv=None):
                               help=f"SSH key: a name in ~/.ssh, or a path; its .pub file is used "
                                    f"(default: {DEFAULT_KEY})")
     factory_card.add_argument("--address", help="how the bench reaches the unit (default: <name>.local)")
+    factory_install = factory_actions.add_parser(
+        "install", help="install a release on one or more units over the bench login, in one run")
+    factory_install.add_argument("units", metavar="UNIT[,UNIT...]", help="units from the factory inventory")
+    factory_install.add_argument("--src", metavar="DIR", help="the checkout to install from (default: this one)")
+    factory_install.add_argument("--rehearsal", action="store_true",
+                                 help="install from a checkout with changes or that isn't a release, for a unit that "
+                                      "won't ship")
+    factory_install.add_argument("--force-configs", action="store_true",
+                                 help="rewrite the unit's settings files as installed (the installer's -f), so a "
+                                      "detection model chosen on the Detection page is kept by the seal")
+    factory_claim = factory_actions.add_parser(
+        "claim", help="claim an installed unit with a bench account; its password goes in the factory inventory")
+    factory_claim.add_argument("unit")
+    factory_token = factory_actions.add_parser(
+        "token", help="enter the unit's access token through its control app (asked for, never an argument); "
+                      "sharing stays off")
+    factory_token.add_argument("unit")
+    factory_test = factory_actions.add_parser(
+        "test", help="run the device tests, the disruptive ones included, then one live pass with detection on")
+    factory_test.add_argument("unit")
+    only = factory_test.add_mutually_exclusive_group()
+    only.add_argument("--checks-only", action="store_true", help="the device tests alone")
+    only.add_argument("--live-only", action="store_true", help="the live pass alone")
+    factory_seal = factory_actions.add_parser(
+        "seal", help="start the unit's own seal, print its card, and give the unit its answer")
+    factory_seal.add_argument("unit")
+    factory_seal.add_argument("--no-token", action="store_true", help="seal a unit that has no access token")
+    factory_seal.add_argument("--untested", action="store_true",
+                              help="seal a unit that hasn't passed its device tests and live pass")
+    factory_seal.add_argument("--rehearsal", action="store_true",
+                              help="seal a unit whose version isn't a release; its card says it is a rehearsal unit")
+    factory_status = factory_actions.add_parser(
+        "status", help="list the units in the factory inventory with what their records hold, or show one record")
+    factory_status.add_argument("unit", nargs="?", help="show this unit's record")
     commands.add_parser("hosts", help="list the dev Pis in the inventory")
     deploy = commands.add_parser("deploy",
                                  help="run a checkout's tmsetup.sh for a dev Pi; tmsetup.sh options go after --")
@@ -672,7 +1429,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     args.extra = extra
 
-    handlers = {"pi-login": cmd_pi_login, "factory": lambda a: {"card": cmd_factory_card}[a.action](a),
+    handlers = {"pi-login": cmd_pi_login, "factory": lambda a: FACTORY_ACTIONS[a.action](a),
                 "hosts": cmd_hosts, "deploy": cmd_deploy, "run": cmd_run,
                 "test": cmd_test, "log": cmd_log,
                 "check": lambda a: {"start": check_start, "item": check_item, "status": check_status,
