@@ -292,13 +292,20 @@ def test_a_local_run_takes_the_lock_after_the_sudo_check_and_before_anything_is_
     assert "_RUN_LOCK=/var/lib/traffic-monitor/update/lock" in lines
     start = lines.index("_tmsetup_local(){ # Installation on localhost only")
     body = lines[start:]
-    sudo_check = next(i for i, line in enumerate(body) if "sudo -n true" in line)
+    sudo_check = next(i for i, line in enumerate(body) if "sudo -k -n true" in line)
     take = body.index('_take_run_lock "${_RUN_LOCK}" || return 1')
     confirm = next(i for i, line in enumerate(body) if line.startswith('_confirm_cont "Are you sure'))
     wifi = body.index("_ask_wifi_country")
     ansible = next(i for i, line in enumerate(body) if line.startswith('_install_ansible_local "'))
     assert sudo_check < take < confirm < wifi < ansible
     assert sum("_take_run_lock" in line and "()" not in line for line in lines) == 1  # a remote run takes none
+
+
+def test_the_sudo_check_ignores_a_password_sudo_already_holds():
+    """Installing git a moment before leaves sudo's password cached: without -k the check passes, the installer never
+    asks for the password, and Ansible, which can't use the cached one, fails."""
+    checks = [line for line in script_code_lines() if re.search(r"sudo (-\S+ )*-n true", line)]
+    assert len(checks) == 1 and "sudo -k -n true" in checks[0]
 
 
 def test_the_usage_text_names_no_default_time_zone(tmp_path):
