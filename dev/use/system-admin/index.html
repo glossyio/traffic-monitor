@@ -1392,6 +1392,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#ssh-on-a-device-that-came-assembled" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SSH on a device that came assembled
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#return-a-device-to-as-installed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Return a device to as-installed
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#where-things-are" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2421,6 +2443,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#ssh-on-a-device-that-came-assembled" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SSH on a device that came assembled
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#return-a-device-to-as-installed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Return a device to as-installed
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#where-things-are" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2581,6 +2625,37 @@ sudo<span class="w"> </span>podman<span class="w"> </span>ps<span class="w">    
 </table>
 <h2 id="the-devices-card">The device's card<a class="headerlink" href="#the-devices-card" title="Permanent link">&para;</a></h2>
 <p><code>sudo tm-control card</code> prints the device's address, the name and password of its <a href="../wifi-hotspot/">hotspot</a>, and its setup code while it's unclaimed. It needs <code>sudo</code> because the code is in a file only root can read, and the password in a file only root and the installing user's group can. <code>sudo tm-control card --json</code> prints the same values as JSON. If you lose the administrator's password, <code>sudo tm-control reset-admin</code> starts the accounts over; see <a href="../control-app/#if-the-administrators-password-is-lost">If the administrator's password is lost</a>.</p>
+<h2 id="ssh-on-a-device-that-came-assembled">SSH on a device that came assembled<a class="headerlink" href="#ssh-on-a-device-that-came-assembled" title="Permanent link">&para;</a></h2>
+<p>A device that came assembled, with a printed card, has SSH turned off. Once it's on, a key always works; whether the system password works too depends on how the card the device was prepared with was written. To use SSH with a key:</p>
+<ol>
+<li>Open Cockpit at <code>http://&lt;device&gt;:9090</code> and log in with the system account on the card.</li>
+<li>On the <strong>Accounts</strong> page, open your account and add your public key under <strong>Authorized public SSH keys</strong>.</li>
+<li>On the <strong>Services</strong> page, start and enable <strong>ssh.service</strong>.</li>
+</ol>
+<p>A device you installed yourself has SSH as you set it when you wrote the card.</p>
+<h2 id="return-a-device-to-as-installed">Return a device to as-installed<a class="headerlink" href="#return-a-device-to-as-installed" title="Permanent link">&para;</a></h2>
+<p>If you prepare devices for other people, <code>sudo tm-control seal</code> returns a tested device to the state the installer left it in, prints its card, and powers it down:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>tm-control<span class="w"> </span>seal<span class="w"> </span>--name<span class="w"> </span>&lt;the<span class="w"> </span>device<span class="err">'</span>s<span class="w"> </span>name&gt;
+</code></pre></div>
+<div class="admonition warning">
+<p class="admonition-title">This can't be undone</p>
+<p>The seal removes every account, place, recording, picture, saved Wi-Fi network, and log on the device. Nothing it removes can be brought back. Run it only on a device you mean to hand to someone else as new.</p>
+</div>
+<p>The seal is for a device you tested yourself. A device that comes back from someone else was in their hands with full access: the seal removes their data, but it can't vouch for the software. Write a new card and install again before it goes to the next person.</p>
+<p><strong>What it removes:</strong> the control app's accounts, places, sharing choices, pictures, and history; Node-RED's database and its own files; Frigate's recordings, clips, snapshots, and database; update logs and restore points; saved Wi-Fi networks, except the hotspot, and the record of the phones that joined the hotspot; the system's logs; the installer's traces and the system account's SSH keys; and the first-boot settings the card was written with.</p>
+<p><strong>What it puts back:</strong> Frigate's and Node-RED's settings files, from the copies the installer keeps of them. A device installed before version 0.8.0 has no copies: run the installer once with <code>-f</code> first. It also makes a new setup code and, at the end, a new system password.</p>
+<p><strong>What it keeps:</strong> the hotspot's name and password, the ThingsBoard access token, the installer's choice to leave the clock battery uncharged, the detection models, the software, and an air quality sensor's entry that was turned on.</p>
+<p><strong>What it refuses</strong>, before it changes anything:</p>
+<ul>
+<li>a name that isn't the device's</li>
+<li>a device that looks used (a place with a location, sharing turned on, or events over more than seven days), unless you add <code>--used-unit</code> for a device used on purpose, such as a demonstration unit</li>
+<li>a running install or update</li>
+<li>a Frigate+ key or the Plate Recognizer add-on</li>
+<li>another login account it wasn't told about, an account other than the system account whose password works, or an account with an empty password</li>
+<li>a device joined to a Wi-Fi network, or a card written with one</li>
+<li>a device with no hotspot, or with no hotspot password stored</li>
+</ul>
+<p><strong>How it ends:</strong> it prints the device's card once, as one line of JSON, then stops at the question <code>Is the card on paper? Type printed and press Enter:</code> and waits there up to 15 minutes for you to type the word <code>printed</code>. Then it sets the system password printed on the card, removes the account given with <code>--bench-login</code> (the one you tested with) and every SSH key, turns SSH off, takes the hotspot down, and powers the device down. The device stays off, with its power light red, until you power it on again: it doesn't restart by itself. The new system password takes effect only in that last step. With any other answer, or none, it stops before the last step with no login changed, and you can run it again; it then makes a new setup code and a new system password.</p>
 <h2 id="where-things-are">Where things are<a class="headerlink" href="#where-things-are" title="Permanent link">&para;</a></h2>
 <p>The settings and data live under <code>/opt/traffic-monitor/</code>. <a href="../backup/">Back up the device</a> says which of them to copy and how to put them back.</p>
 <table>

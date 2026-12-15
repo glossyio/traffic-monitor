@@ -2585,6 +2585,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#the-seal" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The seal
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#what-the-sandbox-allows" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3093,6 +3104,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#the-seal" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The seal
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#what-the-sandbox-allows" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3411,7 +3433,7 @@
 <li><strong>What the Status page shows.</strong> <code>summary()</code> gives a <code>Summary</code> of the state (<code>WATCHING</code>, <code>WAITING</code> after a restart it hasn't seen work, or <code>SPENT</code> at the limit) and <code>restarted_ago</code>, the seconds since the last restart, kept for <code>NOTE_FOR</code> (24 hours) once the feed has been seen working, and for as long as it hasn't. It reaches the checks as <code>Context.feed</code>, which is <code>None</code> while the thread isn't running, as in fake mode and the tests. The Cameras check words a stuck camera by it, and for 24 hours after a restart its ok row says when the device restarted Frigate. <code>restart_unit</code> doesn't wait for the restart, so for <code>SETTLE</code> (60 seconds) after one a report can still see the Frigate that is stopping: while <code>WAITING</code> with <code>restarted_ago</code> below <code>SETTLE</code>, a stuck camera's row says the device just restarted Frigate and offers no button, and only after that does it say the restart didn't help. After a restart systemd didn't take, the row and its note still say that the device restarted Frigate; the error line in the control app's journal is the record.</li>
 </ul>
 <h3 id="node-reds-internal-status">Node-RED's internal status<a class="headerlink" href="#node-reds-internal-status" title="Permanent link">&para;</a></h3>
-<p>Node-RED answers <code>GET /tm-internal/status</code> on <code>127.0.0.1:1880</code> with its uptime, the errors from its last <code>config.yml</code> load, the database's schema version, the size of <code>tmdb.sqlite</code> in bytes (<code>database_bytes</code>: a whole number from 0 up, or <code>null</code> when the file can't be read), each radar's port, last reading, and <code>info</code> (null until the radar has answered after its setup, then the eight answers the <code>setup_radar</code> table keeps as columns, and <code>answered_at</code>; never <code>other_answers</code> or its serial number), and an <code>upload</code> section (see <a href="#the-sharing-module">The Sharing module</a>). A flow on the <code>init-config</code> tab serves it. It checks the <code>X-TM-Internal-Token</code> header against <code>TM_INTERNAL_TOKEN</code> in <code>node-red-tm.env</code>, which the installer fills from the <code>node_red_internal_token</code> secret on every run, and refuses every request when that variable is unset or empty. <code>adapters/nodered.py</code> reads it, and calls the Location module's endpoints on the same port with the same token (see <a href="#the-location-module">The Location module</a>). nginx answers 404 for <code>/nr/tm-internal/</code> in any letter case, because Node-RED matches paths whatever their case. The JSON fields are a contract between the flow and the checks: <code>script/tests/test_node_red_flows.py</code> and <code>tests/fixtures/nodered_status.json</code> pin them.</p>
+<p>Node-RED answers <code>GET /tm-internal/status</code> on <code>127.0.0.1:1880</code> with its uptime, the errors from its last <code>config.yml</code> load, the database's schema version, the size of <code>tmdb.sqlite</code> in bytes (<code>database_bytes</code>: a whole number from 0 up, or <code>null</code> when the file can't be read), each radar's port, last reading, and <code>info</code> (null until the radar has answered after its setup, then the eight answers the <code>setup_radar</code> table keeps as columns, and <code>answered_at</code>; never <code>other_answers</code> or its serial number), and an <code>upload</code> section (see <a href="#the-sharing-module">The Sharing module</a>). A flow on the <code>init-config</code> tab serves it. It checks the <code>X-TM-Internal-Token</code> header against <code>TM_INTERNAL_TOKEN</code> in <code>node-red-tm.env</code>, which the installer fills from the <code>node_red_internal_token</code> secret on every run, and refuses every request when that variable is unset or empty. <code>adapters/nodered.py</code> reads it, and calls the Location module's endpoints on the same port with the same token (see <a href="#the-location-module">The Location module</a>), and the seal's <code>GET /tm-internal/events/span</code> (<code>event_count</code>, and <code>first_event</code> and <code>last_event</code>, the first and last event start in Unix seconds or null; see <a href="#the-seal">The seal</a>). nginx answers 404 for <code>/nr/tm-internal/</code> in any letter case, because Node-RED matches paths whatever their case. The JSON fields are a contract between the flow and the checks: <code>script/tests/test_node_red_flows.py</code> and <code>tests/fixtures/nodered_status.json</code> pin them.</p>
 <h3 id="the-detection-module">The Detection module<a class="headerlink" href="#the-detection-module" title="Permanent link">&para;</a></h3>
 <p>The <code>detection</code> module serves the <a href="../../use/detection/">Detection page</a>. It reads Frigate's running config and <code>config.yml</code>, and the files in Frigate's <code>model_cache</code>. Its routes, under <code>/api/v1/models</code>:</p>
 <table>
@@ -4236,6 +4258,26 @@
 <p>The history is <code>update_runs</code>, in <a href="../software-update/#history">History</a>: <code>modules/update/history.py</code> writes a row when a request for the page first sees a run stopped, and for a start the job refused as busy, keeps 50, sends 20, and writes nothing for a row that hasn't changed. It starts with this version.</p>
 <p>Audit rows are <code>update.check</code>, <code>update.start</code>, and, once when a request first sees a run ended (a page load, a check, or a start), <code>update.finished</code>. None holds a log line. An audit that can't be written is logged by the kind of error and doesn't fail the request; the next request tries again.</p>
 <p><a href="../software-update/#what-check-sends-to-github">What Check sends to GitHub</a> also says where the page's check and the job's checks can disagree.</p>
+<h3 id="the-seal">The seal<a class="headerlink" href="#the-seal" title="Permanent link">&para;</a></h3>
+<p><code>sudo tm-control seal --name &lt;hostname&gt; [--bench-login NAME] [--used-unit]</code> returns a tested unit to its as-installed state for someone who prepares units for other people (<code>tm_control/seal/</code>). The user's side is <a href="../../use/system-admin/#return-a-device-to-as-installed">Return a device to as-installed</a>.</p>
+<p><strong>The list.</strong> <code>seal/stores.py</code> lists every place the software keeps data on a unit, each marked <code>remove</code> (it goes, or what is inside it goes, but a keep-list), <code>reset</code> (a step puts it back as installed, named by the entry's <code>reset</code>), or <code>keep</code> (it stays; a secret marked <code>empty</code> must be empty for the seal to run). The seal carries the list out and its check reads it. To add a place the software keeps data, add an entry: <code>tests/test_seal_stores.py</code> and <code>script/tests/test_seal_store_coverage.py</code> hold the list to the control app's settings, the folders the containers mount, the folders the installer makes and the files it writes, and the secret lists, and fail until the new place has one.</p>
+<p><strong>The order,</strong> inside the unit:</p>
+<ol>
+<li>Take the run lock <code>tmsetup.sh</code> and <code>tm-update</code> take. Held by another, it refuses.</li>
+<li>Look up the system account, build the layout, and run every refusal (<code>seal/refuse.py</code>). Any refusal is printed, and nothing changes.</li>
+<li>Stop the apps. If they don't stop, it starts them again and refuses.</li>
+<li>Remove and reset (<code>seal/wipe.py</code>): the two settings files from the installer's copies in <code>/etc/traffic-monitor/as-installed/</code> (then <code>tm-control migrate</code>), each <code>remove</code> entry, the saved Wi-Fi networks, the first-boot files, a new setup code, and the logs. The state folder must be empty before the setup code is stored, because <code>tm-control set-setup-code</code> makes the new state database there; after it, the check of what is left lets that folder hold the new database and nothing else. From here a failure starts the apps again and ends <code>FAILED</code>.</li>
+<li>Start the apps, and wait until the control app, Node-RED, Frigate, and the units an update waits for answer.</li>
+<li>Check its own work (<code>seal/check.py</code>). Any fault is printed, and no card is made.</li>
+<li>Make a new system password (<code>seal/accounts.py</code>), kept in memory only.</li>
+<li>Print the card once, as one line of JSON on standard output.</li>
+<li>Wait 15 minutes for the answer <code>printed</code> on standard input. Any other answer, or none, ends <code>STOPPED</code>, with every login and SSH as they were: nothing about who can log in changes before the answer.</li>
+<li>Set the system password (through <code>chpasswd</code> on standard input), remove the bench login and every SSH key file, check that no key file is left, turn SSH off, clear the logs again, take the hotspot down (so its dnsmasq can't write back the leases it holds in memory) and clear NetworkManager's leases again, and power down. A hotspot that won't go down is said in a progress line and doesn't stop the power-down. A failure here leaves the unit up.</li>
+</ol>
+<p><strong>The unit and its streams.</strong> Started from a session, the command checks that it is root and was given the unit's name, then starts itself again with <code>systemd-run --unit tm-seal --collect --quiet --wait --pipe ... --in-unit</code>, so it outlives the session that removing the bench login ends. The card goes to standard output and nowhere else; progress lines, fixed text that starts <code>seal:</code>, go to standard error and the journal; the answer comes on standard input. An error that isn't the seal's own is named by its class, never its text, so no value from the card reaches a line a person reads later.</p>
+<p><strong>Exit statuses:</strong> 0, the last step ran; 1, refused, nothing changed; 2, not root; 3, stopped at the answer (the bench login and SSH are as they were, and it can run again); 4, failed after the removing began.</p>
+<p><strong>Root never opens the state.</strong> The refusals need counts from <code>state.sqlite</code>, so the seal runs <code>tm-control seal-facts</code> as the state folder's owner and reads one JSON line of counts and switches, holding no name, place, or secret. It asks Node-RED how many events the unit holds with <code>GET /tm-internal/events/span</code>. Nothing in the control app opens <code>tmdb.sqlite</code>.</p>
+<p>No route, job, or polkit rule starts the seal: only a person with <code>sudo</code> on the unit does.</p>
 <h3 id="what-the-sandbox-allows">What the sandbox allows<a class="headerlink" href="#what-the-sandbox-allows" title="Permanent link">&para;</a></h3>
 <p><code>tm-control.service</code> runs with <code>ProtectSystem=strict</code>, <code>RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK</code>, and <code>SupplementaryGroups=systemd-journal video</code>. It writes its state and runtime directories and two config directories under the code directory (<code>ReadWritePaths</code>): Frigate's, <code>frigate/config</code>, for the models the Detection page manages, and Node-RED's, <code>node-red-tm/config</code>, for the <code>config.yml</code> the Location page writes. The rest of the system is read-only to it. The sandbox also shaped the probes:</p>
 <ul>

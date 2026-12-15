@@ -2621,7 +2621,7 @@ to create the administrator account. The code works once.
 <li>Choose <strong>Start setup</strong>, read the license agreement, and accept it.</li>
 <li>Enter the setup code, then a username and password for the administrator account. Usernames are 3 to 32 characters: lowercase letters, digits, dots, dashes, and underscores. Passwords are at least 10 characters.</li>
 <li>Choose <strong>Claim this device</strong>. You're logged in as the administrator.</li>
-<li>Set a new <a href="#the-system-password">system password</a>, or choose <strong>Skip for now</strong>.</li>
+<li>Set a new <a href="#the-system-password">system password</a>, or choose <strong>Skip and keep the current password</strong>.</li>
 <li>Choose <strong>Not now</strong>, or, on a device that already has a ThingsBoard access token, set up <a href="../sharing/">sharing</a>. Nothing is shared unless you turn it on, and the Sharing page is there later.</li>
 </ol>
 <figure>
@@ -2635,8 +2635,9 @@ to create the administrator account. The code works once.
 <p>An update can bring a new version of the license agreement. Until the administrator accepts it, nobody can open the apps. The administrator sees the new version after logging in. Viewers see <strong>Waiting for an administrator</strong> until it's accepted.</p>
 </details>
 <h2 id="the-system-password">The system password<a class="headerlink" href="#the-system-password" title="Permanent link">&para;</a></h2>
-<p>The system password is the password of the Raspberry Pi user account: the one you log in to Cockpit and SSH with. Setup offers to change it, with a <strong>Use the same password as my account</strong> checkbox. Skip the step to keep the password the account has. To change it later, use Cockpit's <strong>Accounts</strong> page, or run <code>passwd</code> over SSH.</p>
-<p>If someone else installed the device, you may not know the account's name. Setup's system-password step and the home page's <strong>Cockpit</strong> tile show it to the administrator.</p>
+<p>The system password is the password of the Raspberry Pi user account: the one you log in to Cockpit and SSH with. Setup offers to change it, with a <strong>Use the same password as my account</strong> checkbox. With the box ticked there is one password to remember and no spare, because the system password is how a lost administrator password is reset. Skip the step to keep the password the account has. On a device that came with a printed card, that is the system password on the card; set a new one if anyone else has seen the card.</p>
+<p>To change it later, an administrator opens <strong>System password</strong> on the <a href="../device-health/#system-password">Device page</a>. Nothing shows the current password. Cockpit's <strong>Accounts</strong> page and <code>passwd</code> in a terminal work too.</p>
+<p>If someone else installed the device, you may not know the account's name. Setup's system-password step, the Device page's <strong>System password</strong> section, and the home page's <strong>Cockpit</strong> tile show it to the administrator.</p>
 <h2 id="log-in">Log in<a class="headerlink" href="#log-in" title="Permanent link">&para;</a></h2>
 <p>Open the home page or any app. Without a session, the device shows its login page, then takes you to the page you asked for. You stay logged in for a week, and using the device keeps the session going. To log out, choose <strong>Log out</strong> in the menu. Frigate's own <strong>Logout</strong> also logs you out of the device.</p>
 <p>After five wrong passwords in a row, the device makes you wait before the next try: a few seconds at first, and twice as long after each further wrong password, up to 5 minutes. It counts wrong passwords for the account and for the address they come from, so a wait for an account applies on every phone and computer. Sessions that are already logged in keep working. The count clears 15 minutes after the last wrong password, or when the login succeeds.</p>
@@ -2739,9 +2740,10 @@ to create the administrator account. The code works once.
 <ul>
 <li><strong>A viewer's password:</strong> the administrator sets a new one on the <strong>Users</strong> page.</li>
 <li><strong>The administrator's password:</strong> see the next section.</li>
+<li><strong>The system password:</strong> the administrator sets a new one in <strong>System password</strong> on the Device page.</li>
 </ul>
 <h3 id="if-the-administrators-password-is-lost">If the administrator's password is lost<a class="headerlink" href="#if-the-administrators-password-is-lost" title="Permanent link">&para;</a></h3>
-<p>Someone who can log in to the device with the Raspberry Pi user account can start over. Open a terminal over SSH, or in Cockpit at <code>http://&lt;device&gt;:9090</code>, and run:</p>
+<p>Someone who can log in to the device with the Raspberry Pi user account can start over. On a device that came with a printed card, the card has the account's name and its system password, unless the password has been changed since. Such a device has SSH turned off, so use Cockpit's terminal. Open a terminal over SSH, or in Cockpit at <code>http://&lt;device&gt;:9090</code>, and run:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>tm-control<span class="w"> </span>reset-admin
 </code></pre></div>
 <p>It removes every account, the administrator and all viewers, and prints a new setup code. Then <a href="#claim-the-device">claim the device</a> again with that code. Your data and settings stay as they are.</p>
