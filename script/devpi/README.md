@@ -252,9 +252,9 @@ Pi back yourself:
   migration. The test also sets the database's schema version to 0, and the migration can't bring it back, because
   `0002_deployment_survey.sql` fails when it runs a second time. With `node-red-tm.service` still stopped
   (`sudo systemctl stop node-red-tm.service`), set `user_version` back to the number of the newest file in
-  `container/node-red-tm/schema/migrations/` (2 at the moment) as the code owner, which is `tmadmin` unless you changed
+  `container/node-red-tm/schema/migrations/` (the number its name starts with) as the code owner, which is `tmadmin` unless you changed
   it:
-  `sudo runuser -u <owner> -- python3 -c "import sqlite3; con = sqlite3.connect('/opt/traffic-monitor/node-red-tm/db/tmdb.sqlite', isolation_level=None); con.execute('PRAGMA user_version = 2'); con.close()"`.
+  `sudo runuser -u <owner> -- python3 -c "import sqlite3; con = sqlite3.connect('/opt/traffic-monitor/node-red-tm/db/tmdb.sqlite', isolation_level=None); con.execute('PRAGMA user_version = <number>'); con.close()"`.
   Then run `sudo systemctl restart node-red-tm.service`.
 
 The tests keep secrets, such as session cookies and setup codes, out of their normal output. Don't add `-vv` or `--log-level=DEBUG` to a run whose output you'll share: the more detail pytest prints, the likelier it is to show one.

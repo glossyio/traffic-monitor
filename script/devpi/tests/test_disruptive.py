@@ -23,8 +23,8 @@ from zoneinfo import ZoneInfo
 import pytest
 from devpi_checks import (API, RESTARTING_UNITS, Redacted, broker_login, db_query, detector_name,
                           entered_secret_states, find_hevc_decoder, frigate_host_devices, pi_now, podman_events,
-                          publish_on_pi, request_from_this_machine, require_pii_free, role_vars, session,
-                          status_checks, tm_login_or_none)
+                          publish_on_pi, read_root_file, request_from_this_machine, require_pii_free, role_vars,
+                          session, skip_migration_dropin, start_argvs, status_checks, tm_login_or_none)
 
 pytestmark = pytest.mark.disruptive
 
@@ -1143,7 +1143,7 @@ def test_a_camera_turned_off_gets_no_restart(host, address, expect, tm_login):
 # Skipping the heading conversion for that one start is harmless: the flows read an old bearing as its point's centre,
 # and the next start converts it.
 SKIP_MIGRATION = "/run/systemd/system/node-red-tm.service.d/tmdev-skip-migration.conf"
-SKIP_MIGRATION_CONF = "[Service]\nExecStartPre=\n"
+RADAR_DEVICES = "/run/traffic-monitor/node-red-devices.env"  # the radar ports, written again at each start
 NODE_RED_DB = "node-red-tm/db/tmdb.sqlite"
 SET_USER_VERSION = ("import sqlite3, sys; con = sqlite3.connect(sys.argv[1], isolation_level=None); "
                     "con.execute('PRAGMA user_version = %d' % int(sys.argv[2])); con.close()")
@@ -1171,18 +1171,25 @@ def wait_for_check(address, cookie, check_id, wanted, timeout):
 def test_schema_behind_shows_an_error(host, address, expect, codedir, codeowner, tm_login):
     """While Node-RED runs on a database whose schema is behind this install's migrations, the status page's schema
     check is an error that points to the migration's journal lines. Sets tmdb.sqlite's user_version to 0 with Node-RED
-    stopped, starts it once without the migration, and puts both back afterwards."""
+    stopped, starts it once without the schema runner (every other start step still runs, the radar ports' among
+    them), and puts both back afterwards: the version, the start lines, and the radar ports are as they were."""
     if not expect["pii_free"]:
         pytest.skip("writes the schema version of the Pi's tmdb.sqlite; set tm_expect.pii_free: true "
                     "(bench units only)")
     cookie = session(address, *tm_login)
     before = status_checks(address, cookie).get("apps.nodered.schema")
     assert before and before[0] == "ok", f"apps.nodered.schema before the test: {before}"
-    pre = host.check_output("systemctl show -p ExecStartPre --value node-red-tm.service")
-    entries = pre.split("path=")[1:]  # one per ExecStartPre, in order
-    expected = len(entries) == 2 and "tmdb_migrate.py" in entries[0] and "--node-red-headings" in entries[1]
-    assert expected, ("node-red-tm.service's ExecStartPre isn't tmdb_migrate.py then tm-control migrate "
-                      f"--node-red-headings; the drop-in would skip something else: {pre}")
+    start_lines = host.check_output("systemctl show -p ExecStartPre --value node-red-tm.service")
+    fragment = host.check_output("systemctl show -p FragmentPath --value node-red-tm.service")
+    drop_ins = host.check_output("systemctl show -p DropInPaths --value node-red-tm.service")
+    for path in drop_ins.split():
+        assert "ExecStartPre" not in read_root_file(host, path), (
+            f"{path} changes node-red-tm.service's start lines, which the test's drop-in would undo")
+    try:
+        dropin = skip_migration_dropin(read_root_file(host, fragment))
+    except ValueError as error:
+        pytest.fail(f"node-red-tm.service ({fragment}): {error}", pytrace=False)
+    radar_devices = host.run(f"cat {RADAR_DEVICES}").stdout
     original = None
     try:
         with host.sudo():
@@ -1191,7 +1198,7 @@ def test_schema_behind_shows_an_error(host, address, expect, codedir, codeowner,
         set_user_version(host, codeowner, codedir, 0)
         with host.sudo():
             host.check_output(f"mkdir -p {SKIP_MIGRATION.rsplit('/', 1)[0]} "
-                              f"&& printf %s {shlex.quote(SKIP_MIGRATION_CONF)} > {SKIP_MIGRATION} "
+                              f"&& printf %s {shlex.quote(dropin)} > {SKIP_MIGRATION} "
                               "&& systemctl daemon-reload && systemctl start node-red-tm.service")
         behind = wait_for_check(address, cookie, "apps.nodered.schema", "error", SCHEMA_TIMEOUT_SECONDS)
     finally:
@@ -1214,6 +1221,10 @@ def test_schema_behind_shows_an_error(host, address, expect, codedir, codeowner,
         f"apps.nodered.schema with user_version 0: {behind}")
     after = wait_for_check(address, cookie, "apps.nodered.schema", "ok", SCHEMA_TIMEOUT_SECONDS)
     assert after[0] == "ok", f"apps.nodered.schema after user_version was put back: {after}"
+    assert db_query(host, codedir, "PRAGMA user_version")[0][0] == original
+    now = host.check_output("systemctl show -p ExecStartPre --value node-red-tm.service")
+    assert start_argvs(now) == start_argvs(start_lines), "node-red-tm.service's start lines changed"
+    assert host.run(f"cat {RADAR_DEVICES}").stdout == radar_devices, "Node-RED's radar ports changed"
 
 
 def boot_id(host):

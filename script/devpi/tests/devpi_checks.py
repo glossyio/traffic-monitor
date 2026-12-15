@@ -153,6 +153,29 @@ def read_root_file(host, path):
         return host.file(path).content_string
 
 
+SCHEMA_RUNNER = "tmdb_migrate.py"
+
+
+def skip_migration_dropin(unit_text):
+    """A drop-in for Node-RED's unit that clears its ExecStartPre list and writes back every line of it but the schema
+    runner's, in order and as the unit file holds them, so the other start steps (the hand-over folder, the config.yml
+    steps, the device id, the radar ports) still run. ValueError when it can't be sure of the lines."""
+    lines = [line for line in unit_text.splitlines() if line.startswith("ExecStartPre=")]
+    if any(line.endswith("\\") for line in lines):
+        raise ValueError("an ExecStartPre line goes on to the next line, which the drop-in doesn't copy")
+    runners = [line for line in lines if SCHEMA_RUNNER in line]
+    if len(runners) != 1:
+        raise ValueError(f"no ExecStartPre line runs {SCHEMA_RUNNER}" if not runners
+                         else f"{len(runners)} ExecStartPre lines run {SCHEMA_RUNNER}")
+    return "".join(f"{line}\n" for line in ["[Service]", "ExecStartPre=", *(line for line in lines if line not in runners)])
+
+
+def start_argvs(show):
+    """Each ExecStartPre's command line, in order, from `systemctl show -p ExecStartPre --value`, without the times
+    and statuses of its last run."""
+    return re.findall(r"argv\[\]=(.*?) ; ignore_errors=", show)
+
+
 def pi_json(host, url):
     """GET a URL on the Pi itself, so it works whatever ports the pod publishes, and parse the JSON."""
     return json.loads(host.check_output(f"curl -fsS --max-time 10 {shlex.quote(url)}"))
