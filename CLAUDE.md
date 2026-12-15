@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Traffic Monitor turns a Raspberry Pi 5 with a camera, OmniPreSense Doppler radar(s), and an optional AI accelerator (Coral TPU / Hailo-8L) into a roadway counter and speed monitor. Nothing is compiled off-device. The repo is:
 
-- `script/`: `tmsetup.sh` plus one Ansible role (`script/ansible/roles/tmsetup`) that provisions the Pi. It installs apt packages, drivers, and host services, and a Podman pod whose images are built on the device. `tm-update` (`script/tm-update`, package `script/tm_update/`) installs the tree it lives in, as root with no terminal, from a hand-over file (`run`, `resume`); `update.json` beside it says which contracts a tree accepts, its version, and its newest tmdb and `state.sqlite` migration numbers (`script/tests/test_update_json.py`). Both are in the "Software update" bullet below.
+- `script/`: `install.sh` (the README's one-line install: checks for a 64-bit Raspberry Pi, clones `main` to `~/traffic-monitor`, and runs `tmsetup.sh` on the terminal; its address is in the README, the install page, and itself, held together by `script/tests/test_install_script.py`), `tmsetup.sh` plus one Ansible role (`script/ansible/roles/tmsetup`) that provisions the Pi. It installs apt packages, drivers, and host services, and a Podman pod whose images are built on the device. `tm-update` (`script/tm-update`, package `script/tm_update/`) installs the tree it lives in, as root with no terminal, from a hand-over file (`run`, `resume`); `update.json` beside it says which contracts a tree accepts, its version, and its newest tmdb and `state.sqlite` migration numbers (`script/tests/test_update_json.py`). Both are in the "Software update" bullet below.
 - `container/`: Jinja templates per container (Containerfile, Podman Quadlet units, env/config files). `docker/` is a symlink to it.
 - `container/node-red-tm/data/flows.json`: nearly all application logic (Node-RED flows).
 - `utils/`: helper scripts and configs that get copied to `{{ tmsetup_codedir }}/utils` on the device, and the NetworkManager drop-ins the `wifi` tag installs from there (`82-nm-connectivity-check.conf`, `88-z-wifi-powersave-off.conf`). The Wi-Fi itself is not here: the hotspot is `tm-control/jobs/tm-hotspot-setup` and `tm-network-retry`, with the role's `templates/network/`.
@@ -31,7 +31,7 @@ python -m pytest container/node-red-tm/schema/tests script/tests tm-control/back
 (cd script/ansible && ansible-playbook -i localhost setup.yml --list-tags)
 python -c 'import sys,jinja2; e=jinja2.Environment(); [e.parse(open(f).read(), filename=f) for f in sys.argv[1:]]' $(git ls-files '*.j2')
 python3 -m json.tool container/node-red-tm/data/flows.json >/dev/null
-bash -n script/tmsetup.sh
+bash -n script/tmsetup.sh && bash -n script/install.sh
 python3 -EP script/tm-update --help   # starts as the device runs it (standard library only)
 TM_TESTS_ONLINE=1 python -m pytest script/tests/test_pins_resolve.py  # also asks the registries, GitHub and the Coral release (skipped without it)
 
