@@ -170,7 +170,7 @@ def test_a_refused_claim_says_the_status_and_no_value():
     runs = Runs({"sudo tm-control card --json": (0, json.dumps({"claimed": False, "setup_code": "CODE-MARKER"}))})
     requests = Requests({("GET", "/api/v1/setup/status"): Answer(200, {"claimed": False, "eula": {"version": "3"}}),
                          ("POST", "/api/v1/setup/claim"): Answer(403, {"error": {"message": "CODE-MARKER"}})})
-    with pytest.raises(DevPiError, match="the claim answered 403") as error:
+    with pytest.raises(factory_unit.ClaimRefused, match="the claim answered 403") as error:
         unit(runs, requests).claim("bench", "PASSWORD-MARKER")
     assert "MARKER" not in str(error.value)
 
@@ -184,9 +184,40 @@ def test_a_claim_with_no_answer_is_its_own_error_and_a_refusal_isnt():
     assert "MARKER" not in str(error.value)
     requests = Requests({("GET", "/api/v1/setup/status"): Answer(200, {"claimed": False, "eula": {"version": "3"}}),
                          ("POST", "/api/v1/setup/claim"): Answer(403, {})})
-    with pytest.raises(DevPiError) as error:
+    with pytest.raises(factory_unit.ClaimRefused) as error:
         unit(runs, requests).claim("bench", "PASSWORD-MARKER")
     assert not isinstance(error.value, factory_unit.ClaimUnanswered)
+
+
+def test_a_claim_answered_with_an_error_may_have_been_taken():
+    runs = Runs({"sudo tm-control card --json": (0, json.dumps({"claimed": False, "setup_code": "CODE-MARKER"}))})
+    requests = Requests({("GET", "/api/v1/setup/status"): Answer(200, {"claimed": False, "eula": {"version": "3"}}),
+                         ("POST", "/api/v1/setup/claim"): Answer(502, {"error": {"message": "CODE-MARKER"}})})
+    with pytest.raises(factory_unit.ClaimErrored, match="the claim answered 502") as error:
+        unit(runs, requests).claim("bench", "PASSWORD-MARKER")
+    assert error.value.status == 502 and "MARKER" not in str(error.value)
+    assert not isinstance(error.value, (factory_unit.ClaimRefused, factory_unit.ClaimNotSent))
+
+
+def test_a_claim_answered_with_another_status_is_neither_a_refusal_nor_unsent():
+    runs = Runs({"sudo tm-control card --json": (0, json.dumps({"claimed": False, "setup_code": "CODE-MARKER"}))})
+    requests = Requests({("GET", "/api/v1/setup/status"): Answer(200, {"claimed": False, "eula": {"version": "3"}}),
+                         ("POST", "/api/v1/setup/claim"): Answer(302, {})})
+    with pytest.raises(DevPiError, match="the claim answered 302") as error:
+        unit(runs, requests).claim("bench", "PASSWORD-MARKER")
+    assert not isinstance(error.value, (factory_unit.ClaimRefused, factory_unit.ClaimNotSent))
+
+
+@pytest.mark.parametrize("why", ["no status", "no setup code"])
+def test_a_claim_that_fails_before_it_is_sent_says_so_and_sends_nothing(why):
+    card = {"claimed": False, "setup_code": "CODE-MARKER"} if why == "no status" else {"claimed": True}
+    runs = Runs({"sudo tm-control card --json": (0, json.dumps(card))})
+    status = Answer(502, {}) if why == "no status" else Answer(200, {"claimed": False, "eula": {"version": "3"}})
+    requests = Requests({("GET", "/api/v1/setup/status"): status})
+    with pytest.raises(factory_unit.ClaimNotSent) as error:
+        unit(runs, requests).claim("bench", "PASSWORD-MARKER")
+    assert "MARKER" not in str(error.value)
+    assert [sent for sent in requests.sent if sent["method"] == "POST"] == []
 
 
 def test_a_session_is_the_cookie_the_login_sets():

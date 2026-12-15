@@ -68,8 +68,25 @@ def _message(answer):
     return message if isinstance(message, str) else None
 
 
+class ClaimNotSent(DevPiError):
+    """The claim failed before it was sent, so the unit didn't take it."""
+
+
+class ClaimRefused(DevPiError):
+    """The unit refused the claim (a 4xx answer), so it didn't take it."""
+
+
 class ClaimUnanswered(DevPiError):
     """The claim was sent and no answer came back, so whether the unit took it isn't known."""
+
+
+class ClaimErrored(DevPiError):
+    """The claim was answered with an error (a 5xx, which the unit's nginx can send while the control app still
+    completes it), so whether the unit took it isn't known."""
+
+    def __init__(self, status):
+        super().__init__(f"the claim answered {status}")
+        self.status = status
 
 
 class Unit:
@@ -191,15 +208,26 @@ class Unit:
             self.sleep(WAIT_EVERY)
 
     def claim(self, username, password):
-        status = self.setup_status()
-        if status is None:
-            raise DevPiError(f"{self.name} doesn't answer")
-        body = {"setup_code": self.setup_code(), "username": username, "password": password,
+        """Claim the unit. The exception says whether it may have taken the claim: ClaimNotSent and ClaimRefused say
+        it didn't; anything else, or nothing, says it may have."""
+        try:
+            status = self.setup_status()
+            if status is None:
+                raise DevPiError(f"{self.name} doesn't answer")
+            code = self.setup_code()
+        except DevPiError as exc:
+            raise ClaimNotSent(str(exc)) from None
+        body = {"setup_code": code, "username": username, "password": password,
                 "eula_version": (status.get("eula") or {}).get("version")}
+        del code
         answer = self._ask("/setup/claim", "POST", body=body)
         del body
         if not isinstance(answer.status, int):
             raise ClaimUnanswered(f"the claim got {answer.status}")
+        if 400 <= answer.status < 500:
+            raise ClaimRefused(f"the claim answered {answer.status}")
+        if answer.status >= 500:
+            raise ClaimErrored(answer.status)
         if answer.status != 201:
             raise DevPiError(f"the claim answered {answer.status}")
 

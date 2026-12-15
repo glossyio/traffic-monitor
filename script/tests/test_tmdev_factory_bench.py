@@ -420,13 +420,19 @@ class BenchUnit:
         BenchUnit.seen_inventory = factory.load(factory.inventory_path())
         BenchUnit.log.append(("claim", username, password))
         if BenchUnit.claim_fails is True:
-            raise DevPiError("the claim answered 403")
+            raise tmdev.factory_unit.ClaimRefused("the claim answered 403")
+        if BenchUnit.claim_fails == "not sent":
+            raise tmdev.factory_unit.ClaimNotSent("tm-4f2a doesn't answer")
         if BenchUnit.claim_fails == "before the claim":
             raise KeyboardInterrupt
         BenchUnit.claimed = True
         BenchUnit.sessions[username] = password
         if BenchUnit.claim_fails == "unanswered":  # the claim went through; its answer didn't come back
             raise tmdev.factory_unit.ClaimUnanswered("the claim got no answer")
+        if BenchUnit.claim_fails == "errored":  # the claim went through; nginx answered 502
+            raise tmdev.factory_unit.ClaimErrored(502)
+        if BenchUnit.claim_fails == "unexpected":  # the claim went through; something else broke
+            raise RuntimeError("an answer that couldn't be read")
         if BenchUnit.claim_fails == "interrupted":
             raise KeyboardInterrupt
 
@@ -473,6 +479,37 @@ def test_a_failed_claim_leaves_no_login(bench, capsys):
     bench.claim_fails = True
     assert tmdev.main(["factory", "claim", "tm-4f2a"]) == 2
     assert login_of() is None and "the claim answered 403" in capsys.readouterr().err
+    assert tmdev.CLAIMED not in tmdev.recorded("tm-4f2a")
+
+
+def test_a_claim_that_was_never_sent_leaves_no_login(bench, capsys):
+    bench.claim_fails = "not sent"
+    assert tmdev.main(["factory", "claim", "tm-4f2a"]) == 2
+    assert login_of() is None and "tm-4f2a doesn't answer" in capsys.readouterr().err
+    assert tmdev.CLAIMED not in tmdev.recorded("tm-4f2a")
+
+
+def test_a_claim_answered_with_an_error_keeps_its_login_and_the_next_run_finds_it(bench, capsys):
+    bench.claim_fails = "errored"
+    assert tmdev.main(["factory", "claim", "tm-4f2a"]) == 2
+    [(_, _, password)] = bench.log
+    assert login_of() == {"username": "bench", "password": password}
+    err = capsys.readouterr().err
+    assert ("tm-4f2a answered the claim with an error (502), so its bench password stays in the factory inventory. "
+            "Run factory claim again: it finds out whether the claim went through.") in err
+    assert password not in err and "CODE-MARKER" not in err
+    assert tmdev.CLAIMED not in tmdev.recorded("tm-4f2a")
+    bench.claim_fails, bench.log = False, []
+    assert tmdev.main(["factory", "claim", "tm-4f2a"]) == 0
+    assert bench.log == [] and "tm-4f2a: already claimed with the bench account." in capsys.readouterr().out
+
+
+def test_a_claim_that_breaks_after_it_was_sent_keeps_its_login(bench):
+    bench.claim_fails = "unexpected"
+    with pytest.raises(RuntimeError):
+        tmdev.main(["factory", "claim", "tm-4f2a"])
+    [(_, _, password)] = bench.log
+    assert login_of() == {"username": "bench", "password": password}
     assert tmdev.CLAIMED not in tmdev.recorded("tm-4f2a")
 
 
