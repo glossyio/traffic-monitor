@@ -60,6 +60,15 @@ def test_a_new_cause_beside_tar_still_fails():
     assert "node-red" in problems[0]
 
 
+def test_an_advisory_shared_with_tar_still_fails_for_the_other_package():
+    """One GitHub advisory can cover several packages, and npm gives each the same URL."""
+    shared = advisory("tar")
+    other = dict(shared, name="zlib-thing", severity="critical")
+    problems = audit.judge(report(tar=[shared], **{"zlib-thing": [other]}), LAST_DAY)
+    assert len(problems) == 1
+    assert "zlib-thing" in problems[0]
+
+
 def test_moderate_findings_pass():
     assert audit.judge(report(cookie=[advisory("cookie", "moderate")]), LAST_DAY) == []
 

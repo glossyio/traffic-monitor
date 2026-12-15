@@ -31,12 +31,13 @@ ACCEPTED: dict[str, Accepted] = {
 
 
 def advisories(report):
-    """Each high or critical advisory in the report once, by its URL."""
+    """Each high or critical advisory in the report once, by its package and URL: one GitHub advisory can cover
+    several packages, and npm gives each the same URL."""
     found = {}
     for entry in report["vulnerabilities"].values():
         for via in entry.get("via", []):
             if isinstance(via, dict) and via.get("severity") in FAILING:
-                found.setdefault(via.get("url") or repr(via), via)
+                found.setdefault((via.get("name"), via.get("url") or repr(via)), via)
     return list(found.values())
 
 
