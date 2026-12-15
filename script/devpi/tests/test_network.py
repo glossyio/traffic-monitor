@@ -10,7 +10,7 @@ import re
 import shlex
 
 import pytest
-from devpi_checks import API, role_vars
+from devpi_checks import API, role_vars, wait_for_path
 
 VARS = role_vars()
 PROFILE = VARS["tmsetup_hotspot_profile"]
@@ -19,6 +19,9 @@ ADDRESS = VARS["tmsetup_hotspot_address"]
 SUBNET = VARS["tmsetup_hotspot_subnet"]
 PASSWORD_FILE = f"{VARS['tmsetup_secrets_dir']}/hotspot_password"
 RETRY_STATE = "/run/traffic-monitor/network-retry.json"
+# The timer first runs 90 s after boot (OnBootSec, give or take AccuracySec), and the disruptive tests reboot the unit
+# just before this module runs; a test holds this to the timer.
+RETRY_FIRST_RUN_SECONDS = 150
 CARD_KEYS = ["claimed", "hostname", "hotspot", "local_url", "setup_code"]
 HOTSPOT_KEYS = ["name", "password", "url"]
 PASSWORD_LENGTH = 14  # XXXX-XXXX-XXXX, which the installer makes
@@ -84,8 +87,11 @@ def test_every_name_resolves_to_the_unit_on_the_hotspot(host):
 
 def test_the_retry_timer_is_waiting(host):
     """The timer waits for its next run, the last run succeeded, and the state file it keeps in /run (the networks
-    that failed lately and the last run's outcome) is JSON that names no key."""
+    that failed lately and the last run's outcome) is JSON that names no key. Right after a boot it waits for the
+    timer's first run."""
     timer = "tm-network-retry.timer"
+    assert wait_for_path(host, RETRY_STATE, RETRY_FIRST_RUN_SECONDS), (
+        f"{RETRY_STATE} doesn't exist {RETRY_FIRST_RUN_SECONDS} s on: the retry service hasn't run since boot")
     output = host.check_output(f"systemctl show -p ActiveState -p SubState {timer}")
     state = dict(line.split("=", 1) for line in output.splitlines())
     assert (state.get("ActiveState"), state.get("SubState")) == ("active", "waiting"), (

@@ -153,6 +153,17 @@ def read_root_file(host, path):
         return host.file(path).content_string
 
 
+def wait_for_path(host, path, timeout, every=5, sleep=time.sleep, clock=time.monotonic):
+    """Whether path exists on the Pi within timeout seconds, looking every few seconds."""
+    deadline = clock() + timeout
+    while True:
+        if host.run(f"test -e {shlex.quote(path)}").rc == 0:
+            return True
+        if clock() >= deadline:
+            return False
+        sleep(every)
+
+
 SCHEMA_RUNNER = "tmdb_migrate.py"
 
 

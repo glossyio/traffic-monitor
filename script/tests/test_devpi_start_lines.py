@@ -1,9 +1,11 @@
-"""A helper of the device tests, with no unit: the drop-in that starts Node-RED once without the schema runner
-(test_schema_behind_shows_an_error)."""
+"""Two helpers of the device tests, with no unit: the drop-in that starts Node-RED once without the schema runner
+(test_schema_behind_shows_an_error), and the wait for a file a timer writes after a boot
+(test_the_retry_timer_is_waiting)."""
 
 import importlib.util
 import re
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -62,3 +64,48 @@ def test_the_start_lines_are_read_from_systemctls_answer():
             "{ path=/usr/bin/rm ; argv[]=/usr/bin/rm -f /run/y ; ignore_errors=yes ; start_time=[Mon 2026-12-14] ; "
             "stop_time=[Mon 2026-12-14] ; pid=812 ; code=exited ; status=0/0 }")
     assert devpi_checks.start_argvs(show) == ["/usr/bin/install -d /x", "/usr/bin/rm -f /run/y"]
+
+
+class FileHost:
+    """A unit whose file appears after a number of looks."""
+
+    def __init__(self, appears_after):
+        self.looks, self.appears_after = 0, appears_after
+
+    def run(self, command):
+        self.looks += 1
+        return SimpleNamespace(rc=0 if self.looks > self.appears_after else 1, stdout="", stderr="")
+
+
+class Clock:
+    def __init__(self):
+        self.now = 0.0
+
+    def __call__(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+
+def test_the_wait_ends_when_the_file_appears():
+    host, clock = FileHost(appears_after=3), Clock()
+    assert devpi_checks.wait_for_path(host, "/run/x.json", 150, every=5, sleep=clock.sleep, clock=clock)
+    assert host.looks == 4 and clock.now == 15
+
+
+def test_the_wait_gives_up_at_its_limit():
+    host, clock = FileHost(appears_after=1000), Clock()
+    assert not devpi_checks.wait_for_path(host, "/run/x.json", 150, every=5, sleep=clock.sleep, clock=clock)
+    assert clock.now == 150
+
+
+def test_the_retry_timers_first_run_is_inside_the_wait():
+    """The device test's limit covers the timer's delay after a boot, with its accuracy and a run on top."""
+    timer = (Path(__file__).resolve().parents[1] / "ansible" / "roles" / "tmsetup" / "templates" / "network"
+             / "tm-network-retry.timer.j2").read_text()
+    boot = int(re.search(r"^OnBootSec=(\d+)s$", timer, re.MULTILINE).group(1))
+    accuracy = int(re.search(r"^AccuracySec=(\d+)s$", timer, re.MULTILINE).group(1))
+    network_tests = (DEVPI_CHECKS.parent / "test_network.py").read_text()
+    limit = int(re.search(r"^RETRY_FIRST_RUN_SECONDS = (\d+)", network_tests, re.MULTILINE).group(1))
+    assert limit >= boot + accuracy + 30
