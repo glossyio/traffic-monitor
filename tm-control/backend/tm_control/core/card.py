@@ -43,8 +43,10 @@ def _read(path) -> str | None:
         return None
 
 
-def read_card(settings: Settings) -> Card:
-    """Gather the card. Every file and nmcli answer is read while still root; the database is opened last."""
+def read_card(settings: Settings, claimed: bool | None = None) -> Card:
+    """Gather the card. Every file and nmcli answer is read while still root; the database is opened last. A caller
+    that already knows the claim state (the seal, which has just checked it and must stay root) passes it, and the
+    database isn't opened at all."""
     try:
         manifest = load_manifest(settings.manifest_path)
     except ManifestError as error:
@@ -52,7 +54,8 @@ def read_card(settings: Settings) -> Card:
     profile = hotspot(manifest.network.hotspot_profile)
     password = read_hotspot_password(settings.secrets_dir) if profile is not False else None
     code = (_read(settings.setup_code_file) or "").strip() or None
-    claimed = Device(open_state(settings)).is_claimed()
+    if claimed is None:
+        claimed = Device(open_state(settings)).is_claimed()
     hostname = socket.gethostname()
     return Card(
         hostname=hostname,

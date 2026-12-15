@@ -3084,14 +3084,15 @@ TM_INTERNAL_PATHS = {"/tm-internal/status", "/tm-internal/deployments", "/tm-int
                      "/tm-internal/surveys/:id/location", "/tm-internal/deployments/:id/heading",
                      "/tm-internal/deployments/:id/mounting", "/tm-internal/surveys/:id/recorded",
                      "/tm-internal/surveys/:id/timezone", "/tm-internal/database/copy",
-                     "/tm-internal/setup", "/tm-internal/cameras/:key/objects", "/tm-internal/surveys/:id/counted"}
+                     "/tm-internal/setup", "/tm-internal/cameras/:key/objects", "/tm-internal/surveys/:id/counted",
+                     "/tm-internal/events/span"}
 TM_INTERNAL_METHODS = {"/tm-internal/status": "get", "/tm-internal/deployments": "get",
                        "/tm-internal/surveys/usage": "get", "/tm-internal/surveys/:id/events": "get",
                        "/tm-internal/surveys/:id/location": "post", "/tm-internal/deployments/:id/heading": "post",
                        "/tm-internal/deployments/:id/mounting": "post", "/tm-internal/surveys/:id/recorded": "get",
                        "/tm-internal/surveys/:id/timezone": "post", "/tm-internal/database/copy": "post",
                        "/tm-internal/setup": "post", "/tm-internal/cameras/:key/objects": "get",
-                       "/tm-internal/surveys/:id/counted": "get"}
+                       "/tm-internal/surveys/:id/counted": "get", "/tm-internal/events/span": "get"}
 RECORDED_SQL = (
     "SELECT d.id AS id, CASE d.sensorType WHEN 'cameras' THEN EXISTS (SELECT 1 FROM events WHERE deployment_id = d.id) "
     "WHEN 'radars' THEN EXISTS (SELECT 1 FROM radar_dov WHERE time >= d.entryStartDateTime / 1000.0 - 86400 "
@@ -3120,6 +3121,9 @@ SURVEY_SQL = {
                                         "FROM deployment WHERE survey_id = $survey_id)"),
     "/tm-internal/surveys/:id/recorded": ("read survey recorded", RECORDED_SQL),
     "/tm-internal/surveys/:id/counted": ("read survey counted", COUNTED_SQL),
+    "/tm-internal/events/span": ("read event span",
+                                 "SELECT COUNT(*) AS event_count, MIN(start_time) AS first_event, "
+                                 "MAX(start_time) AS last_event FROM events"),
 }
 VALIDATORS = {"/tm-internal/deployments": "tm-internal: validate survey query",
               "/tm-internal/surveys/:id/location": "tm-internal: validate location correction",
@@ -3285,6 +3289,23 @@ def test_survey_usage_binds_no_parameters():
     assert step["result"]["params"] == {}
 
 
+@needs_node
+def test_event_span_binds_no_parameters():
+    """The seal asks how long the whole unit has recorded: nothing to bind, and a prepared node needs msg.params."""
+    _, by_id, endpoints = tm_internal_endpoints()
+    [[check_id]] = endpoints["/tm-internal/events/span"]["wires"]
+    [[params_id], _] = by_id[check_id]["wires"]
+    [step] = run_functions([(by_id[params_id], {"req": {}, "payload": {}})])["results"]
+    assert step["result"]["params"] == {}
+
+
+def test_event_span_statement_is_in_the_database_error_catch():
+    flows = json.loads(FLOWS.read_text())
+    query = named(flows, "read event span")
+    catch = named(flows, "catch: tm-internal query errors")
+    assert query["id"] in catch["scope"] and query["g"] == catch["g"]
+
+
 def shape(url):
     _, by_id, endpoints = tm_internal_endpoints()
     [[check_id]] = endpoints[url]["wires"]
@@ -3293,6 +3314,18 @@ def shape(url):
                                               for output in node["wires"] for t in output):
             return node
     raise AssertionError(url)
+
+
+@needs_node
+@pytest.mark.parametrize("row, expected", [
+    ({"event_count": 12, "first_event": 1761800000.5, "last_event": 1762500000.25},
+     {"event_count": 12, "first_event": 1761800000.5, "last_event": 1762500000.25}),
+    ({"event_count": 0, "first_event": None, "last_event": None},
+     {"event_count": 0, "first_event": None, "last_event": None}),
+], ids=["events", "no-events"])
+def test_event_span_answer(row, expected):
+    [step] = run_functions([(shape("/tm-internal/events/span"), {"req": {}, "params": {}, "payload": [row]})])["results"]
+    assert step["result"]["payload"] == expected
 
 
 DEPLOYMENT_ROW = {"id": "1761800000000-0a1b2c3d-d", "entryStartDateTime": "2026-10-30T12:00:00.000Z",
@@ -3341,7 +3374,7 @@ def test_database_errors_answer_500():
     flows, by_id, endpoints = tm_internal_endpoints()
     queries = {node["id"] for node in reachable(by_id, [endpoints[url]["id"] for url in TM_INTERNAL_PATHS])
                if node["type"] == "sqlite"}
-    assert len(queries) == 15
+    assert len(queries) == 16
     writes = {node["id"] for node in flows if node["type"] == "sqlite"
               and node.get("name") in ("close setup_device", "insert setup_device", "close setup_camera",
                                        "insert setup_camera")}
@@ -4509,7 +4542,7 @@ def test_format_setup_telemetry():
 # Prepared sqlite nodes with nothing to bind: an upstream function sets msg.params = {} for them ("tm-internal: usage
 # params"). Anywhere else a statement with no parameter is fixed, because a prepared node refuses a message without
 # msg.params.
-PREPARED_WITHOUT_PARAMETERS = {"dce8e3e7d11d02ac"}
+PREPARED_WITHOUT_PARAMETERS = {"dce8e3e7d11d02ac", "6693bfc865cc8fa5"}  # survey usage, event span
 
 
 def test_prepared_sqlite_nodes_bind_something_and_fixed_ones_do_not():

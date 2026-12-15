@@ -206,14 +206,22 @@ print(code)
 """
 
 
-def publish_on_pi(host, topic, payload, port=1883):
+def publish_on_pi(host, topic, payload, port=1883, wait=0):
     """Publish one QoS 0 message, the payload as JSON, on the Pi's own broker without a login.
 
-    Raises with the CONNACK code when the broker refuses, as it does when a broker login is set.
+    Raises with the CONNACK code when the broker refuses, as it does when a broker login is set. With wait, a broker
+    that doesn't answer at all (Node-RED restarting, as it does after an entered secret changes) is tried again every
+    second until wait seconds have passed; a refusal is an answer and is never waited out.
     """
     encoded = base64.b64encode(json.dumps(payload).encode()).decode()
-    result = host.run(f"python3 -c {shlex.quote(PI_MQTT_PUBLISH)} {shlex.quote(topic)} {encoded} {int(port)}")
-    code = result.stdout.strip()
+    command = f"python3 -c {shlex.quote(PI_MQTT_PUBLISH)} {shlex.quote(topic)} {encoded} {int(port)}"
+    deadline = time.monotonic() + wait
+    while True:
+        result = host.run(command)
+        code = result.stdout.strip()
+        if code or time.monotonic() >= deadline:
+            break
+        time.sleep(1)
     if result.rc != 0 or code != "0":
         raise AssertionError(f"the Pi's broker didn't take the message: CONNACK {code or 'none'}, exit {result.rc}")
 

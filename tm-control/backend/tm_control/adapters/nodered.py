@@ -130,6 +130,11 @@ class NodeRed:
     def usage(self) -> list[dict]:
         return self._rows("/surveys/usage", "surveys")
 
+    def event_span(self) -> dict:
+        """How many events the unit holds and the first and last event start (Unix seconds, null with none), for the
+        whole table: the seal reads it to tell a unit that has been in use. tm-control never opens tmdb.sqlite."""
+        return self._object("/events/span")
+
     def events(self, survey_id: str) -> dict:
         return self._object(f"/surveys/{quote(survey_id, safe='')}/events")
 

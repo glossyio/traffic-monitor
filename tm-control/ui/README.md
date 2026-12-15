@@ -427,9 +427,9 @@ Any other answer, or none, leaves the error page and Try again as they were.
 
 - Name things as the operator knows them: the device, the setup code on the card, the system password (the Linux
   password for Cockpit and SSH), administrator and viewer.
-- Buttons say what happens: "Start setup", "Claim this device", "Set system password", "Skip for now", "Log in",
-  "Change password", "Add viewer", "Remove viewer", "Log out everywhere". A result uses the same verb ("Password
-  changed").
+- Buttons say what happens: "Start setup", "Claim this device", "Set system password", "Skip and keep the current
+  password", "Log in", "Change password", "Add viewer", "Remove viewer", "Log out everywhere". A result uses the same
+  verb ("Password changed").
 - Errors show the API's own message, which says what went wrong, and add the next step where the API can't know it,
   such as "Check that this phone is still on the device's network" when the device doesn't answer.
 - Results appear next to the form that caused them and stay there, rather than in a toast that disappears.
@@ -449,7 +449,9 @@ Any other answer, or none, leaves the error page and Try again as they were.
 - Nothing depends on hover. The main action on each page is a large button (44 px tall), and menu rows are 48 px.
 - Keyboard focus is always visible, and moving between setup steps puts the focus on the new step's heading.
 - Nothing waits forever: the system-password step stops waiting for the device after two minutes and lets setup go
-  on, and "Skip for now" works while it waits.
+  on, and the skip button, which reads "Continue without waiting" then, works while it waits.
+- That step stacks its two buttons, each the width of the column, "Set system password" on top: the skip button's
+  words don't fit beside it, and side by side they wrapped with the quieter one first.
 
 ### What the screenshot review changed
 
@@ -578,6 +580,9 @@ Device:
 |   [ Plate Recognizer token   (o)]|
 |   [Save] [Remove]                |
 | +------------------------------+ |
+| | System password     (h6)  v  | |
+| +------------------------------+ |
+| +------------------------------+ |
 | | Radar settings      (h6)  v  | |
 | +------------------------------+ |
 |   opened (one form per radar):   |
@@ -634,7 +639,11 @@ Device:
   lines. When the log says the secret is written (an app failed to restart after the write), the headline says "The
   value was saved, but a restart failed." instead, so it doesn't contradict the log. Or, when the device never reports (the page waits five minutes, because the job can wait out two
   restarts), a warning to reload the page in a minute.
-- Radar settings is for admins only, between Tokens and keys and Diagnostics (`RadarSettings.vue`, one
+- System password is for admins only, after Tokens and keys (`SystemPassword.vue`): one expansion panel built as
+  Radar settings is, closed, opened by `/device#system-password`, that asks nothing until Set system password posts
+  to `POST /system/password` and follows the job as setup's step 4 does; the account's name is the system info's
+  `installing_user`, and the fields are emptied once the job says it set the password, because no page shows one.
+- Radar settings is for admins only, between System password and Diagnostics (`RadarSettings.vue`, one
   `RadarSettingsForm.vue` for each radar `GET /radars/settings` lists). It is one expansion panel built as Tokens and
   keys is, closed when the page opens, with the title inside the `h2`; a link to `/device#radar-settings` opens it,
   loads it, then scrolls to it (one `scroll-margin-top` rule clears the app bar). It asks the API only when first

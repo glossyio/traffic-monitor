@@ -42,6 +42,8 @@ HOST_PROBLEMS = pytest.StashKey[dict]()
 def pytest_configure(config):
     config.addinivalue_line(
         "markers", "disruptive: restarts services or reboots the Pi; runs only with TM_DEV_DISRUPTIVE=1")
+    config.addinivalue_line(
+        "markers", "wipes: removes everything on the unit; runs only with `tmdev.py test <host> --wipe <host>`")
     # testinfra logs every command and its output ("RUN <CommandResult>") at debug level, and its pytest_configure
     # turns that on for -vv. Some commands carry a session cookie, and reset-admin's output holds a setup code, so
     # keep testinfra at WARNING: neither -vv nor --log-level=DEBUG may capture them.
@@ -69,11 +71,16 @@ def pytest_configure(config):
 def pytest_collection_modifyitems(config, items):
     reason = config.stash.get(SKIP_REASON, None)
     disruptive = os.environ.get("TM_DEV_DISRUPTIVE") == "1"
+    hosts, wipe = os.environ.get("TM_DEV_HOSTS", ""), os.environ.get("TM_DEV_WIPE")
+    wipes = bool(wipe) and wipe == hosts and "," not in hosts and hosts != devlog.INVENTORY_GROUP
     for item in items:
         if not item.path.is_relative_to(HERE):
             continue
         if reason:
             item.add_marker(pytest.mark.skip(reason=reason))
+        elif "wipes" in item.keywords and not wipes:
+            item.add_marker(pytest.mark.skip(reason="removes everything on the unit; run with tmdev.py test <host> "
+                                                    "--wipe <host>"))
         elif "disruptive" in item.keywords and not disruptive:
             item.add_marker(pytest.mark.skip(reason="disruptive; run with tmdev.py test --disruptive"))
 

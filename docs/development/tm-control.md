@@ -206,7 +206,7 @@ Frigate's capture of a camera can stop and stay stopped, most often after the cl
 
 ### Node-RED's internal status
 
-Node-RED answers `GET /tm-internal/status` on `127.0.0.1:1880` with its uptime, the errors from its last `config.yml` load, the database's schema version, the size of `tmdb.sqlite` in bytes (`database_bytes`: a whole number from 0 up, or `null` when the file can't be read), each radar's port, last reading, and `info` (null until the radar has answered after its setup, then the eight answers the `setup_radar` table keeps as columns, and `answered_at`; never `other_answers` or its serial number), and an `upload` section (see [The Sharing module](#the-sharing-module)). A flow on the `init-config` tab serves it. It checks the `X-TM-Internal-Token` header against `TM_INTERNAL_TOKEN` in `node-red-tm.env`, which the installer fills from the `node_red_internal_token` secret on every run, and refuses every request when that variable is unset or empty. `adapters/nodered.py` reads it, and calls the Location module's endpoints on the same port with the same token (see [The Location module](#the-location-module)). nginx answers 404 for `/nr/tm-internal/` in any letter case, because Node-RED matches paths whatever their case. The JSON fields are a contract between the flow and the checks: `script/tests/test_node_red_flows.py` and `tests/fixtures/nodered_status.json` pin them.
+Node-RED answers `GET /tm-internal/status` on `127.0.0.1:1880` with its uptime, the errors from its last `config.yml` load, the database's schema version, the size of `tmdb.sqlite` in bytes (`database_bytes`: a whole number from 0 up, or `null` when the file can't be read), each radar's port, last reading, and `info` (null until the radar has answered after its setup, then the eight answers the `setup_radar` table keeps as columns, and `answered_at`; never `other_answers` or its serial number), and an `upload` section (see [The Sharing module](#the-sharing-module)). A flow on the `init-config` tab serves it. It checks the `X-TM-Internal-Token` header against `TM_INTERNAL_TOKEN` in `node-red-tm.env`, which the installer fills from the `node_red_internal_token` secret on every run, and refuses every request when that variable is unset or empty. `adapters/nodered.py` reads it, and calls the Location module's endpoints on the same port with the same token (see [The Location module](#the-location-module)), and the seal's `GET /tm-internal/events/span` (`event_count`, and `first_event` and `last_event`, the first and last event start in Unix seconds or null; see [The seal](#the-seal)). nginx answers 404 for `/nr/tm-internal/` in any letter case, because Node-RED matches paths whatever their case. The JSON fields are a contract between the flow and the checks: `script/tests/test_node_red_flows.py` and `tests/fixtures/nodered_status.json` pin them.
 
 ### The Detection module
 
@@ -672,6 +672,33 @@ The history is `update_runs`, in [History](software-update.md#history): `modules
 Audit rows are `update.check`, `update.start`, and, once when a request first sees a run ended (a page load, a check, or a start), `update.finished`. None holds a log line. An audit that can't be written is logged by the kind of error and doesn't fail the request; the next request tries again.
 
 [What Check sends to GitHub](software-update.md#what-check-sends-to-github) also says where the page's check and the job's checks can disagree.
+
+### The seal
+
+`sudo tm-control seal --name <hostname> [--bench-login NAME] [--used-unit]` returns a tested unit to its as-installed state for someone who prepares units for other people (`tm_control/seal/`). The user's side is [Return a device to as-installed](../use/system-admin.md#return-a-device-to-as-installed).
+
+**The list.** `seal/stores.py` lists every place the software keeps data on a unit, each marked `remove` (it goes, or what is inside it goes, but a keep-list), `reset` (a step puts it back as installed, named by the entry's `reset`), or `keep` (it stays; a secret marked `empty` must be empty for the seal to run). The seal carries the list out and its check reads it. To add a place the software keeps data, add an entry: `tests/test_seal_stores.py` and `script/tests/test_seal_store_coverage.py` hold the list to the control app's settings, the folders the containers mount, the folders the installer makes and the files it writes, and the secret lists, and fail until the new place has one.
+
+**The order,** inside the unit:
+
+1. Take the run lock `tmsetup.sh` and `tm-update` take. Held by another, it refuses.
+2. Look up the system account, build the layout, and run every refusal (`seal/refuse.py`). Any refusal is printed, and nothing changes.
+3. Stop the apps. If they don't stop, it starts them again and refuses.
+4. Remove and reset (`seal/wipe.py`): the two settings files from the installer's copies in `/etc/traffic-monitor/as-installed/` (then `tm-control migrate`), each `remove` entry, the saved Wi-Fi networks, the first-boot files, a new setup code, and the logs. The state folder must be empty before the setup code is stored, because `tm-control set-setup-code` makes the new state database there; after it, the check of what is left lets that folder hold the new database and nothing else. From here a failure starts the apps again and ends `FAILED`.
+5. Start the apps, and wait until the control app, Node-RED, Frigate, and the units an update waits for answer.
+6. Check its own work (`seal/check.py`). Any fault is printed, and no card is made.
+7. Make a new system password (`seal/accounts.py`), kept in memory only.
+8. Print the card once, as one line of JSON on standard output.
+9. Wait 15 minutes for the answer `printed` on standard input. Any other answer, or none, ends `STOPPED`, with every login and SSH as they were: nothing about who can log in changes before the answer.
+10. Set the system password (through `chpasswd` on standard input), remove the bench login and every SSH key file, check that no key file is left, turn SSH off, clear the logs again, take the hotspot down (so its dnsmasq can't write back the leases it holds in memory) and clear NetworkManager's leases again, and power down. A hotspot that won't go down is said in a progress line and doesn't stop the power-down. A failure here leaves the unit up.
+
+**The unit and its streams.** Started from a session, the command checks that it is root and was given the unit's name, then starts itself again with `systemd-run --unit tm-seal --collect --quiet --wait --pipe ... --in-unit`, so it outlives the session that removing the bench login ends. The card goes to standard output and nowhere else; progress lines, fixed text that starts `seal: `, go to standard error and the journal; the answer comes on standard input. An error that isn't the seal's own is named by its class, never its text, so no value from the card reaches a line a person reads later.
+
+**Exit statuses:** 0, the last step ran; 1, refused, nothing changed; 2, not root; 3, stopped at the answer (the bench login and SSH are as they were, and it can run again); 4, failed after the removing began.
+
+**Root never opens the state.** The refusals need counts from `state.sqlite`, so the seal runs `tm-control seal-facts` as the state folder's owner and reads one JSON line of counts and switches, holding no name, place, or secret. It asks Node-RED how many events the unit holds with `GET /tm-internal/events/span`. Nothing in the control app opens `tmdb.sqlite`.
+
+No route, job, or polkit rule starts the seal: only a person with `sudo` on the unit does.
 
 ### What the sandbox allows
 

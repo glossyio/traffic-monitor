@@ -25,6 +25,24 @@ def test_settings_default_to_the_device_paths():
     assert not s.fake
 
 
+def test_the_seal_finds_the_as_installed_copies_and_the_boot_partition_on_a_device():
+    s = Settings.from_env({})
+    assert s.as_installed_dir == Path("/etc/traffic-monitor/as-installed")
+    assert s.boot_dir == Path("/boot/firmware")
+
+
+def test_the_as_installed_copies_and_the_boot_partition_follow_their_variables():
+    s = Settings.from_env({"TM_CONTROL_AS_INSTALLED_DIR": "/f/as-installed", "TM_BOOT_DIR": "/g/boot"})
+    assert (s.as_installed_dir, s.boot_dir) == (Path("/f/as-installed"), Path("/g/boot"))
+
+
+def test_fake_mode_keeps_the_copies_and_the_boot_partition_under_its_folder(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    s = Settings.from_env({"TM_CONTROL_FAKE": "1"})
+    assert s.as_installed_dir == tmp_path / ".tm-control-fake" / "as-installed"
+    assert s.boot_dir == tmp_path / ".tm-control-fake" / "boot"
+
+
 def test_settings_follow_systemd_directories():
     s = Settings.from_env({"STATE_DIRECTORY": "/x", "RUNTIME_DIRECTORY": "/y"})
     assert (s.state_dir, s.runtime_dir) == (Path("/x"), Path("/y"))

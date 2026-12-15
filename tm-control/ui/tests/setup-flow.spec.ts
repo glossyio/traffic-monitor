@@ -155,6 +155,32 @@ describe('setup', () => {
     expect(wrapper.find('.v-alert').text()).toContain('as pi')
   })
 
+  it('says what skipping keeps, and what the same password costs', async () => {
+    unclaimedDevice({ 'GET /api/v1/system/device': { system_user: 'pi' } })
+    const { wrapper } = await mountApp('/setup')
+    await fillClaimForm(wrapper)
+    await click(wrapper, 'Claim this device')
+    await flushPromises()
+    expect(wrapper.text()).toContain(
+      'If the device came with a printed card, the password it has is the one on the card: set a new one if anyone ' +
+        'else has seen the card.',
+    )
+    expect(wrapper.text()).toContain(
+      'One password to remember, but no spare: the system password is how a lost administrator password is reset.',
+    )
+  })
+
+  it('puts setting the password first and skipping under it, each the width of the step', async () => {
+    unclaimedDevice({ 'GET /api/v1/system/device': { system_user: 'pi' } })
+    const { wrapper } = await mountApp('/setup')
+    await fillClaimForm(wrapper)
+    await click(wrapper, 'Claim this device')
+    await flushPromises()
+    const names = wrapper.findAll('form button').map((b) => b.text().trim())
+    expect(names.slice(-2)).toEqual(['Set system password', 'Skip and keep the current password'])
+    for (const name of names.slice(-2)) expect(button(wrapper, name).classes()).toContain('v-btn--block')
+  })
+
   it("leaves the account's name out when the device card can't be read, and still sets the password", async () => {
     const api = unclaimedDevice(systemPasswordJob('job5'))
     const { wrapper } = await mountApp('/setup')
@@ -173,7 +199,7 @@ describe('setup', () => {
     const { wrapper, router } = await mountApp('/setup')
     await fillClaimForm(wrapper)
     await click(wrapper, 'Claim this device')
-    await click(wrapper, 'Skip for now')
+    await click(wrapper, 'Skip and keep the current password')
     expect(wrapper.find('h1').text()).toBe('Sharing')
     await click(wrapper, 'Not now')
     await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/'))
@@ -229,7 +255,7 @@ describe('setup', () => {
     expect(wrapper.text()).toContain("The system password wasn't set, so the account keeps the password it had.")
     expect(wrapper.text()).toContain('refused: root is a root account (uid 0)')
     expect(wrapper.text()).not.toContain('System password set.')
-    expect(button(wrapper, 'Skip for now').attributes('disabled')).toBeUndefined()
+    expect(button(wrapper, 'Skip and keep the current password').attributes('disabled')).toBeUndefined()
   })
 
   function jobThatNeverFinishes(answers: Record<string, unknown> = {}) {
@@ -260,7 +286,7 @@ describe('setup', () => {
     const { job } = jobThatNeverFinishes()
     const { wrapper, router } = await mountApp('/setup')
     await startSystemPassword(wrapper)
-    expect(button(wrapper, 'Skip for now').attributes('disabled')).toBeUndefined() // usable while waiting
+    expect(button(wrapper, 'Continue without waiting').attributes('disabled')).toBeUndefined() // usable while waiting
 
     await vi.advanceTimersByTimeAsync(121_000)
     await flushPromises()
@@ -272,6 +298,16 @@ describe('setup', () => {
     await click(wrapper, 'Continue')
     await click(wrapper, 'Not now')
     await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/'))
+  })
+
+  it('says Continue without waiting while the password is being set', async () => {
+    jobThatNeverFinishes()
+    const { wrapper } = await mountApp('/setup')
+    await startSystemPassword(wrapper)
+    expect(wrapper.text()).toContain('Setting the system password.')
+    expect(wrapper.text()).not.toContain('Skip and keep the current password')
+    await click(wrapper, 'Continue without waiting')
+    expect(wrapper.text()).toContain('Step 5 of 5: Sharing')
   })
 
   it('names the system account when the job never reports a result', async () => {
@@ -308,7 +344,7 @@ describe('setup', () => {
     async function toSharingStep(wrapper: VueWrapper) {
       await fillClaimForm(wrapper)
       await click(wrapper, 'Claim this device')
-      await click(wrapper, 'Skip for now')
+      await click(wrapper, 'Skip and keep the current password')
     }
 
     it('has five steps, the last one Sharing, after the system password is set or skipped', async () => {
@@ -318,7 +354,7 @@ describe('setup', () => {
       expect(wrapper.text()).toContain('Step 3 of 5: Administrator account')
       await click(wrapper, 'Claim this device')
       expect(wrapper.text()).toContain('Step 4 of 5: System password')
-      await click(wrapper, 'Skip for now')
+      await click(wrapper, 'Skip and keep the current password')
       expect(wrapper.text()).toContain('Step 5 of 5: Sharing')
       expect(wrapper.find('h1').text()).toBe('Sharing')
     })

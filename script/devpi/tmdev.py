@@ -556,10 +556,17 @@ def cmd_deploy(args):
 
 def cmd_test(args):
     """Run the device tests against a host, a comma list of hosts, or the whole tm_dev group; pytest options go after --."""
+    one_host = "," not in args.host and args.host != devlog.INVENTORY_GROUP
+    if args.wipe is not None and (args.wipe != args.host or not one_host):
+        raise DevPiError(f"--wipe {args.wipe} doesn't name the one host under test ({args.host}). The test that "
+                         "removes everything runs on one host, named both times: tmdev.py test <host> --wipe <host>")
     for name in args.host.split(","):
         if name != devlog.INVENTORY_GROUP:
             get_host(name)
     env = dict(os.environ, TM_DEV_HOSTS=args.host, TM_DEV_DISRUPTIVE="1" if args.disruptive else "0")
+    env.pop("TM_DEV_WIPE", None)  # only --wipe sets it, never the shell
+    if args.wipe is not None:
+        env["TM_DEV_WIPE"] = args.wipe
     # No pytest cache: its entries would name the host inside the repo.
     argv = [sys.executable, "-m", "pytest", str(Path(__file__).resolve().parent / "tests"),
             "-p", "no:cacheprovider", "-rfEs", *args.extra]
@@ -657,6 +664,8 @@ def main(argv=None):
     test.add_argument("host", nargs="?", default=devlog.INVENTORY_GROUP,
                       help=f"inventory host name, or names separated by commas (default: every host in {devlog.INVENTORY_GROUP})")
     test.add_argument("--disruptive", action="store_true", help="also restart the pod and reboot the Pi")
+    test.add_argument("--wipe", metavar="HOST",
+                      help="also run the tests that remove everything on the unit (the seal); name the host again")
     show = commands.add_parser("log", help="show the newest rows of the run log")
     show.add_argument("-n", type=int, default=20, help="number of rows (default 20)")
     show.add_argument("--path", action="store_true", help="print the log directory and exit")

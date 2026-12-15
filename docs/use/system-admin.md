@@ -66,6 +66,48 @@ sudo podman ps                                  # running containers
 
 `sudo tm-control card` prints the device's address, the name and password of its [hotspot](wifi-hotspot.md), and its setup code while it's unclaimed. It needs `sudo` because the code is in a file only root can read, and the password in a file only root and the installing user's group can. `sudo tm-control card --json` prints the same values as JSON. If you lose the administrator's password, `sudo tm-control reset-admin` starts the accounts over; see [If the administrator's password is lost](control-app.md#if-the-administrators-password-is-lost).
 
+## SSH on a device that came assembled
+
+A device that came assembled, with a printed card, has SSH turned off. Once it's on, a key always works; whether the system password works too depends on how the card the device was prepared with was written. To use SSH with a key:
+
+1. Open Cockpit at `http://<device>:9090` and log in with the system account on the card.
+2. On the **Accounts** page, open your account and add your public key under **Authorized public SSH keys**.
+3. On the **Services** page, start and enable **ssh.service**.
+
+A device you installed yourself has SSH as you set it when you wrote the card.
+
+## Return a device to as-installed
+
+If you prepare devices for other people, `sudo tm-control seal` returns a tested device to the state the installer left it in, prints its card, and powers it down:
+
+```bash
+sudo tm-control seal --name <the device's name>
+```
+
+!!! warning "This can't be undone"
+
+    The seal removes every account, place, recording, picture, saved Wi-Fi network, and log on the device. Nothing it removes can be brought back. Run it only on a device you mean to hand to someone else as new.
+
+The seal is for a device you tested yourself. A device that comes back from someone else was in their hands with full access: the seal removes their data, but it can't vouch for the software. Write a new card and install again before it goes to the next person.
+
+**What it removes:** the control app's accounts, places, sharing choices, pictures, and history; Node-RED's database and its own files; Frigate's recordings, clips, snapshots, and database; update logs and restore points; saved Wi-Fi networks, except the hotspot, and the record of the phones that joined the hotspot; the system's logs; the installer's traces and the system account's SSH keys; and the first-boot settings the card was written with.
+
+**What it puts back:** Frigate's and Node-RED's settings files, from the copies the installer keeps of them. A device installed before version 0.8.0 has no copies: run the installer once with `-f` first. It also makes a new setup code and, at the end, a new system password.
+
+**What it keeps:** the hotspot's name and password, the ThingsBoard access token, the installer's choice to leave the clock battery uncharged, the detection models, the software, and an air quality sensor's entry that was turned on.
+
+**What it refuses**, before it changes anything:
+
+* a name that isn't the device's
+* a device that looks used (a place with a location, sharing turned on, or events over more than seven days), unless you add `--used-unit` for a device used on purpose, such as a demonstration unit
+* a running install or update
+* a Frigate+ key or the Plate Recognizer add-on
+* another login account it wasn't told about, an account other than the system account whose password works, or an account with an empty password
+* a device joined to a Wi-Fi network, or a card written with one
+* a device with no hotspot, or with no hotspot password stored
+
+**How it ends:** it prints the device's card once, as one line of JSON, then stops at the question `Is the card on paper? Type printed and press Enter:` and waits there up to 15 minutes for you to type the word `printed`. Then it sets the system password printed on the card, removes the account given with `--bench-login` (the one you tested with) and every SSH key, turns SSH off, takes the hotspot down, and powers the device down. The device stays off, with its power light red, until you power it on again: it doesn't restart by itself. The new system password takes effect only in that last step. With any other answer, or none, it stops before the last step with no login changed, and you can run it again; it then makes a new setup code and a new system password.
+
 ## Where things are
 
 The settings and data live under `/opt/traffic-monitor/`. [Back up the device](backup.md) says which of them to copy and how to put them back.
