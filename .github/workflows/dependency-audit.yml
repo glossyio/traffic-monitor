@@ -11,6 +11,8 @@
 #   - Node-RED's packages, as container/node-red-tm/data/package-lock.json
 #     locks them (npm audit --omit=dev, high or critical). The image installs
 #     that lock with npm ci, so this reads the image's own tree.
+#     script/audit_node_red.py judges npm's report: it accepts a package that
+#     only a Node-RED release can move by name, with its reason, until a date.
 # Each check is its own job, so each shows its own pass or fail on the run and
 # the commit, and one failing doesn't stop the others. Any finding fails the
 # run.
@@ -34,6 +36,7 @@ on:
       - "tm-control/ui/package-lock.json"
       - "container/node-red-tm/data/package.json"
       - "container/node-red-tm/data/package-lock.json"
+      - "script/audit_node_red.py"
       - ".github/workflows/dependency-audit.yml"
   schedule:
     - cron: "17 6 * * 1" # Mondays 06:17 UTC
@@ -101,4 +104,7 @@ jobs:
           node-version: ${{ steps.node.outputs.version }}
       - name: Audit
         working-directory: container/node-red-tm/data
-        run: npm audit --omit=dev --audit-level=high
+        # npm audit exits 1 whenever it finds something, so the script's status decides.
+        run: |
+          npm audit --omit=dev --json > "$RUNNER_TEMP/audit.json" || true
+          python3 "$GITHUB_WORKSPACE/script/audit_node_red.py" < "$RUNNER_TEMP/audit.json"

@@ -11,6 +11,10 @@
         "node-red-node-base64": "~1.0.0",
         "@flowfuse/node-red-dashboard": "~1.37.0"
     },
+    "overrides": {
+        "mongodb": "7.10.0",
+        "ws@7.5.13": "7.5.14"
+    },
     "node-red": {
         "settings": {
             "flowFile": "flows.json",
