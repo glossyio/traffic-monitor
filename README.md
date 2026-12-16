@@ -101,6 +101,8 @@ Then put Raspberry Pi OS Lite (64-bit) on the card and choose how to install the
 curl -fsSL https://raw.githubusercontent.com/glossyio/traffic-monitor/main/script/install.sh | bash
 ```
 
+It asks for your password at the start and again about a minute in.
+
 **Remote install from your own computer**, with commas between the Pi addresses if you have several:
 
 ```bash
@@ -108,7 +110,7 @@ git clone https://github.com/glossyio/traffic-monitor
 bash traffic-monitor/script/tmsetup.sh -H <pi_address1>,<pi_address2> -l <username> -k -K
 ```
 
-Either way, it takes 30 minutes or more to run, so kick it off and go make a coffee ☕. When it's done, it shows a setup code. From there [finish the setup from your phone or computer](https://docs.trafficmonitor.ai/latest/setup-guide/). 
+Either way, it takes 20-30 minutes or more to run, so kick it off and go make a coffee ☕. When it's done, it shows a setup code. From there [finish the setup from your phone or computer](https://docs.trafficmonitor.ai/latest/setup-guide/). 
 
 [Install the software](https://docs.trafficmonitor.ai/latest/software-installation/) explains both ways in detail.
 
