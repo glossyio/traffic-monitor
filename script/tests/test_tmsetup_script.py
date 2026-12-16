@@ -6,9 +6,12 @@ allows that; otherwise it's skipped. -T would print the tags and exit 2, so a gu
 
 import fcntl
 import os
+import pty
 import re
+import select
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -41,6 +44,21 @@ def test_refuses_to_run_as_root_before_changing_anything(tmp_path):
     assert "Run tmsetup.sh as your normal user (the one you log in with)" in result.stdout
     assert "Valid Tags" not in result.stdout
     assert list(tmp_path.iterdir()) == []  # no ~/.tmsetup, no log
+
+
+def test_refuses_root_on_any_machine(tmp_path):
+    """The same check where user namespaces aren't allowed (CI): the copy reads 0 for its user id."""
+    text = SCRIPT.read_text()
+    assert text.count('"${EUID}"') == 1
+    copy = tmp_path / "tmsetup.sh"
+    copy.write_text(text.replace('"${EUID}"', '"0"'))
+    home = tmp_path / "home"
+    home.mkdir()
+    result = run(["bash", str(copy), "-T"], home)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "Run tmsetup.sh as your normal user (the one you log in with)" in result.stdout
+    assert "Valid Tags" not in result.stdout
+    assert list(home.iterdir()) == []
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="runs as a normal user")
@@ -299,6 +317,86 @@ def test_a_local_run_takes_the_lock_after_the_sudo_check_and_before_anything_is_
     ansible = next(i for i, line in enumerate(body) if line.startswith('_install_ansible_local "'))
     assert sudo_check < take < confirm < wifi < ansible
     assert sum("_take_run_lock" in line and "()" not in line for line in lines) == 1  # a remote run takes none
+
+
+TAKE_LOCK = '  _take_run_lock "${_RUN_LOCK}" || return 1\n'
+
+
+def sudo_check(tmp_path, options, needs_password, terminal=True):
+    """tmsetup.sh run up to the run lock, which comes right after the sudo check, with a made-up sudo: the options
+    Ansible would get, and what sudo was asked. The made-up sudo holds a password already (as after installing git):
+    only sudo -k -n true says whether it needs one."""
+    bin_dir, home = tmp_path / "bin", tmp_path / "home"
+    bin_dir.mkdir()
+    home.mkdir()
+    calls = tmp_path / "calls"
+    calls.touch()
+    sudo = bin_dir / "sudo"
+    sudo.write_text(f'#!/bin/bash\necho "sudo $*" >> "{calls}"\n'
+                    f'[[ " $* " == *" -k "* ]] && exit {1 if needs_password else 0}\nexit 0\n')
+    sudo.chmod(0o755)
+    text = SCRIPT.read_text()
+    assert text.count(TAKE_LOCK) == 1
+    copy = tmp_path / "tmsetup.sh"
+    copy.write_text(text.replace(TAKE_LOCK, '  printf "ansible args=[%s]\\n" "${_EXTRA_ARGS}"; exit 0\n'))
+    argv = ["bash", str(copy), *options]
+    env = {"HOME": str(home), "PATH": f"{bin_dir}:{os.environ.get('PATH', '/usr/bin:/bin')}", "TERM": "dumb"}
+    if terminal:
+        pid, fd = pty.fork()
+        if pid == 0:
+            os.execve("/bin/bash", argv, env)
+        out, end = b"", time.monotonic() + 30
+        while time.monotonic() < end and select.select([fd], [], [], 30)[0]:
+            try:
+                data = os.read(fd, 4096)
+            except OSError:  # the terminal closes when the last process on it ends
+                break
+            if not data:
+                break
+            out += data
+        status = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
+        out = out.decode().replace("\r\n", "\n")
+    else:
+        result = subprocess.run(argv, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30,
+                                check=False)
+        status, out = result.returncode, result.stdout + result.stderr
+    assert status == 0, out
+    args = re.findall(r"^ansible args=\[(.*)\]$", out, re.M)
+    assert len(args) == 1, out
+    return args[0].split(), calls.read_text().splitlines()
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="runs as a normal user")
+@pytest.mark.parametrize("options", [[], ["-y"], ["-C", "no_clock_battery_charging", "-y"]])
+def test_K_is_added_on_a_terminal_when_sudo_needs_a_password(tmp_path, options):
+    args, calls = sudo_check(tmp_path, options, needs_password=True)
+    assert args.count("-K") == 1
+    assert calls == ["sudo -k -n true"]
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="runs as a normal user")
+@pytest.mark.parametrize("options", [[], ["-y"]])
+def test_K_is_not_added_when_sudo_needs_no_password(tmp_path, options):
+    args, calls = sudo_check(tmp_path, options, needs_password=False)
+    assert "-K" not in args
+    assert calls == ["sudo -k -n true"]
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="runs as a normal user")
+@pytest.mark.parametrize("options", [[], ["-y"]])
+def test_K_is_not_added_without_a_terminal(tmp_path, options):
+    """Ansible couldn't ask: a failed run prints the -K hint instead."""
+    args, calls = sudo_check(tmp_path, options, needs_password=True, terminal=False)
+    assert "-K" not in args
+    assert calls == []
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="runs as a normal user")
+@pytest.mark.parametrize("options", [["-K"], ["-K", "-y"]])
+def test_K_given_is_not_added_twice(tmp_path, options):
+    args, calls = sudo_check(tmp_path, options, needs_password=True)
+    assert args.count("-K") == 1
+    assert calls == []
 
 
 def test_the_sudo_check_ignores_a_password_sudo_already_holds():
