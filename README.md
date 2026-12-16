@@ -32,7 +32,7 @@
 
 Our privacy-forward approach captures the what, when, which way, and how fast, not the who. Each passer-by becomes one row in a SQLite file on the device, and it stays there unless the owner shares it. By default, nothing in that row says who you are or follows you past the camera's view.
 
-**The fine print.** The database holds no images or video, and plate and face recognition are off, unless the owner changes the settings. Short clips, which can show faces and plates, are kept apart from the database for about an hour so the owner can check the counts. The owner makes the calls.
+**The fine print.** The database holds no images or video, and plate and face recognition are off, unless the owner changes the settings. Short clips and snapshots, which can show faces and plates, are kept apart from the database for about an hour so the owner can check the counts. The owner makes the calls.
 
 Learn more: [Data and privacy](https://docs.trafficmonitor.ai/latest/data-and-payloads/data-overview/) lists everything it keeps.
 

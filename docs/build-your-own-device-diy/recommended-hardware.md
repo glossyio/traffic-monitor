@@ -74,10 +74,10 @@ The battery is rechargeable, and the Raspberry Pi charges it only when its boot 
 
 !!! warning "Fit only the official rechargeable battery"
 
-    Raspberry Pi doesn't recommend a non-rechargeable lithium cell on this connector, and says not to use a lithium-ion cell. If your device has any cell other than the official battery, leave charging off. On a new device, add the option to the first installer run:
+    Raspberry Pi doesn't recommend a non-rechargeable lithium cell on this connector, and says not to use a lithium-ion cell. If your device has any cell other than the official battery, leave charging off. On a new device, add the option to the [install line](../software-installation.md):
 
     ```bash
-    bash traffic-monitor/script/tmsetup.sh -C no_clock_battery_charging
+    curl -fsSL https://raw.githubusercontent.com/glossyio/traffic-monitor/main/script/install.sh | bash -s -- -C no_clock_battery_charging
     ```
 
     On a device that's already installed, run it with the `detectors` tag, and restart when the installer asks:
