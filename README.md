@@ -95,7 +95,7 @@ Then put Raspberry Pi OS Lite (64-bit) on the card and choose how to install the
 </tr>
 </table>
 
-**On the Raspberry Pi:**, after logging in to SSH run this command:
+**On the Raspberry Pi**, after logging in to SSH run this command:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/glossyio/traffic-monitor/main/script/install.sh | bash
