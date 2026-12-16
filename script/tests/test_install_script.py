@@ -86,6 +86,7 @@ def on_a_terminal(device, after="", answer="y\n", path=None):
         if not answered and b"continue? " in out:
             os.write(fd, answer.encode())
             answered = True
+    os.close(fd)  # a script still waiting for an answer loses its terminal and ends, so the test fails, not hangs
     return out.decode(), os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
 
 

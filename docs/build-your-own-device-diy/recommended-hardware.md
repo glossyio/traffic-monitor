@@ -80,7 +80,7 @@ The battery is rechargeable, and the Raspberry Pi charges it only when its boot 
     curl -fsSL https://raw.githubusercontent.com/glossyio/traffic-monitor/main/script/install.sh | bash -s -- -C no_clock_battery_charging
     ```
 
-    On a device that's already installed, run it with the `detectors` tag, and restart when the installer asks:
+    On a device that's already installed, run the installer with the `detectors` tag, and restart when the installer asks:
 
     ```bash
     bash traffic-monitor/script/tmsetup.sh -t detectors -C no_clock_battery_charging

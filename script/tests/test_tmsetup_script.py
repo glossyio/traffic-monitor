@@ -354,6 +354,7 @@ def sudo_check(tmp_path, options, needs_password, terminal=True):
             if not data:
                 break
             out += data
+        os.close(fd)  # a script still waiting for an answer loses its terminal and ends, so the test fails, not hangs
         status = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
         out = out.decode().replace("\r\n", "\n")
     else:
