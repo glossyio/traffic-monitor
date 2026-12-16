@@ -21,9 +21,25 @@ ssh <username>@<hostname>.local
 
 A clock battery that isn't the official one
 
-The installer turns on charging for the Raspberry Pi 5's [clock battery](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/recommended-hardware/#clock-battery). If the device has a cell on its battery connector that isn't the official rechargeable battery, add `-C no_clock_battery_charging` to the installer command, here or under [Install from another computer](#install-from-another-computer).
+The installer turns on charging for the Raspberry Pi 5's [clock battery](https://docs.trafficmonitor.ai/dev/build-your-own-device-diy/recommended-hardware/#clock-battery). If the device has a cell on its battery connector that isn't the official rechargeable battery, add `-C no_clock_battery_charging` to the installer command, as shown in the note below the command or under [Install from another computer](#install-from-another-computer).
 
-Then download the repository and run the installer:
+Then run this line, as that user and without `sudo`:
+
+```
+curl -fsSL https://raw.githubusercontent.com/glossyio/traffic-monitor/main/script/install.sh | bash
+```
+
+It runs [a short script](https://github.com/glossyio/traffic-monitor/blob/main/script/install.sh) that checks for a 64-bit Raspberry Pi, installs git if it's missing, downloads the latest release to the `traffic-monitor` folder in your home folder, and starts the installer. If that folder is already there, it downloads nothing and shows the command that runs the installer again.
+
+Add installer options, or run the steps by hand
+
+[Installer options](https://docs.trafficmonitor.ai/dev/reference/tmsetup/index.md) go at the end of the line, after `bash -s --`. For example, to leave the clock battery uncharged:
+
+```
+curl -fsSL https://raw.githubusercontent.com/glossyio/traffic-monitor/main/script/install.sh | bash -s -- -C no_clock_battery_charging
+```
+
+To do the same by hand, download the repository and run the installer, with any options at the end of the last line:
 
 ```
 sudo apt update && sudo apt install -y git

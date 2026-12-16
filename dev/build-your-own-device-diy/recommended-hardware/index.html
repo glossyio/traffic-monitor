@@ -2674,10 +2674,10 @@
 <p>The battery is rechargeable, and the Raspberry Pi charges it only when its boot configuration sets a charging voltage. The installer sets 3.0 V, the value in <a href="https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#real-time-clock-rtc">Raspberry Pi's documentation</a>, on every device, with or without a battery. Charging starts at the restart the installer asks for.</p>
 <div class="admonition warning">
 <p class="admonition-title">Fit only the official rechargeable battery</p>
-<p>Raspberry Pi doesn't recommend a non-rechargeable lithium cell on this connector, and says not to use a lithium-ion cell. If your device has any cell other than the official battery, leave charging off. On a new device, add the option to the first installer run:</p>
-<div class="highlight"><pre><span></span><code>bash<span class="w"> </span>traffic-monitor/script/tmsetup.sh<span class="w"> </span>-C<span class="w"> </span>no_clock_battery_charging
+<p>Raspberry Pi doesn't recommend a non-rechargeable lithium cell on this connector, and says not to use a lithium-ion cell. If your device has any cell other than the official battery, leave charging off. On a new device, add the option to the <a href="../../software-installation/">install line</a>:</p>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsSL<span class="w"> </span>https://raw.githubusercontent.com/glossyio/traffic-monitor/main/script/install.sh<span class="w"> </span><span class="p">|</span><span class="w"> </span>bash<span class="w"> </span>-s<span class="w"> </span>--<span class="w"> </span>-C<span class="w"> </span>no_clock_battery_charging
 </code></pre></div>
-<p>On a device that's already installed, run it with the <code>detectors</code> tag, and restart when the installer asks:</p>
+<p>On a device that's already installed, run the installer with the <code>detectors</code> tag, and restart when the installer asks:</p>
 <div class="highlight"><pre><span></span><code>bash<span class="w"> </span>traffic-monitor/script/tmsetup.sh<span class="w"> </span>-t<span class="w"> </span>detectors<span class="w"> </span>-C<span class="w"> </span>no_clock_battery_charging
 </code></pre></div>
 <p>The device remembers the choice through later installer runs and updates.</p>
