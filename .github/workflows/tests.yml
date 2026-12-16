@@ -77,8 +77,10 @@ jobs:
         run: python -c 'import sys,jinja2; e=jinja2.Environment(); [e.parse(open(f).read(), filename=f) for f in sys.argv[1:]]' $(git ls-files '*.j2')
       - name: flows.json is valid JSON
         run: python -m json.tool container/node-red-tm/data/flows.json >/dev/null
-      - name: tmsetup.sh syntax
-        run: bash -n script/tmsetup.sh
+      - name: Installer scripts syntax
+        run: |
+          bash -n script/tmsetup.sh
+          bash -n script/install.sh
       # tm-update imports only the standard library, and the device runs it
       # with -EP, so this runs it the same way.
       - name: tm-update starts

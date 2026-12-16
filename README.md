@@ -1,89 +1,148 @@
-# Traffic Monitor
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="static/img/readme/hero-still.svg">
+    <img alt="Everyone counts. So count everyone. A Traffic Monitor on a post looks across three lanes and counts everyone who passes: 298 walking, 249 biking, 359 driving. www.trafficmonitor.ai, privacy-forward, open source roadway counter." src="static/img/readme/hero.svg" width="100%">
+  </picture>
+</p>
 
-![GitHub Release](https://img.shields.io/github/v/release/glossyio/traffic-monitor)
-![GitHub License](https://img.shields.io/github/license/glossyio/traffic-monitor)
-<a href="https://trafficmonitor.zulipchat.com"><img alt="Static Badge" src="https://img.shields.io/badge/chat-trafficmonitor.zulipchat.com-%236492FE?logo=zulip"></a>
+<h1 align="center">Traffic Monitor</h1>
 
-[TrafficMonitor.ai](https://www.trafficmonitor.ai/), the Traffic Monitor, is an open source smart city traffic monitoring software built with commodity hardware to capture holistic roadway usage. Utilizing edge machine learning object detection and Doppler radar, it counts pedestrians, bicycles, and cars and measures vehicle speeds.
+<p align="center">
+  The holistic roadway counter from <a href="https://www.trafficmonitor.ai/">TrafficMonitor.ai</a>.<br>
+  A Raspberry Pi, a camera, a Doppler radar, and this open source software count everyone who goes by, and how fast.
+</p>
 
-![Traffic Monitor Roadway Graphic](static/img/tm-roadway-graphic.png)
+<p align="center">
+  <a href="https://www.roadwaybiome.com/shop/traffic-monitor-177"><img alt="Buy one built" src="static/img/readme/sign-buy.svg" height="54"></a>
+  <a href="#build-your-own"><img alt="Build your own" src="static/img/readme/sign-build.svg" height="54"></a>
+  <a href="https://docs.trafficmonitor.ai/"><img alt="Read the docs" src="static/img/readme/sign-docs.svg" height="54"></a>
+</p>
 
-## Highlights and capabilities
-- 🧮 Reporting roadway utilization - counting cars 🚗, bicycles 🚲, pedestrians 🚶, and more! 🐕🐈🏍️🚜
-- 🚨 Capturing roadway users' speeds - measuring speeds, capturing image and video of event.
-- 📷 Privacy-focused, local inferencing (no cloud required) only collects and sends data you specify.
-- 🐘 Permanent, long-term deployment on roadways to monitor roadway usage.
-- 🐜 Temporary, remote deployments utilizing the low-power footprint and batteries.
-- 💡 Extensible with any Raspberry Pi-compatible senosrs and components; e.g. Air Quality sensor for analog gas: RED, OX, NH3, noise, light, proximity, temperature, pressure, humidty and Particulate Matter (PM 5, 2.5, 1).
+<p align="center">
+  <a href="https://github.com/glossyio/traffic-monitor/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/glossyio/traffic-monitor?color=005050"></a>
+  <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/github/license/glossyio/traffic-monitor?color=005050"></a>
+  <a href="https://trafficmonitor.zulipchat.com"><img alt="Chat on Zulip" src="https://img.shields.io/badge/chat-Zulip-005050?logo=zulip"></a>
+</p>
 
-## Documentation 📚
-Visit our official documentation at [docs.trafficmonitor.ai](https://docs.trafficmonitor.ai/) for an introduction, recommended hardware, deployment and mounting guide, setup guide, configuration, data payloads, and more.
+## Privacy by design
 
-## Build your own device (DIY) 🧑‍🔬
+<p align="center">
+  <img alt="A mock citation that says: You are counted, not tracked. This is not a ticket. What went by: bicycle. When: August 12, 12:00 pm. Which way: outbound. How fast: 12.4 mph. Name: not asked. Face: not matched. Plate: not read. Amount due: $0. Data processed locally. www.trafficmonitor.ai" src="static/img/readme/not-a-ticket.svg" width="720">
+</p>
 
-### Getting Started
+Our privacy-forward approach captures the what, when, which way, and how fast, not the who. Each passer-by becomes one row in a SQLite file on the device, and it stays there unless the owner shares it. By default, nothing in that row says who you are or follows you past the camera's view.
 
-See the [Getting Started](https://docs.trafficmonitor.ai/latest/getting-started/) docs for full walkthrough.
+**The fine print.** The database holds no images or video, and plate and face recognition are off, unless the owner changes the settings. Short clips and snapshots, which can show faces and plates, are kept apart from the database for about an hour so the owner can check the counts. The owner makes the calls.
 
-### Hardware Components
-The Traffic Monitor is designed on the [Raspberry Pi 5](https://www.raspberrypi.com/products/raspberry-pi-5/) and a variety of commodity hardware to keep it accessible, low-cost, upgradable, and repairable.  See [Recommended Hardware](https://docs.trafficmonitor.ai/latest/build-your-own-device-diy/recommended-hardware/) docs for more information.
+Learn more: [Data and privacy](https://docs.trafficmonitor.ai/latest/data-and-payloads/data-overview/) lists everything it keeps.
 
-### Software Installation
-1. Install Raspberry Pi OS 64-bit Lite with [RPi Imager](https://www.raspberrypi.com/documentation/computers/getting-started.html#install-using-imager)
-1. Connect to your device via SSH and [Install the TM Software](https://docs.trafficmonitor.ai/latest/software-installation/).
-    1. `sudo apt update && sudo apt install -y git`
-    1. `git clone https://github.com/glossyio/traffic-monitor`
-    1. `bash traffic-monitor/script/tmsetup.sh`
-1. [Deploy and mount](https://docs.trafficmonitor.ai/latest/deployment-and-mounting-guide/) your TM
-2. [Set up](https://docs.trafficmonitor.ai/latest/setup-guide/) zones, location, and enable sensors
-7. Start capturing roadway usage data!
+## Why you'll like it
 
-## Configuration ✅
-See [Setup Guide](https://docs.trafficmonitor.ai/latest/setup-guide/).
+We believe open data can help tell the story of a street. Traffic Monitor was built by data nerds, for data nerds and transportation advocates, to capture and share the holistic roadway experience.
 
-## User Interfaces (UI) / port numbers references 🖥️
-Every address below except Cockpit's needs the device's login. On a new device, the home page first asks you to claim it with the setup code the installer prints; see [Control app and login](https://docs.trafficmonitor.ai/latest/use/control-app/).
+![Two hands holding a Traffic Monitor, a charcoal case with TrafficMonitor.ai on the front and a window for the camera and radar](static/img/readme/in-hand.jpg)
 
-- `http://<device_ip_address>/` is the home page, with links to every app below that your account can open.
-- `http://<device_ip_address>/ui/` is the [Node-RED](https://nodered.org/) dashboard and your primary device dashboard, use it to ensure it is capturing events, see the latest events, and see summarized stats.
-- `http://<device_ip_address>/frigate/` to view the [Frigate](https://github.com/blakeblackshear/frigate) interface and make any configuration changes specific to your deployment
-- `http://<device_ip_address>/feeds/` shows the [go2rtc](https://github.com/AlexxIT/go2rtc) camera streams on the Raspberry Pi, for viewing only, and opens for the device's administrator. Use this if your cameras are giving errors in Frigate.
-- `http://<device_ip_address>:9090/` opens [Cockpit](https://cockpit-project.org/) for system administration: services, logs, updates, containers, and a terminal. Log in with your Raspberry Pi user account; the device's own login doesn't apply there.
-- `http://<device_ip_address>/nr/` is the Node-RED flow editor used to develop the logic to connect events to speeds, create event records, capture radar readings, and more. This is primarily used by developers, and opens for the device's administrator.
+- **Multiple sensors, one record.** The camera knows what went by, the radar knows how fast, and an optional air quality sensor knows what's in the air. It all lands in one database.
+- **No cloud required.** Once it's installed, it runs without the internet as an edge computer, right there on the street. It has its own Wi-Fi hotspot, so you can set it up from your phone.
+- **Your data is an event-level file.** Download it from your browser and open it in Python, R, or any SQLite tool. [Every column is documented](https://docs.trafficmonitor.ai/latest/data-and-payloads/events-payload/).
+- **It's a glass box.** The code is GPL, and the logic is in Node-RED flows you can open and rewire.
+- **Right-to-repair.** It's built from off-the-shelf parts in a [3D-printable case](https://github.com/greendormer/tm-enclosure-3d), with [public build instructions](https://docs.trafficmonitor.ai/latest/build-your-own-device-diy/assembly-instructions/). Fix it, upgrade it, or take it apart to see how it works.
 
-See [Network ports](https://docs.trafficmonitor.ai/latest/reference/network/) for the ports the device opens.
+## On real streets
 
-## Troubleshooting ⚠️
+![Two Traffic Monitors on a wooden post, one charcoal and one blue, above an LED sign with the day's counts: bike 161, car 152](static/img/readme/on-a-post.jpg)
 
-No events are being captured? Review the [Setup Guide](https://docs.trafficmonitor.ai/latest/setup-guide/) to ensure the zones are properly set up and the camera is enabled and detecting:
-- In Frigate > Settings> Configuration Editor:
-    - Enable camera(s) (`cameras` --> `enabled: true`)
-    - Enable detection (`detect` --> `enabled: true`)
-- In Node-RED: 
-    - Enable camera(s) (`sensors` --> `cameras` --> `your_cam_name` --> `enabled: true`)
+Traffic Monitors are out on porches, posts, and rooftops, counting around the clock. Some have been up for well over a year.
 
-If you are having detection issues, review the [Frigate Camera Setup](https://docs.frigate.video/frigate/camera_setup) documentation.
+<img align="right" width="36%" alt="Hands holding a Traffic Monitor on a rooftop, above a street with a green bike lane" src="static/img/readme/on-a-rooftop.jpg">
 
-## Screenshots
-Device dashboard available at `http://<device_ip_address>/ui/`.
+**See it live.** The [Traffic Map](https://map.roadwaybiome.com) shows real streets in Portland, Oregon: how many people walk, bike, and drive by, hour by hour, and how fast. It's early days, with a handful of sites so far. Want your street on it? [Say hello](https://trafficmonitor.zulipchat.com/).
 
-Cumulative events by object for the day (resets daily).
-![events-counts-daily](static/img/events-counts-daily.png)
+**See what it can show.** Over **57 days** around a pop-up plaza in Portland, three Traffic Monitors logged more than **1.4 million detection events**. [The case study](https://www.roadwaybiome.com/future-green-plaza) shows what changed on the street while the plaza was there, and after it was gone.
 
-Last 5 events detected and confirmed by radar.
-![events-zone_radar-last5](static/img/events-zone_radar-last5.png)
+Both are by [Roadway Biome](https://www.roadwaybiome.com/), a product of Green Dormer Solutions, LLC.
 
-Car object speed statistics for the day (resets daily).
-![event-car-speed-stats-daily](static/img/event-car-speed-stats-daily.png)
+<br clear="right">
 
-Hourly events count by object for the last 24-hours.
-![events-hourly-24-hours](static/img/events-hourly-24-hours.png)
+**Ask your own question.** When does a school parking lot fill up? The order in which cars cross the camera's zones has the answer:
 
-Daily events count by object for the last 10-days.
-![events-daily-10-day](static/img/events-daily-10-day.png)
+![A chart titled: Nearly 300 cars turn into the lot each school day. Arrivals peak at drop-off, around 8 am, and departures peak at pick-up, around 2:30 pm. 294 vehicles a day turn into the lot, against 76 before school began.](static/img/readme/school-parking-lot.png)
 
-Dashboard sample, using the granular backend data
-![dashboard-sample](static/img/dashboard-sample-01.png)
+## Build your own
 
-Air Quality sample
-![air-quality-sample](static/img/aq-dash1.png)
+![The parts for four Traffic Monitors laid out on a table, with their 3D-printed cases](docs/assets/images/Screenshot_20260217_143355.png)
+
+Start with a Raspberry Pi 5, a camera, and an AI accelerator. Add the radar for accurate speeds. [The parts list](https://docs.trafficmonitor.ai/latest/build-your-own-device-diy/recommended-hardware/) has the details.
+
+Then put Raspberry Pi OS Lite (64-bit) on the card and choose how to install the software:
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+<img alt="On the Raspberry Pi: one line in a terminal, connected to one Traffic Monitor" src="static/img/readme/install-on-the-pi.svg" width="100%">
+
+**Best for your first unit.** Log in to the Raspberry Pi over SSH and run one line.
+
+</td>
+<td width="50%" valign="top">
+
+<img alt="From your own computer: a laptop connected to several Traffic Monitors at once" src="static/img/readme/install-from-a-computer.svg" width="100%">
+
+**Best for several units.** Stay on your Linux or Mac computer and install to one, or a whole batch, over SSH.
+
+</td>
+</tr>
+</table>
+
+**On the Raspberry Pi**, after logging in to SSH run this command:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/glossyio/traffic-monitor/main/script/install.sh | bash
+```
+
+It asks for your password at the start and again about a minute in.
+
+**Remote install from your own computer**, with commas between the Pi addresses if you have several:
+
+```bash
+git clone https://github.com/glossyio/traffic-monitor
+bash traffic-monitor/script/tmsetup.sh -H <pi_address1>,<pi_address2> -l <username> -k -K
+```
+
+Either way, it takes 20-30 minutes or more to run, so kick it off and go make a coffee ☕. When it's done, it shows a setup code. From there [finish the setup from your phone or computer](https://docs.trafficmonitor.ai/latest/setup-guide/). 
+
+[Install the software](https://docs.trafficmonitor.ai/latest/software-installation/) explains both ways in detail.
+
+## Under the hood
+
+Want to learn more? Traffic Monitor brings together open source projects you may already know, and installs and updates them as one.
+
+| Job | Built with | Code |
+|---|---|---|
+| See and follow each object | [Frigate](https://github.com/blakeblackshear/frigate), on a Hailo or Coral accelerator | [`container/frigate`](container/frigate) |
+| Match objects to radar speeds | [Node-RED](https://nodered.org/) | [`container/node-red-tm`](container/node-red-tm) |
+| Keep the data | [SQLite](https://sqlite.org/) | [`schema`](container/node-red-tm/schema) |
+| Run setup, login, and updates | FastAPI and Vue | [`tm-control`](tm-control) |
+| Install it all | Ansible and Podman | [`script`](script) |
+
+## Pick your lane
+
+However you'd like to get involved, there's a lane for you.
+
+| You want to… | Go this way |
+|---|---|
+| **Buy one**, assembled or as a kit | [Roadway Biome shop](https://www.roadwaybiome.com/shop/traffic-monitor-177) |
+| **Have a street studied** | [Talk to Roadway Biome](https://www.roadwaybiome.com/contact-us) |
+| **Build one** | [Choose your path](https://docs.trafficmonitor.ai/latest/getting-started/) |
+| **Ask, or show off your setup** | [Zulip chat](https://trafficmonitor.zulipchat.com/) |
+| **Work on the code** | [CONTRIBUTING.md](CONTRIBUTING.md). No Raspberry Pi needed: part of it [runs on a laptop](docs/development/tm-control.md#run-it-on-a-laptop). |
+| **Report a security problem** | Privately, please: [SECURITY.md](SECURITY.md) |
+
+---
+
+Traffic Monitor is free software under the [GNU GPL v3.0](LICENSE). Thank you to [Frigate](https://github.com/blakeblackshear/frigate), [Node-RED](https://nodered.org/), and [go2rtc](https://github.com/AlexxIT/go2rtc), which it's built on and isn't affiliated with.
+
+<p align="center">Built with 💚 in PDX for the world.</p>
+
+<p align="center"><strong>Be Counted.</strong></p>
