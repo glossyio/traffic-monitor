@@ -1,5 +1,5 @@
 <!--
-  The frame around every page. Before login (and while a new license waits for an admin) a page stands alone in a
+  The frame around every page. Before login (and while a new agreement waits for an admin) a page stands alone in a
   narrow column. After login, pages get the app bar and the menu, which stays open on wide screens and slides in from
   the menu button below Vuetify's md breakpoint (960 px).
 -->
@@ -31,8 +31,8 @@ const unreachable = computed(
   () => (!session.loaded && session.loadError !== '') || asking.value || reloading.value,
 )
 
-// The page's name for the tab: its own title, or else its entry in the menu. Setup, login, and the license pages stand
-// alone but still name the unit; only the error page, with no answer to take the name from, says "Traffic Monitor".
+// The page's name for the tab: its own title, or else its entry in the menu. Setup, login, and the agreement pages
+// stand alone but still name the unit; only the error page, with no answer to take the name from, says "Traffic Monitor".
 const standalone = computed(() => unreachable.value || !!route.meta.bare)
 const pageName = computed(
   () => route.meta.title ?? MODULES.flatMap((module) => module.nav).find((item) => item.to === route.path)?.title,

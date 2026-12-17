@@ -1,7 +1,7 @@
-<!-- eula-version: 2026-12-16 -->
+<!-- eula-version: 2026-12-17 -->
 # Traffic Monitor operator agreement
 
-Effective December 16, 2026
+Effective December 17, 2026
 
 This agreement is between you and Green Dormer Solutions, LLC ("we" and "us"), which maintains Traffic Monitor and sells products and services under the Roadway Biome brand. It covers your use of a device that runs the Traffic Monitor software, whether you built the device or bought it. It isn't a software license: section 1 says where your rights to the software come from.
 
@@ -26,7 +26,7 @@ The mounting guide says more: `docs.trafficmonitor.ai/latest/deployment-and-moun
 
 ## 3. Privacy and recording
 
-We design Traffic Monitor with privacy in mind. It detects objects on the device itself, and with the default settings its database holds labels, speeds, and times, not images or license plates. But it does have a camera. It shows live video, it keeps snapshots and short clips of what it detects for about an hour by default, and it can be set to keep more.
+We design Traffic Monitor with privacy in mind. It detects objects on the device itself, and with the default settings its database holds labels, speeds, times, and the location you enter, rounded to about 1 km (0.6 mi), not images or license plates. But it does have a camera. It shows live video, it keeps snapshots and short clips of what it detects for about an hour by default, and it can be set to keep more.
 
 You decide what the device sees, what it records, how long it keeps it, who can see it, and where it goes. You, not we, are responsible for the data on your device, which includes:
 

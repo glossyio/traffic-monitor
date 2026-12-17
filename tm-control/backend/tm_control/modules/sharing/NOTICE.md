@@ -1,7 +1,7 @@
 <!-- notice-version: 2026-12-16 -->
 # Sharing with Traffic Monitor's server
 
-This notice covers what your device sends to Traffic Monitor's server (tb.roadwaybiome.com), and what is done with it. The server is run by Green Dormer Solutions, LLC ("Green Dormer"), which sells products and services under the Roadway Biome brand. It doesn't cover a server you run yourself or any other server.
+This notice covers what your device sends to Traffic Monitor's server (tb.roadwaybiome.com), and what is done with it. The server is run by Green Dormer Solutions, LLC ("Green Dormer"), which sells products and services under the Roadway Biome brand. This notice doesn't cover a server you run yourself or any other server.
 
 Sharing is off until you turn it on. Each choice below is separate, and you can turn each one off on this page at any time. The data on your device, and the dashboards on your device, stay yours whether you share or not.
 

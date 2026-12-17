@@ -113,7 +113,7 @@ def verify(request: Request):
 
     Only nginx's internal /_auth locations call verify, and only they set X-TM-Required-Role (viewer or admin);
     nginx refuses the path from the network and clears the header on /api/. Any other call gets 404 and no identity.
-    401 with X-TM-Redirect sends the browser to /setup, /login?next=..., /welcome (an admin, while a new license
+    401 with X-TM-Redirect sends the browser to /setup, /login?next=..., /welcome (an admin, while a new operator
     agreement waits), /waiting (a viewer, meanwhile), or /admin-only (a viewer's page load, an Accept that names
     text/html, on an admin path). Anything else a viewer asks of an admin path is 403, forbidden.
     200 carries X-TM-User, X-TM-Role, X-TM-Frigate-Secret, and for admins X-TM-NR-Token.

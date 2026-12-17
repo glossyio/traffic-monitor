@@ -822,7 +822,7 @@ def test_a_vendor_file_that_isnt_there_is_a_404(address):
 
 
 def test_setup_status_names_the_unit_without_a_login(host, address):
-    """The login, setup, and license pages put the unit's name in the tab and the title. Only whether it matches
+    """The login, setup, and agreement pages put the unit's name in the tab and the title. Only whether it matches
     comes back, so no device name reaches the output."""
     answer = request_from_this_machine(address, f"{API}/setup/status")
     body = answer.json() if answer.status == 200 else {}
