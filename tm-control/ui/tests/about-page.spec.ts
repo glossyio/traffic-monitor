@@ -58,7 +58,7 @@ describe('the About page', () => {
   it('says what the project is and links to its four places', async () => {
     const page = await aboutPage()
     expect(page.text()).toContain('open source roadway counter and speed monitor')
-    expect(page.text()).toContain('maintained by Roadway Biome')
+    expect(page.text()).toContain('maintained by Green Dormer Solutions, LLC, which')
     for (const [text, href] of OUTSIDE_LINKS) {
       // The repository is linked again, by its address, in the license notice
       const links = page.findAll(`a[href="${href}"]`).filter((a) => a.text() === text)
@@ -66,9 +66,9 @@ describe('the About page', () => {
     }
   })
 
-  it('says whose product Roadway Biome is, with a link to the company', async () => {
+  it('names the company and its brand, with a link to the company', async () => {
     const page = await aboutPage()
-    expect(page.text()).toContain('Roadway Biome is a product of Green Dormer Solutions, LLC.')
+    expect(page.text()).toContain('sells assembled units under the Roadway Biome brand')
     const links = page.findAll('a[href="https://www.greendormer.com/"]')
     expect(links.map((a) => a.text())).toEqual(['Green Dormer Solutions, LLC'])
   })
@@ -77,6 +77,14 @@ describe('the About page', () => {
     const page = await aboutPage()
     expect(page.text()).toContain('Software versions are on the Device page.')
     expect(page.find('a[href="/device"]').exists()).toBe(true)
+  })
+
+  it('leads to the operator agreement, on this device', async () => {
+    const page = await aboutPage()
+    expect(page.text()).toContain('Read the operator agreement that an administrator accepted for this device.')
+    const links = page.findAll('a[href="/about/agreement"]')
+    expect(links.map((a) => a.text())).toEqual(['operator agreement'])
+    expect(links[0].attributes('target')).toBeUndefined()
   })
 
   it('puts Frigate and Node-RED first, each with what it does', async () => {
@@ -154,7 +162,7 @@ describe('the About page', () => {
   it('carries the notices', async () => {
     const text = (await aboutPage()).text()
     for (const sentence of [
-      'Copyright © TrafficMonitor.ai (Traffic Monitor), Roadway Biome, and Green Dormer Solutions, LLC.',
+      'Copyright © Green Dormer Solutions, LLC, and the Traffic Monitor contributors.',
       'GNU General Public License, version 3',
       'It comes with no warranty',
       'write to info@roadwaybiome.com',

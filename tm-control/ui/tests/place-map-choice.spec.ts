@@ -25,7 +25,7 @@ const EXACT = 'The exact location'
 const NONE_NOTE = "This place isn't on the public map. The server still receives what you chose for it."
 const AREA_NOTE = 'The map shows a circle this size. Your device is somewhere in it, and can be near its edge.'
 const EXACT_NOTE =
-  'On the public map, Roadway Biome shows the street block, never the exact spot. Its server works the block out, and a block can take a while to appear. To see it or have it corrected, contact Roadway Biome.'
+  'On the public map, Green Dormer Solutions, LLC shows the street block, never the exact spot. Its server works the block out, and a block can take a while to appear. To see it or have it corrected, contact Green Dormer.'
 const FALLBACK = "Until the block is ready, or if it can't be found, show a circle this size:"
 const OLD_FALLBACK = 'If no block can be shown:'
 const NONE_NOTE_BY_FILE =

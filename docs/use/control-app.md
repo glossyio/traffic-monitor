@@ -12,7 +12,7 @@ The device's [home page](home-page.md) is its control app. It holds the device's
 
 ## Claim the device
 
-A device that has no administrator yet sends every page to setup. That happens on a new device, after an update from a version without the login, and after [`reset-admin`](#if-the-administrators-password-is-lost). Setup has five steps: a welcome page, the license agreement, the administrator account, the system password, and sharing.
+A device that has no administrator yet sends every page to setup. That happens on a new device, after an update from a version without the login, and after [`reset-admin`](#if-the-administrators-password-is-lost). Setup has five steps: a welcome page, the operator agreement, the administrator account, the system password, and sharing.
 
 You need the **setup code**, eight letters and digits written as `XXXX-XXXX`. It comes from one of two places:
 
@@ -29,7 +29,7 @@ You need the **setup code**, eight letters and digits written as `XXXX-XXXX`. It
 To claim the device:
 
 1. Open `http://<device>/`. [Home page and apps](home-page.md) explains how to find the address. On the device's own hotspot, the phone's sign-in window opens it for you; see [Wi-Fi and the hotspot](wifi-hotspot.md).
-2. Choose **Start setup**, read the license agreement, and accept it.
+2. Choose **Start setup**, read the operator agreement, and accept it.
 3. Enter the setup code, then a username and password for the administrator account. Usernames are 3 to 32 characters: lowercase letters, digits, dots, dashes, and underscores. Passwords are at least 10 characters.
 4. Choose **Claim this device**. You're logged in as the administrator.
 5. Set a new [system password](#the-system-password), or choose **Skip and keep the current password**.
@@ -40,11 +40,13 @@ To claim the device:
   <figcaption>Step 3 of setup creates the administrator account</figcaption>
 </figure>
 
+To read the operator agreement again later, open **About** in the menu and choose **operator agreement**. Everyone with an account can read it.
+
 The code works once. After several wrong codes, setup makes you wait before the next try, a little longer after each wrong code.
 
-??? note "When the license agreement changes"
+??? note "When the operator agreement changes"
 
-    An update can bring a new version of the license agreement. Until the administrator accepts it, nobody can open the apps. The administrator sees the new version after logging in. Viewers see **Waiting for an administrator** until it's accepted.
+    An update can bring a new version of the operator agreement. Until the administrator accepts it, nobody can open the apps. The administrator sees the new version after logging in. Viewers see **Waiting for an administrator** until it's accepted.
 
 ## The system password
 
