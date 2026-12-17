@@ -22,7 +22,7 @@ function unclaimedDevice(answers: Record<string, unknown> = {}) {
 
 async function fillClaimForm(wrapper: VueWrapper) {
   await click(wrapper, 'Start setup')
-  await field(wrapper, 'I accept the license agreement').setValue(true)
+  await field(wrapper, 'I accept the operator agreement').setValue(true)
   await click(wrapper, 'Continue')
   await field(wrapper, 'Setup code').setValue('abcd efgh')
   await field(wrapper, 'Username').setValue('owner')
@@ -84,8 +84,8 @@ describe('setup', () => {
     unclaimedDevice()
     const { wrapper } = await mountApp('/setup')
     await click(wrapper, 'Start setup')
-    expect(document.activeElement?.textContent?.trim()).toBe('Read the license agreement')
-    await field(wrapper, 'I accept the license agreement').setValue(true)
+    expect(document.activeElement?.textContent?.trim()).toBe('Read the operator agreement')
+    await field(wrapper, 'I accept the operator agreement').setValue(true)
     await click(wrapper, 'Continue')
     expect(document.activeElement?.textContent?.trim()).toBe('Create the administrator account')
   })

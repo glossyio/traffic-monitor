@@ -212,6 +212,9 @@ from an existing lockfile without trouble, so the image still builds and tests t
 - The `about` module is the About page (`AboutPage.vue`), open to every signed-in user and last in the menu. It makes no
   request of its own. `credits.json` is its list of credits, one row per project; `script/tests/test_about_credits.py`
   checks it against the dependencies. `RoadParade.vue` and `parade.ts` are the parade, described in "The About page" below.
+  `AgreementPage.vue` (`/about/agreement`, linked from the About page, with no menu entry) shows the operator agreement
+  again, from `GET /setup/eula`, at its full height (`EulaText`'s `full`). `EulaText` breaks long words, because the
+  agreement prints web addresses that are wider than a phone.
 - `src/next.ts` decides where to go after login, and refuses to send anyone off the device.
 
 ## The About page
@@ -276,7 +279,7 @@ because Vuetify writes Roboto and capitals into its CSS. The only other CSS:
   its attribution, and its marker. Only `PinMap.vue` imports it, so it loads with the map and not with the page. The
   library draws all of that itself, so there is nothing in Vuetify to use instead; the marker takes the theme's
   `primary`.
-- Three small scoped style blocks: the setup code field; spacing for the license agreement's headings and
+- Three small scoped style blocks: the setup code field; spacing for the operator agreement's headings and
   paragraphs, which come from markdown and can't take Vuetify's classes; and tabular digits for the clocks on the
   Date and time page.
 - `touch-action: none`, as a style attribute on the heading dial's ring only (`HeadingDial.vue`), so a finger dragged

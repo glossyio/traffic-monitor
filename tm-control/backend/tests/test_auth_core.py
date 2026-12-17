@@ -335,7 +335,7 @@ def test_audit_records_rows(state):
 
 def test_load_eula_reads_the_version(tmp_path, settings):
     eula = load_eula(settings.eula_path)
-    assert eula.version == "1" and "placeholder" in eula.markdown
+    assert eula.version and eula.markdown.startswith("# Traffic Monitor operator agreement\n")
     path = tmp_path / "EULA.md"
     path.write_text("<!-- eula-version: 2026.1 -->\n# Terms\n\nText.\n", encoding="utf-8")
     assert load_eula(path).version == "2026.1"

@@ -38,9 +38,9 @@ const rowsOf = (group: string) => credits.filter((row) => row.group === group)
 
     <p class="text-body-1">
       Traffic Monitor is an open source roadway counter and speed monitor. It counts people walking, bicycles, and
-      vehicles and measures speeds, on the device, with a camera and a radar. It is maintained by Roadway Biome, which
-      also sells assembled units and runs the server that units can share data with. Roadway Biome is a product of
-      <a href="https://www.greendormer.com/" v-bind="OUTSIDE">Green Dormer Solutions, LLC</a>.
+      vehicles and measures speeds, on the device, with a camera and a radar. It is maintained by
+      <a href="https://www.greendormer.com/" v-bind="OUTSIDE">Green Dormer Solutions, LLC</a>, which also sells
+      assembled units under the Roadway Biome brand and runs the server that units can share data with.
     </p>
     <!-- A wrapping row with a gap, so the four links stay apart and fit a 360 px phone on two lines -->
     <div class="d-flex flex-wrap gc-6 gr-2 my-4 text-body-1">
@@ -48,6 +48,8 @@ const rowsOf = (group: string) => credits.filter((row) => row.group === group)
     </div>
     <p class="text-body-1">
       Software versions are on the <router-link to="/device" class="text-primary">Device page</router-link>.
+      Read the <router-link to="/about/agreement" class="text-primary">operator agreement</router-link> that an
+      administrator accepted for this device.
     </p>
 
     <section class="mt-10">
@@ -102,7 +104,7 @@ const rowsOf = (group: string) => credits.filter((row) => row.group === group)
     <section class="mt-10">
       <h2 class="text-h6 mb-2">Licenses and source code</h2>
       <p class="text-body-1 mb-3">
-        Copyright © TrafficMonitor.ai (Traffic Monitor), Roadway Biome, and Green Dormer Solutions, LLC. Traffic Monitor is
+        Copyright © Green Dormer Solutions, LLC, and the Traffic Monitor contributors. Traffic Monitor is
         free software under the
         <a :href="`${REPO}/blob/main/LICENSE`" v-bind="OUTSIDE">GNU General Public License, version 3</a>. It comes with no
         warranty. Its source code is at <a :href="REPO" v-bind="OUTSIDE">github.com/glossyio/traffic-monitor</a>.

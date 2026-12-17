@@ -1,15 +1,20 @@
 import logging
 import sqlite3
+from datetime import datetime
 
 import pytest
 
 from tm_control.core.auth import COOKIE_NAME, Device, SetupCode, Users
+from tm_control.core.settings import EULA_PATH
 from tm_control.modules import MODULES
+from tm_control.modules.setup.eula import load_eula
 from tm_control.modules.system.router import FAKE_HOSTNAME
 
 ORIGIN = {"Origin": "http://tm-test.local"}
 CLAIM = "/api/v1/setup/claim"
 ADMIN = ("admin", "correct horse 1")
+# The agreement as packaged, so a new version of it doesn't change these tests
+EULA = load_eula(EULA_PATH)
 # The fixture manifest's home-page theme
 THEME = {
     "font": "Helvetica",
@@ -18,7 +23,7 @@ THEME = {
 
 
 def claim_body(code, **changes):
-    return {"setup_code": code, "username": "owner", "password": "owner pass 12", "eula_version": "1", **changes}
+    return {"setup_code": code, "username": "owner", "password": "owner pass 12", "eula_version": EULA.version, **changes}
 
 
 def wrong_code(code):
@@ -42,28 +47,34 @@ def test_status_and_eula_are_open(client):
     assert r.status_code == 200
     assert r.json() == {
         "claimed": False,
-        "eula": {"version": "1", "accepted": False},
+        "eula": {"version": EULA.version, "accepted": False},
         "theme": THEME,
         "hotspot": None,
         "hostname": FAKE_HOSTNAME,
     }
     r = client.get("/api/v1/setup/eula")
-    assert r.status_code == 200 and r.json()["version"] == "1" and "placeholder" in r.json()["markdown"]
+    assert r.status_code == 200 and r.json() == {"version": EULA.version, "markdown": EULA.markdown}
 
 
 def test_the_eula_and_the_sharing_notice_load_with_their_own_markers(client, settings, tmp_path):
-    from tm_control.modules.setup.eula import load_eula, load_versioned
+    from tm_control.modules.setup.eula import load_versioned
     from tm_control.modules.sharing.notice import NOTICE_PATH, load_notice
 
     assert load_eula(settings.eula_path) == client.app.state.eula
-    assert client.app.state.eula.version == "1"
     notice = client.app.state.notice
     assert notice == load_notice() == load_versioned(NOTICE_PATH, "notice")
-    assert notice.version == "2026-12" and notice.markdown.startswith("# Sharing with Traffic Monitor's server")
+    assert notice.version == "2026-12-16" and notice.markdown.startswith("# Sharing with Traffic Monitor's server")
     with pytest.raises(ValueError, match="notice-version"):
         load_versioned(settings.eula_path, "notice")  # the EULA's marker isn't the notice's
     with pytest.raises(ValueError, match="eula-version"):
         load_eula(NOTICE_PATH)
+
+
+def test_the_agreements_version_is_the_date_it_takes_effect():
+    """The version decides who is asked to accept again, and the date is what they read, so the two move together."""
+    title, effective = EULA.markdown.split("\n\n")[:2]
+    assert title == "# Traffic Monitor operator agreement"
+    assert datetime.strptime(effective, "Effective %B %d, %Y").date().isoformat() == EULA.version
 
 
 def test_status_gives_the_theme_before_anyone_logs_in(client):
@@ -95,7 +106,7 @@ def test_claim_with_the_right_code_creates_the_admin_and_logs_in(client, setup_c
     assert set(r.json()["user"]) == {"id", "username", "role", "created_at"}
     assert COOKIE_NAME in r.cookies
     status = client.get("/api/v1/setup/status").json()
-    assert (status["claimed"], status["eula"]) == (True, {"version": "1", "accepted": True})
+    assert (status["claimed"], status["eula"]) == (True, {"version": EULA.version, "accepted": True})
     assert client.get("/api/v1/auth/session").json()["user"]["username"] == "owner"
     assert Device(client.app.state.state).setup_code_hash() is None  # the code works once
 
@@ -206,19 +217,19 @@ def test_claim_never_logs_the_code_or_password(client, setup_code, caplog):
 
 def test_eula_accept_is_admin_only_and_needs_the_current_version(claimed_client, login, settings):
     url = "/api/v1/setup/eula/accept"
-    r = claimed_client.post(url, json={"version": "1"}, headers=ORIGIN)
+    r = claimed_client.post(url, json={"version": EULA.version}, headers=ORIGIN)
     assert r.status_code == 401
     Users(claimed_client.app.state.state).create("viewer", "viewer pass 1", "viewer")
     login(claimed_client, "viewer", "viewer pass 1")
-    r = claimed_client.post(url, json={"version": "1"}, headers=ORIGIN)
+    r = claimed_client.post(url, json={"version": EULA.version}, headers=ORIGIN)
     assert r.status_code == 403 and r.json()["error"]["code"] == "forbidden"
     login(claimed_client, *ADMIN)
     r = claimed_client.post(url, json={"version": "0"}, headers=ORIGIN)
     assert r.status_code == 422 and r.json()["error"]["code"] == "validation"
-    r = claimed_client.post(url, json={"version": "1"}, headers=ORIGIN)
+    r = claimed_client.post(url, json={"version": EULA.version}, headers=ORIGIN)
     assert r.status_code == 204
     admin = Users(claimed_client.app.state.state).by_username("admin")
-    assert (admin.id, "eula.accept", "1") in audit_rows(settings)
+    assert (admin.id, "eula.accept", EULA.version) in audit_rows(settings)
 
 
 def test_audit_records_the_claim(client, setup_code, settings):

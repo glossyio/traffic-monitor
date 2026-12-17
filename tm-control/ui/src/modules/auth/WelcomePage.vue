@@ -1,4 +1,4 @@
-<!-- An admin accepts a new version of the license agreement (POST /setup/eula/accept), which reopens the apps. -->
+<!-- An admin accepts a new version of the operator agreement (POST /setup/eula/accept), which reopens the apps. -->
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -45,16 +45,16 @@ onMounted(loadEula)
 
 <template>
   <section>
-    <h1 class="text-h5 text-primary mb-4">Accept the new license agreement</h1>
+    <h1 class="text-h5 text-primary mb-4">Accept the new operator agreement</h1>
     <p class="text-body-1 mb-6">
-      The license agreement has changed. The device's apps stay closed to everyone until you accept the new version.
+      The operator agreement has changed. The device's apps stay closed to everyone until you accept the new version.
     </p>
     <v-progress-linear v-if="!eula && !error" indeterminate color="primary" class="mb-4" />
     <EulaText v-if="eula" :markdown="eula.markdown" />
     <v-checkbox
       v-model="accepted"
       :disabled="!eula"
-      label="I accept the license agreement"
+      label="I accept the operator agreement"
       hide-details
       class="mt-4 mb-4 ms-n2"
     />

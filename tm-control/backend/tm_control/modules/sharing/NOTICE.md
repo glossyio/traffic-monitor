@@ -1,7 +1,7 @@
-<!-- notice-version: 2026-12 -->
+<!-- notice-version: 2026-12-16 -->
 # Sharing with Traffic Monitor's server
 
-This notice covers what your device sends to Traffic Monitor's server (tb.roadwaybiome.com), run by Roadway Biome, and what is done with it. It doesn't cover a server you run yourself or any other server.
+This notice covers what your device sends to Traffic Monitor's server (tb.roadwaybiome.com), and what is done with it. The server is run by Green Dormer Solutions, LLC ("Green Dormer"), which sells products and services under the Roadway Biome brand. It doesn't cover a server you run yourself or any other server.
 
 Sharing is off until you turn it on. Each choice below is separate, and you can turn each one off on this page at any time. The data on your device, and the dashboards on your device, stay yours whether you share or not.
 
@@ -11,14 +11,14 @@ Your device sends its counts, speeds, and radar and air-quality readings. For ea
 
 It doesn't send images, video, plate reads, where an object was in the camera's picture (the path it took and where its box was), your device's name on your network, the rest of your device's settings, your Wi-Fi details, or the descriptions you give places.
 
-Roadway Biome uses the data to run the service and to study traffic. It may also use it:
+Green Dormer uses the data to run the service and to study traffic. It may also use it:
 
-- to offer dashboards and reports beyond what your device shows, for people such as advocates and traffic engineers. Some may be free and some may be part of a paid account; Roadway Biome intends to keep a free option.
+- to offer dashboards and reports beyond what your device shows, for people such as advocates and traffic engineers. Some may be free and some may be part of a paid account; Green Dormer intends to keep a free option.
 - in advocacy for safer streets, where it may be combined with data from other devices in the same area.
 
-What Roadway Biome makes public from this data is meant to be aggregated, not one device's readings on their own. The public map is the exception, and it is a separate choice below.
+What Green Dormer makes public from this data is meant to be aggregated, not one device's readings on their own. The public map is the exception, and it is a separate choice below.
 
-How the data is used is governed by [Roadway Biome's Terms of Service](https://www.roadwaybiome.com/terms), which take precedence over this summary.
+How the data is used is governed by the [Roadway Biome Terms of Service](https://www.roadwaybiome.com/terms), which take precedence over this summary.
 
 ## The location the server receives
 
@@ -26,9 +26,11 @@ You choose one of three, and can change it on this page at any time.
 
 **No location.** Your device sends its data without coordinates. The database on your device still stores each place's location rounded to about 1 km (0.6 mi).
 
-**An approximate location.** Your device sends the location rounded to about 1 km (0.6 mi), as its database stores it, and an area of the size you chose that holds the device: a centre and a radius. The device can be anywhere in the area. A smaller area is closer than the rounded location; with the largest, the rounded location is left out. Roadway Biome may use the area to place the device in its dashboards and reports and to run the service. It isn't published or given to anyone else.
+**An approximate location.** Your device sends the location rounded to about 1 km (0.6 mi), as its database stores it, and an area of the size you chose that holds the device: a centre and a radius. The device can be anywhere in the area. A smaller area is closer than the rounded location; with the largest, the rounded location is left out. Green Dormer may use the area to place the device in its dashboards and reports and to run the service. It isn't published or given to anyone else.
 
-**The exact location.** Your device also sends the exact coordinates of the place it is at. Roadway Biome may use them to place the device accurately in its dashboards and reports (where your account has them), to work out which street block the device is on, and to run the service. Reports and advocacy may name that street block. The exact coordinates aren't published or given to anyone else.
+**The exact location.** Your device also sends the exact coordinates of the place it is at. Green Dormer may use them to place the device accurately in its dashboards and reports (where your account has them), to work out which street block the device is on, and to run the service. Reports and advocacy may name that street block. The exact coordinates aren't published or given to anyone else.
+
+"Anyone else" here doesn't include companies that store or process data for Green Dormer, only to do that work, or disclosures the law requires.
 
 Choosing a coarser one stops your device sending the finer one. What was already received stays on the server and is handled under the Terms of Service; to ask for it to be deleted, see below.
 
@@ -38,7 +40,7 @@ Not offered yet.
 
 ## Turning sharing off
 
-Turning off "Share data" stops every upload. What the server already has stays there. To ask for it to be deleted, contact Roadway Biome at [info@roadwaybiome.com](mailto:info@roadwaybiome.com).
+Turning off "Share data" stops every upload. What the server already has stays there. To ask for it to be deleted, contact Green Dormer at [info@roadwaybiome.com](mailto:info@roadwaybiome.com).
 
 ## Changes to this notice
 

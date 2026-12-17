@@ -22,7 +22,7 @@ router = APIRouter(prefix="/setup", tags=["setup"])
 
 def _check_eula_version(request: Request, version: str) -> None:
     if version != request.app.state.eula.version:
-        raise ApiError(422, "validation", "That isn't the current license agreement. Reload the page to read it.")
+        raise ApiError(422, "validation", "That isn't the current operator agreement. Reload the page to read it.")
 
 
 @router.get("/status")

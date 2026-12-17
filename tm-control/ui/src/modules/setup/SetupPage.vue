@@ -1,5 +1,5 @@
 <!--
-  First run, in five steps on one page: welcome, the license agreement, the administrator account (which claims the
+  First run, in five steps on one page: welcome, the operator agreement, the administrator account (which claims the
   device with its setup code), an optional new system password, and sharing (the Sharing page's form, when the
   ThingsBoard token is already set; nothing is shared unless the admin turns it on). The API checks everything; this
   page collects the answers, posts them, and shows the API's messages.
@@ -19,7 +19,7 @@ import SharingForm from '../sharing/SharingForm.vue'
 
 type SharingState = components['schemas']['SharingState']
 
-const STEPS = ['Welcome', 'License agreement', 'Administrator account', 'System password', 'Sharing']
+const STEPS = ['Welcome', 'Operator agreement', 'Administrator account', 'System password', 'Sharing']
 
 const session = useSession()
 const router = useRouter()
@@ -37,7 +37,7 @@ watch(step, async () => {
 
 const required = (value: string) => !!value || 'Fill this in.'
 
-// Step 2: the license agreement
+// Step 2: the operator agreement
 const eula = ref<Eula | null>(null)
 const eulaError = ref('')
 const accepted = ref(false)
@@ -205,7 +205,7 @@ function finish() {
     <section v-if="step === 1">
       <h1 ref="heading" tabindex="-1" class="text-h5 text-primary mb-4">Set up this Traffic Monitor</h1>
       <p class="text-body-1 mb-4">
-        Setup takes a few minutes. You'll accept the license agreement, create the administrator account for this
+        Setup takes a few minutes. You'll accept the operator agreement, create the administrator account for this
         device, and can give the device a new system password.
       </p>
       <p class="text-body-1 mb-8">
@@ -216,7 +216,7 @@ function finish() {
     </section>
 
     <section v-else-if="step === 2">
-      <h1 ref="heading" tabindex="-1" class="text-h5 text-primary mb-4">Read the license agreement</h1>
+      <h1 ref="heading" tabindex="-1" class="text-h5 text-primary mb-4">Read the operator agreement</h1>
       <v-alert v-if="eulaError" type="error" class="mb-4">
         {{ eulaError }}
         <template #append>
@@ -228,7 +228,7 @@ function finish() {
       <v-checkbox
         v-model="accepted"
         :disabled="!eula"
-        label="I accept the license agreement"
+        label="I accept the operator agreement"
         hide-details
         class="mt-4 mb-6 ms-n2"
       />

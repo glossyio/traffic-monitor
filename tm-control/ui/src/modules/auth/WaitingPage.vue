@@ -1,4 +1,4 @@
-<!-- A viewer's page while a new license agreement waits for an admin to accept it. -->
+<!-- A viewer's page while a new operator agreement waits for an admin to accept it. -->
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -19,7 +19,7 @@ async function checkAgain() {
   <section>
     <h1 class="text-h5 text-primary mb-4">Waiting for an administrator</h1>
     <p class="text-body-1 mb-6">
-      The license agreement has changed. An administrator of this device must accept the new version before you can
+      The operator agreement has changed. An administrator of this device must accept the new version before you can
       open the apps.
     </p>
     <v-alert v-if="stillWaiting" type="info" class="mb-6">An administrator hasn't accepted it yet.</v-alert>

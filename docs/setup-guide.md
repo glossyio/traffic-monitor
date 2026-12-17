@@ -20,7 +20,7 @@ A device you didn't give a Wi-Fi network when imaging the card is reached throug
 
 A device that hasn't been claimed opens its setup page:
 
-1. Choose **Start setup**, and read and accept the license agreement.
+1. Choose **Start setup**, and read and accept the operator agreement.
 2. Enter the setup code from the end of the installer's output, or from the card that came with a pre-built unit. `sudo tm-control card` on the device shows it again.
 3. Create the administrator account with a username and password, and choose **Claim this device**.
 4. Optionally, set a new system password for Cockpit and SSH.
