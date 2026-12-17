@@ -22,12 +22,12 @@ router = APIRouter(prefix="/setup", tags=["setup"])
 
 def _check_eula_version(request: Request, version: str) -> None:
     if version != request.app.state.eula.version:
-        raise ApiError(422, "validation", "That isn't the current license agreement. Reload the page to read it.")
+        raise ApiError(422, "validation", "That isn't the current operator agreement. Reload the page to read it.")
 
 
 @router.get("/status")
 def status(request: Request):
-    """Also the device's home-page theme and its name, so the setup, login, and license pages use its colors and name
+    """Also the device's home-page theme and its name, so the setup, login, and agreement pages use its colors and name
     the unit before anyone logs in (mDNS announces the name anyway), and, when the page came over the hotspot (nginx
     sets X-TM-Hotspot to exactly 1), the name an iPhone can open outside it."""
     app_state = request.app.state

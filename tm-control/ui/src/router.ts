@@ -1,6 +1,6 @@
 // The pages, and where each navigation may go. nginx serves index.html for every path it doesn't know, and this
 // router picks the page: an unclaimed device shows setup, a visitor without a session the login page, an outstanding
-// license the license page (admins) or a waiting page (viewers), and admin-only pages need an admin.
+// agreement the agreement page (admins) or a waiting page (viewers), and admin-only pages need an admin.
 import { createRouter, createWebHistory, type RouteLocationNormalized, type RouteLocationRaw, type RouterHistory } from 'vue-router'
 import { whenSessionLost } from './api/client'
 import type { User } from './api/types'
@@ -10,7 +10,7 @@ import { useSession } from './stores/session'
 declare module 'vue-router' {
   interface RouteMeta {
     adminOnly?: boolean // only admins may open it
-    bare?: boolean // shown without the menu, before login or while the license is outstanding
+    bare?: boolean // shown without the menu, before login or while the agreement is outstanding
     title?: string // the page's name in the tab, for a page with no entry in the menu
   }
 }

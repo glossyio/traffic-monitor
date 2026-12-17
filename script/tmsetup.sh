@@ -285,9 +285,9 @@ _take_run_lock() { # Take the lock that lets one install or update run on this d
 
 _tmsetup_local(){ # Installation on localhost only
   printf "This will install the traffic monitor software on this device: %s\n" "$(hostname)"
-  # Check before anything uses sudo; once it caches a password, sudo -n would pass.
+  # -k: ignore a password sudo already holds, such as from installing git a moment ago. Ansible can't use it.
   # Without a terminal Ansible can't ask, so skip the check and let a failed run print the -K hint.
-  if [[ -t 0 && " ${_EXTRA_ARGS} " != *" -K "* ]] && ! sudo -n true 2>/dev/null; then
+  if [[ -t 0 && " ${_EXTRA_ARGS} " != *" -K "* ]] && ! sudo -k -n true 2>/dev/null; then
     printf "sudo needs a password here, so Ansible will ask for it (BECOME password).\n"
     _add_arg "-K"
   fi

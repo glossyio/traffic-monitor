@@ -1,9 +1,9 @@
-<!-- The license agreement, in a box that scrolls on its own. -->
+<!-- The operator agreement, in a box that scrolls on its own, or at its `full` height on a page of its own. -->
 <script setup lang="ts">
 import { marked } from 'marked'
 import { computed } from 'vue'
 
-const props = defineProps<{ markdown: string }>()
+const props = defineProps<{ markdown: string; full?: boolean }>()
 
 // The markdown is the EULA.md packaged with tm-control (GET /api/v1/setup/eula), never anything a user typed, so its
 // HTML is shown as is. This is the app's only v-html.
@@ -11,8 +11,15 @@ const html = computed(() => marked.parse(props.markdown, { async: false }))
 </script>
 
 <template>
-  <v-sheet border rounded="lg" color="surface" max-height="360" class="overflow-y-auto pa-4 text-body-1">
-    <div class="eula" v-html="html" />
+  <v-sheet
+    border
+    rounded="lg"
+    color="surface"
+    :max-height="full ? undefined : 360"
+    class="pa-4 text-body-1"
+    :class="{ 'overflow-y-auto': !full }"
+  >
+    <div class="eula text-break" v-html="html" />
   </v-sheet>
 </template>
 

@@ -1,5 +1,5 @@
-// The app's only store: whether the device is claimed, the license state, and who is logged in. The router loads it
-// once; pages refresh it after they log in, claim, or accept the license.
+// The app's only store: whether the device is claimed, the agreement state, and who is logged in. The router loads it
+// once; pages refresh it after they log in, claim, or accept the agreement.
 import { defineStore } from 'pinia'
 import { api, messageOf } from '../api/client'
 import type { Session, SetupStatus, User } from '../api/types'

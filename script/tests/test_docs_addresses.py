@@ -12,7 +12,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 
 SOURCES = ("tm-control/ui/src", "tm-control/backend/tm_control", "container/revproxy")
-ADDRESS = re.compile(r"https://docs\.trafficmonitor\.ai/latest/([a-z0-9/-]+?)/?(?=[\"'`)\s#]|$)")
+# The operator agreement prints its address with no https://, so the scheme is optional.
+ADDRESS = re.compile(r"(?:https://)?docs\.trafficmonitor\.ai/latest/([a-z0-9/-]+?)/?(?=[\"'`)\s#]|$)")
 
 # The two addresses of the Software update page: a released control app links them under /latest/.
 SOFTWARE_UPDATE_PAGES = {
@@ -44,6 +45,11 @@ def linked_pages() -> dict[str, list[str]]:
 def test_the_search_finds_addresses():
     # a regex that matches nothing would pass the tests below for nothing
     assert len(linked_pages()) >= 2
+
+
+def test_the_search_reads_the_operator_agreement():
+    agreement = "tm-control/backend/tm_control/modules/setup/EULA.md"
+    assert agreement in linked_pages().get("deployment-and-mounting-guide", [])
 
 
 def test_every_docs_address_the_device_links_is_a_page():

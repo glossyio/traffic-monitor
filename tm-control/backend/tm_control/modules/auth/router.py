@@ -60,7 +60,7 @@ def _download_link_user(request: Request, required: str, uri: str) -> User | Non
 
     The link must be exactly /storefiles?files=...&tm_token=... on an admin location, from the address it was made
     for. It is spent once it is presented here, whether or not the rest matched. A link is checked like a session:
-    the user still exists, is an admin, and has the same session epoch, and the current license agreement is accepted.
+    the user still exists, is an admin, and has the same session epoch, and the current operator agreement is accepted.
     """
     if required != "admin":
         return None
@@ -113,7 +113,7 @@ def verify(request: Request):
 
     Only nginx's internal /_auth locations call verify, and only they set X-TM-Required-Role (viewer or admin);
     nginx refuses the path from the network and clears the header on /api/. Any other call gets 404 and no identity.
-    401 with X-TM-Redirect sends the browser to /setup, /login?next=..., /welcome (an admin, while a new license
+    401 with X-TM-Redirect sends the browser to /setup, /login?next=..., /welcome (an admin, while a new operator
     agreement waits), /waiting (a viewer, meanwhile), or /admin-only (a viewer's page load, an Accept that names
     text/html, on an admin path). Anything else a viewer asks of an admin path is 403, forbidden.
     200 carries X-TM-User, X-TM-Role, X-TM-Frigate-Secret, and for admins X-TM-NR-Token.
@@ -143,7 +143,7 @@ def verify(request: Request):
     user, claims = found
 
     if not device.eula_accepted(app_state.eula.version):
-        message = "The license agreement has changed; an admin must accept it."
+        message = "The operator agreement has changed; an admin must accept it."
         page = "/welcome" if user.role == "admin" else "/waiting"
         raise ApiError(401, "eula_required", message, headers={"X-TM-Redirect": page})
 

@@ -1,4 +1,4 @@
-// Logging in, the pages shown while a new license agreement waits for an admin, and the page for a viewer who
+// Logging in, the pages shown while a new operator agreement waits for an admin, and the page for a viewer who
 // opened an admin app
 import type { Module } from '..'
 import AdminOnlyPage from './AdminOnlyPage.vue'

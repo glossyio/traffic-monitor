@@ -1,4 +1,4 @@
-"""The end-user license agreement in EULA.md, whose first line names its version: <!-- eula-version: 1 -->.
+"""The operator agreement in EULA.md, whose first line names its version: <!-- eula-version: 1 -->.
 
 Acceptance is per device. A new version keeps everyone out of the apps until an admin accepts it.
 

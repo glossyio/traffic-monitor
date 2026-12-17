@@ -1366,7 +1366,7 @@ def test_preview_shows_the_map_tables(admin):
     tables, _ = preview_of(admin, "exact")
     assert list(tables) == ["deployment", EXACT_TABLE, CONSENT_TABLE, MAP_TABLE]
     assert tables[CONSENT_TABLE]["columns"] == CONSENT_COLUMNS
-    assert tables[CONSENT_TABLE]["rows"] == [["maintainer", "exact", 1, "2026-12"]]
+    assert tables[CONSENT_TABLE]["rows"] == [["maintainer", "exact", 1, admin.app.state.notice.version]]
     held = area(*POINT, 8)
     assert tables[MAP_TABLE]["columns"] == MAP_COLUMNS
     assert tables[MAP_TABLE]["rows"] == [[in_use, "area", held.lat, held.lon, held.radius_m]]
@@ -1378,7 +1378,7 @@ def test_preview_shows_the_record_alone_while_the_map_is_off(admin):
     sharing_on(admin, location="exact", public_map=False)
     tables, _ = preview_of(admin, "exact")
     assert list(tables)[-2:] == [CONSENT_TABLE, MAP_TABLE]
-    assert tables[CONSENT_TABLE]["rows"] == [["maintainer", "exact", 0, "2026-12"]]
+    assert tables[CONSENT_TABLE]["rows"] == [["maintainer", "exact", 0, admin.app.state.notice.version]]
     assert tables[MAP_TABLE]["columns"] == MAP_COLUMNS
     assert tables[MAP_TABLE]["rows"] == []
 
