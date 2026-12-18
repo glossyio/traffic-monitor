@@ -50,3 +50,14 @@ def test_the_clock_battery_is_charged_unless_the_unit_left_it_off(host):
 
 def test_the_old_backup_script_is_gone(host, codedir):
     assert not host.file(f"{codedir}/utils/backup").exists
+
+
+def test_backports_is_configured_once(host):
+    """The installer writes backports.sources and removes the backports.list of installers before it. With both, apt
+    warns on every refresh."""
+    assert host.file("/etc/apt/sources.list.d/backports.sources").exists
+    assert not host.file("/etc/apt/sources.list.d/backports.list").exists
+    with host.sudo():
+        refresh = host.run("LC_ALL=C apt-get update")
+    assert refresh.rc == 0, refresh.stderr
+    assert "configured multiple times" not in refresh.stdout + refresh.stderr

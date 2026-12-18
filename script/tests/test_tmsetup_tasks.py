@@ -1665,6 +1665,7 @@ def test_update_mode_skips_what_an_update_must_not_touch(file, name):
 
 
 BACKPORTS_ADD = "TMSetup - Base Setup - Add backports repository"
+BACKPORTS_CHECK = "TMSetup - Base Setup - Check that apt can read its sources"
 BACKPORTS_REMOVE_OLD = "TMSetup - Base Setup - Remove the old backports source file"
 BACKPORTS_REFRESH = "TMSetup - Base Setup - Refresh the package index for backports"
 
@@ -1699,6 +1700,9 @@ def test_backports_is_one_source_file():
     assert add["become"] is True and add["register"] == "tmsetup_backports_register"
     source = add["ansible.builtin.deb822_repository"]
     assert source["name"] == "backports"  # the module writes /etc/apt/sources.list.d/<name>.sources
+    assert source["types"] == "deb"
+    # it would run `apt update` and install python3-debian itself, in an update's switch too
+    assert "install_python_debian" not in source
     assert source["uris"] == "http://deb.debian.org/debian" and source["components"] == "main"
     assert source["signed_by"] == "/usr/share/keyrings/debian-archive-keyring.gpg"
     assert fill(source["suites"], ansible_facts={"distribution_release": "trixie"}) == "trixie-backports"
@@ -1706,9 +1710,36 @@ def test_backports_is_one_source_file():
     assert remove["become"] is True and "when" not in remove
     assert remove["ansible.builtin.file"] == {"path": "/etc/apt/sources.list.d/backports.list", "state": "absent"}
     names = list(tasks)
-    order = [BACKPORTS_ADD, BACKPORTS_REMOVE_OLD, BACKPORTS_REFRESH,
+    order = [BACKPORTS_ADD, BACKPORTS_CHECK, BACKPORTS_REMOVE_OLD, BACKPORTS_REFRESH,
              "TMSetup - Base Setup - Install required packages from backports"]
-    assert names[names.index(BACKPORTS_ADD):][:4] == order
+    assert names[names.index(BACKPORTS_ADD):][:5] == order
+
+
+def test_the_installer_stops_when_apt_cannot_read_its_sources_with_the_new_file():
+    """apt reads none of its sources when two of them list one suite with different Signed-By values, such as ours and
+    a debian.sources that someone added backports to. The check runs in every mode, because it needs no internet, and
+    reads only. As root, because for a file it may not read apt only warns."""
+    guard = role_tasks("base_setup")[BACKPORTS_CHECK]
+    assert set(guard) == {"name", "block", "rescue"}  # no condition, and nothing that ignores the failure
+    (check,) = guard["block"]
+    assert set(check) == {"name", "become", "ansible.builtin.command", "changed_when"}
+    assert check["ansible.builtin.command"] == {"argv": ["apt-cache", "policy"]}
+    assert check["become"] is True and check["changed_when"] is False
+
+
+def test_a_source_file_apt_cannot_read_is_taken_back_before_the_installer_stops():
+    """The old backports.list is still there at this point (test_backports_is_one_source_file holds the order), so the
+    device ends with the sources it started with. A file from an earlier run isn't this run's to delete."""
+    remove, stop = role_tasks("base_setup")[BACKPORTS_CHECK]["rescue"]
+    assert remove["become"] is True
+    assert remove["ansible.builtin.file"] == {"path": "/etc/apt/sources.list.d/backports.sources", "state": "absent"}
+    for update_mode in (True, False):
+        assert holds(remove, update_mode, tmsetup_backports_register={"changed": True})
+        assert not holds(remove, update_mode, tmsetup_backports_register={"changed": False})
+    assert set(stop) == {"name", "ansible.builtin.fail"}  # it always stops
+    message = fill(stop["ansible.builtin.fail"]["msg"], ansible_facts={"distribution_release": "trixie"})
+    for part in ("trixie-backports", "Signed-By", "/etc/apt/sources.list ", "/etc/apt/sources.list.d/"):
+        assert part in message, part
 
 
 def test_the_repository_modules_python_library_is_installed_first():
@@ -1721,7 +1752,8 @@ def test_the_repository_modules_python_library_is_installed_first():
 @pytest.mark.parametrize("playbook", ["setup.yml", "update_prepare.yml"])
 def test_the_playbooks_load_without_a_deprecation_warning(playbook):
     """Ansible names a deprecated module when it loads the tasks, at the top of every run. A later Ansible removes the
-    module, so replace it rather than hide the warning."""
+    module, so replace it rather than hide the warning. A syntax check doesn't load a file reached through
+    include_tasks, so a deprecated module in one of those isn't seen here."""
     result = subprocess.run(
         [sys.executable, "-m", "ansible", "playbook", "-i", "localhost", playbook, "--syntax-check"],
         cwd=REPO / "script" / "ansible", stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120,
