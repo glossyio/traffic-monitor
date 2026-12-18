@@ -1,0 +1,3342 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Use the control app's Status, Device, and Date and time pages to see whether a Traffic Monitor works, restart what stopped, download diagnostics, reboot, and set the clock.">
+      
+      
+      
+        <link rel="canonical" href="https://docs.trafficmonitor.ai/latest/use/device-health/">
+      
+      
+        <link rel="prev" href="../wifi-hotspot/">
+      
+      
+        <link rel="next" href="../../build-your-own-device-diy/update/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.0">
+    
+    
+      
+        <title>Check and fix the device - Traffic Monitor</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <style>
+    .md-typeset .tm-description {
+      color: var(--md-default-fg-color--light);
+      font-size: 1.15em;
+      margin-top: -0.6em;
+    }
+  </style>
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#check-and-fix-the-device" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+          <aside class="md-banner md-banner--warning">
+            <div class="md-banner__inner md-grid md-typeset">
+              
+  You're viewing docs for an unreleased or older version.
+  <a href="../../..">
+    <strong>Go to the latest release.</strong>
+  </a>
+
+            </div>
+            <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
+          </aside>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Traffic Monitor" class="md-header__button md-logo" aria-label="Traffic Monitor" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Traffic Monitor
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Check and fix the device
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/glossyio/traffic-monitor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    glossyio/traffic-monitor
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Traffic Monitor" class="md-nav__button md-logo" aria-label="Traffic Monitor" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Traffic Monitor
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/glossyio/traffic-monitor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    glossyio/traffic-monitor
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Get started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Get started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../get-started/how-it-works/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How it works
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choose your path
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../build-your-own-device-diy/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build your own
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Build your own
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../build-your-own-device-diy/recommended-hardware/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hardware
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../build-your-own-device-diy/assembly-instructions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Assembly
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../software-installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install the software
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../build-your-own-device-diy/update-with-the-installer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Update with the installer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../build-your-own-device-diy/prepare-units/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Prepare units for other people
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deploy
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Deploy
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../deployment-and-mounting-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choose a site and mount
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    First-time setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Use the device
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Use the device
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../home-page/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home page and apps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../control-app/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Control app and login
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wifi-hotspot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wi-Fi and the hotspot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Check and fix the device
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Check and fix the device
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-status-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The Status page
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The Status page">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#setup-steps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Setup steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-clock-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The Clock check
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-network-group" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The Network group
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fix-a-problem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fix a problem
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-camera-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The camera checks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-a-cameras-feed-stops" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When a camera's feed stops
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-radar-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The radar check
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-reference-pictures-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The reference pictures check
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-setup-history-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The setup history checks
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-device-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The Device page
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The Device page">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tokens-and-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tokens and keys
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#system-password" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        System password
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#radar-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Radar settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#download-diagnostics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Download diagnostics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reboot-or-shut-down" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reboot or shut down
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-date-and-time-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The Date and time page
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-viewers-see" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What viewers see
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../build-your-own-device-diy/update/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Update the software
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Back up the device
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../detection/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choose the detection model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cameras/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cameras
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../location/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Places and location
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sharing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Share data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_11" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_11" id="__nav_5_11_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dashboards
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_11">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Dashboards
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ui/monitoring/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monitoring
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ui/movements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Movements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ui/database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data export
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/frigate-config/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tune object detection
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../system-admin/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    System administration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/node-red-config/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    config.yml settings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/environment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Env file settings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/tmsetup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installer options
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/network/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Network ports
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_6_5" id="__nav_6_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Data
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../data-and-payloads/data-overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data and privacy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../data-and-payloads/events-payload/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Events
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../data-and-payloads/object-paths/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Object paths
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../data-and-payloads/watch-log/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Watch log
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../data-and-payloads/setup-history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Setup history
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../data-and-payloads/radar-payload/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Radar
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../data-and-payloads/air-quality-aq-payload/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Air quality
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../data-and-payloads/integrations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MQTT and ThingsBoard
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Add-ons
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Add-ons
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../add-ons/air-quality/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Air quality sensor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../add-ons/plate-recognizer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plate Recognizer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../help-and-faq/use-cases-and-scenarios/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ideas and use cases
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Help
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Help
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../help-and-faq/frequently-asked-questions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting and FAQ
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../help-and-faq/where-can-i-get-support/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Get support
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Development
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/dev-environment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dev environment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/tm-control/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    tm-control
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/software-update/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Software update
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing and writing docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-status-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The Status page
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The Status page">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#setup-steps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Setup steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-clock-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The Clock check
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-network-group" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The Network group
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fix-a-problem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fix a problem
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-camera-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The camera checks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-a-cameras-feed-stops" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When a camera's feed stops
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-radar-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The radar check
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-reference-pictures-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The reference pictures check
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-setup-history-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The setup history checks
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-device-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The Device page
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The Device page">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tokens-and-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tokens and keys
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#system-password" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        System password
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#radar-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Radar settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#download-diagnostics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Download diagnostics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reboot-or-shut-down" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reboot or shut down
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-date-and-time-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The Date and time page
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-viewers-see" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What viewers see
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+  
+
+  
+  
+    <a href="https://github.com/glossyio/traffic-monitor/edit/dev/docs/use/device-health.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+  
+  
+    
+    
+  
+  
+  <h1 id="check-and-fix-the-device">Check and fix the device<a class="headerlink" href="#check-and-fix-the-device" title="Permanent link">&para;</a></h1>
+<p class="tm-description">Use the control app&#39;s Status, Device, and Date and time pages to see whether a Traffic Monitor works, restart what stopped, download diagnostics, reboot, and set the clock.</p>
+<p>Four pages in the <a href="../control-app/">control app</a>'s menu tell you whether the device works and let the administrator fix the common problems from a phone, without SSH. A fifth, <a href="../detection/">Detection</a>, shows the object detection model and changes it:</p>
+<ul>
+<li><strong>Status</strong> checks the services, apps, settings, hardware, network, and clock, and offers a fix for what's wrong.</li>
+<li><strong>Device</strong> shows the device's facts and software versions, and has the diagnostics download, reboot, and shut down.</li>
+<li><strong>Date and time</strong> compares the device's clock with your phone's or computer's and sets it.</li>
+<li><strong>Network</strong> shows the device's names and addresses, and lets the administrator change the hotspot. See <a href="../wifi-hotspot/#the-network-page">The Network page</a>.</li>
+</ul>
+<p>The <a href="../home-page/">home page</a> shows the Status page's summary under the device's name, such as <strong>Everything is working</strong>. Tap it to open the Status page.</p>
+<h2 id="the-status-page">The Status page<a class="headerlink" href="#the-status-page" title="Permanent link">&para;</a></h2>
+<p>The page opens with one sentence about the whole device:</p>
+<table>
+<thead>
+<tr>
+<th>Summary</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Everything is working</td>
+<td>Every check passed, and every setup step is done.</td>
+</tr>
+<tr>
+<td>No problems found. 4 steps left to set up.</td>
+<td>Nothing is wrong, but some of the <a href="#setup-steps">setup steps</a> aren't done.</td>
+</tr>
+<tr>
+<td>Working, with 2 things to look at</td>
+<td>Some checks have a warning, and none has a problem.</td>
+</tr>
+<tr>
+<td>2 problems need attention</td>
+<td>At least one check has a problem.</td>
+</tr>
+<tr>
+<td>Some checks couldn't run</td>
+<td>Some checks couldn't get an answer, and none found a warning or a problem.</td>
+</tr>
+</tbody>
+</table>
+<p>When setup steps are left too, the sentence ends with how many: <strong>Working, with 2 things to look at. 4 steps left to set up.</strong> The mark beside the sentence is the worst one in the report, and an open circle when only setup steps are left.</p>
+<p>Below it, each check shows a mark, its name, and one or two sentences about what it found and what to do. A tick means it passed, an open circle a setup step that isn't done yet, a triangle a warning, a cross a problem, and a question mark that the check couldn't run. A viewer is shown no link to a page only an administrator can open. The page checks again every 10 seconds while it's open. <strong>Refresh</strong> checks at once.</p>
+<p>The checks come in groups:</p>
+<table>
+<thead>
+<tr>
+<th>Group</th>
+<th>What it checks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Services</td>
+<td>Each Traffic Monitor service: running, stopped, starting, or running after restarts that followed failures. Frigate restarts itself when you save its config; that doesn't count as a failure. When it restarts itself again and again within minutes, as when its AI accelerator has failed, that does count, and the row says so.</td>
+</tr>
+<tr>
+<td>Apps</td>
+<td>Frigate answers, isn't in safe mode (with no cameras because of a config error), and gets frames from each camera. While Frigate starts or stops, the Frigate, Cameras, and Camera streams checks wait instead of showing a problem with a <strong>Restart Frigate</strong> button: a restart then would only start it over. The Frigate check shows a warning that says so. The other two show a question mark until Frigate answers, then a warning until they pass. Two minutes after Frigate started, a check that still isn't passing shows the problem. The Cameras check also says when Frigate reports frames from a camera whose stream it has stopped reading; see <a href="#when-a-cameras-feed-stops">When a camera's feed stops</a>. When Frigate stopped on an error, the Frigate check quotes it. When Frigate isn't answering because it keeps stopping itself, the check says so and points at the Hardware group and the diagnostics. Node-RED answers, loaded <code>config.yml</code> without errors, and has its database at the version this install expects. The camera streams run, and Frigate reads them. The MQTT broker requires its login while port 1883 is open to the network. The Sharing server check says how the server the device uploads to last answered; see <a href="../sharing/#check-that-the-server-gets-the-data">Check that the server gets the data</a>. The Setup history check says whether the device is recording the detection model and camera settings; see <a href="#the-setup-history-checks">The setup history checks</a>. The First count check says whether anything has been counted at this place; see <a href="#setup-steps">The setup steps</a>.</td>
+</tr>
+<tr>
+<td>Configuration</td>
+<td>Frigate and <code>config.yml</code> agree on the names that link them: each Frigate camera has an entry under <code>sensors.cameras</code> that is enabled (see <a href="#the-camera-checks">The camera checks</a>), it has the zones <code>zone_capture</code>, <code>zone_near</code>, <code>zone_far</code>, and <code>zone_radar</code>, Frigate's detection is on for each camera that is recorded, no other zone has a name that looks like an address or a person's name, each radar under <code>sensors.radars</code> is named after one of the <code>TM_RADAR_SERIAL_PORT_</code> variables in <code>node-red-tm.env</code>, and each camera's radar is enabled. The Location check is a problem when a <code>deployment</code> value in <code>config.yml</code> is one Node-RED won't accept, such as a coordinate out of range or a heading that isn't a whole number from 0 to 359, and names the key. It warns when a sensor still has its own <code>lat</code> or <code>lon</code>, when a <code>bearing</code>, the old name for which way a sensor faces, is still in the file (Node-RED converts one of the eight compass points when it next starts, and any other value is yours to replace with <code>heading_deg</code>, as <a href="../../configuration/node-red-config/#if-your-file-still-says-bearing">If your file still says <code>bearing</code></a> explains), when the device's places haven't been set up since an update, which the control app does by itself once Node-RED answers, and when <code>survey_id</code> names a place the device doesn't have, and links to the <a href="../location/">Location page</a>. It is a setup step to do while the place in use is the first one the unit made and has no latitude and longitude, or has no time zone. The Mounting check reads each sensor's heading and each radar's angle into the road, and links to the <a href="../location/#record-how-the-unit-is-mounted">Mounting page</a>. In safe mode Frigate has no cameras, so the checks that read them, here and in the Apps group, report that they couldn't run and point at the Frigate check. It also checks the ThingsBoard upload: its settings, and that a token is set when the upload is on. The Sharing check says what the device shares, in one of five sentences ("Not sharing.", "Sharing data, with no location.", "Sharing data, with an approximate location.", "Sharing data and the exact location.", or, when the device <a href="../sharing/#share-by-file">shares by file</a>, "Sharing by file. Nothing is uploaded."), adds "The public map is on." when it is, and warns when the <a href="../sharing/">Sharing page</a> needs a look, as it does when the notice has changed since sharing by file was chosen. The Frigate+ check says whether a Frigate+ key and a Frigate+ model are set together, and whether Frigate can use the model; see <a href="../../configuration/frigate-config/#the-frigate-check">The Frigate+ check</a>. The Model and profile names check warns when the running model's title, a local model's file name, or Frigate's active profile has a name that looks like an address or a person's name, because all three are saved in the database; see <a href="#the-setup-history-checks">The setup history checks</a>. See <a href="../../configuration/node-red-config/">config.yml settings</a> and <a href="../../setup-guide/">First-time setup</a>.</td>
+</tr>
+<tr>
+<td>Hardware</td>
+<td>Each AI accelerator, from plugged in to passed to Frigate and listed in its config, or a warning when there's none and Frigate detects on the CPU. Whether detection works is Frigate's to report: when its detector keeps failing, Frigate restarts itself, and the Services and Apps rows say so. The video decoder Frigate uses for the camera. While Frigate starts or stops, the decoder check shows a warning that says so, and an accelerator's check shows a question mark until Frigate answers. Each radar, from plugged in to read by Node-RED.</td>
+</tr>
+<tr>
+<td>Network</td>
+<td>The device's <a href="../wifi-hotspot/">Wi-Fi</a>, in four checks. An offline device is normal, so none of them is a problem for lack of internet. See <a href="#the-network-group">The Network group</a>.</td>
+</tr>
+<tr>
+<td>Device</td>
+<td>Free storage (a warning under 2 GB, a problem under 512 MB), free memory (a warning under 200 MB), the processor's temperature (a warning from 80 °C, a problem from 85 °C), and the power supply: whether the Pi ran short of power or slowed itself down since it started.</td>
+</tr>
+<tr>
+<td>Date and time</td>
+<td>Whether the clock was ever set, and whether it keeps time, from the internet or from the unit's own clock chip. See <a href="#the-clock-check">The Clock check</a>.</td>
+</tr>
+<tr>
+<td>Software update</td>
+<td>Whether an update is running or was cut off while it switched. <strong>No update is running</strong> passes. While one runs, the row passes and says that apps can be slow and that the device stops answering for a few minutes when it switches. A cut-off update is a problem, with a link to the <strong>Software update</strong> page, where <strong>Finish the update</strong> carries it on; see <a href="../../build-your-own-device-diy/update/#if-an-update-stops">If an update stops</a>.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="setup-steps">Setup steps<a class="headerlink" href="#setup-steps" title="Permanent link">&para;</a></h3>
+<p>Six checks are also steps of setting up a unit. A step that nobody has done yet reads <strong>To do</strong>, with an open circle, instead of a warning, because nothing is broken: the unit hasn't been set up. The top sentence counts the ones left, and each one's row sits in the group of its check: Clock under Date and time, First count under Apps, and the other four under Configuration.</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>It is done when</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Clock</strong></td>
+<td>The clock is synchronized, or the unit's clock chip has kept the time. See <a href="#the-clock-check">The Clock check</a>.</td>
+<td>Set the date and time, or join Wi-Fi.</td>
+</tr>
+<tr>
+<td><strong>Location</strong></td>
+<td>The place in use has a time zone and, when it is the place the unit started with, a latitude and longitude. A place you added and deployed with no location is done: leaving it out is your choice.</td>
+<td>On the <a href="../location/">Location page</a>, add the place where the unit is, with its time zone, and deploy there. If the place lacks only its time zone, pick it there.</td>
+</tr>
+<tr>
+<td><strong>Mounting</strong></td>
+<td>Each camera and radar has its heading, and each radar its angle into the road.</td>
+<td>Set them on the <a href="../location/#record-how-the-unit-is-mounted">Mounting page</a>.</td>
+</tr>
+<tr>
+<td><strong>Detection</strong></td>
+<td>Frigate's detection is on for each camera that is recorded.</td>
+<td>Turn it on for the camera on the <a href="../cameras/#change-a-cameras-settings">Cameras page</a>.</td>
+</tr>
+<tr>
+<td><strong>Zones</strong></td>
+<td>Each recorded camera's zones were adjusted after the place was set up, or an administrator said they fit.</td>
+<td>Adjust the zones in Frigate, or choose <strong>These zones fit</strong> on the <a href="../cameras/#the-cameras-page">Cameras page</a>.</td>
+</tr>
+<tr>
+<td><strong>First count</strong></td>
+<td>Every recorded camera has counted something at this place.</td>
+<td>Move something through the view and open the <a href="../../ui/monitoring/">Dashboard</a>. If nothing arrives, check in Frigate that <code>zone_capture</code> covers the area to count.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Wi-Fi</strong> and <strong>Sharing</strong> are two more steps, which are optional. They are listed after the six, and are never to do: a unit that stays offline, or doesn't share, is working.</p>
+<p>The administrator's <a href="../home-page/#set-up-this-place">home page</a> lists the same steps under <strong>Set up this place</strong>, and <strong>Hide</strong> there hides the list. While it is hidden and one of the six steps isn't done, the Status page tells the administrator so, below the summary sentence and the line with <strong>Refresh</strong>: <strong>The setup steps are hidden on Home.</strong> Its <strong>Show the setup steps on Home</strong> button shows them again and goes to the home page. Hiding changes nothing on this page: the steps still count in the top sentence, and each row stays in its group.</p>
+<p>The Clock and Detection steps are to do only until the place has counted for the first time. After that, the same finding is a warning, because something that worked has stopped: detection turned off for a camera that counted here before, or a clock that has lost the time. Putting another place in use, or moving the unit, starts new deployments, which haven't counted yet, so those two read as to do again until they have. The other four steps don't depend on it: Location and Mounting are to do until the values are set, First count until each recorded camera has counted at the place, and Zones until the zones change or you say they fit.</p>
+<h3 id="the-clock-check">The Clock check<a class="headerlink" href="#the-clock-check" title="Permanent link">&para;</a></h3>
+<p>The unit's clock chip, which a Raspberry Pi 5 keeps running from a clock battery while the unit is off, is how the check tells a unit whose clock is right from one whose clock has stopped. The check passes when the clock is synchronized with a time source, and also when no time source is reachable but the chip reads 2026 or later and is within an hour of the clock. A clock set by hand on a device whose chip can't be read passes when internet time is off.</p>
+<p>Each sentence that passes ends with the device's time zone, as the first one below does, so a wrong zone is seen. Each one that is to do or a warning ends with <strong>Set the date and time, or join Wi-Fi.</strong></p>
+<table>
+<thead>
+<tr>
+<th>What it says</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Synchronized. Time zone Europe/Berlin.</strong></td>
+<td>Passed.</td>
+</tr>
+<tr>
+<td><strong>No time source is reachable. The unit's clock has kept the time since it was last set.</strong></td>
+<td>Passed. The unit is offline, and its battery kept the time.</td>
+</tr>
+<tr>
+<td><strong>The time service is off. The unit's clock has kept the time since it was last set.</strong></td>
+<td>Passed. Internet time is turned off, and the chip has the time.</td>
+</tr>
+<tr>
+<td><strong>Set by hand.</strong></td>
+<td>Passed. Internet time is turned off, and the device has no clock chip it can read.</td>
+</tr>
+<tr>
+<td><strong>The clock stopped while the unit was off, so it is behind by as long as the unit was off.</strong></td>
+<td>To do, or a warning once the unit has counted. The chip reads a date before 2026, as it does when it had no battery power while the unit was off.</td>
+</tr>
+<tr>
+<td><strong>The clock and the unit's clock chip disagree.</strong></td>
+<td>To do, or a warning once the unit has counted.</td>
+</tr>
+<tr>
+<td><strong>No time source is reachable, so the clock runs on its own.</strong></td>
+<td>To do, or a warning once the unit has counted. This is the reading when the chip can't be read.</td>
+</tr>
+<tr>
+<td><strong>The clock is wrong; set it on the Date and time page.</strong></td>
+<td>A problem: the date is before 2026.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="the-network-group">The Network group<a class="headerlink" href="#the-network-group" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>What it says</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Hotspot</td>
+<td><strong>On as <code>TM-4F2A</code>, at <code>http://10.42.0.1/</code></strong> while the hotspot is up. <strong>Standing by</strong> while the device is on a saved network; the hotspot starts when that network is out of reach. <strong>Off by choice</strong> when the hotspot is turned off. A problem when the hotspot isn't set up (rerun the installer with <code>-t wifi</code>), the Wi-Fi radio is switched off, the hotspot should be on and isn't (<strong>Restart the hotspot</strong>), the hotspot has no password (<strong>Set a password</strong> opens the <a href="../wifi-hotspot/#change-the-password">Network page</a>; see also <a href="../wifi-hotspot/#a-hotspot-you-set-up-by-hand">A hotspot you set up by hand</a>), a USB Wi-Fi adapter has taken the built-in radio's place, or the hotspot's firewall isn't loaded. A warning when the hotspot isn't secured with WPA2.</td>
+</tr>
+<tr>
+<td>Wi-Fi network</td>
+<td>The network the device is on and its signal, or that it has no saved network, or that none of the saved networks is in reach. The <a href="../wifi-hotspot/#saved-networks">Network page</a> lists the saved networks and lets an administrator join a network, reorder them, and forget them.</td>
+</tr>
+<tr>
+<td>Internet</td>
+<td><strong>Reachable</strong>, or <strong>Not reachable. That's normal for an offline unit.</strong> It also says when the network needs a sign-in page, so the device has no internet. It is never a warning or a problem.</td>
+</tr>
+<tr>
+<td>Wi-Fi country</td>
+<td>The country, or a warning that none is set. Rerun the installer with <code>-t wifi</code> and it asks; see <a href="../wifi-hotspot/#the-wi-fi-country">The Wi-Fi country</a>.</td>
+</tr>
+</tbody>
+</table>
+<p>A check that can't read the Wi-Fi state shows a question mark.</p>
+<h3 id="fix-a-problem">Fix a problem<a class="headerlink" href="#fix-a-problem" title="Permanent link">&para;</a></h3>
+<p>A check that isn't passing offers one of these:</p>
+<ul>
+<li><strong>A Restart button</strong>, such as <strong>Restart Frigate</strong>, for a service that stopped or keeps failing. The Hotspot check's <strong>Restart the hotspot</strong> has the device look at its Wi-Fi radio and start the hotspot if it should be on. The device asks first and says what you'll notice, for example that traffic isn't counted while Frigate restarts. A note under the button says when the restart is under way.</li>
+<li><strong>Re-scan hardware</strong>, at the end of the Hardware group while one of its checks isn't passing. It runs every check again at once, so you don't wait for the next check after you plug a device back in or follow the check's advice.</li>
+<li><strong>A link</strong> to the page that fixes it, such as <strong>Set the date and time</strong>, <strong>Diagnostics</strong> on the Device page, or <strong>Set the token</strong> or <strong>Check the token</strong> for the ThingsBoard upload, which open the token's section of the <a href="../sharing/#set-the-access-token">Sharing page</a>, or <strong>Review sharing</strong>, which opens the same page, or <strong>Set the key</strong> and <strong>Choose a model</strong> for Frigate+, which open the API key panel and the <strong>Use a model by its ID</strong> panel in the Frigate+ section of the <a href="../detection/#frigate-plus">Detection page</a>, or <strong>Open the Location page</strong> for the Location check, or <strong>Open the Cameras page</strong> (see <a href="../cameras/">Cameras</a>) for the camera, zone, and radar-pairing checks.</li>
+<li><strong>A sentence</strong> with the next step, such as rerunning the installer for Node-RED (<code>tmsetup.sh -t node-red-tm</code>; see <a href="../../reference/tmsetup/">Installer options</a>).</li>
+</ul>
+<h3 id="the-camera-checks">The camera checks<a class="headerlink" href="#the-camera-checks" title="Permanent link">&para;</a></h3>
+<p>The <strong>Cameras in config.yml</strong> check compares Frigate's cameras with the entries under <code>sensors.cameras</code> in <code>config.yml</code>. An entry points at the Frigate camera named by its <code>frigate_camera</code> setting, or, when it has none, at the camera with the same name as the entry. The control app's <a href="../cameras/">Cameras page</a> keeps the two in step; each problem below links to it, and the page marks the camera each one is about.</p>
+<table>
+<thead>
+<tr>
+<th>Result</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Problem</td>
+<td>A camera that is on in Frigate, with Frigate's detection on, has no entry pointing at it, so its events aren't recorded. Or two entries point at the same Frigate camera, and only the first is used.</td>
+</tr>
+<tr>
+<td>Warning</td>
+<td>An entry is enabled, but Frigate doesn't have that camera, or has it turned off. Or a camera's events are dropped: its <strong>Database capture</strong> is off while Frigate detects objects on it. That is fine if you turned it off on purpose.</td>
+</tr>
+<tr>
+<td>Passed</td>
+<td>Every camera that is on in Frigate has an entry. A camera with detection on is recorded when its <strong>Database capture</strong> is on; one with both off detects nothing and drops nothing. A camera with no entry passes when its Frigate detection is off. The <strong>Detection</strong> check, below, says when detection is off.</td>
+</tr>
+<tr>
+<td>Couldn't run</td>
+<td>Frigate isn't answering or is in safe mode, so it has no cameras to compare, or <code>config.yml</code> can't be read.</td>
+</tr>
+</tbody>
+</table>
+<p>The check names an entry by its name in <code>config.yml</code> and, when that differs, Frigate's name for the camera in brackets.</p>
+<p>The <strong>Detection</strong> check looks at the same pairs, a camera that has <strong>Database capture</strong> on and is on in Frigate:</p>
+<table>
+<thead>
+<tr>
+<th>Result</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>To do</td>
+<td>Frigate's detection is off for a camera that hasn't counted at this place yet, so nothing is counted yet. It is also to do when no camera has both Frigate detection and <strong>Database capture</strong> on. Turn <strong>Frigate detection</strong> on in the camera's settings on the <a href="../cameras/#change-a-cameras-settings">Cameras page</a>.</td>
+</tr>
+<tr>
+<td>Warning</td>
+<td>Detection is off for a camera that counted here before, so counting has stopped. Turn it back on. When some cameras are new and others have counted, the row says both, and is a warning.</td>
+</tr>
+<tr>
+<td>Passed</td>
+<td>Detection is on for each recorded camera.</td>
+</tr>
+<tr>
+<td>Couldn't run</td>
+<td>Frigate isn't answering or is in safe mode, or <code>config.yml</code> can't be read.</td>
+</tr>
+</tbody>
+</table>
+<p>The <strong>First count</strong> check, in the Apps group, says whether each recorded camera has counted something that entered <code>zone_capture</code> at this place, the test the Dashboard's counts use. It reads <strong>Waiting for detection.</strong> while detection is off, and otherwise names the cameras that haven't counted yet. It passes once every recorded camera has. Its link, <strong>Open the Dashboard</strong>, shows the counts. It couldn't run when Node-RED doesn't answer, or runs flows from before this check.</p>
+<p>The <strong>Zones</strong> check looks at the same pairs: it warns when a camera that is on in Frigate and enabled in <code>config.yml</code> lacks one of the zones the flows expect, or has one turned off in Frigate (in its configuration or from its live view), because an object never enters a zone that is off. Zones are drawn in Frigate, so when one camera has the problem, its link, <strong>Edit its zones in Frigate</strong>, opens Frigate's masks and zones settings at that camera; with several, it opens the Cameras page, which links each one. When the four zones are all there, the check is a setup step: it is to do for a recorded camera whose zones are still as they were when the place was set up, and passes once you change a zone in Frigate, or choose <strong>These zones fit</strong> on the Cameras page. The control app remembers each camera's four zones, and nothing else about them, to tell. A camera that has already counted when the device first looks at its zones, as on a unit that ran an earlier version, passes the step, and its Cameras line reads "Zones: confirmed as fitting this place." A move to another place makes the note due again. The <strong>Zone names</strong> check warns when one of those cameras has a zone that is on and whose name looks like an address or a person's name, because the name is saved with every event that enters the zone. It counts the names and doesn't show them, because the <a href="#download-diagnostics">diagnostics file</a> includes the checks; the Cameras page shows which, and <a href="../cameras/#zone-names-are-saved-with-your-data">Zone names are saved with your data</a> says what it looks for. The <strong>Radar names</strong> check warns when a camera is paired with a radar that is missing from <code>sensors.radars</code> or turned off. The camera is still recorded, but it gets no speed or direction from a radar. A radar named differently from the <code>node-red-tm.env</code> variables is a problem, and has no link, because you fix that name in <code>config.yml</code>.</p>
+<h3 id="when-a-cameras-feed-stops">When a camera's feed stops<a class="headerlink" href="#when-a-cameras-feed-stops" title="Permanent link">&para;</a></h3>
+<p>Frigate can stop reading a camera's stream and not start again by itself. This has been seen after the clock moved ahead by several minutes, as it does when a device that was off for a while gets its time from the internet. Frigate then keeps reporting the last frame rate it measured, and nothing is counted for that camera. The <strong>Cameras</strong> check is a problem while this lasts.</p>
+<p>The device looks for this every 30 seconds. When a camera has been in that state for 2 minutes, the device restarts Frigate, and traffic is counted again about a minute later. Every camera stops for that restart. Right after the restart, the <strong>Cameras</strong> check may say that the device just restarted Frigate and that this should clear within a minute. For the next 24 hours it says that the device restarted Frigate, and how long ago.</p>
+<p>The device doesn't keep restarting Frigate. After a restart it waits until it has seen a camera work before it would restart Frigate again, and it restarts Frigate at most 3 times in 24 hours. When a restart didn't help, or it has reached that limit, the <strong>Cameras</strong> check says so and links to the diagnostics. The <strong>Camera streams</strong> check still offers <strong>Restart Frigate</strong>.</p>
+<p>Three cases aren't covered:</p>
+<ul>
+<li>A camera that Frigate reads from the camera's own address, not through the device's camera streams. Its <strong>Cameras</strong> check works as before.</li>
+<li>A camera whose stream someone is watching on the <a href="../home-page/">Camera feeds</a> page. The device sees the stream being read, and waits until they leave.</li>
+<li>Two cameras that read the same stream. While one of them works, the other one's stream is being read too, so the device sees nothing wrong.</li>
+</ul>
+<p>The control app can't restart itself. If it stops, see <a href="../control-app/#if-the-control-app-is-down">If the control app is down</a>.</p>
+<h3 id="the-radar-check">The radar check<a class="headerlink" href="#the-radar-check" title="Permanent link">&para;</a></h3>
+<p>The Hardware group has a row for each radar that is plugged in or turned on in <code>config.yml</code>. The device counts without a radar: when one is unplugged or fails, the camera keeps counting, and no radar speed is recorded until the radar is back.</p>
+<table>
+<thead>
+<tr>
+<th>Result</th>
+<th>Meaning and what to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Passed: open in Node-RED</td>
+<td>Node-RED reads the radar. The row gives the time since its last reading.</td>
+</tr>
+<tr>
+<td>Problem: its radar is not plugged in</td>
+<td><code>config.yml</code> turns on a radar whose port isn't there: its cable is out, or the radar has failed. Plug it in, or turn the radar off in <code>config.yml</code>.</td>
+</tr>
+<tr>
+<td>Problem: it wasn't there when Node-RED last started</td>
+<td>Node-RED gets the radars that are plugged in when it starts. Choose <strong>Restart Node-RED</strong>; counting stops for about a minute. Restarting the device does the same.</td>
+</tr>
+<tr>
+<td>Problem: Node-RED hasn't opened the port</td>
+<td>Choose <strong>Restart Node-RED</strong>. If that doesn't help, unplug the radar and plug it back in. A radar added after the software was installed, or unplugged while the installer or an update ran, needs the installer first: <code>tmsetup.sh -t node-red-tm</code> (see <a href="../../reference/tmsetup/">Installer options</a>).</td>
+</tr>
+<tr>
+<td>Warning</td>
+<td>The radar is plugged in but not turned on in <code>config.yml</code>, or no line in <code>node-red-tm.env</code> names its port. The row says which.</td>
+</tr>
+<tr>
+<td>Couldn't run</td>
+<td>Something the check reads couldn't be read. The row says what; choose <strong>Restart Node-RED</strong> when it offers it.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="the-reference-pictures-check">The reference pictures check<a class="headerlink" href="#the-reference-pictures-check" title="Permanent link">&para;</a></h3>
+<p>At a place where you turned on <a href="../location/#pictures-the-device-takes-on-its-own">pictures the device takes on its own</a>, the <strong>Reference pictures</strong> check, in the Apps group, says whether the device can keep taking them. It reads the place in use only, and links to the Location page.</p>
+<table>
+<thead>
+<tr>
+<th>Result</th>
+<th>Meaning and what to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Passed: no place keeps reference pictures</td>
+<td>The place in use doesn't have the choice on.</td>
+</tr>
+<tr>
+<td>Passed: reference pictures are kept at the place in use</td>
+<td>Nothing is wrong. The line says how many pictures the device stores.</td>
+</tr>
+<tr>
+<td>Warning: the device has stopped taking reference pictures</td>
+<td>It stores 200, the most it takes on its own, or less than 500 MB is free on its card, and the line says which. Nothing is deleted. Delete pictures you don't need on the <a href="../location/#the-limit">Location page</a>, or free space on the card.</td>
+</tr>
+<tr>
+<td>Warning: the device stopped trying for a picture of a camera</td>
+<td>The camera gave no picture for a day. The line names the camera as <code>config.yml</code> does. Check the camera on this page, then change something at that camera or take a picture yourself. The warning goes after you keep a picture of that camera on the device, and when you turn the camera's entry off or remove it. A camera that starts sending again doesn't clear it.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="the-setup-history-checks">The setup history checks<a class="headerlink" href="#the-setup-history-checks" title="Permanent link">&para;</a></h3>
+<p>The device records the detection model, its software versions, and each camera's settings, so a count can be tied to the setup that made it; see <a href="../../data-and-payloads/setup-history/">Setup history</a>. Two checks watch it.</p>
+<p>The <strong>Setup history</strong> check, in the Apps group:</p>
+<table>
+<thead>
+<tr>
+<th>Result</th>
+<th>Meaning and what to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Passed: the model, the versions, and each camera's settings are recorded</td>
+<td>A snapshot of the setup arrived in the last 15 minutes and was complete.</td>
+</tr>
+<tr>
+<td>Passed: the setup couldn't be read whole, so the recorded setup stays as it is</td>
+<td>The snapshots arrive, but one couldn't be made whole: Frigate didn't answer, is in safe mode, or didn't say which profile is active, <code>config.yml</code> couldn't be read, or the control app failed to gather the snapshot. Nothing was compared. Look at the Frigate check and the Node-RED configuration check. If both pass, <a href="#download-diagnostics">download the diagnostics</a> and send them with your question. When the control app itself failed, it logs <code>The setup snapshot failed</code> once, when the failure starts, so the line can be older than the file's last 50; the log of <code>tm-control.service</code> in <a href="../system-admin/#cockpit">Cockpit</a> has it. The setup is recorded again once the snapshot can be read whole.</td>
+</tr>
+<tr>
+<td>Passed: waiting for the first snapshot</td>
+<td>Node-RED started less than 10 minutes ago.</td>
+</tr>
+<tr>
+<td>Warning: no snapshot has arrived since Node-RED started</td>
+<td>Nothing has reached Node-RED for 10 minutes. The control app sends a snapshot every five minutes, so look at the Services group for the control app, and if it stays this way, <a href="#download-diagnostics">download the diagnostics</a>.</td>
+</tr>
+<tr>
+<td>Warning: the last snapshot arrived a while ago</td>
+<td>The same, after a snapshot had arrived. Nothing is lost: the rows stay as they are, and the next snapshot brings them up to date.</td>
+</tr>
+<tr>
+<td>Warning: Node-RED's flows don't keep the setup history</td>
+<td>The flows on the device are older than the control app. Re-run the installer with <code>tmsetup.sh -t node-red-tm</code>.</td>
+</tr>
+<tr>
+<td>Couldn't run</td>
+<td>Node-RED isn't answering, or its report of the setup history can't be read, so its state isn't known.</td>
+</tr>
+</tbody>
+</table>
+<p>The <strong>Model and profile names</strong> check, in the Configuration group, warns when the running model's title, the file name of a model you uploaded (the part before its last dot), or the key of Frigate's active profile, looks like an address or a person's name. All three are saved in the database. Numbers in a title or a file name don't count: the <code>512</code> in <code>bikes-512</code> is a size. The check never shows the name. For a model, <strong>Open the Detection page</strong> takes you to the <a href="../detection/">Detection</a> page, where you can use another model. For a profile, rename it in Frigate's config. It couldn't run until the control app has read the setup once.</p>
+<h2 id="the-device-page">The Device page<a class="headerlink" href="#the-device-page" title="Permanent link">&para;</a></h2>
+<p>The card at the top shows the device's name, its Raspberry Pi model and memory, the Traffic Monitor version, the <a href="../../data-and-payloads/data-overview/#the-device-id">device ID</a>, the Raspberry Pi's serial number, how long it has been running, its free storage, the processor's temperature, and the power supply's state. It also lists each connected link, Ethernet or Wi-Fi, with its IP address and MAC address, and <strong>Network details</strong> opens the <a href="../wifi-hotspot/#the-network-page">Network page</a>. If the device can't read its network state, the card leaves the list out. <strong>Software</strong> lists the versions of Frigate, Node-RED, go2rtc, nginx, and the Hailo driver if installed, the Traffic Monitor commit, the operating system, and the kernel.</p>
+<h3 id="tokens-and-keys">Tokens and keys<a class="headerlink" href="#tokens-and-keys" title="Permanent link">&para;</a></h3>
+<p>Administrators set the credentials the device uses for outside services in <strong>Tokens and keys</strong>. The section is closed when the page opens; select its heading to open it. It lists the Plate Recognizer API token and license key when the <a href="../../add-ons/plate-recognizer/">Plate Recognizer</a> add-on is installed. Each is kept with the device's other secrets, not in <code>config.yml</code>. The ThingsBoard access token is on the <a href="../sharing/#set-the-access-token">Sharing page</a>, next to the choices about what the device uploads, and the <a href="../../configuration/frigate-config/#better-models">Frigate+</a> API key is on the <a href="../detection/#frigate-plus">Detection page</a>, next to the models it fetches.</p>
+<ul>
+<li>A value is never shown back, not even part of it. The page says only whether each one is set. If you aren't sure which value the device has, save it again.</li>
+<li><strong>Save</strong> stores what you typed in the box. The eye icon shows it while you type. A Plate Recognizer value takes printable ASCII characters without spaces, up to 256 characters.</li>
+<li><strong>Remove</strong> asks first, then empties the value. Without the Plate Recognizer values plates aren't read.</li>
+<li>Saving or removing restarts the app that uses the value, and the page waits for it. The license key restarts one app and takes about thirty seconds. The Plate Recognizer API token restarts the add-on and Node-RED, which takes about a minute. Traffic isn't counted while Node-RED restarts.</li>
+</ul>
+<p>An older device may have kept a token in <code>config.yml</code> or in the add-on's env file, or a Frigate+ key in <code>frigate.env</code>. The installer moves it to the device's secrets, so uploads, plate reads, and Frigate+ keep working, and the Sharing page, the Device page, and the Detection page show each as set. A warning on the Status page's ThingsBoard upload check says when <code>config.yml</code> still holds a token key, which nothing reads, or when the upload is on without a token.</p>
+<h3 id="system-password">System password<a class="headerlink" href="#system-password" title="Permanent link">&para;</a></h3>
+<p>Administrators can set a new password for the system account, the one for Cockpit and SSH. Open <strong>System password</strong>, enter the new password twice, and choose <strong>Set system password</strong>. The password the account had stops working. Nothing shows a system password, so keep the new one somewhere safe. The section names the account.</p>
+<h3 id="radar-settings">Radar settings<a class="headerlink" href="#radar-settings" title="Permanent link">&para;</a></h3>
+<p>Administrators change what a radar reports in <strong>Radar settings</strong>. The section is closed when the page opens; select its heading to open it. It has a form for each radar listed under <code>sensors.radars</code> in <code>config.yml</code>, a radar that is turned off included, headed by the radar's name and, when the radar has answered, its model and firmware, such as "OPS243-A, firmware 1.2.1." Until it has answered, the form says "No answer from the radar yet." The angles that correct the radar's speeds aren't here: they belong to how the radar is aimed at the road, on the <a href="../location/#what-the-radar-reports">Location page</a>.</p>
+<p><img alt="The Device page's Radar settings opened on a phone: the speed unit, the slowest speed and the signal threshold with their hints, one extra command with its Remove button, Add a command, the warning about commands, and Save" src="../../assets/images/device-radar-settings.png" width="300" /></p>
+<ul>
+<li><strong>Speed unit</strong> is the unit the radar reports speeds in: mph, km/h, m/s, ft/s, or cm/s. The device sets mph unless you change it. Speeds recorded after a change are in the new unit, and earlier records keep theirs.</li>
+<li><strong>Slowest speed reported</strong> is a number in that unit. The radar reports nothing slower. <code>0</code> turns the limit off. Leave the box blank for the default, which the hint under the box names: 5 mph, or the same speed in the unit you chose. When you change the unit, the number stays as typed, and the form says "This number is now read in km/h. Check it."</li>
+<li><strong>Signal threshold</strong> is a whole number with no unit, from 0 to 65535. The radar reports nothing with a weaker signal, which keeps small or distant objects out of the tables. A lower number lets more through. <code>0</code> turns the limit off. Leave it blank for the default, 20. The radar's maker calls this setting magnitude.</li>
+<li><strong>Extra commands</strong> are commands for the radar that no box covers, written as the radar's maker writes them in its <a href="https://omnipresense.com/wp-content/uploads/2026/09/AN-010-AF_API_Interface.pdf">API note</a>, such as <code>R&lt;60</code>, which sets the fastest speed the radar reports to 60 in its unit. Type each one without a line ending: the device adds the ending a command needs. They are sent after the device's own commands, from the top of the list down, each time the radar is set up. A command is 1 to 80 letters, digits, spaces, and symbols, and the list holds 20 commands at most. <strong>Add a command</strong> adds an empty row, and <strong>Remove</strong> takes its row out of the list.</li>
+</ul>
+<p>The page refuses a command that sets something a box already sets, and says so under its row: a command that sets the speed correction (change the angle on the <a href="../location/#what-the-radar-reports">Location page</a>), the slowest speed, the signal threshold, or the speed unit. When any row is refused, <strong>Save</strong> writes nothing. The <a href="../../configuration/node-red-config/#the-radars-own-settings"><code>config.yml</code> settings</a> name the keys behind the boxes, and <a href="../../configuration/node-red-config/#extra-commands">Extra commands</a> lists what a command may be.</p>
+<p><strong>Save</strong> sends the settings to the radar now, and the device sends them again each time it sets the radar up. It starts no new deployment, and the <a href="../../data-and-payloads/setup-history/#setup_radar">setup history</a> notes what changed. Save stays off while the form is as loaded. After a save, the page waits up to about 20 seconds for the radar to answer, and says "Waiting for the radar to confirm…" meanwhile. It then says "Saved. The radar confirmed." or, when the radar hasn't answered in time, "Saved. The radar hasn't confirmed yet." with <strong>Check again</strong>. A radar that is turned off keeps its settings, which are sent when it is turned on; its form says so, and a save there says only "Saved."</p>
+<p>If the radar answers with other values than the saved ones, the form says "The radar reports 7 mph and 20, not the values saved." with <strong>Check again</strong>. Right after a save this lasts a few seconds. <strong>Check again</strong> loads the saved settings and what the radar last reported, and asks the radar nothing; it puts back the saved values in any box you changed and didn't save. If it still shows after a minute, reboot the device: the radar is set up again when it starts.</p>
+<div class="admonition warning">
+<p class="admonition-title">A command can stop the device from reading the radar</p>
+<p>A command can change the kind of report the radar sends. The device may then record no speeds, or wrong ones. The form says so whenever the list has a row. Use only commands you have looked up in the maker's note, and look at the radar's speeds afterwards.</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">Removing a command doesn't undo it</p>
+<p>Taking a command out of the list stops it being sent. The radar keeps what the command set until another command changes it. To undo a command, send the command that reverses it, such as <code>R&lt;0</code> for <code>R&lt;60</code>.</p>
+</div>
+<p>A command is kept as typed in <code>config.yml</code> and in every saved copy of it, such as the <a href="../backup/#save-the-settings">copies you save</a>, so don't put a password in one. The diagnostics blank a command of six characters or more.</p>
+<details class="info">
+<summary>When something doesn't go as planned</summary>
+<ul>
+<li>If the page can't read the list in the file, it says so, and saving replaces the list with the one on the page.</li>
+<li>If the file changes between opening the section and <strong>Save</strong>, because someone else saved or the file was edited by hand, the page says "The settings changed since this page loaded. They have been loaded again." and nothing is written.</li>
+<li>If the page can't load the settings, it says "Couldn't load the radar settings." and offers <strong>Try again</strong>; the rest of the page keeps working.</li>
+</ul>
+</details>
+<h3 id="download-diagnostics">Download diagnostics<a class="headerlink" href="#download-diagnostics" title="Permanent link">&para;</a></h3>
+<p>When you ask for help, send the diagnostics with your question. It's a text file with the device's facts, its date and time settings, every status check, the services' states, what the installer installed and found, the software update's state file, a line for each of the last 50 updates the control app has recorded, the last 200 lines of its newest log, and the last 50 lines of each service's log, including the two services that run an update. Frigate's log gets the last 200 lines, because Frigate writes a few lines each time the device <a href="#when-a-cameras-feed-stops">checks its cameras' feeds</a>, every 30 seconds. Passwords, keys, tokens, and the setup code are replaced with <code>&lt;redacted&gt;</code>. So are the names Frigate uses for cameras whenever they differ from the camera's name in <code>config.yml</code>, because the name in <code>config.yml</code> is the one the device records and shares, and Frigate's own name stays on the device. What a saved change to Frigate's settings held, such as a zone's name, is replaced too. The Raspberry Pi's serial number is replaced as well. The file still holds the device's name and <a href="../../data-and-payloads/data-overview/#the-device-id">ID</a>, the names of its Wi-Fi network and hotspot, and the user name it was installed under; replace any you don't want to share. The file's own name holds the device's name too, so rename the file as well if you replace it.</p>
+<ul>
+<li><strong>Download diagnostics</strong> saves the file.</li>
+<li><strong>Copy</strong> puts the text on the clipboard, ready to paste into a message. If the browser doesn't allow it, the page shows the text in a box, already selected, for you to copy.</li>
+</ul>
+<p>The camera names replaced are Frigate's cameras that have a different name in <code>config.yml</code>, Frigate's cameras that no entry in <code>config.yml</code> points at (read from Frigate and from Frigate's own configuration file, so they are covered while Frigate isn't running), and the names found in the copies of <code>config.yml</code> that the control app saves beside it. It saves one each time it changes <code>config.yml</code>, from the <a href="../cameras/">Cameras page</a> or the <a href="../location/">Location page</a>, and keeps the last ten. A short name is replaced only when it stands alone as a word, so <code>front</code> is replaced in "front camera" but not in "frontage". Four limits:</p>
+<ul>
+<li>If you renamed a camera by editing <code>config.yml</code> by hand, there is no saved copy with the old name. The old name can then appear in log lines from before the change, until they scroll out of the logs.</li>
+<li>A short, everyday name such as <code>front</code> is replaced wherever that word appears in the file. That errs on the side of hiding too much.</li>
+<li>On a device whose <code>config.yml</code> still names a camera by the name you gave it in Frigate, that name is the one the device records, so it isn't replaced. <a href="../cameras/#use-a-neutral-camera-name">Switch the camera to a neutral name</a> first.</li>
+<li>When Frigate isn't answering and its configuration file can't be read (a YAML mistake in it, for example), a camera that has no entry in <code>config.yml</code> yet can't be recognized, so its name can appear in the log lines.</li>
+</ul>
+<h3 id="reboot-or-shut-down">Reboot or shut down<a class="headerlink" href="#reboot-or-shut-down" title="Permanent link">&para;</a></h3>
+<p><strong>Reboot the device</strong> and <strong>Shut down the device</strong> each ask before they act. A reboot takes about two minutes, during which no page answers. If something such as a system update is holding the device up, or the control app isn't allowed to, the device says it can't reboot or shut down right now. Try again in a few minutes, and if it keeps happening, download the diagnostics.</p>
+<div class="admonition warning">
+<p class="admonition-title">Shut down only when you can reach the device</p>
+<p>After a shutdown, nothing starts the device again from the network. To turn it back on, unplug its power and plug it back in.</p>
+</div>
+<h2 id="the-date-and-time-page">The Date and time page<a class="headerlink" href="#the-date-and-time-page" title="Permanent link">&para;</a></h2>
+<p>The page shows two clocks side by side: <strong>This device</strong> and <strong>This browser</strong> (the phone or computer you're using), each with its date and offset from UTC. Under them, a sentence says whether they agree, or how far apart they are and whether their time zones differ.</p>
+<ul>
+<li><strong>Set from this browser</strong> sends your browser's time and time zone to the device. If the device already has its time from the internet, it keeps that time, and only the time zone changes. Otherwise it takes your browser's time. If the device doesn't know your browser's time zone, which can happen when your phone or computer has a newer list of zones, it still takes the time, leaves its time zone as it was, and asks you to pick one from the list.</li>
+<li><strong>Time zone</strong>: pick a zone, type part of its name to find it, then choose <strong>Save time zone</strong>. This page sets the device's time zone; the installer's <code>-z</code> option is another way (see <a href="../../reference/tmsetup/">Installer options</a>), and an installer run without it leaves the zone as it is. The dashboards show times, and start each day at 04:00, in the device's time zone.</li>
+<li><strong>Keep time from the internet</strong> turns internet time on or off. The sentence under the switch says where the device's time comes from now.</li>
+</ul>
+<p>Changing the time zone restarts Frigate, Node-RED, and the web proxy, so they all use the new zone. The page stops answering for a moment, and traffic isn't counted for about a minute.</p>
+<p>Moving the clock ahead by more than about 20 seconds stops Frigate's camera feed, and a move of a few minutes can stop it until Frigate restarts. So when a change moves the clock ahead by that much, the device restarts Frigate and the page says so. Traffic isn't counted for about a minute. Moving the clock back restarts nothing, unless internet time briefly puts the device's later time back while it's being set, and then the page says so.</p>
+<div class="admonition info">
+<p class="admonition-title">When the device has no internet</p>
+<p>A Raspberry Pi keeps no time while it's off, unless it has a clock battery. A unit with one keeps the time of its clock chip through a power-off, and the Status page's <strong>Clock</strong> check reads that chip and passes while it has the time, so an offline unit that was set once isn't told to set it again; see <a href="#the-clock-check">The Clock check</a>. Setting the time on this page writes it to the clock chip as well, so a unit with a battery keeps the time you set through its next power-off. A device without a battery, or with a flat one, starts with a clock that may be wrong, and the check says so: it is a setup step to do on a unit being set up, a warning on one that has counted, and a problem if the date is before 2026. Open <strong>Date and time</strong> on your phone or computer and choose <strong>Set from this browser</strong>. The clock is usually behind after a power-off, so this moves it ahead and restarts Frigate; the camera is back in about a minute. Internet time stays on, so the device corrects its clock by itself once it's online. If the device's clock was ahead, turning internet time back on puts that wrong time back, so the device sets your time again, leaves internet time off, and the page says so. Turn on <strong>Keep time from the internet</strong> once the device is online. If that puts the wrong time back for a moment, the device restarts Frigate; the camera is back in about a minute. If a later correction stops the camera, the device restarts Frigate by itself within a few minutes; see <a href="#when-a-cameras-feed-stops">When a camera's feed stops</a>. A device that is never online keeps time from its own clock, which drifts; set it again now and then.</p>
+</div>
+<h2 id="what-viewers-see">What viewers see<a class="headerlink" href="#what-viewers-see" title="Permanent link">&para;</a></h2>
+<p>Viewers see all five pages, and the <a href="../sharing/">Sharing</a> page, but can't change anything:</p>
+<ul>
+<li><strong>Status</strong>: the same checks, without the Restart and Re-scan buttons, and without a link to a page only an administrator can open.</li>
+<li><strong>Device</strong>: the card and the software versions, without <strong>Tokens and keys</strong>, <strong>Radar settings</strong>, <strong>Diagnostics</strong>, and <strong>Power</strong>.</li>
+<li><strong>Detection</strong>: the models and the label lists, without the action buttons and the Frigate+ key form; see <a href="../detection/#the-detection-page">Choose the detection model</a>.</li>
+<li><strong>Date and time</strong>: the clocks, the time zone, and where the time comes from, without the button, the zone picker, or the switch.</li>
+<li><strong>Network</strong>: the addresses and the hotspot's state, without the hotspot's password or any control.</li>
+<li><strong>Sharing</strong>: what the device shares and how the server last answered, without the server's address when it's an operator's own, the token, the form, or the <strong>Download your data</strong> card.</li>
+</ul>
+  
+
+
+
+
+
+
+  
+  
+
+
+  
+
+
+  
+
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "navigation.indexes", "navigation.top", "content.action.edit", "search.suggest", "search.highlight"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"alias": true, "default": "latest", "provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.c21346df.min.js"></script>
+      
+    
+  </body>
+</html>

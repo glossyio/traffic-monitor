@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Object detection event payload">
+        <meta name="description" content="The events table: one row per object the camera detected, with its label, times, zones, path, direction, speed, and how long it stopped and spent in each zone.">
       
       
       
@@ -16,7 +16,7 @@
         <link rel="prev" href="../data-overview/">
       
       
-        <link rel="next" href="../radar-payload/">
+        <link rel="next" href="../object-paths/">
       
       
         
@@ -27,7 +27,7 @@
     
     
       
-        <title>Events Payload - Traffic Monitor</title>
+        <title>Events - Traffic Monitor</title>
       
     
     
@@ -86,7 +86,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#events-payload" class="md-skip">
+        <a href="#events" class="md-skip">
           Skip to content
         </a>
       
@@ -138,7 +138,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Events Payload
+              Events
             
           </span>
         </div>
@@ -293,7 +293,7 @@
   <span class="md-ellipsis">
     
   
-    Welcome to smart city traffic monitoring
+    Home
   
 
     
@@ -312,15 +312,73 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Get started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Get started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
-      <a href="../../getting-started/" class="md-nav__link">
+      <a href="../../get-started/how-it-works/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Getting Started
+    How it works
   
 
     
@@ -329,6 +387,42 @@
   
 
       </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choose your path
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -344,6 +438,12 @@
       
         
           
+        
+      
+        
+      
+        
+      
         
       
         
@@ -374,7 +474,7 @@
   <span class="md-ellipsis">
     
   
-    Build Your Own Device (DIY)
+    Build your own
   
 
     
@@ -396,7 +496,7 @@
             <span class="md-nav__icon md-icon"></span>
             
   
-    Build Your Own Device (DIY)
+    Build your own
   
 
           </label>
@@ -418,7 +518,7 @@
   <span class="md-ellipsis">
     
   
-    Recommended Hardware
+    Hardware
   
 
     
@@ -446,7 +546,7 @@
   <span class="md-ellipsis">
     
   
-    Assembly Instructions
+    Assembly
   
 
     
@@ -460,15 +560,8 @@
 
               
             
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-    
-      
-      
+              
+                
   
   
   
@@ -481,7 +574,7 @@
   <span class="md-ellipsis">
     
   
-    Software Installation
+    Install the software
   
 
     
@@ -493,22 +586,23 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
   
     <li class="md-nav__item">
-      <a href="../../deployment-and-mounting-guide/" class="md-nav__link">
+      <a href="../../build-your-own-device-diy/update-with-the-installer/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Deployment and Mounting Guide
+    Update with the installer
   
 
     
@@ -520,22 +614,23 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
   
     <li class="md-nav__item">
-      <a href="../../setup-guide/" class="md-nav__link">
+      <a href="../../build-your-own-device-diy/prepare-units/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Setup Guide
+    Prepare units for other people
   
 
     
@@ -544,6 +639,14 @@
   
 
       </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -556,8 +659,6 @@
   
     
     
-      
-        
       
         
       
@@ -576,17 +677,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
         
           
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
             
   
   
   <span class="md-ellipsis">
     
   
-    Configuration
+    Deploy
   
 
     
@@ -597,12 +698,12 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_7">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
             <span class="md-nav__icon md-icon"></span>
             
   
-    Configuration
+    Deploy
   
 
           </label>
@@ -615,14 +716,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../configuration/overview/" class="md-nav__link">
+      <a href="../../deployment-and-mounting-guide/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Config Overview
+    Choose a site and mount
   
 
     
@@ -643,42 +744,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../configuration/frigate-config/" class="md-nav__link">
+      <a href="../../setup-guide/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Frigate Config
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../configuration/node-red-config/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Node-RED Config
+    First-time setup
   
 
     
@@ -714,6 +787,26 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -727,17 +820,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
         
           
-          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
             
   
   
   <span class="md-ellipsis">
     
   
-    User Interface
+    Use the device
   
 
     
@@ -748,12 +841,349 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_8">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
             <span class="md-nav__icon md-icon"></span>
             
   
-    User Interface
+    Use the device
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/home-page/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home page and apps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/control-app/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Control app and login
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/wifi-hotspot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wi-Fi and the hotspot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/device-health/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Check and fix the device
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../build-your-own-device-diy/update/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Update the software
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Back up the device
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/detection/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choose the detection model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/cameras/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cameras
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/location/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Places and location
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/sharing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Share data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_11" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_11" id="__nav_5_11_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dashboards
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_11">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Dashboards
   
 
           </label>
@@ -774,34 +1204,6 @@
     
   
     Monitoring
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../ui/database/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Database
   
 
     
@@ -843,6 +1245,98 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ui/database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data export
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/frigate-config/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tune object detection
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/system-admin/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    System administration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -869,6 +1363,8 @@
       
         
       
+        
+      
     
     
     
@@ -882,17 +1378,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
         
           
-          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
             
   
   
   <span class="md-ellipsis">
     
   
-    Data and Payloads
+    Reference
   
 
     
@@ -903,12 +1399,193 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_9">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
             <span class="md-nav__icon md-icon"></span>
             
   
-    Data and Payloads
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/node-red-config/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    config.yml settings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/environment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Env file settings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/tmsetup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installer options
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/network/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Network ports
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_6_5" id="__nav_6_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_5_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Data
   
 
           </label>
@@ -928,7 +1605,7 @@
   <span class="md-ellipsis">
     
   
-    Data Overview
+    Data and privacy
   
 
     
@@ -965,7 +1642,7 @@
   <span class="md-ellipsis">
     
   
-    Events Payload
+    Events
   
 
     
@@ -983,7 +1660,7 @@
   <span class="md-ellipsis">
     
   
-    Events Payload
+    Events
   
 
     
@@ -1009,38 +1686,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#overview" class="md-nav__link">
+  <a href="#how-an-event-is-made" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Overview
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Overview">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#hardware-and-software" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Hardware and Software
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#frigate-mqtt-incoming-payload" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Frigate MQTT Incoming Payload
+        How an event is made
       
     </span>
   </a>
@@ -1048,10 +1697,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#events-database" class="md-nav__link">
+  <a href="#direction-and-speed" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Events Database
+        Direction and speed
       
     </span>
   </a>
@@ -1059,10 +1708,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#events-database_1" class="md-nav__link">
+  <a href="#time-stopped-and-time-in-each-zone" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Events Database
+        Time stopped and time in each zone
       
     </span>
   </a>
@@ -1070,52 +1719,13 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#telemetry" class="md-nav__link">
+  <a href="#columns" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Telemetry
+        Columns
       
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="Telemetry">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#http-telemetry" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        HTTP Telemetry
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#mqtt-publications" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        MQTT Publications
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#mqtt-publications_1" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        MQTT Publications
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -1135,6 +1745,90 @@
   
   
     <li class="md-nav__item">
+      <a href="../object-paths/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Object paths
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../watch-log/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Watch log
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../setup-history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Setup history
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../radar-payload/" class="md-nav__link">
         
   
@@ -1142,7 +1836,7 @@
   <span class="md-ellipsis">
     
   
-    Radar Payload
+    Radar
   
 
     
@@ -1170,7 +1864,312 @@
   <span class="md-ellipsis">
     
   
-    Air Quality (AQ) Payload
+    Air quality
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../integrations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MQTT and ThingsBoard
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Add-ons
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Add-ons
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../add-ons/air-quality/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Air quality sensor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../add-ons/plate-recognizer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plate Recognizer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../help-and-faq/use-cases-and-scenarios/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ideas and use cases
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Help
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Help
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../help-and-faq/frequently-asked-questions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting and FAQ
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../help-and-faq/where-can-i-get-support/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Get support
   
 
     
@@ -1199,6 +2198,8 @@
   
     
     
+      
+        
       
         
       
@@ -1229,7 +2230,7 @@
   <span class="md-ellipsis">
     
   
-    Help & FAQ
+    Development
   
 
     
@@ -1242,155 +2243,6 @@
         
         <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
           <label class="md-nav__title" for="__nav_10">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Help & FAQ
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../help-and-faq/frequently-asked-questions/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Frequently Asked Questions
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../help-and-faq/where-can-i-get-support/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Where can I get support?
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../help-and-faq/use-cases-and-scenarios/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Use Cases and Scenarios
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-      
-        
-      
-    
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" >
-        
-          
-          <label class="md-nav__link" for="__nav_11" id="__nav_11_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Development
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_11">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1414,7 +2266,63 @@
   <span class="md-ellipsis">
     
   
-    Dev Environment
+    Dev environment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/tm-control/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    tm-control
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/software-update/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Software update
   
 
     
@@ -1442,7 +2350,7 @@
   <span class="md-ellipsis">
     
   
-    Contributing
+    Contributing and writing docs
   
 
     
@@ -1490,38 +2398,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#overview" class="md-nav__link">
+  <a href="#how-an-event-is-made" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Overview
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Overview">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#hardware-and-software" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Hardware and Software
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#frigate-mqtt-incoming-payload" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Frigate MQTT Incoming Payload
+        How an event is made
       
     </span>
   </a>
@@ -1529,10 +2409,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#events-database" class="md-nav__link">
+  <a href="#direction-and-speed" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Events Database
+        Direction and speed
       
     </span>
   </a>
@@ -1540,10 +2420,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#events-database_1" class="md-nav__link">
+  <a href="#time-stopped-and-time-in-each-zone" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Events Database
+        Time stopped and time in each zone
       
     </span>
   </a>
@@ -1551,52 +2431,13 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#telemetry" class="md-nav__link">
+  <a href="#columns" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Telemetry
+        Columns
       
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="Telemetry">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#http-telemetry" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        HTTP Telemetry
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#mqtt-publications" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        MQTT Publications
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#mqtt-publications_1" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        MQTT Publications
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -1630,57 +2471,333 @@
     
   
   
-  <h1 id="events-payload">Events Payload<a class="headerlink" href="#events-payload" title="Permanent link">&para;</a></h1>
-<p class="tm-description">Object detection event payload</p>
-<h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
-<p>Traffic Monitor object detection events are generated by the connected sensors by performing <a href="https://en.wikipedia.org/wiki/Object_detection">object detection</a> to identify instances of roadway users such as cars, bikes, pedestrians, and more. Additional data and metadata may also be added via other sensors and processes to create an event payload.</p>
-<h3 id="hardware-and-software">Hardware and Software<a class="headerlink" href="#hardware-and-software" title="Permanent link">&para;</a></h3>
-<p><strong>The camera</strong> is the primary detection method, powered by <a href="https://frigate.video/">Frigate NVR</a>. Events are created by optical camera observation and machine learning-powered <a href="https://docs.frigate.video/configuration/object_detectors">object detectors</a> inferencing the video frames to label <a href="https://docs.frigate.video/configuration/objects">available objects</a>.</p>
-<p><em>Future feature</em>: <strong>The radar</strong> may also generate object detection events. This is particularly useful for nighttime and low-light conditions or even deployments that do not utilize a camera. See <a href="../radar-payload/">Radar Payload</a> for more information on radar readings.</p>
-<h2 id="frigate-mqtt-incoming-payload">Frigate MQTT Incoming Payload<a class="headerlink" href="#frigate-mqtt-incoming-payload" title="Permanent link">&para;</a></h2>
-<p>Events are recorded via the <a href="https://docs.frigate.video/integrations/mqtt">Frigate MQTT</a> integration on the <code>frigate/events</code> topic containing <code>type: "end",</code>which indicates a complete capture event. See Frigate documentation for a full list of available attributes.</p>
-<h2 id="events-database">Events Database<a class="headerlink" href="#events-database" title="Permanent link">&para;</a></h2>
-<h2 id="events-database_1">Events Database<a class="headerlink" href="#events-database_1" title="Permanent link">&para;</a></h2>
-<p>The following attributes are captured, by default, into <code>tmdb.events.sqlite</code>:
-The following attributes are captured, by default, into <code>tmdb.events.sqlite</code>:</p>
-<table><thead><tr><th width="137">Attribute</th><th>Description</th><th width="113">SQLite data type</th><th>Valid values</th></tr></thead><tbody><tr><td>id</td><td>UUID for object detection. Will be generated by `source`<br>Frigate-generated from MQTT event `end`.<br>Radar-generated from flow.</td><td>TEXT, PRIMARY KEY</td><td>Frigate: Unix timestamp in seconds concatenated to a hyphen and randomly-generated 6-alphanumeric value; e.g. "1721144705.617111-fg3luy"<br>Radar: Unix timestamp in seconds concatenated to a hyphen and randomly-generated 8-alphanumeric value concatenated with a hypen r '-r'; e.g. "1721144705.617111-fg3luy4x-r"</td></tr><tr><td>camera</td><td>Name of camera for object detection (defined in Frigate config).<br>Frigate-generated from MQTT event `end`.</td><td>TEXT</td><td>Free-text</td></tr><tr><td>label</td><td>Object label assigned by Frigate.<br>Frigate-generated from MQTT event `end`.</td><td>TEXT</td><td>Assigned by model, based on <a href="https://docs.frigate.video/configuration/objects">Frigate available objects</a></td></tr><tr><td>sub_label</td><td>Additional informatoin assigned to Frigate event.<br>Frigate-generated from MQTT event `end`.</td><td>TEXT</td><td>Assigned via Frigate HTTP API</td></tr><tr><td>top_score</td><td>Model inference score for object label. This is the highest score as object moved through field of view.<br>Frigate-generated from MQTT event `end`.</td><td>REAL</td><td>0-1 value</td></tr><tr><td>frame_time</td><td>Unix timestamp in seconds for when the object was optimally identified by Frigate for the field of view.<br>Frigate-generated from MQTT event `end`.</td><td>REAL</td><td>Unix timestamp in Seconds</td></tr><tr><td>start_time</td><td>Unix timestamp in seconds for when the object first entered the field of view.<br>Frigate-generated from MQTT event `end`.</td><td>REAL</td><td>Unix timestamp in Seconds</td></tr><tr><td>end_time</td><td>Unix timestamp in seconds for when the object exited the field of view.<br>Frigate-generated from MQTT event `end`.</td><td>REAL</td><td>Unix timestamp in Seconds</td></tr><tr><td>entered_zones</td><td>JSON array list of zones in order the object entered each zone. Specified zones are used for various calculations.<br>Frigate-generated from MQTT event `end`.</td><td>TEXT</td><td>Free-text via Frigate; expected:<br>- "zone_capture" - region for counting objects<br>- "zone_radar" - radar detection field of view (FOV)<br>- "zone_near" - area closest to radar, for determining visual direction<br>- "zone_far" - area furthest from radar, for determining visual direction</td></tr><tr><td>score</td><td>Model inference score for the object to initiate tracking. Computed score as object moves through field of view.<br>Frigate-generated from MQTT event `end`.</td><td>REAL</td><td>0-1 value</td></tr><tr><td>area</td><td>Width*height of the bounding box for the detected object<br>Frigate-generated from MQTT event `end`.</td><td>REAL</td><td>0-24000000</td></tr><tr><td>ratio</td><td>Width/height of the bounding box for the detected object; e.g. 0.5 is tall (twice as high as wide box)<br>Frigate-generated from MQTT event `end`.</td><td>REAL</td><td>0-24000000</td></tr><tr><td>motionless_count</td><td>Number of frames the object has been motionless<br>Frigate-generated from MQTT event `end`.</td><td>REAL</td><td>Integer count; e.g. 0</td></tr><tr><td>position_changes</td><td>Number of times the object has changed position<br>Frigate-generated from MQTT event `end`.</td><td>REAL</td><td>Integer count; e.g. 2</td></tr><tr><td>attributes</td><td>Attributes with top score that have been identified on the object at any point<br>Frigate-generated from MQTT event `end`.</td><td>TEXT, JSON</td><td>JSON object with key:value pairs; e.g. {"face": 0.86}</td></tr><tr><td>direction_calc</td><td>Assigned object moving direction relative to device placement; i.e. "outbound" is moving away from device.</td><td>TEXT</td><td>"outbound" or "inbound"</td></tr><tr><td>speed_calc</td><td>Assigned speed/velocity calculated for entire time object was in the camera's field of view.</td><td>REAL</td><td>Positive, Negative corresponding to inbound and outbound direction, respectively</td></tr><tr><td>provenance</td><td>Source(s) of event detection. List any sensor on the device that captured or created this event. The first item in the array is considered the primary source.</td><td>TEXT, JSON</td><td>JSON Array with every sensor that confirms the same event. e.g. Camera sensor: frigate, Radar sensor: radar</td></tr><tr><td>radarName</td><td>Radar sensor name that is associated (via config) with the camera during the event, regardless if event was confirmed by radar (see provenance).</td><td>TEXT</td><td>Free-text, defined from configs</td></tr><tr><td>deployment_id</td><td>Each ID represents a unique deployment configuration and/or location for the device. This acts a foreign key link to the `deployment` table, `id` column.</td><td>TEXT, FOREIGN KEY</td><td>`deployment`.`id` foreign key, may be null</td></tr></tbody></table>
-
-<h2 id="telemetry">Telemetry<a class="headerlink" href="#telemetry" title="Permanent link">&para;</a></h2>
-<h3 id="http-telemetry">HTTP Telemetry<a class="headerlink" href="#http-telemetry" title="Permanent link">&para;</a></h3>
-<p><a href="https://thingsboard.io/docs/reference/http-api/#telemetry-upload-api">ThingsBoard HTTP upload telemetry API</a> requests are sent for each event as a single JSON payload containing:</p>
+  <h1 id="events">Events<a class="headerlink" href="#events" title="Permanent link">&para;</a></h1>
+<p class="tm-description">The events table: one row per object the camera detected, with its label, times, zones, path, direction, speed, and how long it stopped and spent in each zone.</p>
+<p>An event is one object that Frigate detected and tracked until it left the frame: a car, a person, a bicycle, and so on. The Traffic Monitor adds the direction of travel and, when it has one, the speed, and it stores the result in the <code>events</code> table of the database.</p>
+<h2 id="how-an-event-is-made">How an event is made<a class="headerlink" href="#how-an-event-is-made" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Frigate publishes messages on the device's MQTT topic <code>frigate/events</code> for each tracked object: <code>new</code> when it starts following the object, <code>update</code> while it follows it, and <code>end</code> when the object leaves the frame. The <code>end</code> message holds everything Frigate knows about the object. From the <code>new</code> and <code>update</code> messages, the Traffic Monitor adds up how long the object stood still and how long it was in each zone (see <a href="#time-stopped-and-time-in-each-zone">Time stopped and time in each zone</a>).</li>
+<li>The Traffic Monitor keeps the <code>end</code> message if the camera has an enabled entry in <a href="../../configuration/node-red-config/#sensorscameras">config.yml</a> and the object moved. From here on, the camera goes by its entry's name.</li>
+<li>If the object entered any zone, it works out the direction from the zones, and the speed from the camera's radar, or from Frigate's own estimate when the radar gave none, as described below. It adds <code>radar</code> to <code>provenance</code> when the radar's speed was used.</li>
+<li>It writes the row, publishes today's counts on <code>tm/counts/today</code>, and uploads the event to ThingsBoard if that is on. See <a href="../integrations/">MQTT and ThingsBoard</a>.</li>
+</ol>
+<p><a href="../../setup-guide/#6-adjust-the-zones">First-time setup</a> describes the four zones.</p>
+<h2 id="direction-and-speed">Direction and speed<a class="headerlink" href="#direction-and-speed" title="Permanent link">&para;</a></h2>
+<p>The zones give a direction when the object entered both <code>zone_near</code> and <code>zone_far</code>: <code>zone_near</code> then <code>zone_far</code> is outbound, and the reverse is inbound. This works on any camera.</p>
+<p>When the camera has an enabled radar, the radar's readings come from the time the object was in view, with a two-second margin on each side. For an object that stood still, the readings from while Frigate held it as stationary are left out, with the same two-second margin, so most of the traffic that passed a parked car doesn't count toward its speed. Frigate's flag starts about ten seconds into a stop, so the readings from those first seconds stay in. The radar reports a direction with each reading, and the speed is the median of the readings in the chosen direction. When the radar gives no speed, <code>speed_calc</code> takes Frigate's, if Frigate made an estimate.</p>
+<table>
+<thead>
+<tr>
+<th>Zones</th>
+<th>Radar readings</th>
+<th><code>direction_calc</code></th>
+<th><code>direction_source</code></th>
+<th><code>speed_calc</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A direction</td>
+<td>In that direction, or in both directions</td>
+<td>The zones' direction</td>
+<td><code>zones_radar</code></td>
+<td>The median in that direction</td>
+</tr>
+<tr>
+<td>A direction</td>
+<td>Only in the other direction</td>
+<td>The zones' direction</td>
+<td><code>zones_radar_opposite</code></td>
+<td>Frigate's speed, or empty</td>
+</tr>
+<tr>
+<td>A direction</td>
+<td>None, or no enabled radar on the camera</td>
+<td>The zones' direction</td>
+<td><code>zones</code></td>
+<td>Frigate's speed, or empty</td>
+</tr>
+<tr>
+<td>No direction</td>
+<td>In one direction only</td>
+<td>The radar's direction</td>
+<td><code>radar</code></td>
+<td>The median in that direction</td>
+</tr>
+<tr>
+<td>No direction</td>
+<td>In both directions</td>
+<td>Empty</td>
+<td>Empty</td>
+<td>Frigate's speed, or empty</td>
+</tr>
+<tr>
+<td>No direction</td>
+<td>None, or no enabled radar on the camera</td>
+<td>Empty</td>
+<td>Empty</td>
+<td>Frigate's speed, or empty</td>
+</tr>
+</tbody>
+</table>
+<p>An object that entered no zone has no direction, and the radar's readings aren't looked at. It has a speed only if Frigate estimated one.</p>
+<p>Where the camera's view takes in an intersection, a vehicle on the crossing street can send readings that fall in an event's window. If the camera's own <code>intersection</code> setting is ticked (see <a href="../../configuration/node-red-config/#how-a-sensor-is-mounted">How a sensor is mounted</a>) and the camera has an enabled radar, the rule changes: a radar speed goes only to an event that entered <code>zone_radar</code> and moved the way the radar saw. An event that never entered <code>zone_radar</code> gets no radar reading, and when the zones gave it a direction, <code>direction_source</code> is <code>zones_intersection</code>; an event that entered <code>zone_radar</code> with no direction from the zones gets no direction and no speed from the radar alone. The rule applies only to a camera that has an enabled radar. Frigate's speed still fills <code>speed_calc</code> wherever the radar gave none. With the setting unticked, nothing changes.</p>
+<p><code>direction_source</code> also says how far to trust the direction. <code>zones_radar</code> is two sensors agreeing. <code>zones</code> and <code>zones_radar_opposite</code> come from the camera alone, which followed the object itself; with <code>zones_radar_opposite</code>, the radar's readings belonged to something else, such as oncoming traffic. <code>zones_intersection</code> is a direction from the zones at an intersection, for an event that never entered <code>zone_radar</code>, so it has no radar speed. <code>radar</code> is the least certain, because its readings can belong to another object than the one the camera saw. If many events on one device have <code>zones_radar_opposite</code>, check that <code>zone_near</code> and <code>zone_far</code> aren't drawn the wrong way round.</p>
+<p>Frigate estimates a speed only for an object that crossed a zone drawn with four corners and the real length of each side, so it makes none unless you set one up; see <a href="../../configuration/frigate-config/#speed-without-a-radar">Speed without a radar</a>. Its figure is always saved in <code>frigate_speed</code>, with its unit, whether or not the radar gave a speed, so an event with both has both. When Frigate's speed fills in <code>speed_calc</code>, it is converted to the device's speed unit and signed like the radar's: negative outbound, positive inbound or when the direction isn't known. <code>speed_source</code> says which one <code>speed_calc</code> holds. So for every event, <code>speed_calc</code> is negative only when <code>direction_calc</code> is <code>outbound</code>, and when <code>direction_calc</code> is empty the speed is Frigate's, positive, and its sign says nothing about the direction.</p>
+<p>The device's speed unit is the unit its radar reports, mph unless you set <code>speed_unit</code> for the radar in <a href="../../configuration/node-red-config/#the-radars-own-settings">config.yml</a>. A camera without a radar on a device that has one uses that radar's unit, so one device's speeds are all in one unit. A device without an enabled radar uses Frigate's unit, km/h or mph, which follows Frigate's unit setting.</p>
+<h2 id="time-stopped-and-time-in-each-zone">Time stopped and time in each zone<a class="headerlink" href="#time-stopped-and-time-in-each-zone" title="Permanent link">&para;</a></h2>
+<p>Frigate doesn't send these times. Each message about an object says whether the object is stationary at that moment and which zones it is in. The Traffic Monitor adds up the time between one message and the next: to <code>stationary_time</code> when the object was stationary, to each zone it was in, and to that zone's <code>stationary</code> figure when both held. <code>stops</code> counts how many times the object became stationary.</p>
+<p><strong>Stationary</strong> is Frigate's flag. Frigate marks an object stationary once it hasn't moved for about ten seconds (its <a href="https://docs.frigate.video/configuration/stationary_objects">stationary objects</a> setting), so <code>stationary_time</code> starts about ten seconds into each stop. For the whole length of the stops, add ten seconds for each of <code>stops</code>. A stop shorter than that doesn't show in <code>stationary_time</code> or <code>stops</code>; for those, use the time in a zone, as in <a href="../../help-and-faq/use-cases-and-scenarios/#vehicles-that-dont-stop-at-a-stop-sign">Vehicles that don't stop at a stop sign</a>.</p>
+<p><strong>A zone's time</strong> runs from when Frigate lists the object in the zone to when it no longer does. Three things decide when that is:</p>
 <ul>
-<li><code>ts: frame_time * 1000</code> - to make it milliseconds</li>
-<li><code>values: {event:values}</code>- contains all attributes in <a href="#events-database">Events Database</a></li>
+<li>Frigate lists an object once it has been inside for three frames in a row (the zone's <a href="https://docs.frigate.video/configuration/zones">inertia</a>).</li>
+<li>A zone with a loitering time lists the object only after that time, so its figure is the time beyond it.</li>
+<li>A zone with side lengths for <a href="../../configuration/frigate-config/#speed-without-a-radar">speed estimation</a> lists an object only while it moves. It never has stationary time, and its time leaves out any time stopped. Draw a stop or parking zone without side lengths.</li>
 </ul>
-<h3 id="mqtt-publications">MQTT Publications<a class="headerlink" href="#mqtt-publications" title="Permanent link">&para;</a></h3>
-<h3 id="mqtt-publications_1">MQTT Publications<a class="headerlink" href="#mqtt-publications_1" title="Permanent link">&para;</a></h3>
-<p>The primary event are available on-device for downstream subscriptions (e.g. Home Assistant):</p>
+<p>The figures run to the last frame the object was seen in, so they add up to a little less than <code>end_time</code> minus <code>start_time</code>. No figure says more than six hours: 21600 means six hours or more.</p>
+<p>A vehicle that drives in, parks, and drives off is one event, saved when it leaves, with the time it stood still. If Frigate loses sight of a parked vehicle and finds it again, as when a passing vehicle hides it for a moment, it follows it as a new object, so one stay becomes two or more events, each with only its own part of the time. The part before the vehicle was lost is saved as an event of its own, unless that event ended while the object was stationary, which isn't recorded. A vehicle that was already parked when the device or Frigate started is timed only from then.</p>
+<p>For example, the time each car of one day spent in a stop-sign zone, and how much of it stopped:</p>
+<div class="highlight"><pre><span></span><code><span class="k">SELECT</span><span class="w"> </span><span class="n">id</span><span class="p">,</span>
+<span class="w">       </span><span class="n">datetime</span><span class="p">(</span><span class="n">start_time</span><span class="p">,</span><span class="w"> </span><span class="s1">'unixepoch'</span><span class="p">,</span><span class="w"> </span><span class="s1">'localtime'</span><span class="p">)</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">seen</span><span class="p">,</span>
+<span class="w">       </span><span class="n">json_extract</span><span class="p">(</span><span class="n">zone_times</span><span class="p">,</span><span class="w"> </span><span class="s1">'$.zone_stop_sign_e.time'</span><span class="p">)</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">seconds_in_zone</span><span class="p">,</span>
+<span class="w">       </span><span class="n">json_extract</span><span class="p">(</span><span class="n">zone_times</span><span class="p">,</span><span class="w"> </span><span class="s1">'$.zone_stop_sign_e.stationary'</span><span class="p">)</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">seconds_stopped</span>
+<span class="k">FROM</span><span class="w"> </span><span class="n">events</span>
+<span class="k">WHERE</span><span class="w"> </span><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">'car'</span>
+<span class="w">  </span><span class="k">AND</span><span class="w"> </span><span class="nb">date</span><span class="p">(</span><span class="n">start_time</span><span class="p">,</span><span class="w"> </span><span class="s1">'unixepoch'</span><span class="p">,</span><span class="w"> </span><span class="s1">'localtime'</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">'2026-11-19'</span>
+<span class="w">  </span><span class="k">AND</span><span class="w"> </span><span class="n">json_extract</span><span class="p">(</span><span class="n">zone_times</span><span class="p">,</span><span class="w"> </span><span class="s1">'$.zone_stop_sign_e'</span><span class="p">)</span><span class="w"> </span><span class="k">IS</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">NULL</span>
+<span class="k">ORDER</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="n">start_time</span><span class="p">;</span>
+</code></pre></div>
+<details class="info">
+<summary>When the three columns are empty</summary>
+<p><code>stationary_time</code>, <code>stops</code>, and <code>zone_times</code> are filled together or left empty together. They are empty when:</p>
 <ul>
-<li><strong>Topic</strong>:  <code>tm/event</code></li>
-<li><strong>Payload</strong>: Same as the <a href="#events-database">Events Database</a></li>
+<li>Node-RED restarted, or the device rebooted, while Frigate was following the object.</li>
+<li>A message from Frigate didn't arrive, as when its connection to the broker dropped for a moment.</li>
+<li>More than five minutes passed between two of Frigate's messages about the object, as when the device's clock was set or the camera sent no frames for a while.</li>
+<li>More than 300 objects were being followed at once.</li>
+<li>The row was recorded by an earlier version of the Traffic Monitor.</li>
 </ul>
-<p>Additionally, there is a daily cumulative object count utilized for the on-device dashboard and connected displays:</p>
-<ul>
-<li><strong>Topic</strong>: <code>tm/events</code></li>
-<li><strong>Payload</strong>: Daily cumulative counts of detected objects (resets at 0400 local time). Note, these can be adjusted in the Frigate config for <a href="https://docs.frigate.video/configuration/objects">Available Objects</a>.</li>
-<li><code>car</code></li>
-<li><code>person</code></li>
-<li><code>bicycle</code></li>
-<li><code>motorcycle</code></li>
-<li><code>bicycle_adj</code> - bicycle plus motorcycle - adjust for eBikes, but this is addressed now by Frigate configs for each object and is unnecessary for most deployments</li>
-<li><code>person_adj</code> - person minus bicycle - Essentially represents "pedestrian count" since every bicycle will have [at least one] rider that is detected independently of the bike.<ul>
-<li>Scooters and other transit modes will likely only count as a person using the base model.</li>
-<li>Cars never have a person identified inside of them with the base model.</li>
-</ul>
-</li>
-<li><code>person_adj</code> - person minus bicycle - Essentially represents "pedestrian count" since every bicycle will have [at least one] rider that is detected independently of the bike.<ul>
-<li>Scooters and other transit modes will likely only count as a person using the base model.</li>
-<li>Cars never have a person identified inside of them with the base model.</li>
-</ul>
-</li>
-<li><code>dog</code></li>
-<li><code>cat</code></li>
-</ul>
+</details>
+<h2 id="columns">Columns<a class="headerlink" href="#columns" title="Permanent link">&para;</a></h2>
+<p>Values that come straight from Frigate's message are marked <em>Frigate</em>. Frigate's <a href="https://docs.frigate.video/integrations/mqtt">MQTT</a> page documents them in full.</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Type</th>
+<th>Meaning</th>
+<th>Values</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>id</code></td>
+<td>TEXT, primary key</td>
+<td>Frigate's event id</td>
+<td>Unix time in seconds, a hyphen, and six random characters, such as <code>1721144705.617111-fg3luy</code></td>
+</tr>
+<tr>
+<td><code>camera</code></td>
+<td>TEXT</td>
+<td>The camera's name in <a href="../../configuration/node-red-config/#sensorscameras">config.yml</a>, which can differ from its name in Frigate</td>
+<td>The name of the camera's entry under <code>sensors.cameras</code>, <code>picam_h265</code> by default</td>
+</tr>
+<tr>
+<td><code>label</code></td>
+<td>TEXT</td>
+<td><em>Frigate.</em> The object type</td>
+<td>One of Frigate's <a href="https://docs.frigate.video/configuration/objects">object labels</a></td>
+</tr>
+<tr>
+<td><code>sub_label</code></td>
+<td>TEXT</td>
+<td><em>Frigate.</em> A delivery company's logo that Frigate recognized on the object</td>
+<td>One of <code>amazon</code>, <code>an_post</code>, <code>canada_post</code>, <code>dhl</code>, <code>dpd</code>, <code>fedex</code>, <code>gls</code>, <code>nzpost</code>, <code>postnl</code>, <code>postnord</code>, <code>purolator</code>, <code>royal_mail</code>, <code>ups</code>, or <code>usps</code>; usually empty. Anything else Frigate sends as a sub-label, such as a recognized person's or a known plate's name, isn't saved. Rows from earlier versions of the Traffic Monitor can hold other text.</td>
+</tr>
+<tr>
+<td><code>top_score</code></td>
+<td>REAL</td>
+<td><em>Frigate.</em> The highest detection score while the object was tracked</td>
+<td>0 to 1</td>
+</tr>
+<tr>
+<td><code>frame_time</code></td>
+<td>REAL</td>
+<td><em>Frigate.</em> When the last frame the object was seen in was taken</td>
+<td>Unix time in seconds</td>
+</tr>
+<tr>
+<td><code>start_time</code></td>
+<td>REAL</td>
+<td><em>Frigate.</em> When the object was first seen</td>
+<td>Unix time in seconds</td>
+</tr>
+<tr>
+<td><code>end_time</code></td>
+<td>REAL</td>
+<td><em>Frigate.</em> When Frigate stopped following the object, up to about five seconds after it was last seen (<code>frame_time</code>)</td>
+<td>Unix time in seconds</td>
+</tr>
+<tr>
+<td><code>entered_zones</code></td>
+<td>TEXT</td>
+<td><em>Frigate.</em> The zones the object entered, in order, named as they are in Frigate</td>
+<td>A JSON array of zone names, such as <code>["zone_capture", "zone_near", "zone_radar", "zone_far"]</code>. See <a href="../../use/cameras/#zone-names-are-saved-with-your-data">Zone names are saved with your data</a>.</td>
+</tr>
+<tr>
+<td><code>score</code></td>
+<td>REAL</td>
+<td><em>Frigate.</em> The object's current score when the event ended</td>
+<td>0 to 1</td>
+</tr>
+<tr>
+<td><code>area</code></td>
+<td>REAL</td>
+<td><em>Frigate.</em> Width × height of the object's box, in pixels</td>
+<td></td>
+</tr>
+<tr>
+<td><code>ratio</code></td>
+<td>REAL</td>
+<td><em>Frigate.</em> Width ÷ height of the object's box</td>
+<td>Less than 1 is taller than wide</td>
+</tr>
+<tr>
+<td><code>motionless_count</code></td>
+<td>REAL</td>
+<td><em>Frigate.</em> Frames in which the object didn't move</td>
+<td>A count</td>
+</tr>
+<tr>
+<td><code>position_changes</code></td>
+<td>REAL</td>
+<td><em>Frigate.</em> How many times the object changed position</td>
+<td>A count</td>
+</tr>
+<tr>
+<td><code>attributes</code></td>
+<td>TEXT</td>
+<td><em>Frigate.</em> Attributes detected on the object, with their best scores</td>
+<td>A JSON object, such as <code>{"face": 0.86}</code>; usually empty</td>
+</tr>
+<tr>
+<td><code>direction_calc</code></td>
+<td>TEXT</td>
+<td>Direction of travel relative to the device</td>
+<td><code>outbound</code> (away from the device), <code>inbound</code> (toward it), or empty. See <a href="#direction-and-speed">Direction and speed</a>.</td>
+</tr>
+<tr>
+<td><code>direction_source</code></td>
+<td>TEXT</td>
+<td>How <code>direction_calc</code> was decided</td>
+<td><code>zones_radar</code> (the zones, with radar readings the same way), <code>zones</code> (the zones, with no radar reading or no enabled radar), <code>zones_radar_opposite</code> (the zones, while the radar saw only the other way), <code>zones_intersection</code> (the zones, for an event at an intersection that never entered <code>zone_radar</code>, so no radar reading was used), or <code>radar</code> (the radar, when the zones gave none); empty when <code>direction_calc</code> is</td>
+</tr>
+<tr>
+<td><code>speed_calc</code></td>
+<td>REAL</td>
+<td>The speed: the radar's, or Frigate's when the radar gave none, in the unit in <code>speed_unit</code></td>
+<td>Negative for outbound, positive for inbound or when the direction isn't known; empty when there's no speed</td>
+</tr>
+<tr>
+<td><code>speed_unit</code></td>
+<td>TEXT</td>
+<td>The unit of <code>speed_calc</code>, the device's speed unit</td>
+<td>The radar's unit, <code>mph</code> unless <code>speed_unit</code> says another, and then the radar's own word (<code>kmph</code>, <code>mps</code>, <code>fps</code>, or <code>cmps</code>); <code>kph</code> or <code>mph</code> on a device without an enabled radar; empty when there's no speed</td>
+</tr>
+<tr>
+<td><code>speed_source</code></td>
+<td>TEXT</td>
+<td>Where <code>speed_calc</code> came from</td>
+<td><code>radar</code> or <code>frigate</code>; empty when there's no speed</td>
+</tr>
+<tr>
+<td><code>radar_readings</code></td>
+<td>INTEGER</td>
+<td>How many radar readings the median in <code>speed_calc</code> came from</td>
+<td>A count when <code>speed_source</code> is <code>radar</code>; otherwise empty</td>
+</tr>
+<tr>
+<td><code>provenance</code></td>
+<td>TEXT</td>
+<td>Which sensors contributed, primary first</td>
+<td>A JSON array: <code>["frigate"]</code>, or <code>["frigate", "radar"]</code> when the radar's speed was used</td>
+</tr>
+<tr>
+<td><code>radarName</code></td>
+<td>TEXT</td>
+<td>The radar paired with the camera, if that radar is enabled, whether or not it supplied a speed</td>
+<td>A radar name such as <code>TM_RADAR_SERIAL_PORT_00</code>, or empty</td>
+</tr>
+<tr>
+<td><code>deployment_id</code></td>
+<td>TEXT</td>
+<td>Where the device was. See the <a href="../data-overview/#deployment">deployment</a> table.</td>
+<td>A <code>deployment.id</code>, or empty</td>
+</tr>
+<tr>
+<td><code>path_data</code></td>
+<td>TEXT</td>
+<td><em>Frigate.</em> The object's path across the camera's picture. See <a href="../object-paths/">Object paths</a>. Not uploaded.</td>
+<td>A JSON array of up to 100 <code>[[x, y], t]</code> points, or empty</td>
+</tr>
+<tr>
+<td><code>box</code></td>
+<td>TEXT</td>
+<td>The object's box in the last frame Frigate processed, as fractions of the frame. Not uploaded.</td>
+<td>A JSON array <code>[left, top, width, height]</code>, each from 0 to 1; empty when the device hadn't yet read the camera's size from Frigate</td>
+</tr>
+<tr>
+<td><code>best_box</code></td>
+<td>TEXT</td>
+<td>The object's box in its best frame, the one Frigate's snapshot shows. Not uploaded.</td>
+<td>As <code>box</code></td>
+</tr>
+<tr>
+<td><code>best_frame_time</code></td>
+<td>REAL</td>
+<td><em>Frigate.</em> When the best frame was taken</td>
+<td>Unix time in seconds</td>
+</tr>
+<tr>
+<td><code>frigate_speed</code></td>
+<td>REAL</td>
+<td><em>Frigate.</em> Frigate's own speed estimate: the average of its last ten estimates for the object</td>
+<td>A positive number in <code>frigate_speed_unit</code>; empty when Frigate made no estimate</td>
+</tr>
+<tr>
+<td><code>frigate_speed_unit</code></td>
+<td>TEXT</td>
+<td>The unit of <code>frigate_speed</code>, from Frigate's unit setting</td>
+<td><code>kph</code> or <code>mph</code>; empty when there's no estimate, or when the device hadn't yet read Frigate's setting</td>
+</tr>
+<tr>
+<td><code>frigate_velocity_angle</code></td>
+<td>REAL</td>
+<td><em>Frigate.</em> The direction the object was moving across the picture at Frigate's last estimate</td>
+<td>Degrees from 0 to 360: 0 toward the right edge of the picture, 90 toward the bottom, 180 toward the left, and 270 toward the top; empty when there's no estimate</td>
+</tr>
+<tr>
+<td><code>stationary_time</code></td>
+<td>REAL</td>
+<td>How long Frigate held the object as stationary, in all. See <a href="#time-stopped-and-time-in-each-zone">Time stopped and time in each zone</a>.</td>
+<td>Seconds, at most 21600, which means six hours or more; empty when the figures couldn't be worked out</td>
+</tr>
+<tr>
+<td><code>stops</code></td>
+<td>INTEGER</td>
+<td>How many separate times the object became stationary</td>
+<td>A count; empty when the figures couldn't be worked out</td>
+</tr>
+<tr>
+<td><code>zone_times</code></td>
+<td>TEXT</td>
+<td>For each zone Frigate listed the object in, the time it spent there and how much of that it was stationary</td>
+<td>A JSON object in seconds, such as <code>{"zone_near": {"time": 1.2, "stationary": 0}, "zone_far": {"time": 1.4, "stationary": 0}}</code>, each figure at most 21600; empty when the figures couldn't be worked out</td>
+</tr>
+</tbody>
+</table>
+<p>Events recorded by an earlier version of the Traffic Monitor have <code>direction_source</code>, <code>speed_unit</code>, <code>speed_source</code>, <code>radar_readings</code>, the columns from <code>path_data</code> to <code>frigate_velocity_angle</code>, and <code>stationary_time</code>, <code>stops</code>, and <code>zone_times</code> empty, and their <code>speed_calc</code>, when they have one, is the radar's. Their <code>direction_calc</code> is empty where the radar saw only the other way, and on a camera without an enabled radar.</p>
+<p>The JSON export on the <a href="../../ui/database/">Data export</a> page gives the JSON columns (<code>entered_zones</code>, <code>attributes</code>, <code>provenance</code>, <code>path_data</code>, <code>box</code>, <code>best_box</code>, and <code>zone_times</code>) as text, the way the database stores them. Parse them as JSON to use them.</p>
   
 
 

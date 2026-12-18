@@ -1,0 +1,80 @@
+# Traffic Monitor
+
+> Open-source roadway counting and speed monitoring on a Raspberry Pi
+
+The Traffic Monitor turns a Raspberry Pi 5 with a camera, Doppler radar, and an optional AI accelerator into an open source roadway counter and speed monitor. These docs cover hardware, installation, setup, configuration, the on-device dashboards, and data payloads.
+
+## Get started
+
+- [Home](https://docs.trafficmonitor.ai/v0.8.0/index.md)
+- [How it works](https://docs.trafficmonitor.ai/v0.8.0/get-started/how-it-works/index.md)
+- [Choose your path](https://docs.trafficmonitor.ai/v0.8.0/getting-started/index.md)
+
+## Build your own
+
+- [Build your own](https://docs.trafficmonitor.ai/v0.8.0/build-your-own-device-diy/index.md)
+- [Hardware](https://docs.trafficmonitor.ai/v0.8.0/build-your-own-device-diy/recommended-hardware/index.md)
+- [Assembly](https://docs.trafficmonitor.ai/v0.8.0/build-your-own-device-diy/assembly-instructions/index.md)
+- [Update with the installer](https://docs.trafficmonitor.ai/v0.8.0/build-your-own-device-diy/update-with-the-installer/index.md)
+- [Prepare units for other people](https://docs.trafficmonitor.ai/v0.8.0/build-your-own-device-diy/prepare-units/index.md)
+- [Install the software](https://docs.trafficmonitor.ai/v0.8.0/software-installation/index.md)
+
+## Deploy
+
+- [Choose a site and mount](https://docs.trafficmonitor.ai/v0.8.0/deployment-and-mounting-guide/index.md)
+- [First-time setup](https://docs.trafficmonitor.ai/v0.8.0/setup-guide/index.md)
+
+## Use the device
+
+- [Update the software](https://docs.trafficmonitor.ai/v0.8.0/build-your-own-device-diy/update/index.md)
+- [Back up the device](https://docs.trafficmonitor.ai/v0.8.0/use/backup/index.md)
+- [Cameras](https://docs.trafficmonitor.ai/v0.8.0/use/cameras/index.md)
+- [Control app and login](https://docs.trafficmonitor.ai/v0.8.0/use/control-app/index.md)
+- [Choose the detection model](https://docs.trafficmonitor.ai/v0.8.0/use/detection/index.md)
+- [Check and fix the device](https://docs.trafficmonitor.ai/v0.8.0/use/device-health/index.md)
+- [Home page and apps](https://docs.trafficmonitor.ai/v0.8.0/use/home-page/index.md)
+- [Places and location](https://docs.trafficmonitor.ai/v0.8.0/use/location/index.md)
+- [Share data](https://docs.trafficmonitor.ai/v0.8.0/use/sharing/index.md)
+- [System administration](https://docs.trafficmonitor.ai/v0.8.0/use/system-admin/index.md)
+- [Wi-Fi and the hotspot](https://docs.trafficmonitor.ai/v0.8.0/use/wifi-hotspot/index.md)
+- [Data export](https://docs.trafficmonitor.ai/v0.8.0/ui/database/index.md)
+- [Monitoring](https://docs.trafficmonitor.ai/v0.8.0/ui/monitoring/index.md)
+- [Movements](https://docs.trafficmonitor.ai/v0.8.0/ui/movements/index.md)
+- [Tune object detection](https://docs.trafficmonitor.ai/v0.8.0/configuration/frigate-config/index.md)
+
+## Reference
+
+- [config.yml settings](https://docs.trafficmonitor.ai/v0.8.0/configuration/node-red-config/index.md)
+- [Env file settings](https://docs.trafficmonitor.ai/v0.8.0/configuration/environment/index.md)
+- [Network ports](https://docs.trafficmonitor.ai/v0.8.0/reference/network/index.md)
+- [Installer options](https://docs.trafficmonitor.ai/v0.8.0/reference/tmsetup/index.md)
+- [Air quality](https://docs.trafficmonitor.ai/v0.8.0/data-and-payloads/air-quality-aq-payload/index.md)
+- [Data and privacy](https://docs.trafficmonitor.ai/v0.8.0/data-and-payloads/data-overview/index.md)
+- [Events](https://docs.trafficmonitor.ai/v0.8.0/data-and-payloads/events-payload/index.md)
+- [MQTT and ThingsBoard](https://docs.trafficmonitor.ai/v0.8.0/data-and-payloads/integrations/index.md)
+- [Object paths](https://docs.trafficmonitor.ai/v0.8.0/data-and-payloads/object-paths/index.md)
+- [Radar](https://docs.trafficmonitor.ai/v0.8.0/data-and-payloads/radar-payload/index.md)
+- [Setup history](https://docs.trafficmonitor.ai/v0.8.0/data-and-payloads/setup-history/index.md)
+- [Watch log](https://docs.trafficmonitor.ai/v0.8.0/data-and-payloads/watch-log/index.md)
+
+## Add-ons
+
+- [Air quality sensor](https://docs.trafficmonitor.ai/v0.8.0/add-ons/air-quality/index.md)
+- [Plate Recognizer](https://docs.trafficmonitor.ai/v0.8.0/add-ons/plate-recognizer/index.md)
+
+## Ideas and use cases
+
+- [Ideas and use cases](https://docs.trafficmonitor.ai/v0.8.0/help-and-faq/use-cases-and-scenarios/index.md)
+
+## Help
+
+- [Troubleshooting and FAQ](https://docs.trafficmonitor.ai/v0.8.0/help-and-faq/frequently-asked-questions/index.md)
+- [Get support](https://docs.trafficmonitor.ai/v0.8.0/help-and-faq/where-can-i-get-support/index.md)
+
+## Development
+
+- [Contributing and writing docs](https://docs.trafficmonitor.ai/v0.8.0/development/contributing/index.md)
+- [Dev environment](https://docs.trafficmonitor.ai/v0.8.0/development/dev-environment/index.md)
+- [Software update](https://docs.trafficmonitor.ai/v0.8.0/development/software-update/index.md)
+- [tm-control](https://docs.trafficmonitor.ai/v0.8.0/development/tm-control/index.md)
+

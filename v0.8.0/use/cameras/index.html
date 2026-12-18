@@ -1,0 +1,3306 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Keep the Traffic Monitor's camera settings in step with Frigate's cameras, choose each camera's radar and recording, point a camera at its new name after a rename in Frigate, take a reference picture of a camera's view and zones, and see which name is saved and shared.">
+      
+      
+      
+        <link rel="canonical" href="https://docs.trafficmonitor.ai/latest/use/cameras/">
+      
+      
+        <link rel="prev" href="../detection/">
+      
+      
+        <link rel="next" href="../location/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.0">
+    
+    
+      
+        <title>Cameras - Traffic Monitor</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <style>
+    .md-typeset .tm-description {
+      color: var(--md-default-fg-color--light);
+      font-size: 1.15em;
+      margin-top: -0.6em;
+    }
+  </style>
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#cameras" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+          <aside class="md-banner md-banner--warning">
+            <div class="md-banner__inner md-grid md-typeset">
+              
+  You're viewing docs for an unreleased or older version.
+  <a href="../../..">
+    <strong>Go to the latest release.</strong>
+  </a>
+
+            </div>
+            <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
+          </aside>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Traffic Monitor" class="md-header__button md-logo" aria-label="Traffic Monitor" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Traffic Monitor
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Cameras
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/glossyio/traffic-monitor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    glossyio/traffic-monitor
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Traffic Monitor" class="md-nav__button md-logo" aria-label="Traffic Monitor" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Traffic Monitor
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/glossyio/traffic-monitor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    glossyio/traffic-monitor
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Get started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Get started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../get-started/how-it-works/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How it works
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choose your path
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../build-your-own-device-diy/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build your own
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Build your own
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../build-your-own-device-diy/recommended-hardware/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hardware
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../build-your-own-device-diy/assembly-instructions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Assembly
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../software-installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install the software
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../build-your-own-device-diy/update-with-the-installer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Update with the installer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../build-your-own-device-diy/prepare-units/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Prepare units for other people
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deploy
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Deploy
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../deployment-and-mounting-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choose a site and mount
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    First-time setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Use the device
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Use the device
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../home-page/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home page and apps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../control-app/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Control app and login
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wifi-hotspot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wi-Fi and the hotspot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../device-health/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Check and fix the device
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../build-your-own-device-diy/update/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Update the software
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Back up the device
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../detection/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choose the detection model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cameras
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cameras
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#two-names-for-each-camera" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Two names for each camera
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-cameras-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The Cameras page
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The Cameras page">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-needs-attention" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What needs attention
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#whether-a-cameras-zones-fit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Whether a camera's zones fit
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#zone-advice-for-an-intersection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Zone advice for an intersection
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#change-a-cameras-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Change a camera's settings
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#after-renaming-a-camera-in-frigate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        After renaming a camera in Frigate
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#add-a-camera" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Add a camera
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#use-a-neutral-camera-name" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Use a neutral camera name
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#remove-an-entry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Remove an entry
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#take-a-reference-picture" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Take a reference picture
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Take a reference picture">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#keep-the-pictures-on-the-device" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Keep the pictures on the device
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-the-picture-gives-away" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the picture gives away
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-people-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The people check
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-it-cant-take-the-pictures" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When it can't take the pictures
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-two-drawings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The two drawings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-data-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The data file
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#zone-names-are-saved-with-your-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Zone names are saved with your data
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-still-carries-frigates-name" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What still carries Frigate's name
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../location/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Places and location
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sharing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Share data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_11" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_11" id="__nav_5_11_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dashboards
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_11">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Dashboards
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ui/monitoring/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monitoring
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ui/movements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Movements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ui/database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data export
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/frigate-config/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tune object detection
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../system-admin/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    System administration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/node-red-config/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    config.yml settings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/environment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Env file settings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/tmsetup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installer options
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/network/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Network ports
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_6_5" id="__nav_6_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Data
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../data-and-payloads/data-overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data and privacy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../data-and-payloads/events-payload/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Events
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../data-and-payloads/object-paths/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Object paths
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../data-and-payloads/watch-log/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Watch log
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../data-and-payloads/setup-history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Setup history
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../data-and-payloads/radar-payload/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Radar
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../data-and-payloads/air-quality-aq-payload/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Air quality
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../data-and-payloads/integrations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MQTT and ThingsBoard
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Add-ons
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Add-ons
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../add-ons/air-quality/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Air quality sensor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../add-ons/plate-recognizer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plate Recognizer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../help-and-faq/use-cases-and-scenarios/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ideas and use cases
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Help
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Help
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../help-and-faq/frequently-asked-questions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting and FAQ
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../help-and-faq/where-can-i-get-support/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Get support
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Development
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/dev-environment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dev environment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/tm-control/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    tm-control
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/software-update/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Software update
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing and writing docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#two-names-for-each-camera" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Two names for each camera
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-cameras-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The Cameras page
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The Cameras page">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-needs-attention" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What needs attention
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#whether-a-cameras-zones-fit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Whether a camera's zones fit
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#zone-advice-for-an-intersection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Zone advice for an intersection
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#change-a-cameras-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Change a camera's settings
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#after-renaming-a-camera-in-frigate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        After renaming a camera in Frigate
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#add-a-camera" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Add a camera
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#use-a-neutral-camera-name" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Use a neutral camera name
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#remove-an-entry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Remove an entry
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#take-a-reference-picture" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Take a reference picture
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Take a reference picture">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#keep-the-pictures-on-the-device" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Keep the pictures on the device
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-the-picture-gives-away" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the picture gives away
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-people-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The people check
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-it-cant-take-the-pictures" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When it can't take the pictures
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-two-drawings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The two drawings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-data-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The data file
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#zone-names-are-saved-with-your-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Zone names are saved with your data
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-still-carries-frigates-name" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What still carries Frigate's name
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+  
+
+  
+  
+    <a href="https://github.com/glossyio/traffic-monitor/edit/dev/docs/use/cameras.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+  
+  
+    
+    
+  
+  
+  <h1 id="cameras">Cameras<a class="headerlink" href="#cameras" title="Permanent link">&para;</a></h1>
+<p class="tm-description">Keep the Traffic Monitor&#39;s camera settings in step with Frigate&#39;s cameras, choose each camera&#39;s radar and recording, point a camera at its new name after a rename in Frigate, take a reference picture of a camera&#39;s view and zones, and see which name is saved and shared.</p>
+<p>The control app's <strong>Cameras</strong> page connects each camera in <a href="../../configuration/frigate-config/">Frigate</a> to its settings in the Traffic Monitor: whether its events are recorded, which radar gives it speeds, and whether its events go to <a href="../../add-ons/plate-recognizer/">Plate Recognizer</a>. It also keeps the two in step after you rename or add a camera in Frigate. Only the administrator sees the page.</p>
+<p>A camera that was set up by the installer and never renamed works without it. Use the page when you rename a camera in Frigate, add one, pair a camera with a different radar, or want the camera's name kept out of the data the device saves and shares.</p>
+<h2 id="two-names-for-each-camera">Two names for each camera<a class="headerlink" href="#two-names-for-each-camera" title="Permanent link">&para;</a></h2>
+<p>Each camera has two names:</p>
+<ul>
+<li><strong>Frigate's name</strong> is the one in Frigate's configuration, such as <code>oak_ave_wide</code>. Frigate uses it for the camera's streams, zones, and recordings, and for <a href="../../configuration/frigate-config/#better-models">Frigate+</a>. It can say where the camera is: an operator may name a camera after its street. It stays on the device.</li>
+<li><strong>The name in bold</strong> on the Cameras page is the camera's entry in <a href="../../configuration/node-red-config/#sensorscameras"><code>config.yml</code></a>. It's the name saved with every event and the name the device shares: in the database, in the MQTT messages <code>tm/event</code> and <code>tm/events</code>, in what a <a href="../sharing/">server you share data with</a> receives, and in what Plate Recognizer receives.</li>
+</ul>
+<p>For a new camera, the page makes the second name for you: <code>camera_</code> and a number, then six random characters from 0 to 9 and a to f, such as <code>camera_1_3fa9c2</code>. The number tells two cameras apart when you read the page. The random part keeps the name from being used twice on a device, so records from two different cameras never share a name. You can't type one yourself, because a typed name can hold a street again.</p>
+<p>A device that has only <code>picam_h265</code>, as the installer sets it up, keeps working with no change: when an entry doesn't say which camera it is, it's the Frigate camera with the same name. <code>picam_h265</code> doesn't say where the device is, so you can leave it. To switch a camera with a name of your own to a neutral one, see <a href="#use-a-neutral-camera-name">Use a neutral camera name</a>.</p>
+<h2 id="the-cameras-page">The Cameras page<a class="headerlink" href="#the-cameras-page" title="Permanent link">&para;</a></h2>
+<p><strong>Cameras</strong> is in the control app's menu, after <strong>Detection</strong>. At the top, the page says that Frigate owns each camera's name, streams, and zones, and links to Frigate for adding a camera or changing them. Then comes one row for each entry in <code>config.yml</code>, followed by one for each Frigate camera that no entry is paired with. Each row opens, one at a time, to show the camera's settings inside it. A Frigate camera that is turned off there and that no entry is paired with isn't listed: it sends no events. Turn it on in Frigate, and it appears.</p>
+<p><img alt="The Cameras page on a phone: a red line saying 2 cameras need attention; a camera whose Frigate camera is gone, with Settings, an amber box, and Remove; a camera that is in step, with Settings, no box, and Use a neutral name; and a new Frigate camera, with Add as new, a red box, and Point" src="../../assets/images/cameras-page.png" width="300" /></p>
+<p>An entry's row shows its name in bold, and Frigate's name beside it when the two differ. Under them are its settings and what Frigate has:</p>
+<ul>
+<li><strong>Frigate detection</strong>: whether Frigate detects objects on the camera now. A camera turned off in Frigate detects nothing, so it reads off.</li>
+<li><strong>Database capture</strong>: whether the Traffic Monitor saves the camera's events in its database and sends them on. An event is recorded only when both are on.</li>
+<li><strong>Radar</strong>, and, when the Plate Recognizer add-on is installed, <strong>Plates</strong>.</li>
+<li><strong>Recommended zones present</strong> and the four zones the <a href="../../setup-guide/#6-adjust-the-zones">flows expect</a>, or <strong>Recommended zones missing in Frigate</strong> and the ones the camera lacks, or <strong>turned off in Frigate</strong> and the ones that are there but switched off. Frigate can turn a zone off in its configuration or from its live view, and an object never enters a zone that is off, so it counts as missing for the Traffic Monitor.</li>
+<li><strong>Other zones enabled</strong>: the camera's other zones that are on, by their IDs, with your name beside an ID that Frigate made up. Their IDs are saved with every event; see <a href="#zone-names-are-saved-with-your-data">Zone names are saved with your data</a>.</li>
+<li><strong>Off in Frigate</strong>, when the camera is in Frigate's configuration but turned off there.</li>
+</ul>
+<p>An entry whose camera is on in Frigate also has <strong>Reference picture</strong> on its row, while Frigate answers; see <a href="#take-a-reference-picture">Take a reference picture</a>.</p>
+<p>A Frigate camera that no entry is paired with shows its <strong>Frigate detection</strong>, and <strong>Database capture: off</strong>.</p>
+<h3 id="what-needs-attention">What needs attention<a class="headerlink" href="#what-needs-attention" title="Permanent link">&para;</a></h3>
+<p>The page marks each problem the Status page's <a href="../device-health/#the-camera-checks">camera checks</a> report, on the camera it's about (Frigate's detection being off is the Status page's <strong>Detection</strong> check, and a setup step until the camera has counted), in the same colors: red for a problem, amber for a warning. Above the list, a line says how many cameras need attention. Each marked row has a box for each problem that says what's wrong and what to do on this page:</p>
+<ul>
+<li>Red: a camera <strong>is new in Frigate and isn't recorded</strong> while Frigate detects objects on it (point an entry at it, or add it), or another entry <strong>already records this Frigate camera</strong> (remove this one).</li>
+<li>Amber: <strong>Frigate no longer has</strong> the camera (point the entry at its new name, or remove it); the camera is turned off in Frigate, Frigate's detection is off, or <strong>Database capture</strong> is off, so its events <strong>aren't recorded</strong>; zones are missing or turned off, with a link, <strong>Edit its zones in Frigate</strong>, that opens Frigate's masks and zones settings at that camera; the camera's radar isn't turned on in <code>config.yml</code>; or a zone's name <strong>looks like an address or a person's name</strong>.</li>
+</ul>
+<p>A grey note names the zones whose names have a word the Traffic Monitor doesn't recognize, and asks you to review them. It isn't a problem, and it doesn't count toward the line above the list.</p>
+<p>A row with no box is in step. A new Frigate camera whose <strong>Frigate detection</strong> is off has no box either: nothing is detected, so nothing is dropped. You can still point an entry at it or add it. The page and the checks come from the same comparison, so they always agree.</p>
+<p>When Frigate isn't answering, or has stopped itself in safe mode with no cameras, the page says so and can't compare. The settings stay editable, and the other buttons wait until Frigate answers.</p>
+<h3 id="whether-a-cameras-zones-fit">Whether a camera's zones fit<a class="headerlink" href="#whether-a-cameras-zones-fit" title="Permanent link">&para;</a></h3>
+<p>A recorded camera, one with <strong>Database capture</strong> on whose Frigate camera is on, has a line about its four zones. The zones in Frigate start as the installer drew them, and a setup step, <strong>Zones</strong> on the <a href="../device-health/#setup-steps">Status page</a>, stays to do until they fit the street. The line says which it is:</p>
+<table>
+<thead>
+<tr>
+<th>The line</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Zones: as they were when this place was set up. Adjust them in Frigate to fit the street, or say that they fit.</strong></td>
+<td>Nobody has changed the four zones since the place was set up, or since the unit moved. The line has <strong>Edit its zones in Frigate</strong> and <strong>These zones fit</strong>.</td>
+</tr>
+<tr>
+<td><strong>Zones: adjusted since this place was set up.</strong></td>
+<td>A zone changed in Frigate, so someone looked at them.</td>
+</tr>
+<tr>
+<td><strong>Zones: confirmed as fitting this place.</strong></td>
+<td>An administrator chose <strong>These zones fit</strong>.</td>
+</tr>
+</tbody>
+</table>
+<p>Choose <strong>These zones fit</strong> when the zones as they are cover the street: the device then counts the Zones step as done and keeps the zones as its reference, so a later change in Frigate reads as adjusted. A camera whose entry or Frigate camera is off has no line, and neither has one with a zone missing or turned off: its box says what is wrong, and the line comes back once the four zones are there and on. If Frigate isn't answering when you choose <strong>These zones fit</strong>, the page says so, and you can try again. When the device moves to another place, or you put another place in use, the zones are due to be looked at again there, and a line that said they fit reads as untouched until you adjust or confirm them. The device keeps only a fingerprint of each camera's four zones, never their shapes or names, to tell whether they changed.</p>
+<h3 id="zone-advice-for-an-intersection">Zone advice for an intersection<a class="headerlink" href="#zone-advice-for-an-intersection" title="Permanent link">&para;</a></h3>
+<p>A camera whose view is recorded as an intersection has a grey note under its zones. It is there while the camera's <strong>This view takes in an intersection</strong> tick is set, with or without a radar. The tick is set on the <a href="../location/#at-an-intersection">Mounting page</a>: a radar's box there sets it on every camera that names the radar. This page doesn't set it. The note says how to draw the zones so that the radar's speeds belong to one street:</p>
+<ul>
+<li>Draw <code>zone_near</code>, <code>zone_far</code>, and <code>zone_radar</code> on the street the unit points along, one after the other and short of the crossing.</li>
+<li>Give <code>zone_radar</code> the lengths of its sides in Frigate, so Frigate's own speed is recorded beside the radar's.</li>
+<li>Zones on the crossing's legs, for turning counts, get no radar speed.</li>
+</ul>
+<p><strong>Show the example</strong> opens a picture of such a set of zones inside the note, and <strong>Hide the example</strong> closes it. It is the picture in the <a href="../../setup-guide/#at-an-intersection">setup guide</a>. The note is advice, not a problem, so it doesn't count toward the line above the list.</p>
+<h2 id="change-a-cameras-settings">Change a camera's settings<a class="headerlink" href="#change-a-cameras-settings" title="Permanent link">&para;</a></h2>
+<p>Choose <strong>Settings</strong> on a camera's row. The row opens to its settings. Change them, and choose <strong>Save</strong>; <strong>Cancel</strong> closes the row without changing anything.</p>
+<p><img alt="A camera's row opened on a phone, with switches for Frigate detection and Database capture, a Radar drop-down, and Cancel and Save" src="../../assets/images/cameras-settings.png" width="300" /></p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Frigate detection</strong></td>
+<td>Frigate's own detection switch for this camera, the same one as in Frigate's live view. It changes when you save, without restarting Frigate, and Frigate keeps it after a restart. Off, Frigate stops detecting objects on the camera, so there are no events to record; it keeps streaming, and recording video if you set it to. Shown only while Frigate answers and the camera is on there.</td>
+</tr>
+<tr>
+<td><strong>Database capture</strong></td>
+<td>Off, the Traffic Monitor drops this camera's events: nothing is saved in the database or sent on. Frigate keeps detecting either way.</td>
+</tr>
+<tr>
+<td><strong>Radar</strong></td>
+<td>The radar that supplies this camera's speeds. Direction comes from the zones' order on any camera, and from the radar only when the zones give none. <strong>No radar</strong> records the camera's events with the zones' direction, and with a speed only from Frigate, where you've set up a <a href="../../configuration/frigate-config/#speed-without-a-radar">speed zone</a>. One radar can serve several cameras.</td>
+</tr>
+<tr>
+<td><strong>Send plates to Plate Recognizer</strong></td>
+<td>Shown only when the add-on is installed. See <a href="../../add-ons/plate-recognizer/">Plate Recognizer</a>.</td>
+</tr>
+</tbody>
+</table>
+<p>The drop-down lists the radars the device was installed with, each with its state:</p>
+<ul>
+<li><strong>off in config.yml</strong>: the radar's entry has <code>enabled: false</code>, so it reads nothing.</li>
+<li><strong>port closed</strong>: Node-RED hasn't opened the radar's serial port, for example because the radar is unplugged, or was plugged in after Node-RED started. The Status page's radar row says which; see <a href="../device-health/#the-radar-check">The radar check</a>. A radar that is off in <code>config.yml</code> shows both marks. See <a href="../../setup-guide/#7-check-the-counts">First-time setup</a>.</li>
+<li><strong>not set up in config.yml</strong>: the radar has no entry under <code>sensors.radars</code>, so it can't be chosen. Pairing a camera with it would record no speeds.</li>
+<li><strong>missing</strong>: the camera's current radar isn't one of the device's radars. Choose another, or <strong>No radar</strong>.</li>
+</ul>
+<p>Radar settings themselves, such as turning a radar off, stay in <a href="../../configuration/node-red-config/#sensorsradars"><code>config.yml</code></a>. Which way a sensor faces is set on the <a href="../location/">Location page</a>.</p>
+<h2 id="after-renaming-a-camera-in-frigate">After renaming a camera in Frigate<a class="headerlink" href="#after-renaming-a-camera-in-frigate" title="Permanent link">&para;</a></h2>
+<p>When you rename a camera in Frigate, the Traffic Monitor doesn't know the new name belongs to the same camera, and records nothing from it until you say so.</p>
+<ol>
+<li>In Frigate's configuration editor, rename the camera and choose <strong>Save &amp; Restart</strong>. Frigate uses the new name only after it restarts, so <strong>Save</strong> alone changes nothing yet.</li>
+<li>Open the Cameras page. The old entry reads <strong>Frigate no longer has</strong> the old name, and the new name has its own row, <strong>new in Frigate and isn't recorded</strong>. If Frigate's detection is off for the camera, the new row has no box, because nothing is being dropped, but it still offers <strong>Point</strong>. If the old entry's <strong>Database capture</strong> is off too, it has no box either, because nothing was being recorded from it, and the new row still offers <strong>Point</strong>.</li>
+<li>On the new row, choose <strong>Point <code>&lt;entry&gt;</code> at this</strong>, and confirm.</li>
+</ol>
+<p><img alt="The confirmation for Point camera_1_3fa9c2 at oak_ave_tele, saying that events from oak_ave_tele will be recorded as camera_1_3fa9c2 with the same settings and nothing already recorded changes" src="../../assets/images/cameras-point.png" width="300" /></p>
+<p>The entry keeps its name and settings, so the camera's records carry on under the same name, in the same deployment, with nothing changed in the database. If two cameras were renamed together, each new row offers a button for each entry whose camera is gone. To choose the right pair, look at the entries' rows: each shows Frigate's old name for its camera and its radar. An entry whose camera is only turned <strong>Off</strong> in Frigate isn't offered, because that camera still exists.</p>
+<p>Until you point the entry at the new name, the Status page's <strong>Cameras in config.yml</strong> check is a problem. While Frigate's detection is off for the camera, it's a warning instead, about the old entry, whose camera is gone. If the entry's <strong>Database capture</strong> is off as well, the check passes, because nothing is being dropped. Pointing the entry at the new name doesn't turn <strong>Database capture</strong> on; do that in its settings if you want the camera recorded.</p>
+<h2 id="add-a-camera">Add a camera<a class="headerlink" href="#add-a-camera" title="Permanent link">&para;</a></h2>
+<p>A Frigate camera that no entry is paired with isn't recorded. On its row, choose <strong>Add as new</strong>. The row opens to the new entry's settings, with <strong>Database capture</strong> on, <strong>No radar</strong>, and plates off. Choose the radar, and <strong>Add</strong>. The page gives the entry its name.</p>
+<h2 id="use-a-neutral-camera-name">Use a neutral camera name<a class="headerlink" href="#use-a-neutral-camera-name" title="Permanent link">&para;</a></h2>
+<p>An entry whose name isn't of the form <code>camera_&lt;number&gt;_&lt;six characters&gt;</code> has <strong>Use a neutral camera name</strong> on its row. Choose it to switch the camera to a name the page makes, such as <code>camera_2_81d0e4</code>. The entry keeps its settings and its place in <code>config.yml</code>, and remembers the old name as Frigate's name, so the pairing doesn't change.</p>
+<p>Records already saved keep the old name. They can't be renamed here, because rewriting a database of several gigabytes on a microSD card takes a long time. The dashboards' charts start again under the new name, and Node-RED ends the camera's deployment under the old name and starts one under the new one, at the same place and facing the same way. The confirmation says so before it does anything. A server that receives the device's data sees the old sensor end and a new one start.</p>
+<h2 id="remove-an-entry">Remove an entry<a class="headerlink" href="#remove-an-entry" title="Permanent link">&para;</a></h2>
+<p>An entry whose Frigate camera is gone, because you deleted the camera or renamed it and pointed no entry at the new name, has <strong>Remove</strong>. Choose it and confirm. The entry's settings are removed from <code>config.yml</code>, and Node-RED ends the camera's deployment. Records already saved are kept. The same button removes an entry that repeats another entry's Frigate camera.</p>
+<h2 id="take-a-reference-picture">Take a reference picture<a class="headerlink" href="#take-a-reference-picture" title="Permanent link">&para;</a></h2>
+<p><strong>Reference picture</strong> gives you one zip for a tool that places recorded paths on a street: a still picture of what the camera sees, the same view with its zones marked, and the zones' shapes and sizes. Both pictures are the size of Frigate's detect frame, so paths and boxes recorded as fractions of that frame line up with them.</p>
+<p>You can also take one from the place in use on the <a href="../location/#reference-pictures">Location page</a>. The device can take them itself too, at a place where you turned that on; see <a href="../location/#pictures-the-device-takes-on-its-own">Pictures the device takes on its own</a>.</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>&lt;name&gt;_clean.jpg</code></td>
+<td>The camera's current frame from Frigate, with nothing drawn on it</td>
+</tr>
+<tr>
+<td><code>&lt;name&gt;_zones.jpg</code></td>
+<td>The same view a moment later, drawn by Frigate with the outline of each zone that is on, in the zone's colour</td>
+</tr>
+<tr>
+<td><code>&lt;name&gt;.json</code></td>
+<td>The data file: the place, the camera, how it is mounted, when the pictures were taken, every zone, and what Frigate was tracking; see <a href="#the-data-file">The data file</a></td>
+</tr>
+<tr>
+<td><code>&lt;name&gt;_zones.svg</code></td>
+<td>A drawing made by the control app: the clean picture with each zone outlined and named, and a legend below it</td>
+</tr>
+</tbody>
+</table>
+<p>The four files share one name, such as <code>tm-reference_3f9a1c2e-si_camera_1_3fa9c2_20261118T183005Z</code>: the ID of the place in use (<code>no-place</code> when there is none), the camera's name (the one in bold on its row), and when the clean picture was taken, in UTC.</p>
+<ol>
+<li>On the camera's row, choose <strong>Reference picture</strong>. The dialog says what the picture gives away before any picture is taken.</li>
+<li>Wait until nobody is in view, and choose <strong>Take the pictures</strong>. The dialog shows, above the pictures, whether Frigate was tracking a person, then both pictures and the camera's zones with their colours and side lengths.</li>
+<li>Look at both pictures, whatever the line says. If anyone is in them, or the line warns of a person, wait, and choose <strong>Take again</strong>.</li>
+<li>Leave <strong>Include this place's exact location</strong> ticked to put the place's location in the data file, or clear it.</li>
+<li>Choose <strong>Save the zip</strong>, or choose <a href="#keep-the-pictures-on-the-device"><strong>Keep on this device</strong></a> as well to store both pictures under the place.</li>
+</ol>
+<p><img alt="The reference picture dialog on a phone after the pictures are taken, scrolled to the end: the bottom of a stand-in picture of a road, the same picture with Frigate's zone outlines, a line saying the device holds the pictures in memory for 10 minutes and saves them only if you choose Keep on this device, the two zones with their colours, the buttons Close, Take again, Keep on this device, and Save the zip, and under them the line about what Keep on this device stores" src="../../assets/images/cameras-reference.png" width="300" /></p>
+<p>On a phone joined to the unit's hotspot, the pictures show in Android's sign-in window but the zip doesn't save there, the same as <strong>Download diagnostics</strong>. Like it, the zip saves from a browser, on a computer or on the phone after the steps under <a href="../wifi-hotspot/#phones">Phones</a>.</p>
+<h3 id="keep-the-pictures-on-the-device">Keep the pictures on the device<a class="headerlink" href="#keep-the-pictures-on-the-device" title="Permanent link">&para;</a></h3>
+<p>After a take at a place, <strong>Keep on this device</strong> sits beside <strong>Save the zip</strong>. A line under the buttons says what it does: it stores both pictures on the device's card, under this place, until you delete them or the place, and anyone who takes the card can read them. Choose it when you want the device to hold the pictures of this camera at this place, to look at or download later from the <a href="../location/#reference-pictures">Location page</a>. Once kept, the line says so and where to find the picture, and the button is off for that take. The zip still saves.</p>
+<ul>
+<li>The pictures are stored on the device only, as two files in the control app's own folder, <code>/var/lib/tm-control/pictures/&lt;id&gt;/</code>, readable by the control app alone. A picture you <a href="../sharing/#include-reference-pictures">include in a database download</a> can also be read by Node-RED for up to an hour, while the download is prepared. The device never uploads them, and they are never in the database or the diagnostics file, and in a database download only when you <a href="../sharing/#include-reference-pictures">include them</a>.</li>
+<li>A picture is kept for the place in use. A take that had no place, or whose place is no longer the one in use, can't be kept: take the pictures again.</li>
+<li>Keeping needs at least 500 MB free on the card. It needs no setting, and changes none.</li>
+<li>Keep is for an administrator, like the rest of the page. Each place's pictures are listed, downloaded, and deleted on the Location page.</li>
+</ul>
+<h3 id="what-the-picture-gives-away">What the picture gives away<a class="headerlink" href="#what-the-picture-gives-away" title="Permanent link">&para;</a></h3>
+<p>The dialog opens with this note:</p>
+<blockquote>
+<p>This picture shows your street. Anyone who has it can tell where the unit is, and it shows whoever was in view. When the pictures are taken, the device asks Frigate whether it is tracking a person on this camera, and says so above them. That works only while Frigate's detection is on for the camera. Frigate can miss a person who is far away, half hidden, or in poor light, or who walks in between the two pictures. You are still responsible for making sure nobody is in either picture before you save them: look at both, and if anyone is in them, wait and take them again. Share them only with people you would give the unit's exact location. The data file also holds that location unless you clear the box below.</p>
+</blockquote>
+<ul>
+<li>The location in the data file is the place's exact location, as set on the <a href="../location/">Location page</a>, not the rounded one the database keeps. When the place in use has no location, the box is greyed and the data file holds none.</li>
+<li>The device holds the pictures in memory for 10 minutes, for the administrator who took them, and saves them only if you choose <strong>Keep on this device</strong>. Closing the dialog, taking them again, or restarting the control app drops what is held sooner. They're never in the database, the exports, the diagnostics file, or anything the device uploads, whether they are held or kept.</li>
+<li>The audit log records each picture taken, each zip saved, and each picture kept, with the camera's name and whether the location was included, never the location itself.</li>
+</ul>
+<h3 id="the-people-check">The people check<a class="headerlink" href="#the-people-check" title="Permanent link">&para;</a></h3>
+<p>When you choose <strong>Take the pictures</strong>, the device asks Frigate what it is tracking on the camera: once before the first picture, and once after the second. A line above the pictures says what Frigate answered.</p>
+<table>
+<thead>
+<tr>
+<th>Line</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Frigate was tracking a person on this camera when the pictures were taken. Wait until nobody is in view, then take them again.</strong> (a warning)</td>
+<td>Frigate listed a person at one of the two questions or both.</td>
+</tr>
+<tr>
+<td><strong>Frigate wasn't tracking a person when the pictures were taken. It can miss people, so look at both pictures yourself.</strong></td>
+<td>Frigate answered both times and listed no person.</td>
+</tr>
+<tr>
+<td><strong>The device couldn't check for people, because Frigate's detection is off for this camera or Frigate didn't answer. Look at both pictures yourself.</strong></td>
+<td>One of the two questions got no list, so nothing can be said.</td>
+</tr>
+</tbody>
+</table>
+<p>The check has limits:</p>
+<ul>
+<li>It works only while Frigate's detection is on for the camera. A unit as installed has detection off, so it always shows the third line until you turn on <strong>Frigate detection</strong> in the camera's <a href="#change-a-cameras-settings">settings</a>.</li>
+<li>Frigate lists an object only once it is confident of it. A person far away, half hidden, or in poor light can be missed, and so can one who walks in between the two pictures and the two questions.</li>
+<li>A person standing still is listed. The check doesn't need the person to move.</li>
+</ul>
+<p>The check never stops you from saving: <strong>Save the zip</strong> and <strong>Take again</strong> work the same with each line, and the line follows the newest pictures. It doesn't turn Frigate's detection on or off, and the audit log doesn't record what Frigate listed. The lists go into the zip's data file, as <a href="#the-data-file"><code>objects</code></a>.</p>
+<h3 id="when-it-cant-take-the-pictures">When it can't take the pictures<a class="headerlink" href="#when-it-cant-take-the-pictures" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>This camera is turned off in Frigate.</strong> Turn it on in Frigate first.</li>
+<li><strong>Frigate has no live picture from this camera right now.</strong> The camera isn't sending, or Frigate has only an older frame. Check the camera on the <a href="../device-health/#the-status-page">Status page</a>, then try again.</li>
+<li><strong>These pictures are no longer held on the device.</strong> Ten minutes have passed, you took another picture, or the control app restarted. Take them again.</li>
+</ul>
+<p><strong>Keep on this device</strong> can also be refused:</p>
+<ul>
+<li><strong>These pictures weren't taken at the place in use now, so they can't be kept.</strong> The take had no place, or the unit was deployed to another place after it. Take them again.</li>
+<li><strong>There isn't enough free space on the device to keep these pictures.</strong> Free space on the card, or delete pictures on the <a href="../location/#reference-pictures">Location page</a>.</li>
+<li><strong>These pictures are already kept on this device.</strong> Look for them under the place on the Location page.</li>
+<li><strong>The device couldn't read or write its stored pictures.</strong> Try again, and check the device's storage if it keeps happening.</li>
+</ul>
+<h3 id="the-two-drawings">The two drawings<a class="headerlink" href="#the-two-drawings" title="Permanent link">&para;</a></h3>
+<p>The zones picture is Frigate's own drawing: outlines only, of the zones that are on, with no names. The SVG is the control app's, drawn on the clean picture from the data file. It outlines each zone that is on in its colour and names it, and letters the corners of each zone with side lengths (or, when no zone has any, of each zone with four corners). Its legend lists every zone, with its side lengths, or <strong>off in Frigate, not drawn</strong>, or <strong>no outline</strong> for a zone with fewer than three corners.</p>
+<h3 id="the-data-file">The data file<a class="headerlink" href="#the-data-file" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>format</code>, <code>format_version</code></td>
+<td><code>traffic-monitor-reference</code> and <code>2</code></td>
+</tr>
+<tr>
+<td><code>survey_id</code></td>
+<td>The ID of the place in use, or <code>null</code></td>
+</tr>
+<tr>
+<td><code>camera</code></td>
+<td>The camera's name (the one in bold on its row)</td>
+</tr>
+<tr>
+<td><code>deployment_id</code></td>
+<td>The camera's open deployment at the place, or <code>null</code></td>
+</tr>
+<tr>
+<td><code>location</code></td>
+<td><code>{"lat": …, "lon": …}</code>, the place's exact location, or <code>null</code> when the box was cleared or there was no location to include</td>
+</tr>
+<tr>
+<td><code>pose</code></td>
+<td>How the camera is mounted, as the control app records it for the camera when the picture is taken (see the Pose field table below), or <code>null</code> when nothing is recorded for the camera or its entry is turned off in <code>config.yml</code></td>
+</tr>
+<tr>
+<td><code>pictures</code></td>
+<td>Each file's name, and for the two pictures <code>taken_at</code>, in UTC, such as <code>2026-11-18T18:30:05Z</code></td>
+</tr>
+<tr>
+<td><code>traffic_monitor_version</code>, <code>frigate_version</code></td>
+<td>The versions running when the pictures were taken</td>
+</tr>
+<tr>
+<td><code>detect</code></td>
+<td>The <code>width</code> and <code>height</code> of Frigate's detect frame in pixels, which is the pictures' size</td>
+</tr>
+<tr>
+<td><code>distance_unit</code></td>
+<td>The unit of the zones' side lengths: <code>ft</code> when Frigate's interface is set to imperial units, else <code>m</code></td>
+</tr>
+<tr>
+<td><code>zones</code></td>
+<td>Every zone of the camera, in Frigate's order, with the fields in the Zone field table below</td>
+</tr>
+<tr>
+<td><code>objects</code></td>
+<td>What Frigate was tracking on the camera when the pictures were taken, with the fields in the Objects field table below; it is the last field</td>
+</tr>
+</tbody>
+</table>
+<p>Version 2 added <code>objects</code> to version 1's fields. Every other field has the same name, meaning, and place, so a tool written for version 1 still reads the file.</p>
+<table>
+<thead>
+<tr>
+<th>Pose field</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>heading_deg</code></td>
+<td>The way the camera faces, in degrees clockwise from true north (0 to 359), or <code>null</code></td>
+</tr>
+<tr>
+<td><code>pitch_deg</code></td>
+<td>How far below level the camera is tilted, in degrees (0 to 90), or <code>null</code></td>
+</tr>
+<tr>
+<td><code>height_m</code></td>
+<td>The camera's height above the road, in metres, or <code>null</code></td>
+</tr>
+<tr>
+<td><code>view_distance_m</code></td>
+<td>The distance along the ground from the camera to the centre of its view, in metres, or <code>null</code></td>
+</tr>
+<tr>
+<td><code>mount</code></td>
+<td>The usual mount the recording started from, such as <code>pole</code>, or <code>null</code></td>
+</tr>
+<tr>
+<td><code>hfov_deg</code></td>
+<td>Always <code>null</code> for now. It is kept for the camera's horizontal field of view</td>
+</tr>
+</tbody>
+</table>
+<p>The pose is for placing the recorded paths on a street plan. It holds no coordinate, name, or description, so it goes into the data file whether or not the box for the place's exact location is ticked. The drawing's caption says which way the camera faces, such as <code>facing NE (40°)</code>, when a heading is recorded.</p>
+<table>
+<thead>
+<tr>
+<th>Zone field</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>key</code></td>
+<td>The zone's ID</td>
+</tr>
+<tr>
+<td><code>color</code></td>
+<td>The colour Frigate draws the zone in, as <code>#rrggbb</code>, or <code>null</code></td>
+</tr>
+<tr>
+<td><code>enabled</code></td>
+<td>Whether the zone is on in Frigate</td>
+</tr>
+<tr>
+<td><code>drawn</code></td>
+<td>Whether the zone is outlined in the pictures: it's on and has at least three corners</td>
+</tr>
+<tr>
+<td><code>corners</code></td>
+<td>Each corner's <code>letter</code> (A, B, C, and on, in the order Frigate stores the corners) and its <code>x</code> and <code>y</code> as fractions of the frame's width and height, from the top-left corner, even where Frigate's configuration holds the zone in pixels. A corner past the frame's edge is below 0 or above 1</td>
+</tr>
+<tr>
+<td><code>distances</code></td>
+<td>The side lengths entered in Frigate for speed estimation, in Frigate's order, or <code>[]</code></td>
+</tr>
+<tr>
+<td><code>sides</code></td>
+<td>The same lengths by side, in the order Frigate stores the corners, such as <code>{"start": "A", "end": "B", "length": 12}</code>; the last side ends at A. <code>[]</code> unless there is one length for each corner</td>
+</tr>
+<tr>
+<td><code>inertia</code>, <code>loitering_time</code>, <code>speed_threshold</code>, <code>objects</code></td>
+<td>The zone's settings in Frigate</td>
+</tr>
+<tr>
+<td><code>filters</code></td>
+<td>For each object with filters in the zone, the ones that are numbers among <code>min_area</code>, <code>max_area</code>, <code>min_ratio</code>, <code>max_ratio</code>, <code>threshold</code>, and <code>min_score</code>. Any other filter is left out</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Objects field</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>checked</code></td>
+<td><code>true</code> when both questions gave a list, else <code>false</code></td>
+</tr>
+<tr>
+<td><code>before</code></td>
+<td>The objects Frigate listed at the first question, or <code>null</code> when it gave no list</td>
+</tr>
+<tr>
+<td><code>after</code></td>
+<td>The objects it listed at the second question, or <code>null</code> when that gave no list or wasn't asked (it isn't asked when the first gave none)</td>
+</tr>
+<tr>
+<td><code>person</code></td>
+<td><code>true</code> when either list holds a person, <code>false</code> when both lists are there and hold none, else <code>null</code></td>
+</tr>
+</tbody>
+</table>
+<p>Each listed object has two fields: <code>label</code>, Frigate's label for it, such as <code>car</code> (a person Frigate has recognized by name is still <code>person</code>, and the name isn't kept), and <code>stationary</code>, <code>true</code> when Frigate says the object isn't moving. The lists hold no picture, position, or name.</p>
+<p>The names you typed for zones in Frigate's editor and the place's description are never in the data file or the drawing. Frigate's name for the camera isn't either, unless the camera's entry uses it as its own name, as the installer's <code>picam_h265</code> does: then it's in the files' names, the data file, and the drawing. To keep it out, <a href="#use-a-neutral-camera-name">use a neutral camera name</a> first.</p>
+<h2 id="zone-names-are-saved-with-your-data">Zone names are saved with your data<a class="headerlink" href="#zone-names-are-saved-with-your-data" title="Permanent link">&para;</a></h2>
+<p>A zone's ID is saved with every event that enters it: in the database, in the exports, and in what the device uploads. Frigate makes the ID from the name you type in its zone editor, in lower case with <code>_</code> for spaces, so <code>1420 Oak St</code> is saved as <code>1420_oak_st</code>. Name zones for what they are, such as a compass direction (<code>zone_north</code>) or a lane (<code>zone_lane_bus</code>), not for a street, a house number, or a person.</p>
+<p>With <strong>Share data</strong> on, the IDs of the zones that are on, on a camera whose events are recorded, are also sent with the <a href="../../data-and-payloads/setup-history/#what-the-device-uploads">setup history</a>, whether or not anything has entered them.</p>
+<p>A name with other punctuation, or with letters outside a to z, gets an ID that Frigate makes up, such as <code>zone_a9bacc03</code>. The page shows your name beside that ID and doesn't check it, because the ID says nothing about the place.</p>
+<p>The page checks the IDs of each camera's other zones that are on:</p>
+<ul>
+<li>On a camera whose events are recorded, an amber box names the zones whose names look like an address or a person's name: a number of three or more digits, an apostrophe, a street abbreviation such as <code>st</code> or <code>ave</code>, or a street word such as <code>lane</code> or <code>strasse</code> together with an ordinal such as <code>5th</code> or a word the check doesn't recognize. The Status page's <strong>Zone names</strong> check warns too.</li>
+<li>A grey note names the zones whose names have a word the check doesn't recognize. The check knows about 200 English words for parts of a road, directions, and what moves on it, and can't tell whether another word is a street's name or a person's. A word in another language written in a to z, such as <code>nord</code>, gets the note too, so review the names and leave them if they're fine.</li>
+</ul>
+<p>To rename a zone, choose <strong>Edit its zones in Frigate</strong> and change its name there. Its ID follows the new name. While the zone is on one of the camera's required-zones lists in Frigate (for reviews, snapshots, MQTT, and a few others), or a Frigate profile changes it, Frigate keeps its ID and changes only its name, and the page goes on showing the old ID: take the zone off those lists, rename it, then add it back under its new ID. Events already saved keep the old ID. The page never changes a zone itself.</p>
+<h2 id="what-still-carries-frigates-name">What still carries Frigate's name<a class="headerlink" href="#what-still-carries-frigates-name" title="Permanent link">&para;</a></h2>
+<p>The Traffic Monitor keeps Frigate's name out of what it saves and shares. These places still carry the name:</p>
+<ul>
+<li><strong>Frigate's own database, and its recordings and snapshots.</strong> Frigate keeps events under its own camera names.</li>
+<li><strong>Frigate's <code>frigate/events</code> messages</strong> on the device's <a href="../../data-and-payloads/integrations/">MQTT broker</a>. Anything subscribed to the broker sees them. Frigate publishes them, not the Traffic Monitor.</li>
+<li><strong>Frigate+.</strong> The name identifies the camera for the scene conditions and annotations you submit.</li>
+<li><strong>A reference picture of an entry named for its Frigate camera.</strong> The files' names, the data file, and the drawing carry the entry's name, which is then Frigate's name too. See <a href="#take-a-reference-picture">Take a reference picture</a>.</li>
+<li><strong>Records saved before a switch.</strong> A device whose entry was named by hand has saved that name with its records, and keeps it there after you <a href="#use-a-neutral-camera-name">use a neutral camera name</a>.</li>
+</ul>
+<p>The Status page shows Frigate's camera names to anyone who is logged in, as Frigate does. The <a href="../device-health/#download-diagnostics">diagnostics file</a> replaces them before you send it to someone; that section lists its limits.</p>
+<p>To change the entries by hand, see <a href="../../configuration/node-red-config/#sensorscameras"><code>sensors.cameras</code></a>.</p>
+  
+
+
+
+
+
+
+  
+  
+
+
+  
+
+
+  
+
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "navigation.indexes", "navigation.top", "content.action.edit", "search.suggest", "search.highlight"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"alias": true, "default": "latest", "provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.c21346df.min.js"></script>
+      
+    
+  </body>
+</html>

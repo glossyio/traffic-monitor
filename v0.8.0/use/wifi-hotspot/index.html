@@ -1,0 +1,3232 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Reach a Traffic Monitor at the roadside through its own Wi-Fi hotspot, put the unit on a Wi-Fi network from the control app, manage its saved networks, change the hotspot's name and password, hide or turn off the hotspot, and learn when the hotspot is on.">
+      
+      
+      
+        <link rel="canonical" href="https://docs.trafficmonitor.ai/latest/use/wifi-hotspot/">
+      
+      
+        <link rel="prev" href="../control-app/">
+      
+      
+        <link rel="next" href="../device-health/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.0">
+    
+    
+      
+        <title>Wi-Fi and the hotspot - Traffic Monitor</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <style>
+    .md-typeset .tm-description {
+      color: var(--md-default-fg-color--light);
+      font-size: 1.15em;
+      margin-top: -0.6em;
+    }
+  </style>
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#wi-fi-and-the-hotspot" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+          <aside class="md-banner md-banner--warning">
+            <div class="md-banner__inner md-grid md-typeset">
+              
+  You're viewing docs for an unreleased or older version.
+  <a href="../../..">
+    <strong>Go to the latest release.</strong>
+  </a>
+
+            </div>
+            <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
+          </aside>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Traffic Monitor" class="md-header__button md-logo" aria-label="Traffic Monitor" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Traffic Monitor
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Wi-Fi and the hotspot
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/glossyio/traffic-monitor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    glossyio/traffic-monitor
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Traffic Monitor" class="md-nav__button md-logo" aria-label="Traffic Monitor" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Traffic Monitor
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/glossyio/traffic-monitor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    glossyio/traffic-monitor
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Get started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Get started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../get-started/how-it-works/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How it works
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choose your path
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../build-your-own-device-diy/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build your own
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Build your own
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../build-your-own-device-diy/recommended-hardware/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hardware
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../build-your-own-device-diy/assembly-instructions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Assembly
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../software-installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install the software
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../build-your-own-device-diy/update-with-the-installer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Update with the installer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../build-your-own-device-diy/prepare-units/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Prepare units for other people
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deploy
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Deploy
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../deployment-and-mounting-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choose a site and mount
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    First-time setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Use the device
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Use the device
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../home-page/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home page and apps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../control-app/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Control app and login
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wi-Fi and the hotspot
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wi-Fi and the hotspot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#join-the-hotspot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Join the hotspot
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Join the hotspot">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#phones" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phones
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-network-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The Network page
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#put-the-unit-on-a-wi-fi-network" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Put the unit on a Wi-Fi network
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Put the unit on a Wi-Fi network">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-test" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The test
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-result-and-the-countdown" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The result and the countdown
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#if-the-test-fails" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        If the test fails
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#saved-networks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Saved networks
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Saved networks">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#couldnt-join" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Couldn't join
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-the-hotspot-runs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When the hotspot runs
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="When the hotspot runs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#turn-the-hotspot-off" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Turn the hotspot off
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-password" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The password
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The password">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#show-the-password" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Show the password
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#change-the-password" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Change the password
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#for-sellers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        For sellers
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#rename-the-hotspot-or-hide-its-name" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rename the hotspot or hide its name
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Rename the hotspot or hide its name">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rename-the-hotspot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rename the hotspot
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hide-the-name" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hide the name
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-hotspot-you-set-up-by-hand" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A hotspot you set up by hand
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#who-can-see-the-hotspot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Who can see the hotspot
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-wi-fi-country" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The Wi-Fi country
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limits
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../device-health/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Check and fix the device
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../build-your-own-device-diy/update/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Update the software
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Back up the device
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../detection/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choose the detection model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cameras/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cameras
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../location/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Places and location
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sharing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Share data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_11" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_11" id="__nav_5_11_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dashboards
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_11">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Dashboards
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ui/monitoring/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monitoring
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ui/movements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Movements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ui/database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data export
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/frigate-config/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tune object detection
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../system-admin/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    System administration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/node-red-config/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    config.yml settings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/environment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Env file settings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/tmsetup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installer options
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/network/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Network ports
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_6_5" id="__nav_6_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Data
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../data-and-payloads/data-overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data and privacy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../data-and-payloads/events-payload/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Events
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../data-and-payloads/object-paths/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Object paths
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../data-and-payloads/watch-log/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Watch log
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../data-and-payloads/setup-history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Setup history
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../data-and-payloads/radar-payload/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Radar
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../data-and-payloads/air-quality-aq-payload/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Air quality
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../data-and-payloads/integrations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MQTT and ThingsBoard
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Add-ons
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Add-ons
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../add-ons/air-quality/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Air quality sensor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../add-ons/plate-recognizer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plate Recognizer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../help-and-faq/use-cases-and-scenarios/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ideas and use cases
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Help
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Help
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../help-and-faq/frequently-asked-questions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting and FAQ
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../help-and-faq/where-can-i-get-support/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Get support
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Development
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/dev-environment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dev environment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/tm-control/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    tm-control
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/software-update/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Software update
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing and writing docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#join-the-hotspot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Join the hotspot
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Join the hotspot">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#phones" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phones
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-network-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The Network page
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#put-the-unit-on-a-wi-fi-network" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Put the unit on a Wi-Fi network
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Put the unit on a Wi-Fi network">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-test" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The test
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-result-and-the-countdown" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The result and the countdown
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#if-the-test-fails" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        If the test fails
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#saved-networks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Saved networks
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Saved networks">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#couldnt-join" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Couldn't join
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-the-hotspot-runs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When the hotspot runs
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="When the hotspot runs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#turn-the-hotspot-off" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Turn the hotspot off
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-password" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The password
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The password">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#show-the-password" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Show the password
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#change-the-password" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Change the password
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#for-sellers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        For sellers
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#rename-the-hotspot-or-hide-its-name" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rename the hotspot or hide its name
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Rename the hotspot or hide its name">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rename-the-hotspot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rename the hotspot
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hide-the-name" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hide the name
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-hotspot-you-set-up-by-hand" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A hotspot you set up by hand
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#who-can-see-the-hotspot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Who can see the hotspot
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-wi-fi-country" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The Wi-Fi country
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limits
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+  
+
+  
+  
+    <a href="https://github.com/glossyio/traffic-monitor/edit/dev/docs/use/wifi-hotspot.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+  
+  
+    
+    
+  
+  
+  <h1 id="wi-fi-and-the-hotspot">Wi-Fi and the hotspot<a class="headerlink" href="#wi-fi-and-the-hotspot" title="Permanent link">&para;</a></h1>
+<p class="tm-description">Reach a Traffic Monitor at the roadside through its own Wi-Fi hotspot, put the unit on a Wi-Fi network from the control app, manage its saved networks, change the hotspot&#39;s name and password, hide or turn off the hotspot, and learn when the hotspot is on.</p>
+<p>When a Traffic Monitor's Wi-Fi isn't on a network it knows, the unit runs a hotspot of its own. The hotspot is how you reach a unit at the roadside, where there's no router. It runs whether or not the unit is also on Ethernet.</p>
+<p>The hotspot's name is <code>TM-</code> and four letters and digits, such as <code>TM-4F2A</code>, until an administrator <a href="#rename-the-hotspot">renames it</a>. The installer chooses the four when it sets up the hotspot. On a unit whose own name is <code>tm-</code> and four letters and digits other than 0, 1, I, and O, such as <code>tm-4f2a</code>, the hotspot takes those four, so one code names the unit on your network (<code>tm-4f2a.local</code>) and on its hotspot. A unit that arrived assembled is usually named this way. On any other unit the installer makes the four at random. Either way they don't come from the serial number or from anything in the device's data. The hotspot uses WPA2 on the 2.4 GHz band. The <a href="../device-health/#the-status-page">Status page</a> shows its state.</p>
+<h2 id="join-the-hotspot">Join the hotspot<a class="headerlink" href="#join-the-hotspot" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Find the hotspot's name and password on the unit's card. The card is the printout that came with a pre-built unit; for a unit you installed yourself, the installer shows it at the end of its run on the device. An administrator can also show the password on the <a href="#the-network-page">Network page</a>, and <code>sudo tm-control card</code> on the unit prints it again, together with the setup code while the unit is <a href="../control-app/#claim-the-device">unclaimed</a>.</li>
+<li>On your phone, join the hotspot with that password. Your phone may say the network has no internet. Stay connected.</li>
+<li>The phone's sign-in window opens the control app by itself, on its login or setup page. If it doesn't, open <code>http://10.42.0.1/</code> in a browser. The unit's <code>.local</code> name, <code>http://&lt;hostname&gt;.local/</code>, also works. On a phone, a browser needs the steps under <a href="#phones">Phones</a> first.</li>
+</ol>
+<p>The hotspot has no internet, and a phone on it reaches only the unit. Nothing on the unit's Ethernet or home network is reachable from the hotspot.</p>
+<h3 id="phones">Phones<a class="headerlink" href="#phones" title="Permanent link">&para;</a></h3>
+<p>The sign-in window opens the control app with nothing to set up, but it can't save every download. A browser can. The note at the top of the login and setup pages lists the steps: copy the unit's address, keep the network, and open the address in a browser.</p>
+<ul>
+<li><strong>Android 17:</strong><ul>
+<li>To keep the network, open the sign-in window's menu and choose <strong>Use this network as is</strong>. Until you do, a phone with mobile data on doesn't use the hotspot for its browsers, so neither the unit's name nor <code>http://10.42.0.1/</code> opens. Logging in to the control app in the sign-in window doesn't change that.</li>
+<li>Allow <strong>Nearby devices</strong> for the browser; <a href="../../help-and-faq/frequently-asked-questions/#troubleshooting">the Android entry</a> has the steps. Without it the browser times out on the unit, on the hotspot and on your home network.</li>
+<li>In the sign-in window, the database and JSON downloads on the <a href="../../ui/database/">Data export page</a> save. The unit prepares the database twice there, once for the window and once for the phone's downloader, so the wait before a database download starts is about double.</li>
+<li><strong>Download</strong> on the <a href="../sharing/#download-your-data">Sharing page</a> saves from the sign-in window too, whichever kind of copy you choose under <strong>Location in this copy</strong>. The phone asks for it twice, so the unit makes the copy twice and needs free space for two copies of the database for a while, and room for a third while a copy with <strong>No location</strong> or the fifth size is written again.</li>
+<li><strong>Download diagnostics</strong> on the Device page and <strong>Save the zip</strong> of a camera's <a href="../cameras/#take-a-reference-picture">reference picture</a> don't save from the sign-in window: the phone says "Could not download". The reference pictures themselves do show there. Both save from a browser.</li>
+<li>Frigate's downloads, such as a snapshot, don't save from the sign-in window either.</li>
+</ul>
+</li>
+<li><strong>iPhone:</strong> to stay on the hotspot and save downloads, tap <strong>Cancel</strong> on the sign-in sheet and choose <strong>Use Without Internet</strong>. Then open <code>http://10.42.0.1/</code> or the unit's <code>.local</code> name in a browser. Without that choice the iPhone goes back to another network it knows, and a download in progress is cut off. The sign-in sheet itself shows a downloaded file's contents instead of saving it.</li>
+</ul>
+<p>The Location page's <a href="../location/#pick-the-point-on-a-map">map</a> needs the internet, so the page doesn't offer it on the hotspot. Paste the coordinates there, or open the page once the device is on your Wi-Fi.</p>
+<p>Tested with a Pixel 7 on Android 17 (the sign-in window, Chrome, and Firefox) and with Firefox on an iPhone on iOS 18.7, in November 2026.</p>
+<h2 id="the-network-page">The Network page<a class="headerlink" href="#the-network-page" title="Permanent link">&para;</a></h2>
+<p><strong>Network</strong> in the <a href="../control-app/">control app</a>'s menu shows how to reach the unit and what it is connected to. Everyone who is signed in sees:</p>
+<ul>
+<li><strong>This device:</strong> the unit's name and its <code>.local</code> name, such as <code>tm-ab12</code> and <code>tm-ab12.local</code>.</li>
+<li><strong>Ethernet</strong> and <strong>Wi-Fi:</strong> whether each is connected, and for each its MAC address, IP address, gateway, and DNS servers. The Wi-Fi line says which network the unit is on, with its signal, or that it is on its own hotspot. A unit without Ethernet has no Ethernet line, and a unit without a built-in radio says so.</li>
+<li><strong>Internet:</strong> whether the unit reaches the internet. An offline unit says <strong>Not reachable</strong>, which is normal.</li>
+<li><strong>Hotspot:</strong> whether it is on, its name, whether the name is hidden, and the two addresses it answers on.</li>
+<li><strong>Wi-Fi networks:</strong> the networks the unit has saved and the ones it heard the last time it looked. See <a href="#put-the-unit-on-a-wi-fi-network">Put the unit on a Wi-Fi network</a> and <a href="#saved-networks">Saved networks</a>.</li>
+</ul>
+<p><strong>This device</strong> and <strong>Hotspot</strong> sit side by side on a wide screen, above <strong>Wi-Fi networks</strong>, and are folded each time you open the page. Folded, <strong>This device</strong> shows the <code>.local</code> name and the addresses in use, and <strong>Hotspot</strong> shows its name, or <strong>Hotspot off</strong>. Select a heading to open it. While the unit is on a Wi-Fi network and the hotspot is on, a grey line under the hotspot's name says the hotspot is only a fallback and names that network, and the open panel starts with a sentence on when the hotspot would start; see <a href="#when-the-hotspot-runs">When the hotspot runs</a>. A panel opens by itself when something in it needs your attention, such as a hotspot change that fails or is refused, and a folded one then shows a warning mark.</p>
+<p>Every name and address has a <strong>Copy</strong> button. If the network service doesn't answer, the page says so and shows only the names.</p>
+<p>The <a href="../device-health/#the-device-page">Device page</a> shows the same addresses in a short summary, with a link to this page.</p>
+<div class="admonition tip">
+<p class="admonition-title">Find the MAC address</p>
+<p>A router set to admit listed devices only needs the unit's Wi-Fi <strong>MAC address</strong>. Open <strong>This device</strong> on the Network page, copy the address from the Wi-Fi block, and add it to the router's list.</p>
+</div>
+<p>Viewers see the lists of networks, a join's progress card (read only, with no buttons), the hotspot's state, name, whether the name is hidden, and addresses, and nothing else. They never see its password or a control. Administrators get the controls described in the rest of this page: put the unit on a Wi-Fi network, change the saved networks, show or change the hotspot's password, rename the hotspot, hide its name, and turn it on or off.</p>
+<div class="admonition info">
+<p class="admonition-title">Changes restart the hotspot</p>
+<p>A change to the hotspot's name, password, or hidden setting restarts it when it is up. Phones on it are disconnected, and each phone must rejoin by hand. When you use the Network page from a phone on the hotspot, the page stops answering when you save. Join the hotspot again, then reload the page. The page warns you before a change that restarts the hotspot, before you turn the hotspot off, and before you hide its name. Turning the hotspot on doesn't ask.</p>
+</div>
+<h2 id="put-the-unit-on-a-wi-fi-network">Put the unit on a Wi-Fi network<a class="headerlink" href="#put-the-unit-on-a-wi-fi-network" title="Permanent link">&para;</a></h2>
+<p>An administrator can put the unit on a Wi-Fi network from the Network page, without a cable or a keyboard. The unit tests the network first, and switches to it only once the test has passed and the countdown has ended or you choose <strong>Switch now</strong>.</p>
+<ol>
+<li>Open <strong>Network</strong>. Under <strong>Wi-Fi networks</strong>, choose <strong>Refresh</strong> to have the unit look for networks. It takes about 4 seconds, and a phone on the hotspot pauses for a few seconds while the unit looks. <strong>Nearby networks</strong> lists what it heard, strongest first, and says how long ago it looked.</li>
+<li>Choose <strong>Join</strong> next to the network, and read what the dialog says will happen. It shows the unit's Wi-Fi MAC address too.</li>
+<li>Type the network's password, and choose <strong>Test and join</strong>. The page shows the password as you type it, and asks only once.</li>
+</ol>
+<p>The unit doesn't save the network or its password at this point. Until the switch, the network exists only in the unit's memory, so a wrong password never reaches the microSD card.</p>
+<h3 id="the-test">The test<a class="headerlink" href="#the-test" title="Permanent link">&para;</a></h3>
+<p>A test takes up to about a minute, and the unit's radio is busy with it. If the unit was on its hotspot, the hotspot is away for the test and a phone on it is disconnected. The hotspot is back within a few seconds after the test ends. Join it again by hand, and reload the page to see the result. If the unit was on another network, it leaves that network for the test and returns to it. Until the join ends (the test, the countdown, and the switch), the unit refuses every other Wi-Fi or hotspot change. Once the test has passed, choose <strong>Cancel</strong> or <strong>Switch now</strong> to free it.</p>
+<p>The test asks the network for an address, then asks the network's DNS server for the address of <code>connectivity-check.ubuntu.com</code> (up to three times, a second apart, because the first question right after joining can fail) and makes one request to it, to see whether the internet is reachable. The unit comes back to where it was either way. To test a network the unit has saved already, choose <strong>Join</strong> and keep its saved password, or enter a new one.</p>
+<p>A card at the top of the Network page shows the test as it runs. Administrators also see a line with a <strong>See it</strong> link on the <a href="../home-page/">home page</a>, so you can find the result from there.</p>
+<h3 id="the-result-and-the-countdown">The result and the countdown<a class="headerlink" href="#the-result-and-the-countdown" title="Permanent link">&para;</a></h3>
+<p>When the test passes, the card says <strong><code>&lt;name&gt;</code> works</strong> and shows:</p>
+<ul>
+<li>the address the unit got on that network, and its <code>.local</code> name, which you can use to reach it there;</li>
+<li>the unit's Wi-Fi MAC address;</li>
+<li>whether the internet is reachable there.</li>
+</ul>
+<p>Below that, a countdown starts at 5 minutes: <strong>Joining <code>&lt;name&gt;</code> in 4:32</strong>. Use the time to join the same network with your phone or computer, so you can open one of the addresses once the unit has switched.</p>
+<ul>
+<li><strong>Switch now</strong> ends the countdown, and the unit joins at once.</li>
+<li><strong>Cancel</strong> ends it, and the unit stays where it is. Nothing is saved.</li>
+<li>If you do nothing, the unit joins when the countdown ends.</li>
+</ul>
+<p>When the unit joins, the network is saved and the unit uses it. If the unit was on the hotspot, the hotspot stops. A phone on the hotspot loses it, so join the network yourself and open one of the addresses from the card. On an Android 17 phone, a browser needs the <strong>Nearby devices</strong> permission to open it; see <a href="../../help-and-faq/frequently-asked-questions/#troubleshooting">the Android entry</a> if the address doesn't open. The result stays on the page until you choose <strong>Dismiss</strong>.</p>
+<div class="admonition info">
+<p class="admonition-title">A network with a sign-in page</p>
+<p>Some networks, such as a hotel's or a cafe's, give the unit an address but make a device open a web page before it reaches the internet. The unit can't complete that page. The card says "Joined, but this network needs a sign-in page, so the unit has no internet there." The unit can still join the network and be reached on it, and you can switch to it if you want that.</p>
+</div>
+<h3 id="if-the-test-fails">If the test fails<a class="headerlink" href="#if-the-test-fails" title="Permanent link">&para;</a></h3>
+<p>The card says why, and the unit is back where it was. Nothing is saved for a new network.</p>
+<table>
+<thead>
+<tr>
+<th>The card says</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong><code>&lt;name&gt;</code> isn't in range right now, so nothing was tried</strong></td>
+<td>The unit didn't hear the network when it checked, so it left its radio alone. Choose <strong>Refresh</strong> and try again from a place with a better signal.</td>
+</tr>
+<tr>
+<td><strong>The unit couldn't join <code>&lt;name&gt;</code></strong></td>
+<td>Usually a wrong password. This fails after about 25 seconds. A router set to admit listed devices only also refuses the unit until you add the unit's Wi-Fi MAC address, which the card and the dialog show, to its list.</td>
+</tr>
+<tr>
+<td><strong><code>&lt;name&gt;</code> let the unit in but gave it no address</strong></td>
+<td>The unit connected, but the network's DHCP gave it nothing. This fails after about 45 seconds. Try again later, or check the network's address range.</td>
+</tr>
+<tr>
+<td><strong>The unit was busy with its Wi-Fi</strong></td>
+<td>Another Wi-Fi change was under way. Try again in a minute.</td>
+</tr>
+<tr>
+<td><strong>The test couldn't run</strong></td>
+<td>The unit couldn't prepare to come back, so it left its radio alone, or it hit an error it didn't expect. It is back where it was.</td>
+</tr>
+<tr>
+<td><strong>The test of <code>&lt;name&gt;</code> was interrupted</strong></td>
+<td>The test stopped partway, for example because the unit lost power. The unit goes back to where it was within a minute and a half.</td>
+</tr>
+<tr>
+<td><strong>The test passed, but the unit couldn't join <code>&lt;name&gt;</code> when the countdown ended</strong></td>
+<td>The unit is back where it was. If the network went away during the countdown, the switch waits for it, and the hotspot is away for up to about a minute before it comes back. The network stays saved, and the unit tries it again by itself, after a wait that grows to about an hour. See <a href="#when-the-hotspot-runs">When the hotspot runs</a>.</td>
+</tr>
+</tbody>
+</table>
+<p>A saved network that fails is kept, because the cause may be temporary. A new network that fails is not saved.</p>
+<h2 id="saved-networks">Saved networks<a class="headerlink" href="#saved-networks" title="Permanent link">&para;</a></h2>
+<p><strong>Saved networks</strong> lists the networks the unit joins by itself. Above the list the page says: "The unit joins the first of these it finds." The order is the order the unit tries them in, so the network at the top wins when more than one is in range. A network the unit joined from the page goes to the top of the list.</p>
+<p>Each network shows whether it is <strong>Joined</strong>, <strong>In range</strong>, or <strong>Not in range</strong>, and flags a network that is <strong>Hidden</strong> or <strong>Not joined by itself</strong>. A network saved through Raspberry Pi Imager's Wi-Fi settings shows here too, as an ordinary saved network.</p>
+<ul>
+<li><strong>Move up</strong> and <strong>Move down</strong> change a network's place in the order. Only the networks the unit joins by itself have a place.</li>
+<li><strong>Forget</strong> deletes a saved network, after a question. The unit no longer joins it. When it isn't the network in use, nothing else changes.</li>
+<li><strong>Forget</strong> on the network in use makes the unit leave it. The question says so, and says what happens next. The hotspot starts within about 5 seconds, and a page opened over that network loses the unit, so join the hotspot and open <code>http://10.42.0.1/</code>. With the hotspot turned off, the question warns that the unit then has no wireless way in, and that you would need an Ethernet cable.</li>
+</ul>
+<h3 id="couldnt-join">Couldn't join<a class="headerlink" href="#couldnt-join" title="Permanent link">&para;</a></h3>
+<p>A saved network that the unit failed to join shows <strong>Couldn't join</strong>. The unit tries again by itself, about 10 minutes after the failure, then about 20, then about 65 minutes after each further one; <a href="#when-the-hotspot-runs">When the hotspot runs</a> has the details. Joining the network by hand from the page, with the right password, tests it again at once.</p>
+<h2 id="when-the-hotspot-runs">When the hotspot runs<a class="headerlink" href="#when-the-hotspot-runs" title="Permanent link">&para;</a></h2>
+<p>The hotspot yields to the networks the unit has saved. A unit joins a saved network that's in range, and the hotspot runs when none is.</p>
+<table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The unit starts with a saved network in range</td>
+<td>It's on the network within a minute. The hotspot stays off.</td>
+</tr>
+<tr>
+<td>The unit starts with no saved network in range</td>
+<td>The hotspot is up about 15 seconds after the unit starts.</td>
+</tr>
+<tr>
+<td>The unit's Wi-Fi network disappears</td>
+<td>The hotspot starts about 75 seconds later.</td>
+</tr>
+<tr>
+<td>A saved network has the wrong password</td>
+<td>The hotspot is away for about a minute while the unit tries the network, then comes back.</td>
+</tr>
+<tr>
+<td>You join a network from the page</td>
+<td>The hotspot is away for up to a minute for the test, then comes back. When the countdown ends, or you choose <strong>Switch now</strong>, the unit joins the network and the hotspot stops at once.</td>
+</tr>
+<tr>
+<td>You forget the network in use</td>
+<td>The hotspot starts within about 5 seconds.</td>
+</tr>
+</tbody>
+</table>
+<p>While the hotspot is up and nobody is joined to it, the unit looks for its saved networks every 5 minutes and joins one it hears. A network that won't join is tried again about 10 minutes after the failure, then about 20 minutes after the next one, then about 65 minutes after each further failure. While a phone is joined to the hotspot, the unit doesn't look, so nothing interrupts the phone.</p>
+<p>The Status page's Hotspot check says which of these the unit is in, and its <strong>Restart the hotspot</strong> button has the unit look at its radio at once.</p>
+<h3 id="turn-the-hotspot-off">Turn the hotspot off<a class="headerlink" href="#turn-the-hotspot-off" title="Permanent link">&para;</a></h3>
+<ol>
+<li>Sign in as an administrator and open <strong>Network</strong>.</li>
+<li>Under <strong>Hotspot</strong>, switch off <strong>Hotspot on</strong>.</li>
+<li>Read the warning, and choose <strong>Turn off</strong> if you still want to.</li>
+</ol>
+<p>The warning says: "With the hotspot off, this unit has no wireless way in when its Wi-Fi network is missing. You would need an Ethernet cable." The hotspot stops now and doesn't start by itself again, and phones on it are disconnected. To turn it on again, switch <strong>Hotspot on</strong> back on. The unit then starts the hotspot as the table above describes; a unit that is on a saved network starts it when that network is lost.</p>
+<h2 id="the-password">The password<a class="headerlink" href="#the-password" title="Permanent link">&para;</a></h2>
+<p>The installer makes the password on the unit, at random, when it sets up the hotspot. It's twelve letters and digits in three groups, such as <code>ABCD-EFGH-JKLM</code>, and it's different on every unit. The name and the password are made separately, so knowing the name tells nobody the password. A unit installed again on a new SD card gets a new password. It gets a new name too, unless its own name is <code>tm-</code> and a four-character code, which the hotspot takes again.</p>
+<p>The unit keeps it in <code>/etc/traffic-monitor/secrets/hotspot_password</code>, readable only by root and the installing user's group (<code>tmadmin</code> unless you installed with <code>-g</code>). The installer shows the card on the terminal and keeps the password out of its log; a run from another computer with <code>-H</code> prints only a reminder of the command.</p>
+<h3 id="show-the-password">Show the password<a class="headerlink" href="#show-the-password" title="Permanent link">&para;</a></h3>
+<p>On the Network page, an administrator opens <strong>Hotspot</strong> and chooses <strong>Show</strong> next to <strong>Password</strong>. The page asks the unit for the password each time and forgets it again when you choose <strong>Hide</strong>, change anything, or leave the page. The control app records each time an administrator shows it.</p>
+<p>If you can't sign in, run <code>sudo tm-control card</code> on the unit instead. Over Ethernet or SSH works when you're locked out of the hotspot.</p>
+<h3 id="change-the-password">Change the password<a class="headerlink" href="#change-the-password" title="Permanent link">&para;</a></h3>
+<ol>
+<li>Sign in as an administrator and open <strong>Network</strong>, then open <strong>Hotspot</strong>.</li>
+<li>Next to <strong>Password</strong>, choose <strong>Change</strong>. A unit whose hotspot has no password offers <strong>Set a password</strong> here.</li>
+<li>Type the new password, 8 to 63 letters, digits, and symbols with no space at either end.</li>
+<li>Write the password down, then choose <strong>Change password</strong>, or <strong>Set password</strong> on a unit that has none.</li>
+</ol>
+<p>The hotspot restarts with the new password, and phones on it are disconnected. Each phone must rejoin by hand, with the new password. The page types the password in the open and asks for it only once, so you see what you write down.</p>
+<h3 id="for-sellers">For sellers<a class="headerlink" href="#for-sellers" title="Permanent link">&para;</a></h3>
+<p>If you prepare units for other people, <a href="../../build-your-own-device-diy/prepare-units/">Prepare units for other people</a> covers the printed card for each unit's box. It also shows <code>sudo tm-control card --json</code>, which prints the card's values as JSON while a unit is still on the bench.</p>
+<h2 id="rename-the-hotspot-or-hide-its-name">Rename the hotspot or hide its name<a class="headerlink" href="#rename-the-hotspot-or-hide-its-name" title="Permanent link">&para;</a></h2>
+<p>An administrator can change the name phones see, and hide it, in the <strong>Hotspot</strong> panel of the Network page.</p>
+<h3 id="rename-the-hotspot">Rename the hotspot<a class="headerlink" href="#rename-the-hotspot" title="Permanent link">&para;</a></h3>
+<ol>
+<li>Open <strong>Network</strong>, open <strong>Hotspot</strong>, and next to its <strong>Name</strong>, choose <strong>Change</strong>.</li>
+<li>Type the new name. It takes 1 to 32 bytes, so fewer characters if it has accents or emoji, with no space at either end.</li>
+<li>Choose <strong>Change name</strong>.</li>
+</ol>
+<p>The hotspot restarts, and each phone must join the new name by hand. A printed card still shows the old name. <code>sudo tm-control card</code> shows the new one.</p>
+<details class="note">
+<summary>A name from a development build</summary>
+<p>A unit set up from a development build before version 0.8.0 can have a name that ends in the last four characters of the Raspberry Pi's serial number, and it keeps that name through updates. The <a href="../home-page/">home page</a> shows the serial number, so you can compare the two. To give the hotspot another name, follow the steps above.</p>
+</details>
+<h3 id="hide-the-name">Hide the name<a class="headerlink" href="#hide-the-name" title="Permanent link">&para;</a></h3>
+<ol>
+<li>Open <strong>Network</strong>, open <strong>Hotspot</strong>, and switch on <strong>Hide the name</strong>.</li>
+<li>Read the warning, and choose <strong>Hide the name</strong>.</li>
+</ol>
+<p>The warning says: "The hotspot is still on and can still be found by scanning. Only its name is hidden." Hiding the name doesn't stop anyone from finding the hotspot, so it isn't a lock. A phone no longer lists the hotspot by name. On Android, add the network by hand: choose <strong>Add network</strong>, type the name and the password, and tick <strong>Hidden network</strong>. Without that, the phone never connects. Switch <strong>Hide the name</strong> off to show the name again.</p>
+<h2 id="a-hotspot-you-set-up-by-hand">A hotspot you set up by hand<a class="headerlink" href="#a-hotspot-you-set-up-by-hand" title="Permanent link">&para;</a></h2>
+<p>A hotspot you made yourself in NetworkManager is kept. When a unit has no profile named <code>tm-hotspot</code>, the installer takes over your access-point profile, the one that starts by itself and was used last, renames it <code>tm-hotspot</code>, and stops any other access point from starting. Its name on air, password, band, and hidden setting stay as you set them. The installer sets the profile's address to <code>10.42.0.1</code> and its priority below your saved networks, and copies the password into the password file.</p>
+<p>A hand-made hotspot with no password shows as a problem on the Status page, because anyone nearby can join it. The Status page's <strong>Set a password</strong> link opens the Network page with <strong>Hotspot</strong> open. There, next to <strong>Password</strong>, choose <strong>Set a password</strong> and follow the steps in <a href="#change-the-password">Change the password</a>. The installer then keeps the profile's password the same as the password file's. An empty file tells the installer to leave the hotspot's security alone.</p>
+<p>A hand-made hotspot with a hidden name keeps it. Manage it as in <a href="#hide-the-name">Hide the name</a>.</p>
+<h2 id="who-can-see-the-hotspot">Who can see the hotspot<a class="headerlink" href="#who-can-see-the-hotspot" title="Permanent link">&para;</a></h2>
+<p>A hotspot on a pole is visible to anyone passing, and public Wi-Fi maps record where names are seen. The name <code>TM-</code> and four characters shows that a Traffic Monitor is nearby and doesn't say where it is. Its four characters are not in the data the device records or shares, or in the name of a database or data file you download from it. On a unit named for the same code, they are also in its address on your own network, which the unit announces to that network only. <a href="#hide-the-name">Hiding the name</a> makes the hotspot harder to spot in a list, but a scan still finds it. Only turning the hotspot off prevents it, with the cost described in <a href="#turn-the-hotspot-off">Turn the hotspot off</a>. The password is what keeps people out of the control app. <a href="../control-app/">Control app and login</a> explains what its login protects.</p>
+<h2 id="the-wi-fi-country">The Wi-Fi country<a class="headerlink" href="#the-wi-fi-country" title="Permanent link">&para;</a></h2>
+<p>Wi-Fi rules differ by country, and a radio with no country set uses limited worldwide settings. The installer asks for the country, as a two-letter code such as <code>US</code> or <code>GB</code>, when the unit has none. Press Enter to accept <code>US</code>. With <code>-y</code>, it keeps the unit's country, or sets <code>US</code> when there is none. To set it without being asked, or to change it, run the installer with <code>-w</code>:</p>
+<div class="highlight"><pre><span></span><code>bash<span class="w"> </span>traffic-monitor/script/tmsetup.sh<span class="w"> </span>-t<span class="w"> </span>wifi<span class="w"> </span>-w<span class="w"> </span>GB
+</code></pre></div>
+<p>The change applies at once, with no reboot. The Status page warns while no country is set.</p>
+<h2 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h2>
+<ul>
+<li>The page can't join an open network, a hidden network (a saved hidden network included), a WPA3-only network, or a network that asks for a user name as well as a password (an enterprise network). It lists open, WPA3-only, enterprise, and other kinds with the reason, such as "Open networks can't be joined." or "This kind of network can't be joined." A hidden network is never listed by a scan, and a saved hidden network shows a <strong>Hidden</strong> mark and has no <strong>Join</strong>. A network that offers both WPA2 and WPA3 is joined as WPA2. The page doesn't complete a sign-in page, it only reports one.</li>
+<li>One join (the test, the countdown, and the switch) runs at a time, and the page joins over IPv4 only.</li>
+<li>A network the unit is also connected to that uses <code>10.42.0.x</code> addresses clashes with the hotspot's fixed address. Give that network another range.</li>
+<li>The hotspot runs on the built-in radio, <code>wlan0</code>. If a USB Wi-Fi adapter takes that name, the hotspot stays off, and the Status page says so. Unplug the adapter and reboot.</li>
+</ul>
+  
+
+
+
+
+
+
+  
+  
+
+
+  
+
+
+  
+
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "navigation.indexes", "navigation.top", "content.action.edit", "search.suggest", "search.highlight"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"alias": true, "default": "latest", "provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.c21346df.min.js"></script>
+      
+    
+  </body>
+</html>

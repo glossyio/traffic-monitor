@@ -6,17 +6,17 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Traffic Monitor Node-RED configuration logic">
+        <meta name="description" content="Every setting in the Traffic Monitor's config.yml, with its type, default, and effect.">
       
       
       
         <link rel="canonical" href="https://docs.trafficmonitor.ai/latest/configuration/node-red-config/">
       
       
-        <link rel="prev" href="../frigate-config/">
+        <link rel="prev" href="../../use/system-admin/">
       
       
-        <link rel="next" href="../../ui/monitoring/">
+        <link rel="next" href="../environment/">
       
       
         
@@ -27,7 +27,7 @@
     
     
       
-        <title>Node-RED Config - Traffic Monitor</title>
+        <title>config.yml settings - Traffic Monitor</title>
       
     
     
@@ -86,7 +86,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#node-red-config" class="md-skip">
+        <a href="#configyml-settings" class="md-skip">
           Skip to content
         </a>
       
@@ -138,7 +138,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Node-RED Config
+              config.yml settings
             
           </span>
         </div>
@@ -293,7 +293,7 @@
   <span class="md-ellipsis">
     
   
-    Welcome to smart city traffic monitoring
+    Home
   
 
     
@@ -312,15 +312,73 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Get started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Get started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
-      <a href="../../getting-started/" class="md-nav__link">
+      <a href="../../get-started/how-it-works/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Getting Started
+    How it works
   
 
     
@@ -329,6 +387,42 @@
   
 
       </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choose your path
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -344,6 +438,12 @@
       
         
           
+        
+      
+        
+      
+        
+      
         
       
         
@@ -374,7 +474,7 @@
   <span class="md-ellipsis">
     
   
-    Build Your Own Device (DIY)
+    Build your own
   
 
     
@@ -396,7 +496,7 @@
             <span class="md-nav__icon md-icon"></span>
             
   
-    Build Your Own Device (DIY)
+    Build your own
   
 
           </label>
@@ -418,7 +518,7 @@
   <span class="md-ellipsis">
     
   
-    Recommended Hardware
+    Hardware
   
 
     
@@ -446,7 +546,7 @@
   <span class="md-ellipsis">
     
   
-    Assembly Instructions
+    Assembly
   
 
     
@@ -460,15 +560,8 @@
 
               
             
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-    
-      
-      
+              
+                
   
   
   
@@ -481,150 +574,7 @@
   <span class="md-ellipsis">
     
   
-    Software Installation
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../deployment-and-mounting-guide/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Deployment and Mounting Guide
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../setup-guide/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Setup Guide
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-    
-  
-  
-  
-    
-    
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" checked>
-        
-          
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Configuration
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_7">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Configuration
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../overview/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Config Overview
+    Install the software
   
 
     
@@ -645,14 +595,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../frigate-config/" class="md-nav__link">
+      <a href="../../build-your-own-device-diy/update-with-the-installer/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Frigate Config
+    Update with the installer
   
 
     
@@ -670,44 +620,17 @@
                 
   
   
-    
   
   
-  
-    <li class="md-nav__item md-nav__item--active">
-      
-      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
-      
-      
-        
-      
-      
-        <label class="md-nav__link md-nav__link--active" for="__toc">
-          
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Node-RED Config
-  
-
-    
-  </span>
-  
-  
-
-          <span class="md-nav__icon md-icon"></span>
-        </label>
-      
-      <a href="./" class="md-nav__link md-nav__link--active">
+    <li class="md-nav__item">
+      <a href="../../build-your-own-device-diy/prepare-units/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Node-RED Config
+    Prepare units for other people
   
 
     
@@ -716,48 +639,6 @@
   
 
       </a>
-      
-        
-
-<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
-  
-  
-  
-    
-  
-  
-    <label class="md-nav__title" for="__toc">
-      <span class="md-nav__icon md-icon"></span>
-      Table of contents
-    </label>
-    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
-      
-        <li class="md-nav__item">
-  <a href="#config-file" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Config File
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#environment-file" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Environment File
-      
-    </span>
-  </a>
-  
-</li>
-      
-    </ul>
-  
-</nav>
-      
     </li>
   
 
@@ -778,6 +659,147 @@
   
     
     
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deploy
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Deploy
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../deployment-and-mounting-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choose a site and mount
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    First-time setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
       
         
       
@@ -798,17 +820,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
         
           
-          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
             
   
   
   <span class="md-ellipsis">
     
   
-    User Interface
+    Use the device
   
 
     
@@ -819,12 +841,12 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_8">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
             <span class="md-nav__icon md-icon"></span>
             
   
-    User Interface
+    Use the device
   
 
           </label>
@@ -837,14 +859,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../ui/monitoring/" class="md-nav__link">
+      <a href="../../use/home-page/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Monitoring
+    Home page and apps
   
 
     
@@ -865,14 +887,323 @@
   
   
     <li class="md-nav__item">
-      <a href="../../ui/database/" class="md-nav__link">
+      <a href="../../use/control-app/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Database
+    Control app and login
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/wifi-hotspot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wi-Fi and the hotspot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/device-health/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Check and fix the device
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../build-your-own-device-diy/update/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Update the software
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Back up the device
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/detection/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choose the detection model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/cameras/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cameras
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/location/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Places and location
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/sharing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Share data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_11" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_11" id="__nav_5_11_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dashboards
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_11">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Dashboards
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ui/monitoring/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monitoring
   
 
     
@@ -914,6 +1245,823 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ui/database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data export
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../frigate-config/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tune object detection
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/system-admin/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    System administration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    config.yml settings
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    config.yml settings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#thingsboard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        thingsboard
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sharing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        sharing
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#deployment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        deployment
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="deployment">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#how-a-sensor-is-mounted" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How a sensor is mounted
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="How a sensor is mounted">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#writing-them-from-the-control-app" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Writing them from the control app
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#after-a-reset-of-this-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        After a reset of this file
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-the-unit-moves" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When the unit moves
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#if-your-file-still-says-bearing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        If your file still says bearing
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#edit-the-location-by-hand" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Edit the location by hand
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sensorscameras" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        sensors.cameras
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sensorsradars" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        sensors.radars
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="sensors.radars">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-radars-own-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The radar's own settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-radars-cosine-angles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The radar's cosine angles
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#extra-commands" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Extra commands
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sensorsairquality_monitors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        sensors.airquality_monitors
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#addonsplate_recognizer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        addons.plate_recognizer
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../environment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Env file settings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/tmsetup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installer options
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/network/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Network ports
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_6_5" id="__nav_6_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Data
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../data-and-payloads/data-overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data and privacy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../data-and-payloads/events-payload/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Events
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../data-and-payloads/object-paths/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Object paths
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../data-and-payloads/watch-log/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Watch log
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../data-and-payloads/setup-history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Setup history
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../data-and-payloads/radar-payload/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Radar
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../data-and-payloads/air-quality-aq-payload/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Air quality
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../data-and-payloads/integrations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MQTT and ThingsBoard
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -933,6 +2081,150 @@
         
       
         
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Add-ons
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Add-ons
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../add-ons/air-quality/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Air quality sensor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../add-ons/plate-recognizer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plate Recognizer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../help-and-faq/use-cases-and-scenarios/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ideas and use cases
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
       
         
       
@@ -961,7 +2253,7 @@
   <span class="md-ellipsis">
     
   
-    Data and Payloads
+    Help
   
 
     
@@ -977,7 +2269,7 @@
             <span class="md-nav__icon md-icon"></span>
             
   
-    Data and Payloads
+    Help
   
 
           </label>
@@ -990,14 +2282,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../data-and-payloads/data-overview/" class="md-nav__link">
+      <a href="../../help-and-faq/frequently-asked-questions/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Data Overview
+    Troubleshooting and FAQ
   
 
     
@@ -1018,70 +2310,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../data-and-payloads/events-payload/" class="md-nav__link">
+      <a href="../../help-and-faq/where-can-i-get-support/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Events Payload
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../data-and-payloads/radar-payload/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Radar Payload
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../data-and-payloads/air-quality-aq-payload/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Air Quality (AQ) Payload
+    Get support
   
 
     
@@ -1110,6 +2346,8 @@
   
     
     
+      
+        
       
         
       
@@ -1140,7 +2378,7 @@
   <span class="md-ellipsis">
     
   
-    Help & FAQ
+    Development
   
 
     
@@ -1153,155 +2391,6 @@
         
         <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
           <label class="md-nav__title" for="__nav_10">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Help & FAQ
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../help-and-faq/frequently-asked-questions/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Frequently Asked Questions
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../help-and-faq/where-can-i-get-support/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Where can I get support?
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../help-and-faq/use-cases-and-scenarios/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Use Cases and Scenarios
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-      
-        
-      
-    
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" >
-        
-          
-          <label class="md-nav__link" for="__nav_11" id="__nav_11_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Development
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_11">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1325,7 +2414,63 @@
   <span class="md-ellipsis">
     
   
-    Dev Environment
+    Dev environment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/tm-control/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    tm-control
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/software-update/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Software update
   
 
     
@@ -1353,7 +2498,7 @@
   <span class="md-ellipsis">
     
   
-    Contributing
+    Contributing and writing docs
   
 
     
@@ -1401,10 +2546,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#config-file" class="md-nav__link">
+  <a href="#thingsboard" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Config File
+        thingsboard
       
     </span>
   </a>
@@ -1412,10 +2557,182 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#environment-file" class="md-nav__link">
+  <a href="#sharing" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Environment File
+        sharing
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#deployment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        deployment
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="deployment">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#how-a-sensor-is-mounted" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How a sensor is mounted
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="How a sensor is mounted">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#writing-them-from-the-control-app" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Writing them from the control app
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#after-a-reset-of-this-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        After a reset of this file
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-the-unit-moves" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When the unit moves
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#if-your-file-still-says-bearing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        If your file still says bearing
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#edit-the-location-by-hand" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Edit the location by hand
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sensorscameras" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        sensors.cameras
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sensorsradars" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        sensors.radars
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="sensors.radars">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-radars-own-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The radar's own settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-radars-cosine-angles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The radar's cosine angles
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#extra-commands" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Extra commands
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sensorsairquality_monitors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        sensors.airquality_monitors
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#addonsplate_recognizer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        addons.plate_recognizer
       
     </span>
   </a>
@@ -1452,160 +2769,509 @@
     
   
   
-  <h1 id="node-red-config">Node-RED Config<a class="headerlink" href="#node-red-config" title="Permanent link">&para;</a></h1>
-<p class="tm-description">Traffic Monitor Node-RED configuration logic</p>
-<div class="admonition info">
-<p class="admonition-title">Info</p>
-<p>This page is for the Traffic Monitor -specific configuration of the Node-RED flows. This controls much of the logic and flow for the traffic monitor but does not control other applications such as Frigate or the operating system.</p>
-<p>See <a href="../frigate-config/">Frigate Config</a> for controlling object detection parameters.</p>
-</div>
-<h2 id="config-file">Config File<a class="headerlink" href="#config-file" title="Permanent link">&para;</a></h2>
-<p>The Traffic Monitor Node-RED config file changes definitions to various services and functionality.</p>
+  <h1 id="configyml-settings">config.yml settings<a class="headerlink" href="#configyml-settings" title="Permanent link">&para;</a></h1>
+<p class="tm-description">Every setting in the Traffic Monitor&#39;s config.yml, with its type, default, and effect.</p>
+<p>The Traffic Monitor's own settings live in <code>/opt/traffic-monitor/node-red-tm/config/config.yml</code> on the device. The installer writes it from <a href="https://github.com/glossyio/traffic-monitor/blob/main/container/node-red-tm/config/config.yml.j2">this template</a> on the first install and leaves it alone afterwards, unless you run the installer with <code>-f</code>.</p>
+<p>The Traffic Monitor reads the file again whenever you save it, so changes take effect without a restart. If the file has a YAML error, it keeps the previous settings until the service restarts, and after a restart it has no settings at all until you fix the file.</p>
+<p>Keep the three top-level sections (<code>thingsboard</code>, <code>deployment</code>, <code>sensors</code>) in the file. The file has no time settings: you set the device's time zone on the <a href="../../use/device-health/#the-date-and-time-page">Date and time</a> page, or with the installer's <code>-z</code> option, and an installer run without <code>-z</code> leaves it as it is. A <code>time</code> section left from an older install is ignored. The Default column below shows the values the template writes. A setting that's missing from the file behaves differently in a few cases:</p>
 <ul>
-<li>Installed path: <code>/opt/traffic-monitor/node-red-tm/config/config.yml</code></li>
-<li><a href="https://github.com/glossyio/traffic-monitor/blob/main/container/node-red-tm/config/config.yml.j2">Repo path</a>: <code>container/node-red-tm/config/config.yml.j2</code></li>
+<li>A camera or radar without <code>enabled</code> is off.</li>
+<li>A camera without <code>frigate_camera</code> is the Frigate camera with the same name as its entry.</li>
+<li>A radar without <code>speed_unit</code>, <code>speed_min</code>, or <code>magnitude_min</code> uses the default in the table below, and one without <code>opt_api_commands_array</code> gets no extra commands.</li>
+<li>ThingsBoard without <code>host</code> stays off.</li>
+<li>A device without a <code>sharing</code> section shares the rounded location only.</li>
+<li>A camera whose <code>camera_radar</code> names a radar that isn't in the file records its events without a radar, and Node-RED logs a warning. On a device without a radar, remove <code>camera_radar</code> or keep the radar's entry with <code>enabled: false</code>.</li>
 </ul>
-<p>The config file is loaded whenever the TM flows restart.</p>
-<div class="admonition info">
-<p class="admonition-title">Info</p>
-<p>It is <em>not necessary</em> to copy this full configuration file. Default values are specified below.</p>
-</div>
-<div class="highlight"><pre><span></span><code><span class="c1">########</span>
-<span class="c1"># This file contains configuration settings executed by node-red</span>
-<span class="c1"># Note: Comments will be removed by updates from node-red</span>
-<span class="c1">########</span>
-
-<span class="c1"># Optional: IoT hub backend integration</span>
-<span class="nt">thingsboard</span><span class="p">:</span>
-<span class="w">    </span><span class="c1"># Optional: enable connection to backend thingsboard server (default: shown below)</span>
-<span class="w">    </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
-<span class="w">    </span><span class="c1"># Required: host name, without protocol or port number</span>
-<span class="w">    </span><span class="nt">host</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tb.example.com</span>
-<span class="w">    </span><span class="c1"># Required: thingsboard telemetry protocol (default: shown below), </span>
-<span class="w">    </span><span class="c1"># NOTE: only http(s) currently supported, mqtt coming soon</span>
-<span class="w">    </span><span class="c1">#  see https://thingsboard.io/docs/reference/protocols/</span>
-<span class="w">    </span><span class="nt">protocol</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">http</span>
-<span class="w">    </span><span class="c1"># Optional: port, common settings: https=443, http=80, mqtt=1883</span>
-<span class="w">    </span><span class="c1"># Check with your ThingsBoard admin for settings</span>
-<span class="w">    </span><span class="nt">port</span><span class="p">:</span>
-<span class="w">    </span><span class="c1"># Optional: API key for device </span>
-<span class="w">    </span><span class="c1"># Note: (Future) if already provisioned, will be assigned based on provisionDeviceKey and secret</span>
-<span class="w">    </span><span class="nt">access_token</span><span class="p">:</span>
-<span class="w">    </span><span class="c1"># Optional: future use for auto-provisioning (RPiSN)</span>
-<span class="w">    </span><span class="c1"># provisionDeviceKey: </span>
-<span class="w">    </span><span class="c1"># Optional: future use for auto-provisioning (manual)</span>
-<span class="w">    </span><span class="c1"># provisionDeviceSecret: </span>
-
-<span class="c1"># Optional: deployment location details</span>
-<span class="c1"># Note: May be used to determine device placement on maps</span>
-<span class="c1"># NOTE: Can be overridden at the sensors level, top-level values will cascade down</span>
-<span class="nt">deployment</span><span class="p">:</span>
-<span class="w">    </span><span class="c1"># NOTE: for address-level accuracy, recommend at least 4 digits after the decimal</span>
-<span class="w">    </span><span class="c1"># Optional: Latitude in decimal degrees format; e.g. 45.5225</span>
-<span class="w">    </span><span class="nt">lat</span><span class="p">:</span>
-<span class="w">    </span><span class="c1"># Optional: Longitude in decimal degrees format; e.g. -122.6919</span>
-<span class="w">    </span><span class="nt">lon</span><span class="p">:</span>
-<span class="w">    </span><span class="c1"># Optional: cardinal (N, S, E, W) or ordinal (NE, NW, SE, etc.) direction the camera/radar is facing </span>
-<span class="w">    </span><span class="c1"># Note: For bearing, match the roadway traffic direction</span>
-<span class="w">    </span><span class="nt">bearing</span><span class="p">:</span>
-
-<span class="nt">sensors</span><span class="p">:</span>
-<span class="w">    </span><span class="c1"># Optional: if used, must match the Frigate camera name(s)</span>
-<span class="w">    </span><span class="c1"># if not set, no cameras will be used</span>
-<span class="w">    </span><span class="nt">cameras</span><span class="p">:</span>
-<span class="w">        </span><span class="c1"># camera name must match Frigate configuration camera names</span>
-<span class="w">        </span><span class="nt">picam_h265</span><span class="p">:</span>
-<span class="w">            </span><span class="c1"># Optional Enable/disable the camera (default: shown below).</span>
-<span class="w">            </span><span class="c1"># if disabled, any Frigate events for specified camera will be ignored</span>
-<span class="w">            </span><span class="c1"># Note: this will not impact Frigate's system</span>
-<span class="w">            </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
-<span class="w">            </span><span class="c1"># Optional: define the radar co-located with camera to associate speeds</span>
-<span class="w">            </span><span class="c1"># camera and radar direction and field of view (FOV) should match</span>
-<span class="w">            </span><span class="c1"># Note: name needs to match one defined in `radars` section</span>
-<span class="w">            </span><span class="c1"># Note: A single radar may be attached to multiple cameras</span>
-<span class="w">            </span><span class="nt">camera_radar</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">TM_RADAR_SERIAL_PORT_00</span>
-<span class="w">            </span><span class="c1"># Optional, related to addons</span>
-<span class="w">            </span><span class="nt">plate_recognizer</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
-
-<span class="w">    </span><span class="c1"># Optional: used to specify what radars are enabled for speed/direction and detection</span>
-<span class="w">    </span><span class="nt">radars</span><span class="p">:</span>
-<span class="w">        </span><span class="c1"># Note: Names must match those defined in the node-red environment file</span>
-<span class="w">        </span><span class="c1"># Names are used to associate readings with cameras and other sensors</span>
-<span class="w">        </span><span class="nt">TM_RADAR_SERIAL_PORT_00</span><span class="p">:</span>
-<span class="w">            </span><span class="c1"># Optional: Enable/disable the radar (default: shown below).</span>
-<span class="w">            </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
-<span class="w">            </span><span class="c1"># Optional: additional Radar API commands to execute on startup (default: shown below)</span>
-<span class="w">            </span><span class="c1"># must be defined as a string in JSON array format</span>
-<span class="w">            </span><span class="c1"># these commands will override any that come before it</span>
-<span class="w">            </span><span class="c1"># e.g. '["^/+0.00\n", "^/-0.00\n"]' will set cosine correction</span>
-<span class="w">            </span><span class="nt">opt_api_commands_array</span><span class="p">:</span><span class="w"> </span><span class="s">'["^/+0.00\n",</span><span class="nv"> </span><span class="s">"^/-0.00\n"]'</span>
-
-<span class="w">    </span><span class="c1"># Optional: used to specify air quality monitor sensor name(s)</span>
-<span class="w">    </span><span class="c1"># Note: air quality configuration file is separate from the node-red config, based on the aq device</span>
-<span class="w">    </span><span class="nt">airquality_monitors</span><span class="p">:</span>
-<span class="w">        </span><span class="c1"># Required: aq sensor name must match AQ configuration -defined MQTT topic middle element (second element)</span>
-<span class="w">        </span><span class="nt">sensorname01</span><span class="p">:</span>
-<span class="w">            </span><span class="c1"># Optional: Enable/disable the AQ sensor payloads (default: shown below).</span>
-<span class="w">            </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
-<span class="w">            </span><span class="c1"># Required: mqtt topic to subscribe for incoming full-payload telemetry from AQ sensor</span>
-<span class="w">            </span><span class="c1">#  must be last element in mqtt topic defined in AQ configuration</span>
-<span class="w">            </span><span class="nt">mqtt_topic_incoming</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">readings</span>
-
-<span class="nt">time</span><span class="p">:</span>
-<span class="w">    </span><span class="c1"># Optional: Set a timezone to use in the UI (default: use browser local time)</span>
-<span class="w">    </span><span class="c1"># NOTE: shall be in unix tz format: https://en.wikipedia.org/wiki/List_of_tz_database_time_zones</span>
-<span class="w">    </span><span class="c1">#  this will also set the timezone for the entire system</span>
-<span class="w">    </span><span class="nt">timezone</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">America/Los_Angeles</span>
-<span class="w">    </span><span class="c1"># Optional: For internet-connected deployments, sync using `timedatectl set-npt` (default: shown below)</span>
-<span class="w">    </span><span class="c1"># Note: for offline deployments, time will stop whenever power is disconnected</span>
-<span class="w">    </span><span class="nt">npt_set</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-
-<span class="nt">addons</span><span class="p">:</span>
-<span class="w">    </span><span class="c1">#Optional: For additional apps / micro-services available via tmsetup</span>
-<span class="w">    </span><span class="c1"># See https://platerecognizer.com capabilities</span>
-<span class="w">    </span><span class="nt">plate_recognizer</span><span class="p">:</span>
-<span class="w">        </span><span class="nt">token</span><span class="p">:</span><span class="w"> </span>
-<span class="w">        </span><span class="c1"># base url e.g. http://plate-recognizer:8080 and api calls added via app</span>
-<span class="w">        </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span>
+<h2 id="thingsboard">thingsboard<a class="headerlink" href="#thingsboard" title="Permanent link">&para;</a></h2>
+<p>Uploads events, readings, and device telemetry to a <a href="https://thingsboard.io/">ThingsBoard</a> server. The control app's <a href="../../use/sharing/">Sharing page</a> writes <code>enabled</code>, <code>host</code>, <code>protocol</code>, and <code>port</code>, so you rarely edit them here. See <a href="../../data-and-payloads/integrations/">MQTT and ThingsBoard</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Type</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>enabled</code></td>
+<td><code>true</code> or <code>false</code></td>
+<td><code>false</code></td>
+<td>Turn the upload on.</td>
+</tr>
+<tr>
+<td><code>host</code></td>
+<td>text</td>
+<td><code>tb.roadwaybiome.com</code> (Traffic Monitor's server, set by the installer)</td>
+<td>The server's hostname. If it starts with <code>http://</code> or <code>https://</code>, that is used and <code>protocol</code> is ignored. Required when enabled.</td>
+</tr>
+<tr>
+<td><code>protocol</code></td>
+<td><code>http</code> or <code>https</code></td>
+<td><code>https</code></td>
+<td>How to reach the server.</td>
+</tr>
+<tr>
+<td><code>port</code></td>
+<td>number</td>
+<td>none</td>
+<td>Set it only if the server isn't on the standard port for the protocol.</td>
+</tr>
+</tbody>
+</table>
+<p>The device's access token isn't in this file. Set it on the Sharing page's <a href="../../use/sharing/#set-the-access-token">Access token</a> section; it's kept with the device's other secrets.</p>
+<h2 id="sharing">sharing<a class="headerlink" href="#sharing" title="Permanent link">&para;</a></h2>
+<p>What the device shares, and for which server. The control app's <a href="../../use/sharing/">Sharing page</a> writes this section when an administrator saves it, and Node-RED reads it. A choice made here by hand has no effect, so you never need to edit it.</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Type</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>target</code></td>
+<td><code>maintainer</code> or <code>own</code></td>
+<td>Whether the choices were made for Traffic Monitor's server or for an operator's own.</td>
+</tr>
+<tr>
+<td><code>host</code></td>
+<td>text</td>
+<td>The server the choices were made for. They count only while <code>thingsboard.host</code> is the same server.</td>
+</tr>
+<tr>
+<td><code>location</code></td>
+<td><code>none</code>, <code>approximate</code>, or <code>exact</code></td>
+<td>The location the server receives: none, an area that holds the device, or the exact location, which goes over <code>https</code> only. It is <code>approximate</code> when no choice is in force.</td>
+</tr>
+<tr>
+<td><code>rounded_rows</code></td>
+<td><code>true</code> or <code>false</code></td>
+<td>Whether the deployment rows go with their rounded location, as the database stores it. It is <code>false</code> for no location and for the widest area size, which sends the area alone. With <code>location</code> <code>none</code>, the rows go without a location whatever this says.</td>
+</tr>
+<tr>
+<td><code>approximate_location</code></td>
+<td><code>survey_id</code>, <code>lat</code>, <code>lon</code>, and <code>radius_m</code></td>
+<td>The area that holds the place in use, which goes to the server when <code>location</code> is <code>approximate</code>. The control app works it out from the <code>deployment:</code> block below and writes it in the same save as a deploy or a correction. It is empty while the upload is off, when <code>location</code> isn't <code>approximate</code>, and while the place has no location.</td>
+</tr>
+<tr>
+<td><code>public_map</code></td>
+<td><code>true</code> or <code>false</code></td>
+<td>Whether the device is shown on the public map.</td>
+</tr>
+<tr>
+<td><code>public_places</code></td>
+<td>a mapping, empty while the map is <strong>Not live yet</strong></td>
+<td>The places an administrator chose to show on the public map, each an area or a block, by place id. The control app writes it, and a hand edit is written back.</td>
+</tr>
+<tr>
+<td><code>notice_version</code></td>
+<td>text</td>
+<td>The version of the sharing notice the choice was made under. <code>own-server</code> for an operator's own server, where the notice doesn't apply, and <code>pre-consent</code> for an upload that was on before any choice was recorded.</td>
+</tr>
+</tbody>
+</table>
+<p>The block has these eight keys and no others: <code>exact_location</code>, which an earlier development build wrote, is no longer a key, and the control app removes it. A value that isn't one of a key's own reads as that key's coarser one: <code>location</code> as <code>none</code>, <code>rounded_rows</code> as <code>false</code>, no area, no map, and no place.</p>
+<p>A missing <code>sharing</code> section means the device shares the rounded location only, as the database stores it, and no map. When the upload is on, the control app writes the section back, and withdraws a choice finer than that and the map, even if they were chosen before the section went missing. A section with a missing key reads each missing key as its coarser value. The installer's <code>-f</code> leaves the section out; see <a href="../../use/sharing/#what-the-installers-f-does-to-sharing">What the installer's <code>-f</code> does to sharing</a>.</p>
+<h2 id="deployment">deployment<a class="headerlink" href="#deployment" title="Permanent link">&para;</a></h2>
+<p>Where the device is. Every event and reading is stored with a deployment id that points at these values. The control app's <a href="../../use/location/">Location page</a> writes them when you claim the device, deploy it to a place, or correct a value, so you rarely edit them here. All of them are optional.</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Type</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>survey_id</code></td>
+<td><code>&lt;8 lower-case hex digits&gt;-si</code>, such as <code>3f9a1c2e-si</code></td>
+<td>empty</td>
+<td>The place in use, with no coordinates in it. The Location page writes it. Each device makes its own ids, and two devices never need to share one. Upper case is folded to lower case; an id in any other form is ignored and logged as an error.</td>
+</tr>
+<tr>
+<td><code>lat</code></td>
+<td>decimal degrees, such as <code>45.52252</code></td>
+<td>empty</td>
+<td>Latitude of the place in use, optional, with five decimal places at most. The database stores it rounded to 2 decimal places, about 1 km; this file and the control app keep the exact value.</td>
+</tr>
+<tr>
+<td><code>lon</code></td>
+<td>decimal degrees, such as <code>-122.69120</code></td>
+<td>empty</td>
+<td>Longitude, optional, with the same rules as <code>lat</code>. Set both or neither: a row with only one gets neither.</td>
+</tr>
+<tr>
+<td><code>timezone</code></td>
+<td>a time zone name, such as <code>America/New_York</code></td>
+<td>empty</td>
+<td>The place in use's time zone, recorded with its deployments, also when no location is stored. The control app writes it from the zone you set for the place, and puts it back when it differs, so a hand edit doesn't last. A value that isn't a name of this shape is ignored and logged as an error.</td>
+</tr>
+<tr>
+<td><code>heading_deg</code></td>
+<td>a whole number from 0 to 359</td>
+<td>empty</td>
+<td>The way the camera and radar face, in degrees clockwise from true north: 0 is north, 90 is east, 180 is south, and 270 is west. Optional; a value that isn't a whole number in that range is logged as an error.</td>
+</tr>
+</tbody>
+</table>
+<p>A change of <code>survey_id</code>, or of a sensor's <code>heading_deg</code>, <code>pitch_deg</code>, <code>height_m</code>, <code>view_distance_m</code>, or <code>mount</code>, or, for a radar, of <code>road_angle_deg</code>, closes that sensor's current deployment and starts a new one. A change of <code>lat</code>, <code>lon</code>, or <code>timezone</code> doesn't: a new time zone is written onto the current deployment and the place's earlier ones. While <code>survey_id</code> is empty, current deployments stay as they are, and a change of any of these waits until you set one. When you first set <code>survey_id</code>, a current deployment with no survey id, the same heading, the same mounting, and, for a radar, the same <code>road_angle_deg</code> takes it over and keeps its deployment id. The street's facts, which a radar's <code>deployment:</code> block can also hold, don't have to match: the deployment takes the ones in <code>config.yml</code>.</p>
+<p>A <code>deployment:</code> block under a camera or radar can hold <code>heading_deg</code>, for a device whose cameras face different ways, and the four mounting settings below. A <code>lat</code> or <code>lon</code> there isn't read, because the location belongs to the whole device. Node-RED removes it the next time it starts. Until then, the Status page's Location check warns about it; when that is all it warns about, its <strong>Restart Node-RED</strong> button removes it at once.</p>
+<h3 id="how-a-sensor-is-mounted">How a sensor is mounted<a class="headerlink" href="#how-a-sensor-is-mounted" title="Permanent link">&para;</a></h3>
+<p>Beside its heading, each sensor can record how it is mounted. The four settings go under the sensor's own <code>deployment:</code> block, because they differ from one sensor to the next. A radar that sits with a camera can hold the same values. All of them are optional and empty by default.</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Type</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pitch_deg</code></td>
+<td>a number from 0 to 90</td>
+<td>How far below level the centre of the sensor's view points, in degrees, rounded to one decimal. 0 is level, and 90 is straight down.</td>
+</tr>
+<tr>
+<td><code>height_m</code></td>
+<td>a number above 0, at most 100</td>
+<td>How high the sensor is above the road, in metres, rounded to two decimals.</td>
+</tr>
+<tr>
+<td><code>view_distance_m</code></td>
+<td>a number from 0 to 1,000</td>
+<td>How far along the ground the centre of the view is, in metres, rounded to two decimals.</td>
+</tr>
+<tr>
+<td><code>mount</code></td>
+<td><code>tripod</code>, <code>pole</code>, or <code>window</code></td>
+<td>The usual mount the sensor was set up from. The file and the database accept any 1 to 32 lower-case letters, digits, and underscores. The control app saves one of the three, or the key the file already holds for that sensor.</td>
+</tr>
+</tbody>
+</table>
+<p>A number is rounded first, and the limit applies to the rounded value. A value outside its limit, or one that isn't a number, is ignored, and the Status page lists a config error that names the setting's path but not its value. <code>mount</code> is case-sensitive: <code>Pole</code> is an error. Tilt and distance describe the same thing from two sides: with the height and one of them, the other follows. The control app's <a href="../../use/location/#record-how-the-unit-is-mounted">Mounting page</a> writes whichever you measured and works out the other; you can also write the values by hand.</p>
+<p>A hand edit of any of the five starts a new deployment, just as a change of heading does.</p>
+<p>A radar's <code>deployment:</code> block can also say which way it points at the road and what the road looks like. The Mounting page's <a href="../../use/location/#aim-the-radar">Aim the radar</a> section fills them in. These are optional and empty by default, and they take the same rounding rule and the same handling of a bad value as the five above.</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Type</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>road_angle_deg</code></td>
+<td>a number from 0 to 89</td>
+<td>The angle between the radar's beam and the road, in degrees, rounded to one decimal. 0 is straight along the road, and 89 is almost straight across it.</td>
+</tr>
+<tr>
+<td><code>lane_distance_m</code></td>
+<td>a number from 0 to 100</td>
+<td>How far across the road from the radar the near edge of the first lane that carries traffic is, in metres, rounded to two decimals.</td>
+</tr>
+<tr>
+<td><code>lane_width_m</code></td>
+<td>a number above 0, at most 10</td>
+<td>The width of one lane, in metres, rounded to two decimals.</td>
+</tr>
+<tr>
+<td><code>lanes_inbound</code></td>
+<td>a whole number from 0 to 3</td>
+<td>How many lanes carry inbound traffic, which comes toward the unit.</td>
+</tr>
+<tr>
+<td><code>lanes_outbound</code></td>
+<td>a whole number from 0 to 3</td>
+<td>How many lanes carry outbound traffic, which goes away from the unit.</td>
+</tr>
+<tr>
+<td><code>turn_lane</code></td>
+<td><code>true</code></td>
+<td>There is a turning lane in the middle of the road. Leave it out, or set <code>false</code>, for none.</td>
+</tr>
+<tr>
+<td><code>inbound_side</code></td>
+<td><code>near</code> or <code>far</code></td>
+<td>The side of the radar's view the inbound traffic is on.</td>
+</tr>
+<tr>
+<td><code>intersection</code></td>
+<td><code>true</code></td>
+<td>The sensor's view takes in an intersection. This one also works on a camera, and for a camera with an enabled radar it changes how the radar's speeds are matched to events; see <a href="../../data-and-payloads/events-payload/#direction-and-speed">Direction and speed</a>. Leave it out, or set <code>false</code>, otherwise.</td>
+</tr>
+</tbody>
+</table>
+<p>On a camera only <code>intersection</code> is read, and the other seven are ignored. An air quality monitor takes none of them.</p>
+<p>A hand edit of <code>road_angle_deg</code> starts a new deployment, as a change of the mounting does. A change of any of the other seven corrects the deployment that is running, and starts no new one.</p>
+<h4 id="writing-them-from-the-control-app">Writing them from the control app<a class="headerlink" href="#writing-them-from-the-control-app" title="Permanent link">&para;</a></h4>
+<p>The Mounting page writes the eight for a radar, with its two <a href="#the-radars-cosine-angles">cosine angles</a>, and you can write them by hand as well. When you save a radar there, the page asks first whether the unit moved or turned, and corrects the open deployment in place when it was only measured better. A hand edit has no such question. The page only records the mounting of cameras and radars: an air quality monitor keeps its heading.</p>
+<p>If you write the tick by hand, note that Node-RED matches a radar's speeds to events by the camera's own tick, so set <code>intersection</code> in the camera's block. A tick written only on the radar's block changes that matching only once the control app saves the radar or its camera and copies the tick to the camera. The control app reads a radar as ticked when its own block or any enabled camera that names it has the tick. When it saves the radar, it writes the tick to the radar and to every enabled camera that names it.</p>
+<h4 id="after-a-reset-of-this-file">After a reset of this file<a class="headerlink" href="#after-a-reset-of-this-file" title="Permanent link">&para;</a></h4>
+<p>A reset of this file, such as <code>tmsetup.sh -f</code>, gets back what was saved through the control app for the place in use: the angle, the street's facts, the ticks, and the two cosine keys, exactly as saved. The control app puts them back within a few seconds of the reset, without being opened, and usually before Node-RED has sent the radar the reset file's angles: Node-RED waits two seconds after a change before it sets a radar up. If the control app isn't running, it puts them back when it starts. Only values written by hand and never saved are lost. For a radar whose angle was only written by hand, the reset starts a new deployment once the control app puts the place back, and writing the angle in again starts another. See also <a href="#edit-the-location-by-hand">Edit the location by hand</a>.</p>
+<h4 id="when-the-unit-moves">When the unit moves<a class="headerlink" href="#when-the-unit-moves" title="Permanent link">&para;</a></h4>
+<p>A move (<strong>Deploy here</strong> at another place) records none of these. It removes them, and the two cosine keys, from the file, so the radar is sent <code>0</code> and <code>0</code> until the new place's values are saved.</p>
+<h3 id="if-your-file-still-says-bearing">If your file still says <code>bearing</code><a class="headerlink" href="#if-your-file-still-says-bearing" title="Permanent link">&para;</a></h3>
+<p>Before this release, the file held <code>bearing</code>, one of eight compass points (<code>n</code>, <code>ne</code>, <code>e</code>, <code>se</code>, <code>s</code>, <code>sw</code>, <code>w</code>, <code>nw</code>), in place of <code>heading_deg</code>. Node-RED converts it for you each time it starts, before it records anything: each <code>bearing</code> becomes <code>heading_deg</code>, written as the centre of its point.</p>
+<table>
+<thead>
+<tr>
+<th>Old <code>bearing</code></th>
+<th><code>heading_deg</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>n</code></td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>ne</code></td>
+<td>45</td>
+</tr>
+<tr>
+<td><code>e</code></td>
+<td>90</td>
+</tr>
+<tr>
+<td><code>se</code></td>
+<td>135</td>
+</tr>
+<tr>
+<td><code>s</code></td>
+<td>180</td>
+</tr>
+<tr>
+<td><code>sw</code></td>
+<td>225</td>
+</tr>
+<tr>
+<td><code>w</code></td>
+<td>270</td>
+</tr>
+<tr>
+<td><code>nw</code></td>
+<td>315</td>
+</tr>
+</tbody>
+</table>
+<p>A <code>bearing</code> that is empty becomes an empty <code>heading_deg</code>. One that isn't one of the eight, such as <code>north</code>, is left in the file as it is, with a warning in the <code>node-red-tm.service</code> log that names the key but not its value. Write <code>heading_deg</code> in its place.</p>
+<p>A <code>bearing</code> written into the file while Node-RED runs stays there until Node-RED next starts. Meanwhile Node-RED reads one of the eight points as its centre, so the device keeps recording, and any other value as no heading. The Status page's Location check warns about a <code>bearing</code> that holds a value, in the top-level <code>deployment</code> block and in the block of each sensor that is enabled. For one of the eight points it says to restart Node-RED, which converts it, and that if the warning is still there after the restart, the conversion failed and the <code>node-red-tm.service</code> log says why. For any other value, which Node-RED leaves, it says to write <code>heading_deg</code> and delete the <code>bearing</code>. An empty <code>bearing</code> isn't reported. Nothing writes <code>bearing</code> any more.</p>
+<h3 id="edit-the-location-by-hand">Edit the location by hand<a class="headerlink" href="#edit-the-location-by-hand" title="Permanent link">&para;</a></h3>
+<p>Use the <a href="../../use/location/">Location page</a> to move the device or fix a value. If you edit this section by hand instead, Node-RED applies the change as soon as you save the file, and the control app records it within a few seconds, whether or not anyone has it open. On a device nobody has claimed yet, it records it at the claim. Every save counts, so finish an edit before you save it. What each edit does:</p>
+<ul>
+<li><strong><code>survey_id</code> set to a place the page lists</strong> is a move there. The file takes that place's location, replacing any <code>lat</code> or <code>lon</code> you changed in the same edit. Node-RED starts the new deployments as soon as you save, at the location the file held then, and the control app gives them the place's location when it records the move. If the place has no location, those deployments keep the one the file held. The sensors keep the mounting the file holds. The values last saved for that place aren't written; the control app offers them until someone saves them, as after <strong>Deploy here</strong>.</li>
+<li><strong><code>survey_id</code> set to an id the page doesn't list</strong> becomes a new place, in use, at this file's <code>lat</code> and <code>lon</code>.</li>
+<li><strong>Only <code>lat</code> or <code>lon</code> changed</strong> is a correction of the place in use, as <strong>Correct location</strong> would be: the place's stored rows take the new location.</li>
+<li><strong><code>survey_id</code> emptied</strong>, as <code>tmsetup.sh -f</code> leaves it, is put back: the control app writes the place in use's id into the file again, and gives each sensor with an empty heading the way it faces at that place, together with how it was last recorded as mounted there. Only a mounting saved for this use goes back: values offered after a move that nobody has saved yet stay out. A sensor whose heading in the reset file is blank, or equal to the one stored for the place, gets its mounting back. The exception is a sensor whose reset file already gives it a value for <code>pitch_deg</code>, <code>height_m</code>, <code>view_distance_m</code>, <code>mount</code>, or any of the eight above, or a radar whose two cosine keys aren't both 0; it gets nothing back. A sensor that gets everything back starts no new deployment. Neither does a radar that had an angle into the road, when the angle was saved through the control app. A radar whose angle was only written by hand loses it (see <a href="#how-a-sensor-is-mounted">How a sensor is mounted</a>). A radar gets its two cosine keys back with its mounting, as saved. A different heading someone wrote stays, and so does a mounting setting; that sensor gets nothing back and starts a new deployment. If the place has a location, <code>lat</code> and <code>lon</code> get it back, whatever the file holds, because after a reset they come from the installer, not from you; correct a place's location on the Location page. If the place has none, a location in the file is a correction, as above. A typo stays as you typed it.</li>
+<li><strong><code>timezone</code> changed or emptied</strong> is put back to the zone the control app holds for the place in use, and the place's stored deployments get that zone too. Set a place's time zone in the control app instead. A file with no <code>timezone</code> key, at a place with no time zone, is left as it is.</li>
+<li><strong><code>lat</code> and <code>lon</code> both emptied</strong>, when the place in use has a location, are put back too, because a place's location can be corrected but not removed. To keep the location out of the database, enter none for the place when you add it. To keep it out of a copy of the data, choose <strong>No location</strong> when you <a href="../../use/sharing/#choose-the-location-in-the-copy">download a copy</a>.</li>
+<li><strong>A <code>lat</code> or <code>lon</code> that isn't a number in range</strong>, such as one with a typo, stays in the file as you typed it. New deployments store no location until you fix it, and the Status page's Location check names the key.</li>
+</ul>
+<p>On a device upgraded from a release that recorded coordinates, the update leaves <code>survey_id</code> empty, and the control app fills it in the first time it's opened after Node-RED has started; see <a href="../../build-your-own-device-diy/update-with-the-installer/#places-after-an-update">Places after an update</a>.</p>
+<h2 id="sensorscameras">sensors.cameras<a class="headerlink" href="#sensorscameras" title="Permanent link">&para;</a></h2>
+<p>One entry per camera. The control app's <a href="../../use/cameras/">Cameras page</a> edits them. The entry's name is the camera's name in the database and in everything the device shares. <code>frigate_camera</code> says which Frigate camera the entry is; without it, the entry's name is also the camera's name in Frigate. The default camera is <code>picam_h265</code>. Events from a Frigate camera that no entry points at, or from a disabled camera, aren't recorded. If two entries point at the same Frigate camera, the first one in the file is used and the other is logged as an error.</p>
+<p>To rename a camera in Frigate, rename it in Frigate's config and choose <strong>Save &amp; Restart</strong>. Frigate uses a new camera name only after it restarts, so <strong>Save</strong> alone changes nothing yet. Then open the control app's <a href="../../use/cameras/#after-renaming-a-camera-in-frigate">Cameras page</a> and point the camera's entry at the new name. The entry keeps its name, so the camera's data carries on under the same name. Until the entry points at the new name, that camera's events aren't recorded, and the Status page's <strong>Cameras in config.yml</strong> check shows an error.</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Type</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>frigate_camera</code></td>
+<td>a camera name from Frigate's config</td>
+<td>none</td>
+<td>Frigate's name for this camera, when it differs from the entry's name. It stays on the device.</td>
+</tr>
+<tr>
+<td><code>enabled</code></td>
+<td><code>true</code> or <code>false</code></td>
+<td><code>true</code> for <code>picam_h265</code></td>
+<td>Record this camera's events. Frigate keeps running either way.</td>
+</tr>
+<tr>
+<td><code>camera_radar</code></td>
+<td>a radar name from <code>sensors.radars</code></td>
+<td><code>TM_RADAR_SERIAL_PORT_00</code></td>
+<td>The radar that supplies speeds for this camera. One radar can serve several cameras. Leave it out on a device without a radar.</td>
+</tr>
+<tr>
+<td><code>plate_recognizer</code></td>
+<td><code>true</code> or <code>false</code></td>
+<td><code>false</code></td>
+<td>Send this camera's events to the <a href="../../add-ons/plate-recognizer/">Plate Recognizer</a> add-on.</td>
+</tr>
+<tr>
+<td><code>deployment</code></td>
+<td>block</td>
+<td>inherited</td>
+<td>Per-camera <code>heading_deg</code>, and how it is <a href="#how-a-sensor-is-mounted">mounted</a>.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="sensorsradars">sensors.radars<a class="headerlink" href="#sensorsradars" title="Permanent link">&para;</a></h2>
+<p>One entry per radar. A radar's name is the name of the variable that holds its serial port in <a href="../environment/">node-red-tm.env</a>, <code>TM_RADAR_SERIAL_PORT_00</code> through <code>TM_RADAR_SERIAL_PORT_03</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Type</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>enabled</code></td>
+<td><code>true</code> or <code>false</code></td>
+<td><code>true</code> for <code>TM_RADAR_SERIAL_PORT_00</code></td>
+<td>Read this radar. Set it to <code>false</code> on a device without a radar.</td>
+</tr>
+<tr>
+<td><code>cosine_inbound_deg</code></td>
+<td>a number from 0 to 89</td>
+<td>blank, which is <code>0</code></td>
+<td>The angle, in degrees, between the radar's beam and traffic coming toward the unit. The radar divides every inbound speed by the cosine of this angle, so it corrects the speed of a vehicle that crosses the beam at an angle. One decimal is kept. See <a href="#the-radars-cosine-angles">The radar's cosine angles</a>.</td>
+</tr>
+<tr>
+<td><code>cosine_outbound_deg</code></td>
+<td>a number from 0 to 89</td>
+<td>blank, which is <code>0</code></td>
+<td>The same for traffic going away from the unit.</td>
+</tr>
+<tr>
+<td><code>speed_unit</code></td>
+<td><code>mph</code>, <code>kmph</code>, <code>mps</code>, <code>fps</code>, or <code>cmps</code></td>
+<td>blank, which is <code>mph</code></td>
+<td>The unit of the radar's speeds: miles per hour, kilometers per hour, meters per second, feet per second, or centimeters per second. See <a href="#the-radars-own-settings">The radar's own settings</a>.</td>
+</tr>
+<tr>
+<td><code>speed_min</code></td>
+<td>a number from 0 to 10000</td>
+<td>blank, which is the same speed as 5 mph: <code>5</code>, <code>8</code>, <code>2.2</code>, <code>7.3</code>, or <code>224</code> for the five units</td>
+<td>The slowest speed the radar reports, in the radar's unit. One decimal is kept. <code>0</code> turns the limit off.</td>
+</tr>
+<tr>
+<td><code>magnitude_min</code></td>
+<td>a whole number from 0 to 65535</td>
+<td>blank, which is <code>20</code></td>
+<td>The weakest signal the radar reports. <code>0</code> turns the limit off.</td>
+</tr>
+<tr>
+<td><code>opt_api_commands_array</code></td>
+<td>a list of text</td>
+<td><code>[]</code></td>
+<td>Extra <a href="https://omnipresense.com/wp-content/uploads/2026/09/AN-010-AF_API_Interface.pdf">OPS243 API</a> commands, one to an entry. See <a href="#extra-commands">Extra commands</a>.</td>
+</tr>
+<tr>
+<td><code>deployment</code></td>
+<td>block</td>
+<td>inherited</td>
+<td>Per-radar <code>heading_deg</code>, and how it is <a href="#how-a-sensor-is-mounted">mounted</a>.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="the-radars-own-settings">The radar's own settings<a class="headerlink" href="#the-radars-own-settings" title="Permanent link">&para;</a></h3>
+<p>The three keys set what the radar reports. A key that is blank or missing uses its default, and a radar with none of them set is sent miles per hour, a slowest speed of 5, and a signal threshold of 20.</p>
+<ul>
+<li><code>speed_unit</code> sets the unit of every speed the radar reports, so it sets the unit in the <a href="../../data-and-payloads/radar-payload/">radar tables</a> and in an <a href="../../data-and-payloads/events-payload/">event's</a> <code>speed_calc</code>. The five words are the ones the radar itself answers with.</li>
+<li><code>speed_min</code> is a speed in the radar's unit, whatever the unit is. The radar ignores anything slower. The radar keeps the number when the unit changes: with a slowest speed of 5, a change from <code>mph</code> to <code>kmph</code> makes it 5 km/h, not 8. A blank <code>speed_min</code> follows the unit, which is why the default is 8 for <code>kmph</code>.</li>
+<li><code>magnitude_min</code> is a signal strength with no unit. The radar ignores a reading with a weaker signal, which keeps small or distant objects out of the tables. A lower number lets more through.</li>
+<li>A value that doesn't count is read as blank. The <a href="../../use/device-health/">Status</a> page's <strong>Node-RED configuration</strong> check reports the key's path, and never its value.</li>
+<li>The settings are sent each time the radar is set up, after the Traffic Monitor's own commands. A radar that is switched off is sent nothing.</li>
+</ul>
+<p>The <a href="https://omnipresense.com/wp-content/uploads/2026/09/AN-010-AF_API_Interface.pdf">maker's API note</a> lists every command the radar takes.</p>
+<h3 id="the-radars-cosine-angles">The radar's cosine angles<a class="headerlink" href="#the-radars-cosine-angles" title="Permanent link">&para;</a></h3>
+<p>A radar measures the speed along its beam. A vehicle that crosses the beam at an angle is moving faster than the radar reports, by the cosine of that angle, and the radar corrects for it when you tell it the angle. The two keys give the angle for each direction because a radar can face the road at a different angle for traffic coming and going. A blank key is <code>0</code>, which leaves the speed as measured.</p>
+<ul>
+<li>A key that is a number below 0 or above 89, a number in quotes, or anything else that isn't a number is treated as <code>0</code>. The <a href="../../use/device-health/">Status</a> page's <strong>Node-RED configuration</strong> check reports the key's path, and never its value.</li>
+<li>The Traffic Monitor sends the angles after the extra commands, so that no extra command can change them. A blank key is sent as <code>0</code>, which replaces an angle set in the radar some other way.</li>
+<li>The speeds in the <a href="../../data-and-payloads/radar-payload/">radar tables</a> are as the radar reported them, with the correction in force already applied. The <a href="../../data-and-payloads/setup-history/#setup_radar">setup history</a> records which angles the radar reported, and when.</li>
+<li>The control app sets these keys when it saves a radar's mounting: it writes the pair worked out from the angle into the road, the street, the height, and the tilt, or the pair a person typed, and <code>0</code> and <code>0</code> when the radar has no angle into the road (a file with no keys stays without them, which reads the same). A pair you set by hand is kept, and shown as typed, until a save changes it. A move to another place removes both keys, so the radar is sent <code>0</code> and <code>0</code> until the new place is measured. On the Mounting page you enter the angle into the road, or type the two angles; see <a href="../../use/location/#aim-the-radar">Aim the radar</a>. You can also set the keys by editing this file.</li>
+<li>Each time you save this file the radar is set up again, one setup at a time. A save waits until two seconds pass with no newer save, so several quick edits set the radar up once. A save made while a setup is running waits for it to finish, and only the latest of those is used. If a radar never reports that its setup is done, the next one goes ahead after 30 seconds for each enabled radar, counted from the start of the setup.</li>
+</ul>
+<h3 id="extra-commands">Extra commands<a class="headerlink" href="#extra-commands" title="Permanent link">&para;</a></h3>
+<p><code>opt_api_commands_array</code> holds commands for the radar that no key above covers, such as the ones in the maker's API note. Write one command to an entry. This one sets the fastest speed the radar reports, in the radar's unit, to 60:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">radars</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">TM_RADAR_SERIAL_PORT_00</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">        </span><span class="nt">opt_api_commands_array</span><span class="p">:</span>
+<span class="w">            </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"R&lt;60"</span>
 </code></pre></div>
-<h2 id="environment-file">Environment File<a class="headerlink" href="#environment-file" title="Permanent link">&para;</a></h2>
-<p>The environment file defines variables are accessible by the node-red-tm podman container.</p>
-<div class="highlight"><pre><span></span><code><span class="c1">########</span>
-<span class="c1"># This file contains node-red environment variables loaded by node-red.service</span>
-<span class="c1">#   Read more at https://nodered.org/docs/user-guide/environment-variables</span>
-<span class="c1">#     and https://fedoraproject.org/wiki/Packaging:Systemd</span>
-<span class="c1"># Uses:</span>
-<span class="c1">#   - variables can be used in settings.js by calling `process.env.ENV_VAR`</span>
-<span class="c1">#   - node property can be set by calling `${ENV_VAR}</span>
-<span class="c1">#</span>
-<span class="c1">########</span>
-
-<span class="c1"># traffic monitor open source software release version</span>
-<span class="nv">TM_VERSION</span><span class="o">=</span><span class="s1">'0.5.0'</span>
-
-<span class="c1"># used in settings.js for credentialSecret </span>
-<span class="nv">NODE_RED_CREDENTIAL_SECRET</span><span class="o">=</span><span class="s1">'myNodeRED1234'</span>
-
-<span class="c1"># database locations, relative to user directory defined in settings.js</span>
-<span class="c1">#  will be relative path to store SQLite databases</span>
-<span class="nv">TM_DATABASE_PATH_TMDB</span><span class="o">=</span><span class="s1">'/db/tmdb.sqlite'</span>
-
-<span class="c1"># mqtt broker for incoming Frigate events </span>
-<span class="c1">#  Settings below set up the aedes broker node</span>
-<span class="nv">TM_MQTT_BROKER_HOST</span><span class="o">=</span><span class="s1">'localhost'</span>
-<span class="nv">TM_MQTT_BROKER_PORT</span><span class="o">=</span><span class="s1">'1883'</span>
-<span class="c1"># mqtt user, leave blank for no authentication</span>
-<span class="nv">TM_MQTT_BROKER_USERNAME</span><span class="o">=</span><span class="s1">''</span>
-<span class="c1"># mqtt password, leave blank for no authentication</span>
-<span class="nv">TM_MQTT_BROKER_PASSWORD</span><span class="o">=</span><span class="s1">''</span>
-
-<span class="c1"># defines system USB serial port for radar</span>
-<span class="c1"># run `ls -lat /sys/class/tty/ttyACM*` to list devices</span>
-<span class="nv">TM_RADAR_SERIAL_PORT_00</span><span class="o">=</span><span class="s1">'/dev/ttyACM0'</span>
-<span class="nv">TM_RADAR_SERIAL_PORT_01</span><span class="o">=</span><span class="s1">'/dev/ttyACM1'</span>
-<span class="nv">TM_RADAR_SERIAL_PORT_02</span><span class="o">=</span><span class="s1">'/dev/ttyACM2'</span>
-<span class="nv">TM_RADAR_SERIAL_PORT_03</span><span class="o">=</span><span class="s1">'/dev/ttyACM3'</span>
-</code></pre></div>
+<p>The commands are sent in order, after the Traffic Monitor's own commands and the radar's own settings, and before the two cosine angles.</p>
+<ul>
+<li>A command is sent as you wrote it. A command of one or two characters is sent as it is; a longer one gets a line ending, because a command that sets a number isn't complete without one. An entry in double quotes can end with its own line ending (<code>"R&lt;60\n"</code>), and that one is sent instead.</li>
+<li>A command that sets something a key covers is never sent from the list: a <code>^/</code> command (the cosine angles), an <code>R&gt;</code> command (<code>speed_min</code>), an <code>M&gt;</code> command (<code>magnitude_min</code>), and a unit command (<code>US</code>, <code>UK</code>, <code>UM</code>, <code>UF</code>, <code>UC</code>; <code>speed_unit</code>). Set the key instead. The Status page's <strong>Node-RED configuration</strong> check names the list's key for each kind, once.</li>
+<li>An entry is never sent if it is empty or only spaces, is longer than 80 characters, or has a character that isn't printable ASCII (a space, a letter, a digit, or a symbol, up to <code>~</code>). Spaces inside a command are fine. An entry after the twentieth is not sent either.</li>
+<li>An older file may hold the list as a string, <code>'["R&lt;60"]'</code>. It is read the same way.</li>
+<li>Taking a command out of the list doesn't undo it. The setup saves the radar's settings in the radar, and it doesn't reset them first. To undo a command, send the command that reverses it: for example, <code>R&lt;0</code> turns off a fastest-speed limit set with <code>R&lt;60</code>.</li>
+</ul>
+<p>When Node-RED starts, it moves a hand-set <code>^/+n</code> or <code>^/-n</code> into <code>cosine_inbound_deg</code> or <code>cosine_outbound_deg</code>, and an <code>R&gt;</code>, <code>M&gt;</code>, or unit command into <code>speed_min</code>, <code>magnitude_min</code>, or <code>speed_unit</code>. A key that is blank takes the number or unit from the last such entry; a key that is set keeps its own value, and the entry is removed either way. A <code>US</code> entry beside a blank <code>speed_unit</code> is only removed, because blank already means <code>mph</code>. An entry that doesn't read is left in the list, and the start-up log names its key. The step saves the file, with a backup beside it, only when something changed.</p>
+<h2 id="sensorsairquality_monitors">sensors.airquality_monitors<a class="headerlink" href="#sensorsairquality_monitors" title="Permanent link">&para;</a></h2>
+<p>One entry per <a href="../../add-ons/air-quality/">air quality sensor</a>, named as the middle part of the topic the sensor publishes to: <code>aq/&lt;name&gt;/readings</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Type</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>enabled</code></td>
+<td><code>true</code> or <code>false</code></td>
+<td><code>false</code></td>
+<td>Record this sensor's readings. Readings from a sensor that isn't enabled are dropped.</td>
+</tr>
+<tr>
+<td><code>mqtt_topic_incoming</code></td>
+<td>text</td>
+<td><code>readings</code></td>
+<td>Present in the template but not used. The device subscribes to every topic under <code>aq/</code>.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="addonsplate_recognizer">addons.plate_recognizer<a class="headerlink" href="#addonsplate_recognizer" title="Permanent link">&para;</a></h2>
+<p>Only needed with the <a href="../../add-ons/plate-recognizer/">Plate Recognizer</a> add-on. The section isn't in the template; add it.</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Type</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>url</code></td>
+<td>URL</td>
+<td>none</td>
+<td>The add-on's address inside the device, <code>http://plate-recognizer:8080</code>.</td>
+</tr>
+<tr>
+<td><code>regions</code></td>
+<td>list of text</td>
+<td><code>us</code>, <code>us-or</code>, <code>us-wa</code></td>
+<td>The region codes Plate Recognizer may match plates to, for example <code>[gb]</code>. A value that isn't a list of text, or an empty list, means the default.</td>
+</tr>
+</tbody>
+</table>
+<p>The API token and license key aren't in this file. Set them on the control app's <a href="../../use/device-health/#tokens-and-keys">Device page</a>; plates aren't read until they're set.</p>
   
 
 
