@@ -26,7 +26,7 @@
     "@types/node": "22.20.5",
     "@vitejs/plugin-vue": "6.0.10",
     "@vue/test-utils": "2.5.1",
-    "jsdom": "30.1.2",
+    "jsdom": "31.0.1",
     "openapi-typescript": "7.13.0",
     "sass": "1.105.1",
     "typescript": "5.9.3",
