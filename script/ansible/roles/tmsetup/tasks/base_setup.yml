@@ -69,11 +69,56 @@
 
 - name: TMSetup - Base Setup - Add backports repository
   become: true
-  ansible.builtin.apt_repository:
-    repo: "deb http://deb.debian.org/debian {{ ansible_facts['distribution_release'] }}-backports main"
-    filename: backports
-    state: present
-    update_cache: '{{ not (tmsetup_update_mode | bool) }}'
+  ansible.builtin.deb822_repository:
+    name: backports
+    types: deb
+    uris: http://deb.debian.org/debian
+    suites: "{{ ansible_facts['distribution_release'] }}-backports"
+    components: main
+    signed_by: /usr/share/keyrings/debian-archive-keyring.gpg
+  register: tmsetup_backports_register
+
+# apt reads no source at all while two of them list one suite with different Signed-By values, as when someone has added
+# backports to debian.sources. Runs as root: for a file it may not read, apt only warns.
+- name: TMSetup - Base Setup - Check that apt can read its sources
+  block:
+    - name: TMSetup - Base Setup - Read apt's sources with the backports repository
+      become: true
+      ansible.builtin.command:
+        argv:
+          - apt-cache
+          - policy
+      changed_when: false
+  rescue:
+    - name: TMSetup - Base Setup - Take back the backports source file
+      become: true
+      when: tmsetup_backports_register.changed
+      ansible.builtin.file:
+        path: /etc/apt/sources.list.d/backports.sources
+        state: absent
+
+    - name: TMSetup - Base Setup - Stop when apt can't read its sources
+      ansible.builtin.fail:
+        msg: >-
+          Another package source on this device already lists {{ ansible_facts['distribution_release'] }}-backports,
+          with a different Signed-By, and apt can't read its sources while both are there. Look in
+          /etc/apt/sources.list and the files in /etc/apt/sources.list.d/, remove
+          {{ ansible_facts['distribution_release'] }}-backports from the one that has it, and run the installer again.
+
+# Installers before #533 wrote this file; with both, apt warns that the source is configured twice
+- name: TMSetup - Base Setup - Remove the old backports source file
+  become: true
+  ansible.builtin.file:
+    path: /etc/apt/sources.list.d/backports.list
+    state: absent
+
+- name: TMSetup - Base Setup - Refresh the package index for backports
+  become: true
+  when:
+    - not (tmsetup_update_mode | bool)
+    - tmsetup_backports_register.changed
+  ansible.builtin.apt:
+    update_cache: true
 
 - name: TMSetup - Base Setup - Install required packages from backports
   become: true
