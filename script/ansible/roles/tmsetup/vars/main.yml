@@ -112,6 +112,7 @@ tmsetup_packages:
   - cron
   - rpicam-apps
   - sysstat
+  - python3-debian
   - python3-venv
   - polkitd
 

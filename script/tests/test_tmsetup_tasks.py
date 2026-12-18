@@ -1,8 +1,10 @@
 """Checks on the tmsetup role's task and handler files that guard against upgrade mistakes."""
 
 import base64
+import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 import jinja2
@@ -1662,24 +1664,70 @@ def test_update_mode_skips_what_an_update_must_not_touch(file, name):
     assert holds(task, False)
 
 
+BACKPORTS_ADD = "TMSetup - Base Setup - Add backports repository"
+BACKPORTS_REMOVE_OLD = "TMSetup - Base Setup - Remove the old backports source file"
+BACKPORTS_REFRESH = "TMSetup - Base Setup - Refresh the package index for backports"
+
+
 def test_update_mode_never_refreshes_a_package_index():
     seen = []
     for file in ("base_setup", "podman_setup"):
         for task in load_role_yaml(f"tasks/{file}.yml"):
-            for module in ("ansible.builtin.apt", "ansible.builtin.apt_repository"):
-                if module in task:
-                    seen.append(task["name"])
-                    update = task[module].get("update_cache", module.endswith("apt_repository"))
-                    assert not evaluate(update, tmsetup_update_mode=True), task["name"]
-    assert "TMSetup - Base Setup - Add backports repository" in seen and len(seen) >= 6
+            if "ansible.builtin.apt" in task:
+                seen.append(task["name"])
+                update = evaluate(task["ansible.builtin.apt"].get("update_cache", False), tmsetup_update_mode=True)
+                assert not update or not holds(task, True, tmsetup_backports_register={"changed": True}), task["name"]
+    assert BACKPORTS_REFRESH in seen and len(seen) >= 6
 
 
-@pytest.mark.parametrize("name", ["TMSetup - Base Setup - Install aptitude for better package management",
-                                  "TMSetup - Base Setup - Add backports repository"])
-def test_a_normal_run_still_refreshes_the_index_where_it_did(name):
-    task = role_tasks("base_setup")[name]
-    module = "ansible.builtin.apt" if "ansible.builtin.apt" in task else "ansible.builtin.apt_repository"
-    assert evaluate(task[module]["update_cache"], tmsetup_update_mode=False) is True
+def test_a_normal_run_still_refreshes_the_index_where_it_did():
+    tasks = role_tasks("base_setup")
+    aptitude = tasks["TMSetup - Base Setup - Install aptitude for better package management"]["ansible.builtin.apt"]
+    assert evaluate(aptitude["update_cache"], tmsetup_update_mode=False) is True
+    refresh = tasks[BACKPORTS_REFRESH]
+    assert refresh["ansible.builtin.apt"] == {"update_cache": True}
+    # the task above refreshes the index on every run, so this one is only for a source file that just changed
+    assert holds(refresh, False, tmsetup_backports_register={"changed": True})
+    assert not holds(refresh, False, tmsetup_backports_register={"changed": False})
+
+
+def test_backports_is_one_source_file():
+    """The .list file of installers before #533 goes: apt warns about a source that two files configure. It goes after
+    the new file is there, so a run cut off in between leaves the device with backports."""
+    tasks = role_tasks("base_setup")
+    add = tasks[BACKPORTS_ADD]
+    assert add["become"] is True and add["register"] == "tmsetup_backports_register"
+    source = add["ansible.builtin.deb822_repository"]
+    assert source["name"] == "backports"  # the module writes /etc/apt/sources.list.d/<name>.sources
+    assert source["uris"] == "http://deb.debian.org/debian" and source["components"] == "main"
+    assert source["signed_by"] == "/usr/share/keyrings/debian-archive-keyring.gpg"
+    assert fill(source["suites"], ansible_facts={"distribution_release": "trixie"}) == "trixie-backports"
+    remove = tasks[BACKPORTS_REMOVE_OLD]
+    assert remove["become"] is True and "when" not in remove
+    assert remove["ansible.builtin.file"] == {"path": "/etc/apt/sources.list.d/backports.list", "state": "absent"}
+    names = list(tasks)
+    order = [BACKPORTS_ADD, BACKPORTS_REMOVE_OLD, BACKPORTS_REFRESH,
+             "TMSetup - Base Setup - Install required packages from backports"]
+    assert names[names.index(BACKPORTS_ADD):][:4] == order
+
+
+def test_the_repository_modules_python_library_is_installed_first():
+    """deb822_repository fails without python3-debian. In tmsetup_packages, an update downloads it before its switch."""
+    names = list(role_tasks("base_setup"))
+    assert "python3-debian" in load_role_yaml("vars/main.yml")["tmsetup_packages"]
+    assert names.index("TMSetup - Base Setup - Install required packages") < names.index(BACKPORTS_ADD)
+
+
+@pytest.mark.parametrize("playbook", ["setup.yml", "update_prepare.yml"])
+def test_the_playbooks_load_without_a_deprecation_warning(playbook):
+    """Ansible names a deprecated module when it loads the tasks, at the top of every run. A later Ansible removes the
+    module, so replace it rather than hide the warning."""
+    result = subprocess.run(
+        [sys.executable, "-m", "ansible", "playbook", "-i", "localhost", playbook, "--syntax-check"],
+        cwd=REPO / "script" / "ansible", stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120,
+        env={**os.environ, "ANSIBLE_DEPRECATION_WARNINGS": "true"})
+    assert result.returncode == 0, result.stderr
+    assert "DEPRECATION" not in result.stdout + result.stderr
 
 
 def fill(text, **variables):

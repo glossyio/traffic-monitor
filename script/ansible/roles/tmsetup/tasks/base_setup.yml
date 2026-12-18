@@ -69,11 +69,29 @@
 
 - name: TMSetup - Base Setup - Add backports repository
   become: true
-  ansible.builtin.apt_repository:
-    repo: "deb http://deb.debian.org/debian {{ ansible_facts['distribution_release'] }}-backports main"
-    filename: backports
-    state: present
-    update_cache: '{{ not (tmsetup_update_mode | bool) }}'
+  ansible.builtin.deb822_repository:
+    name: backports
+    types: deb
+    uris: http://deb.debian.org/debian
+    suites: "{{ ansible_facts['distribution_release'] }}-backports"
+    components: main
+    signed_by: /usr/share/keyrings/debian-archive-keyring.gpg
+  register: tmsetup_backports_register
+
+# Installers before #533 wrote this file; with both, apt warns that the source is configured twice
+- name: TMSetup - Base Setup - Remove the old backports source file
+  become: true
+  ansible.builtin.file:
+    path: /etc/apt/sources.list.d/backports.list
+    state: absent
+
+- name: TMSetup - Base Setup - Refresh the package index for backports
+  become: true
+  when:
+    - not (tmsetup_update_mode | bool)
+    - tmsetup_backports_register.changed
+  ansible.builtin.apt:
+    update_cache: true
 
 - name: TMSetup - Base Setup - Install required packages from backports
   become: true
