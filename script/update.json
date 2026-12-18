@@ -2,7 +2,7 @@
     "contracts": [
         1
     ],
-    "tm_version": "0.8.0",
+    "tm_version": "0.8.1-dev",
     "tmdb_schema": 17,
     "state_schema": 16
 }
