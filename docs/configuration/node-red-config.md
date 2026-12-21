@@ -164,7 +164,7 @@ One entry per radar. A radar's name is the name of the variable that holds its s
 
 | Setting | Type | Default | Meaning |
 |---|---|---|---|
-| `enabled` | `true` or `false` | `true` for `TM_RADAR_SERIAL_PORT_00` | Read this radar. Set it to `false` on a device without a radar. |
+| `enabled` | `true` or `false` | `true` for `TM_RADAR_SERIAL_PORT_00` | Read this radar. Set it to `false` on a device without a radar. Node-RED closes the port of a radar that is off and puts the radar in idle mode, and opens the port and sets the radar up when it is turned on, a few seconds after the file is saved. |
 | `cosine_inbound_deg` | a number from 0 to 89 | blank, which is `0` | The angle, in degrees, between the radar's beam and traffic coming toward the unit. The radar divides every inbound speed by the cosine of this angle, so it corrects the speed of a vehicle that crosses the beam at an angle. One decimal is kept. See [The radar's cosine angles](#the-radars-cosine-angles). |
 | `cosine_outbound_deg` | a number from 0 to 89 | blank, which is `0` | The same for traffic going away from the unit. |
 | `speed_unit` | `mph`, `kmph`, `mps`, `fps`, or `cmps` | blank, which is `mph` | The unit of the radar's speeds: miles per hour, kilometers per hour, meters per second, feet per second, or centimeters per second. See [The radar's own settings](#the-radars-own-settings). |
