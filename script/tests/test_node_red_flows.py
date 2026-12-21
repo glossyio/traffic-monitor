@@ -5919,7 +5919,7 @@ def running(msg, free_after=30_000):
 
 def as_loaded(msg):
     """A message the guard sent, less what the guard and Node-RED set on it: the load it started."""
-    return {key: value for key, value in msg.items() if key not in ("radarSetupId", "_msgid")}
+    return {key: value for key, value in msg.items() if key not in ("radarSetupId", "radarSetupRadars", "_msgid")}
 
 
 @needs_node
@@ -6058,6 +6058,66 @@ def test_the_fallback_gives_30_s_for_each_enabled_radar(radars, free_after):
 
 
 @needs_node
+@pytest.mark.parametrize("config, names", [
+    ({"sensors": {"radars": {name: {"enabled": False} for name in RADAR_NAMES}}}, []),
+    ({"sensors": {"radars": {RADAR_NAMES[0]: {"enabled": False}, RADAR_NAMES[1]: {"enabled": True}}}},
+     [RADAR_NAMES[1]]),
+    ({"sensors": {"radars": {RADAR_NAMES[0]: {"enabled": True}, RADAR_NAMES[1]: None,
+                             RADAR_NAMES[2]: {"enabled": True}}}}, [RADAR_NAMES[0], RADAR_NAMES[2]]),
+    ({"sensors": {}}, []),
+    (None, []),
+], ids=["none on", "one on", "two on", "no radars", "no config"])
+def test_a_setup_names_the_radars_that_were_on_in_its_load(config, names):
+    # a load that comes while the setup runs changes nothing about it
+    sent, logged, _ = run_guard([(0, {**load(1), "payload": config}), (3000, load(2))], until=10_000)
+    assert [(at, msg["load"], msg.get("radarSetupRadars")) for at, msg in sent] == [(2000, 1, names)]
+    assert logged == []
+
+
+# Runs one of the two nodes that send a setup's commands: Node-RED runs a function node's code as an async function,
+# and these wait between commands. The waits pass at once here; global.get answers config.sensors.radars.
+SENDER_HARNESS = r"""
+const input = JSON.parse(require("fs").readFileSync(0, "utf8"));
+const AsyncFunction = (async () => {}).constructor;
+const sent = [];
+const node = { send: (msg) => sent.push([msg.topic, msg.payload]), done: () => {} };
+const global = { get: (key) => (key === "config.sensors.radars" ? input.radars : undefined) };
+new AsyncFunction("msg", "node", "global", "setTimeout", input.func)(
+    input.msg, node, global, (fn) => setImmediate(fn)
+).then((result) => process.stdout.write(JSON.stringify({ sent, result })));
+"""
+
+
+def run_sender(node_id, msg, radars):
+    """What a sender sends for msg with these radars in global.config, as (radar name, command) pairs, less the
+    clock command, whose value is the time; and the message it passes on."""
+    node = {node["id"]: node for node in json.loads(FLOWS.read_text())}[node_id]
+    result = subprocess.run(["node", "-e", SENDER_HARNESS], capture_output=True, text=True, timeout=30,
+                            input=json.dumps({"func": node["func"], "msg": msg, "radars": radars}))
+    assert result.returncode == 0, result.stderr
+    out = json.loads(result.stdout)
+    return [(name, command) for name, command in out["sent"] if not command.startswith("C=")], out["result"]
+
+
+@needs_node
+@pytest.mark.parametrize("node_id", [RADAR_SETTINGS, RADAR_QUERY], ids=["settings", "query"])
+def test_a_setup_writes_only_to_the_radars_it_covers(node_id):
+    # global.config is the newest load's, which can have turned on a radar whose port is still being opened
+    first, second, off = RADAR_NAMES[:3]
+    radars = {first: {"enabled": True, "api_commands": ["US"]}, second: {"enabled": True, "api_commands": ["UK"]},
+              off: {"enabled": False}}
+    # a round started by hand names no radars and goes to each one that is on
+    everything, passed_on = run_sender(node_id, {"topic": ""}, radars)
+    assert list(dict.fromkeys(name for name, _ in everything)) == [first, second]
+    assert passed_on == {"topic": "", "complete": True}
+    for covered in ([first], [second], [first, second], [], [off]):
+        sent, passed_on = run_sender(node_id, {"radarSetupRadars": covered}, radars)
+        assert sent == [each for each in everything if each[0] in covered], covered
+        # the names stay on the message: the round's questions go to the same radars
+        assert passed_on == {"radarSetupRadars": covered, "complete": True}
+
+
+@needs_node
 def test_a_round_end_without_a_setup_changes_nothing():
     # a round started by hand ends while no setup runs, or while a load is still settling
     sent, logged, flow = run_guard([(0, round_end()), (1000, load(1)), (2000, round_end())], until=60_000)
@@ -6130,7 +6190,8 @@ def test_the_round_end_carries_the_setups_message():
             assert "radarSetupId" not in node["func"] and "delete msg" not in node["func"], node_id
         if node["type"] == "change":
             assert all(rule["t"] in ("set", "delete") for rule in node["rules"]), node_id
-            assert all(rule["pt"] != "msg" or rule["p"] not in ("radarSetupId", "") for rule in node["rules"]), node_id
+            assert all(rule["pt"] != "msg" or rule["p"] not in ("radarSetupId", "radarSetupRadars", "")
+                       for rule in node["rules"]), node_id
         if node["type"] == "switch":
             assert node.get("checkall", "true") == "true" and len(node["wires"]) == len(node["rules"])
     assert all(rule["p"] != "radarSetupId" for rule in tag["rules"])
@@ -6226,6 +6287,8 @@ UNUSED_CLOSED = [(3200, 1, False), (3200, 2, False), (3200, 3, False)]
 ON_AND_ABSENT = [(0, is_open()), (200, radars_load(1, r00=True)), (20_000, radars_load(2, r00=True))]
 TURNED_OFF = [(0, is_open(0)), (200, radars_load(1, r00=True)), (10_000, radars_load(2, r00=False)),
               (11_100, is_open())]
+OFF_THEN_ON = [(0, is_open(0)), (200, radars_load(1, r00=True)), (10_000, radars_load(2, r00=False)),
+               (10_300, radars_load(3, r00=True)), (11_100, is_open()), (12_600, is_open(0))]
 
 
 @needs_node
@@ -6290,12 +6353,24 @@ def test_a_load_for_a_radar_that_is_on_and_open_changes_nothing():
 
 @needs_node
 def test_off_then_on_inside_a_second_ends_open_and_set_up_once():
-    events = [(0, is_open(0)), (200, radars_load(1, r00=True)), (10_000, radars_load(2, r00=False)),
-              (10_300, radars_load(3, r00=True)), (11_100, is_open()), (12_600, is_open(0))]
-    controls, idles, passed, logged, _ = run_ports(events, until=60_000)
+    controls, idles, passed, logged, _ = run_ports(OFF_THEN_ON, until=60_000)
     assert idles == [(10_000, RADAR_00)]
     assert since(10_000, controls) == [(11_000, 0, False), (12_000, 0, False), (12_500, 0, True)]
     assert since(10_000, passed) == [(10_000, 2), (14_500, 3)]
+    assert logged == []
+
+
+@needs_node
+def test_off_then_on_inside_a_second_sets_the_radar_up_once():
+    # what the port node passes on goes to the guard: the load that turned the radar off starts a setup at 12 s, when
+    # config.yml already says on and the port is still closed, so that setup must not cover the radar
+    controls, _, passed, _, _ = run_ports(OFF_THEN_ON, until=60_000)
+    loads = {msg["load"]: msg for _, msg in OFF_THEN_ON if isinstance(msg, dict)}
+    events = [(at, loads[n]) for at, n in since(10_000, passed)] + [(12_100, round_end(1)), (25_000, round_end(2))]
+    sent, logged, _ = run_guard(sorted(events, key=lambda each: each[0]), until=60_000)
+    assert [(at, msg.get("radarSetupRadars")) for at, msg in sent] == [(12_000, []), (16_500, [RADAR_00])]
+    [port_started] = [at for at, index, enabled in controls if (index, enabled) == (0, True)]
+    assert sent[1][0] >= port_started + 2000
     assert logged == []
 
 
