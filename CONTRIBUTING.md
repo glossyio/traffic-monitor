@@ -81,6 +81,7 @@ Always write a clear log message for your commits. One-line messages are fine fo
 
 The Traffic Monitor is built and maintained by people. You may use AI coding assistants, such as Claude Code or GitHub Copilot, to draft, review, or explain code and documentation, but a person reviews, tests, and owns every change:
 
+- **Give your tool the rules.** They are in [AGENTS.md](AGENTS.md). Most coding tools read it by themselves; attach or paste it if yours doesn't, such as a chat window. Reading it doesn't mean the tool followed it, so check.
 - **You own what you submit.** Read, understand, and test every AI-drafted line before you commit it, and be ready to explain any change in review as if you had written it yourself. We appreciate your contributions and ask questions because we are interested and care about the work, not to question your integrity or purpose.
 - **Protect privacy when sharing device data.** Our privacy-by-design promise covers how we build the software, too:
   - Never share images, video clips, or license plate reads.
