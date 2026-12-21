@@ -44,10 +44,8 @@ PLUGGED_IN_LATE = ("A radar is plugged in, but it wasn't there when Node-RED las
 NO_LIST = ("Node-RED's list of the ports it started with couldn't be read, so it's unknown whether it has this "
            "radar. Restart Node-RED.")
 STARTING = "Node-RED is starting, so its list of ports isn't written yet. This row fills in when it has started."
-NOT_OPEN = ("Node-RED hasn't opened TM_RADAR_SERIAL_PORT_00's port. Restart Node-RED; if that doesn't help, unplug "
-            "the radar and plug it back in. If the radar was added after the install, was unplugged when the "
-            "installer or an update last ran, or its line in node-red-tm.env changed since, re-run the installer "
-            "with tmsetup.sh -t node-red-tm.")
+NOT_OPEN = ("Node-RED hasn't opened TM_RADAR_SERIAL_PORT_00's port. Restart Node-RED. If that doesn't help, unplug "
+            "the radar and plug it back in.")
 NODE_RED_ENV = """NODE_RED_CREDENTIAL_SECRET=test-credential-secret
 TM_MQTT_BROKER_PASSWORD=test-broker-password
 TM_RADAR_SERIAL_PORT_00=/dev/ttyACM0
@@ -488,15 +486,14 @@ def test_radar_names_come_from_node_red_env(hw):
     assert _radar(hw).status == "ok"  # the template's mapping: TM_RADAR_SERIAL_PORT_00 is /dev/ttyACM0
 
 
-def test_a_radar_on_a_port_no_name_points_at_says_to_re_run_the_installer(hw):
-    """The installer switches on the serial nodes of a radar name only when its port is there, so naming a port in
-    node-red-tm.env takes a run of tmsetup.sh -t node-red-tm, not just a restart of Node-RED."""
+def test_a_radar_on_a_port_no_name_points_at_says_to_name_it_and_restart(hw):
+    """Node-RED's container reads node-red-tm.env at each start, so a name added there takes only a restart."""
     hw.env.write_text(NODE_RED_ENV.replace("PORT_00=/dev/ttyACM0", "PORT_00=/dev/ttyACM9"))
     check = _radar(hw)
     assert (check.status, check.fix) == ("warn", RESCAN)
     assert "no TM_RADAR_SERIAL_PORT_ line in node-red-tm.env names this port" in check.detail
-    assert check.detail.endswith("Name it there, then re-run the installer with tmsetup.sh -t node-red-tm.")
-    assert "restart Node-RED" not in check.detail
+    assert check.detail.endswith("Name it there, then restart Node-RED.")
+    assert "tmsetup.sh" not in check.detail
 
 
 @pytest.mark.parametrize("state", ["active", "failed", "inactive", "deactivating", "reloading", None])
@@ -553,9 +550,7 @@ def test_a_missing_list_offers_the_restart_unless_node_red_is_starting(hw, state
     assert (check.status, check.fix, check.detail) == ("unknown", RESTART_NODE_RED, NO_LIST)
 
 
-def test_a_port_node_red_hasnt_opened_names_the_restart_then_the_installer(hw):
-    """A name whose line in node-red-tm.env moved since the install has its serial nodes off, so Node-RED never opens
-    its port: after the restart, the check names the installer."""
+def test_a_port_node_red_hasnt_opened_names_the_restart_then_the_cable(hw):
     hw.apps.edit_json(NODE_RED_STATUS, lambda body: body["radars"]["TM_RADAR_SERIAL_PORT_00"].update(port_open=False))
     check = _radar(hw)
     assert (check.status, check.fix, check.detail) == ("error", RESTART_NODE_RED, NOT_OPEN)
