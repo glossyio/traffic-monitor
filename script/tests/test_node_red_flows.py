@@ -6399,6 +6399,32 @@ def test_each_port_control_holds_its_radars_port():
     assert [node["id"] for node in flows if node["type"] == "serial control"] == PORT_CONTROLS
 
 
+# The serial module holds a write to a stopped port for ever, and "every minute" alone would add one each minute, so
+# a message for a radar that is off becomes PI (idle mode) only while its port is open.
+SEND_ENABLED = ["998194b1b9bc29ba", "6603f07036f13602", "99c67a76992c8de8", "2ea13e7fb927749d"]
+PORT_OPEN = ["210c8f4e55440d47", "ad180c2820290f3e", "b029b9c52a39bb0f", "a7ecbbdee05b6152"]
+SET_PI_MODE = ["17f2bd782fa7cc56", "066f88dde7da13c1", "1541dc8a3c363ce5", "975c56420517a092"]
+SERIAL_OUT = ["7c7577ee1b447bf6", "97c84e89eb5bd113", "3b4f896b6f34c759", "1ad62db35274c50d"]
+
+
+def test_a_radar_that_is_off_is_written_to_only_while_its_port_is_open():
+    flows = json.loads(FLOWS.read_text())
+    by_id = {node["id"]: node for node in flows}
+    for name, enabled, is_open_id, idle, send in zip(RADAR_NAMES, SEND_ENABLED, PORT_OPEN, SET_PI_MODE, SERIAL_OUT):
+        port = by_id[by_id[send]["serial"]]
+        assert (by_id[send]["type"], port["serialport"]) == ("serial out", f"${{{name}}}")
+        assert by_id[enabled]["property"] == f"config.sensors.radars.{name}.enabled"
+        assert by_id[enabled]["wires"] == [[send], [is_open_id]]
+        gate = by_id[is_open_id]
+        assert (gate["type"], gate["name"], gate["outputs"]) == ("switch", "port open?", 1)
+        assert (gate["property"], gate["propertyType"]) == (f"tm_status.radars.{name}.port_open", "global")
+        assert gate["rules"] == [{"t": "true"}]
+        assert gate["wires"] == [[idle]]
+        assert by_id[idle]["wires"] == [[send]]
+        # nothing else reaches "set PI mode"
+        assert [node["id"] for node in flows for output in node.get("wires") or [] if idle in output] == [is_open_id]
+
+
 @needs_node
 def test_status_reports_the_database_size(tmp_path):
     database = tmp_path / "tmdb.sqlite"

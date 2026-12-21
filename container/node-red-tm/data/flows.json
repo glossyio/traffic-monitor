@@ -5300,7 +5300,7 @@
                 "7c7577ee1b447bf6"
             ],
             [
-                "17f2bd782fa7cc56"
+                "210c8f4e55440d47"
             ]
         ]
     },
@@ -5329,7 +5329,7 @@
                 "97c84e89eb5bd113"
             ],
             [
-                "066f88dde7da13c1"
+                "ad180c2820290f3e"
             ]
         ]
     },
@@ -5358,7 +5358,7 @@
                 "3b4f896b6f34c759"
             ],
             [
-                "1541dc8a3c363ce5"
+                "b029b9c52a39bb0f"
             ]
         ]
     },
@@ -5387,7 +5387,7 @@
                 "1ad62db35274c50d"
             ],
             [
-                "975c56420517a092"
+                "a7ecbbdee05b6152"
             ]
         ]
     },
@@ -16639,6 +16639,98 @@
         "y": 435,
         "wires": [
             []
+        ]
+    },
+    {
+        "id": "210c8f4e55440d47",
+        "type": "switch",
+        "z": "1c71c8f26f5b7b19",
+        "name": "port open?",
+        "property": "tm_status.radars.TM_RADAR_SERIAL_PORT_00.port_open",
+        "propertyType": "global",
+        "rules": [
+            {
+                "t": "true"
+            }
+        ],
+        "checkall": "true",
+        "repair": false,
+        "outputs": 1,
+        "x": 850,
+        "y": 160,
+        "wires": [
+            [
+                "17f2bd782fa7cc56"
+            ]
+        ]
+    },
+    {
+        "id": "ad180c2820290f3e",
+        "type": "switch",
+        "z": "1c71c8f26f5b7b19",
+        "name": "port open?",
+        "property": "tm_status.radars.TM_RADAR_SERIAL_PORT_01.port_open",
+        "propertyType": "global",
+        "rules": [
+            {
+                "t": "true"
+            }
+        ],
+        "checkall": "true",
+        "repair": false,
+        "outputs": 1,
+        "x": 850,
+        "y": 240,
+        "wires": [
+            [
+                "066f88dde7da13c1"
+            ]
+        ]
+    },
+    {
+        "id": "b029b9c52a39bb0f",
+        "type": "switch",
+        "z": "1c71c8f26f5b7b19",
+        "name": "port open?",
+        "property": "tm_status.radars.TM_RADAR_SERIAL_PORT_02.port_open",
+        "propertyType": "global",
+        "rules": [
+            {
+                "t": "true"
+            }
+        ],
+        "checkall": "true",
+        "repair": false,
+        "outputs": 1,
+        "x": 850,
+        "y": 320,
+        "wires": [
+            [
+                "1541dc8a3c363ce5"
+            ]
+        ]
+    },
+    {
+        "id": "a7ecbbdee05b6152",
+        "type": "switch",
+        "z": "1c71c8f26f5b7b19",
+        "name": "port open?",
+        "property": "tm_status.radars.TM_RADAR_SERIAL_PORT_03.port_open",
+        "propertyType": "global",
+        "rules": [
+            {
+                "t": "true"
+            }
+        ],
+        "checkall": "true",
+        "repair": false,
+        "outputs": 1,
+        "x": 850,
+        "y": 400,
+        "wires": [
+            [
+                "975c56420517a092"
+            ]
         ]
     },
     {
