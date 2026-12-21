@@ -6387,6 +6387,51 @@ def test_on_then_off_inside_a_second_ends_closed():
 
 
 @needs_node
+def test_a_radar_turned_off_and_on_twice_is_started_twice():
+    # a stop ends what the node knows of the start before it, or the second turn on would start nothing
+    events = [*TURNED_OFF, (20_000, radars_load(3, r00=True)), (20_600, is_open(0)),
+              (30_000, radars_load(4, r00=False)), (31_100, is_open()),
+              (40_000, radars_load(5, r00=True)), (40_600, is_open(0))]
+    controls, idles, passed, logged, _ = run_ports(events, until=60_000)
+    assert since(20_000, controls) == [(20_000, 0, False), (20_500, 0, True), (31_000, 0, False),
+                                       (40_000, 0, False), (40_500, 0, True)]
+    assert since(20_000, idles) == [(30_000, RADAR_00)]
+    assert since(20_000, passed) == [(22_500, 3), (30_000, 4), (42_500, 5)]
+    assert logged == []
+
+
+@needs_node
+@pytest.mark.parametrize("enabled", ["true", 1])
+def test_only_true_turns_a_radar_on(enabled):
+    controls, idles, passed, logged, _ = run_ports([(0, is_open(0)), (200, radars_load(1, r00=enabled))], until=60_000)
+    assert controls == [*UNUSED_CLOSED, (4200, 0, False)]
+    assert idles == [(3200, RADAR_00)]
+    assert passed == [(3200, 1)]
+    assert logged == []
+
+
+@needs_node
+@pytest.mark.parametrize("port_open", ["true", 1])
+def test_only_true_says_a_port_is_open(port_open):
+    world = ("world", {"tm_status": {"radars": {RADAR_00: {"port_open": port_open}}}})
+    controls, idles, passed, logged, _ = run_ports([(0, world), (200, radars_load(1, r00=True))], until=60_000)
+    assert controls == [(3200, 0, False), *UNUSED_CLOSED, (3700, 0, True)]
+    assert idles == []
+    assert passed == [(5700, 1)]
+    assert logged == []
+
+
+@needs_node
+def test_a_second_radar_is_started_on_its_own_output_and_holds_the_load():
+    events = [(0, is_open(0)), (200, radars_load(1, r00=True, r01=True))]
+    controls, idles, passed, logged, _ = run_ports(events, until=60_000)
+    assert controls == [*UNUSED_CLOSED, (3700, 1, True)]
+    assert idles == []
+    assert passed == [(5700, 1)]
+    assert logged == []
+
+
+@needs_node
 def test_a_newer_load_replaces_one_that_waits():
     events = [(0, is_open()), (200, radars_load(1, r00=True)), (4000, radars_load(2, r00=True))]
     _, _, passed, logged, _ = run_ports(events, until=60_000)
