@@ -1,5 +1,5 @@
-"""Radars: on their serial ports, passed to Node-RED at its start, and configured under the expected names; the
-serial nodes of the others switched off."""
+"""Radars: on their serial ports, passed to Node-RED at its start, and configured under the expected names; no serial
+node switched off, and the ports of the others closed by the flows."""
 
 import json
 import re
@@ -69,7 +69,7 @@ SERIAL_NODES = """\
 import json, sys
 nodes = json.load(open(sys.argv[1], encoding="utf-8"))
 print(json.dumps([{key: node.get(key) for key in ("id", "type", "serialport", "serial", "d")} for node in nodes
-                  if node.get("type") in ("serial-port", "serial in", "serial out")]))
+                  if node.get("type") in ("serial-port", "serial in", "serial out", "serial control")]))
 """
 
 
@@ -81,51 +81,61 @@ def env_ports(host, codedir):
     return {name: port.strip() for name, port in ENV_LINE.findall(lines)}
 
 
-def test_missing_radars_serial_nodes_are_off(host, expect, codedir):
-    """The installer switches off the three serial nodes of each radar name the host has no radar for, and no
-    other; the repo's flows.json has none off (tasks/node-red-tm_setup.yml, flows.json.j2). Only on pii_free units,
-    since it reads under the code folder."""
+def test_no_serial_node_is_switched_off(host, expect, codedir):
+    """The unit's flows.json is the repo's file: no serial node of any radar name has "d" (Node-RED's "disabled"),
+    because the flows open and close each radar's port from config.yml. Only on pii_free units, since it reads under
+    the code folder."""
     require_pii_free(expect, "the unit's flows.json")
-    expected = {radar["env_name"] for radar in expect["radars"]}
     with host.sudo():
         nodes = json.loads(host.check_output(
             "python3 -c " + shlex.quote(SERIAL_NODES) + " " + shlex.quote(f"{codedir}/node-red-tm/data/flows.json")))
     ports = {node["id"]: node["serialport"][2:-1] for node in nodes if node["type"] == "serial-port"}
     assert sorted(ports.values()) == radar_env_names()
-    off = {}
-    for node in nodes:
-        name = ports[node["id"]] if node["type"] == "serial-port" else ports.get(node["serial"])
-        off.setdefault(name, []).append(node.get("d") is True)
-    wanted = {name: [name not in expected] * 3 for name in radar_env_names()}
-    assert off == wanted, (f"serial nodes off (True) by radar name: {off}, expected {wanted}; "
-                           "re-run tmsetup.sh -t node-red-tm")
+    off = sorted(ports[node["id"]] if node["type"] == "serial-port" else str(ports.get(node["serial"]))
+                 for node in nodes if node["d"] is not None)
+    assert not off, f"serial nodes switched off for {off}; re-run tmsetup.sh -t node-red-tm"
 
 
-NODE_RED_SERIAL_ERRORS = (
+# Prints how many lines Node-RED has logged since the given time, then "<line number>:<match>" for each match, in the
+# journal's order: only the words looked for come back.
+NODE_RED_PORT_LINES = (
     'out=$(journalctl -u node-red-tm.service --since {since} --no-pager -o cat) || exit 3; '
-    'printf "%s\\n" "$out" | grep -c .; printf "%s\\n" "$out" | grep -c -F -- {line}'
+    'printf "%s\\n" "$out" | grep -c .; printf "%s\\n" "$out" | grep -n -o -F -e {error} -e {stopped}'
 )
+PORTS_SETTLED_S = 30  # the flows close the unused ports a few seconds after config.yml is first read
 
 
-def test_no_serial_error_for_a_port_that_is_not_there(host, expect, codedir):
-    """Since Node-RED last started, it hasn't logged "serial port <path> error" for the port of a radar name the
-    host has no radar for: that radar's nodes are off, so nothing tries to open the port. Only on pii_free units,
-    since it reads node-red-tm.env's radar lines."""
-    require_pii_free(expect, "node-red-tm.env's radar lines")
+def test_a_port_that_is_not_there_is_tried_once_then_stopped(host, expect, codedir, node_red_config):
+    """Since Node-RED last started, the port of a radar name the host has no radar for, and that config.yml doesn't
+    turn on, has at most one "serial port <path> error" line (the serial module tries every port when the flows
+    start) and a "<path> stopped" line after it (the flows ended the retries). Only on pii_free units, since it reads
+    config.yml and node-red-tm.env's radar lines."""
+    require_pii_free(expect, "config.yml and node-red-tm.env's radar lines")
     expected = {radar["env_name"] for radar in expect["radars"]}
-    paths = sorted({port for name, port in env_ports(host, codedir).items() if name not in expected and port})
+    configured = (node_red_config.get("sensors") or {}).get("radars") or {}
+    on = {name for name, radar in configured.items() if (radar or {}).get("enabled") is True}
+    paths = sorted({port for name, port in env_ports(host, codedir).items()
+                    if name not in expected | on and port and not host.file(port).exists})
     if not paths:
-        pytest.skip("every radar name has a radar")
+        pytest.skip("every radar name has a radar or is turned on")
     with host.sudo():
         since = host.check_output("systemctl show -p ActiveEnterTimestamp --value node-red-tm.service")
         assert since, "node-red-tm.service has no start time; is it running?"
-        found = {}
+        started = host.check_output("systemctl show -p ActiveEnterTimestampMonotonic --value node-red-tm.service")
+        up = float(host.check_output("cat /proc/uptime").split()[0]) - int(started) / 1_000_000
+        if up < PORTS_SETTLED_S:
+            pytest.skip(f"Node-RED has been up for {up:.0f} s; its ports settle within {PORTS_SETTLED_S} s")
+        problems = []
         for path in paths:
-            result = host.run(NODE_RED_SERIAL_ERRORS.format(since=shlex.quote(since),
-                                                            line=shlex.quote(f"serial port {path} error")))
+            error, stopped = f"serial port {path} error", f"{path} stopped"
+            result = host.run(NODE_RED_PORT_LINES.format(since=shlex.quote(since), error=shlex.quote(error),
+                                                         stopped=shlex.quote(stopped)))
             assert result.rc != 3, "journalctl failed"
-            counts = result.stdout.split()
-            assert len(counts) == 2 and counts[0] != "0", f"couldn't count Node-RED's journal lines: {counts}"
-            found[path] = int(counts[1])
-    errors = {path: count for path, count in found.items() if count}
-    assert not errors, f"serial port errors in Node-RED's journal since it started: {errors}"
+            count, *matches = result.stdout.splitlines() or ["0"]
+            assert count != "0", "Node-RED has logged nothing since its start"
+            found = [match.split(":", 1)[1] for match in matches]
+            if found.count(error) > 1:
+                problems.append(f"{path}: {found.count(error)} error lines")
+            if not found or found[-1] != stopped:
+                problems.append(f"{path}: no stop after its last line")
+    assert not problems, f"in Node-RED's journal since it started: {problems}"
