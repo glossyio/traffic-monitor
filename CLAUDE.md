@@ -1,6 +1,10 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+The rules, the checks to run, and how to send a change are in `AGENTS.md`, which most AI tools read by themselves. Claude Code gets it through this import:
+
+@AGENTS.md
+
+This file holds the rest: the architecture and the contracts between components, which any tool can use, and at the end what applies to Claude Code only. A rule for everyone goes in `AGENTS.md`, not here.
 
 ## What this repo is
 
@@ -16,35 +20,18 @@ Traffic Monitor turns a Raspberry Pi 5 with a camera, OmniPreSense Doppler radar
 
 ## Commands
 
-CI: the docs build (`.github/workflows/docs.yml`, `mkdocs build --strict` on PRs that touch docs), GitHub's CodeQL scanning, and `.github/workflows/tests.yml` on every PR and push to `dev` (the pytest suites and syntax checks below on Python 3.13; the UI build and Vitest on the Node version in `tmsetup_node_image`; dependency review, failing on a new high or critical vulnerability). Its pytest step sets `TM_TESTS_REQUIRE_TOOLS=1`, which turns a test's missing-tool skip (`script/tests/required_tools.py`: Podman, node, git, Quadlet, udevadm, systemd-escape) into a failure; skips about who runs the tests (root) stay skips. `.github/workflows/pins.yml` ("Pinned sources") runs the online pin checks on changes to the pins, weekly, and by hand. `.github/workflows/dependency-audit.yml` audits what ships (the Python locks of tm-control and the installer, production UI packages, Node-RED's lock) on `dev`: on dependency pushes, by hand, and weekly. Node-RED's report goes through `script/audit_node_red.py`, which fails on any high or critical advisory except for a package in its `ACCEPTED` list (`tar`, until 2027-03-31: only a Node-RED release can move it), and on a report with no findings data. `.github/dependabot.yml` opens monthly grouped update PRs against `dev`, but Dependabot reads it only from `main`, so a change there takes effect at the next release; it can't see the versions in `vars/main.yml`, and it moves `requirements.txt` only, so its tm-control PR needs `requirements.lock` remade on its branch (`test_requirement_locks.py` fails until then). The off-device tests cover the tmdb schema (`container/node-red-tm/schema/tests`), the role's templates and tasks and `flows.json` (`script/tests`), tm-control (`tm-control/backend/tests`), and its UI (`tm-control/ui/tests`, Vitest, run with npm). Device tests (`script/devpi/tests`) check a bench Pi over SSH and run only through `tmdev.py test` (or with `TM_DEV_HOSTS` set). Install only works on a Raspberry Pi running Raspberry Pi OS 64-bit. The role reads the Pi serial number from devicetree, edits `/boot/firmware/config.txt`, builds kernel drivers, and may reboot, so never run `tmsetup.sh` against a dev machine.
+CI: the docs build (`.github/workflows/docs.yml`, `mkdocs build --strict` on PRs that touch docs), GitHub's CodeQL scanning, and `.github/workflows/tests.yml` on every PR and push to `dev` (the pytest suites and syntax checks in `AGENTS.md` on Python 3.13; the UI build and Vitest on the Node version in `tmsetup_node_image`; dependency review, failing on a new high or critical vulnerability). Its pytest step sets `TM_TESTS_REQUIRE_TOOLS=1`, which turns a test's missing-tool skip (`script/tests/required_tools.py`: Podman, node, git, Quadlet, udevadm, systemd-escape) into a failure; skips about who runs the tests (root) stay skips. `.github/workflows/pins.yml` ("Pinned sources") runs the online pin checks on changes to the pins, weekly, and by hand. `.github/workflows/dependency-audit.yml` audits what ships (the Python locks of tm-control and the installer, production UI packages, Node-RED's lock) on `dev`: on dependency pushes, by hand, and weekly. Node-RED's report goes through `script/audit_node_red.py`, which fails on any high or critical advisory except for a package in its `ACCEPTED` list (`tar`, until 2027-03-31: only a Node-RED release can move it), and on a report with no findings data. `.github/dependabot.yml` opens monthly grouped update PRs against `dev`, but Dependabot reads it only from `main`, so a change there takes effect at the next release; it can't see the versions in `vars/main.yml`, and it moves `requirements.txt` only, so its tm-control PR needs `requirements.lock` remade on its branch (`test_requirement_locks.py` fails until then). The off-device tests cover the tmdb schema (`container/node-red-tm/schema/tests`), the role's templates and tasks and `flows.json` (`script/tests`), tm-control (`tm-control/backend/tests`), and its UI (`tm-control/ui/tests`, Vitest, run with npm). Device tests (`script/devpi/tests`) check a bench Pi over SSH and run only through `tmdev.py test` (or with `TM_DEV_HOSTS` set). Install only works on a Raspberry Pi running Raspberry Pi OS 64-bit. The role reads the Pi serial number from devicetree, edits `/boot/firmware/config.txt`, builds kernel drivers, and may reboot, so never run `tmsetup.sh` against a dev machine.
 
-Local checks (any Linux box):
+The everyday local checks are under "Checks" in `AGENTS.md`. These are the rest (any Linux box, in the same venv):
 
 ```bash
-# One dev venv for every check: the control app's locked packages first, then Ansible + pytest from script/requirements-dev. Activate it in the same shell invocation.
-python3 -m venv .venv && .venv/bin/pip install --require-hashes -r tm-control/backend/requirements.lock && .venv/bin/pip install -r script/requirements-dev
-. .venv/bin/activate
-
-python -m pytest container/node-red-tm/schema/tests script/tests tm-control/backend/tests  # schema, role templates and tasks, tm-control
-(cd script/ansible && ansible-playbook -i localhost setup.yml --syntax-check)  # task/YAML structure; does not render templates
-(cd script/ansible && ansible-playbook -i localhost update_prepare.yml --syntax-check)  # the update's Prepare playbook
 (cd script/ansible && ansible-playbook -i localhost setup.yml --list-tags)
-python -c 'import sys,jinja2; e=jinja2.Environment(); [e.parse(open(f).read(), filename=f) for f in sys.argv[1:]]' $(git ls-files '*.j2')
-python3 -m json.tool container/node-red-tm/data/flows.json >/dev/null
-bash -n script/tmsetup.sh && bash -n script/install.sh
-python3 -EP script/tm-update --help   # starts as the device runs it (standard library only)
 TM_TESTS_ONLINE=1 python -m pytest script/tests/test_pins_resolve.py  # also asks the registries, GitHub and the Coral release (skipped without it)
 
 # Python locks (uv is the maintainer's tool; nothing installs it). --upgrade also moves the indirect pins. Remake after changing a requirements file; a test fails until then.
 uv pip compile tm-control/backend/requirements.txt --python-version 3.13 --python-platform aarch64-unknown-linux-gnu --generate-hashes -o tm-control/backend/requirements.lock
 uv pip compile script/requirements --python-version 3.13 --python-platform aarch64-unknown-linux-gnu --generate-hashes -o script/requirements.lock
 
-# Docs: separate venv with the hash-pinned build deps. --strict fails on broken links, anchors, images, and pages missing from the nav.
-python3 -m venv ~/.venvs/tm-docs && ~/.venvs/tm-docs/bin/pip install --require-hashes -r docs-site/requirements.txt
-~/.venvs/tm-docs/bin/mkdocs build --strict   # or `mkdocs serve` to preview at http://127.0.0.1:8000
-
-# tm-control UI: build and Vitest in the device's pinned Node image (tm-control/ui/README.md)
-podman run --rm -v "$PWD/tm-control/ui:/ui:Z" -w /ui docker.io/library/node:22.23.4-alpine sh -c 'npm ci && npm run build && npm test'
 # Fake mode: the whole app on a laptop (test manifest, fixed secrets, fake jobs; state in ./.tm-control-fake/)
 TM_CONTROL_FAKE=1 PYTHONPATH=tm-control/backend python -m tm_control fake-reset   # unclaimed again; prints the setup code
 TM_CONTROL_FAKE=1 PYTHONPATH=tm-control/backend python -m tm_control serve        # 127.0.0.1:8090; restart after fake-reset
@@ -53,9 +40,7 @@ TM_CONTROL_FAKE=1 TM_CONTROL_FAKE_STEPS=new PYTHONPATH=tm-control/backend python
 (cd tm-control/ui && npm ci && npm run dev)                                       # UI on :5173, proxies /api and /logout
 ```
 
-- CI and the Pis run Python 3.13, which evaluates annotations eagerly, so a dev venv on 3.14 hides an annotation error they refuse (such as a class body's `list[...]` below a method named `list`): run the suite once under 3.13 or older before pushing backend changes.
-- `script/tests/test_requirement_locks.py` fails when the venv's packages aren't the versions in `tm-control/backend/requirements.lock` (a venv made without the lock, or one older than the lock): run the lock's `pip install --require-hashes` line in it again. `script/requirements-dev` can't read the lock as constraints, because a hash in a constraints file turns on pip's hash checking for every package.
-- In a non-interactive shell, Ansible may abort with "requires blocking IO". Run it with `</dev/null` and redirect output to a file.
+- `script/requirements-dev` can't read `tm-control/backend/requirements.lock` as constraints, because a hash in a constraints file turns on pip's hash checking for every package.
 - `ansible-lint` runs, but nothing configures or enforces it, and it currently reports about 10 basic-profile violations. It also deletes the tracked, empty `.ansible/.lock`; restore it with `git checkout -- .ansible/.lock`.
 
 On a Pi (re-running a single tag is the closest thing to running a single test):
@@ -228,59 +213,8 @@ sudo systemctl restart frigate-tm-build.service  # re-run an image build (each <
   - Python `json.dumps(flows, indent=4, ensure_ascii=False)`.
 - `flows_cred.json` is encrypted with `NODE_RED_CREDENTIAL_SECRET` from `node-red-tm.env`; don't hand-edit it. It holds the MQTT nodes' `${TM_MQTT_BROKER_*}` credential references, stored by node id. Change it only with the container procedure in `design/plans/2026-10-02-tm-control-m1-edge-and-ports.md`, Task 10 Step 4, and keep the MQTT nodes' ids.
 
-## Conventions
+## Claude Code only
 
-- PRs target `dev`; `main` tracks the latest stable release. Branch names follow `{feature|refactor|bugfix|hotfix}/{short-summary}/{issue-id}`.
-- Docs ride with the code: a PR that changes or adds something the docs describe updates those pages in the same PR, because each release tag freezes its own copy of the docs. In the PR template's "Docs" section, list the pages you changed, or say why none needed to.
-  - Follow "Writing docs" and its "Style" rules in `docs/development/contributing.md`, then run `mkdocs build --strict` (see Commands). Docs pages are for people, so don't write them in this file's terse, path-heavy style. Where a page copies a file from the repo, replace the copy with a link rather than refreshing it.
-  - `nav:` in `mkdocs.yml` lists every page by topic. Two pages mirror the code in ways the nav doesn't show: `docs/setup-guide.md` names the Frigate zones the flows expect, and `docs/data-and-payloads/` documents the tmdb tables and MQTT payloads.
-  - Repo docs count too: this file, CONTRIBUTING.md, and the READMEs beside the code, such as `script/devpi/README.md` and `container/node-red-tm/schema/README.md`.
-- Releases follow "Releasing" in `CONTRIBUTING.md`, with the notes written from `.github/release-notes-template.md` (`script/tests/test_release_notes_template.py` holds it to what the Software update page draws).
-- Line endings are LF (`.gitattributes`). CONTRIBUTING.md says to indent with 4 spaces, but the Ansible YAML uses 2, so match the file you're editing.
-- Ansible style:
-  - Task names look like `TMSetup - <Component> - <Action>`.
-  - Role variables are prefixed `tmsetup_`, and registered results end in `_register`.
-  - Modules use FQCNs (`ansible.builtin.*`, `community.general.*`).
-  - `become: true` is set per task.
-- Shell style (`script/tmsetup.sh`):
-  - `_lowercase` names are functions, `UPPERCASE` are user-editable variables (the `TUNEABLE VARIABLES` block), and `_UPPERCASE` are internal-only variables.
-  - Local variables inside functions are plain `lowercase` (`local output status`). A leading underscore would make them read like function calls. Declare them `local`, or they become globals.
-
-## Issues and discussions
-
-- Before filing an issue, read the matching template in `.github/ISSUE_TEMPLATE/` and fill its headings in order. Don't add a `[Bug]` or `[Feature]` prefix to the title; the Type shows it.
-- Say where it came from ("found while reviewing #123") and whether anyone has seen it happen on a device or in a test.
-- Set the Type (Bug, Feature, Task), the Source field, the Impact field on a bug, one `area:` label, and the relationships: a sub-issue of the work it belongs to, "relates to" the issue it was found in, "blocked by" what it waits for. "How we track work" in CONTRIBUTING.md defines the values.
-- An idea with no design yet is a discussion in Ideas, not an issue. Draft it and show the maintainer; never post one unasked.
-- Never file a weakness that would give someone a way into a device. Tell the maintainer instead.
-- The maintainer reads an issue's or discussion's text before it is posted.
-
-`gh` 2.46.0 has no flags for Types, fields, or relationships, so use `gh api`:
-
-- Type: `gh api -X PATCH repos/glossyio/traffic-monitor/issues/<n> -f type=Bug`, or `"type"` in the JSON body of `POST .../issues`.
-- Fields: GraphQL `setIssueFieldValue(input: {issueId, issueFields: [{fieldId, singleSelectOptionId}]})`, with the issue's node id. Field and option ids come from `repository(owner: "glossyio", name: "traffic-monitor") { issueFields(first: 20) { nodes { ... on IssueFieldSingleSelect { id name options { id name } } } } }`.
-- Relationships, REST: sub-issue `POST .../issues/<parent>/sub_issues -F sub_issue_id=<child's id>`; blocked by `POST .../issues/<blocked>/dependencies/blocked_by -F issue_id=<blocker's id>`; relates to `POST .../issues/<n>/relates_to -F issue_id=<other's id>`. Use `-F`, since the id must be a number; it is `.id` from `gh api repos/glossyio/traffic-monitor/issues/<n>`, not the issue's number.
-- Search (web UI, or `gh api -X GET search/issues -f advanced_search=true -f q=...`): `type:Bug`, `field.source:community`, `field.source:"ai suggestion"` (a value with a space needs quotes). `gh issue list --search`, like the search API without `advanced_search`, returns nothing for `field.`.
-- `gh pr edit` fails on this repo; use `gh api -X PATCH repos/glossyio/traffic-monitor/pulls/<n>`.
-
-## AI use in this repository
-
-The policy is "Use of AI tools" in CONTRIBUTING.md: AI may draft, but a person reviews, tests, and owns every change.
-
-- Keep drafts small enough for a person to review line by line, and say what you're unsure about.
-- Device data follows "Use of AI tools" in CONTRIBUTING.md. Never read images, video clips, or plate reads. Before reading a copy of `tmdb.sqlite`, confirm with the user that the device operator consented and that plate recognition was never enabled. Never ask for real passwords, API keys, or tokens; work with placeholders. Don't read anything under `/opt/traffic-monitor` on a Pi. The one exception is a dev Pi in the dev-Pi inventory with `tm_expect.pii_free: true` (`script/devpi/README.md`). `config.yml` holds no secret, and such a unit keeps its entered secret files empty as installed. There you may read its `config.yml` and `tmdb.sqlite`, but still never images, clips, plate reads, or secrets. `.claude/settings.json` backs this up on a best-effort basis: it blocks Read on that path and asks before Read on `*.sqlite`/`*.db` files and before `sqlite3` commands. It doesn't catch every route (`sudo sqlite3`, Python's `sqlite3` module, `cp`), so follow the rule, not the guard.
-- Hard rule for every dev Pi: never turn on Frigate's object detection, snapshots, or recording without the maintainer's consent first, and only for a bench test. That covers every route: Frigate's config file or config API, its live-view switches or `PUT /api/camera/<name>/set/<feature>`, MQTT `frigate/<camera>/<feature>/set`, and the Cameras page's Frigate detection switch. Ask each time, and when a test turns them on more than once, say how many times. When the test is done, set detection back to false, confirm it in Frigate's `/api/config` (send `X-Cache-Bypass: 1`), and record it in the `tmdev check`. A unit as installed has detection off. Synthetic `frigate/events` messages on the device's broker don't turn anything on.
-- Never send a request to a public Overpass server, Nominatim, or another volunteer-run OpenStreetMap service, not even to check one, and never make one a feature's default source: a source must be one the project runs or pays for. Tests use recorded answers; a live check is the maintainer's to make. Those servers are run by volunteers and have been at capacity, which is why choosing a place's street on the Location page is on hold (#349, PR 352).
-- End commit messages with this trailer block instead of `Co-Authored-By`; in this repo `Co-authored-by` means a human co-author. Take the version from `claude --version` and the model from your own model ID. If you don't know the interface or effort level, ask; never guess a value.
-
-  ```text
-  Assisted-by: Claude Code <version> (<CLI | VS Code | JetBrains | desktop app | web>)
-  AI-Model: <model name> (<model id>)
-  AI-Effort: <effort level>
-  AI-Role: drafted | review only
-  ```
-
-  `.claude/settings.json` sets only `attribution.sessionUrl: false`, so no session link is added. It leaves the `commit` and `pr` attribution at Claude Code's defaults, which give way to this file: write this block in place of the `Co-Authored-By` trailer and PR footer they suggest. Don't set `commit` or `pr` to an empty string. Claude Code then tells the model to skip all attribution lines, this block included.
-
-- In pull requests, fill in the template's "AI assistance" section instead of adding a "Generated with Claude Code" footer.
-- Don't add AI-provenance comments to code.
+- `.claude/settings.json` backs up the device-data rules in `AGENTS.md` on a best-effort basis: it blocks Read on `/opt/traffic-monitor` and asks before Read on `*.sqlite`/`*.db` files and before `sqlite3` commands. It doesn't catch every route (`sudo sqlite3`, Python's `sqlite3` module, `cp`), so follow the rule, not the guard.
+- For the commit trailers in `AGENTS.md`, `Assisted-by` is `Claude Code <version> (<CLI | VS Code | JetBrains | desktop app | web>)`. Take the version from `claude --version` and the model from your own model ID. If you don't know the interface or effort level, ask.
+- `.claude/settings.json` sets only `attribution.sessionUrl: false`, so no session link is added. It leaves the `commit` and `pr` attribution at Claude Code's defaults, which give way to `AGENTS.md`: write its trailers in place of the `Co-Authored-By` trailer, and fill in the template's "AI assistance" section in place of the PR footer. Don't set `commit` or `pr` to an empty string. Claude Code then tells the model to skip all attribution lines, those trailers included.
