@@ -5733,11 +5733,12 @@ def test_the_radar_chain_is_wired():
 
 # One radar setup at a time: two config loads a few seconds apart started two setups whose question rounds
 # overlapped, and the second round's start dropped the first round's answers. A guard on capture-radar, between
-# "init-config link in" (through "open and close radar ports") and "delete msg.payload", waits 2 s for the loads to settle, runs one setup at a time, and
-# starts the latest waiting load when the running setup's own round ends (or 30 s after a setup whose round never
-# says so). The message the guard sends comes back as its round's end, so the end carries the id the guard stamped
-# on it (radarSetupId). Not _msgid: Node-RED gives each message a function node sends the _msgid of the message the
-# node was handling, so a setup started when a round ends goes out with that round's id.
+# "init-config link in" (through "open and close radar ports") and "delete msg.payload", waits 2 s for the loads to
+# settle, runs one setup at a time, and starts the latest waiting load when the running setup's own round ends (or
+# 30 s after a setup whose round never says so). The message the guard sends comes back as its round's end, so the
+# end carries the id the guard stamped on it (radarSetupId). Not _msgid: Node-RED gives each message a function node
+# sends the _msgid of the message the node was handling, so a setup started when a round ends goes out with that
+# round's id.
 
 INIT_CONFIG_LINK_IN = "a6b986e24a80c93b"  # capture-radar: init-config link in
 DELETE_PAYLOAD = "365eb222a89dd7bd"  # delete msg.payload
@@ -6476,7 +6477,8 @@ def test_a_config_without_radars_closes_every_port(payload):
 
 @needs_node
 def test_a_change_of_the_clock_changes_nothing():
-    events = sorted([*ON_AND_ABSENT, (3300, clock_step(3_600_000)), (3600, clock_step(-7_200_000))], key=lambda each: each[0])
+    events = sorted([*ON_AND_ABSENT, (3300, clock_step(3_600_000)), (3600, clock_step(-7_200_000))],
+                    key=lambda each: each[0])
     assert run_ports(events, until=60_000)[:4] == run_ports(ON_AND_ABSENT, until=60_000)[:4]
     assert "Date" not in named(json.loads(FLOWS.read_text()), PORTS_NAME)["func"]
 
