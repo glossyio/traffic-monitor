@@ -5733,7 +5733,7 @@ def test_the_radar_chain_is_wired():
 
 # One radar setup at a time: two config loads a few seconds apart started two setups whose question rounds
 # overlapped, and the second round's start dropped the first round's answers. A guard on capture-radar, between
-# "init-config link in" and "delete msg.payload", waits 2 s for the loads to settle, runs one setup at a time, and
+# "init-config link in" (through "open and close radar ports") and "delete msg.payload", waits 2 s for the loads to settle, runs one setup at a time, and
 # starts the latest waiting load when the running setup's own round ends (or 30 s after a setup whose round never
 # says so). The message the guard sends comes back as its round's end, so the end carries the id the guard stamped
 # on it (radarSetupId). Not _msgid: Node-RED gives each message a function node sends the _msgid of the message the
@@ -5758,7 +5758,9 @@ GUARD_START = 1_800_000_000_000  # the fake clock's start, in ms
 # does, and every time a test reads (an event's, a send's) is on the timers' clock. As in Node-RED, each message the
 # node sends gets the _msgid of the message its run was handling (a timer's callback belongs to the run that set
 # it). An event {at, endOf: k} is the end of the k-th setup's round: what the node sent for it, less its payload,
-# with the tag's topic and complete set, as the round passes it back.
+# with the tag's topic and complete set, as the round passes it back. An event {at, world} replaces what global.get
+# reads from then on. A node with several outputs sends an array: each message in it is recorded with its output's
+# number.
 GUARD_HARNESS = r"""
 const vm = require("vm");
 const util = require("util");
@@ -5779,21 +5781,29 @@ class FakeDate extends Date {
 }
 const flowStore = input.flow;
 const flow = { get: (key) => flowStore[key], set: (key, value) => { flowStore[key] = value; } };
-const nodeStore = {};
+const nodeStore = input.context || {};
 const sent = [];
 const logged = [];
-const capture = (msg) => { if (msg != null) sent.push({ at: now - START, msg: JSON.parse(JSON.stringify(msg)) }); };
+const copied = (msg, msgid) => JSON.parse(JSON.stringify({ ...msg, _msgid: msgid }));
 const stamped = (msgid) => (msg) => {
-    if (msg != null) capture({ ...msg, _msgid: msgid });
+    if (Array.isArray(msg)) {
+        msg.forEach((each, output) => {
+            if (each != null) sent.push({ at: now - START, output, msg: copied(each, msgid) });
+        });
+    } else if (msg != null) {
+        sent.push({ at: now - START, msg: copied(msg, msgid) });
+    }
 };
 const log = (level) => (text) => logged.push([level, String(text)]);
 const nodeFor = (msgid) => ({ send: stamped(msgid), error: log("error"), warn: log("warn"), log: log("log"),
                                status: () => {}, done: () => {}, on: () => {} });
 const node = nodeFor(undefined);
+let globalStore = input.global || {};
+const lookup = (path) => path.split(".").reduce((at, key) => (at == null ? undefined : at[key]), globalStore);
 const sandbox = {
     console, util, Buffer, URL, URLSearchParams, Date: FakeDate, RED: { util: {} },
     context: { get: (key) => nodeStore[key], set: (key, value) => { nodeStore[key] = value; } }, flow,
-    global: { get: () => undefined, set: () => {} }, env: { get: () => undefined },
+    global: { get: lookup, set: () => {} }, env: { get: () => undefined },
     setTimeout: setTimeoutFake, clearTimeout: (id) => { timers.delete(id); },
     setInterval: () => { throw new Error("setInterval is not faked"); }, clearInterval: () => {},
     promisify: util.promisify,
@@ -5805,7 +5815,7 @@ if (input.initialize) {
 }
 const body = new vm.Script("(function(msg, node) {" + input.func + "\n})").runInContext(context);
 const messages = input.events.map((event) => ({ at: START + event.at, msg: event.msg, step: event.step,
-                                                endOf: event.endOf }));
+                                                endOf: event.endOf, world: event.world }));
 const roundEnd = (k) => {
     if (!sent[k - 1]) throw new Error("no setup " + k + " to end");
     const { payload, ...rest } = sent[k - 1].msg;
@@ -5823,10 +5833,12 @@ for (let steps = 0; ; steps += 1) {
     const timerAt = timer ? timer.at : Infinity;
     if (Math.min(messageAt, timerAt) > end) break;
     if (messageAt <= timerAt) {
-        const { at, msg, step, endOf } = messages.shift();
+        const { at, msg, step, endOf, world } = messages.shift();
         now = at;
         if (step !== undefined) {
             skew += step;
+        } else if (world !== undefined) {
+            globalStore = world;
         } else if (endOf !== undefined) {
             guarded(() => run(roundEnd(endOf)));
         } else {
@@ -5838,7 +5850,7 @@ for (let steps = 0; ; steps += 1) {
         guarded(timer.fn);
     }
 }
-process.stdout.write(JSON.stringify({ sent, logged, flow: flowStore }), () => process.exit(0));
+process.stdout.write(JSON.stringify({ sent, logged, flow: flowStore, context: nodeStore }), () => process.exit(0));
 """
 
 
@@ -5873,18 +5885,25 @@ def event(at, msg):
     return {"at": at, "msg": msg}
 
 
+def run_timed(node, events, until, flow=None, context=None, world=None, end_topic=""):
+    """Run a function node on (ms after the start, msg) events until the given ms, under the harness's clock;
+    returns the harness's output: sent, logged, flow, and context (the node's own). world is what global.get reads
+    until a ("world", ...) event replaces it."""
+    payload = {"start": GUARD_START, "until": until, "flow": flow or {}, "context": context or {},
+               "global": world or {}, "func": node["func"], "initialize": node.get("initialize", ""),
+               "endTopic": end_topic, "events": [event(at, msg) for at, msg in events]}
+    result = subprocess.run(["node", "-e", GUARD_HARNESS], input=json.dumps(payload), capture_output=True, text=True,
+                            timeout=30)
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
 def run_guard(events, until, flow=None):
     """Run the guard on (ms after the start, msg) events until the given ms; returns (sent, logged, flow): sent as
     (ms, msg) pairs."""
     guard, tag = guard_nodes()
     [rule] = tag["rules"]
-    payload = {"start": GUARD_START, "until": until, "flow": flow or {}, "func": guard["func"],
-               "initialize": guard.get("initialize", ""), "endTopic": rule["to"],
-               "events": [event(at, msg) for at, msg in events]}
-    result = subprocess.run(["node", "-e", GUARD_HARNESS], input=json.dumps(payload), capture_output=True, text=True,
-                            timeout=30)
-    assert result.returncode == 0, result.stderr
-    out = json.loads(result.stdout)
+    out = run_timed(guard, events, until, flow=flow, end_topic=rule["to"])
     return [(item["at"], item["msg"]) for item in out["sent"]], out["logged"], out["flow"]
 
 
@@ -6061,7 +6080,9 @@ def test_the_start_still_sets_up_the_radar():
     flows = json.loads(FLOWS.read_text())
     by_id = {node["id"]: node for node in flows}
     guard, _ = guard_nodes()
-    assert by_id[INIT_CONFIG_LINK_IN]["wires"] == [[guard["id"]]]
+    ports = named(flows, PORTS_NAME)
+    assert by_id[INIT_CONFIG_LINK_IN]["wires"] == [[ports["id"]]]
+    assert ports["wires"][5] == [guard["id"]]
     assert guard["wires"] == [[DELETE_PAYLOAD]]
     assert by_id[DELETE_PAYLOAD]["wires"] == [[RADAR_SETTINGS]]
 
@@ -6121,9 +6142,11 @@ def test_the_radar_setup_chain_is_wired():
     by_id = {node["id"]: node for node in flows}
     tab = tab_id(flows, "capture-radar")
     guard, tag = guard_nodes()
-    # the order: init-config link in, the guard, delete msg.payload, init: radar settings
+    # the order: init-config link in, the port node, the guard, delete msg.payload, init: radar settings
+    ports = named(flows, PORTS_NAME)
     assert (guard["type"], guard["outputs"], guard["z"]) == ("function", 1, tab)
-    assert by_id[INIT_CONFIG_LINK_IN]["wires"] == [[guard["id"]]]
+    assert by_id[INIT_CONFIG_LINK_IN]["wires"] == [[ports["id"]]]
+    assert ports["wires"][5] == [guard["id"]]
     assert guard["wires"] == [[DELETE_PAYLOAD]]
     # the round's end: the answers still go to the join first, and a copy, tagged, goes back to the guard
     assert by_id[ROUND_COMPLETE]["wires"] == [[ROUND_END]]
@@ -6134,7 +6157,7 @@ def test_the_radar_setup_chain_is_wired():
     assert f'"{ROUND_ENDED_NAME}"' in guard["func"]
     # nothing else reaches the guard
     assert sorted(node["id"] for node in flows for output in node.get("wires") or [] if guard["id"] in output) == \
-        sorted([INIT_CONFIG_LINK_IN, tag["id"]])
+        sorted([ports["id"], tag["id"]])
     # each sits in the group of the nodes beside it: the guard with the link in (none), the tag with the round's end
     assert guard.get("g") == by_id[INIT_CONFIG_LINK_IN].get("g") == by_id[DELETE_PAYLOAD].get("g")
     assert tag["g"] == by_id[ROUND_END]["g"] == RADAR_INFO_GROUP
@@ -6145,6 +6168,235 @@ def test_the_radar_setup_chain_is_wired():
         assert f'flow.set("{key}", null);' in guard["initialize"]
     assert not re.search(r"node\.(warn|log|error|trace|debug)\(", guard["func"] + guard["initialize"])
     assert "global." not in guard["func"] and "context." not in guard["func"]
+
+
+# A radar's port follows config.yml: "open and close radar ports" stands between "init-config link in" and the
+# guard. The serial nodes open every port when the flows start, before config.yml is read; this node closes the ones
+# whose radar isn't on, opens one when its radar is turned on, and holds a load back until every port it wants has
+# been started. What it must never do (seen on a device): start a port that is still in the serial module's pool
+# (every reading then arrives twice), or stop one that is still opening (it stays open with nobody holding it).
+
+PORTS_NAME = "open and close radar ports"
+PORT_CONTROLS = ["ad9ac74fc03164d8", "d064adafdf1c7c13", "2573d02b808112d6", "ad264b5e17a3558c"]
+RADAR_00 = "TM_RADAR_SERIAL_PORT_00"
+RADAR_DIRECTOR_IN = "05a58d9ee463c696"  # the junction in front of "radar director"
+IDLE_OUTPUT, LOAD_OUTPUT = 4, 5
+
+
+def radars_load(n, **enabled):
+    """A load whose sensors.radars holds the named radars: radars_load(1, r00=True) turns TM_RADAR_SERIAL_PORT_00 on."""
+    radars = {f"TM_RADAR_SERIAL_PORT_{name[1:]}": {"enabled": on} for name, on in enabled.items()}
+    return {"_msgid": f"load-{n}", "topic": "", "payload": {"sensors": {"radars": radars}}, "load": n}
+
+
+def is_open(*indexes):
+    """A ("world", ...) event: tm_status.radars.<name>.port_open is true for these radars and false for the rest."""
+    return ("world", {"tm_status": {"radars": {name: {"port_open": index in indexes}
+                                               for index, name in enumerate(RADAR_NAMES)}}})
+
+
+def run_ports(events, until, context=None):
+    """(controls, idles, passed, logged, context): controls as (ms, radar index, enabled), idles as (ms, radar
+    name), passed as (ms, load n), all in the order sent."""
+    out = run_timed(named(json.loads(FLOWS.read_text()), PORTS_NAME), events, until, context=context)
+    loads = {msg["load"]: msg for _, msg in events if isinstance(msg, dict)}
+    controls, idles, passed = [], [], []
+    for item in out["sent"]:
+        at, output = item["at"], item["output"]
+        msg = {key: value for key, value in item["msg"].items() if key != "_msgid"}
+        if output < IDLE_OUTPUT:
+            assert msg == {"payload": {"enabled": msg["payload"]["enabled"]}}
+            controls.append((at, output, msg["payload"]["enabled"]))
+        elif output == IDLE_OUTPUT:
+            assert msg == {"topic": msg["topic"], "payload": "PI"}
+            idles.append((at, msg["topic"]))
+        else:
+            # the load goes on as it came
+            assert msg == {key: value for key, value in loads[msg["load"]].items() if key != "_msgid"}
+            passed.append((at, msg["load"]))
+    return controls, idles, passed, out["logged"], out["context"]
+
+
+def since(at, sends):
+    """The sends at or after the given ms."""
+    return [send for send in sends if send[0] >= at]
+
+
+UNUSED_CLOSED = [(3200, 1, False), (3200, 2, False), (3200, 3, False)]
+ON_AND_ABSENT = [(0, is_open()), (200, radars_load(1, r00=True)), (20_000, radars_load(2, r00=True))]
+TURNED_OFF = [(0, is_open(0)), (200, radars_load(1, r00=True)), (10_000, radars_load(2, r00=False)),
+              (11_100, is_open())]
+
+
+@needs_node
+def test_an_ordinary_start_closes_the_unused_ports_and_passes_the_load():
+    controls, idles, passed, logged, _ = run_ports([(0, is_open(0)), (200, radars_load(1, r00=True))], until=60_000)
+    assert controls == UNUSED_CLOSED
+    assert idles == []
+    assert passed == [(3200, 1)]
+    assert logged == []
+
+
+@needs_node
+def test_a_radar_that_is_on_and_absent_is_started_once():
+    controls, idles, passed, logged, _ = run_ports(ON_AND_ABSENT, until=60_000)
+    assert controls == [(3200, 0, False), *UNUSED_CLOSED, (3700, 0, True)]
+    assert idles == []
+    assert passed == [(5700, 1), (20_000, 2)]
+    assert logged == []
+
+
+@needs_node
+def test_turning_off_an_open_radar_idles_it_then_closes_its_port():
+    controls, idles, passed, logged, _ = run_ports(TURNED_OFF, until=60_000)
+    assert since(10_000, idles) == idles == [(10_000, RADAR_00)]
+    assert since(10_000, passed) == [(10_000, 2)]
+    assert since(10_000, controls) == [(11_000, 0, False)]
+    assert logged == []
+    # the load leaves after the idle command
+    out = run_timed(named(json.loads(FLOWS.read_text()), PORTS_NAME), TURNED_OFF, until=60_000)
+    assert [item["output"] for item in out["sent"] if item["at"] == 10_000] == [IDLE_OUTPUT, LOAD_OUTPUT]
+
+
+@needs_node
+def test_turning_off_a_radar_whose_port_is_not_open_sends_no_idle():
+    events = [(0, is_open()), (200, radars_load(1, r00=True)), (10_000, radars_load(2, r00=False))]
+    controls, idles, passed, logged, _ = run_ports(events, until=60_000)
+    assert idles == []
+    assert since(10_000, controls) == [(10_000, 0, False)]
+    assert since(10_000, passed) == [(10_000, 2)]
+    assert logged == []
+
+
+@needs_node
+def test_turning_on_a_radar_reopens_its_port_before_the_load_passes():
+    events = [*TURNED_OFF, (20_000, radars_load(3, r00=True)), (20_600, is_open(0))]
+    controls, idles, passed, logged, _ = run_ports(events, until=60_000)
+    assert since(20_000, controls) == [(20_000, 0, False), (20_500, 0, True)]
+    assert since(20_000, idles) == []
+    assert since(20_000, passed) == [(22_500, 3)]
+    assert logged == []
+
+
+@needs_node
+def test_a_load_for_a_radar_that_is_on_and_open_changes_nothing():
+    events = [(0, is_open(0)), (200, radars_load(1, r00=True)), (10_000, radars_load(2, r00=True))]
+    controls, idles, passed, logged, _ = run_ports(events, until=60_000)
+    assert since(10_000, controls) == []
+    assert idles == []
+    assert since(10_000, passed) == [(10_000, 2)]
+    assert logged == []
+
+
+@needs_node
+def test_off_then_on_inside_a_second_ends_open_and_set_up_once():
+    events = [(0, is_open(0)), (200, radars_load(1, r00=True)), (10_000, radars_load(2, r00=False)),
+              (10_300, radars_load(3, r00=True)), (11_100, is_open()), (12_600, is_open(0))]
+    controls, idles, passed, logged, _ = run_ports(events, until=60_000)
+    assert idles == [(10_000, RADAR_00)]
+    assert since(10_000, controls) == [(11_000, 0, False), (12_000, 0, False), (12_500, 0, True)]
+    assert since(10_000, passed) == [(10_000, 2), (14_500, 3)]
+    assert logged == []
+
+
+@needs_node
+def test_on_then_off_inside_a_second_ends_closed():
+    events = [*TURNED_OFF, (20_000, radars_load(3, r00=True)), (20_200, radars_load(4, r00=False)),
+              (20_600, is_open(0)), (23_600, is_open())]
+    controls, idles, passed, logged, _ = run_ports(events, until=60_000)
+    assert since(20_000, controls) == [(20_000, 0, False), (20_500, 0, True), (23_500, 0, False)]
+    assert since(20_000, idles) == [(22_500, RADAR_00)]
+    # load 3 never reaches the guard: the newer one replaced it
+    assert since(20_000, passed) == [(20_200, 4)]
+    assert logged == []
+
+
+@needs_node
+def test_a_newer_load_replaces_one_that_waits():
+    events = [(0, is_open()), (200, radars_load(1, r00=True)), (4000, radars_load(2, r00=True))]
+    _, _, passed, logged, _ = run_ports(events, until=60_000)
+    assert passed == [(5700, 2)]
+    assert logged == []
+
+
+@needs_node
+def test_a_storm_of_loads_keeps_the_spacing():
+    # 20 loads 100 ms apart, 00 off and on in turn, ending on; the port's status follows what the node sends
+    storm = [(10_000 + 100 * k, radars_load(2 + k, r00=k % 2 == 1)) for k in range(20)]
+    turned = [(11_000, 0, False), (12_000, 0, False), (12_500, 0, True)]
+    world = [(at + 100, is_open(0) if enabled else is_open()) for at, _, enabled in turned]
+    events = sorted([(0, is_open(0)), (200, radars_load(1, r00=True)), *storm, *world], key=lambda each: each[0])
+    controls, idles, passed, logged, _ = run_ports(events, until=60_000)
+    assert since(10_000, controls) == turned
+    # a start only 500 ms after a stop of the same port, and nothing for that port in the 2 s after a start
+    port = [(at, enabled) for at, index, enabled in controls if index == 0]
+    for k, (at, enabled) in enumerate(port):
+        if enabled:
+            assert k > 0 and port[k - 1] == (at - 500, False)
+            assert all(later >= at + 2000 for later, _ in port[k + 1:])
+    assert idles == [(10_000, RADAR_00)]
+    # a load that turns the radar off passes at once; of the ones that turn it on only the last does, 2 s after the
+    # start
+    off = [(at, msg["load"]) for k, (at, msg) in enumerate(storm) if k % 2 == 0]
+    assert since(10_000, passed) == [*off, (14_500, 21)]
+    assert logged == []
+
+
+@needs_node
+@pytest.mark.parametrize("payload", [{"sensors": {}}, None, {"sensors": {"radars": [{"enabled": True}]}}],
+                         ids=["no radars", "no config", "a list"])
+def test_a_config_without_radars_closes_every_port(payload):
+    events = [(0, is_open(0)), (200, {**radars_load(1), "payload": payload})]
+    controls, idles, passed, logged, _ = run_ports(events, until=60_000)
+    assert controls == [*UNUSED_CLOSED, (4200, 0, False)]
+    assert idles == [(3200, RADAR_00)]
+    assert passed == [(3200, 1)]
+    assert logged == []
+
+
+@needs_node
+def test_a_change_of_the_clock_changes_nothing():
+    events = sorted([*ON_AND_ABSENT, (3300, clock_step(3_600_000)), (3600, clock_step(-7_200_000))], key=lambda each: each[0])
+    assert run_ports(events, until=60_000)[:4] == run_ports(ON_AND_ABSENT, until=60_000)[:4]
+    assert "Date" not in named(json.loads(FLOWS.read_text()), PORTS_NAME)["func"]
+
+
+@needs_node
+def test_a_deploy_empties_the_record():
+    # every serial node is built again and has tried its port again, so what the node remembers holds no more
+    left = {"state": {"starting": False, "held": None, "ports": {
+        name: {"want": False, "stopped": True, "started": False, "busy": False} for name in RADAR_NAMES}}}
+    controls, idles, passed, logged, _ = run_ports([(0, is_open(0)), (200, radars_load(1, r00=True))], until=60_000,
+                                                   context=left)
+    assert controls == UNUSED_CLOSED
+    assert idles == []
+    assert passed == [(3200, 1)]
+    assert logged == []
+
+
+def test_the_port_node_sits_between_the_config_link_and_the_guard():
+    flows = json.loads(FLOWS.read_text())
+    by_id = {node["id"]: node for node in flows}
+    ports = named(flows, PORTS_NAME)
+    guard, tag = guard_nodes()
+    assert (ports["type"], ports["outputs"], ports["z"]) == ("function", 6, tab_id(flows, "capture-radar"))
+    assert by_id[INIT_CONFIG_LINK_IN]["wires"] == [[ports["id"]]]
+    assert ports["wires"] == [[control] for control in PORT_CONTROLS] + [[RADAR_DIRECTOR_IN], [guard["id"]]]
+    # nothing but the port node and the round's tag reaches the guard
+    assert sorted(node["id"] for node in flows for output in node.get("wires") or [] if guard["id"] in output) == \
+        sorted([ports["id"], tag["id"]])
+
+
+def test_each_port_control_holds_its_radars_port():
+    flows = json.loads(FLOWS.read_text())
+    by_id = {node["id"]: node for node in flows}
+    for index, control_id in enumerate(PORT_CONTROLS):
+        control = by_id[control_id]
+        assert control["type"] == "serial control"
+        port = by_id[control["serial"]]
+        assert (port["type"], port["serialport"]) == ("serial-port", f"${{TM_RADAR_SERIAL_PORT_0{index}}}")
+        assert control["wires"] == [[]]
+    assert [node["id"] for node in flows if node["type"] == "serial control"] == PORT_CONTROLS
 
 
 @needs_node
@@ -11727,25 +11979,25 @@ def test_a_copy_that_ends_early_drops_its_claimed_request(name, msg):
     assert "45.52" not in json.dumps(result["results"])
 
 
-SERIAL_TYPES = ("serial-port", "serial in", "serial out")
+SERIAL_TYPES = ("serial-port", "serial in", "serial out", "serial control")
 
 
 def test_no_node_is_switched_off_in_the_repo():
-    """The installer switches off the serial nodes of a radar whose port isn't there (flows.json.j2); the repo's
-    file keeps every one on, so a device with all four radars gets this file as it is."""
+    """Every device gets this file as it is: "open and close radar ports" decides from config.yml, while Node-RED
+    runs, which radar's port is open."""
     flows = json.loads(FLOWS.read_text())
     assert [node["id"] for node in flows if node["type"] in SERIAL_TYPES and "d" in node] == []
 
 
 def test_each_radar_has_one_port_one_receive_and_one_send():
-    """What flows.json.j2 relies on: each radar name is one serial-port node's ${name}, read by one serial in and
-    written by one serial out, and no other node uses the port."""
+    """Each radar name is one serial-port node's ${name}, read by one serial in, written by one serial out, and
+    opened and closed by one serial control, and no other node uses the port."""
     flows = json.loads(FLOWS.read_text())
     ports = [node for node in flows if node["type"] == "serial-port"]
     assert sorted(node["serialport"] for node in ports) == [f"${{{name}}}" for name in RADAR_NAMES]
     for port in ports:
         users = sorted(node["type"] for node in flows if node.get("serial") == port["id"])
-        assert users == ["serial in", "serial out"], port["serialport"]
+        assert users == ["serial control", "serial in", "serial out"], port["serialport"]
         [receive] = [node for node in flows if node["type"] == "serial in" and node["serial"] == port["id"]]
         assert SERIAL_IN[receive["id"]] == port["serialport"][2:-1]
     assert sum(node["type"] in ("serial in", "serial out") for node in flows) == 8
