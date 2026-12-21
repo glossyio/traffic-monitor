@@ -6,10 +6,10 @@
         "node-red-contrib-aedes": "~1.4.0",
         "node-red-contrib-image-output": "~0.6.4",
         "node-red-dashboard": "~3.6.6",
-        "node-red-node-serialport": "~2.0.3",
+        "node-red-node-serialport": "~2.1.0",
         "node-red-node-sqlite": "~2.0.1",
         "node-red-node-base64": "~1.0.0",
-        "@flowfuse/node-red-dashboard": "~1.37.0"
+        "@flowfuse/node-red-dashboard": "~1.38.0"
     },
     "overrides": {
         "mongodb": "7.10.0",
