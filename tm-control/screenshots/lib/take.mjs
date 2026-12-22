@@ -69,6 +69,8 @@ export const redirectIssue = ({ where, path: address, landed }) =>
   landed === address ? null : { where, kind: 'redirect', text: `${address} landed on ${landed}` }
 
 export async function take({ repoRoot, ref, out, only: asked, lenient = false, python, backendPort, uiPort }) {
+  // First of all: on a taken port may be another run, serving the very files this one would replace
+  await portsFree([backendPort, uiPort])
   const label = ref ? 'before' : 'after'
   const dir = path.join(out, label)
   const work = path.join(out, 'work', label)
@@ -81,7 +83,6 @@ export async function take({ repoRoot, ref, out, only: asked, lenient = false, p
   const { only, missing, run } = plan(asked, all, { lenient })
   const { VIEWPORTS, capture, launch, measure, newContext, settle, shoot, watch } = await import('./browser.mjs')
 
-  await portsFree([backendPort, uiPort])
   fs.rmSync(path.join(work, 'run'), { recursive: true, force: true })
   const servers = new Servers({ tree, runDir: path.join(work, 'run'), python, backendPort, uiPort })
   const { base } = servers

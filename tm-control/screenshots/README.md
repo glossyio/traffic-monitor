@@ -15,7 +15,7 @@ npx playwright-core install --only-shell --no-remove chromium
 ```
 
 The second command downloads a browser with no window to `~/.cache/ms-playwright` (about 280 MB). `--no-remove` keeps
-it from deleting browsers that other tools put there.
+it from deleting browsers that other tools put there. To use another Chromium, set `TM_SHOTS_CHROME` to its path.
 
 ## Take the pictures
 
@@ -31,7 +31,7 @@ It pictures `origin/dev` ("before"; run `git fetch` first), then your working tr
 ```text
 before: 112 pictures of 80 page views, 0 issues, 0 origins refused → .tm-control-shots/before/shots.json
 after: 112 pictures of 80 page views, 0 issues, 0 origins refused → .tm-control-shots/after/shots.json
-14 changed, 0 new, 0 gone, 98 same → .tm-control-shots/index.html
+22 changed, 0 new, 0 gone, 90 same → .tm-control-shots/index.html
 ```
 
 Open `index.html` in a browser. While you work on one page, `--only` is quicker, and keeps the other pictures of an
@@ -85,7 +85,9 @@ with its before, its after, and the difference between them, in which whatever i
 shrank comes first, then the largest share of the picture that differs. A phone's picture opens on what a person sees
 first; scroll inside it for the rest.
 
-Pages that show a clock or a time always differ a little.
+Pages that show a clock or a time differ in every run, each by less than 1% of the picture, even when nothing changed:
+Date and time and its scene, Home, and the open folds of Software update and Location. For two sides with the same UI
+that is all the report should show.
 
 ## Add a page
 
@@ -112,4 +114,5 @@ the walk is handed can gain a field, and can't lose or rename one.
 
 ## How long it takes
 
-About ten minutes for a full `review`.
+About ten minutes for a full `review`, and one or two for a few pages with `--only`. `.tm-control-shots/` grows to about
+750 MB, nearly all of it `work/`.

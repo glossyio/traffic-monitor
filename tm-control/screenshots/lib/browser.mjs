@@ -3,6 +3,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { chromium } from 'playwright-core'
+import { inTallWindow } from './tall.mjs'
 
 export const VIEWPORTS = { phone: { width: 375, height: 812 }, desk: { width: 1366, height: 768 } }
 
@@ -122,9 +123,11 @@ const toTop = async (page) => {
 export async function shoot(page, dir, file) {
   fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true })
   await toTop(page)
-  const height = await page.evaluate(() => Math.max(document.documentElement.scrollHeight, document.body.scrollHeight))
   // `animations` finishes what moves, so that two pictures of one page don't differ by a frame
-  await page.screenshot({ path: path.join(dir, file), fullPage: true, animations: 'disabled' })
+  const height = await inTallWindow(page, async (tall) => {
+    await page.screenshot({ path: path.join(dir, file), fullPage: true, animations: 'disabled' })
+    return tall
+  })
   return { file, height }
 }
 

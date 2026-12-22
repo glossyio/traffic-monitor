@@ -1,7 +1,12 @@
 // One run's rules: which pages --only keeps, and that one page's failure doesn't stop the rest.
 import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import fs from 'node:fs'
+import net from 'node:net'
+import os from 'node:os'
+import path from 'node:path'
 import test from 'node:test'
-import { each, plan, redirectIssue, states, wanted } from '../lib/take.mjs'
+import { each, plan, redirectIssue, states, take, wanted } from '../lib/take.mjs'
 import { PAGES, VARIANTS } from '../pages.mjs'
 
 test('with no --only everything is taken; with one, a state or a page by name', () => {
@@ -51,4 +56,19 @@ test('in a review, a page only the other tree has is left out, and nothing left 
   assert.deepEqual(plan(['air'], all, { lenient: true }), { only: [], missing: ['air'], run: [] })
   assert.equal(plan([], all, { lenient: true }).run.length, 7)
   assert.throws(() => plan(['air'], all, { lenient: false }), /air/)
+})
+
+test('a taken port stops the run before it touches the files another run may be serving', async () => {
+  const other = net.createServer().listen(0, '127.0.0.1')
+  await once(other, 'listening')
+  const { port } = other.address()
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'shots-take-'))
+  const repoRoot = path.resolve(import.meta.dirname, '../../..')
+  try {
+    await assert.rejects(take({ repoRoot, ref: null, out, only: [], python: 'python3', backendPort: port, uiPort: port }), new RegExp(String(port)))
+    assert.deepEqual(fs.readdirSync(out), [])
+  } finally {
+    other.close()
+    fs.rmSync(out, { recursive: true, force: true })
+  }
 })
