@@ -7,6 +7,7 @@
     "types": ["vite/client"],
     "strict": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
@@ -14,5 +15,5 @@
     "noUnusedParameters": true,
     "jsx": "preserve"
   },
-  "include": ["src/**/*.ts", "src/**/*.vue", "tests/**/*.ts", "vite.config.ts", "vite.home-button.config.ts", "vite.charts.ts"]
+  "include": ["src/**/*.ts", "src/**/*.vue", "tests/**/*.ts", "vite.config.ts", "vite.home-button.config.ts", "vite.browsers.ts", "vite.charts.ts"]
 }

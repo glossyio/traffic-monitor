@@ -1,4 +1,5 @@
 import { defineConfig, type Plugin } from 'vite'
+import { BROWSERS } from './vite.browsers.ts'
 
 // The home button's script, built after the control app into the same dist/: one file that nginx serves at
 // /home-button.js and adds to each app's page. It runs on someone else's page, so it stays small and plain: no Vue,
@@ -19,6 +20,7 @@ const sizeLimit: Plugin = {
 export default defineConfig({
   plugins: [sizeLimit],
   build: {
+    target: BROWSERS,
     outDir: 'dist',
     emptyOutDir: false,
     lib: {
