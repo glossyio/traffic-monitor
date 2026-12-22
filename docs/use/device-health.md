@@ -149,9 +149,11 @@ The Hardware group has a row for each radar that is plugged in or turned on in `
 | Passed: open in Node-RED | Node-RED reads the radar. The row gives the time since its last reading. |
 | Problem: its radar is not plugged in | `config.yml` turns on a radar whose port isn't there: its cable is out, or the radar has failed. Plug it in, or turn the radar off in `config.yml`. |
 | Problem: it wasn't there when Node-RED last started | Node-RED gets the radars that are plugged in when it starts. Choose **Restart Node-RED**; counting stops for about a minute. Restarting the device does the same. |
-| Problem: Node-RED hasn't opened the port | Choose **Restart Node-RED**. If that doesn't help, unplug the radar and plug it back in. A radar added after the software was installed, or unplugged while the installer or an update ran, needs the installer first: `tmsetup.sh -t node-red-tm` (see [Installer options](../reference/tmsetup.md)). |
+| Problem: Node-RED hasn't opened the port | Choose **Restart Node-RED**. If that doesn't help, unplug the radar and plug it back in. |
 | Warning | The radar is plugged in but not turned on in `config.yml`, or no line in `node-red-tm.env` names its port. The row says which. |
 | Couldn't run | Something the check reads couldn't be read. The row says what; choose **Restart Node-RED** when it offers it. |
+
+Each time Node-RED starts, it logs a line like `serial port /dev/ttyACM1 error: … cannot open` for each radar port with nothing plugged in, and a second one when `config.yml` turns that radar on. That is expected.
 
 ### The reference pictures check
 

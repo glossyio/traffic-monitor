@@ -5300,7 +5300,7 @@
                 "7c7577ee1b447bf6"
             ],
             [
-                "17f2bd782fa7cc56"
+                "210c8f4e55440d47"
             ]
         ]
     },
@@ -5329,7 +5329,7 @@
                 "97c84e89eb5bd113"
             ],
             [
-                "066f88dde7da13c1"
+                "ad180c2820290f3e"
             ]
         ]
     },
@@ -5358,7 +5358,7 @@
                 "3b4f896b6f34c759"
             ],
             [
-                "1541dc8a3c363ce5"
+                "b029b9c52a39bb0f"
             ]
         ]
     },
@@ -5387,7 +5387,7 @@
                 "1ad62db35274c50d"
             ],
             [
-                "975c56420517a092"
+                "a7ecbbdee05b6152"
             ]
         ]
     },
@@ -5978,7 +5978,7 @@
         "z": "1c71c8f26f5b7b19",
         "g": "805c5feafbb3610b",
         "name": "init: query radar settings, ~4.5-sec each",
-        "func": "//send parameters to query, start with PI (idle) and end with PA (active)\n// required as a long string of these commands will sometimes not report back\n// clear buffer between each command with ctr+c (hex \\x03)\n\nmsg.complete = false;\n\nconst myRadars = global.get('config.sensors.radars');\n\nfor (let radarName in myRadars) {\n    if (myRadars.hasOwnProperty(radarName)) {\n        const radarConfig = myRadars[radarName];\n        \n        // Skip disabled radars\n        if (!radarConfig.enabled) continue;\n        \n        // Keep attribute_array as-is (no api_commands included)\n        const attribute_array = [\"PI\", \"?P\", \"?D\", \"?V\", \"?B\", \"??\", \n            \"U?\", \"u?\", \"F?\", \"O?\", \"?F\", \"t?\", \"s?\", \"^?\", \"PA\"];\n\n        // send each, clear it with ctr+c which is hex code 0x03\n        const hexCode = '\\x03'; // 0x03 hex code\n        const delay = 200; // in ms\n        const delay_short = 50;\n        // 200+50 = 250 ms per attribute\n\n        node.send({ topic: radarName, payload: hexCode });\n        await new Promise(resolve => setTimeout(resolve, delay_short));\n\n        for (let i = 0; i < attribute_array.length; i++) {\n            node.send({ topic: radarName, payload: attribute_array[i] });\n            await new Promise(resolve => setTimeout(resolve, delay));\n            node.send({ topic: radarName, payload: hexCode });\n            await new Promise(resolve => setTimeout(resolve, delay_short));\n        }\n    }\n}\n\nmsg.complete = true;\nnode.done();\nreturn msg;\n",
+        "func": "//send parameters to query, start with PI (idle) and end with PA (active)\n// required as a long string of these commands will sometimes not report back\n// clear buffer between each command with ctr+c (hex \\x03)\n\nmsg.complete = false;\n\nconst myRadars = global.get('config.sensors.radars');\n\nfor (let radarName in myRadars) {\n    if (myRadars.hasOwnProperty(radarName)) {\n        const radarConfig = myRadars[radarName];\n        \n        // Skip disabled radars\n        if (!radarConfig.enabled) continue;\n        // A setup the guard started covers only the radars that were on in the load it started with: the port of\n        // a radar that a newer load turned on is still being opened, and that load's own setup follows.\n        if (Array.isArray(msg.radarSetupRadars) && !msg.radarSetupRadars.includes(radarName)) continue;\n        \n        // Keep attribute_array as-is (no api_commands included)\n        const attribute_array = [\"PI\", \"?P\", \"?D\", \"?V\", \"?B\", \"??\", \n            \"U?\", \"u?\", \"F?\", \"O?\", \"?F\", \"t?\", \"s?\", \"^?\", \"PA\"];\n\n        // send each, clear it with ctr+c which is hex code 0x03\n        const hexCode = '\\x03'; // 0x03 hex code\n        const delay = 200; // in ms\n        const delay_short = 50;\n        // 200+50 = 250 ms per attribute\n\n        node.send({ topic: radarName, payload: hexCode });\n        await new Promise(resolve => setTimeout(resolve, delay_short));\n\n        for (let i = 0; i < attribute_array.length; i++) {\n            node.send({ topic: radarName, payload: attribute_array[i] });\n            await new Promise(resolve => setTimeout(resolve, delay));\n            node.send({ topic: radarName, payload: hexCode });\n            await new Promise(resolve => setTimeout(resolve, delay_short));\n        }\n    }\n}\n\nmsg.complete = true;\nnode.done();\nreturn msg;\n",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -6136,7 +6136,7 @@
         "type": "function",
         "z": "1c71c8f26f5b7b19",
         "name": "init: radar settings, ~4-sec each",
-        "func": "//send parameters to query, start with PI (idle) and end with PA (active)\n// required as a long string of these commands will sometimes not report back\n// clear buffer between each command with ctr+c (hex \\x03)\n\nmsg.complete = false;\n\nconst myRadars = global.get('config.sensors.radars');\n\nfor (let radarName in myRadars) {\n    if (myRadars.hasOwnProperty(radarName)) {\n        const radarConfig = myRadars[radarName];\n        \n        // Skip disabled radars\n        if (!radarConfig.enabled) continue;\n        \n        // construct time zone elements\n        const date = new Date();\n        const offsetInMinutes = date.getTimezoneOffset();\n        const hours = Math.abs(Math.floor(offsetInMinutes / 60));\n        const minutes = Math.abs(offsetInMinutes % 60);\n        const offsetString = (offsetInMinutes >= 0 ? \"-\" : \"+\") +\n            hours.toString().padStart(2, '0') +\n            minutes.toString().padStart(2, '0');\n\n        // Build attribute_array with all api_commands from this radar\n        const attribute_array = [\n            \"PI\",\n            \"C=\" + Math.ceil(date.getTime()/1000) + \"\\n\",\n            \"CZ\" + \"GMT\" + offsetString + \"\\n\",\n            ...radarConfig.api_commands || [],  // Spread all api_commands\n            \"PA\", \n            \"A!\"\n        ];\n\n        // send each, clear it with ctr+c which is hex code 0x03\n        const hexCode = '\\x03'; // 0x03 hex code\n        const delay = 100; // ms delay\n        const delay_short = 50; // 150 ms per attribute\n\n        node.send({ topic: radarName, payload: hexCode });\n        await new Promise(resolve => setTimeout(resolve, delay_short));\n\n        for (let i = 0; i < attribute_array.length; i++) {\n            node.send({ topic: radarName, payload: attribute_array[i] });\n            await new Promise(resolve => setTimeout(resolve, delay));\n            node.send({ topic: radarName, payload: hexCode });\n            await new Promise(resolve => setTimeout(resolve, delay_short));\n        }\n    }\n}\n\nmsg.complete = true;\nnode.done();\nreturn msg;\n",
+        "func": "//send parameters to query, start with PI (idle) and end with PA (active)\n// required as a long string of these commands will sometimes not report back\n// clear buffer between each command with ctr+c (hex \\x03)\n\nmsg.complete = false;\n\nconst myRadars = global.get('config.sensors.radars');\n\nfor (let radarName in myRadars) {\n    if (myRadars.hasOwnProperty(radarName)) {\n        const radarConfig = myRadars[radarName];\n        \n        // Skip disabled radars\n        if (!radarConfig.enabled) continue;\n        // A setup the guard started covers only the radars that were on in the load it started with: the port of\n        // a radar that a newer load turned on is still being opened, and that load's own setup follows.\n        if (Array.isArray(msg.radarSetupRadars) && !msg.radarSetupRadars.includes(radarName)) continue;\n        \n        // construct time zone elements\n        const date = new Date();\n        const offsetInMinutes = date.getTimezoneOffset();\n        const hours = Math.abs(Math.floor(offsetInMinutes / 60));\n        const minutes = Math.abs(offsetInMinutes % 60);\n        const offsetString = (offsetInMinutes >= 0 ? \"-\" : \"+\") +\n            hours.toString().padStart(2, '0') +\n            minutes.toString().padStart(2, '0');\n\n        // Build attribute_array with all api_commands from this radar\n        const attribute_array = [\n            \"PI\",\n            \"C=\" + Math.ceil(date.getTime()/1000) + \"\\n\",\n            \"CZ\" + \"GMT\" + offsetString + \"\\n\",\n            ...radarConfig.api_commands || [],  // Spread all api_commands\n            \"PA\", \n            \"A!\"\n        ];\n\n        // send each, clear it with ctr+c which is hex code 0x03\n        const hexCode = '\\x03'; // 0x03 hex code\n        const delay = 100; // ms delay\n        const delay_short = 50; // 150 ms per attribute\n\n        node.send({ topic: radarName, payload: hexCode });\n        await new Promise(resolve => setTimeout(resolve, delay_short));\n\n        for (let i = 0; i < attribute_array.length; i++) {\n            node.send({ topic: radarName, payload: attribute_array[i] });\n            await new Promise(resolve => setTimeout(resolve, delay));\n            node.send({ topic: radarName, payload: hexCode });\n            await new Promise(resolve => setTimeout(resolve, delay_short));\n        }\n    }\n}\n\nmsg.complete = true;\nnode.done();\nreturn msg;\n",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -6235,7 +6235,7 @@
         "y": 280,
         "wires": [
             [
-                "5b2e8f41c7d93a06"
+                "69cddd942fc6aa89"
             ]
         ]
     },
@@ -6244,7 +6244,7 @@
         "type": "function",
         "z": "1c71c8f26f5b7b19",
         "name": "one radar setup at a time",
-        "func": "// One radar setup at a time, with the latest config. Each config load (Node-RED's start and each change to\n// config.yml) waits until 2 s pass with no newer one, then starts one setup with the latest. While a setup and its\n// question round run, a newer load waits; when the round ends (\"radar round ended\"), the latest waiting load starts\n// one more setup, and the loads before it are dropped. Two setups at once overlap their rounds, and the second\n// round's start drops the first round's answers.\n// Only the running setup's own round frees the way. The message this node sends comes back as its round's end (each\n// node on the way passes it on, and a copy keeps every property), with the id this node stamped on it as\n// radarSetupId, so the end of a round started by hand in the editor, or the late end of a setup the fallback already\n// freed, changes nothing. Not _msgid: Node-RED gives each message a function node sends the _msgid of the message\n// the node was handling, so a setup started when a round ends would carry that round's.\n// The fallback: a setup whose round never reports its end frees the way 30 s after it started for each radar enabled\n// in the config it started with, and never less than 30 s (a setup and its round take about 8 to 9 s for each\n// radar). It is a timer set when the setup starts and tied to that setup, so a change of the clock can't free the\n// way. Node-RED clears this node's timers when the flows stop.\nconst QUIET_MS = 2000;\nconst FREE_AFTER_MS_PER_RADAR = 30000;\nconst RUNNING = \"radarSetupRunning\"; // the running setup as { id (its radarSetupId), freeAfterMs }, or null\nconst WAITING = \"radarSetupWaiting\"; // the latest load not yet started, as { msg, at }, or null\nconst SETUP_ID = \"radarSetupId\"; // the property this node stamps on the message a setup starts with\n\n// a new setup's id: random, so no setup, round, or earlier deploy shares it\nconst newId = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);\n\n// Starts the waiting load once it has been quiet for 2 s and no setup runs. Each load sets its own check, and a\n// check that is early (a newer load came) sets another, so a stale check changes nothing. While a setup runs a check\n// does nothing: freeing the way checks again. Only the 2 s are judged by the clock: a clock that went back counts as\n// time up, so a change of the clock can start a setup sooner, never while one runs.\nfunction startWhenDue() {\n    const waiting = flow.get(WAITING);\n    if (!waiting || flow.get(RUNNING) != null) return;\n    const quiet = Date.now() - waiting.at;\n    if (quiet >= 0 && quiet < QUIET_MS) {\n        setTimeout(startWhenDue, QUIET_MS - quiet);\n        return;\n    }\n    const id = newId();\n    const freeAfterMs = FREE_AFTER_MS_PER_RADAR * Math.max(1, enabledRadars(waiting.msg));\n    waiting.msg[SETUP_ID] = id;\n    flow.set(WAITING, null);\n    flow.set(RUNNING, { id, freeAfterMs });\n    // the fallback, tied to this setup: it frees the way only while this setup still runs\n    setTimeout(() => {\n        const setup = flow.get(RUNNING);\n        if (setup != null && setup.id === id) free();\n    }, freeAfterMs);\n    node.send(waiting.msg);\n}\n\nfunction free() {\n    flow.set(RUNNING, null);\n    startWhenDue();\n}\n\n// The radars a load's setup goes through: the sensors.radars entries that are enabled, as \"init: radar settings\"\n// counts them\nfunction enabledRadars(load) {\n    const config = load.payload;\n    const radars = config !== null && typeof config === \"object\" && config.sensors !== null &&\n        typeof config.sensors === \"object\" ? config.sensors.radars : null;\n    if (radars === null || typeof radars !== \"object\") return 0;\n    return Object.keys(radars).filter((name) => radars[name] !== null && typeof radars[name] === \"object\" &&\n        radars[name].enabled).length;\n}\n\nif (msg.topic === \"radar round ended\") {\n    // only the running setup's own round frees the way; any other round's end, or one with no setup running,\n    // changes nothing\n    const setup = flow.get(RUNNING);\n    const id = msg[SETUP_ID];\n    if (setup != null && typeof id === \"string\" && setup.id === id) free();\n    return null;\n}\n\nflow.set(WAITING, { msg, at: Date.now() });\nsetTimeout(startWhenDue, QUIET_MS);\nreturn null;",
+        "func": "// One radar setup at a time, with the latest config. Each config load (Node-RED's start and each change to\n// config.yml) waits until 2 s pass with no newer one, then starts one setup with the latest. While a setup and its\n// question round run, a newer load waits; when the round ends (\"radar round ended\"), the latest waiting load starts\n// one more setup, and the loads before it are dropped. Two setups at once overlap their rounds, and the second\n// round's start drops the first round's answers.\n// The setup it starts covers only the radars that were on in the load it starts with: a radar that a newer load turned\n// on is still having its port opened, and that load's own setup follows. This node stamps their names on the message,\n// and the two nodes that send a setup's commands skip a radar that isn't among them.\n// Only the running setup's own round frees the way. The message this node sends comes back as its round's end (each\n// node on the way passes it on, and a copy keeps every property), with the id this node stamped on it as\n// radarSetupId, so the end of a round started by hand in the editor, or the late end of a setup the fallback already\n// freed, changes nothing. Not _msgid: Node-RED gives each message a function node sends the _msgid of the message\n// the node was handling, so a setup started when a round ends would carry that round's.\n// The fallback: a setup whose round never reports its end frees the way 30 s after it started for each radar enabled\n// in the config it started with, and never less than 30 s (a setup and its round take about 8 to 9 s for each\n// radar). It is a timer set when the setup starts and tied to that setup, so a change of the clock can't free the\n// way. Node-RED clears this node's timers when the flows stop.\nconst QUIET_MS = 2000;\nconst FREE_AFTER_MS_PER_RADAR = 30000;\nconst RUNNING = \"radarSetupRunning\"; // the running setup as { id (its radarSetupId), freeAfterMs }, or null\nconst WAITING = \"radarSetupWaiting\"; // the latest load not yet started, as { msg, at }, or null\nconst SETUP_ID = \"radarSetupId\"; // the property this node stamps on the message a setup starts with\nconst SETUP_RADARS = \"radarSetupRadars\"; // and the names of the radars that setup covers\n\n// a new setup's id: random, so no setup, round, or earlier deploy shares it\nconst newId = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);\n\n// Starts the waiting load once it has been quiet for 2 s and no setup runs. Each load sets its own check, and a\n// check that is early (a newer load came) sets another, so a stale check changes nothing. While a setup runs a check\n// does nothing: freeing the way checks again. Only the 2 s are judged by the clock: a clock that went back counts as\n// time up, so a change of the clock can start a setup sooner, never while one runs.\nfunction startWhenDue() {\n    const waiting = flow.get(WAITING);\n    if (!waiting || flow.get(RUNNING) != null) return;\n    const quiet = Date.now() - waiting.at;\n    if (quiet >= 0 && quiet < QUIET_MS) {\n        setTimeout(startWhenDue, QUIET_MS - quiet);\n        return;\n    }\n    const id = newId();\n    const radars = enabledRadars(waiting.msg);\n    const freeAfterMs = FREE_AFTER_MS_PER_RADAR * Math.max(1, radars.length);\n    waiting.msg[SETUP_ID] = id;\n    waiting.msg[SETUP_RADARS] = radars;\n    flow.set(WAITING, null);\n    flow.set(RUNNING, { id, freeAfterMs });\n    // the fallback, tied to this setup: it frees the way only while this setup still runs\n    setTimeout(() => {\n        const setup = flow.get(RUNNING);\n        if (setup != null && setup.id === id) free();\n    }, freeAfterMs);\n    node.send(waiting.msg);\n}\n\nfunction free() {\n    flow.set(RUNNING, null);\n    startWhenDue();\n}\n\n// The radars a load's setup goes through: the sensors.radars entries that are enabled, as \"init: radar settings\"\n// counts them\nfunction enabledRadars(load) {\n    const config = load.payload;\n    const radars = config !== null && typeof config === \"object\" && config.sensors !== null &&\n        typeof config.sensors === \"object\" ? config.sensors.radars : null;\n    if (radars === null || typeof radars !== \"object\") return [];\n    return Object.keys(radars).filter((name) => radars[name] !== null && typeof radars[name] === \"object\" &&\n        radars[name].enabled);\n}\n\nif (msg.topic === \"radar round ended\") {\n    // only the running setup's own round frees the way; any other round's end, or one with no setup running,\n    // changes nothing\n    const setup = flow.get(RUNNING);\n    const id = msg[SETUP_ID];\n    if (setup != null && typeof id === \"string\" && setup.id === id) free();\n    return null;\n}\n\nflow.set(WAITING, { msg, at: Date.now() });\nsetTimeout(startWhenDue, QUIET_MS);\nreturn null;",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -16555,6 +16555,181 @@
         "wires": [
             [
                 "c84e1a6d07b2f395"
+            ]
+        ]
+    },
+    {
+        "id": "69cddd942fc6aa89",
+        "type": "function",
+        "z": "1c71c8f26f5b7b19",
+        "name": "open and close radar ports",
+        "func": "// Opens and closes each radar's serial port to match config.yml, then hands the load to the setup guard.\n//\n// A port is wanted when its radar's entry under sensors.radars has enabled exactly true. The serial nodes open\n// every port when the flows start, before config.yml is read, so this node closes the ones that aren't wanted and\n// leaves the rest. What the serial module does, seen on a device with node-red-node-serialport 2.0.3:\n//  - A start on a port that is already in the module's pool adds a second listener: every reading arrives twice.\n//    So a start is always a stop, a pause, then the start. A stop of a stopped port does nothing.\n//  - A stop that lands while a port is opening leaves it open with nobody holding it, and the next start fails\n//    until Node-RED restarts. So a port's changes are spaced out, and nothing happens in the first seconds after\n//    the flows start, while the ports' first attempts run.\n//  - A write to a stopped port waits for ever. So the load waits here until every wanted port has been started\n//    and its echo has passed: the setup that follows the load then reaches an open port.\n// Timers only, no clock times: a unit with no clock battery steps its clock when NTP first answers.\nconst NAMES = [\"TM_RADAR_SERIAL_PORT_00\", \"TM_RADAR_SERIAL_PORT_01\", \"TM_RADAR_SERIAL_PORT_02\",\n               \"TM_RADAR_SERIAL_PORT_03\"];\nconst START_SETTLE_MS = 3000;  // after the first load, before anything is stopped or started\nconst IDLE_MS = 1000;          // between PI and the stop\nconst STOP_GAP_MS = 1000;      // after a stop, before that port's next change\nconst REOPEN_MS = 500;         // between a start's own stop and the start\nconst ECHO_MS = 2000;          // after a start, before that port's next change and before the load passes\nconst IDLE_OUT = 4;\nconst LOAD_OUT = 5;\n\nfunction mapping(value) {\n    return value !== null && typeof value === \"object\" && !Array.isArray(value) ? value : {};\n}\n\nlet state = context.get(\"state\");\nif (!state) {\n    state = { starting: true, held: null, ports: {} };\n    for (const name of NAMES) {\n        state.ports[name] = { want: null, stopped: false, started: false, busy: false };\n    }\n    context.set(\"state\", state);\n    setTimeout(() => {\n        state.starting = false;\n        NAMES.forEach(step);\n        release();\n    }, START_SETTLE_MS);\n}\n\nfunction out(index, message) {\n    const outputs = [null, null, null, null, null, null];\n    outputs[index] = message;\n    node.send(outputs);\n}\n\nfunction control(name, enabled) {\n    out(NAMES.indexOf(name), { payload: { enabled } });\n}\n\nfunction isOpen(name) {\n    return global.get(`tm_status.radars.${name}.port_open`) === true;\n}\n\n// The load passes once no wanted port is in the middle of a change. A load for a radar that was turned off\n// doesn't wait for that radar.\nfunction release() {\n    if (state.held === null || state.starting) {\n        return;\n    }\n    if (NAMES.some((name) => state.ports[name].want === true && state.ports[name].busy)) {\n        return;\n    }\n    const held = state.held;\n    state.held = null;\n    out(LOAD_OUT, held);\n}\n\nfunction stop(name) {\n    control(name, false);\n    state.ports[name].stopped = true;\n    state.ports[name].started = false;\n}\n\nfunction free(name) {\n    state.ports[name].busy = false;\n    step(name);\n    release();\n}\n\nfunction step(name) {\n    const port = state.ports[name];\n    if (state.starting || port.busy || port.want === null) {\n        return;\n    }\n    if (port.want === false) {\n        if (port.stopped) {\n            return;\n        }\n        port.busy = true;\n        if (isOpen(name)) {\n            // idle mode first, so the radar stops transmitting; the radar director turns this into PI\n            out(IDLE_OUT, { topic: name, payload: \"PI\" });\n            setTimeout(() => {\n                stop(name);\n                setTimeout(() => free(name), STOP_GAP_MS);\n            }, IDLE_MS);\n        } else {\n            stop(name);  // ends the serial module's retries for a port that isn't there\n            setTimeout(() => free(name), STOP_GAP_MS);\n        }\n        return;\n    }\n    if (isOpen(name)) {\n        port.stopped = false;\n        return;\n    }\n    if (port.started) {\n        return;  // started since its last stop and still not open: the serial module is retrying by itself\n    }\n    port.busy = true;\n    stop(name);\n    setTimeout(() => {\n        control(name, true);\n        port.stopped = false;\n        port.started = true;\n        setTimeout(() => free(name), ECHO_MS);\n    }, REOPEN_MS);\n}\n\nconst radars = mapping(mapping(mapping(msg.payload).sensors).radars);\nfor (const name of NAMES) {\n    state.ports[name].want = mapping(radars[name]).enabled === true;\n}\nstate.held = msg;  // only the newest load is kept, as the guard keeps only the newest\nNAMES.forEach(step);\nrelease();\nreturn null;",
+        "outputs": 6,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "// A start of the flows, a Deploy in the editor included, builds every serial node again, so every port has been\n// tried again and nothing this node remembers holds.\ncontext.set(\"state\", null);",
+        "finalize": "",
+        "libs": [],
+        "x": 1600,
+        "y": 390,
+        "wires": [
+            [
+                "ad9ac74fc03164d8"
+            ],
+            [
+                "d064adafdf1c7c13"
+            ],
+            [
+                "2573d02b808112d6"
+            ],
+            [
+                "ad264b5e17a3558c"
+            ],
+            [
+                "05a58d9ee463c696"
+            ],
+            [
+                "5b2e8f41c7d93a06"
+            ]
+        ]
+    },
+    {
+        "id": "ad9ac74fc03164d8",
+        "type": "serial control",
+        "z": "1c71c8f26f5b7b19",
+        "name": "port control RADAR_00",
+        "serial": "6739e78652771a41",
+        "x": 1860,
+        "y": 345,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "d064adafdf1c7c13",
+        "type": "serial control",
+        "z": "1c71c8f26f5b7b19",
+        "name": "port control RADAR_01",
+        "serial": "d4f8fcd8e734b75f",
+        "x": 1860,
+        "y": 375,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "2573d02b808112d6",
+        "type": "serial control",
+        "z": "1c71c8f26f5b7b19",
+        "name": "port control RADAR_02",
+        "serial": "8fcc984759daf862",
+        "x": 1860,
+        "y": 405,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "ad264b5e17a3558c",
+        "type": "serial control",
+        "z": "1c71c8f26f5b7b19",
+        "name": "port control RADAR_03",
+        "serial": "9436149d39191450",
+        "x": 1860,
+        "y": 435,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "210c8f4e55440d47",
+        "type": "switch",
+        "z": "1c71c8f26f5b7b19",
+        "name": "port open?",
+        "property": "tm_status.radars.TM_RADAR_SERIAL_PORT_00.port_open",
+        "propertyType": "global",
+        "rules": [
+            {
+                "t": "true"
+            }
+        ],
+        "checkall": "true",
+        "repair": false,
+        "outputs": 1,
+        "x": 850,
+        "y": 160,
+        "wires": [
+            [
+                "17f2bd782fa7cc56"
+            ]
+        ]
+    },
+    {
+        "id": "ad180c2820290f3e",
+        "type": "switch",
+        "z": "1c71c8f26f5b7b19",
+        "name": "port open?",
+        "property": "tm_status.radars.TM_RADAR_SERIAL_PORT_01.port_open",
+        "propertyType": "global",
+        "rules": [
+            {
+                "t": "true"
+            }
+        ],
+        "checkall": "true",
+        "repair": false,
+        "outputs": 1,
+        "x": 850,
+        "y": 240,
+        "wires": [
+            [
+                "066f88dde7da13c1"
+            ]
+        ]
+    },
+    {
+        "id": "b029b9c52a39bb0f",
+        "type": "switch",
+        "z": "1c71c8f26f5b7b19",
+        "name": "port open?",
+        "property": "tm_status.radars.TM_RADAR_SERIAL_PORT_02.port_open",
+        "propertyType": "global",
+        "rules": [
+            {
+                "t": "true"
+            }
+        ],
+        "checkall": "true",
+        "repair": false,
+        "outputs": 1,
+        "x": 850,
+        "y": 320,
+        "wires": [
+            [
+                "1541dc8a3c363ce5"
+            ]
+        ]
+    },
+    {
+        "id": "a7ecbbdee05b6152",
+        "type": "switch",
+        "z": "1c71c8f26f5b7b19",
+        "name": "port open?",
+        "property": "tm_status.radars.TM_RADAR_SERIAL_PORT_03.port_open",
+        "propertyType": "global",
+        "rules": [
+            {
+                "t": "true"
+            }
+        ],
+        "checkall": "true",
+        "repair": false,
+        "outputs": 1,
+        "x": 850,
+        "y": 400,
+        "wires": [
+            [
+                "975c56420517a092"
             ]
         ]
     },
