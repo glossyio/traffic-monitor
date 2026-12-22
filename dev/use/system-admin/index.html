@@ -2637,7 +2637,7 @@ sudo<span class="w"> </span>podman<span class="w"> </span>ps<span class="w">    
 </tr>
 <tr>
 <td>Add a radar the device wasn't installed with</td>
-<td>Rerun the installer for Node-RED, which switches the radar's serial port on in the flows: <code>bash traffic-monitor/script/tmsetup.sh -t node-red-tm</code>.</td>
+<td>Plug it in and restart Node-RED from the <a href="../device-health/#the-radar-check">Status page</a>'s radar row. Then turn the radar on in Node-RED's <code>config.yml</code>, with <code>enabled: true</code> in its entry under <a href="../../configuration/node-red-config/#sensorsradars"><code>sensors.radars</code></a>.</td>
 </tr>
 <tr>
 <td>Add or change an AI accelerator</td>

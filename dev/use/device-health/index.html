@@ -3108,7 +3108,7 @@
 </tr>
 <tr>
 <td>Problem: Node-RED hasn't opened the port</td>
-<td>Choose <strong>Restart Node-RED</strong>. If that doesn't help, unplug the radar and plug it back in. A radar added after the software was installed, or unplugged while the installer or an update ran, needs the installer first: <code>tmsetup.sh -t node-red-tm</code> (see <a href="../../reference/tmsetup/">Installer options</a>).</td>
+<td>Choose <strong>Restart Node-RED</strong>. If that doesn't help, unplug the radar and plug it back in.</td>
 </tr>
 <tr>
 <td>Warning</td>
@@ -3120,6 +3120,7 @@
 </tr>
 </tbody>
 </table>
+<p>Each time Node-RED starts, it logs a line like <code>serial port /dev/ttyACM1 error: … cannot open</code> for each radar port with nothing plugged in, and a second one when <code>config.yml</code> turns that radar on. That is expected.</p>
 <h3 id="the-reference-pictures-check">The reference pictures check<a class="headerlink" href="#the-reference-pictures-check" title="Permanent link">&para;</a></h3>
 <p>At a place where you turned on <a href="../location/#pictures-the-device-takes-on-its-own">pictures the device takes on its own</a>, the <strong>Reference pictures</strong> check, in the Apps group, says whether the device can keep taking them. It reads the place in use only, and links to the Location page.</p>
 <table>

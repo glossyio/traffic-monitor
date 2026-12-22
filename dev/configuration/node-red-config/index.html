@@ -3137,7 +3137,7 @@
 <td><code>enabled</code></td>
 <td><code>true</code> or <code>false</code></td>
 <td><code>true</code> for <code>TM_RADAR_SERIAL_PORT_00</code></td>
-<td>Read this radar. Set it to <code>false</code> on a device without a radar.</td>
+<td>Read this radar. Set it to <code>false</code> on a device without a radar. Node-RED closes the port of a radar that is off and puts the radar in idle mode, and opens the port and sets the radar up when it is turned on, a few seconds after the file is saved.</td>
 </tr>
 <tr>
 <td><code>cosine_inbound_deg</code></td>

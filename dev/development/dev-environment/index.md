@@ -17,6 +17,8 @@ To develop on a device:
 1. Commit your changes to a branch of your fork.
 1. Open a pull request, following [Contributing](https://docs.trafficmonitor.ai/dev/development/contributing/index.md).
 
+After a Deploy in the editor on a device, restart Node-RED before turning a radar off or on. Otherwise each line from the radar can arrive twice and garbled, and the radar isn't read until Node-RED restarts.
+
 ## Database schema
 
 The tables are defined by numbered SQL migrations in `container/node-red-tm/schema/migrations/`, not by the flows. Each time `node-red-tm.service` starts, it applies the migrations the database doesn't have yet, before Node-RED opens it. The `README.md` in the schema directory describes the whole process, from writing a migration to testing the upgrade on a Pi.

@@ -2540,6 +2540,7 @@
 <li>Commit your changes to a branch of your fork.</li>
 <li>Open a pull request, following <a href="../contributing/">Contributing</a>.</li>
 </ol>
+<p>After a Deploy in the editor on a device, restart Node-RED before turning a radar off or on. Otherwise each line from the radar can arrive twice and garbled, and the radar isn't read until Node-RED restarts.</p>
 <h2 id="database-schema">Database schema<a class="headerlink" href="#database-schema" title="Permanent link">&para;</a></h2>
 <p>The tables are defined by numbered SQL migrations in <code>container/node-red-tm/schema/migrations/</code>, not by the flows. Each time <code>node-red-tm.service</code> starts, it applies the migrations the database doesn't have yet, before Node-RED opens it. The <code>README.md</code> in the schema directory describes the whole process, from writing a migration to testing the upgrade on a Pi.</p>
 <p>To change the schema:</p>

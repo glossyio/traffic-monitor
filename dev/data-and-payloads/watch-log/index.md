@@ -62,7 +62,7 @@ The two tables follow one pattern, so a column in one has a counterpart in the o
 | What the sensor delivered                           | the four frame rates, means over the window | `last_reading_at`, as at `time` |
 | Detection                                           | `detection_enabled`                         |                                 |
 
-Some differences stay. Frigate keeps running a camera that `config.yml` switches off, so that camera's row still shows what Frigate said. A radar that `config.yml` switches off is held in idle and isn't asked, so its row has `radar_answers` 0 and `radar_on` empty. The device asks Frigate about a camera's switch when a status report arrives, and asks each radar once a minute on its own clock, so a Frigate that sent nothing isn't asked and a silent radar is.
+Some differences stay. Frigate keeps running a camera that `config.yml` switches off, so that camera's row still shows what Frigate said. A radar that `config.yml` switches off is put in idle, its port is closed, and it isn't asked, so its row has `port_open` 0, `radar_answers` 0, and `radar_on` empty. The device asks Frigate about a camera's switch when a status report arrives, and asks each radar once a minute on its own clock, so a Frigate that sent nothing isn't asked and a silent radar is.
 
 ## How to read it
 
@@ -89,7 +89,7 @@ What a radar row looks like:
 | What happened                                                          | How the row looks                                                                                       |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | Watching                                                               | `config_enabled`, `port_open`, and `radar_on` all 1, `radar_answers` about 5                            |
-| The radar was switched off in `config.yml`                             | `config_enabled` 0, `deployment_id` empty, `radar_answers` 0, `radar_on` empty                          |
+| The radar was switched off in `config.yml`                             | `config_enabled` 0, `deployment_id` empty, `port_open` 0, `radar_answers` 0, `radar_on` empty           |
 | The radar was in idle for all or part of the window                    | `radar_on` 0. The port is still open, and the row would otherwise look like a working radar.            |
 | The radar was set up during the window, as when `config.yml` was saved | `radar_on` 0, because a setup puts the radar in idle for a few seconds, and `radar_answers` more than 5 |
 | The radar didn't answer                                                | `radar_answers` 0 or low, `radar_on` empty when there were no answers                                   |

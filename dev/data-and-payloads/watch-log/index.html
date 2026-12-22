@@ -2742,7 +2742,7 @@
 </tr>
 </tbody>
 </table>
-<p>Some differences stay. Frigate keeps running a camera that <code>config.yml</code> switches off, so that camera's row still shows what Frigate said. A radar that <code>config.yml</code> switches off is held in idle and isn't asked, so its row has <code>radar_answers</code> 0 and <code>radar_on</code> empty. The device asks Frigate about a camera's switch when a status report arrives, and asks each radar once a minute on its own clock, so a Frigate that sent nothing isn't asked and a silent radar is.</p>
+<p>Some differences stay. Frigate keeps running a camera that <code>config.yml</code> switches off, so that camera's row still shows what Frigate said. A radar that <code>config.yml</code> switches off is put in idle, its port is closed, and it isn't asked, so its row has <code>port_open</code> 0, <code>radar_answers</code> 0, and <code>radar_on</code> empty. The device asks Frigate about a camera's switch when a status report arrives, and asks each radar once a minute on its own clock, so a Frigate that sent nothing isn't asked and a silent radar is.</p>
 <h2 id="how-to-read-it">How to read it<a class="headerlink" href="#how-to-read-it" title="Permanent link">&para;</a></h2>
 <p>A camera was watching in a window when <code>config_enabled</code>, <code>camera_on</code>, and <code>detection_enabled</code> are all 1, <code>camera_answers</code> is 4 or more, and <code>camera_fps</code> is above 0. A radar was watching when <code>config_enabled</code>, <code>port_open</code>, and <code>radar_on</code> are all 1 and <code>radar_answers</code> is 4 or more.</p>
 <p>What a camera row looks like in each situation:</p>
@@ -2815,7 +2815,7 @@
 </tr>
 <tr>
 <td>The radar was switched off in <code>config.yml</code></td>
-<td><code>config_enabled</code> 0, <code>deployment_id</code> empty, <code>radar_answers</code> 0, <code>radar_on</code> empty</td>
+<td><code>config_enabled</code> 0, <code>deployment_id</code> empty, <code>port_open</code> 0, <code>radar_answers</code> 0, <code>radar_on</code> empty</td>
 </tr>
 <tr>
 <td>The radar was in idle for all or part of the window</td>
