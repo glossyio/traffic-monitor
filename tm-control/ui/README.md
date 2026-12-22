@@ -401,7 +401,8 @@ Under the device card, for an administrator, the setup steps (`SetupSteps.vue`, 
   shapes a row: the mark from the check's status, the check's `detail`, and its link (a counted step's link is the
   check's `fix` link; an optional step's is "Open the <page> page", from the check's `page`). A step whose check isn't in
   the report gets the question mark and "Couldn't be checked." The count is the rows that aren't optional and are `ok`.
-  `showSteps` is true for an administrator while the report doesn't say `steps_hidden` and a counted row isn't `ok`.
+  `showSteps` is true for an administrator while the report says `steps_open` and doesn't say `steps_hidden`. The device
+  works `steps_open` out; a report without it shows no list.
   The list never names a place: no description and no coordinate, because the check's words carry none.
 - Polling (`components/visiblePoll.ts`, the composable the Status page uses too): the home page reads `GET /status`
   every 10 seconds only while the list shows and the page is visible, skips a tick while a read runs, and reads at once
@@ -409,10 +410,10 @@ Under the device card, for an administrator, the setup steps (`SetupSteps.vue`, 
   leaves the last report drawn.
 - Hide sends `PUT /status/steps` and takes `hidden` from its answer. A read that was asked before the answer came may
   still carry the old value, so the page counts each Hide answer and drops an older read's. A refusal ("This device has
-  no place in use yet.") shows under the button. The Status page, for an administrator while the report says
-  `steps_hidden` and a counted row isn't `ok` (`stepsLeft`, the test `showSteps` uses), shows "The setup steps are
-  hidden on Home." and a button "Show the setup steps on Home" that sends `hidden: false` and goes to `/`. With the six
-  done the home page has no list, hidden or not, so the line would offer nothing.
+  no place in use yet.") shows under the button. The Status page, for an administrator while the report says both
+  `steps_hidden` and `steps_open`, shows "The setup steps are hidden on Home." and a button "Show the setup steps on
+  Home" that sends `hidden: false` and goes to `/`. When the list has no work the home page has none, hidden or not, so
+  the line would offer nothing.
 
 The page shown when the session can't be loaded (`App.vue`: the control app is stopped, or the device is) is a column
 of its own with the red error and Try again. It asks nginx's `/update-switching` once, with a plain `fetch` (never the
