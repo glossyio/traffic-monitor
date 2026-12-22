@@ -61,7 +61,8 @@ build fails if that grows past 10 240 bytes), and `dist/third-party-licenses.txt
 bundled into the pages. The build tool writes that file (`build.license` in `vite.config.ts`); it is generated and never
 edited, and the About page links to it. The build also copies the charts library that the Monitoring dashboard loads to
 `dist/vendor/echarts.min.js`, with its license texts in `dist/vendor/echarts-licenses.txt` (`vite.charts.ts`); "Keeping
-the credits current" in `docs/development/tm-control.md` says how it is kept. `npm test` runs the Vitest tests in
+the credits current" in `docs/development/tm-control.md` says how it is kept. The oldest browsers the pages work in are
+listed in `vite.browsers.ts`, because Vite's own list moves with its major versions. `npm test` runs the Vitest tests in
 `tests/`. Each test may take up to 20 seconds (`testTimeout` in `vite.config.ts`), because drawing a page in jsdom on a
 CI runner can take several times as long as on a laptop; the limit is there to catch a test that hangs. To use the same
 Node as the device's build, run them in the pinned image:

@@ -6,8 +6,8 @@
 #     vulnerability, since its advisory source doesn't rate severity)
 #   - tm-control's UI packages (npm audit --omit=dev, high or critical). This
 #     leaves out only what the lockfile marks dev, so it still covers packages
-#     it marks devOptional (vite, esbuild, rollup, sass and others), which the
-#     build uses but the built site doesn't contain.
+#     it marks devOptional (vite, rolldown, lightningcss, sass and others),
+#     which the build uses but the built site doesn't contain.
 #   - Node-RED's packages, as container/node-red-tm/data/package-lock.json
 #     locks them (npm audit --omit=dev, high or critical). The image installs
 #     that lock with npm ci, so this reads the image's own tree.
