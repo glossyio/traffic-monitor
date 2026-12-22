@@ -9,6 +9,7 @@ import { prepareTree } from './tree.mjs'
 // lib/browser.mjs is imported inside take(): the tests of this file run where playwright-core isn't installed.
 
 const PAGE_WAIT = 15_000
+const FIRST_PAGE_WAIT = 120_000
 
 // Whether --only keeps this page: it names the page or its state, or it's empty
 export const wanted = (only, { state, page }) => only.length === 0 || only.includes(state) || only.includes(page)
@@ -22,6 +23,13 @@ export async function each(items, where, fn, issues) {
       issues.push({ where: where(item), kind: 'script', text: String(error).split('\n')[0].slice(0, 300) })
     }
   }
+}
+
+// The tree's scenes, by file name: each a page after a few presses
+async function loadScenes(definitions) {
+  const folder = path.join(definitions, 'scenes')
+  const files = fs.existsSync(folder) ? fs.readdirSync(folder).filter((name) => name.endsWith('.mjs')).sort() : []
+  return Promise.all(files.map(async (name) => (await import(pathToFileURL(path.join(folder, name)))).default))
 }
 
 const ROLES = ['admin', 'nobody', 'viewer']
@@ -53,8 +61,9 @@ export async function take({ repoRoot, ref, out, only, python, backendPort, uiPo
   const definition = (name) => import(pathToFileURL(path.join(tree.definitions, name)))
   const { PAGES, VARIANTS } = await definition('pages.mjs')
   const { walk } = await definition('walk.mjs')
-  const run = states(only, { PAGES, VARIANTS, scenes: [] })
-  const { VIEWPORTS, capture, launch, newContext, watch } = await import('./browser.mjs')
+  const scenes = await loadScenes(tree.definitions)
+  const run = states(only, { PAGES, VARIANTS, scenes: scenes.map((scene) => scene.name) })
+  const { VIEWPORTS, capture, launch, measure, newContext, settle, shoot, watch } = await import('./browser.mjs')
 
   await portsFree([backendPort, uiPort])
   fs.rmSync(path.join(work, 'run'), { recursive: true, force: true })
@@ -75,6 +84,15 @@ export async function take({ repoRoot, ref, out, only, python, backendPort, uiPo
     } finally {
       await context.close()
     }
+  }
+
+  // The dev server compiles the app's styles for the first page it serves, which can take longer than a page may
+  async function warmUp() {
+    await inContext('desk', async (context) => {
+      const tab = await context.newPage()
+      await tab.goto(base, { timeout: FIRST_PAGE_WAIT })
+      await tab.waitForSelector('#app *')
+    })
   }
 
   // Takes the tab's page as it stands
@@ -135,14 +153,44 @@ export async function take({ repoRoot, ref, out, only, python, backendPort, uiPo
     }
   }
 
+  // Each wanted scene at each width, from a unit just claimed, so that what one changes can't reach another
+  async function takeScenes() {
+    const kept = scenes.filter((scene) => wanted(only, { state: 'scenes', page: scene.name }))
+    const items = kept.flatMap((scene) => Object.keys(VIEWPORTS).map((viewport) => ({ scene, viewport })))
+    const where = ({ scene, viewport }) => `scenes/${scene.name}/${viewport}`
+    await each(items, where, async ({ scene, viewport }) => {
+      taken.add(where({ scene, viewport }))
+      await claimed()
+      await inContext(viewport, async (context) => {
+        await signIn(context.request, base, scene.role === 'viewer' ? VIEWER : ADMIN)
+        const tab = await context.newPage()
+        watch(tab, where({ scene, viewport }), issues)
+        await tab.goto(base + scene.path)
+        await tab.waitForSelector('#app *')
+        await settle(tab)
+        const record = { ...(await measure(tab, { state: 'scenes', name: scene.name, viewport })), path: scene.path }
+        records.push(record)
+        const redirect = redirectIssue({ where: where({ scene, viewport }), path: scene.path, landed: record.landed })
+        if (redirect) issues.push(redirect)
+        const shot = async (kind) => {
+          record.shots[kind] = await shoot(tab, dir, `scenes/${scene.name}-${viewport}-${kind}.png`)
+        }
+        await scene.run({ page: tab, shot, settle })
+      })
+    }, issues)
+  }
+
   let version
   try {
     browser = await launch()
     version = browser.version()
     if (!only.length) fs.rmSync(dir, { recursive: true, force: true })
+    await servers.reset()
+    await servers.startBackend()
     await servers.startUi()
+    await warmUp()
     if (run.includes('setup')) await takeSetup()
-    if (run.some((state) => state !== 'setup')) await claimed()
+    if (run.some((state) => !['setup', 'scenes'].includes(state))) await claimed()
     for (const [role, who] of [['admin', ADMIN], ['nobody', null], ['viewer', VIEWER]]) {
       if (run.includes(role)) await takePages(role, PAGES.filter((page) => page.roles.includes(role)), who)
     }
@@ -151,6 +199,7 @@ export async function take({ repoRoot, ref, out, only, python, backendPort, uiPo
       await servers.startBackend(env)
       await takePages(state, PAGES.filter((page) => pages.includes(page.name)), ADMIN)
     }
+    if (run.includes('scenes')) await takeScenes()
   } finally {
     await servers.stopAll()
     await browser?.close()
