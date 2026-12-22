@@ -160,6 +160,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         page_for=steps.page_for,
         hidden=lambda: (place := Places(app.state.state).in_use()) is not None
         and setup_marks.hidden_for(app.state.state) == place.id,
+        done=lambda all_ok: setup_marks.settle_done(
+            app.state.state, None if (place := Places(app.state.state).in_use()) is None else place.id, all_ok
+        ),
     )
     install_error_handlers(app)
     app.add_middleware(CsrfMiddleware)
