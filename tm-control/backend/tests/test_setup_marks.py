@@ -10,6 +10,8 @@ from tm_control.modules.cameras.zones import zones_hash
 from tm_control.modules.location import setup_marks
 from tm_control.modules.location.setup_marks import ZoneNotes
 
+PLACE, OTHER = "3f9a1c2e-si", "7b00d4aa-si"
+
 
 @pytest.fixture
 def state(tmp_path):
@@ -51,6 +53,48 @@ def test_restart_clears_hide(state):
     with _writing(state) as con:
         setup_marks.restart(con)
     assert setup_marks.hidden_for(state) is None
+
+
+def test_a_place_is_done_once_all_its_steps_were_ok_and_stays_done(state):
+    assert setup_marks.done_for(state) is None
+    assert setup_marks.settle_done(state, PLACE, all_ok=False) is False
+    assert setup_marks.done_for(state) is None
+    assert setup_marks.settle_done(state, PLACE, all_ok=True) is True
+    assert setup_marks.done_for(state) == PLACE
+    assert setup_marks.settle_done(state, PLACE, all_ok=False) is True
+
+
+def test_done_is_for_one_place(state):
+    setup_marks.settle_done(state, PLACE, all_ok=True)
+    assert setup_marks.settle_done(state, OTHER, all_ok=False) is False
+    assert setup_marks.done_for(state) == PLACE  # asking about another place changes nothing
+    assert setup_marks.settle_done(state, OTHER, all_ok=True) is True
+    assert setup_marks.done_for(state) == OTHER
+
+
+def test_no_place_is_never_done_and_nothing_is_written(state):
+    assert setup_marks.settle_done(state, None, all_ok=True) is False
+    assert setup_marks.done_for(state) is None
+
+
+def test_a_place_already_done_is_read_and_not_written_again(state, monkeypatch):
+    setup_marks.settle_done(state, PLACE, all_ok=True)
+
+    def refuse(_state):
+        raise AssertionError("no write for a place that is already done")
+
+    monkeypatch.setattr(setup_marks, "_writing", refuse)
+    assert setup_marks.settle_done(state, PLACE, all_ok=True) is True
+    assert setup_marks.settle_done(state, PLACE, all_ok=False) is True
+
+
+def test_restart_clears_done_with_hide(state):
+    setup_marks.hide(state, PLACE)
+    setup_marks.settle_done(state, PLACE, all_ok=True)
+    with _writing(state) as con:
+        setup_marks.restart(con)
+    assert setup_marks.hidden_for(state) is None
+    assert setup_marks.done_for(state) is None
 
 
 def row(notes, camera="cam"):
