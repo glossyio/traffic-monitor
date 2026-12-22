@@ -1,7 +1,7 @@
 // One run's rules: which pages --only keeps, and that one page's failure doesn't stop the rest.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { each, redirectIssue, states, wanted } from '../lib/take.mjs'
+import { each, plan, redirectIssue, states, wanted } from '../lib/take.mjs'
 import { PAGES, VARIANTS } from '../pages.mjs'
 
 test('with no --only everything is taken; with one, a state or a page by name', () => {
@@ -43,4 +43,12 @@ test('a page that lands on another address is an issue, and one that stays is no
     where: 'viewer/users/phone', kind: 'redirect', text: '/users landed on /',
   })
   assert.equal(redirectIssue({ where: 'admin/time/desk', path: '/time', landed: '/time' }), null)
+})
+
+test('in a review, a page only the other tree has is left out, and nothing left is not everything', () => {
+  const all = { PAGES, VARIANTS, scenes: [] }
+  assert.deepEqual(plan(['air', 'time'], all, { lenient: true }), { only: ['time'], missing: ['air'], run: ['admin', 'viewer'] })
+  assert.deepEqual(plan(['air'], all, { lenient: true }), { only: [], missing: ['air'], run: [] })
+  assert.equal(plan([], all, { lenient: true }).run.length, 7)
+  assert.throws(() => plan(['air'], all, { lenient: false }), /air/)
 })

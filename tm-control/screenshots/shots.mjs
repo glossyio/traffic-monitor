@@ -9,13 +9,25 @@ import { take } from './lib/take.mjs'
 
 const ROOT = path.resolve(import.meta.dirname, '../..')
 
-const OPTIONS = {
-  ref: { type: 'string' },
-  only: { type: 'string' },
-  out: { type: 'string' },
-  python: { type: 'string' },
-  'backend-port': { type: 'string' },
-  'ui-port': { type: 'string' },
+const USAGE = `Pictures of every page of the control app, in fake mode.
+
+node tm-control/screenshots/shots.mjs review    the branch a change will merge into, then the working tree, then compare
+node tm-control/screenshots/shots.mjs take      one set of pictures: "after", or "before" with --ref
+node tm-control/screenshots/shots.mjs compare   pairs before with after and writes index.html
+
+  --base <git ref>      review: what "before" is (origin/dev)
+  --ref <git ref>       take: picture this commit, as "before", in place of the working tree
+  --only <name,name>    review, take: these states, pages, or scenes, and keep the other pictures of an earlier run
+  --out <folder>        where the pictures and the report go (.tm-control-shots at the repo's root)
+  --python <path>       review, take: a Python with the backend's packages ($TM_SHOTS_PYTHON, else the repo's .venv)
+  --backend-port <n>    review, take: the fake unit's backend (8290)
+  --ui-port <n>         review, take: the dev server (5373)`
+
+const PICTURES = ['only', 'out', 'python', 'backend-port', 'ui-port']
+const COMMANDS = {
+  review: { flags: ['base', ...PICTURES], run: runReview },
+  take: { flags: ['ref', ...PICTURES], run: (values) => runTake(values, { ref: values.ref }) },
+  compare: { flags: ['out'], run: runCompare },
 }
 
 const count = (number, one, many = `${one}s`) => `${number} ${number === 1 ? one : many}`
@@ -52,14 +64,27 @@ function settings(values) {
   }
 }
 
-async function runTake(values, ref) {
-  const run = await take({ ...settings(values), ref: ref ?? null })
+async function runTake(values, { ref = null, lenient = false }) {
+  const run = await take({ ...settings(values), ref, lenient })
   const counts = [
     `${count(run.pictures, 'picture')} of ${count(run.views, 'page view')}`,
     count(run.issues.length, 'issue'),
     `${count(run.refused.length, 'origin')} refused`,
   ]
   console.log(`${run.label}: ${counts.join(', ')} → ${shown(run.file)}`)
+  return run
+}
+
+async function runReview(values) {
+  const before = await runTake(values, { ref: values.base ?? 'origin/dev', lenient: true })
+  const after = await runTake(values, { lenient: true })
+  for (const name of after.missing) {
+    if (before.missing.includes(name)) throw new Error(`Neither side has anything to picture called "${name}".`)
+  }
+  for (const [label, { missing }] of Object.entries({ before, after })) {
+    if (missing.length) console.log(`Not in ${label}: ${missing.join(', ')}`)
+  }
+  console.log(await runCompare(values))
 }
 
 async function runCompare(values) {
@@ -90,17 +115,24 @@ async function runCompare(values) {
     fs.writeFileSync(index, renderIndex({ before, after, rows }))
     const of = (status) => rows.filter((row) => row.status === status).length
     console.log(`${of('changed')} changed, ${of('new')} new, ${of('gone')} gone, ${of('same')} same → ${shown(index)}`)
+    return index
   } finally {
     await browser?.close()
   }
 }
 
 try {
-  const [command, ...rest] = process.argv.slice(2)
-  const { values } = parseArgs({ args: rest, options: OPTIONS })
-  if (command === 'take') await runTake(values, values.ref)
-  else if (command === 'compare') await runCompare(values)
-  else throw new Error(`Unknown command: ${command}`)
+  const [name, ...rest] = process.argv.slice(2)
+  const help = [name, ...rest].includes('--help')
+  if (help || !name) {
+    console.log(USAGE)
+    process.exitCode = help ? 0 : 1
+  } else {
+    const command = Object.hasOwn(COMMANDS, name) && COMMANDS[name]
+    if (!command) throw new Error(`Unknown command: ${name}\n\n${USAGE}`)
+    const options = Object.fromEntries(command.flags.map((flag) => [flag, { type: 'string' }]))
+    await command.run(parseArgs({ args: rest, options }).values)
+  }
 } catch (error) {
   console.error(String(error.message ?? error))
   process.exitCode = 1

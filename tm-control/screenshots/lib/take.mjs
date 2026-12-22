@@ -34,26 +34,41 @@ async function loadScenes(definitions) {
 
 const ROLES = ['admin', 'nobody', 'viewer']
 
-// The states a run takes, in order. A name in `only` that is no state, page, or scene stops the run, because taking
-// nothing would look like nothing to see.
-export function states(only, { PAGES, VARIANTS, scenes }) {
-  const pagesOf = {
-    ...Object.fromEntries(ROLES.map((role) => [role, PAGES.filter((page) => page.roles.includes(role)).map((page) => page.name)])),
-    ...Object.fromEntries(VARIANTS.map((variant) => [variant.state, variant.pages])),
-    scenes,
-  }
-  const known = new Set(['setup', ...Object.keys(pagesOf), ...PAGES.map((page) => page.name), ...scenes])
-  const unknown = only.find((name) => !known.has(name))
-  if (unknown) throw new Error(`Nothing to picture is called "${unknown}". --only takes a state, a page, or a scene.`)
+const pagesOf = ({ PAGES, VARIANTS, scenes }) => ({
+  ...Object.fromEntries(ROLES.map((role) => [role, PAGES.filter((page) => page.roles.includes(role)).map((page) => page.name)])),
+  ...Object.fromEntries(VARIANTS.map((variant) => [variant.state, variant.pages])),
+  scenes,
+})
+
+// The names in `only` that are no state, page, or scene of this tree
+function unknown(only, all) {
+  const known = new Set(['setup', ...Object.keys(pagesOf(all)), ...all.PAGES.map((page) => page.name), ...all.scenes])
+  return only.filter((name) => !known.has(name))
+}
+
+// The states a run takes, in order. A name nothing has stops the run, because taking nothing would look like nothing to
+// see.
+export function states(only, all) {
+  const [stranger] = unknown(only, all)
+  if (stranger) throw new Error(`Nothing to picture is called "${stranger}". --only takes a state, a page, or a scene.`)
   // Setup's walk is one piece: it can't be started in the middle, so only its own name asks for it
   const setup = only.length === 0 || only.includes('setup') ? ['setup'] : []
-  return [...setup, ...Object.keys(pagesOf).filter((state) => pagesOf[state].some((page) => wanted(only, { state, page })))]
+  const named = Object.entries(pagesOf(all)).filter(([state, pages]) => pages.some((page) => wanted(only, { state, page })))
+  return [...setup, ...named.map(([state]) => state)]
+}
+
+// What a run takes of its tree. A review pictures two trees, and a page can be new in one: `lenient` leaves out the
+// names this tree doesn't have and says which.
+export function plan(only, all, { lenient }) {
+  const missing = lenient ? unknown(only, all) : []
+  const here = only.filter((name) => !missing.includes(name))
+  return { only: here, missing, run: only.length && !here.length ? [] : states(here, all) }
 }
 
 export const redirectIssue = ({ where, path: address, landed }) =>
   landed === address ? null : { where, kind: 'redirect', text: `${address} landed on ${landed}` }
 
-export async function take({ repoRoot, ref, out, only, python, backendPort, uiPort }) {
+export async function take({ repoRoot, ref, out, only: asked, lenient = false, python, backendPort, uiPort }) {
   const label = ref ? 'before' : 'after'
   const dir = path.join(out, label)
   const work = path.join(out, 'work', label)
@@ -62,7 +77,8 @@ export async function take({ repoRoot, ref, out, only, python, backendPort, uiPo
   const { PAGES, VARIANTS } = await definition('pages.mjs')
   const { walk } = await definition('walk.mjs')
   const scenes = await loadScenes(tree.definitions)
-  const run = states(only, { PAGES, VARIANTS, scenes: scenes.map((scene) => scene.name) })
+  const all = { PAGES, VARIANTS, scenes: scenes.map((scene) => scene.name) }
+  const { only, missing, run } = plan(asked, all, { lenient })
   const { VIEWPORTS, capture, launch, measure, newContext, settle, shoot, watch } = await import('./browser.mjs')
 
   await portsFree([backendPort, uiPort])
@@ -184,11 +200,13 @@ export async function take({ repoRoot, ref, out, only, python, backendPort, uiPo
   try {
     browser = await launch()
     version = browser.version()
-    if (!only.length) fs.rmSync(dir, { recursive: true, force: true })
-    await servers.reset()
-    await servers.startBackend()
-    await servers.startUi()
-    await warmUp()
+    if (!asked.length) fs.rmSync(dir, { recursive: true, force: true })
+    if (run.length) {
+      await servers.reset()
+      await servers.startBackend()
+      await servers.startUi()
+      await warmUp()
+    }
     if (run.includes('setup')) await takeSetup()
     if (run.some((state) => !['setup', 'scenes'].includes(state))) await claimed()
     for (const [role, who] of [['admin', ADMIN], ['nobody', null], ['viewer', VIEWER]]) {
@@ -207,8 +225,9 @@ export async function take({ repoRoot, ref, out, only, python, backendPort, uiPo
 
   // With --only, what an earlier run took of the other pages stays
   const file = path.join(dir, 'shots.json')
-  const earlier = only.length && fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null
-  const again = (where) => taken.has(where) || (run.includes('setup') && where.startsWith('setup/'))
+  const earlier = asked.length && fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null
+  const gone = (where) => where.split('/').some((part) => missing.includes(part))
+  const again = (where) => taken.has(where) || (run.includes('setup') && where.startsWith('setup/')) || gone(where)
   const shots = {
     made_at: new Date().toISOString(),
     tree: { ref: ref ?? null, commit: tree.commit, changed: tree.changed },
@@ -219,7 +238,7 @@ export async function take({ repoRoot, ref, out, only, python, backendPort, uiPo
   }
   fs.mkdirSync(dir, { recursive: true })
   fs.writeFileSync(file, `${JSON.stringify(shots, null, 1)}\n`)
-  return { label, views: taken.size, pictures: records.flatMap((record) => Object.keys(record.shots)).length, issues, refused: [...refused], file }
+  return { label, views: taken.size, pictures: records.flatMap((record) => Object.keys(record.shots)).length, issues, refused: [...refused], missing, file }
 }
 
 function playwrightVersion() {

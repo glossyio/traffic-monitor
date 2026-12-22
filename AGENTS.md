@@ -50,6 +50,7 @@ python3 -m venv ~/.venvs/tm-docs && ~/.venvs/tm-docs/bin/pip install --require-h
 
 # tm-control UI: build and Vitest in the device's pinned Node image (tm-control/ui/README.md)
 podman run --rm -v "$PWD/tm-control/ui:/ui:Z" -w /ui docker.io/library/node:22.23.4-alpine sh -c 'npm ci && npm run build && npm test'
+(cd tm-control/screenshots && node --test)   # the screenshot tool's page list against the UI's routes; no browser, nothing to install
 ```
 
 - CI and the Pis run Python 3.13, which evaluates annotations eagerly, so a dev venv on 3.14 hides an annotation error they refuse (such as a class body's `list[...]` below a method named `list`): run the suite once under 3.13 or older before pushing backend changes.
