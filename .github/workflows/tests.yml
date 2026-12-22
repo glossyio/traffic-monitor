@@ -7,6 +7,7 @@
 #     (installable, consistent, and a wheel for the device's 64-bit Arm Python)
 #   - ui: tm-control's UI build (with its type check) and Vitest tests, on the
 #     Node version the device builds it with
+#     (and the screenshot tool's own tests, which need no browser)
 #   - dependency-review (pull requests only): fails when the pull request adds
 #     or changes a runtime dependency to a version with a known high or
 #     critical vulnerability
@@ -130,6 +131,9 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm test
+      - name: The screenshot tool's own tests (no browser, nothing to install)
+        working-directory: tm-control/screenshots
+        run: node --test
 
   dependency-review:
     if: github.event_name == 'pull_request'
