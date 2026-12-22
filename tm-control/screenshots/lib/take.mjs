@@ -24,12 +24,36 @@ export async function each(items, where, fn, issues) {
   }
 }
 
+const ROLES = ['admin', 'nobody', 'viewer']
+
+// The states a run takes, in order. A name in `only` that is no state, page, or scene stops the run, because taking
+// nothing would look like nothing to see.
+export function states(only, { PAGES, VARIANTS, scenes }) {
+  const pagesOf = {
+    ...Object.fromEntries(ROLES.map((role) => [role, PAGES.filter((page) => page.roles.includes(role)).map((page) => page.name)])),
+    ...Object.fromEntries(VARIANTS.map((variant) => [variant.state, variant.pages])),
+    scenes,
+  }
+  const known = new Set(['setup', ...Object.keys(pagesOf), ...PAGES.map((page) => page.name), ...scenes])
+  const unknown = only.find((name) => !known.has(name))
+  if (unknown) throw new Error(`Nothing to picture is called "${unknown}". --only takes a state, a page, or a scene.`)
+  // Setup's walk is one piece: it can't be started in the middle, so only its own name asks for it
+  const setup = only.length === 0 || only.includes('setup') ? ['setup'] : []
+  return [...setup, ...Object.keys(pagesOf).filter((state) => pagesOf[state].some((page) => wanted(only, { state, page })))]
+}
+
+export const redirectIssue = ({ where, path: address, landed }) =>
+  landed === address ? null : { where, kind: 'redirect', text: `${address} landed on ${landed}` }
+
 export async function take({ repoRoot, ref, out, only, python, backendPort, uiPort }) {
   const label = ref ? 'before' : 'after'
   const dir = path.join(out, label)
   const work = path.join(out, 'work', label)
   const tree = await prepareTree({ repoRoot, ref, dest: path.join(work, 'tree'), backendPort })
-  const { PAGES } = await import(pathToFileURL(path.join(tree.definitions, 'pages.mjs')))
+  const definition = (name) => import(pathToFileURL(path.join(tree.definitions, name)))
+  const { PAGES, VARIANTS } = await definition('pages.mjs')
+  const { walk } = await definition('walk.mjs')
+  const run = states(only, { PAGES, VARIANTS, scenes: [] })
   const { VIEWPORTS, capture, launch, newContext, watch } = await import('./browser.mjs')
 
   await portsFree([backendPort, uiPort])
@@ -53,6 +77,41 @@ export async function take({ repoRoot, ref, out, only, python, backendPort, uiPo
     }
   }
 
+  // Takes the tab's page as it stands
+  async function keep(tab, { state, name, viewport, address }) {
+    const where = `${state}/${name}/${viewport}`
+    taken.add(where)
+    const record = { ...(await capture(tab, { dir, state, name, viewport })), path: address }
+    records.push(record)
+    const redirect = redirectIssue({ where, path: address, landed: record.landed })
+    if (redirect) issues.push(redirect)
+  }
+
+  // Setup, walked once at each width, each time on a unit nobody has claimed
+  async function takeSetup() {
+    await each(Object.keys(VIEWPORTS), (viewport) => `setup/walk/${viewport}`, async (viewport) => {
+      const code = await servers.reset()
+      await servers.startBackend()
+      await inContext(viewport, async (context) => {
+        const tab = await context.newPage()
+        watch(tab, `setup/walk/${viewport}`, issues)
+        await tab.goto(`${base}/setup`)
+        const shot = (name) => keep(tab, { state: 'setup', name, viewport, address: '/setup' })
+        await walk({ page: tab, shot, code, admin: ADMIN })
+      })
+    }, issues)
+  }
+
+  // A unit just claimed, with a viewer
+  async function claimed() {
+    const code = await servers.reset()
+    await servers.startBackend()
+    await inContext('desk', async ({ request }) => {
+      await claim(request, base, code, ADMIN)
+      await addViewer(request, base, VIEWER)
+    })
+  }
+
   // The wanted ones of `pages`, at each width, signed in as `who`
   async function takePages(state, pages, who) {
     const kept = pages.filter((page) => wanted(only, { state, page: page.name }))
@@ -61,13 +120,13 @@ export async function take({ repoRoot, ref, out, only, python, backendPort, uiPo
       await inContext(viewport, async (context) => {
         if (who) await signIn(context.request, base, who)
         await each(kept, where, async ({ name, path: address }) => {
-          taken.add(where({ name }))
+          taken.add(where({ name })) // also when the page never comes up
           const tab = await context.newPage()
           try {
             watch(tab, where({ name }), issues)
             await tab.goto(base + address)
             await tab.waitForSelector('#app *')
-            records.push({ ...(await capture(tab, { dir, state, name, viewport })), path: address })
+            await keep(tab, { state, name, viewport, address })
           } finally {
             await tab.close()
           }
@@ -81,14 +140,17 @@ export async function take({ repoRoot, ref, out, only, python, backendPort, uiPo
     browser = await launch()
     version = browser.version()
     if (!only.length) fs.rmSync(dir, { recursive: true, force: true })
-    const code = await servers.reset()
-    await servers.startBackend()
     await servers.startUi()
-    await inContext('desk', async ({ request }) => {
-      await claim(request, base, code, ADMIN)
-      await addViewer(request, base, VIEWER)
-    })
-    await takePages('admin', PAGES.filter((page) => page.roles.includes('admin')), ADMIN)
+    if (run.includes('setup')) await takeSetup()
+    if (run.some((state) => state !== 'setup')) await claimed()
+    for (const [role, who] of [['admin', ADMIN], ['nobody', null], ['viewer', VIEWER]]) {
+      if (run.includes(role)) await takePages(role, PAGES.filter((page) => page.roles.includes(role)), who)
+    }
+    for (const { state, env, pages } of VARIANTS.filter((variant) => run.includes(variant.state))) {
+      await servers.stopBackend()
+      await servers.startBackend(env)
+      await takePages(state, PAGES.filter((page) => pages.includes(page.name)), ADMIN)
+    }
   } finally {
     await servers.stopAll()
     await browser?.close()
@@ -97,13 +159,13 @@ export async function take({ repoRoot, ref, out, only, python, backendPort, uiPo
   // With --only, what an earlier run took of the other pages stays
   const file = path.join(dir, 'shots.json')
   const earlier = only.length && fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null
-  const key = (record) => `${record.state}/${record.page}/${record.viewport}`
+  const again = (where) => taken.has(where) || (run.includes('setup') && where.startsWith('setup/'))
   const shots = {
     made_at: new Date().toISOString(),
     tree: { ref: ref ?? null, commit: tree.commit, changed: tree.changed },
     tool: { playwright: playwrightVersion(), browser: version },
-    records: [...(earlier?.records ?? []).filter((record) => !taken.has(key(record))), ...records],
-    issues: [...(earlier?.issues ?? []).filter((issue) => !taken.has(issue.where)), ...issues],
+    records: [...(earlier?.records ?? []).filter((record) => !again(`${record.state}/${record.page}/${record.viewport}`)), ...records],
+    issues: [...(earlier?.issues ?? []).filter((issue) => !again(issue.where)), ...issues],
     refused_origins: [...new Set([...(earlier?.refused_origins ?? []), ...refused])].sort(),
   }
   fs.mkdirSync(dir, { recursive: true })

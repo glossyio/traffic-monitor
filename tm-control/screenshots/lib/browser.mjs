@@ -50,7 +50,8 @@ export function watch(page, where, issues) {
   })
 }
 
-// Waits for the network to be quiet and for every progress mark in view to be gone (10 s at most)
+// Waits for the network to be quiet and for every mark of work going on to be gone (10 s at most). A bar that shows an
+// amount, such as how full the storage is, never goes and isn't waited for.
 export async function settle(page, extra = 700) {
   await page.waitForLoadState('networkidle').catch(() => {})
   for (let i = 0; i < 40; i++) {
@@ -61,7 +62,7 @@ export async function settle(page, extra = 700) {
         return (
           box.width > 0 && box.height > 0 && style.visibility !== 'hidden' && style.opacity !== '0' &&
           !el.closest('.v-overlay:not(.v-overlay--active)') &&
-          (el.classList.contains('v-progress-circular--indeterminate') || el.classList.contains('v-progress-linear--active'))
+          (el.classList.contains('v-progress-circular--indeterminate') || el.querySelector('.v-progress-linear__indeterminate'))
         )
       }),
     )
@@ -105,7 +106,9 @@ export async function openFolds(page) {
   return total
 }
 
+// To the page's top, with the mouse in the corner: where the last press left it, something would be pictured hovered
 const toTop = async (page) => {
+  await page.mouse.move(0, 0)
   await page.evaluate(() => window.scrollTo(0, 0))
   await page.waitForTimeout(400)
 }
