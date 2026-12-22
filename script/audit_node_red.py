@@ -27,6 +27,9 @@ class Accepted(NamedTuple):
 ACCEPTED: dict[str, Accepted] = {
     "tar": Accepted("Only Node-RED's module installer uses it, for a module an admin installs. Node-RED 5.0.10 pins it; "
                     "look again at each Node-RED release.", date(2027, 3, 31)),
+    "promzard": Accepted("Only `npm init` loads it, and Node-RED runs only npm install and npm remove. It is bundled in "
+                         "the npm Node-RED pins, and no version has a fix; look again at each Node-RED release.",
+                         date(2027, 3, 31)),
 }
 
 

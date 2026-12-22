@@ -43,6 +43,14 @@ def test_tar_fails_after_its_date():
     assert "tar" in problems[0] and "2027-03-31" in problems[0]
 
 
+def test_promzard_is_accepted_until_its_date():
+    found = report(promzard=[advisory("promzard")], **{"init-package-json": ["promzard"], "npm": ["init-package-json"]})
+    assert audit.judge(found, LAST_DAY) == []
+    problems = audit.judge(found, date(2027, 4, 1))
+    assert len(problems) == 1
+    assert "promzard" in problems[0] and "2027-03-31" in problems[0]
+
+
 def test_any_other_high_package_fails():
     found = advisory("mongodb", "critical")
     problems = audit.judge(report(mongodb=[found]), LAST_DAY)
