@@ -1,7 +1,7 @@
 // The home page's setup steps, worked out from the report: which rows, their words and links, the count, and whether
 // the list shows.
 import { describe, expect, it } from 'vitest'
-import { stepRows, stepsDone, stepsLeft, showSteps } from '../src/modules/home/steps'
+import { stepRows, stepsDone, stepsOpen, showSteps } from '../src/modules/home/steps'
 import { report, stepsReport } from './fake-api'
 
 const IDS = [
@@ -120,33 +120,32 @@ describe('the setup step rows', () => {
 
 describe('whether the list shows', () => {
   const allOk = stepsReport()
-  const missing = (() => {
-    const full = stepsReport()
-    return { ...full, groups: [{ ...full.groups[0], checks: full.groups[0].checks.filter((c) => c.id !== 'config.zones') }] }
+  const notSaid = (() => {
+    const old = { ...stepsReport({ 'config.zones': 'todo' }) } as Partial<ReturnType<typeof stepsReport>>
+    delete old.steps_open
+    return old as ReturnType<typeof stepsReport>
   })()
 
   it.each([
-    ['an administrator, one step todo', stepsReport({ 'config.zones': 'todo' }), true, true],
-    ['an administrator, one step unknown', stepsReport({ 'time.plausible': 'unknown' }), true, true],
-    ['an administrator, one step warn', stepsReport({ 'config.mounting': 'warn' }), true, true],
-    ['an administrator, one step error', stepsReport({ 'config.detection': 'error' }), true, true],
-    ['an administrator, a missing check', missing, true, true],
+    ['an administrator, a step to do', stepsReport({ 'config.zones': 'todo' }), true, true],
+    ['an administrator, a step unknown at a place never finished', stepsReport({ 'time.plausible': 'unknown' }), true, true],
+    ['an administrator, steps unknown at a finished place', stepsReport({ 'config.detection': 'unknown', 'config.zones': 'unknown', 'apps.first_count': 'unknown' }, {}, { steps_open: false }), true, false],
+    ['an administrator, a step in error at a finished place', stepsReport({ 'config.detection': 'error' }, {}, { steps_open: false }), true, false],
     ['an administrator, all six ok', allOk, true, false],
-    ['an administrator, only optional steps left', stepsReport({ 'network.wifi': 'todo', 'config.sharing': 'todo' }), true, false],
     ['an administrator, hidden', stepsReport({ 'config.zones': 'todo' }, {}, { steps_hidden: true }), true, false],
     ['a viewer', stepsReport({ 'config.zones': 'todo' }), false, false],
     ['no report', null, true, false],
     ['a report with no steps', report([]), true, false],
+    ["a report that doesn't say", notSaid, true, false],
   ])('%s', (_name, input, admin, shown) => {
     expect(showSteps(input, admin)).toBe(shown)
   })
 
-  it('says a step is left whoever asks and whether or not the list is hidden', () => {
-    expect(stepsLeft(stepsReport({ 'config.zones': 'todo' }, {}, { steps_hidden: true }))).toBe(true)
-    expect(stepsLeft(missing)).toBe(true)
-    expect(stepsLeft(allOk)).toBe(false)
-    expect(stepsLeft(stepsReport({ 'network.wifi': 'todo' }))).toBe(false)
-    expect(stepsLeft(report([]))).toBe(false)
-    expect(stepsLeft(null)).toBe(false)
+  it('says whether the list has work whoever asks and whether or not it is hidden', () => {
+    expect(stepsOpen(stepsReport({ 'config.zones': 'todo' }, {}, { steps_hidden: true }))).toBe(true)
+    expect(stepsOpen(stepsReport({ 'config.detection': 'unknown' }, {}, { steps_open: false }))).toBe(false)
+    expect(stepsOpen(allOk)).toBe(false)
+    expect(stepsOpen(notSaid)).toBe(false)
+    expect(stepsOpen(null)).toBe(false)
   })
 })

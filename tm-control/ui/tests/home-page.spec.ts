@@ -354,6 +354,20 @@ describe('the home page and the setup steps', () => {
     expect(section.text()).toContain('This device has no place in use yet.')
   })
 
+  it('shows no list on a finished unit whose steps can\'t be checked, and reads the status once', async () => {
+    vi.useFakeTimers()
+    const stopped = { 'config.detection': 'unknown', 'config.zones': 'unknown', 'apps.first_count': 'unknown' } as const
+    const api = signedIn(ADMIN, {
+      'GET /api/v1/system/device': DEVICE,
+      'GET /api/v1/status': stepsReport({ ...stopped }, {}, { steps_open: false }),
+    })
+    const { wrapper } = await mountApp('/')
+    expect(wrapper.find('[data-setup-steps]').exists()).toBe(false)
+    expect(wrapper.find('main a[href="/status"]').exists()).toBe(true)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(polls(api.sent)).toHaveLength(1)
+  })
+
   it('shows no list for a report with no steps, and the health line still shows', async () => {
     const old = { ...report([counts(30, 0, 0, 0, 2)]) } as Partial<ReturnType<typeof report>>
     delete old.steps

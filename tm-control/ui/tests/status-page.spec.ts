@@ -214,6 +214,16 @@ describe('the Status page', () => {
       expect(wrapper.text()).not.toContain(SHOW)
     })
 
+    it.each([
+      [false, 'neither'],
+      [true, 'both'],
+    ])('with the list hidden, a step unknown, and steps_open %s, shows an administrator %s', async (open) => {
+      signedIn(ADMIN, { [`GET ${STATUS}`]: stepsReport({ 'config.zones': 'unknown' }, {}, { steps_hidden: true, steps_open: open }) })
+      const { wrapper } = await mountApp('/status')
+      expect(wrapper.text().includes(HIDDEN)).toBe(open)
+      expect(wrapper.text().includes(SHOW)).toBe(open)
+    })
+
     it('shows a viewer neither, hidden or not', async () => {
       signedIn(VIEWER, { [`GET ${STATUS}`]: left(true) })
       const { wrapper } = await mountApp('/status')

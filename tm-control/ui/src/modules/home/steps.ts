@@ -46,11 +46,11 @@ export function stepsDone(rows: StepRow[]): { done: number; of: number } {
   return { done: counted.filter((row) => row.status === 'ok').length, of: counted.length }
 }
 
-// Whether a step that counts isn't done: only then is there a list to show, or to hide
-export function stepsLeft(report: Report | null): boolean {
-  return stepRows(report).some((row) => !row.optional && row.status !== 'ok')
+// Whether the list has work to show, which the device decides. A report that doesn't say has none.
+export function stepsOpen(report: Report | null): boolean {
+  return report?.steps_open === true
 }
 
 export function showSteps(report: Report | null, admin: boolean): boolean {
-  return admin && report !== null && !report.steps_hidden && stepsLeft(report)
+  return admin && report !== null && !report.steps_hidden && stepsOpen(report)
 }
