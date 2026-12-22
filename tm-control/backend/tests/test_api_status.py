@@ -366,7 +366,9 @@ def test_openapi_declares_the_report_model(client):
         schema = document["paths"][path][method]["responses"]["200"]["content"]["application/json"]["schema"]
         assert schema == {"$ref": "#/components/schemas/Report"}
     report = document["components"]["schemas"]["Report"]
-    assert set(report["properties"]) == {"generated_at", "summary", "groups", "steps", "steps_hidden"}
+    assert set(report["properties"]) == {
+        "generated_at", "summary", "groups", "steps", "steps_hidden", "steps_open",
+    }
     steps_put = document["paths"]["/api/v1/status/steps"]["put"]
     assert steps_put["responses"]["200"]["content"]["application/json"]["schema"] == {
         "$ref": "#/components/schemas/StepsHiddenOut"

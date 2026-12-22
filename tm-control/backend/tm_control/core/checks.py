@@ -75,6 +75,7 @@ class Report(BaseModel):
     groups: list[Group]
     steps: list[Step] = []  # the setup steps in order, from one table
     steps_hidden: bool = False  # an administrator hid the list on the home page for the place in use
+    steps_open: bool = False  # the list has work: a step to do, or one not ok at a place never finished
 
 
 class Context:
@@ -171,8 +172,10 @@ class StatusCache:
 
     `steps` are the setup steps; only their required checks may read `todo`, and any other `todo` becomes a warning
     (logged once for the id). `page_for` gives each check's page by its id (None: no page). `hidden` says whether the
-    list is hidden, called once per fresh report; what it raises is logged by its class and read as False. `expire()`
-    makes the next report run the checks again, whatever its age.
+    list is hidden, called once per fresh report; what it raises is logged by its class and read as False. `done`
+    is called once per fresh report with whether every required step's check is `ok`, and answers whether the place in
+    use has had its steps all done; what it raises is logged and read the same way. `expire()` makes the next report
+    run the checks again, whatever its age.
     """
 
     def __init__(
@@ -185,6 +188,7 @@ class StatusCache:
         steps: Sequence[Step] = (),
         page_for: Callable[[str], Page | None] | None = None,
         hidden: Callable[[], bool] | None = None,
+        done: Callable[[bool], bool] | None = None,
     ):
         self.groups = list(groups)
         self.context_factory = context_factory
@@ -194,6 +198,7 @@ class StatusCache:
         self.steps = list(steps)
         self.page_for = page_for
         self.hidden = hidden
+        self.done = done
         self._lock = threading.Lock()  # one report at a time; requests that arrive meanwhile get its result
         self._report: Report | None = None
         self._at = 0.0
@@ -245,12 +250,23 @@ class StatusCache:
                     steps_hidden = bool(self.hidden())
                 except Exception as error:
                     log.warning("the status report's hidden hook failed: %s", type(error).__name__)
+            by_id = {check.id: check.status for group in groups for check in group.checks}
+            step_statuses = [by_id.get(id) for id in required]  # None: its check function failed
+            all_ok = bool(required) and all(status == "ok" for status in step_statuses)
+            done = False
+            if self.done is not None:
+                try:
+                    done = bool(self.done(all_ok))
+                except Exception as error:
+                    log.warning("the status report's done hook failed: %s", type(error).__name__)
+            steps_open = bool(required) and ("todo" in step_statuses or (not all_ok and not done))
             self._report = Report(
                 generated_at=datetime.now().astimezone().isoformat(timespec="seconds"),
                 summary=summary,
                 groups=groups,
                 steps=list(self.steps),
                 steps_hidden=steps_hidden,
+                steps_open=steps_open,
             )
             self._at = time.monotonic()
             return self._report

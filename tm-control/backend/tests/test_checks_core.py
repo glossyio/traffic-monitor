@@ -283,6 +283,80 @@ def pages(report):
     return {check.id: check.page for group in report.groups for check in group.checks}
 
 
+SIX = [Step(check=f"s.{n}", title=str(n)) for n in range(6)] + [Step(check="s.opt", title="opt", optional=True)]
+
+
+def six(**not_ok):
+    """The six required checks and the optional one, each ok unless named: six(s_3="todo")."""
+    by_id = {name.replace("_", "."): status for name, status in not_ok.items()}
+    return [group_of(*[ok_check(step.check, by_id.get(step.check, "ok")) for step in SIX])]
+
+
+@pytest.mark.parametrize(
+    ("not_ok", "done", "is_open"),
+    [
+        ({}, False, False),  # all six ok: nothing to show, marked or not
+        ({}, True, False),
+        ({"s_3": "todo"}, False, True),  # a step to do
+        ({"s_3": "todo"}, True, True),  # a step to do again at a finished place: a camera added
+        ({"s_3": "unknown"}, False, True),  # the middle of setup: can't be checked, never done
+        ({"s_3": "unknown"}, True, False),  # a finished place: a problem, not a step
+        ({"s_3": "warn"}, True, False),
+        ({"s_3": "error"}, True, False),
+        ({"s_3": "error"}, False, True),
+        ({"s_opt": "warn"}, False, False),  # an optional step never opens the list
+    ],
+)
+def test_steps_open_follows_the_steps_and_the_done_mark(not_ok, done, is_open):
+    report = cache(six(**not_ok), steps=SIX, done=lambda all_ok: done).report()
+    assert report.steps_open is is_open
+
+
+def test_the_done_hook_hears_whether_all_six_are_ok():
+    heard = []
+    cache(six(), steps=SIX, done=lambda all_ok: heard.append(all_ok) or True).report()
+    cache(six(s_3="unknown"), steps=SIX, done=lambda all_ok: heard.append(all_ok) or True).report()
+    cache(six(s_opt="warn"), steps=SIX, done=lambda all_ok: heard.append(all_ok) or True).report()
+    assert heard == [True, False, True]
+
+
+def test_a_required_step_with_no_check_is_not_ok():
+    groups = [group_of(*[ok_check(step.check) for step in SIX if step.check != "s.3"])]
+    heard = []
+    report = cache(groups, steps=SIX, done=lambda all_ok: heard.append(all_ok) or False).report()
+    assert heard == [False] and report.steps_open is True
+
+
+def test_no_done_hook_is_the_rule_from_before():
+    assert cache(six(s_3="unknown"), steps=SIX).report().steps_open is True
+    assert cache(six(), steps=SIX).report().steps_open is False
+
+
+def test_a_report_with_no_steps_has_no_list_to_open():
+    assert cache([group_of(ok_check("a.b", "error"))], done=lambda all_ok: False).report().steps_open is False
+
+
+def test_a_done_hook_that_raises_reads_as_not_done_and_is_logged_by_class(caplog):
+    def done(all_ok):
+        raise RuntimeError("secret-value")
+
+    with caplog.at_level(logging.WARNING):
+        report = cache(six(s_3="unknown"), steps=SIX, done=done).report()
+    assert report.steps_open is True
+    assert [r.getMessage() for r in caplog.records] == ["the status report's done hook failed: RuntimeError"]
+
+
+def test_the_done_hook_is_called_once_per_fresh_report():
+    calls = []
+    status = cache(six(), steps=SIX, done=lambda all_ok: calls.append(1) or True)
+    status.report()
+    status.report()
+    assert len(calls) == 1
+    status.expire()
+    status.report()
+    assert len(calls) == 2
+
+
 def test_the_summary_counts_five_statuses():
     report = cache([group_of(ok_check("a.b"))]).report()
     assert list(report.summary) == ["ok", "todo", "warn", "error", "unknown"]
