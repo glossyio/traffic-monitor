@@ -27,6 +27,11 @@ export async function newContext(browser, viewport, refused) {
     timezoneId: 'America/Los_Angeles', // the fake unit's own zone
     serviceWorkers: 'block',
   })
+  // Random numbers that are the same on each load: a page that picks something at random would differ in every report
+  await context.addInitScript(() => {
+    let seed = 1
+    Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  })
   await context.route('**/*', (route) => {
     const url = new URL(route.request().url())
     if (LOCAL.includes(url.hostname) || url.protocol === 'data:' || url.protocol === 'blob:') return route.continue()
@@ -150,4 +155,32 @@ export async function capture(page, { dir, state, name, viewport }) {
     record.shots.open = await shoot(page, dir, file('open'))
   }
   return record
+}
+
+const CANVAS_MAX = 30_000 // px; a canvas holds no taller picture
+
+// How many pixels of two PNG files differ, counted in a blank tab. Where only one of them reaches counts as different.
+export async function countDifferent(page, fileA, fileB) {
+  const files = [fileA, fileB].map((file) => fs.readFileSync(file).toString('base64'))
+  return page.evaluate(async ([a, b, max]) => {
+    const read = async (base64) => {
+      const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0))
+      const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+      if (image.height > max) throw new Error(`a picture is ${image.height} px tall, too tall to count`)
+      const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height })
+      const context = canvas.getContext('2d', { willReadFrequently: true })
+      context.drawImage(image, 0, 0)
+      const { data } = context.getImageData(0, 0, image.width, image.height)
+      return { width: image.width, height: image.height, pixels: new Uint32Array(data.buffer) }
+    }
+    const [one, two] = [await read(a), await read(b)]
+    const width = Math.min(one.width, two.width)
+    const height = Math.min(one.height, two.height)
+    let equal = 0
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) if (one.pixels[y * one.width + x] === two.pixels[y * two.width + x]) equal++
+    }
+    const total = Math.max(one.width, two.width) * Math.max(one.height, two.height)
+    return { changed: total - equal, total }
+  }, [...files, CANVAS_MAX])
 }

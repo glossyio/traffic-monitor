@@ -3,6 +3,8 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
+import { judge, order, pair } from './lib/compare.mjs'
+import { renderIndex } from './lib/report.mjs'
 import { take } from './lib/take.mjs'
 
 const ROOT = path.resolve(import.meta.dirname, '../..')
@@ -37,10 +39,12 @@ function findPython(asked) {
   return found
 }
 
+const outOf = (values) => path.resolve(values.out ?? path.join(ROOT, '.tm-control-shots'))
+
 function settings(values) {
   return {
     repoRoot: ROOT,
-    out: path.resolve(values.out ?? path.join(ROOT, '.tm-control-shots')),
+    out: outOf(values),
     only: (values.only ?? '').split(',').map((name) => name.trim()).filter(Boolean),
     python: findPython(values.python),
     backendPort: port(values['backend-port'], 8290, '--backend-port'),
@@ -58,11 +62,45 @@ async function runTake(values, ref) {
   console.log(`${run.label}: ${counts.join(', ')} → ${shown(run.file)}`)
 }
 
+async function runCompare(values) {
+  const out = outOf(values)
+  const read = (side) => {
+    const file = path.join(out, side, 'shots.json')
+    return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null
+  }
+  const [before, after] = [read('before'), read('after')]
+  if (!after) throw new Error(`No pictures in ${shown(path.join(out, 'after'))}: run take first`)
+  const files = (row) => [path.join(out, 'before', row.before.file), path.join(out, 'after', row.after.file)]
+  const { countDifferent, launch } = await import('./lib/browser.mjs')
+  let browser
+  let tab
+  try {
+    const rows = order(
+      await judge(pair(before?.records ?? [], after.records), {
+        same: (row) => Buffer.compare(...files(row).map((file) => fs.readFileSync(file))) === 0,
+        count: async (row) => {
+          browser ??= await launch()
+          tab ??= await browser.newPage()
+          return countDifferent(tab, ...files(row))
+        },
+      }),
+    )
+    const index = path.join(out, 'index.html')
+    fs.writeFileSync(path.join(out, 'compare.json'), `${JSON.stringify(rows, null, 1)}\n`)
+    fs.writeFileSync(index, renderIndex({ before, after, rows }))
+    const of = (status) => rows.filter((row) => row.status === status).length
+    console.log(`${of('changed')} changed, ${of('new')} new, ${of('gone')} gone, ${of('same')} same → ${shown(index)}`)
+  } finally {
+    await browser?.close()
+  }
+}
+
 try {
   const [command, ...rest] = process.argv.slice(2)
-  if (command !== 'take') throw new Error(`Unknown command: ${command}`)
   const { values } = parseArgs({ args: rest, options: OPTIONS })
-  await runTake(values, values.ref)
+  if (command === 'take') await runTake(values, values.ref)
+  else if (command === 'compare') await runCompare(values)
+  else throw new Error(`Unknown command: ${command}`)
 } catch (error) {
   console.error(String(error.message ?? error))
   process.exitCode = 1

@@ -35,6 +35,13 @@ function cleanEnv(more) {
   return { ...Object.fromEntries(kept), ...more }
 }
 
+// config.yml with an id for the place in it. The app makes up a random one for a place that has none, and it shows on
+// three pages, so two runs of one tree would differ there.
+export function nameThePlace(config) {
+  if (/^ +survey_id:/m.test(config)) return config
+  return config.replace(/^deployment:\n( +)/m, 'deployment:\n$1survey_id: 0a1b2c3d-si\n$1')
+}
+
 const running = (child) => child && child.exitCode === null && child.signalCode === null
 
 export class Servers {
@@ -83,8 +90,7 @@ export class Servers {
   }
 
   async #stop(name) {
-    const child = this.#children.get(name)
-    this.#children.delete(name)
+    const child = this.#children.get(name) // it stays listed until it is gone, for the last resort above
     if (!running(child) || !child.pid) return
     const exited = new Promise((resolve) => child.once('exit', resolve))
     child.kill('SIGTERM')
@@ -103,6 +109,8 @@ export class Servers {
     })
     const code = stdout.match(/[A-Z0-9]{4}-[A-Z0-9]{4}/)?.[0]
     if (!code) throw new Error('fake-reset printed no setup code')
+    const config = path.join(this.runDir, '.tm-control-fake/node-red-tm/config/config.yml')
+    if (fs.existsSync(config)) fs.writeFileSync(config, nameThePlace(fs.readFileSync(config, 'utf8')))
     return code
   }
 
