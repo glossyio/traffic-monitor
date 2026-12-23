@@ -5,6 +5,7 @@ import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { judge, order, pair } from './lib/compare.mjs'
 import { renderIndex } from './lib/report.mjs'
+import { locked } from './lib/lock.mjs'
 import { take } from './lib/take.mjs'
 
 const ROOT = path.resolve(import.meta.dirname, '../..')
@@ -131,7 +132,8 @@ try {
     const command = Object.hasOwn(COMMANDS, name) && COMMANDS[name]
     if (!command) throw new Error(`Unknown command: ${name}\n\n${USAGE}`)
     const options = Object.fromEntries(command.flags.map((flag) => [flag, { type: 'string' }]))
-    await command.run(parseArgs({ args: rest, options }).values)
+    const { values } = parseArgs({ args: rest, options })
+    await locked(outOf(values), () => command.run(values))
   }
 } catch (error) {
   console.error(String(error.message ?? error))
