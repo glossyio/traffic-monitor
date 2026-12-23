@@ -51,6 +51,15 @@ def test_promzard_is_accepted_until_its_date():
     assert "promzard" in problems[0] and "2027-03-31" in problems[0]
 
 
+def test_domutils_is_accepted_until_its_date():
+    found = report(domutils=[advisory("domutils"), advisory("domutils", number=2)],
+                   **{"htmlparser2": ["domutils"], "cheerio": ["htmlparser2"]})
+    assert audit.judge(found, LAST_DAY) == []
+    problems = audit.judge(found, date(2027, 4, 1))
+    assert len(problems) == 2
+    assert all("domutils" in problem and "2027-03-31" in problem for problem in problems)
+
+
 def test_any_other_high_package_fails():
     found = advisory("mongodb", "critical")
     problems = audit.judge(report(mongodb=[found]), LAST_DAY)

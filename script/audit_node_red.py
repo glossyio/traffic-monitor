@@ -30,6 +30,8 @@ ACCEPTED: dict[str, Accepted] = {
     "promzard": Accepted("Only `npm init` loads it, and Node-RED runs only npm install and npm remove. It is bundled in "
                          "the npm Node-RED pins, and no version has a fix; look again at each Node-RED release.",
                          date(2027, 3, 31)),
+    "domutils": Accepted("Only Node-RED's html node uses it, and our flows have none. The fix is in 4.1.0, and the HTML "
+                         "parser Node-RED pins asks for 2.x; look again at each Node-RED release.", date(2027, 3, 31)),
 }
 
 
