@@ -4,6 +4,7 @@
   Traffic Monitor does with it. A row's bold name is the one saved with the data. Each row is an expansion panel, one
   open at a time: its header (Settings) opens CameraEdit inside the row to set Frigate's detection, capture, radar, and
   plates (PUT /cameras/{name}); a new Frigate camera's header (Add as new) opens it to add an entry (POST /cameras).
+  A problem whose fix is one of those settings has Open Settings in its box, which opens the row too.
   The row's marks and its other buttons stay below, open or not. Every write answers with the whole new state, which
   replaces the page's. While Frigate isn't answering, or is in safe mode, its cameras can't be compared: a line says
   so, the settings stay editable. The actions that need the comparison (Point at this, Add as new, Use a neutral
@@ -15,7 +16,7 @@
   has the link to Frigate's zones and the button These zones fit (POST /cameras/{name}/zones/fit).
 -->
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { ApiError, api, messageOf } from '../../api/client'
 import type { components } from '../../api/schema'
 import ConfirmDialog from '../../components/ConfirmDialog.vue'
@@ -288,6 +289,15 @@ function setOpen(row: CameraRow, open: boolean) {
   else if (expanded.value === rowId(row)) expanded.value = null
 }
 
+// Open Settings, in a problem's box: the row's form opens above the box, so the page scrolls to the row's top. Without
+// that, a phone would show nothing but the button going away.
+async function openSettings(row: CameraRow, event: MouseEvent) {
+  const panel = (event.currentTarget as HTMLElement).closest('.v-expansion-panel')
+  setOpen(row, true)
+  await nextTick()
+  panel?.scrollIntoView?.({ block: 'start' }) // jsdom, in the tests, has no scrollIntoView
+}
+
 async function save(settings: CameraSettings, detect: boolean | null) {
   const row = editRow.value
   if (row === null) return
@@ -367,6 +377,7 @@ async function save(settings: CameraSettings, detect: boolean | null) {
           :key="rowId(row)"
           :value="rowId(row)"
           :readonly="!opens(row)"
+          class="camera-row"
           :class="{ 'border-t': index > 0 }"
           bg-color="background"
         >
@@ -417,6 +428,9 @@ async function save(settings: CameraSettings, detect: boolean | null) {
             >
               {{ box.text }}
               <a v-if="box.link" :href="box.link.href" class="d-inline-block">{{ box.link.text }}</a>
+              <template v-if="box.settings && expanded !== rowId(row)" #append>
+                <v-btn variant="text" min-height="44" @click="openSettings(row, $event)">Open Settings</v-btn>
+              </template>
             </v-alert>
             <v-alert v-if="noteOf(row)" variant="tonal" density="compact" class="mb-2 text-body-2" data-zone-note>
               {{ noteOf(row)?.text }}
@@ -503,3 +517,10 @@ async function save(settings: CameraSettings, detect: boolean | null) {
     </template>
   </div>
 </template>
+
+<style scoped>
+/* Clear the app bar when the page scrolls to the row */
+.camera-row {
+  scroll-margin-top: 80px;
+}
+</style>

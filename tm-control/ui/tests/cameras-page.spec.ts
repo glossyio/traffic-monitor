@@ -1,6 +1,7 @@
 // The Cameras page: one panel per camera, the intro, Frigate's state, and the save of the settings a panel opens to.
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { CameraRow } from '../src/modules/cameras/rows'
 import { ADMIN, MADE_UP_ZONE, ZONE_NAMES, apiError, camerasState, cameraRow, json, newRow, signedIn } from './fake-api'
 import { buttonsIn, click, clickIn, clickInDialog, dialogButtons, dialogText, fieldIn, mountApp } from './mount'
 
@@ -93,9 +94,72 @@ describe('Cameras page', () => {
     expect(summary.classes()).toContain('text-error')
     const rows = rowItems(wrapper)
     expect(rows[0].find('[data-issue]').classes()).toContain('text-warning')
-    expect(rows[0].find('[data-issue]').text()).toBe("Not recorded: Frigate's detection is off. Turn it on in Settings.")
+    // The box's words, without its button's
+    expect(rows[0].find('[data-issue] .v-alert__content').text()).toBe("Not recorded: Frigate's detection is off. Turn it on in Settings.")
     expect(rows[1].find('[data-issue]').exists()).toBe(false)
     expect(rows[2].find('[data-issue]').classes()).toContain('text-error')
+  })
+
+  describe("a problem's box", () => {
+    // jsdom has no scrollIntoView
+    const scrolled = vi.fn()
+    beforeEach(() => {
+      Element.prototype.scrollIntoView = scrolled
+    })
+    afterEach(() => {
+      scrolled.mockReset()
+      delete (Element.prototype as Partial<Element>).scrollIntoView
+    })
+
+    type Code = CameraRow['issues'][number]['code']
+    // The second row has the problem, so opening it can't be mistaken for opening the first
+    const withIssue = (code: Code) =>
+      camerasState({
+        rows: [
+          WIDE,
+          cameraRow({
+            name: 'camera_2_9d41e0',
+            frigate_camera: 'oak_ave_tele',
+            camera_radar: 'TM_RADAR_SERIAL_PORT_00',
+            duplicate_of: 'camera_1_3fa9c2',
+            zones_missing: ['zone_far'],
+            zone_names: ZONE_NAMES,
+            issues: [{ level: 'warn', code }],
+          }),
+        ],
+      })
+    const boxButtons = (wrapper: VueWrapper) => wrapper.findAll('[data-issue] button')
+
+    it.each(['camera_off', 'capture_off', 'detect_off', 'radar'] as const)(
+      "opens the row's settings, where the fix for %s is",
+      async (code) => {
+        const { wrapper } = await openPage(withIssue(code))
+        expect(boxButtons(wrapper).map((b) => b.text())).toEqual(['Open Settings'])
+        expect(openRows(wrapper)).toHaveLength(0)
+
+        await boxButtons(wrapper)[0].trigger('click')
+        await flushPromises()
+        const row = rowItems(wrapper)[1]
+        expect(openRows(wrapper).map((open) => open.element)).toEqual([row.element])
+        expect(boxButtons(wrapper)).toHaveLength(0) // the settings are in view already
+        // The form opens above the box, so the page scrolls to the row's top
+        expect(scrolled).toHaveBeenCalledOnce()
+        expect(scrolled.mock.contexts[0]).toBe(row.element)
+
+        await row.find('.v-expansion-panel-title').trigger('click')
+        await flushPromises()
+        expect(boxButtons(wrapper).map((b) => b.text())).toEqual(['Open Settings'])
+      },
+    )
+
+    it.each(['not_paired', 'duplicate', 'gone', 'zones', 'zone_names'] as const)(
+      "has no button for %s, whose fix isn't in the settings",
+      async (code) => {
+        const { wrapper } = await openPage(withIssue(code))
+        expect(wrapper.findAll('[data-issue]')).toHaveLength(1)
+        expect(boxButtons(wrapper)).toHaveLength(0)
+      },
+    )
   })
 
   it("says one camera in the summary, in the warning color, and links a zones box to Frigate's zones", async () => {
