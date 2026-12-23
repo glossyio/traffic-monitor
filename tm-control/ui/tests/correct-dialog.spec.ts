@@ -275,6 +275,14 @@ describe('correcting a heading', () => {
     expect(dialog.emitted('update:open')).toEqual([[false]])
   })
 
+  it('links the Mounting page, where a turned unit is recorded', async () => {
+    mountCorrect('heading', NEAR, DEPLOYMENT)
+    await flushPromises()
+    const link = document.querySelector('.v-overlay-container .v-dialog a[href="/location/mounting"]')
+    expect(link?.textContent).toBe('Mounting page')
+    expect(dialogText()).toContain('If the unit was turned, record it on the Mounting page of the place in use instead.')
+  })
+
   it('says the heading was entered wrong, and keeps a measured heading until another is chosen', async () => {
     const dialog = mountCorrect('heading', NEAR, { ...DEPLOYMENT, heading_deg: 40 })
     await flushPromises()
