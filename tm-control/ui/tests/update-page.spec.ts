@@ -547,6 +547,13 @@ describe('the Software update page', () => {
     expectDocsLink(links[0])
   })
 
+  it("links the Device page's Power section after a run that failed because a restart was waiting", async () => {
+    const run = updateRun({ status: 'failed', stage: 'prepare', stages: FAILED_STAGES, reason: 'reboot_pending' })
+    const { wrapper } = await page(updateState({ run }))
+    const links = wrapper.findAll('.v-alert a')
+    expect(links.map((a) => [a.text(), a.attributes('href')])).toEqual([['Device page', '/device#power']])
+  })
+
   it('makes Check the main button only while there is nothing else to press', async () => {
     const filled = (wrapper: VueWrapper) => button(wrapper, 'Check for updates').classes().includes('v-btn--variant-flat')
     const plain = await page(updateState())

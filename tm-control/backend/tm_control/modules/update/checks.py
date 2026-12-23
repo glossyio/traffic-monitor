@@ -19,7 +19,7 @@ from .run import Run
 from .source import repo_of
 
 RUN_THE_INSTALLER = Fix(kind="hint", text="Run the full installer by hand (bash script/tmsetup.sh).")
-OPEN_THE_DEVICE_PAGE = Fix(kind="link", text="Device page", href="/device")
+OPEN_THE_DEVICE_PAGE = Fix(kind="link", text="Device page", href="/device#power")
 
 SPACE_BASE = 8_000_000_000  # bytes, before the database's share
 REBOOT_REQUIRED = Path("/var/run/reboot-required")

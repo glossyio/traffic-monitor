@@ -86,7 +86,8 @@ export function retryCanHelp(code: string | null): boolean {
   return code === null || !SAME_AGAIN.has(code)
 }
 
-// The link that goes with a reason's words: the docs on updating with the installer, or the Status page after a switch
+// The link that goes with a reason's words: the docs on updating with the installer, the Status page after a switch, or
+// the Device page's Power section for a waiting restart
 export interface ReasonLink {
   href: string
   text: string
@@ -99,6 +100,7 @@ export const INSTALLER_DOCS = 'https://docs.trafficmonitor.ai/latest/build-your-
 export const BACKUP_DOCS = 'https://docs.trafficmonitor.ai/latest/use/backup/'
 const DOCS_LINK: ReasonLink = { href: INSTALLER_DOCS, text: 'How to update with the installer', external: true }
 const STATUS_LINK: ReasonLink = { href: '/status', text: 'Status page', external: false }
+const POWER_LINK: ReasonLink = { href: '/device#power', text: 'Device page', external: false }
 
 const NEEDS_INSTALLER = new Set(['needs_manual_update', 'addon_needs_installer', 'hardware_needs_installer', 'target_not_updatable'])
 const AFTER_SWITCH = new Set(['switch_failed', 'health_failed'])
@@ -106,6 +108,7 @@ const AFTER_SWITCH = new Set(['switch_failed', 'health_failed'])
 export function reasonLink(code: string | null): ReasonLink | null {
   if (code !== null && NEEDS_INSTALLER.has(code)) return DOCS_LINK
   if (code !== null && AFTER_SWITCH.has(code)) return STATUS_LINK
+  if (code === 'reboot_pending') return POWER_LINK
   return null
 }
 

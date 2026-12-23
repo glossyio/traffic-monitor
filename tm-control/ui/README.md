@@ -626,9 +626,10 @@ Device:
   the Sharing page. The Plate Recognizer token and license key appear only on a device with the add-on. The section
   ends with "The Frigate+ API key is on the Detection page. The ThingsBoard token is on the Sharing page.", each
   last phrase a link (`/detection#frigate-plus`, `/sharing`), so an admin who looks for either here finds it. It's
-  one expansion panel, closed when the page opens; a link to `/device#tokens-and-keys` opens it and scrolls to it. The
-  page shows no problem there, so closing it hides nothing a person needs to see: the Status page warns about a
-  missing token. The panel's title, a button, sits inside the `h2`, so the heading stays a heading for
+  one expansion panel, closed when the page opens; a link to `/device#tokens-and-keys` opens it and scrolls to it. (A
+  link to `/device#power` scrolls to Power, which is no panel; the update's waiting restart links there.) The page shows
+  no problem in the panel, so closing it hides nothing a person needs to see: the Status page warns about a missing
+  token. The panel's title, a button, sits inside the `h2`, so the heading stays a heading for
   screen readers. Each form is a small heading
   with the secret's name, a line saying whether it's set ("Set." or "Not set."), a field that is always empty when the
   page loads, Save, and Remove when there's something to remove. No part of the value is ever shown back, so the field
