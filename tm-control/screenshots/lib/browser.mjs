@@ -131,16 +131,17 @@ export async function shoot(page, dir, file) {
   return { file, height }
 }
 
+// How far the page scrolls sideways, in px
+const sideways = (page) =>
+  page.evaluate(() => Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth))
+
 // What a record says of the page besides its pictures. The caller adds `path`.
 export async function measure(page, { state, name, viewport }) {
-  const seen = await page.evaluate(() => {
-    const root = document.documentElement
-    return {
-      h1: document.querySelector('h1')?.textContent.trim().replace(/\s+/g, ' ') ?? null,
-      h2_count: document.querySelectorAll('h2').length,
-      overflow_x: Math.max(0, root.scrollWidth - root.clientWidth),
-    }
-  })
+  const seen = await page.evaluate(() => ({
+    h1: document.querySelector('h1')?.textContent.trim().replace(/\s+/g, ' ') ?? null,
+    h2_count: document.querySelectorAll('h2').length,
+  }))
+  seen.overflow_x = await sideways(page)
   const { width, height } = VIEWPORTS[viewport]
   const landed = new URL(page.url()).pathname
   return { state, page: name, landed, viewport, width, viewport_height: height, ...seen, folds_opened: 0, shots: {} }
@@ -155,6 +156,7 @@ export async function capture(page, { dir, state, name, viewport }) {
   record.folds_opened = await openFolds(page)
   if (record.folds_opened) {
     await settle(page) // what a fold loads when it opens
+    record.overflow_x = Math.max(record.overflow_x, await sideways(page)) // a fold can hold the page's widest part
     record.shots.open = await shoot(page, dir, file('open'))
   }
   return record
