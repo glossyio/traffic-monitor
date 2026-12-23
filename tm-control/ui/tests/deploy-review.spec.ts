@@ -643,6 +643,7 @@ describe('the deploy review', () => {
     const wrapper = mountAlone(DeployReview, { place: USED, state: STATE, timeZones: LIST, timeZonesError: '' })
     await click(wrapper, 'Re-deploy')
     expect(wrapper.text()).toContain('Next, record how the unit is mounted.')
+    expect(wrapper.text()).not.toContain('are cleared') // the review said it, before the press
     expect(wrapper.text()).not.toContain('from the last time')
     const mounting = wrapper.findAll('a').filter((a) => a.text().trim() === 'Mounting')
     expect(mounting.map((a) => a.attributes('href'))).toEqual(['/location/mounting'])
@@ -871,5 +872,34 @@ describe('the public map in the deploy review', () => {
     await click(wrapper, 'Deploy')
     expect(wrapper.find('.v-alert').text()).not.toContain(AGAIN)
     expect(wrapper.emitted('stale')).toHaveLength(1) // only the 409 above asked
+  })
+})
+
+describe('what a move clears', () => {
+  const CLEARED =
+    "The mounting values and the radar's speed correction are cleared until you record them again on the Mounting page."
+  const CLEARED_NO_RADAR = 'The mounting values are cleared until you record them again on the Mounting page.'
+  const text = (state: PlacesState) => review({}, { state }).text()
+
+  beforeEach(() => document.body.replaceChildren())
+
+  it("says before the press that the mounting values and the radar's speed correction are cleared", () => {
+    const words = text(STATE)
+    expect(words).toContain(CLEARED)
+    expect(words.indexOf(CLEARED)).toBeGreaterThan(words.indexOf('Counts from now on attach to the new deployment.'))
+  })
+
+  it('leaves the radar out when no radar is enabled', () => {
+    const words = text({ ...STATE, sensors: [STATE.sensors[0]] })
+    expect(words).toContain(CLEARED_NO_RADAR)
+    expect(words).not.toContain('speed correction')
+  })
+
+  it("says nothing on a unit's first deploy, when no place is in use", () => {
+    expect(text({ ...STATE, in_use: null })).not.toContain('are cleared')
+  })
+
+  it('says nothing when no sensor is enabled', () => {
+    expect(text({ ...STATE, sensors: [] })).not.toContain('are cleared')
   })
 })
