@@ -428,9 +428,10 @@ async function save(settings: CameraSettings, detect: boolean | null) {
             >
               {{ box.text }}
               <a v-if="box.link" :href="box.link.href" class="d-inline-block">{{ box.link.text }}</a>
-              <template v-if="box.settings && expanded !== rowId(row)" #append>
-                <v-btn variant="text" min-height="44" @click="openSettings(row, $event)">Open Settings</v-btn>
-              </template>
+              <!-- Under the text: beside it, a phone has room for two words a line. ms-n4 lines its words up with the text -->
+              <div v-if="box.settings && expanded !== rowId(row)">
+                <v-btn variant="text" min-height="44" class="ms-n4" @click="openSettings(row, $event)">Open Settings</v-btn>
+              </div>
             </v-alert>
             <v-alert v-if="noteOf(row)" variant="tonal" density="compact" class="mb-2 text-body-2" data-zone-note>
               {{ noteOf(row)?.text }}

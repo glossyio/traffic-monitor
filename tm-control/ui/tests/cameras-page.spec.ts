@@ -94,8 +94,10 @@ describe('Cameras page', () => {
     expect(summary.classes()).toContain('text-error')
     const rows = rowItems(wrapper)
     expect(rows[0].find('[data-issue]').classes()).toContain('text-warning')
-    // The box's words, without its button's
-    expect(rows[0].find('[data-issue] .v-alert__content').text()).toBe("Not recorded: Frigate's detection is off. Turn it on in Settings.")
+    // The box's words, then its button's
+    expect(rows[0].find('[data-issue]').text().replace(/\s+/g, ' ')).toBe(
+      "Not recorded: Frigate's detection is off. Turn it on in Settings. Open Settings",
+    )
     expect(rows[1].find('[data-issue]').exists()).toBe(false)
     expect(rows[2].find('[data-issue]').classes()).toContain('text-error')
   })
@@ -135,6 +137,8 @@ describe('Cameras page', () => {
       async (code) => {
         const { wrapper } = await openPage(withIssue(code))
         expect(boxButtons(wrapper).map((b) => b.text())).toEqual(['Open Settings'])
+        // Under the text, not beside it: beside it, a phone has room for two words a line
+        expect(boxButtons(wrapper)[0].element.closest('.v-alert__content')).not.toBeNull()
         expect(openRows(wrapper)).toHaveLength(0)
 
         await boxButtons(wrapper)[0].trigger('click')

@@ -195,8 +195,11 @@ describe('issueBoxes', () => {
           'its direction comes from the zones. Choose another radar in Settings.',
       ],
     ]
+    // The four whose fix is in the row's own settings, which get the Open Settings button; the others don't
+    const inSettings = ['camera_off', 'capture_off', 'detect_off', 'radar']
     for (const [row, level, text] of cases) {
-      expect(issueBoxes(row)).toEqual([{ level, text }])
+      const settings = inSettings.includes(row.issues[0].code) ? { settings: true } : {}
+      expect(issueBoxes(row)).toEqual([{ level, text, ...settings }])
     }
   })
 
