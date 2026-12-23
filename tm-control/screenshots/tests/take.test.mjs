@@ -52,10 +52,10 @@ test('a page that lands on another address is an issue, and one that stays is no
 
 test('in a review, a page only the other tree has is left out, and nothing left is not everything', () => {
   const all = { PAGES, VARIANTS, scenes: [] }
-  assert.deepEqual(plan(['air', 'time'], all, { lenient: true }), { only: ['time'], missing: ['air'], run: ['admin', 'viewer'] })
-  assert.deepEqual(plan(['air'], all, { lenient: true }), { only: [], missing: ['air'], run: [] })
+  assert.deepEqual(plan(['nowhere', 'time'], all, { lenient: true }), { only: ['time'], missing: ['nowhere'], run: ['admin', 'viewer'] })
+  assert.deepEqual(plan(['nowhere'], all, { lenient: true }), { only: [], missing: ['nowhere'], run: [] })
   assert.equal(plan([], all, { lenient: true }).run.length, 7)
-  assert.throws(() => plan(['air'], all, { lenient: false }), /air/)
+  assert.throws(() => plan(['nowhere'], all, { lenient: false }), /nowhere/)
 })
 
 test('a taken port stops the run before it touches the files another run may be serving', async () => {

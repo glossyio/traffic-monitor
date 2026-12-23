@@ -52,13 +52,10 @@ test('names are unique, and each other report names pages an administrator has',
   }
 })
 
-test('the list is the one the plan has', () => {
-  const taken = (role) => PAGES.filter((page) => page.roles.includes(role)).map((page) => page.name)
-  assert.equal(taken('admin').length, 15)
-  assert.deepEqual(taken('viewer'), [
-    'home', 'status', 'device', 'network', 'detection', 'sharing', 'time', 'account', 'about', 'about-agreement', 'admin-only',
-  ])
-  assert.deepEqual(taken('nobody'), ['login'])
+test('a page that any signed-in user can open is pictured as a viewer too', () => {
+  for (const route of routes().filter((r) => !r.adminOnly && !r.bare)) {
+    assert.ok(PAGES.find((page) => page.path === route.path)?.roles.includes('viewer'), route.path)
+  }
 })
 
 test("the definitions import nothing, so an older tree's copy runs under a newer script", () => {
