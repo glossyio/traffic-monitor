@@ -22,6 +22,10 @@ export function pointProxyAt(configText, port) {
       `vite.config.ts names the backend ${BACKEND} ${parts.length - 1} times, not once: lib/tree.mjs has to follow the change`,
     )
   }
+  // Port 8090 written any other way, in a second address, would stay where it is
+  if (parts.some((part) => /(^|\D)8090(\D|$)/.test(part))) {
+    throw new Error(`vite.config.ts names port 8090 somewhere besides ${BACKEND}: lib/tree.mjs has to follow the change`)
+  }
   return parts.join(`'http://127.0.0.1:${port}'`)
 }
 

@@ -15,6 +15,8 @@ test("points the copy's proxy at the tool's backend", () => {
 test("stops when the backend's address is missing or there twice, so a copy never talks to port 8090", () => {
   assert.throws(() => pointProxyAt('export default {}', 8290), /vite\.config\.ts/)
   assert.throws(() => pointProxyAt("'http://127.0.0.1:8090' 'http://127.0.0.1:8090'", 8290), /vite\.config\.ts/)
+  assert.throws(() => pointProxyAt("'http://127.0.0.1:8090' 'http://localhost:8090'", 8290), /besides/)
+  assert.match(pointProxyAt("'http://127.0.0.1:8090' // not 18090", 8290), /8290/)
 })
 
 test("the UI's own config names the backend exactly once", () => {
