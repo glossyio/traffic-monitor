@@ -6,8 +6,8 @@ in fake mode on your computer: no unit is needed, and nothing here is ever insta
 
 ## Set up once
 
-You need Node 20.11 or later on the computer itself (not in the pinned Node image, which can't run this browser) and
-the repo's dev venv (see "Checks" in the repo's [`AGENTS.md`](../../AGENTS.md)). Then, in this folder:
+You need Node 20.19 or later, or 22.12 or later, on the computer itself (not in the pinned Node image, which can't run
+this browser) and the repo's dev venv (see "Checks" in the repo's [`AGENTS.md`](../../AGENTS.md)). Then, in this folder:
 
 ```bash
 npm ci
@@ -25,8 +25,10 @@ From the repo's root:
 node tm-control/screenshots/shots.mjs review
 ```
 
-It pictures `origin/dev` ("before"; run `git fetch` first), then your working tree with whatever isn't committed
-("after"), compares the two, and prints a line for each and the path of the report:
+It pictures `origin/dev` as your branch left it ("before"), then your working tree with whatever isn't committed
+("after"), compares the two, and prints a line for each and the path of the report. "Before" is the commit a pull
+request is compared with, so a branch that is behind `dev` shows only its own change. For a branch that will merge into
+another one, name that one with `--base <branch>`.
 
 ```text
 before: 112 pictures of 80 page views, 0 issues, 0 origins refused → .tm-control-shots/before/shots.json
@@ -46,8 +48,9 @@ The other two commands are the parts `review` is made of. `take` takes one set o
 sets that are there; with no "before" it is a gallery of "after". `node tm-control/screenshots/shots.mjs --help` lists
 every option.
 
-A run uses ports 8290 and 5373 and stops if another program is on either. It stops only what it started. It doesn't
-use the ports or the folder of a fake unit you started yourself.
+A run uses ports 8290 and 5373, and stops if another program is on either. It looks when it begins, and again before it
+starts each server. One run at a time uses an output folder: a second one stops and says so. A run stops only what it
+started, and doesn't use the ports or the folder of a fake unit you started yourself.
 
 It runs the code of the tree it pictures, as `npm run dev` would, and `npm ci` with it. Picture only a branch you would
 run.
@@ -60,6 +63,7 @@ Everything goes in `.tm-control-shots/` at the repo's root, which git ignores:
 |---|---|
 | `index.html`, `compare.json` | The report, and the same rows as data |
 | `before/`, `after/` | The pictures, and `shots.json` with each page's measures and issues |
+| `lock` | There while a run is going |
 | `work/` | A copy of `tm-control/` for each side with its packages, and the fake unit's state and logs. Delete it at any time: the next run makes it again |
 
 The pictures are in a folder for each state:
@@ -80,14 +84,19 @@ A page is taken whole (`full`), and once more with every fold open (`open`) when
 ## Read the report
 
 "Needs a look" comes first: errors a page had, pages that landed on another address, addresses off the machine that a
-page asked for (the browser refuses them all), and pages that scroll sideways on a phone. Then each changed picture,
-with its before, its after, and the difference between them, in which whatever is equal is black. A page that grew or
-shrank comes first, then the largest share of the picture that differs. A phone's picture opens on what a person sees
-first; scroll inside it for the rest.
+page asked for directly, and pages that scroll sideways on a phone, with their folds shut or open. The browser refuses
+every address off the machine; a redirect or a web socket that leads to one is refused too, but isn't listed.
+
+Then comes each changed picture, with its before, its after, and the difference between them, in which whatever is equal
+is black. A page that grew or shrank comes first, then the largest share of the picture that differs. A phone's picture
+opens on what a person sees first; scroll inside it for the rest.
 
 Pages that show a clock or a time differ in every run, each by less than 1% of the picture, even when nothing changed:
 Date and time and its scene, Home, and the open folds of Software update and Location. For two sides with the same UI
 that is all the report should show.
+
+Every page gets the same random numbers on each load, and the fake unit's place has a fixed id, so a page that picks
+something at random is always pictured with the same pick.
 
 ## Add a page
 
@@ -115,4 +124,4 @@ the walk is handed can gain a field, and can't lose or rename one.
 ## How long it takes
 
 About ten minutes for a full `review`, and one or two for a few pages with `--only`. `.tm-control-shots/` grows to about
-750 MB, nearly all of it `work/`.
+830 MB, nearly all of it `work/`.
