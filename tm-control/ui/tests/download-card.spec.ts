@@ -34,8 +34,8 @@ const NO_EXACT_NO_MEDIA = 'The file holds no exact location, no pictures or vide
 const NOT_STARTED = "The download wasn't started. Node-RED didn't answer."
 const NO_EXACT_LOCATIONS =
   "No place this device has been at has a location, so a copy can't hold an exact one."
-const NOTE_START =
-  'The device is making a copy of the database. The download starts by itself when the copy is ready, which can take a few minutes for a large database. The file\'s name ends in '
+const MAKING = 'Making the copy. This can take a few minutes for a large database.'
+const NAMED = "The file's name ends in "
 
 const answers = (extra: Record<string, unknown> = {}) => ({
   [DOWNLOAD]: { url: LINK },
@@ -426,7 +426,7 @@ describe('the Download your data card', () => {
       expect(question()).toBeUndefined()
       expect(api.sent.filter((r) => r.method === 'POST')).toEqual([])
       expect(open).not.toHaveBeenCalled()
-      expect(wrapper.text()).not.toContain(NOTE_START)
+      expect(wrapper.text()).not.toContain(MAKING)
     })
 
     it('posts nothing when the question is cancelled, and asks the review again from nothing', async () => {
@@ -469,7 +469,8 @@ describe('the Download your data card', () => {
       await tickRow(A)
       await clickInDialog('Continue')
       await clickInDialog('Download')
-      expect(wrapper.text()).toContain(`${NOTE_START}${file}.`)
+      expect(wrapper.text()).toContain(MAKING)
+      expect(wrapper.text()).toContain(`${NAMED}${file}.`)
     })
 
     it('names the file as before after a download without pictures, with pictures stored', async () => {
@@ -478,7 +479,8 @@ describe('the Download your data card', () => {
       const wrapper = mountCard(FACTS)
       await press(wrapper, 'Download')
       await clickInDialog('Download')
-      expect(wrapper.text()).toContain(`${NOTE_START}tmdb-approximate-locations.tar.gz.`)
+      expect(wrapper.text()).toContain(MAKING)
+      expect(wrapper.text()).toContain(`${NAMED}tmdb-approximate-locations.tar.gz.`)
     })
 
     it.each([
@@ -495,7 +497,7 @@ describe('the Download your data card', () => {
       await clickInDialog('Download')
       expect(wrapper.text()).toContain(message)
       expect(open).not.toHaveBeenCalled()
-      expect(wrapper.text()).not.toContain(NOTE_START)
+      expect(wrapper.text()).not.toContain(MAKING)
       expect(downloadButton(wrapper).element.disabled).toBe(false)
       // Download asks for the pictures again, from the list as it is now
       await press(wrapper, 'Download')
@@ -800,7 +802,7 @@ describe('the Download your data card', () => {
     await clickInDialog('Cancel')
     expect(api.sent.some((r) => r.method === 'POST')).toBe(false)
     expect(open).not.toHaveBeenCalled()
-    expect(wrapper.text()).not.toContain(NOTE_START)
+    expect(wrapper.text()).not.toContain(MAKING)
   })
 
   it.each([
@@ -821,7 +823,8 @@ describe('the Download your data card', () => {
     expect(api.sent.filter((r) => r.method === 'POST')).toHaveLength(1)
     expect(open).toHaveBeenCalledTimes(1)
     expect(open).toHaveBeenCalledWith(LINK)
-    expect(wrapper.text()).toContain(`${NOTE_START}${file}.`)
+    expect(wrapper.text()).toContain(MAKING)
+    expect(wrapper.text()).toContain(`${NAMED}${file}.`)
   })
 
   it('keeps Download and the control off after a download has started', async () => {
@@ -840,14 +843,15 @@ describe('the Download your data card', () => {
     expect(open).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps the note and leaves Download and the control off when the page reads new facts', async () => {
+  it('keeps the waiting line and leaves Download and the control off when the page reads new facts', async () => {
     signedIn(ADMIN, answers())
     vi.spyOn(download, 'openDownload').mockImplementation(() => {})
     const wrapper = mountCard()
     await press(wrapper, 'Download')
     await clickInDialog('Download')
     await wrapper.setProps({ facts: { ...DOWNLOAD_FACTS, database_bytes: 1 } })
-    expect(wrapper.text()).toContain(`${NOTE_START}tmdb-approximate-locations.tar.gz.`)
+    expect(wrapper.text()).toContain(MAKING)
+    expect(wrapper.text()).toContain(`${NAMED}tmdb-approximate-locations.tar.gz.`)
     expect(downloadButton(wrapper).element.disabled).toBe(true)
     for (const radio of wrapper.findAll<HTMLInputElement>('input[type="radio"]')) expect(radio.element.disabled).toBe(true)
     expect(sizeShown(wrapper)).toBe('less than 1 MB')
@@ -860,6 +864,7 @@ describe('the Download your data card', () => {
     await clickInDialog('Download')
     await wrapper.setProps({ facts: { ...DOWNLOAD_FACTS, database_bytes: 1 } })
     expect(wrapper.text()).toContain(NOT_STARTED)
+    expect(wrapper.find('[data-part="waiting"]').exists()).toBe(false)
   })
 
   it('keeps the choice when the page reads new facts', async () => {
@@ -953,7 +958,7 @@ describe('the Download your data card', () => {
     await press(wrapper, 'Download')
     await clickInDialog('Download')
     expect(wrapper.text()).toContain(message)
-    expect(wrapper.text()).not.toContain(NOTE_START)
+    expect(wrapper.text()).not.toContain(MAKING)
     expect(open).not.toHaveBeenCalled()
     // it can be tried again, and the control is still on
     expect(downloadButton(wrapper).element.disabled).toBe(false)
@@ -976,7 +981,63 @@ describe('the Download your data card', () => {
     await clickInDialog('Download')
     expect(wrapper.text()).not.toContain(NOT_STARTED)
     expect(open).toHaveBeenCalledWith(LINK)
-    expect(wrapper.text()).toContain(NOTE_START)
+    expect(wrapper.text()).toContain(MAKING)
+  })
+
+  describe('the wait after a download has started', () => {
+    beforeEach(() => vi.useFakeTimers({ now: new Date('2026-12-20T12:00:00Z') }))
+    afterEach(() => vi.useRealTimers())
+
+    async function start() {
+      signedIn(ADMIN, answers())
+      vi.spyOn(download, 'openDownload').mockImplementation(() => {})
+      const wrapper = mountCard()
+      await press(wrapper, 'Download')
+      await clickInDialog('Download')
+      return wrapper
+    }
+
+    it('shows what is happening and the time so far, in place of the note', async () => {
+      const wrapper = await start()
+      const waiting = wrapper.get('[data-part="waiting"]')
+      expect(waiting.get('[role="status"]').text()).toBe(MAKING)
+      expect(waiting.get('[data-elapsed]').text()).toBe('0:00 so far.')
+      await vi.advanceTimersByTimeAsync(72_000)
+      expect(waiting.get('[data-elapsed]').text()).toBe('1:12 so far.')
+      expect(wrapper.text()).not.toContain('The device is making a copy of the database.')
+      expect(waiting.find('.v-alert').exists()).toBe(false)
+    })
+
+    it("says the page isn't told when the download starts, names the file, and says why Download stays off", async () => {
+      const text = (await start()).get('[data-part="waiting"]').text()
+      expect(text).toContain(
+        "The download starts by itself when the copy is ready. Look for it in this browser's downloads: this page isn't told when it starts, so the time above keeps counting.",
+      )
+      expect(text).toContain(`${NAMED}tmdb-approximate-locations.tar.gz.`)
+      expect(text).toContain(
+        'Download and the choices above stay off until you reload this page, because each download makes a full copy of the database on the unit.',
+      )
+    })
+
+    it('keeps counting when the page reads new facts', async () => {
+      const wrapper = await start()
+      await vi.advanceTimersByTimeAsync(10_000)
+      await wrapper.setProps({ facts: { ...DOWNLOAD_FACTS, database_bytes: 1 } })
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(wrapper.get('[data-elapsed]').text()).toBe('0:15 so far.')
+    })
+
+    it('stops counting after 30 minutes and points at the Status page', async () => {
+      const wrapper = await start()
+      await vi.advanceTimersByTimeAsync(30 * 60 * 1000)
+      const waiting = wrapper.get('[data-part="waiting"]')
+      expect(waiting.find('[data-elapsed]').exists()).toBe(false)
+      expect(waiting.get('[role="status"]').text()).toBe(
+        "This page stopped counting after 30 minutes. If this browser didn't start the download, look at the Status page, then reload this page and try again.",
+      )
+      expect(waiting.get('[role="status"] a').attributes('href')).toBe('/status')
+      expect(downloadButton(wrapper).element.disabled).toBe(true)
+    })
   })
 
   describe('what this copy holds', () => {

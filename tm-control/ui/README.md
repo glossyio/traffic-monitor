@@ -197,8 +197,10 @@ from an existing lockfile without trouble, so the image still builds and tests t
   (`jobs.ts`, used by setup's system password and the entered secrets), one entered secret's form
   (`EnteredSecret.vue`, the Device page's tokens and keys, the Detection page's Frigate+ key, and the Sharing page's token), copying text
   (`clipboard.ts`, the diagnostics and the label lists; `CopyButton.vue`, an icon button that copies one value),
-  saving a file (`download.ts`, the diagnostics and the model packages and files), and a link to the docs site
-  (`DocsLink.vue`, the Software update page's guides).
+  saving a file (`download.ts`, the diagnostics and the model packages and files), a link to the docs site
+  (`DocsLink.vue`, the Software update page's guides), and the waiting line (`WaitingLine.vue`, what is happening and
+  the time so far, until a limit; `elapsed.ts`, "3:12", which the Wi-Fi join uses too). Use the line for a
+  wait of more than about ten seconds whose end the page may not see.
 - The `network` module is the Network page (`NetworkPage.vue`), the hotspot's settings for admins
   (`HotspotSettings.vue`, its name-or-password dialog `HotspotField.vue`, and `rules.ts`, the name and password rules),
   `FactRow.vue` (a label above a value with its Copy button), and `summary.ts`, the words for the unit's links and
@@ -3422,10 +3424,15 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   message on the card and open nothing. The choice, the open
   section, the message, and "started" are the card's own state, so the page reading its state again (after a save, after
   "I've reviewed this") changes none of them. Once a download has started, Download and the control stay off until the
-  page is reloaded, because each download makes a full copy of the database on the device; the note names the file for
-  the kind (`tmdb-no-locations`, `tmdb-approximate-locations`, or `tmdb-exact-locations`, then `-with-pictures` when the
-  download carried pictures, then `.tar.gz`). In fake mode
-  the answered link points at `/storefiles`, which the dev server doesn't serve, so nothing downloads.
+  page is reloaded, because each download makes a full copy of the database on the device. In the card, a waiting block
+  (`data-part="waiting"`) holds the waiting line with the time so far, what the page can't tell, and why Download stays
+  off, as plain lines and not an alert, because nothing needs doing. It names the file for the kind
+  (`tmdb-no-locations`, `tmdb-approximate-locations`, or `tmdb-exact-locations`, then `-with-pictures` when the download
+  carried pictures, then `.tar.gz`). The count is the browser's clock from the answer to `POST /sharing/download`. The
+  browser saves the file by itself and nothing tells the page when it starts, so the line counts on, and stops at
+  `WAIT_LIMIT_S`, the 30 minutes the web proxy waits for the copy (`proxy_read_timeout` in `storefiles.conf.j2`;
+  `script/tests/test_download_wait_limit.py` holds the two together). In fake mode the answered link points at
+  `/storefiles`, which the dev server doesn't serve, so nothing downloads.
 - **Reference pictures in the download (`ArchivePictures.vue`).** Under the location control sits one box, "Include
   reference pictures (n stored)", off whenever the page opens and greyed, with its line, when none is stored. It sits
   under the location control because both decide what the copy carries. With it ticked, Download opens a review
@@ -3623,9 +3630,9 @@ a size chosen, a page opened at `#token`, and a viewer's page. What changed:
 - Polling for as long as the page is open: the first upload takes a minute at most, and a page left open on a unit
   with the server down would ask every 5 seconds for ever.
 - A progress bar or polling for the download: the device doesn't report progress, and the browser's own download list
-  shows the transfer once it starts. The note says what to expect instead.
-- A link in the note for the download: the address is good for ten minutes, and a link left on the page would let a
-  later click start another copy. The page opens it once and keeps no link.
+  shows the transfer once it starts. The waiting line says what to expect instead.
+- A link in the waiting block for the download: the address is good for ten minutes, and a link left on the page would
+  let a later click start another copy. The page opens it once and keeps no link.
 
 ### Software update
 
