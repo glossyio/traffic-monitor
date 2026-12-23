@@ -10,6 +10,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { api, messageOf } from '../../api/client'
 import ConfirmDialog from '../../components/ConfirmDialog.vue'
 import CopyButton from '../../components/CopyButton.vue'
+import DocsLink from '../../components/DocsLink.vue'
 import { agoAt } from '../../components/relative-time'
 import BeforeStart from './BeforeStart.vue'
 import Changes from './Changes.vue'
@@ -345,7 +346,7 @@ const notesLink = computed(() => githubLink(notes.value?.url))
           <v-alert :type="ending.type" variant="tonal">
             <p v-for="(line, index) in ending.lines" :key="index" :class="{ 'mt-2': index > 0 }">{{ line }}</p>
             <p v-if="ending.link" class="mt-2">
-              <a v-if="ending.link.external" :href="ending.link.href" class="text-primary">{{ ending.link.text }}</a>
+              <DocsLink v-if="ending.link.external" :href="ending.link.href">{{ ending.link.text }}</DocsLink>
               <router-link v-else :to="ending.link.href" class="text-primary">{{ ending.link.text }}</router-link>
             </p>
           </v-alert>
@@ -422,7 +423,7 @@ const notesLink = computed(() => githubLink(notes.value?.url))
           <p v-else-if="offer.relation === 'behind'" class="text-body-1">This device is newer than the latest release.</p>
           <p v-else class="text-body-1">
             This device can't be updated from here. Update it with the installer.
-            <a :href="INSTALLER_DOCS" class="text-primary">How to update with the installer</a>
+            <DocsLink :href="INSTALLER_DOCS">How to update with the installer</DocsLink>
           </p>
         </section>
 

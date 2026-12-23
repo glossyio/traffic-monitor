@@ -1,5 +1,5 @@
 // The Software update page (/update): what is installed, the check, the offer, the start, the run, its end, and the log.
-import type { VueWrapper } from '@vue/test-utils'
+import type { DOMWrapper, VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { UPDATE_POLL_MS } from '../src/modules/update/update'
 import {
@@ -54,6 +54,13 @@ const FAILED_STAGES = [
   { id: 'prepare', started_at: '2026-11-26T10:15:02Z', finished_at: '2026-11-26T10:20:40Z' },
   { id: 'images', started_at: '2026-11-26T10:20:41Z', finished_at: '2026-11-26T10:30:00Z' },
 ]
+
+// A link to the docs opens a new tab without a referrer, and says after it that it needs the internet
+function expectDocsLink(link: DOMWrapper<Element>) {
+  expect(link.attributes('target')).toBe('_blank')
+  expect(link.attributes('rel')).toBe('noopener noreferrer')
+  expect(link.element.nextElementSibling?.hasAttribute('data-docs-note')).toBe(true)
+}
 
 const updateButton = (wrapper: VueWrapper) => wrapper.findAll('button').find((b) => b.text().trim().startsWith('Update to'))
 
@@ -144,6 +151,7 @@ describe('the Software update page', () => {
     expect(text).toContain(words)
     const docs = wrapper.findAll('a').filter((a) => a.attributes('href') === DOCS)
     expect(docs.length).toBe(relation === 'diverged' || relation === 'unknown' ? 1 : 0)
+    docs.forEach(expectDocsLink)
     if (relation === 'ahead') {
       const day = new Date(Date.parse(STABLE_OFFER.released_at!)).toLocaleDateString(undefined, {
         day: 'numeric',
@@ -531,6 +539,14 @@ describe('the Software update page', () => {
     expect(wrapper.findAll('button').some((b) => b.text().trim() === 'Try again')).toBe(offered)
   })
 
+  it('links the installer guide, with the note, after a run that failed because it needs the installer', async () => {
+    const run = updateRun({ status: 'failed', stage: 'verify', stages: FAILED_STAGES, reason: 'needs_manual_update' })
+    const { wrapper } = await page(updateState({ run }))
+    const links = wrapper.findAll('.v-alert a').filter((a) => a.attributes('href') === DOCS)
+    expect(links.map((a) => a.text())).toEqual(['How to update with the installer'])
+    expectDocsLink(links[0])
+  })
+
   it('makes Check the main button only while there is nothing else to press', async () => {
     const filled = (wrapper: VueWrapper) => button(wrapper, 'Check for updates').classes().includes('v-btn--variant-flat')
     const plain = await page(updateState())
@@ -737,8 +753,7 @@ describe('the Software update page', () => {
     const links = wrapper.findAll('a').filter((a) => a.attributes('href') === BACKUP)
     expect(links.length).toBe(1)
     expect(links[0].text()).toBe('How to back up')
-    expect(links[0].attributes('target')).toBe('_blank')
-    expect(links[0].attributes('rel')).toBe('noopener noreferrer')
+    expectDocsLink(links[0])
     // after the sentence, in the same part
     const text = wrapper.text()
     expect(text.indexOf('How to back up')).toBeGreaterThan(text.indexOf('download the database first.'))

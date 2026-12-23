@@ -16,6 +16,7 @@ An administrator updates the Traffic Monitor software from the control app's **S
 * Save a copy of the database, as [Back up the device](../use/backup.md) describes. The update saves the settings as a restore point, but not the counted data.
 * Keep the device connected to the internet until the switch. It downloads the new version and everything the version needs before it changes anything.
 * Allow the time. In the page's words, downloading and building the new version can take half an hour. Then the device stops counting, and the page stops answering, for about 3 minutes while it switches, and longer if it restarts.
+* Open the guides you need while you have the internet. The page's links to this site need it, and each one says so. On the unit's own hotspot, it also says that the hotspot has none.
 
 ## Choose a channel
 

@@ -191,8 +191,9 @@ from an existing lockfile without trouble, so the image still builds and tests t
   their status marks (`status.ts`), "20 seconds ago" in words (`relative-time.ts`), waiting for a root job
   (`jobs.ts`, used by setup's system password and the entered secrets), one entered secret's form
   (`EnteredSecret.vue`, the Device page's tokens and keys, the Detection page's Frigate+ key, and the Sharing page's token), copying text
-  (`clipboard.ts`, the diagnostics and the label lists; `CopyButton.vue`, an icon button that copies one value), and
-  saving a file (`download.ts`, the diagnostics and the model packages and files).
+  (`clipboard.ts`, the diagnostics and the label lists; `CopyButton.vue`, an icon button that copies one value),
+  saving a file (`download.ts`, the diagnostics and the model packages and files), and a link to the docs site
+  (`DocsLink.vue`, the Software update page's guides).
 - The `network` module is the Network page (`NetworkPage.vue`), the hotspot's settings for admins
   (`HotspotSettings.vue`, its name-or-password dialog `HotspotField.vue`, and `rules.ts`, the name and password rules),
   `FactRow.vue` (a label above a value with its Copy button), and `summary.ts`, the words for the unit's links and
@@ -439,6 +440,8 @@ Any other answer, or none, leaves the error page and Try again as they were.
   such as "Check that this phone is still on the device's network" when the device doesn't answer.
 - Results appear next to the form that caused them and stay there, rather than in a toast that disappears.
 - Sentence case, no exclamation marks, no apologies.
+- A link to the docs site goes through `DocsLink.vue`, which opens a new tab and says that it needs the internet. A
+  sentence that names another page of the app links to it.
 - On the unit's own hotspot, the login and setup pages open with a tonal info note (`HotspotNote.vue`): no internet,
   then three numbered steps from the phone's sign-in window to a browser, which saves the downloads the window can't.
   Copy the `.local` address comes first, because the second step (Use this network as is on Android, Use Without
