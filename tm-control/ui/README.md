@@ -199,7 +199,7 @@ from an existing lockfile without trouble, so the image still builds and tests t
   (`clipboard.ts`, the diagnostics and the label lists; `CopyButton.vue`, an icon button that copies one value),
   saving a file (`download.ts`, the diagnostics and the model packages and files), a link to the docs site
   (`DocsLink.vue`, the Software update page's guides), and the waiting line (`WaitingLine.vue`, what is happening and
-  the time so far, until a limit; `elapsed.ts`, "3:12", which the Wi-Fi join uses too). Use the line for a
+  the time so far, until a limit, when it emits `stopped`; `elapsed.ts`, "3:12", which the Wi-Fi join uses too). Use the line for a
   wait of more than about ten seconds whose end the page may not see.
 - The `network` module is the Network page (`NetworkPage.vue`), the hotspot's settings for admins
   (`HotspotSettings.vue`, its name-or-password dialog `HotspotField.vue`, and `rules.ts`, the name and password rules),
@@ -3431,7 +3431,8 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   carried pictures, then `.tar.gz`). The count is the browser's clock from the answer to `POST /sharing/download`. The
   browser saves the file by itself and nothing tells the page when it starts, so the line counts on, and stops at
   `WAIT_LIMIT_S`, the 30 minutes the web proxy waits for the copy (`proxy_read_timeout` in `storefiles.conf.j2`;
-  `script/tests/test_download_wait_limit.py` holds the two together). In fake mode the answered link points at
+  `script/tests/test_download_wait_limit.py` holds the two together). The line then emits `stopped`, and the card's
+  sentence under it drops its words about the time, which is no longer shown. In fake mode the answered link points at
   `/storefiles`, which the dev server doesn't serve, so nothing downloads.
 - **Reference pictures in the download (`ArchivePictures.vue`).** Under the location control sits one box, "Include
   reference pictures (n stored)", off whenever the page opens and greyed, with its line, when none is stored. It sits

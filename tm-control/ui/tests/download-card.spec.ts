@@ -1035,6 +1035,10 @@ describe('the Download your data card', () => {
       expect(waiting.get('[role="status"]').text()).toBe(
         "This page stopped counting after 30 minutes. If this browser didn't start the download, look at the Status page, then reload this page and try again.",
       )
+      expect(waiting.text()).not.toContain('so the time above keeps counting')
+      expect(waiting.text()).toContain(
+        "The download starts by itself when the copy is ready. Look for it in this browser's downloads: this page isn't told when it starts. The file's name ends in tmdb-approximate-locations.tar.gz.",
+      )
       expect(waiting.get('[role="status"] a').attributes('href')).toBe('/status')
       expect(downloadButton(wrapper).element.disabled).toBe(true)
     })

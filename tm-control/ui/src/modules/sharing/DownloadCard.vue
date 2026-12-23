@@ -11,8 +11,9 @@
   POST /sharing/download, with the choice; the answer is a link, which the browser opens (openDownload) and the device
   then makes the copy, which can take minutes. Once a download has started, the card shows the wait (`WaitingLine`)
   with the time so far, until the web proxy would have given up on the copy; nothing tells the page when the browser
-  starts saving the file. Download and the control stay off until the page is reloaded, because each download makes a
-  full copy of the database on the device.
+  starts saving the file. Once the line stops, the sentence under it no longer says that the time keeps counting.
+  Download and the control stay off until the page is reloaded, because each download makes a full copy of the database
+  on the device.
   When the device would put the public map's choices in the file (`facts.map_choices`) and the copy has a location,
   the question adds a paragraph that says so, after the location's and the pictures' and before the copy-first sentence.
   Under the control, "What this copy holds" is closed until it is opened. Opened, and again whenever the choice
@@ -79,6 +80,7 @@ const sending = ref(false)
 const error = ref('')
 const started = ref<'' | Choice['location']>('') // set once the request is answered; stays set until the page is reloaded
 const startedPictures = ref(false) // whether the download that started had pictures
+const waitStopped = ref(false) // whether the waiting line reached its limit, so no time is shown any more
 
 // Read once, when the card is set up: miles first for feet, metric first for metres
 const unit = savedUnit()
@@ -339,7 +341,7 @@ const more = computed(() => {
     </v-btn>
     <v-alert v-if="error" type="error" class="mt-4">{{ error }}</v-alert>
     <div v-if="started" class="mt-4" data-part="waiting">
-      <WaitingLine :text="MAKING" :limit-seconds="WAIT_LIMIT_S">
+      <WaitingLine :text="MAKING" :limit-seconds="WAIT_LIMIT_S" @stopped="waitStopped = true">
         <template #stopped>
           This page stopped counting after 30 minutes. If this browser didn't start the download, look at the
           <router-link to="/status" class="text-primary">Status page</router-link>, then reload this page and try again.
@@ -347,7 +349,8 @@ const more = computed(() => {
       </WaitingLine>
       <p class="text-body-2 text-secondary mt-2">
         The download starts by itself when the copy is ready. Look for it in this browser's downloads: this page isn't
-        told when it starts, so the time above keeps counting. The file's name ends in {{ fileName }}.
+        told when it starts<template v-if="!waitStopped">, so the time above keeps counting</template>. The file's name
+        ends in {{ fileName }}.
       </p>
       <p class="text-body-2 text-secondary mt-2">
         Download and the choices above stay off until you reload this page, because each download makes a full copy of

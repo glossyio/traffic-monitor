@@ -57,6 +57,14 @@ describe('the waiting line', () => {
     expect(vi.getTimerCount()).toBe(before)
   })
 
+  it('says once that it stopped, and not before', async () => {
+    const wrapper = mountLine(5)
+    await vi.advanceTimersByTimeAsync(4_000)
+    expect(wrapper.emitted('stopped')).toBeUndefined()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(wrapper.emitted('stopped')).toHaveLength(1)
+  })
+
   it('stops its timer when it is taken off the page', () => {
     const before = vi.getTimerCount()
     mountLine().unmount()
