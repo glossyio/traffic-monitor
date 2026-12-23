@@ -29,6 +29,25 @@ export function pointProxyAt(configText, port) {
   return parts.join(`'http://127.0.0.1:${port}'`)
 }
 
+// Where HEAD's branch left `base`: the commit a pull request into `base` is compared with. With `base` itself as
+// "before", a branch that is behind it would show the base's newer changes as its own, turned round.
+export function leftAt(repoRoot, base) {
+  const ask = (...args) => execFileSync('git', ['-C', repoRoot, ...args], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
+  let tip
+  let commit
+  try {
+    tip = ask('rev-parse', '--verify', '--end-of-options', `${base}^{commit}`)
+  } catch {
+    throw new Error(`No commit here is called "${base}". --base takes a branch, a tag, or a commit.`)
+  }
+  try {
+    commit = ask('merge-base', tip, 'HEAD')
+  } catch {
+    throw new Error(`"${base}" and this branch have no commit in common, so there is no "before" to picture.`)
+  }
+  return { commit, short: ask('rev-parse', '--short', commit), moved: commit !== tip }
+}
+
 // The paths under tm-control/ that git tracks or would add, and that exist
 export function listed(repoRoot) {
   return git(repoRoot, 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', 'tm-control')

@@ -68,7 +68,8 @@ export function plan(only, all, { lenient }) {
 export const redirectIssue = ({ where, path: address, landed }) =>
   landed === address ? null : { where, kind: 'redirect', text: `${address} landed on ${landed}` }
 
-export async function take({ repoRoot, ref, out, only: asked, lenient = false, python, backendPort, uiPort }) {
+// `called` is what the report calls `ref`, when that isn't how it was asked for
+export async function take({ repoRoot, ref, called = ref, out, only: asked, lenient = false, python, backendPort, uiPort }) {
   // First of all: on a taken port may be another run, serving the very files this one would replace
   await portsFree([backendPort, uiPort])
   const label = ref ? 'before' : 'after'
@@ -231,7 +232,7 @@ export async function take({ repoRoot, ref, out, only: asked, lenient = false, p
   const again = (where) => taken.has(where) || (run.includes('setup') && where.startsWith('setup/')) || gone(where)
   const shots = {
     made_at: new Date().toISOString(),
-    tree: { ref: ref ?? null, commit: tree.commit, changed: tree.changed },
+    tree: { ref: called ?? null, commit: tree.commit, changed: tree.changed },
     tool: { playwright: playwrightVersion(), browser: version },
     records: [...(earlier?.records ?? []).filter((record) => !again(`${record.state}/${record.page}/${record.viewport}`)), ...records],
     issues: [...(earlier?.issues ?? []).filter((issue) => !again(issue.where)), ...issues],

@@ -7,6 +7,7 @@ import { judge, order, pair } from './lib/compare.mjs'
 import { renderIndex } from './lib/report.mjs'
 import { locked } from './lib/lock.mjs'
 import { take } from './lib/take.mjs'
+import { leftAt } from './lib/tree.mjs'
 
 const ROOT = path.resolve(import.meta.dirname, '../..')
 
@@ -16,7 +17,7 @@ node tm-control/screenshots/shots.mjs review    the branch a change will merge i
 node tm-control/screenshots/shots.mjs take      one set of pictures: "after", or "before" with --ref
 node tm-control/screenshots/shots.mjs compare   pairs before with after and writes index.html
 
-  --base <git ref>      review: what "before" is (origin/dev)
+  --base <git ref>      review: the branch the change will merge into (origin/dev); "before" is where this one left it
   --ref <git ref>       take: picture this commit, as "before", in place of the working tree
   --only <name,name>    review, take: these states, pages, or scenes, and keep the other pictures of an earlier run
   --out <folder>        where the pictures and the report go (.tm-control-shots at the repo's root)
@@ -65,8 +66,8 @@ function settings(values) {
   }
 }
 
-async function runTake(values, { ref = null, lenient = false }) {
-  const run = await take({ ...settings(values), ref, lenient })
+async function runTake(values, { ref = null, called = ref, lenient = false }) {
+  const run = await take({ ...settings(values), ref, called, lenient })
   const counts = [
     `${count(run.pictures, 'picture')} of ${count(run.views, 'page view')}`,
     count(run.issues.length, 'issue'),
@@ -77,7 +78,11 @@ async function runTake(values, { ref = null, lenient = false }) {
 }
 
 async function runReview(values) {
-  const before = await runTake(values, { ref: values.base ?? 'origin/dev', lenient: true })
+  const base = values.base ?? 'origin/dev'
+  const left = leftAt(ROOT, base)
+  if (left.moved) console.log(`${base} has moved on since this branch left it. "Before" is where it left it: ${left.short}.`)
+  const called = left.moved ? `${base} as this branch left it` : base
+  const before = await runTake(values, { ref: left.commit, called, lenient: true })
   const after = await runTake(values, { lenient: true })
   for (const name of after.missing) {
     if (before.missing.includes(name)) throw new Error(`Neither side has anything to picture called "${name}".`)
