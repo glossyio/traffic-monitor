@@ -6,6 +6,9 @@ The note holds no zone's name and no coordinate, only the hash (`cameras.zones.z
 never reads Frigate and imports nothing from `modules/cameras`). A note becomes due when a place is put in use or the
 unit moves (`restart`); the next reading takes it again, and a due note is never taken as fitting, because the
 reading that follows a move can still hold the old deployment's count.
+
+Beside the notes, two rows of the `device` table say what holds for one place until the unit moves: that its setup
+steps are hidden on the home page (`HIDDEN`), and that its six steps have all been done (`DONE`).
 """
 
 import sqlite3
@@ -19,6 +22,7 @@ from tm_control.core.state import State
 NoteState = Literal["untouched", "changed", "fits", "pending"]
 
 HIDDEN = "steps_hidden"  # the device table's key; its value is the id of the place the setup steps were hidden for
+DONE = "steps_done"  # the device table's key; its value is the id of the place whose setup steps were all done
 
 
 def _now() -> str:
@@ -26,9 +30,10 @@ def _now() -> str:
 
 
 def restart(con: sqlite3.Connection) -> None:
-    """Every note becomes due and the setup steps show again, in the caller's write transaction."""
+    """Every note becomes due, the setup steps show again, and no place's steps count as done, in the caller's write
+    transaction."""
     con.execute("UPDATE zone_notes SET due = 1")
-    con.execute("DELETE FROM device WHERE key = ?", (HIDDEN,))
+    con.execute("DELETE FROM device WHERE key IN (?, ?)", (HIDDEN, DONE))
 
 
 def hide(state: State, survey_id: str) -> None:
@@ -47,6 +52,26 @@ def hidden_for(state: State) -> str | None:
     with _reading(state) as con:
         row = con.execute("SELECT value FROM device WHERE key = ?", (HIDDEN,)).fetchone()
     return None if row is None else row["value"]
+
+
+def done_for(state: State) -> str | None:
+    """The place whose setup steps were all done, or None."""
+    with _reading(state) as con:
+        row = con.execute("SELECT value FROM device WHERE key = ?", (DONE,)).fetchone()
+    return None if row is None else row["value"]
+
+
+def settle_done(state: State, survey_id: str | None, all_ok: bool) -> bool:
+    """Whether this place has had its setup steps all done; `all_ok`, that they all are now, marks it until the unit
+    moves (`restart`). No place (None) is never done, and a place already marked is read, not written."""
+    if survey_id is None:
+        return False
+    if done_for(state) == survey_id:
+        return True
+    if all_ok:
+        with _writing(state) as con:
+            con.execute("INSERT OR REPLACE INTO device (key, value) VALUES (?, ?)", (DONE, survey_id))
+    return all_ok
 
 
 class ZoneNotes:

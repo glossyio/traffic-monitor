@@ -1,8 +1,9 @@
 <!--
   The home page: a line about a software update, for everyone, and one about a Wi-Fi join in progress, for an admin;
-  then the device card, with the Status page's verdict as a link to it; then, for an admin while a step that counts
-  isn't done and the list isn't hidden, the setup steps (SetupSteps.vue, from the same GET /status, which this page
-  asks again every 10 seconds while the list shows and the page is visible); then a tile for each app the device has.
+  then the device card, with the Status page's verdict as a link to it; then, for an admin while the report says the
+  list has work (steps_open) and it isn't hidden, the setup steps (SetupSteps.vue, from the same GET /status, which
+  this page asks again every 10 seconds while the list shows and the page is visible); then a tile for each app the
+  device has.
   Viewers get only the apps everyone may use; the API leaves the admin-only ones out for them, and they get no steps
   and no polling.
 -->

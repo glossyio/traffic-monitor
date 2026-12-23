@@ -3543,6 +3543,11 @@ export interface components {
              * @default false
              */
             steps_hidden: boolean;
+            /**
+             * Steps Open
+             * @default false
+             */
+            steps_open: boolean;
         };
         /** RestartQueued */
         RestartQueued: {

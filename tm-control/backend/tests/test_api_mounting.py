@@ -20,6 +20,7 @@ from tm_control.fake import FakeNodeRed
 from tm_control.modules.location import aim
 from tm_control.modules.location import config as location_config
 from tm_control.modules.location import reconcile
+from tm_control.modules.location import setup_marks
 from tm_control.modules.location.aim import UNKNOWN_RANGE_M
 from tm_control.modules.location.mounting import AIM_FIELDS, Mounting, cosines
 from tm_control.modules.location.places import Places
@@ -2158,6 +2159,16 @@ def test_a_save_that_starts_nothing_leaves_the_setup_steps_hidden(admin, recorde
     hide_steps(admin)
     saved(admin, in_use, [item(CAMERA, **{**POLE, "heading_deg": 90})], moved=False)
     assert steps_hidden(admin) is True
+
+
+@pytest.mark.parametrize(("moved", "kept"), [(True, False), (False, True)])
+def test_only_a_save_that_says_the_unit_moved_forgets_that_the_steps_were_done(admin, recorded, moved, kept):
+    in_use = first_place(admin)
+    fill_camera(admin, in_use)
+    state = admin.app.state.state
+    setup_marks.settle_done(state, in_use, all_ok=True)
+    saved(admin, in_use, [item(CAMERA, **{**POLE, "heading_deg": 90})], moved=moved)
+    assert (setup_marks.done_for(state) == in_use) is kept
 
 
 def test_a_save_that_starts_nothing_and_a_dry_run_leave_the_zones_note(admin, recorded):

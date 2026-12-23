@@ -2,8 +2,8 @@
   The Status page (GET /status): one sentence that sums up the device, then each group of checks. It checks again
   every 10 seconds while the page is visible, and replaces the list in place. Admins can restart a unit a check names
   (POST /services/{unit}/restart, after a confirmation) and re-scan the hardware (POST /status/rescan); viewers see
-  the same checks without buttons. While an admin has hidden the home page's setup steps and one of them isn't done,
-  a line says so, with a button that shows them again (PUT /status/steps) and goes to the home page.
+  the same checks without buttons. While an admin has hidden the home page's setup steps and the list has work to
+  show, a line says so, with a button that shows them again (PUT /status/steps) and goes to the home page.
 -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
@@ -16,7 +16,7 @@ import { ago } from '../../components/relative-time'
 import { MARKS, type Note, verdict } from '../../components/status'
 import { useVisiblePoll } from '../../components/visiblePoll'
 import { useSession } from '../../stores/session'
-import { stepsLeft } from '../home/steps'
+import { stepsOpen } from '../home/steps'
 import { restartFor } from './restarts'
 
 type Report = components['schemas']['Report']
@@ -85,9 +85,9 @@ async function refresh() {
 }
 
 // The setup steps, hidden on Home: an administrator can show them again. The device remembers it; Home draws them
-// when it reads the report. Once the steps are done Home has no list, hidden or not, so the line goes too.
+// when it reads the report. Once the list has no work Home has no list, hidden or not, so the line goes too.
 const stepsHidden = computed(
-  () => session.isAdmin && report.value?.steps_hidden === true && stepsLeft(report.value),
+  () => session.isAdmin && report.value?.steps_hidden === true && stepsOpen(report.value),
 )
 const showing = ref(false)
 const showError = ref('')

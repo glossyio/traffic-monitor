@@ -88,7 +88,7 @@ export type Step = components['schemas']['Step']
 
 export function report(
   groups: Group[],
-  extra: { generated_at?: string; steps?: Step[]; steps_hidden?: boolean } = {},
+  extra: { generated_at?: string; steps?: Step[]; steps_hidden?: boolean; steps_open?: boolean } = {},
 ) {
   const summary = { ok: 0, todo: 0, warn: 0, error: 0, unknown: 0 }
   for (const check of groups.flatMap((group) => group.checks)) summary[check.status] += 1
@@ -98,6 +98,7 @@ export function report(
     groups,
     steps: extra.steps ?? [],
     steps_hidden: extra.steps_hidden ?? false,
+    steps_open: extra.steps_open ?? false,
   }
 }
 
@@ -140,11 +141,12 @@ const STEP_FIXES: Record<string, Fix | undefined> = {
 
 // A whole report with the eight steps and one check for each. `statuses` maps a check id to its status (a missing id is
 // ok); `overrides[id]` replaces fields of that check. To test a check the report doesn't have, filter it out of the
-// group.
+// group. `steps_open`, when it isn't given, is what a device says for a place whose steps were never all done: true while
+// a step that isn't optional isn't ok.
 export function stepsReport(
   statuses: Record<string, Check['status']> = {},
   overrides: Record<string, Partial<Check>> = {},
-  extra: { generated_at?: string; steps_hidden?: boolean } = {},
+  extra: { generated_at?: string; steps_hidden?: boolean; steps_open?: boolean } = {},
 ) {
   const checks: Check[] = STEPS.map((step) => {
     const status = statuses[step.check] ?? 'ok'
@@ -160,7 +162,8 @@ export function stepsReport(
     if (fix) check.fix = fix
     return { ...check, ...overrides[step.check] }
   })
-  return report([{ id: 'setup', title: 'Setup', checks }], { ...extra, steps: STEPS })
+  const steps_open = extra.steps_open ?? STEPS.some((step, i) => !step.optional && checks[i].status !== 'ok')
+  return report([{ id: 'setup', title: 'Setup', checks }], { ...extra, steps: STEPS, steps_open })
 }
 
 // A group of n checks with each status, for the verdict

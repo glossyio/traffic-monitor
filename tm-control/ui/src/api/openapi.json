@@ -8861,6 +8861,11 @@
             "type": "boolean",
             "title": "Steps Hidden",
             "default": false
+          },
+          "steps_open": {
+            "type": "boolean",
+            "title": "Steps Open",
+            "default": false
           }
         },
         "type": "object",

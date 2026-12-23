@@ -20,6 +20,7 @@ from tm_control.core.auth import Users
 from tm_control.core.manifest import MapInfo
 from tm_control.core.secrets import THINGSBOARD_ACCESS_TOKEN
 from tm_control.modules.location import region as region_module
+from tm_control.modules.location import setup_marks
 from tm_control.modules.location import square
 from tm_control.modules.location.mounting import AIM_FIELDS, COSINE_KEYS
 from tm_control.modules.location.config import NodeRedConfig
@@ -2835,6 +2836,14 @@ def test_a_deploy_to_another_place_shows_the_setup_steps_again(admin):
     assert admin.get("/api/v1/status").json()["steps_hidden"] is True
     deploy(admin, create(admin)["id"])
     assert admin.get("/api/v1/status").json()["steps_hidden"] is False
+
+
+def test_a_deploy_to_another_place_forgets_that_the_steps_were_done(admin):
+    first = first_place(admin)
+    state = admin.app.state.state
+    assert setup_marks.settle_done(state, first, all_ok=True) is True
+    deploy(admin, create(admin)["id"])
+    assert setup_marks.done_for(state) is None
 
 
 def test_a_deploy_to_another_place_makes_the_zones_note_due(admin):

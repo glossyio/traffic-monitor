@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 
 from tm_control.adapters.command import CommandResult
-from tm_control.core.auth import Users
-from tm_control.core.checks import Group
+from tm_control.core.auth import Users, _writing
+from tm_control.core.checks import Check, CheckGroup, Group
 from tm_control.modules import MODULES
 from tm_control.modules.location import reconcile
 from tm_control.modules.location import setup_marks
@@ -219,6 +219,61 @@ def test_a_new_units_report_does_not_hide_the_steps(claimed_client, login):
     assert claimed_client.get("/api/v1/status").json()["steps_hidden"] is False
 
 
+def steps_client(settings, monkeypatch, login, preset):
+    """A claimed, signed-in client whose six required steps are all to do ("new") or all OK ("done")."""
+    from tm_control.app import create_app
+    from fastapi.testclient import TestClient
+    from tm_control.modules.setup.eula import load_eula
+    from tm_control.core.auth import Device
+
+    monkeypatch.setenv("TM_CONTROL_FAKE_STEPS", preset)
+    client = TestClient(create_app(settings), base_url="http://tm-test.local")
+    Device(client.app.state.state).claim(*ADMIN, load_eula(settings.eula_path).version)
+    login(client, *ADMIN)
+    return client
+
+
+def test_a_new_units_report_says_the_list_has_work(settings, monkeypatch, login):
+    client = steps_client(settings, monkeypatch, login, "new")
+    assert client.get("/api/v1/status").json()["steps_open"] is True
+    assert setup_marks.done_for(client.app.state.state) is None
+
+
+def test_a_finished_place_is_marked_by_its_first_report(settings, monkeypatch, login):
+    client = steps_client(settings, monkeypatch, login, "done")
+    state = client.app.state.state
+    assert setup_marks.done_for(state) is None
+    assert client.get("/api/v1/status").json()["steps_open"] is False
+    assert setup_marks.done_for(state) == Places(state).in_use().id
+
+
+def test_a_finished_place_with_a_step_to_do_again_has_work(settings, monkeypatch, login):
+    client = steps_client(settings, monkeypatch, login, "new")
+    state = client.app.state.state
+    place = place_in_use(client)
+    setup_marks.settle_done(state, place, all_ok=True)
+    client.app.state.status.expire()
+    assert client.get("/api/v1/status").json()["steps_open"] is True
+    assert setup_marks.done_for(state) == place  # a step to do doesn't forget that the place was finished
+
+
+def test_steps_that_cannot_be_checked_are_work_only_at_a_place_never_finished(settings, monkeypatch, login):
+    client = steps_client(settings, monkeypatch, login, "done")
+    state = client.app.state.state
+    client.get("/api/v1/status")  # every step OK: the place is marked
+
+    def unreadable(ctx):  # as while Frigate is stopped
+        return [Check(id=step.check, title=step.title, status="unknown", detail="It couldn't be checked.") for step in STEPS]
+
+    client.app.state.status.groups = [CheckGroup("demo", "Demo", [unreadable])]
+    client.app.state.status.expire()
+    assert client.get("/api/v1/status").json()["steps_open"] is False
+    with _writing(state) as con:
+        setup_marks.restart(con)  # the unit moved: the same report is setup to do
+    client.app.state.status.expire()
+    assert client.get("/api/v1/status").json()["steps_open"] is True
+
+
 def test_an_admin_hides_and_shows_the_setup_steps(claimed_client, login, settings):
     login(claimed_client, *ADMIN)
     place = place_in_use(claimed_client)
@@ -366,7 +421,9 @@ def test_openapi_declares_the_report_model(client):
         schema = document["paths"][path][method]["responses"]["200"]["content"]["application/json"]["schema"]
         assert schema == {"$ref": "#/components/schemas/Report"}
     report = document["components"]["schemas"]["Report"]
-    assert set(report["properties"]) == {"generated_at", "summary", "groups", "steps", "steps_hidden"}
+    assert set(report["properties"]) == {
+        "generated_at", "summary", "groups", "steps", "steps_hidden", "steps_open",
+    }
     steps_put = document["paths"]["/api/v1/status/steps"]["put"]
     assert steps_put["responses"]["200"]["content"]["application/json"]["schema"] == {
         "$ref": "#/components/schemas/StepsHiddenOut"
