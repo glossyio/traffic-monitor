@@ -69,7 +69,10 @@ export class Servers {
     })
   }
 
-  #start(name, command, args, options) {
+  // Starts `name` on `port`, which is looked at once more first: a run's ports are checked when it begins, and making
+  // the copy can take minutes. On a port another program took since, the first answer would be that program's.
+  async #start(name, port, command, args, options) {
+    await portsFree([port])
     const log = fs.openSync(path.join(this.runDir, `${name}.log`), 'a')
     const child = spawn(command, args, { ...options, stdio: ['ignore', log, log] })
     fs.closeSync(log)
@@ -83,7 +86,7 @@ export class Servers {
     const until = Date.now() + seconds * 1000
     while (Date.now() < until && child.pid && running(child)) {
       const answer = await fetch(url, { signal: AbortSignal.timeout(2_000) }).catch(() => null)
-      if (answer?.ok) return
+      if (answer?.ok && running(child)) return
       await sleep(150)
     }
     throw new Error(`The ${name} didn't start. Its log: ${path.join(this.runDir, `${name}.log`)}`)
@@ -115,13 +118,14 @@ export class Servers {
   }
 
   async startBackend(env = {}) {
-    this.#start('backend', this.python, ['-m', 'tm_control', 'serve'], { cwd: this.runDir, env: this.#backendEnv(env) })
+    const options = { cwd: this.runDir, env: this.#backendEnv(env) }
+    await this.#start('backend', this.backendPort, this.python, ['-m', 'tm_control', 'serve'], options)
     await this.#answers('backend', `http://${HOST}:${this.backendPort}/api/v1/setup/status`, 30)
   }
 
   async startUi() {
     const vite = ['node_modules/vite/bin/vite.js', '--port', String(this.uiPort), '--strictPort', '--host', HOST]
-    this.#start('vite', process.execPath, vite, { cwd: this.tree.ui, env: cleanEnv() })
+    await this.#start('vite', this.uiPort, process.execPath, vite, { cwd: this.tree.ui, env: cleanEnv() })
     await this.#answers('vite', this.base, 60)
   }
 

@@ -3,12 +3,13 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import fs from 'node:fs'
+import http from 'node:http'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { nameThePlace, portsFree } from '../lib/servers.mjs'
+import { Servers, nameThePlace, portsFree } from '../lib/servers.mjs'
 
 const listen = () =>
   new Promise((resolve) => {
@@ -50,6 +51,25 @@ test('an interrupted run leaves nothing on its port, even a server that is slow 
     await sleep(200)
     await portsFree([port])
   } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a port that another program took after the run began is refused by name, and nothing is started on it', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'shots-servers-'))
+  // It answers as a dev server would, so only the port's check can tell it from the run's own
+  const other = http.createServer((request, answer) => answer.end('ok')).listen(0, '127.0.0.1')
+  await once(other, 'listening')
+  const { port } = other.address()
+  try {
+    fs.mkdirSync(path.join(root, 'node_modules/vite/bin'), { recursive: true })
+    fs.writeFileSync(path.join(root, 'node_modules/vite/bin/vite.js'), "require('node:fs').writeFileSync('started', '')")
+    const servers = new Servers({ tree: { ui: root }, runDir: root, uiPort: port })
+    await assert.rejects(servers.startUi(), new RegExp(`Port ${port} is in use`))
+    await sleep(300)
+    assert.equal(fs.existsSync(path.join(root, 'started')), false)
+  } finally {
+    other.close()
     fs.rmSync(root, { recursive: true, force: true })
   }
 })
