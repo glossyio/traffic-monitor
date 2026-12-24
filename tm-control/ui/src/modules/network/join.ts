@@ -3,6 +3,7 @@
 import { getCurrentInstance, onBeforeUnmount, ref, type Ref } from 'vue'
 import { api } from '../../api/client'
 import type { components } from '../../api/schema'
+import { clock } from '../../components/elapsed'
 
 export type JoinState = components['schemas']['JoinState']
 
@@ -15,11 +16,7 @@ export function pending(join: JoinState | null): boolean {
   return join !== null && (join.stage === 'testing' || join.stage === 'countdown' || join.stage === 'switching')
 }
 
-// "3:12". Never negative, and never seconds alone.
-export function clock(seconds: number): string {
-  const whole = Math.max(0, Math.floor(seconds))
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
-}
+export { clock }
 
 // One line for the home page
 export function bannerLine(join: JoinState): string {

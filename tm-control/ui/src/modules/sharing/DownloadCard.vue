@@ -9,8 +9,11 @@
   With `byFile` (sharing by file is in force) one line above the control says the copy is how the data leaves.
   Download asks first, in a question whose words depend on the choice. Either way it asks the one route,
   POST /sharing/download, with the choice; the answer is a link, which the browser opens (openDownload) and the device
-  then makes the copy, which can take minutes. Once a download has started, Download and the control stay off until
-  the page is reloaded, because each download makes a full copy of the database on the device.
+  then makes the copy, which can take minutes. Once a download has started, the card shows the wait (`WaitingLine`)
+  with the time so far, until the web proxy would have given up on the copy; nothing tells the page when the browser
+  starts saving the file. Once the line stops, the sentence under it no longer says that the time keeps counting.
+  Download and the control stay off until the page is reloaded, because each download makes a full copy of the database
+  on the device.
   When the device would put the public map's choices in the file (`facts.map_choices`) and the copy has a location,
   the question adds a paragraph that says so, after the location's and the pictures' and before the copy-first sentence.
   Under the control, "What this copy holds" is closed until it is opened. Opened, and again whenever the choice
@@ -30,6 +33,7 @@ import { openDownload } from '../../components/download'
 import ConfirmDialog from '../../components/ConfirmDialog.vue'
 import LocationChoice from '../../components/LocationChoice.vue'
 import StatusCard from '../../components/StatusCard.vue'
+import WaitingLine from '../../components/WaitingLine.vue'
 import { savedUnit } from '../location/lengths'
 import ArchivePictures from './ArchivePictures.vue'
 import { sizeWords } from './size'
@@ -57,6 +61,10 @@ const COPY_FIRST = 'The device makes a copy first, so the download can take a fe
 // Said only for a copy with a location, when GET /sharing's `download.map_choices` says the file would hold them
 const MAP_CHOICES =
   "It also holds what you chose for the public map: whether the map is on, the kind of server that choice is for, and the places you chose to show, none more exactly than this copy's location."
+// The wait after a download has started, and how long the card counts it: `proxy_read_timeout` in
+// container/revproxy/tm/locations/storefiles.conf.j2, held together by script/tests/test_download_wait_limit.py
+const MAKING = 'Making the copy. This can take a few minutes for a large database.'
+const WAIT_LIMIT_S = 30 * 60
 const PICTURES_WHEN_TICKED = 'You choose the pictures, and look at each one, after you press Download.'
 const NO_PICTURES = 'No reference picture is stored on this device.'
 // The exact copy's warning, which the Location page showed before the button moved here, is word for word in `question`
@@ -72,6 +80,7 @@ const sending = ref(false)
 const error = ref('')
 const started = ref<'' | Choice['location']>('') // set once the request is answered; stays set until the page is reloaded
 const startedPictures = ref(false) // whether the download that started had pictures
+const waitStopped = ref(false) // whether the waiting line reached its limit, so no time is shown any more
 
 // Read once, when the card is set up: miles first for feet, metric first for metres
 const unit = savedUnit()
@@ -331,10 +340,23 @@ const more = computed(() => {
       Download
     </v-btn>
     <v-alert v-if="error" type="error" class="mt-4">{{ error }}</v-alert>
-    <v-alert v-if="started" type="info" class="mt-4">
-      The device is making a copy of the database. The download starts by itself when the copy is ready, which can take a
-      few minutes for a large database. The file's name ends in {{ fileName }}.
-    </v-alert>
+    <div v-if="started" class="mt-4" data-part="waiting">
+      <WaitingLine :text="MAKING" :limit-seconds="WAIT_LIMIT_S" @stopped="waitStopped = true">
+        <template #stopped>
+          This page stopped counting after 30 minutes. If this browser didn't start the download, look at the
+          <router-link to="/status" class="text-primary">Status page</router-link>, then reload this page and try again.
+        </template>
+      </WaitingLine>
+      <p class="text-body-2 text-secondary mt-2">
+        The download starts by itself when the copy is ready. Look for it in this browser's downloads: this page isn't
+        told when it starts<template v-if="!waitStopped">, so the time above keeps counting</template>. The file's name
+        ends in {{ fileName }}.
+      </p>
+      <p class="text-body-2 text-secondary mt-2">
+        Download and the choices above stay off until you reload this page, because each download makes a full copy of
+        the database on the unit.
+      </p>
+    </div>
     <!-- A download changes nothing on the device, so the question's button is the primary colour, not a warning one -->
     <ConfirmDialog
       v-model="asking"
