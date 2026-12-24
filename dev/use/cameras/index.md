@@ -39,6 +39,8 @@ The page marks each problem the Status page's [camera checks](https://docs.traff
 - Red: a camera **is new in Frigate and isn't recorded** while Frigate detects objects on it (point an entry at it, or add it), or another entry **already records this Frigate camera** (remove this one).
 - Amber: **Frigate no longer has** the camera (point the entry at its new name, or remove it); the camera is turned off in Frigate, Frigate's detection is off, or **Database capture** is off, so its events **aren't recorded**; zones are missing or turned off, with a link, **Edit its zones in Frigate**, that opens Frigate's masks and zones settings at that camera; the camera's radar isn't turned on in `config.yml`; or a zone's name **looks like an address or a person's name**.
 
+Where the fix is one of the row's settings, the box has a button, **Open Settings**, that opens them.
+
 A grey note names the zones whose names have a word the Traffic Monitor doesn't recognize, and asks you to review them. It isn't a problem, and it doesn't count toward the line above the list.
 
 A row with no box is in step. A new Frigate camera whose **Frigate detection** is off has no box either: nothing is detected, so nothing is dropped. You can still point an entry at it or add it. The page and the checks come from the same comparison, so they always agree.

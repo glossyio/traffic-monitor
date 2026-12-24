@@ -3259,7 +3259,7 @@
 <li><strong>Time zone</strong>: pick a zone, type part of its name to find it, then choose <strong>Save time zone</strong>. This page sets the device's time zone; the installer's <code>-z</code> option is another way (see <a href="../../reference/tmsetup/">Installer options</a>), and an installer run without it leaves the zone as it is. The dashboards show times, and start each day at 04:00, in the device's time zone.</li>
 <li><strong>Keep time from the internet</strong> turns internet time on or off. The sentence under the switch says where the device's time comes from now.</li>
 </ul>
-<p>Changing the time zone restarts Frigate, Node-RED, and the web proxy, so they all use the new zone. The page stops answering for a moment, and traffic isn't counted for about a minute.</p>
+<p>Changing the time zone restarts Frigate, Node-RED, and the web proxy, so they all use the new zone. The page stops answering for a moment, and traffic isn't counted for about a minute. The page says so above <strong>Save time zone</strong> and above <strong>Set from this browser</strong>, before you choose either.</p>
 <p>Moving the clock ahead by more than about 20 seconds stops Frigate's camera feed, and a move of a few minutes can stop it until Frigate restarts. So when a change moves the clock ahead by that much, the device restarts Frigate and the page says so. Traffic isn't counted for about a minute. Moving the clock back restarts nothing, unless internet time briefly puts the device's later time back while it's being set, and then the page says so.</p>
 <div class="admonition info">
 <p class="admonition-title">When the device has no internet</p>
