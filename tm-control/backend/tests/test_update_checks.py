@@ -243,7 +243,7 @@ def test_a_waiting_restart_blocks_and_links_the_device_page(machine):
     assert row.detail == (
         "The device has a restart waiting from an earlier change. Restart it on the Device page, then come back."
     )
-    assert row.fix is not None and row.fix.kind == "link" and row.fix.href == "/device"
+    assert row.fix is not None and row.fix.kind == "link" and row.fix.href == "/device#power"
     assert row.fix.text == "Device page"
     machine.restart.unlink()
     assert by_id(machine.before_start())["update.restart"].detail == "No restart is waiting."

@@ -42,10 +42,15 @@ const rowsOf = (group: string) => credits.filter((row) => row.group === group)
       <a href="https://www.greendormer.com/" v-bind="OUTSIDE">Green Dormer Solutions, LLC</a>, which also sells
       assembled units under the Roadway Biome brand and runs the server that units can share data with.
     </p>
+    <p class="text-body-1 mt-4">
+      We build with a glass box approach, to encourage transparency. We believe strongly in privacy-preserving methods
+      and open data, and in giving you consent and control over how data is collected and shared.
+    </p>
     <!-- A wrapping row with a gap, so the four links stay apart and fit a 360 px phone on two lines -->
-    <div class="d-flex flex-wrap gc-6 gr-2 my-4 text-body-1">
+    <div class="d-flex flex-wrap gc-6 gr-2 mt-4 mb-1 text-body-1">
       <a v-for="place in PLACES" :key="place.href" :href="place.href" v-bind="OUTSIDE">{{ place.text }}</a>
     </div>
+    <p class="text-body-2 text-secondary mb-4">These links need the internet.</p>
     <p class="text-body-1">
       Software versions are on the <router-link to="/device" class="text-primary">Device page</router-link>.
       Read the <router-link to="/about/agreement" class="text-primary">operator agreement</router-link> that an

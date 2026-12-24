@@ -129,6 +129,22 @@ describe('the deployments in a place panel', () => {
     expect(deploys[0].find('[data-deployment]').attributes('data-deployment')).toBe('next')
   })
 
+  it('says which of Mounting and Correct heading to use, above a list that offers both', () => {
+    const wrapper = panel(FOUR)
+    expect(wrapper.get('[data-part="which-tool"]').text()).toBe(
+      'To change a deployment that is running, use Mounting: it asks whether the unit moved or a value was entered ' +
+        'wrong. A deployment that has ended can only have its record fixed, with Correct heading.',
+    )
+    const html = wrapper.html()
+    expect(html.indexOf('data-part="which-tool"')).toBeGreaterThan(html.indexOf('Deployments (4)'))
+    expect(html.indexOf('data-part="which-tool"')).toBeLessThan(html.indexOf('data-deploy'))
+  })
+
+  it('leaves the line out of a list that offers only one of the two', () => {
+    expect(panel(FOUR.slice(0, 2)).find('[data-part="which-tool"]').exists()).toBe(false) // ended: Correct heading
+    expect(panel(FOUR.slice(2)).find('[data-part="which-tool"]').exists()).toBe(false) // running: Mounting
+  })
+
   it('marks the running deploy with the primary color, and only that one', () => {
     const [running, ended] = panel(FOUR).findAll('[data-deploy]')
     expect(running.classes()).toContain('border-primary')

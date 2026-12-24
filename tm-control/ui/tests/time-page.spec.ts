@@ -3,7 +3,7 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ADMIN, PHONE_NOW, TIMEZONES, TIME_STATE, VIEWER, apiError, json, signedIn, timeResult } from './fake-api'
-import { click, field, mountApp } from './mount'
+import { button, click, field, mountApp } from './mount'
 
 const TIME = '/api/v1/time'
 
@@ -71,8 +71,28 @@ describe('the Date and time page', () => {
     expect(wrapper.text()).toContain('The device has no time source right now, so its clock runs on its own.')
     expect(wrapper.text()).toContain('An administrator can set the time and time zone here.')
     expect(buttonTexts(wrapper)).toEqual([])
+    expect(wrapper.find('[data-note]').exists()).toBe(false) // nothing about buttons a viewer doesn't have
     expect(wrapper.find('input').exists()).toBe(false) // no time zone picker, no NTP switch
     expect(api.sent.some((r) => r.path === `${TIME}/timezones`)).toBe(false)
+  })
+
+  it('says above each button what it will restart', async () => {
+    admin()
+    const { wrapper } = await mountApp('/time')
+    const set = wrapper.get('[data-note="set"]')
+    const save = wrapper.get('[data-note="zone"]')
+    expect(set.text()).toBe(
+      "This sets the unit's time zone to this browser's, and its clock too unless the unit has the time from the " +
+        'internet. If the time zone changes, or the clock moves ahead by more than 20 seconds, apps restart and ' +
+        "traffic isn't counted for about a minute.",
+    )
+    expect(save.text()).toBe(
+      'Saving a new time zone restarts Frigate, Node-RED, and the dashboards, so they use it. ' +
+        "Traffic isn't counted for about a minute, and this page stops answering for a few seconds.",
+    )
+    const comesBefore = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(comesBefore(set.element, button(wrapper, 'Set from this browser').element)).toBe(true)
+    expect(comesBefore(save.element, button(wrapper, 'Save time zone').element)).toBe(true)
   })
 
   it("sets the time from this browser's clock and time zone", async () => {
@@ -108,7 +128,7 @@ describe('the Date and time page', () => {
     expect(wrapper.text()).toContain(
       'Time set from this browser. The clock moved ahead, so Frigate is restarting. The camera view is back in about a minute.',
     )
-    expect(wrapper.text()).not.toContain('Node-RED')
+    expect(wrapper.text()).not.toContain('Frigate and Node-RED are restarting.')
   })
 
   it('says Frigate is restarting after internet time corrected the clock forward', async () => {

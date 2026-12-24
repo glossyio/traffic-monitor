@@ -84,6 +84,14 @@ let putSent = false
 // What changing it does to a used place: its stored deployments are corrected too
 const correcting = computed(() => props.place.status === 'used' && timeZone.value !== savedTimeZone.value)
 
+// What a move clears on the unit, or null when the deploy clears nothing: a unit's first deploy, or no sensor enabled
+const cleared = computed(() => {
+  if (props.state.in_use === null || !sensors.length) return null
+  return sensors.some((sensor) => sensor.sensor_type === 'radars')
+    ? "The mounting values and the radar's speed correction are cleared until you record them again on the Mounting page."
+    : 'The mounting values are cleared until you record them again on the Mounting page.'
+})
+
 function was(heading: number | null) {
   return heading === null ? 'not set' : facing(heading)
 }
@@ -286,6 +294,7 @@ async function copy(id: string) {
           The pictures show your street. They stay on the device until you delete them.
         </p>
         <p class="text-body-1 mt-4">Counts from now on attach to the new deployment.</p>
+        <p v-if="cleared" class="text-body-1 mt-2" data-part="cleared">{{ cleared }}</p>
 
         <div v-if="deploying" role="status" class="mt-6">
           <v-progress-linear indeterminate color="primary" class="mb-2" />

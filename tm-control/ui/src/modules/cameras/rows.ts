@@ -162,6 +162,7 @@ export interface IssueBox {
   level: 'error' | 'warning' // Vuetify's alert types, for the check's error and warn
   text: string
   link?: { href: string; text: string } // a page outside this app, such as Frigate's zones
+  settings?: true // the fix is one of this row's settings
 }
 
 const DIRECTION_ZONES = ['zone_near', 'zone_far']
@@ -186,11 +187,16 @@ export function issueBoxes(row: CameraRow): IssueBox[] {
       text:
         `Not recorded: ${row.frigate_camera} is turned off in Frigate. Turn it on in Frigate, or turn Database ` +
         'capture off in Settings.',
+      settings: true,
     }),
     capture_off: () => ({
       text: 'Not recorded: Database capture is off. Turn it on in Settings if you want these events.',
+      settings: true,
     }),
-    detect_off: () => ({ text: "Not recorded: Frigate's detection is off. Turn it on in Settings." }),
+    detect_off: () => ({
+      text: "Not recorded: Frigate's detection is off. Turn it on in Settings.",
+      settings: true,
+    }),
     zones: () => {
       const involved = [...(row.zones_missing ?? []), ...(row.zones_off ?? [])]
       const direction = involved.some((zone) => DIRECTION_ZONES.includes(zone))
@@ -205,6 +211,7 @@ export function issueBoxes(row: CameraRow): IssueBox[] {
       text:
         `Radar ${row.camera_radar} isn't turned on in config.yml, so this camera gets no speed from a radar; ` +
         'its direction comes from the zones. Choose another radar in Settings.',
+      settings: true,
     }),
     zone_names: () => {
       const names = zoneNamesWith(row, 'pattern')

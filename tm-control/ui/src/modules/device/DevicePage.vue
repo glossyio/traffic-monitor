@@ -63,6 +63,9 @@ async function loadNetwork() {
 // scrolls to it once the device has answered.
 const SECRETS_ID = 'tokens-and-keys'
 const linkedToSecrets = route.hash === `#${SECRETS_ID}`
+// The Power section, which a link can name too (#power). It is no fold, so there is nothing to open.
+const POWER_ID = 'power'
+const linkedTo = linkedToSecrets ? SECRETS_ID : route.hash === `#${POWER_ID}` ? POWER_ID : null
 const secretsOpen = ref<string | null>(linkedToSecrets ? SECRETS_ID : null)
 const secrets = ref<SecretState[] | null>(null)
 const secretsError = ref('')
@@ -83,9 +86,9 @@ onMounted(async () => {
   if (session.isAdmin) void loadSecrets()
   void loadNetwork()
   await load()
-  if (linkedToSecrets && info.value) {
-    await nextTick() // the section is on the page now
-    document.getElementById(SECRETS_ID)?.scrollIntoView?.() // jsdom, in the tests, has no scrollIntoView
+  if (linkedTo && info.value) {
+    await nextTick() // the section is on the page now, unless it is one a viewer doesn't have
+    document.getElementById(linkedTo)?.scrollIntoView?.() // jsdom, in the tests, has no scrollIntoView
   }
 })
 
@@ -304,7 +307,7 @@ async function powerAction() {
       <template v-if="session.isAdmin">
         <!-- One expansion panel. Its title, a button, goes inside the h2, so the heading stays a heading for screen
              readers, as the accessible accordion pattern has it. -->
-        <section :id="SECRETS_ID" class="mt-10 secrets">
+        <section :id="SECRETS_ID" class="mt-10 linked">
           <v-expansion-panels v-model="secretsOpen" flat>
             <v-expansion-panel :value="SECRETS_ID" class="border">
               <h2 class="text-h6">
@@ -388,7 +391,7 @@ async function powerAction() {
           />
         </section>
 
-        <section class="mt-10">
+        <section :id="POWER_ID" class="mt-10 linked">
           <h2 class="text-h6 mb-4">Power</h2>
           <p v-if="powerDone" class="text-body-1">{{ powerDone }}</p>
           <div v-else class="d-flex flex-wrap ga-3">
@@ -430,7 +433,7 @@ async function powerAction() {
 
 <style scoped>
 /* Clear the app bar when the page scrolls to the section */
-.secrets {
+.linked {
   scroll-margin-top: 80px;
 }
 </style>

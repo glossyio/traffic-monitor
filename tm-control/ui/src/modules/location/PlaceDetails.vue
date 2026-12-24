@@ -144,6 +144,16 @@ function onMountingPage(deployment: DeploymentOut) {
   )
 }
 
+// Whether the list offers both Mounting and Correct heading, so that a line says which is for what
+const bothTools = computed(() => {
+  const deployments = props.details?.deployments ?? []
+  return (
+    props.place.status !== 'planned' &&
+    deployments.some(onMountingPage) &&
+    deployments.some((deployment) => !onMountingPage(deployment))
+  )
+})
+
 // The sensors of a deploy in this order, so a camera comes first and its radar under it
 const SENSOR_ORDER = ['cameras', 'radars', 'airquality_monitors']
 
@@ -246,6 +256,10 @@ function attached(deployment: DeploymentOut, deploy: Deploy) {
         <p class="text-body-1 mb-4">{{ eventsLine(details.events) }}</p>
         <template v-if="details.deployments?.length">
           <h4 class="text-body-1 font-weight-medium mb-2">Deployments ({{ details.deployments.length }})</h4>
+          <p v-if="bothTools" class="text-body-2 text-secondary mb-3" data-part="which-tool">
+            To change a deployment that is running, use Mounting: it asks whether the unit moved or a value was entered
+            wrong. A deployment that has ended can only have its record fixed, with Correct heading.
+          </p>
           <ul class="deployments d-flex flex-column ga-5 mb-6">
             <li
               v-for="deploy in deploysOf(details.deployments)"
