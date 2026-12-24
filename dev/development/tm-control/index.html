@@ -2661,6 +2661,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Run it on a laptop">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#pictures-of-every-page-before-and-after-a-change" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pictures of every page, before and after a change
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3179,6 +3196,23 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Run it on a laptop">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#pictures-of-every-page-before-and-after-a-change" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pictures of every page, before and after a change
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -4352,12 +4386,17 @@
 <p>Run the backend's tests with the rest of the off-device tests:</p>
 <div class="highlight"><pre><span></span><code>.venv/bin/python<span class="w"> </span>-m<span class="w"> </span>pytest<span class="w"> </span>tm-control/backend/tests<span class="w"> </span>script/tests<span class="w"> </span>container/node-red-tm/schema/tests
 </code></pre></div>
+<h3 id="pictures-of-every-page-before-and-after-a-change">Pictures of every page, before and after a change<a class="headerlink" href="#pictures-of-every-page-before-and-after-a-change" title="Permanent link">&para;</a></h3>
+<p>A change to a page is reviewed by looking at it, at a phone's width and a desk's. One command, from the repository root, takes a picture of every page on <code>dev</code> and again with your change, and writes a page that shows what differs, largest change first:</p>
+<div class="highlight"><pre><span></span><code>node<span class="w"> </span>tm-control/screenshots/shots.mjs<span class="w"> </span>review
+</code></pre></div>
+<p>It runs fake mode on ports and in a folder of its own, so a fake unit you have open isn't disturbed. A pull request that changes how a page looks should come with the pictures from its report. The tool's <a href="https://github.com/glossyio/traffic-monitor/blob/main/tm-control/screenshots/README.md">README</a> says how to set it up once, picture only some pages, and add a page or a state that needs a few presses.</p>
 <h2 id="add-a-module">Add a module<a class="headerlink" href="#add-a-module" title="Permanent link">&para;</a></h2>
 <p>A feature is one backend module and, if it has pages, one UI module.</p>
 <ol>
 <li><strong>Backend:</strong> add <code>backend/tm_control/modules/&lt;name&gt;/</code> with a <code>router.py</code> (an <code>APIRouter</code>) and an <code>__init__.py</code> that makes <code>module = Module("&lt;name&gt;", router)</code>, with <code>check_groups=</code> if it has status checks. Add it to <code>MODULES</code> in <code>modules/__init__.py</code>. Endpoints take <code>current_user</code> or <code>require_admin</code> from <code>modules/auth/deps.py</code>, and raise <code>ApiError</code> for anything the operator should see.</li>
 <li><strong>State:</strong> if it needs tables, add the next migration in <code>core/state.py</code>.</li>
-<li><strong>UI:</strong> add <code>ui/src/modules/&lt;name&gt;/</code> with its pages and an <code>index.ts</code> that lists its routes and menu entries, and add it to <code>ui/src/modules/index.ts</code>. Regenerate the typed client as the UI's README describes.</li>
+<li><strong>UI:</strong> add <code>ui/src/modules/&lt;name&gt;/</code> with its pages and an <code>index.ts</code> that lists its routes and menu entries, and add it to <code>ui/src/modules/index.ts</code>. Regenerate the typed client as the UI's README describes. Add each page to <code>screenshots/pages.mjs</code>; a test fails until you do.</li>
 <li><strong>Root work:</strong> prefer a polkit action or unit verb on the list. Otherwise add the job's name to <code>JOB_NAMES</code> in <code>core/jobs.py</code>, its script to <code>tm-control/jobs/</code> and to the installer's list of job scripts (see <a href="#root-jobs-and-polkit">Root jobs and polkit</a>), its unit to the role's <code>templates/tm-control/</code>, and the unit to the polkit list.</li>
 <li><strong>A new app behind the login:</strong> add its location file with an auth snippet to <code>container/revproxy/tm/locations/</code> and to <code>tmsetup_revproxy_locations</code>, and its tile to <code>APPS</code> in <code>modules/system/router.py</code> and to <code>ui/src/modules/home/apps.ts</code>. An app on its own port, as Cockpit is on 9090, has no location file: its <code>APPS</code> row has <code>None</code> for the file and its port, and the tile links to that port on the name the browser used.</li>
 </ol>

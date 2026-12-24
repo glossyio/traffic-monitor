@@ -761,12 +761,22 @@ Run the backend's tests with the rest of the off-device tests:
 .venv/bin/python -m pytest tm-control/backend/tests script/tests container/node-red-tm/schema/tests
 ```
 
+### Pictures of every page, before and after a change
+
+A change to a page is reviewed by looking at it, at a phone's width and a desk's. One command, from the repository root, takes a picture of every page on `dev` and again with your change, and writes a page that shows what differs, largest change first:
+
+```
+node tm-control/screenshots/shots.mjs review
+```
+
+It runs fake mode on ports and in a folder of its own, so a fake unit you have open isn't disturbed. A pull request that changes how a page looks should come with the pictures from its report. The tool's [README](https://github.com/glossyio/traffic-monitor/blob/main/tm-control/screenshots/README.md) says how to set it up once, picture only some pages, and add a page or a state that needs a few presses.
+
 ## Add a module
 
 A feature is one backend module and, if it has pages, one UI module.
 
 1. **Backend:** add `backend/tm_control/modules/<name>/` with a `router.py` (an `APIRouter`) and an `__init__.py` that makes `module = Module("<name>", router)`, with `check_groups=` if it has status checks. Add it to `MODULES` in `modules/__init__.py`. Endpoints take `current_user` or `require_admin` from `modules/auth/deps.py`, and raise `ApiError` for anything the operator should see.
 1. **State:** if it needs tables, add the next migration in `core/state.py`.
-1. **UI:** add `ui/src/modules/<name>/` with its pages and an `index.ts` that lists its routes and menu entries, and add it to `ui/src/modules/index.ts`. Regenerate the typed client as the UI's README describes.
+1. **UI:** add `ui/src/modules/<name>/` with its pages and an `index.ts` that lists its routes and menu entries, and add it to `ui/src/modules/index.ts`. Regenerate the typed client as the UI's README describes. Add each page to `screenshots/pages.mjs`; a test fails until you do.
 1. **Root work:** prefer a polkit action or unit verb on the list. Otherwise add the job's name to `JOB_NAMES` in `core/jobs.py`, its script to `tm-control/jobs/` and to the installer's list of job scripts (see [Root jobs and polkit](#root-jobs-and-polkit)), its unit to the role's `templates/tm-control/`, and the unit to the polkit list.
 1. **A new app behind the login:** add its location file with an auth snippet to `container/revproxy/tm/locations/` and to `tmsetup_revproxy_locations`, and its tile to `APPS` in `modules/system/router.py` and to `ui/src/modules/home/apps.ts`. An app on its own port, as Cockpit is on 9090, has no location file: its `APPS` row has `None` for the file and its port, and the tile links to that port on the name the browser used.
