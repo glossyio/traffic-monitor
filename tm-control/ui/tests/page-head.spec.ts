@@ -1,5 +1,5 @@
 // The top of a page: its title, the menu's word, and one line on what you can do there.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import PageHead from '../src/components/PageHead.vue'
 import { mountAlone } from './mount'
 
@@ -17,5 +17,17 @@ describe('PageHead', () => {
     const head = mountAlone(PageHead, { title: 'Users' })
     expect(head.find('[data-page-line]').exists()).toBe(false)
     expect(head.get('h1').classes()).toEqual(expect.arrayContaining(['text-h5', 'text-primary', 'mb-6']))
+  })
+
+  it("puts a page's own class and id on its root, with a line or without", () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    for (const line of [LINE, undefined]) {
+      const head = mountAlone(PageHead, { title: 'Users', line, id: 'top', class: 'mt-8' })
+      expect(head.element.id).toBe('top')
+      expect(head.classes()).toContain('mt-8')
+      expect(head.get('#top').find('h1').exists()).toBe(true)
+    }
+    expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
   })
 })

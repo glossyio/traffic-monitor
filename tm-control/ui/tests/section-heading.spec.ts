@@ -1,5 +1,5 @@
 // A section's heading, and the help button beside it that shows a short paragraph under the heading.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { h } from 'vue'
 import SectionHeading from '../src/components/SectionHeading.vue'
 import { mountAlone } from './mount'
@@ -45,5 +45,17 @@ describe('SectionHeading', () => {
     expect(ids).toHaveLength(2)
     expect(ids[0]).toBeTruthy()
     expect(ids[0]).not.toBe(ids[1])
+  })
+
+  it("puts a page's own class and id on its root, with help or without", () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    for (const slots of [{ help: HELP }, undefined]) {
+      const heading = mountAlone(SectionHeading, { title: 'Power', id: 'power', class: 'mt-8' }, slots)
+      expect(heading.element.id).toBe('power')
+      expect(heading.classes()).toContain('mt-8')
+      expect(heading.get('#power').find('h2').exists()).toBe(true)
+    }
+    expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
   })
 })
