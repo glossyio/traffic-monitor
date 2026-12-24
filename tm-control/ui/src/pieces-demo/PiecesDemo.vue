@@ -146,6 +146,9 @@ const stages: StageRow[] = [
             <Callout class="mb-4" action-text="Open Device" to="/device#power">
               A restart is waiting. Restart the unit on the Device page.
             </Callout>
+            <Callout class="mb-4" action-text="Open Frigate" to="/frigate/" external>
+              This camera has no zone to count in. Draw one in Frigate.
+            </Callout>
             <Callout class="mb-4" type="error" action-text="Try again">
               Frigate didn't answer, so its cameras can't be listed. Wait a minute, then try again.
             </Callout>

@@ -10,7 +10,7 @@ import '../styles/focus.css' // after Vuetify's styles, which theme.ts loads
 
 const HERE = '/page-pieces-demo.html'
 
-// Where the sample links lead: every other address
+// Where the sample links lead: every other address. A link marked external leaves this page instead.
 const Elsewhere = {
   render: () =>
     h('div', { class: 'pa-4' }, [
