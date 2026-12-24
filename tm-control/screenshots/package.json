@@ -1,0 +1,14 @@
+{
+  "name": "tm-control-screenshots",
+  "private": true,
+  "description": "Takes before and after pictures of every page of the control app, in fake mode. A development tool: no unit installs it.",
+  "type": "module",
+  "engines": { "node": "^20.19.0 || >=22.12.0" },
+  "scripts": {
+    "take": "node shots.mjs take",
+    "compare": "node shots.mjs compare",
+    "review": "node shots.mjs review",
+    "test": "node --test"
+  },
+  "dependencies": { "playwright-core": "1.65.2" }
+}

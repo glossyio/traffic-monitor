@@ -56,6 +56,11 @@ try another app's spot. Drag it to either side, drop it at an edge to tuck it, a
 you left it. Logged in on the same address, it shows the fake device's name and puts it in the tab's title; without
 the backend or a login, it's the icon alone. The build leaves this page out.
 
+Before and after pictures of every page, at a phone's width and a desk's, come from the tool in
+[`tm-control/screenshots/`](../screenshots/README.md): `node tm-control/screenshots/shots.mjs review`, from the repo
+root. It is outside this folder because everything git lists here is packed for each unit's image build, and a unit has
+no use for it.
+
 `npm run build` writes the site to `dist/`, and the home button's script beside it as `dist/home-button.js` (the
 build fails if that grows past 10 240 bytes), and `dist/third-party-licenses.txt`, the license texts of the libraries
 bundled into the pages. The build tool writes that file (`build.license` in `vite.config.ts`); it is generated and never

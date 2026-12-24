@@ -9,3 +9,6 @@ __pycache__/
 tm-control/ui/node_modules/
 tm-control/ui/dist/
 .tm-control-fake/
+# The control app's screenshot tool: its packages, and the pictures it takes (tm-control/screenshots/README.md)
+tm-control/screenshots/node_modules/
+.tm-control-shots/
