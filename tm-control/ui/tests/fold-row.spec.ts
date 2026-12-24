@@ -1,14 +1,14 @@
-// A row of the Mounting page that folds: a heading that holds one button (the title and the part's value), and under it
+// The row that folds: a heading that holds one button (the title and the part's value), and under it
 // the part, which stays in the page while folded. The row holds nothing itself: the parent says whether it is open.
 import type { VueWrapper } from '@vue/test-utils'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { h } from 'vue'
-import FoldRow from '../src/modules/location/FoldRow.vue'
+import FoldRow from '../src/components/FoldRow.vue'
 import { mountAlone } from './mount'
 
 // A small page around the row, with one field in the default slot, so a spec can set the row's props from outside
 const Host = {
-  props: ['modelValue', 'name', 'title', 'value', 'level', 'attention'],
+  props: ['modelValue', 'name', 'title', 'value', 'level', 'attention', 'boxed'],
   setup(shown: Record<string, unknown>) {
     return () => h(FoldRow, shown as never, { default: () => h('input', { 'data-field': '' }) })
   },
@@ -78,5 +78,22 @@ describe('FoldRow', () => {
 
   it('the row carries its name for the tests that look for it', () => {
     expect(row.find('[data-row="street"]').exists()).toBe(true)
+  })
+
+  it('is a plain row with a line above it unless asked for a box', () => {
+    const plain = row.get('[data-row="street"]')
+    expect(plain.attributes('data-look')).toBe('plain')
+    expect(plain.classes()).toContain('border-t')
+  })
+
+  it('boxed, it loses the line and keeps everything else', async () => {
+    await row.setProps({ boxed: true, attention: true })
+    const boxed = row.get('[data-row="street"]')
+    expect(boxed.attributes('data-look')).toBe('boxed')
+    expect(boxed.classes()).not.toContain('border-t')
+    expect(row.find('h3 button').attributes('aria-expanded')).toBe('false')
+    expect(row.find('[data-row-value]').text()).toBe('1 lane each way')
+    expect(row.find('[aria-label="Needs attention"]').exists()).toBe(true)
+    expect(row.find('[data-part]').exists()).toBe(true) // still in the page while folded
   })
 })
