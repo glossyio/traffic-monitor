@@ -12176,7 +12176,7 @@ def test_movements_builds_no_offset_by_hand():
 @needs_node
 def test_the_movements_query_takes_two_numbers():
     [step] = run_functions([(node_by_id(MOVEMENTS_QUERY), {"payload": {"start": 1782889200, "end": 1796112000.5}})])["results"]
-    assert step["result"]["topic"] == "SELECT * FROM events WHERE start_time >= 1782889200 AND end_time < 1796112000.5"
+    assert step["result"]["topic"] == "SELECT label, entered_zones FROM events WHERE start_time >= 1782889200 AND end_time < 1796112000.5"
 
 
 @needs_node
@@ -12546,3 +12546,56 @@ def test_a_card_with_radar_readings_says_the_charts_did_not_load():
     # Declared in data(), or Vue keeps the flag without watching it and no card ever says so
     assert "echartsMissing: false" in method_body(node_by_id(CHARTS_PAGE), "data() {")
     assert "clearInterval(this.echartsTimer);" in method_body(node_by_id(CHARTS_PAGE), "unmounted() {")
+
+
+# The dashboards' queries on the events table read a stretch of time through 0018's indexes, not the whole table
+
+DAILY_CHART = "5f3716d2176c3ab4"   # ui-monitoring: query events, daily summary last 10 days in zone_capture
+HOURLY_CHART = "928b71f25ce6e7b6"  # ui-monitoring: query events, 1-h counts last 36-h in zone_capture
+BOUNDS = {DAILY_CHART: "frame_time > unixepoch('now', '-11 days')", HOURLY_CHART: "frame_time > unixepoch('now') - 36 * 3600"}
+BY_FRAME_TIME = [DAILY_CHART, HOURLY_CHART, DAILY_COUNTS, SPEED_STATS, "158e6edae533bfdc", "12df4fdffa628238"]
+
+
+def chart_query(node_id):
+    [step] = run_functions([(node_by_id(node_id), {"payload": {}})], flow=dict(CAMERA))["results"]
+    return step["result"]["topic"]
+
+
+def events_plan(topic):
+    con = sqlite3.connect(":memory:")
+    con.executescript(SCHEMA_SQL.read_text())
+    return " ".join(row[3] for row in con.execute("EXPLAIN QUERY PLAN " + topic) if "events" in row[3])
+
+
+@needs_node
+@pytest.mark.parametrize("node_id", BY_FRAME_TIME)
+def test_a_dashboard_query_reads_only_its_stretch_of_events(node_id):
+    assert events_plan(chart_query(node_id)) == "SEARCH events USING INDEX index_events_frame_time (frame_time>?)"
+
+
+@needs_node
+def test_the_movements_query_reads_only_its_stretch_of_events():
+    [step] = run_functions([(node_by_id(MOVEMENTS_QUERY), {"payload": {"start": 1782889200, "end": 1796112000}})])["results"]
+    assert "USING INDEX index_events_start_time" in events_plan(step["result"]["topic"])
+
+
+@needs_node
+@pytest.mark.parametrize("node_id", [DAILY_CHART, HOURLY_CHART], ids=["daily", "hourly"])
+@pytest.mark.parametrize("zone, now", [("Africa/Cairo", "2026-05-03T02:30:00"), ("America/Los_Angeles", "2026-11-05T23:45:00"),
+                                       ("Europe/Berlin", "2026-04-03T00:10:00"), ("Asia/Kolkata", "2026-07-01T12:00:00")])
+def test_the_time_bound_leaves_out_no_event_the_chart_counts(clock_zone, node_id, zone, now):
+    """The bound beside the chart's own condition is only there for the index. In Cairo on 24 April 2026 the clocks
+    skip midnight, where a bound worked out as the day's start takes in an hour of the day before."""
+    clock_zone(zone)
+    con = sqlite3.connect(":memory:")
+    con.executescript(SCHEMA_SQL.read_text())
+    end = epoch(now, zone)
+    con.executemany("INSERT INTO events (id, camera, label, frame_time, entered_zones) VALUES (?, 'camera_1_3fa9c2', 'car', ?, ?)",
+                    [(str(n), end - n * 600 - 0.25, '["zone_capture"]') for n in range(12 * 144)])
+    topic = chart_query(node_id)
+    assert topic.count(BOUNDS[node_id]) == 1
+    with_bound, without = (text.replace("'now'", f"'{utc_text(now, zone)}'")
+                           for text in (topic, topic.replace(BOUNDS[node_id], "1")))
+    # the first four columns: the hourly query's fifth, difference, is any one row's of the group, and nothing reads it
+    rows, unbounded = ([row[:4] for row in con.execute(text)] for text in (with_bound, without))
+    assert rows == unbounded and len(rows) == (10 if node_id == DAILY_CHART else 36)
