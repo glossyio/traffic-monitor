@@ -913,7 +913,7 @@ def test_a_start_with_a_restart_waiting_is_409_not_ready(device_client, login, o
     body = get(device_client)
     assert body["can_start"] is False
     row = [c for c in body["checks"] if c["id"] == "update.restart"][0]
-    assert row["status"] == "error" and row["fix"]["href"] == "/device"
+    assert row["status"] == "error" and row["fix"]["href"] == "/device#power"
     r = start(device_client)
     assert r.status_code == 409 and r.json()["error"]["code"] == "not_ready"
     assert jobs.started == []

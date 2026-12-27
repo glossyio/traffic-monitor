@@ -251,7 +251,9 @@ describe('the Mounting page', () => {
     wrapper.unmount()
     signedIn(ADMIN, { [SURVEYS]: { ...PLACES, in_use: null } })
     const none = await mountApp('/location/mounting')
-    expect(none.wrapper.text()).toContain('No place is in use.')
+    const alert = none.wrapper.findAll('.v-alert').find((a) => a.text().startsWith('No place is in use.'))!
+    expect(alert.text()).toBe('No place is in use. Deploy a place on the Location page first.')
+    expect(alert.findAll('a').map((a) => [a.text(), a.attributes('href')])).toEqual([['Location page', '/location']])
     expect(none.wrapper.findAll('[data-sensor]')).toHaveLength(0)
   })
 

@@ -2,7 +2,7 @@
 import type { VueWrapper } from '@vue/test-utils'
 import { beforeEach, describe, expect, it } from 'vitest'
 import credits from '../src/modules/about/credits.json'
-import { ADMIN, VIEWER, signedIn } from './fake-api'
+import { ADMIN, VIEWER, signedIn, status } from './fake-api'
 import { mountApp } from './mount'
 
 // The pages in the menu, in order. The drawer's second list (who is signed in, Log out) is not one of them.
@@ -64,6 +64,36 @@ describe('the About page', () => {
       const links = page.findAll(`a[href="${href}"]`).filter((a) => a.text() === text)
       expect(links, href).toHaveLength(1)
     }
+  })
+
+  it('says how the project is built and where it stands on privacy, after what it is', async () => {
+    const text = (await aboutPage()).text()
+    const built = 'We build with a glass box approach, to encourage transparency.'
+    expect(text).toContain(built)
+    expect(text).toContain(
+      'We believe strongly in privacy-preserving methods and open data, and in giving you consent and control over how data is collected and shared.',
+    )
+    expect(text.indexOf(built)).toBeGreaterThan(text.indexOf('units can share data with.'))
+    expect(text.indexOf(built)).toBeLessThan(text.indexOf('trafficmonitor.ai'))
+  })
+
+  it('says under its four links that they need the internet', async () => {
+    const page = await aboutPage()
+    const row = page.findAll('a').find((a) => a.text() === 'Documentation')!.element.parentElement!
+    expect(row.querySelectorAll('a')).toHaveLength(4)
+    expect(row.nextElementSibling?.textContent?.trim()).toBe('These links need the internet.')
+  })
+
+  it("reads the same on the unit's hotspot, and still asks the device for nothing of its own", async () => {
+    const { sent } = signedIn(VIEWER, {
+      'GET /api/v1/setup/status': status(true, true, { local_name: 'tm-01.local' }),
+    })
+    const page = (await mountApp('/about')).wrapper
+    const row = page.findAll('a').find((a) => a.text() === 'Documentation')!.element.parentElement!
+    expect(row.querySelectorAll('a')).toHaveLength(4)
+    expect(row.nextElementSibling?.textContent?.trim()).toBe('These links need the internet.')
+    const paths = new Set(sent.map((s) => s.path))
+    expect([...paths].sort()).toEqual(['/api/v1/auth/session', '/api/v1/setup/status'])
   })
 
   it('names the company and its brand, with a link to the company', async () => {

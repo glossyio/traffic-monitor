@@ -20,6 +20,16 @@ const RESTARTING = 'Frigate and Node-RED are restarting.'
 // The Status page's result for Restart Frigate, so the two can't drift; it starts with the name, kept capitalized
 const FRIGATE_RESTARTING = `The clock moved ahead, so ${restartFor('frigate.service').result}`
 
+// What each button can restart, said above it. Fixed sentences: whether the clock is set, and by how much, is the
+// device's to decide. script/tests/test_time_page_words.py holds the 20 seconds to the backend's number.
+const SET_NOTE =
+  "This sets the unit's time zone to this browser's, and its clock too unless the unit has the time from the internet. " +
+  'If the time zone changes, or the clock moves ahead by more than 20 seconds, apps restart and traffic ' +
+  "isn't counted for about a minute."
+const ZONE_NOTE =
+  'Saving a new time zone restarts Frigate, Node-RED, and the dashboards, so they use it. ' +
+  "Traffic isn't counted for about a minute, and this page stops answering for a few seconds."
+
 const session = useSession()
 const state = ref<TimeState | null>(null)
 const loadError = ref('')
@@ -228,6 +238,7 @@ onBeforeUnmount(() => clearInterval(tick))
       <p v-if="difference" class="text-body-1 mt-4">{{ comparison(difference.seconds, difference.sameZone) }}</p>
 
       <template v-if="session.isAdmin">
+        <p class="text-body-2 text-secondary mt-4" data-note="set">{{ SET_NOTE }}</p>
         <!-- Filled when the clocks differ, so the fix is the page's main button; outlined when there's nothing to fix -->
         <v-btn
           :variant="agree ? 'outlined' : 'flat'"
@@ -256,6 +267,7 @@ onBeforeUnmount(() => clearInterval(tick))
             class="mb-4"
             @focusin="selectZoneText"
           />
+          <p class="text-body-2 text-secondary mb-4" data-note="zone">{{ ZONE_NOTE }}</p>
           <v-btn
             color="primary"
             variant="outlined"

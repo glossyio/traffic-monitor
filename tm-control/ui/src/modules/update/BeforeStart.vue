@@ -6,6 +6,7 @@
 -->
 <script setup lang="ts">
 import CheckList from '../../components/CheckList.vue'
+import DocsLink from '../../components/DocsLink.vue'
 import type { UpdateState } from './update'
 import { BACKUP_DOCS } from './words'
 
@@ -26,7 +27,7 @@ withDefaults(
     <p v-if="restore" class="text-body-1 mt-2">
       The update saves the settings as a restore point. It doesn't save the counted data:
       <a href="/dashboard/database" class="text-primary">download the database</a> first.
-      <a :href="BACKUP_DOCS" target="_blank" rel="noopener noreferrer" class="text-primary text-no-wrap">How to back up</a>
+      <DocsLink :href="BACKUP_DOCS">How to back up</DocsLink>
     </p>
   </section>
 </template>

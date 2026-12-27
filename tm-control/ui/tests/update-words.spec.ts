@@ -48,7 +48,7 @@ describe('the update words', () => {
     expect(reasonWords('busy')).toBe('Another install or update is running on this device. Wait for it to end.')
   })
 
-  it('sends the reasons that need the installer to the installer page, and the Status page after a switch', () => {
+  it("sends the reasons that need the installer to the installer page, to the Status page after a switch, and to the Device page's Power section for a waiting restart", () => {
     const installer = ['needs_manual_update', 'addon_needs_installer', 'hardware_needs_installer', 'target_not_updatable']
     for (const code of installer) {
       expect(reasonWords(code), code).toMatch(/Update it with the installer\.$/)
@@ -59,7 +59,9 @@ describe('the update words', () => {
       expect(reasonWords(code), code).toContain('may be on the new version')
       expect(reasonLink(code)?.href, code).toBe('/status')
     }
-    const others = REASONS.filter((code) => !installer.includes(code) && !switching.includes(code))
+    expect(reasonLink('reboot_pending')).toEqual({ href: '/device#power', text: 'Device page', external: false })
+    const linked = [...installer, ...switching, 'reboot_pending']
+    const others = REASONS.filter((code) => !linked.includes(code))
     for (const code of others) expect(reasonLink(code), code).toBeNull()
   })
 

@@ -436,9 +436,22 @@ describe('the Location page', () => {
   it('says when Node-RED has not answered', async () => {
     signedIn(ADMIN, { [SURVEYS]: { ...PLACES, reconcile: 'waiting_nodered' } })
     const { wrapper } = await mountApp('/location')
-    expect(wrapper.text()).toContain(
+    const alert = wrapper.get('.v-main .v-alert')
+    expect(alert.text()).toBe(
       "Node-RED hasn't answered yet, so past places may be missing. The page checks again when you reload it.",
     )
+    expect(alert.find('a').exists()).toBe(false)
+  })
+
+  it("links the Status page, which says what's wrong, when config.yml can't be read", async () => {
+    signedIn(ADMIN, { [SURVEYS]: { ...PLACES, reconcile: 'config_unreadable' } })
+    const { wrapper } = await mountApp('/location')
+    const alert = wrapper.get('.v-main .v-alert')
+    expect(alert.text()).toBe(
+      "Node-RED's config.yml couldn't be read, so the place in use may be missing. The Location check on the Status " +
+        "page says what's wrong with the file.",
+    )
+    expect(alert.findAll('a').map((a) => [a.text(), a.attributes('href')])).toEqual([['Status page', '/status']])
   })
 
   it('says the unit records against one place when there is only the default place, with no location', async () => {

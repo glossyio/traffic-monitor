@@ -186,6 +186,34 @@ describe('the Device page', () => {
     expect(wrapper.find('#tokens-and-keys').exists()).toBe(true)
   })
 
+  describe('opened by a link to Power', () => {
+    const scrolled = vi.fn()
+    beforeEach(() => {
+      Element.prototype.scrollIntoView = scrolled // jsdom has none
+    })
+    afterEach(() => {
+      scrolled.mockReset()
+      delete (Element.prototype as Partial<Element>).scrollIntoView
+    })
+
+    it('scrolls to the section', async () => {
+      signedIn(ADMIN, { [INFO]: SYSTEM_INFO, [SECRETS]: { secrets: FOUR_SECRETS } })
+      const { wrapper } = await mountApp('/device#power')
+      const power = wrapper.get('#power')
+      expect(power.find('h2').text()).toBe('Power')
+      expect(scrolled).toHaveBeenCalledOnce()
+      expect(scrolled.mock.contexts[0]).toBe(power.element)
+    })
+
+    it('shows a viewer, who has no Power section, the page as usual', async () => {
+      signedIn(VIEWER, { [INFO]: SYSTEM_INFO })
+      const { wrapper } = await mountApp('/device#power')
+      expect(wrapper.find('h1').text()).toBe('Device')
+      expect(wrapper.find('#power').exists()).toBe(false)
+      expect(scrolled).not.toHaveBeenCalled()
+    })
+  })
+
   it('reloads the secrets after a save, and offers Try again when they do not load', async () => {
     let loads = 0
     const entry = { name: 'plate_recognizer_token', title: 'Plate Recognizer API token', restarts: ['plate-recognizer.service', 'node-red-tm.service'] }

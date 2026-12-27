@@ -990,7 +990,8 @@ onMounted(load)
     </p>
 
     <v-alert v-if="noPlace" type="warning">
-      No place is in use. Deploy a place on the Location page first.
+      No place is in use. Deploy a place on the
+      <router-link to="/location" class="text-decoration-underline">Location page</router-link> first.
     </v-alert>
     <v-alert v-else-if="loadError" type="warning">
       {{ loadError }}

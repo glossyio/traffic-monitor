@@ -53,9 +53,6 @@ const STATUS: Record<string, string> = { in_use: 'In use', planned: 'Planned', u
 const RECONCILE: Record<string, string> = {
   waiting_nodered:
     "Node-RED hasn't answered yet, so past places may be missing. The page checks again when you reload it.",
-  config_unreadable:
-    "Node-RED's config.yml couldn't be read, so the place in use may be missing. The Location check on the Status " +
-    "page says what's wrong with the file.",
 }
 
 const SHARING_WORDS = {
@@ -389,7 +386,14 @@ onMounted(() => {
     <v-progress-linear v-else-if="!state" indeterminate color="primary" />
 
     <template v-if="state">
-      <v-alert v-if="state.reconcile !== 'done'" type="warning" class="mb-6">{{ RECONCILE[state.reconcile] }}</v-alert>
+      <v-alert v-if="state.reconcile === 'config_unreadable'" type="warning" class="mb-6">
+        Node-RED's config.yml couldn't be read, so the place in use may be missing. The Location check on the
+        <router-link to="/status" class="text-decoration-underline">Status page</router-link> says what's wrong with the
+        file.
+      </v-alert>
+      <v-alert v-else-if="state.reconcile !== 'done'" type="warning" class="mb-6">
+        {{ RECONCILE[state.reconcile] }}
+      </v-alert>
       <v-alert v-else-if="!state.nodered" type="warning" class="mb-6">
         Node-RED didn't answer, so the page can't say when each place was used.
       </v-alert>

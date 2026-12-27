@@ -202,9 +202,12 @@ from an existing lockfile without trouble, so the image still builds and tests t
   their status marks (`status.ts`), "20 seconds ago" in words (`relative-time.ts`), waiting for a root job
   (`jobs.ts`, used by setup's system password and the entered secrets), one entered secret's form
   (`EnteredSecret.vue`, the Device page's tokens and keys, the Detection page's Frigate+ key, and the Sharing page's token), copying text
-  (`clipboard.ts`, the diagnostics and the label lists; `CopyButton.vue`, an icon button that copies one value), and
-  saving a file (`download.ts`, the diagnostics and the model packages and files). It also holds the pieces every page
-  is meant to be built from (see "The pieces every page shares"):
+  (`clipboard.ts`, the diagnostics and the label lists; `CopyButton.vue`, an icon button that copies one value),
+  saving a file (`download.ts`, the diagnostics and the model packages and files), a link to the docs site
+  (`DocsLink.vue`, the Software update page's guides), and the waiting line (`WaitingLine.vue`, what is happening and
+  the time so far, until a limit, when it emits `stopped`; `elapsed.ts`, "3:12", which the Wi-Fi join uses too). Use the line for a
+  wait of more than about ten seconds whose end the page may not see. It also holds the pieces every page is meant to be
+  built from (see "The pieces every page shares"):
   - `PageHead.vue`: a page's title and the one line under it. For every page after login but Home.
   - `SectionHeading.vue`: a section's heading, with a help button when the section has something to explain.
   - `FoldRow.vue`: the one way to fold a part away. Plain inside a long form, `boxed` for a section that stands alone.
@@ -458,6 +461,8 @@ Any other answer, or none, leaves the error page and Try again as they were.
   such as "Check that this phone is still on the device's network" when the device doesn't answer.
 - Results appear next to the form that caused them and stay there, rather than in a toast that disappears.
 - Sentence case, no exclamation marks, no apologies.
+- A link to the docs site goes through `DocsLink.vue`, which opens a new tab and says that it needs the internet. A
+  sentence that names another page of the app links to it.
 - On the unit's own hotspot, the login and setup pages open with a tonal info note (`HotspotNote.vue`): no internet,
   then three numbered steps from the phone's sign-in window to a browser, which saves the downloads the window can't.
   Copy the `.local` address comes first, because the second step (Use this network as is on Android, Use Without
@@ -688,9 +693,10 @@ Device:
   the Sharing page. The Plate Recognizer token and license key appear only on a device with the add-on. The section
   ends with "The Frigate+ API key is on the Detection page. The ThingsBoard token is on the Sharing page.", each
   last phrase a link (`/detection#frigate-plus`, `/sharing`), so an admin who looks for either here finds it. It's
-  one expansion panel, closed when the page opens; a link to `/device#tokens-and-keys` opens it and scrolls to it. The
-  page shows no problem there, so closing it hides nothing a person needs to see: the Status page warns about a
-  missing token. The panel's title, a button, sits inside the `h2`, so the heading stays a heading for
+  one expansion panel, closed when the page opens; a link to `/device#tokens-and-keys` opens it and scrolls to it. (A
+  link to `/device#power` scrolls to Power, which is no panel; the update's waiting restart links there.) The page shows
+  no problem in the panel, so closing it hides nothing a person needs to see: the Status page warns about a missing
+  token. The panel's title, a button, sits inside the `h2`, so the heading stays a heading for
   screen readers. Each form is a small heading
   with the secret's name, a line saying whether it's set ("Set." or "Not set."), a field that is always empty when the
   page loads, Save, and Remove when there's something to remove. No part of the value is ever shown back, so the field
@@ -3478,10 +3484,16 @@ so the Status page's "Check the token" link doesn't land under the app bar).
   message on the card and open nothing. The choice, the open
   section, the message, and "started" are the card's own state, so the page reading its state again (after a save, after
   "I've reviewed this") changes none of them. Once a download has started, Download and the control stay off until the
-  page is reloaded, because each download makes a full copy of the database on the device; the note names the file for
-  the kind (`tmdb-no-locations`, `tmdb-approximate-locations`, or `tmdb-exact-locations`, then `-with-pictures` when the
-  download carried pictures, then `.tar.gz`). In fake mode
-  the answered link points at `/storefiles`, which the dev server doesn't serve, so nothing downloads.
+  page is reloaded, because each download makes a full copy of the database on the device. In the card, a waiting block
+  (`data-part="waiting"`) holds the waiting line with the time so far, what the page can't tell, and why Download stays
+  off, as plain lines and not an alert, because nothing needs doing. It names the file for the kind
+  (`tmdb-no-locations`, `tmdb-approximate-locations`, or `tmdb-exact-locations`, then `-with-pictures` when the download
+  carried pictures, then `.tar.gz`). The count is the browser's clock from the answer to `POST /sharing/download`. The
+  browser saves the file by itself and nothing tells the page when it starts, so the line counts on, and stops at
+  `WAIT_LIMIT_S`, the 30 minutes the web proxy waits for the copy (`proxy_read_timeout` in `storefiles.conf.j2`;
+  `script/tests/test_download_wait_limit.py` holds the two together). The line then emits `stopped`, and the card's
+  sentence under it drops its words about the time, which is no longer shown. In fake mode the answered link points at
+  `/storefiles`, which the dev server doesn't serve, so nothing downloads.
 - **Reference pictures in the download (`ArchivePictures.vue`).** Under the location control sits one box, "Include
   reference pictures (n stored)", off whenever the page opens and greyed, with its line, when none is stored. It sits
   under the location control because both decide what the copy carries. With it ticked, Download opens a review
@@ -3679,9 +3691,9 @@ a size chosen, a page opened at `#token`, and a viewer's page. What changed:
 - Polling for as long as the page is open: the first upload takes a minute at most, and a page left open on a unit
   with the server down would ask every 5 seconds for ever.
 - A progress bar or polling for the download: the device doesn't report progress, and the browser's own download list
-  shows the transfer once it starts. The note says what to expect instead.
-- A link in the note for the download: the address is good for ten minutes, and a link left on the page would let a
-  later click start another copy. The page opens it once and keeps no link.
+  shows the transfer once it starts. The waiting line says what to expect instead.
+- A link in the waiting block for the download: the address is good for ten minutes, and a link left on the page would
+  let a later click start another copy. The page opens it once and keeps no link.
 
 ### Software update
 
