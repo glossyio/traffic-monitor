@@ -519,7 +519,9 @@ fold and Software update the stage list; the other pages take the pieces up one 
 - **The result line** (`ResultLine.vue`): a success is one line with the OK mark, with the next step after it where there
   is one. An error is an alert. An alert means something needs doing, so a success isn't one. The line's place
   (`role="status"`) is in the page before there is a result, because a screen reader announces text that arrives in a
-  place it knows, and can miss a place that arrives with its text.
+  place it knows, and can miss a place that arrives with its text. The gap above a result comes with it, so there is no
+  empty space under the control until then. A page clears the result when the next action starts: the same words again would
+  change nothing on the page, so nobody would see or hear that they are new.
 - **The callout** (`Callout.vue`): an alert that says what is wrong and carries the way there, a link to what fixes it or
   a button for something on this page. A link to a page of this app goes through the router, and isn't drawn for a
   person who can't open that page, so the text has to make sense alone. A link to another app on the unit, such as

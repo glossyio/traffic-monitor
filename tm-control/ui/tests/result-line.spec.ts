@@ -17,6 +17,16 @@ describe('ResultLine', () => {
     expect(status.text()).toBe('Saved. The radar confirmed.')
   })
 
+  it('leaves no gap under the control until there is a result', async () => {
+    const line = mountAlone(ResultLine, { note: null })
+    expect(line.html()).not.toContain('mt-4')
+    await line.setProps({ note: saved })
+    expect(line.get('[role="status"]').classes()).toContain('mt-4')
+    await line.setProps({ note: failed })
+    expect(line.get('.v-alert').classes()).toContain('mt-4')
+    expect(line.get('[role="status"]').classes()).not.toContain('mt-4') // one gap above the alert, not two
+  })
+
   it('shows a success as one line with the OK mark, and no alert', () => {
     const line = mountAlone(ResultLine, { note: saved })
     expect(line.get('[role="status"]').find('.v-icon').exists()).toBe(true)

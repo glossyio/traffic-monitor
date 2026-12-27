@@ -130,7 +130,7 @@ const stages: StageRow[] = [
               <v-btn variant="outlined" min-height="44" @click="note = DEPLOYED">Succeed with a next step</v-btn>
               <v-btn variant="outlined" min-height="44" @click="note = FAILED">Fail</v-btn>
             </div>
-            <ResultLine :note="note" class="mt-4">
+            <ResultLine :note="note">
               <router-link v-if="note.text === DEPLOYED.text" to="/location/mounting" class="text-primary">
                 Open Mounting
               </router-link>
