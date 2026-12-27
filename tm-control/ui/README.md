@@ -3830,7 +3830,7 @@ into words.
   names a Stable target by its version, or by its release tag (without the `v`) until the run's check has read the
   version. While a start is pending (`started.status` `starting`) the section says only "Starting the update" and that
   the page can be closed: the run in the same answer may still be an older one's. The away notice and "You can close
-  this page." are written once, in `UpdatePage.vue`; `RunProgress` is only the list.
+  this page." are written once, in `UpdatePage.vue`; `RunProgress` only works out the list's rows.
 - **Losing the unit is expected.** `useUpdate()` asks every 3 seconds while `run.status` is `running` or `cut_off`, or
   a start is `starting` (fake mode answers a start with the run itself), and gives up on one ask after 8 seconds. A
   switch that was cut off is normally carried on by the device itself once it has started again, and it may answer
