@@ -56,6 +56,12 @@ try another app's spot. Drag it to either side, drop it at an edge to tuck it, a
 you left it. Logged in on the same address, it shows the fake device's name and puts it in the tab's title; without
 the backend or a login, it's the icon alone. The build leaves this page out.
 
+To see the pieces every page shares, open `http://localhost:5173/page-pieces-demo.html` while `npm run dev` runs. It
+shows each piece in each of its states, at the width of the app's pages, and needs no backend and no login. Its words
+are filler, apart from the help beside each heading, which says when to use the piece. The build leaves this page out
+too. A new shared piece, or a new state of one, is added there (`src/pieces-demo/PiecesDemo.vue`), and the screenshot
+tool pictures it (`--only pieces-demo`).
+
 Before and after pictures of every page, at a phone's width and a desk's, come from the tool in
 [`tm-control/screenshots/`](../screenshots/README.md): `node tm-control/screenshots/shots.mjs review`, from the repo
 root. It is outside this folder because everything git lists here is packed for each unit's image build, and a unit has
@@ -118,13 +124,13 @@ from an existing lockfile without trouble, so the image still builds and tests t
   heading dial (`HeadingDial.vue`), the side view (`MountSideView.vue`), and the lengths in feet or metres
   (`lengths.ts`); a radar's section adds its aim (`RadarAim.vue`), with the road from above (`RoadTopView.vue`), the
   two directions' table (`DirectionsTable.vue`), and the aim's sentences in `radarAim.ts`. The page's help buttons are
-  `FieldHelp.vue` (in `src/components/`, because the Device page's radar settings use it too), its rows that fold are `FoldRow.vue`, and `rows.ts` holds which rows are open and what each title
-  shows (see "The help buttons and the rows that fold"). Its `coordinates.ts` shows coordinates,
-  checks a pasted pair (`parsePair`) before the form sends it, and measures how far a correction moves a point
-  (`distanceKm`). It never rounds: the API sends the stored coordinates already rounded, and its answer wins over the
-  form's check. `heading.ts` is the compass rule (`compassPoint`, `pointCentre`, `facing`, `headingChoices`) and
-  `HeadingPick.vue` the one pick that uses it. `TimeZonePick.vue` is the one time zone control, and `timezones.ts`
-  holds the list it offers and the time zone a place starts with.
+  `FieldHelp.vue` and its rows that fold are `FoldRow.vue` (both in `src/components/`, shared with other pages), and
+  `rows.ts` holds which rows are open and what each title shows (see "The help buttons and the rows that fold"). Its
+  `coordinates.ts` shows coordinates, checks a pasted pair (`parsePair`) before the form sends it, and measures how far
+  a correction moves a point (`distanceKm`). It never rounds: the API sends the stored coordinates already rounded, and
+  its answer wins over the form's check. `heading.ts` is the compass rule (`compassPoint`, `pointCentre`, `facing`,
+  `headingChoices`) and `HeadingPick.vue` the one pick that uses it. `TimeZonePick.vue` is the one time zone control,
+  and `timezones.ts` holds the list it offers and the time zone a place starts with.
 - The `cameras` module is the Cameras page (`CamerasPage.vue`), a camera's settings form (`CameraEdit.vue`), and `rows.ts`,
   which holds the rules the page asks of a row (`rowState`, `zonesText`, `radarChoices`, `pointChoices`) so the page and
   its actions ask the same questions. Design notes: the page is a bordered `v-expansion-panels` accordion, one panel
@@ -200,7 +206,14 @@ from an existing lockfile without trouble, so the image still builds and tests t
   saving a file (`download.ts`, the diagnostics and the model packages and files), a link to the docs site
   (`DocsLink.vue`, the Software update page's guides), and the waiting line (`WaitingLine.vue`, what is happening and
   the time so far, until a limit, when it emits `stopped`; `elapsed.ts`, "3:12", which the Wi-Fi join uses too). Use the line for a
-  wait of more than about ten seconds whose end the page may not see.
+  wait of more than about ten seconds whose end the page may not see. It also holds the pieces every page is meant to be
+  built from (see "The pieces every page shares"):
+  - `PageHead.vue`: a page's title and the one line under it. For every page after login but Home.
+  - `SectionHeading.vue`: a section's heading, with a help button when the section has something to explain.
+  - `FoldRow.vue`: the one way to fold a part away. Plain inside a long form, `boxed` for a section that stands alone.
+  - `ResultLine.vue`: what the last action said, beside the control that caused it.
+  - `Callout.vue`: something that needs doing or knowing now, with the link or the button that deals with it.
+  - `StageList.vue`: a wait that has several stages.
 - The `network` module is the Network page (`NetworkPage.vue`), the hotspot's settings for admins
   (`HotspotSettings.vue`, its name-or-password dialog `HotspotField.vue`, and `rules.ts`, the name and password rules),
   `FactRow.vue` (a label above a value with its Copy button), and `summary.ts`, the words for the unit's links and
@@ -214,10 +227,11 @@ from an existing lockfile without trouble, so the image still builds and tests t
   example" buttons show.
 - The `update` module is the Software update page (`UpdatePage.vue`), for admins only, after Date and time in the menu:
   what is installed, the check, the offer with what it brings, the checks before a start, the start, the history, and
-  the log. `RunProgress.vue` draws a run's stages, `ReleaseNotes.vue` a release's notes as text, `Changes.vue` a
-  Development offer's list of changes, `BeforeStart.vue` the checks, and `History.vue` the past runs. `update.ts`
-  holds `useUpdate()`, which reads `GET /update` and asks again every 3 seconds while a run goes on, as `useJoin()`
-  does for a Wi-Fi join, and `words.ts` the words for the stage ids and reason codes the device sends.
+  the log. `RunProgress.vue` works out the rows of a run's stages, which `StageList.vue` (in `src/components/`) draws,
+  `ReleaseNotes.vue` draws a release's notes as text, `Changes.vue` a Development offer's list of changes,
+  `BeforeStart.vue` the checks, and `History.vue` the past runs. `update.ts` holds `useUpdate()`, which reads
+  `GET /update` and asks again every 3 seconds while a run goes on, as `useJoin()` does for a Wi-Fi join, and
+  `words.ts` the words for the stage ids and reason codes the device sends.
 - The `about` module is the About page (`AboutPage.vue`), open to every signed-in user and last in the menu. It makes no
   request of its own. `credits.json` is its list of credits, one row per project; `script/tests/test_about_credits.py`
   checks it against the dependencies. `RoadParade.vue` and `parade.ts` are the parade, described in "The About page" below.
@@ -488,6 +502,52 @@ The first build was checked in fake mode at 375 px and 1366 px wide. These chang
 - Stat tiles with big numbers on the home page: the device has no live numbers to show yet, and the next milestone's
   status checks get their own page.
 - A web font, or Roboto from Google: the device is often offline.
+
+### The pieces every page shares
+
+The pages grew one at a time, and each found its own way to open, fold, and say what happened. These six pieces are the
+one way for each, so that learning one page teaches the rest. They bring no new color, font, or icon set: the fold,
+the help button, and the stage list are the forms that worked best on one page, made to stand alone. Mounting uses the
+fold and Software update the stage list; the other pages take the pieces up one page at a time. The sample page
+(`page-pieces-demo.html`) shows them all.
+
+- **The opening** (`PageHead.vue`): the title is the menu's word, and one line under it says what you can do there. A
+  person often arrives from a link, such as a check's fix, and the line tells them they are in the right place. The
+  page passes its line in. Home doesn't use it, because it opens with the unit's name; nor do the pages before login,
+  where the step's heading is the title.
+- **A section's heading** (`SectionHeading.vue`): one look for every `h2` and `h3`. Its help says how to find a value or
+  what a word means, and never what an action will do, which stays in view. The button is `FieldHelp`'s, so help looks
+  and works the same beside a field and beside a heading.
+- **The fold** (`FoldRow.vue`): for what only some people need, sometimes. Its title carries the part's value, and a mark
+  when something inside needs a look, so nothing is hidden by being folded. It has two looks and one behavior: plain
+  inside a long form, where a box would take width from the fields, and boxed for a section that stands alone.
+- **The result line** (`ResultLine.vue`): a success is one line with the OK mark, with the next step after it where there
+  is one. An error is an alert. An alert means something needs doing, so a success isn't one. The line's place
+  (`role="status"`) is in the page before there is a result, because a screen reader announces text that arrives in a
+  place it knows, and can miss a place that arrives with its text. The gap above a result comes with it, so there is no
+  empty space under the control until then. A page clears the result when the next action starts: the same words again would
+  change nothing on the page, so nobody would see or hear that they are new.
+- **The callout** (`Callout.vue`): an alert that says what is wrong and carries the way there, a link to what fixes it or
+  a button for something on this page. A link to a page of this app goes through the router, and isn't drawn for a
+  person who can't open that page, so the text has to make sense alone. A link to another app on the unit, such as
+  Frigate, or to a web address is marked `external`: it is a plain link the browser follows, and it is always drawn. The
+  router knows nothing about who may open another app's page, so the page that uses the callout has to judge that for a
+  viewer.
+- **The stage list** (`StageList.vue`): what is done, what is running, and what is to come. It draws plain rows and knows
+  nothing about an update; `RunProgress.vue` works those out.
+
+At 375 px the sample page's longest fold puts its value under its title, each callout's button is under its text, and
+nothing scrolls sideways, folds shut or open. The boxed fold has 4 px above and below its row for the button's focus
+ring, which reaches that far past the button and which the card would otherwise cut off.
+
+Rejected:
+
+- The help button inside the heading: a screen reader's list of headings would read "Hotspot, Help: Hotspot".
+- A bigger title, and the arrow at the right, for the boxed fold, as the Network page's panels have: two looks for one
+  behavior is enough, and the box is the difference worth keeping.
+- The callout's button beside its text: on a phone it leaves the sentence a few words a line.
+- A sentence for every page's opening written now, in one file: a sentence no page shows is one nobody reads or checks.
+  The file comes with the first page that uses it.
 
 ### Status, Device, and Date and time
 
@@ -1883,12 +1943,12 @@ files do it, each starting with a comment that says what it is for (summarized h
   under the row. The paragraph stays in the page while it is hidden, so the field can name it in `aria-describedby`
   (`helpId`) and a screen reader still reads it. The caller gives its field a `min-width`, which is what makes the
   button drop under the field when the row is too tight.
-- `FoldRow.vue` is one part that is rarely touched, as a plain row that folds: a line above it, then a heading that
-  holds one button showing the part's title and its value, and under the button the part itself at the page's full
-  width. The heading is an `h2` for the page's own row and an `h3` inside a sensor's section, so the button sits in a
-  heading as a screen reader expects. The part stays in the page while folded, so its fields are still checked and
-  sent. The row holds nothing itself: the parent says whether it is open (`v-model`) and when it opens by itself; the
-  person can always fold it again.
+- `FoldRow.vue` (in `src/components/`, the one fold for every page) is one part that is rarely touched, as a plain row
+  that folds: a line above it, then a heading that holds one button showing the part's title and its value, and under
+  the button the part itself at the page's full width. The heading is an `h2` for the page's own row and an `h3` inside
+  a sensor's section, so the button sits in a heading as a screen reader expects. The part stays in the page while
+  folded, so its fields are still checked and sent. The row holds nothing itself: the parent says whether it is open
+  (`v-model`) and when it opens by itself; the person can always fold it again.
 - `rows.ts` says which rows are open, which row a refused field belongs to, and what each row's title shows while it
   is folded. It works nothing out: the titles are the form's own values put into words.
 - `DirectionsTable.vue` is the two directions' numbers side by side (see "The radar's aim on the Mounting page").
@@ -3782,7 +3842,7 @@ into words.
   names a Stable target by its version, or by its release tag (without the `v`) until the run's check has read the
   version. While a start is pending (`started.status` `starting`) the section says only "Starting the update" and that
   the page can be closed: the run in the same answer may still be an older one's. The away notice and "You can close
-  this page." are written once, in `UpdatePage.vue`; `RunProgress` is only the list.
+  this page." are written once, in `UpdatePage.vue`; `RunProgress` only works out the list's rows.
 - **Losing the unit is expected.** `useUpdate()` asks every 3 seconds while `run.status` is `running` or `cut_off`, or
   a start is `starting` (fake mode answers a start with the run itself), and gives up on one ask after 8 seconds. A
   switch that was cut off is normally carried on by the device itself once it has started again, and it may answer

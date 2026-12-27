@@ -8,7 +8,7 @@
 -->
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import FoldRow from './FoldRow.vue'
+import FoldRow from '../../components/FoldRow.vue'
 import MarkedLine from './MarkedLine.vue'
 import { useMarks } from './marks'
 import { NOTHING, type SaveItem } from './saveList'
