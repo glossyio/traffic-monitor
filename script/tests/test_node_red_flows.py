@@ -12437,7 +12437,7 @@ def test_todays_counts_go_out_under_both_names():
 def test_the_dashboard_opens_on_monitoring():
     pages = [node for node in json.loads(FLOWS.read_text()) if node["type"] == "ui-page"]
     assert [(page["name"], page["order"]) for page in sorted(pages, key=lambda page: page["order"])] == [
-        ("Monitoring", 1), ("Movements", 2), ("Database", 3)]
+        ("Monitoring", 1), ("Movements", 2), ("Database", 3), ("Air Quality", 4)]
 
 
 # The radar charts on the Monitoring dashboard. Their charts library comes from the device (the UI build copies it
