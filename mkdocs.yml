@@ -144,6 +144,7 @@ nav:
           - Monitoring: ui/monitoring.md
           - Movements: ui/movements.md
           - Data export: ui/database.md
+          - Air Quality: ui/airquality.md
       - Tune object detection: configuration/frigate-config.md
       - System administration: use/system-admin.md
   - Reference:
